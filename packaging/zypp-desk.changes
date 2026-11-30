@@ -1,4 +1,20 @@
 -------------------------------------------------------------------
+Mon Nov 30 19:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.6.1: "Update everything" does what its number says
+  * The green button counted every update of the list but only ran
+    the routine: with a routine of zypper alone, the Flatpak apps it
+    counted stayed as they were. Now it runs the routine and then, in
+    the same run, what is ticked and the routine does not update: the
+    Flatpak apps and the firmware as steps of their own (each runs
+    even if the step before failed), and the programs from the web,
+    downloaded and checked when the routine ends, then the usual
+    Apply question
+  * The routine's band shows these steps as dashed boxes, the green
+    button's tooltip names them, and the question for unticked rows
+    counts and shows them. Unticked rows are not done
+
+-------------------------------------------------------------------
 Mon Nov 30 15:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.6.0: the repositories of the programs' own authors

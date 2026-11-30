@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-11-30 16:53+0100\n"
+"POT-Creation-Date: 2026-11-30 19:34+0100\n"
 "PO-Revision-Date: 2026-11-25 15:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Catalan\n"
@@ -1468,7 +1468,7 @@ msgstr "Mostra el firmware a Controladors"
 
 #: zypp_desk/health.py:1272 zypp_desk/health.py:1325 zypp_desk/migrate.py:849
 #: zypp_desk/pages/home.py:146 zypp_desk/pages/migrate.py:84
-#: zypp_desk/pages/updates.py:1566
+#: zypp_desk/pages/updates.py:1692
 msgid "Flatpak apps"
 msgstr "Aplicacions Flatpak"
 
@@ -1741,7 +1741,7 @@ msgstr "Treu tots els canvis de la cua. Encara no s'ha fet res, i per això no e
 #: zypp_desk/pages/localrpm.py:548 zypp_desk/pages/locks.py:1087
 #: zypp_desk/pages/operations.py:193 zypp_desk/pages/scripts.py:249
 #: zypp_desk/pages/system.py:425 zypp_desk/pages/system.py:658
-#: zypp_desk/pages/system.py:659 zypp_desk/pages/updates.py:2000
+#: zypp_desk/pages/system.py:659 zypp_desk/pages/updates.py:2129
 msgid "Close"
 msgstr "Tanca"
 
@@ -1867,11 +1867,11 @@ msgstr "Aquí surt la sortida de zypper mentre treballa."
 msgid "This part is not available: {error}"
 msgstr "Aquesta part no està disponible: {error}"
 
-#: zypp_desk/mainwindow.py:792 zypp_desk/pages/updates.py:1281
-#: zypp_desk/pages/updates.py:1317 zypp_desk/pages/updates.py:1390
-#: zypp_desk/pages/updates.py:1853 zypp_desk/pages/updates.py:1910
-#: zypp_desk/pages/updates.py:2115 zypp_desk/pages/updates.py:2232
-#: zypp_desk/pages/updates.py:2274 zypp_desk/pages/updates.py:2422
+#: zypp_desk/mainwindow.py:792 zypp_desk/pages/updates.py:1393
+#: zypp_desk/pages/updates.py:1435 zypp_desk/pages/updates.py:1508
+#: zypp_desk/pages/updates.py:1982 zypp_desk/pages/updates.py:2039
+#: zypp_desk/pages/updates.py:2244 zypp_desk/pages/updates.py:2361
+#: zypp_desk/pages/updates.py:2403 zypp_desk/pages/updates.py:2551
 msgid "Wait until the current command finishes."
 msgstr "Espera que acabi l'ordre que s'està executant."
 
@@ -2175,7 +2175,7 @@ msgstr "l'adreça no és de les que pot fer servir Zypp Desk (http o https, sens
 #: zypp_desk/migrate.py:760 zypp_desk/migrate.py:766 zypp_desk/migrate.py:772
 #: zypp_desk/pages/findrepo.py:248 zypp_desk/pages/findrepo.py:618
 #: zypp_desk/pages/history.py:597 zypp_desk/pages/packages.py:126
-#: zypp_desk/pages/pkgdetails.py:210 zypp_desk/pages/updates.py:1986
+#: zypp_desk/pages/pkgdetails.py:210 zypp_desk/pages/updates.py:2115
 msgid "Repository"
 msgstr "Repositori"
 
@@ -2211,7 +2211,7 @@ msgstr "paquets"
 #: zypp_desk/migrate.py:812 zypp_desk/pages/apps.py:1594
 #: zypp_desk/pages/apps.py:1599 zypp_desk/pages/apps.py:1917
 #: zypp_desk/pages/findrepo.py:244 zypp_desk/pages/findrepo.py:245
-#: zypp_desk/pages/findrepo.py:248 zypp_desk/pages/updates.py:1986
+#: zypp_desk/pages/findrepo.py:248 zypp_desk/pages/updates.py:2115
 msgid "Package"
 msgstr "Paquet"
 
@@ -2231,7 +2231,7 @@ msgstr "remots de Flatpak"
 msgid "Flatpak remote"
 msgstr "Remot de Flatpak"
 
-#: zypp_desk/migrate.py:854 zypp_desk/pages/updates.py:1764
+#: zypp_desk/migrate.py:854 zypp_desk/pages/updates.py:1893
 msgid "Flatpak app"
 msgstr "Aplicació Flatpak"
 
@@ -2354,7 +2354,7 @@ msgid "It is not in the file. Install by hand: {apps}"
 msgstr "El remot no és al fitxer. Instal·la a mà: {apps}"
 
 #: zypp_desk/migrate.py:1309 zypp_desk/pages/home.py:149
-#: zypp_desk/pages/migrate.py:85 zypp_desk/pages/updates.py:1569
+#: zypp_desk/pages/migrate.py:85 zypp_desk/pages/updates.py:1695
 #: zypp_desk/pages/websources.py:651 zypp_desk/pages/websources.py:660
 msgid "Programs from the web"
 msgstr "Programes de la web"
@@ -3086,7 +3086,7 @@ msgid "In the menu"
 msgstr "Al menú"
 
 #: zypp_desk/pages/apps.py:878 zypp_desk/pages/expert.py:76
-#: zypp_desk/pages/updates.py:941
+#: zypp_desk/pages/updates.py:963
 msgid "Updates"
 msgstr "Actualitzacions"
 
@@ -3235,7 +3235,7 @@ msgstr "sí, però el fitxer ja no hi és"
 
 #: zypp_desk/pages/apps.py:1024 zypp_desk/pages/flatpak.py:122
 #: zypp_desk/pages/localrpm.py:890 zypp_desk/pages/scripts.py:452
-#: zypp_desk/pages/updates.py:1797 zypp_desk/pages/websources.py:353
+#: zypp_desk/pages/updates.py:1926 zypp_desk/pages/websources.py:353
 #: zypp_desk/pages/websources.py:806
 msgid "Size"
 msgstr "Mida"
@@ -3247,7 +3247,7 @@ msgstr "Mida"
 #: zypp_desk/pages/flatpak.py:25 zypp_desk/pages/flatpak.py:121
 #: zypp_desk/pages/flatpak.py:157 zypp_desk/pages/packages.py:126
 #: zypp_desk/pages/pkgdetails.py:210 zypp_desk/pages/pkgdetails.py:477
-#: zypp_desk/pages/updates.py:1986 zypp_desk/pages/websources.py:353
+#: zypp_desk/pages/updates.py:2115 zypp_desk/pages/websources.py:353
 #: zypp_desk/pages/websources.py:812
 msgid "Version"
 msgstr "Versió"
@@ -3283,7 +3283,7 @@ msgstr "Versions noves de"
 
 #: zypp_desk/pages/apps.py:1037 zypp_desk/pages/apps.py:1602
 #: zypp_desk/pages/locks.py:292 zypp_desk/pages/pkgdetails.py:475
-#: zypp_desk/pages/updates.py:1762 zypp_desk/pages/updates.py:1795
+#: zypp_desk/pages/updates.py:1891 zypp_desk/pages/updates.py:1924
 msgid "New version"
 msgstr "Versió nova"
 
@@ -3384,8 +3384,8 @@ msgid "Asks first, then downloads {file} from {place} and checks it; it asks aga
 msgstr "Pregunta abans i després baixa {file} des de {place} i el comprova; torna a preguntar abans que el fitxer nou ocupi el lloc del teu."
 
 #: zypp_desk/pages/apps.py:1106 zypp_desk/pages/home.py:341
-#: zypp_desk/pages/updates.py:1028 zypp_desk/pages/updates.py:1491
-#: zypp_desk/pages/updates.py:1622 zypp_desk/tray.py:706
+#: zypp_desk/pages/updates.py:1050 zypp_desk/pages/updates.py:1617
+#: zypp_desk/pages/updates.py:1748 zypp_desk/tray.py:706
 msgid "Looking…"
 msgstr "Buscant…"
 
@@ -4075,7 +4075,7 @@ msgstr[1] "{n} marcats"
 
 #: zypp_desk/pages/apps.py:1916 zypp_desk/pages/apps.py:1919
 #: zypp_desk/pages/flatpak.py:27 zypp_desk/pages/pkgdetails.py:486
-#: zypp_desk/pages/updates.py:1763 zypp_desk/pages/updates.py:1798
+#: zypp_desk/pages/updates.py:1892 zypp_desk/pages/updates.py:1927
 msgid "Comes from"
 msgstr "Ve de"
 
@@ -4294,7 +4294,7 @@ msgstr "Alguns dels seus noms ja no es demanen: quan instal·lis una versió nov
 #: zypp_desk/pages/bridges.py:370 zypp_desk/pages/drivers.py:121
 #: zypp_desk/pages/expert.py:920 zypp_desk/pages/locks.py:891
 #: zypp_desk/pages/markbar.py:40 zypp_desk/pages/pkgdetails.py:275
-#: zypp_desk/pages/updates.py:1907 zypp_desk/pages/websources.py:852
+#: zypp_desk/pages/updates.py:2036 zypp_desk/pages/websources.py:852
 msgid "In the queue ✓"
 msgstr "A la cua ✓"
 
@@ -5946,7 +5946,7 @@ msgid "Added to the queue: install the Flatpak app {name}."
 msgstr "Posat a la cua: la instal·lació de l'aplicació Flatpak {name}."
 
 #: zypp_desk/pages/flatpak.py:26 zypp_desk/pages/flatpak.py:121
-#: zypp_desk/pages/flatpak.py:157 zypp_desk/pages/updates.py:1762
+#: zypp_desk/pages/flatpak.py:157 zypp_desk/pages/updates.py:1891
 msgid "Branch"
 msgstr "Branca"
 
@@ -6057,7 +6057,7 @@ msgstr "Desinstal·la l'aplicació seleccionada"
 
 #: zypp_desk/pages/flatpak.py:140 zypp_desk/pages/operations.py:65
 #: zypp_desk/pages/packages.py:21 zypp_desk/pages/pkgdetails.py:251
-#: zypp_desk/pages/scripts.py:474 zypp_desk/pages/updates.py:1800
+#: zypp_desk/pages/scripts.py:474 zypp_desk/pages/updates.py:1929
 #: zypp_desk/pages/websources.py:454
 msgid "Installed"
 msgstr "Instal·lat"
@@ -6265,7 +6265,7 @@ msgstr[1] "{n} trobats"
 #: zypp_desk/pages/flatpak.py:494 zypp_desk/pages/keys.py:270
 #: zypp_desk/pages/keys.py:451 zypp_desk/pages/locks.py:329
 #: zypp_desk/pages/locks.py:382 zypp_desk/pages/pkgdetails.py:506
-#: zypp_desk/pages/updates.py:1818
+#: zypp_desk/pages/updates.py:1947
 msgid "Loading…"
 msgstr "Carregant…"
 
@@ -7278,7 +7278,7 @@ msgid "Opens Updates, to choose what to update."
 msgstr "Obre Actualitzacions, per triar què vols actualitzar."
 
 #: zypp_desk/pages/home.py:141 zypp_desk/pages/home.py:218
-#: zypp_desk/pages/updates.py:979 zypp_desk/pages/updates.py:1634
+#: zypp_desk/pages/updates.py:1001 zypp_desk/pages/updates.py:1760
 #: zypp_desk/tray.py:901 zypp_desk/tray.py:1045
 msgid "Update everything…"
 msgstr "Actualitza-ho tot…"
@@ -7351,7 +7351,7 @@ msgstr "Afegeix {language}"
 msgid "Puts {language} in the queue. When you apply it, zypper installs the translations of your programs."
 msgstr "Posa {language} a la cua. Quan l'apliquis, zypper instal·larà les traduccions dels teus programes."
 
-#: zypp_desk/pages/home.py:217 zypp_desk/pages/updates.py:1634
+#: zypp_desk/pages/home.py:217 zypp_desk/pages/updates.py:1760
 #, python-brace-format
 msgid "Update everything ({n})…"
 msgstr "Actualitza-ho tot ({n})…"
@@ -7429,13 +7429,14 @@ msgstr[0] "{n} paquet"
 msgstr[1] "{n} paquets"
 
 #: zypp_desk/pages/home.py:317 zypp_desk/pages/migrate.py:518
+#: zypp_desk/pages/updates.py:1198
 #, python-brace-format
 msgid "{n} Flatpak app"
 msgid_plural "{n} Flatpak apps"
 msgstr[0] "{n} aplicació Flatpak"
 msgstr[1] "{n} aplicacions Flatpak"
 
-#: zypp_desk/pages/home.py:318
+#: zypp_desk/pages/home.py:318 zypp_desk/pages/updates.py:1222
 #, python-brace-format
 msgid "{n} program from the web"
 msgid_plural "{n} programs from the web"
@@ -9212,7 +9213,7 @@ msgid "These buttons only add to the queue: nothing changes until you apply the 
 msgstr "Aquests botons només afegeixen coses a la cua: no canvia res fins que no apliquis la cua."
 
 #: zypp_desk/pages/markbar.py:113 zypp_desk/pages/packages.py:471
-#: zypp_desk/pages/updates.py:1014
+#: zypp_desk/pages/updates.py:1036
 msgid "Unmark all"
 msgstr "Desmarca-ho tot"
 
@@ -9358,6 +9359,10 @@ msgid ""
 "Copy it to the other computer and open it there with Zypp Desk (Settings → Move to another computer, or open the file)."
 msgstr ""
 "Desat a {file}.\n"
+"\n"
+"Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
+"\n"
+"Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
 "\n"
 "Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
 "\n"
@@ -9633,8 +9638,8 @@ msgstr "Afegeix la llengua {code}"
 msgid "your routine"
 msgstr "la teva rutina"
 
-#: zypp_desk/pages/migrate.py:478 zypp_desk/pages/updates.py:1309
-#: zypp_desk/pages/updates.py:1369 zypp_desk/pages/updates.py:2318
+#: zypp_desk/pages/migrate.py:478 zypp_desk/pages/updates.py:1427
+#: zypp_desk/pages/updates.py:1487 zypp_desk/pages/updates.py:2447
 #, python-brace-format
 msgid "Routine: {text}"
 msgstr "Rutina: {text}"
@@ -10082,7 +10087,7 @@ msgstr "Tots els canvis que han instal·lat, tret o actualitzat paquets, amb qu�
 msgid "Nothing yet: changes made with Zypp Desk will show here."
 msgstr "Encara res: aquí sortiran els canvis fets amb Zypp Desk."
 
-#: zypp_desk/pages/operations.py:194 zypp_desk/pages/updates.py:2002
+#: zypp_desk/pages/operations.py:194 zypp_desk/pages/updates.py:2131
 msgid "Close this window. Nothing changes."
 msgstr "Tanca aquesta finestra. No canvia res."
 
@@ -10271,7 +10276,7 @@ msgid "Suggested"
 msgstr "Suggerits"
 
 #: zypp_desk/pages/packages.py:120 zypp_desk/pages/packages.py:471
-#: zypp_desk/pages/updates.py:1012
+#: zypp_desk/pages/updates.py:1034
 msgid "Mark all"
 msgstr "Marca-ho tot"
 
@@ -10412,7 +10417,7 @@ msgstr "no és a cap repositori"
 msgid "These buttons only change the queue. Nothing happens to the computer until you apply the queue."
 msgstr "Aquests botons només canvien la cua. A l'ordinador no li passa res fins que no apliquis la cua."
 
-#: zypp_desk/pages/pkgdetails.py:194 zypp_desk/pages/updates.py:1825
+#: zypp_desk/pages/pkgdetails.py:194 zypp_desk/pages/updates.py:1954
 msgid "Update"
 msgstr "Actualitza"
 
@@ -10507,7 +10512,7 @@ msgstr "La llista de fitxers surt per als paquets instal·lats."
 msgid "The changelog is shown for installed packages."
 msgstr "La llista de canvis surt per als paquets instal·lats."
 
-#: zypp_desk/pages/pkgdetails.py:472 zypp_desk/pages/updates.py:1795
+#: zypp_desk/pages/pkgdetails.py:472 zypp_desk/pages/updates.py:1924
 #: zypp_desk/pages/websources.py:353
 msgid "You have"
 msgstr "La teva versió"
@@ -10702,7 +10707,7 @@ msgstr "No hi ha res per triar."
 msgid "{i} of {n}"
 msgstr "{i} de {n}"
 
-#: zypp_desk/pages/problems.py:894 zypp_desk/pages/updates.py:2194
+#: zypp_desk/pages/problems.py:894 zypp_desk/pages/updates.py:2323
 msgid "Do it now and simulate again"
 msgstr "Fes-ho ara i torna a simular"
 
@@ -10805,7 +10810,7 @@ msgid "not checked yet"
 msgstr "encara no s'ha comprovat"
 
 #: zypp_desk/pages/repos.py:88 zypp_desk/pages/updates.py:833
-#: zypp_desk/pages/updates.py:1571 zypp_desk/pages/updates.py:1753
+#: zypp_desk/pages/updates.py:1697 zypp_desk/pages/updates.py:1882
 #: zypp_desk/tray.py:984
 msgid "could not check"
 msgstr "no s'ha pogut comprovar"
@@ -11077,7 +11082,7 @@ msgstr "L'adreça la fixa el servei {service}."
 msgid "Write a new address for “{name}”, or find it again. A window opens; the change goes to the queue."
 msgstr "Escriu una adreça nova per a «{name}», o torna-la a trobar. S'obre una finestra; el canvi va a la cua."
 
-#: zypp_desk/pages/repos.py:620 zypp_desk/pages/updates.py:1855
+#: zypp_desk/pages/repos.py:620 zypp_desk/pages/updates.py:1984
 msgid "Refresh every repository"
 msgstr "Refresca tots els repositoris"
 
@@ -11781,7 +11786,7 @@ msgstr "Torna a baixar les llistes, encara que semblin al dia (-f)."
 msgid "Some packages (drivers, fonts) ask you to accept a license. With this the answer is yes (-l). The update steps after this one say yes too."
 msgstr "Alguns paquets (controladors, tipus de lletra) demanen que acceptis una llicència. Amb això la resposta és sí (-l). Els passos d'actualització que venen després d'aquest també diuen que sí."
 
-#: zypp_desk/pages/routine_editor.py:68 zypp_desk/pages/updates.py:1947
+#: zypp_desk/pages/routine_editor.py:68 zypp_desk/pages/updates.py:2076
 msgid "Install only what the packages need, not what they suggest (--no-recommends)."
 msgstr "Instal·la només el que necessiten els paquets, no el que suggereixen (--no-recommends)."
 
@@ -13118,8 +13123,8 @@ msgstr "Zypp Desk no ha pogut saber quin repositori té kernel-firmware-all, i p
 msgid "Keep only the firmware this computer needs?"
 msgstr "Conservar només el firmware que necessita aquest ordinador?"
 
-#: zypp_desk/pages/system.py:1073 zypp_desk/pages/updates.py:1574
-#: zypp_desk/pages/updates.py:1822 zypp_desk/tray.py:883
+#: zypp_desk/pages/system.py:1073 zypp_desk/pages/updates.py:1700
+#: zypp_desk/pages/updates.py:1951 zypp_desk/tray.py:883
 msgid "Firmware"
 msgstr "Firmware"
 
@@ -13712,11 +13717,11 @@ msgstr "Executa la rutina com sempre"
 msgid "Only the ticked ones"
 msgstr "Només els marcats"
 
-#: zypp_desk/pages/updates.py:710 zypp_desk/pages/updates.py:1052
+#: zypp_desk/pages/updates.py:710 zypp_desk/pages/updates.py:1074
 msgid "Put the ticked ones in the queue"
 msgstr "Posa els marcats a la cua"
 
-#: zypp_desk/pages/updates.py:710 zypp_desk/pages/updates.py:1049
+#: zypp_desk/pages/updates.py:710 zypp_desk/pages/updates.py:1071
 msgid "Simulate the ticked ones"
 msgstr "Simula els marcats"
 
@@ -13823,512 +13828,553 @@ msgstr "s'executa encara que l'anterior falli ( ; )"
 msgid "only if the previous one worked ( && )"
 msgstr "només si l'anterior ha anat bé ( && )"
 
-#: zypp_desk/pages/updates.py:955
+#: zypp_desk/pages/updates.py:977
 msgid "Your routine"
 msgstr "La teva rutina"
 
-#: zypp_desk/pages/updates.py:959
+#: zypp_desk/pages/updates.py:981
 msgid "Nobody can answer zypper in the middle of a routine, so it runs with -n: it takes its default answers (“yes, continue”) and stops without changing anything when you would have to choose, for example in a conflict."
 msgstr "Enmig d'una rutina ningú no pot respondre a zypper, per això s'executa amb -n: tria les respostes per defecte («sí, continua») i s'atura sense canviar res quan hauries de triar tu, per exemple en un conflicte."
 
-#: zypp_desk/pages/updates.py:963
+#: zypp_desk/pages/updates.py:985
 msgid "Edit the routine…"
 msgstr "Edita la rutina…"
 
-#: zypp_desk/pages/updates.py:964
+#: zypp_desk/pages/updates.py:986
 msgid "Change the steps of your routine, in a window. Nothing runs."
 msgstr "Canvia els passos de la teva rutina, en una finestra. No s'executa res.Canvia els passos de la teva rutina, en una finestra. No s'executa res."
 
-#: zypp_desk/pages/updates.py:965
+#: zypp_desk/pages/updates.py:987
 msgid "Simulate updating everything…"
 msgstr "Simula actualitzar-ho tot…"
 
-#: zypp_desk/pages/updates.py:966
+#: zypp_desk/pages/updates.py:988
 msgid "Opens a window that simulates updating the whole system (zypper dup --dry-run): what would be installed, updated or removed. Nothing changes."
 msgstr "Obre una finestra que simula actualitzar tot el sistema (zypper dup --dry-run): què s'instal·laria, s'actualitzaria o es trauria. No canvia res."
 
-#: zypp_desk/pages/updates.py:970
+#: zypp_desk/pages/updates.py:992
 msgid "Update in parts…"
 msgstr "Actualitza a trossos…"
 
-#: zypp_desk/pages/updates.py:971
+#: zypp_desk/pages/updates.py:993
 msgid "Refreshes the repositories, simulates the update and lets you choose in how many parts to do it. Each part is installed whole before the next one. Nothing changes until you say yes."
 msgstr "Refresca els repositoris, simula l'actualització i et deixa triar en quants trossos fer-la. Cada tros s'instal·la sencer abans del següent. No canvia res fins que dius que sí."
 
-#: zypp_desk/pages/updates.py:974 zypp_desk/pages/updates.py:1146
+#: zypp_desk/pages/updates.py:996 zypp_desk/pages/updates.py:1257
 msgid "Stop after this step"
 msgstr "Atura després d'aquest pas"
 
-#: zypp_desk/pages/updates.py:975
+#: zypp_desk/pages/updates.py:997
 msgid "The step that runs now finishes; the steps after it do not run."
 msgstr "El pas que s'executa ara s'acaba; els passos següents no s'executen."
 
-#: zypp_desk/pages/updates.py:1004
+#: zypp_desk/pages/updates.py:1026
 msgid "What there is to update"
 msgstr "Què hi ha per actualitzar"
 
-#: zypp_desk/pages/updates.py:1013
+#: zypp_desk/pages/updates.py:1035
 msgid "Tick every row of the list. Nothing is queued or run."
 msgstr "Marca totes les files de la llista. No es posa res a la cua ni s'executa res.Marca totes les files de la llista. No es posa res a la cua ni s'executa res."
 
-#: zypp_desk/pages/updates.py:1015
+#: zypp_desk/pages/updates.py:1037
 msgid "Untick every row of the list, to tick only the ones you want. Nothing is queued or run."
 msgstr "Desmarca totes les files de la llista, per marcar només les que vulguis. No es posa res a la cua ni s'executa res."
 
-#: zypp_desk/pages/updates.py:1017
+#: zypp_desk/pages/updates.py:1039
 msgid "Look again"
 msgstr "Torna a mirar"
 
-#: zypp_desk/pages/updates.py:1018
+#: zypp_desk/pages/updates.py:1040
 msgid "Look again for updates, as of the last refresh of the repositories. On Tumbleweed your routine (zypper dup) updates everything at once; here you can pick only some."
 msgstr "Torna a buscar actualitzacions, segons l'última consulta als repositoris. A Tumbleweed la teva rutina (zypper dup) ho actualitza tot alhora; aquí en pots triar només algunes."
 
-#: zypp_desk/pages/updates.py:1023 zypp_desk/routine.py:136
+#: zypp_desk/pages/updates.py:1045 zypp_desk/routine.py:136
 msgid "Refresh the repositories"
 msgstr "Refresca els repositoris"
 
-#: zypp_desk/pages/updates.py:1024
+#: zypp_desk/pages/updates.py:1046
 msgid "Ask every repository for what is new (with the administrator password), then look again: zypper -n -v refresh"
 msgstr "Pregunta a cada repositori què hi ha de nou (amb la contrasenya d'administrador) i després torna a mirar: zypper -n -v refresh"
 
-#: zypp_desk/pages/updates.py:1098
+#: zypp_desk/pages/updates.py:1120 zypp_desk/pages/updates.py:1231
 msgid "Runs your routine, which updates the whole system, not only the ticked rows. It asks first when you unticked some of them."
 msgstr "Executa la teva rutina, que actualitza tot el sistema, no només les files marcades. Primer pregunta si n'has desmarcat alguna."
 
-#: zypp_desk/pages/updates.py:1161
+#: zypp_desk/pages/updates.py:1196
+#, python-brace-format
+msgid "Then the ticked Flatpak app"
+msgid_plural "Then the {n} ticked Flatpak apps"
+msgstr[0] "Després, l'aplicació Flatpak marcada"
+msgstr[1] "Després, les {n} aplicacions Flatpak marcades"
+
+#: zypp_desk/pages/updates.py:1200
+#, python-brace-format
+msgid "Then the ticked firmware"
+msgid_plural "Then the {n} ticked firmware updates"
+msgstr[0] "Després, el firmware marcat"
+msgstr[1] "Després, les {n} actualitzacions de firmware marcades"
+
+#: zypp_desk/pages/updates.py:1202
+#, python-brace-format
+msgid "{n} firmware update"
+msgid_plural "{n} firmware updates"
+msgstr[0] "{n} actualització de firmware"
+msgstr[1] "{n} actualitzacions de firmware"
+
+#: zypp_desk/pages/updates.py:1215
+#, python-brace-format
+msgid "Then the ticked program from the web"
+msgid_plural "Then the {n} ticked programs from the web"
+msgstr[0] "Després, el programa de la web marcat"
+msgstr[1] "Després, els {n} programes de la web marcats"
+
+#: zypp_desk/pages/updates.py:1218
+msgid "downloaded and checked first; then the usual Apply question"
+msgstr "primer es baixa i es comprova; després, la pregunta d'Aplica de sempre"
+
+#: zypp_desk/pages/updates.py:1227
+#, python-brace-format
+msgid "Runs your routine and then, in the same run, what you ticked that the routine does not update: {what}. It asks first when you unticked some rows."
+msgstr "Executa la teva rutina i, després, en la mateixa tanda, el que has marcat i la rutina no actualitza: {what}. Primer pregunta si n'has desmarcat alguna."
+
+#: zypp_desk/pages/updates.py:1272
 msgid "Will stop after this step"
 msgstr "S'aturarà després d'aquest pas"
 
-#: zypp_desk/pages/updates.py:1171
+#: zypp_desk/pages/updates.py:1282
 #, python-brace-format
 msgid "When this step ends, Zypp Desk stops: {command} will not run."
 msgstr "Quan acabi aquest pas, Zypp Desk s'aturarà: {command} no s'executarà."
 
-#: zypp_desk/pages/updates.py:1174
+#: zypp_desk/pages/updates.py:1285
 #, python-brace-format
 msgid "When this step ends, Zypp Desk stops: {command} and {n} more step will not run."
 msgid_plural "When this step ends, Zypp Desk stops: {command} and {n} more steps will not run."
 msgstr[0] "Quan acabi aquest pas, Zypp Desk s'aturarà: {command} i {n} pas més no s'executaran."
 msgstr[1] "Quan acabi aquest pas, Zypp Desk s'aturarà: {command} i {n} passos més no s'executaran."
 
-#: zypp_desk/pages/updates.py:1178
+#: zypp_desk/pages/updates.py:1289
 msgid "When this step ends, Zypp Desk stops: the update will not be simulated or run."
 msgstr "Quan acabi aquest pas, Zypp Desk s'aturarà: l'actualització no se simularà ni s'executarà."
 
-#: zypp_desk/pages/updates.py:1180
+#: zypp_desk/pages/updates.py:1291
 msgid "This is the last step: when it ends, nothing else runs."
 msgstr "Aquest és l'últim pas: quan acabi, no s'executarà res més."
 
-#: zypp_desk/pages/updates.py:1186
+#: zypp_desk/pages/updates.py:1297
 msgid "will not run"
 msgstr "no s'executarà"
 
-#: zypp_desk/pages/updates.py:1237 zypp_desk/pages/updates.py:1263
-#: zypp_desk/pages/updates.py:2178 zypp_desk/pages/updates.py:2241
-#: zypp_desk/pages/updates.py:2446
+#: zypp_desk/pages/updates.py:1348 zypp_desk/pages/updates.py:1374
+#: zypp_desk/pages/updates.py:2307 zypp_desk/pages/updates.py:2370
+#: zypp_desk/pages/updates.py:2575
 msgid "Nothing has been changed."
 msgstr "No s'ha canviat res."
 
-#: zypp_desk/pages/updates.py:1252
+#: zypp_desk/pages/updates.py:1363
 msgid "Your routine has no “zypper dup” that installs, so there is nothing to split into parts. Edit the routine to add one."
 msgstr "La teva rutina no té cap «zypper dup» que instal·li, i per tant no hi ha res per fer a trossos. Edita la rutina per afegir-n'hi un."
 
-#: zypp_desk/pages/updates.py:1296 zypp_desk/pages/updates.py:2257
+#: zypp_desk/pages/updates.py:1408 zypp_desk/pages/updates.py:2386
 msgid "Looking at the free space…"
 msgstr "Mirant l'espai lliure…"
 
-#: zypp_desk/pages/updates.py:1336 zypp_desk/pages/updates.py:2296
+#: zypp_desk/pages/updates.py:1454 zypp_desk/pages/updates.py:2425
 msgid "Free up space"
 msgstr "Allibera espai"
 
-#: zypp_desk/pages/updates.py:1338
+#: zypp_desk/pages/updates.py:1456
 msgid "The routine did not run."
 msgstr "La rutina no s'ha executat."
 
-#: zypp_desk/pages/updates.py:1357
+#: zypp_desk/pages/updates.py:1475
 msgid "The repositories were refreshed; nothing else has been changed."
 msgstr "S'han refrescat els repositoris; no s'ha canviat res més."
 
-#: zypp_desk/pages/updates.py:1381 zypp_desk/pages/updates.py:1461
+#: zypp_desk/pages/updates.py:1499 zypp_desk/pages/updates.py:1587
 msgid "The routine was stopped: the steps after it did not run."
 msgstr "S'ha aturat la rutina: els passos següents no s'han executat."
 
-#: zypp_desk/pages/updates.py:1384 zypp_desk/pages/updates.py:1463
+#: zypp_desk/pages/updates.py:1502 zypp_desk/pages/updates.py:1589
 msgid "The routine stopped with errors: look at the terminal."
 msgstr "La rutina s'ha aturat amb errors: mira el terminal."
 
-#: zypp_desk/pages/updates.py:1394 zypp_desk/pages/updates.py:2120
+#: zypp_desk/pages/updates.py:1512 zypp_desk/pages/updates.py:2249
 msgid "Simulation of zypper dup"
 msgstr "Simulació de zypper dup"
 
-#: zypp_desk/pages/updates.py:1395 zypp_desk/pages/updates.py:2121
+#: zypp_desk/pages/updates.py:1513 zypp_desk/pages/updates.py:2250
 msgid "Simulating…"
 msgstr "Simulant…"
 
-#: zypp_desk/pages/updates.py:1399 zypp_desk/pages/updates.py:2139
-#: zypp_desk/pages/updates.py:2426
+#: zypp_desk/pages/updates.py:1517 zypp_desk/pages/updates.py:2268
+#: zypp_desk/pages/updates.py:2555
 msgid "Not simulated: the administrator password was not given."
 msgstr "No s'ha simulat: no s'ha donat la contrasenya d'administrador."
 
-#: zypp_desk/pages/updates.py:1408 zypp_desk/pages/updates.py:1411
-#: zypp_desk/pages/updates.py:2171 zypp_desk/pages/updates.py:2174
+#: zypp_desk/pages/updates.py:1526 zypp_desk/pages/updates.py:1529
+#: zypp_desk/pages/updates.py:2300 zypp_desk/pages/updates.py:2303
 msgid "zypper found a problem:"
 msgstr "zypper ha trobat un problema:"
 
-#: zypp_desk/pages/updates.py:1414 zypp_desk/pages/updates.py:2176
+#: zypp_desk/pages/updates.py:1532 zypp_desk/pages/updates.py:2305
 msgid "Nothing to do: the system is up to date."
 msgstr "No cal fer res: el sistema està al dia."
 
-#: zypp_desk/pages/updates.py:1424 zypp_desk/pages/updates.py:2520
+#: zypp_desk/pages/updates.py:1542 zypp_desk/pages/updates.py:2649
 msgid "Nothing was freed: the administrator password was not given."
 msgstr "No s'ha alliberat res: no s'ha donat la contrasenya d'administrador."
 
-#: zypp_desk/pages/updates.py:1443
+#: zypp_desk/pages/updates.py:1561
 msgid "running…"
 msgstr "en marxa…"
 
-#: zypp_desk/pages/updates.py:1450
+#: zypp_desk/pages/updates.py:1568
 msgid "did not run: you stopped the routine"
 msgstr "no s'ha executat: has aturat la rutina"
 
-#: zypp_desk/pages/updates.py:1452
+#: zypp_desk/pages/updates.py:1570
 msgid "skipped"
 msgstr "saltat"
 
-#: zypp_desk/pages/updates.py:1454
+#: zypp_desk/pages/updates.py:1572
 #, python-brace-format
 msgid "done (exit code {code})"
 msgstr "fet (codi de sortida {code})"
 
-#: zypp_desk/pages/updates.py:1456
+#: zypp_desk/pages/updates.py:1574
 #, python-brace-format
 msgid "failed (exit code {code})"
 msgstr "ha fallat (codi de sortida {code})"
 
-#: zypp_desk/pages/updates.py:1463
+#: zypp_desk/pages/updates.py:1584
+msgid "being downloaded and checked: look at the terminal"
+msgstr "s'està baixant i comprovant: mira el terminal"
+
+#: zypp_desk/pages/updates.py:1589
 msgid "Routine finished."
 msgstr "Rutina acabada."
 
-#: zypp_desk/pages/updates.py:1475
+#: zypp_desk/pages/updates.py:1601
 msgid "Core libraries or services were updated: restarting the computer is recommended."
 msgstr "S'han actualitzat biblioteques o serveis de base: es recomana reiniciar l'ordinador."
 
-#: zypp_desk/pages/updates.py:1478
+#: zypp_desk/pages/updates.py:1604
 #, python-brace-format
 msgid "No need to restart the computer. These programs still use old files; restart them: {names}"
 msgstr "No cal reiniciar l'ordinador. Aquests programes encara fan servir fitxers antics; reinicia'ls: {names}"
 
-#: zypp_desk/pages/updates.py:1481
+#: zypp_desk/pages/updates.py:1607
 msgid "No need to restart anything."
 msgstr "No cal reiniciar res."
 
-#: zypp_desk/pages/updates.py:1563
+#: zypp_desk/pages/updates.py:1689
 msgid "Packages from the repositories"
 msgstr "Paquets dels repositoris"
 
-#: zypp_desk/pages/updates.py:1572
+#: zypp_desk/pages/updates.py:1698
 #, python-brace-format
 msgid "{old} → file changed"
 msgstr "{old} → el fitxer ha canviat"
 
-#: zypp_desk/pages/updates.py:1625
+#: zypp_desk/pages/updates.py:1751
 #, python-brace-format
 msgid "{n} update waiting."
 msgid_plural "{n} updates waiting."
 msgstr[0] "{n} actualització pendent."
 msgstr[1] "{n} actualitzacions pendents."
 
-#: zypp_desk/pages/updates.py:1627 zypp_desk/pages/updates.py:1628
+#: zypp_desk/pages/updates.py:1753 zypp_desk/pages/updates.py:1754
 msgid "Everything is up to date."
 msgstr "Tot està al dia."
 
-#: zypp_desk/pages/updates.py:1630
+#: zypp_desk/pages/updates.py:1756
 #, python-brace-format
 msgid "(could not look: {error})"
 msgstr "(no s'ha pogut mirar: {error})"
 
-#: zypp_desk/pages/updates.py:1693
+#: zypp_desk/pages/updates.py:1822
 msgid "Tick one or more rows first."
 msgstr "Primer marca una fila o més."
 
-#: zypp_desk/pages/updates.py:1700
+#: zypp_desk/pages/updates.py:1829
 #, python-brace-format
 msgid "Puts {names} in the queue and simulates the queue (zypper --dry-run): what would be installed, updated or removed. Nothing changes."
 msgstr "Posa {names} a la cua i simula la cua (zypper --dry-run): què s'instal·laria, s'actualitzaria o es trauria. No canvia res."
 
-#: zypp_desk/pages/updates.py:1703
+#: zypp_desk/pages/updates.py:1832
 msgid "Programs from the web are downloaded and checked first: zypper can only simulate them with the file."
 msgstr "Primer es baixen i es comproven els programes de la web: zypper només els pot simular amb el fitxer."
 
-#: zypp_desk/pages/updates.py:1706
+#: zypp_desk/pages/updates.py:1835
 msgid "What the queue holds already is simulated with them."
 msgstr "El que ja hi ha a la cua se simula juntament amb ells."
 
-#: zypp_desk/pages/updates.py:1707
+#: zypp_desk/pages/updates.py:1836
 #, python-brace-format
 msgid "Puts {names} in the queue. Nothing changes until you apply the queue."
 msgstr "Posa {names} a la cua. No canvia res fins que no apliquis la cua."
 
-#: zypp_desk/pages/updates.py:1709
+#: zypp_desk/pages/updates.py:1838
 msgid "Programs from the web are downloaded and checked first, then they join the queue."
 msgstr "Primer es baixen i es comproven els programes de la web, i després entren a la cua."
 
-#: zypp_desk/pages/updates.py:1711
+#: zypp_desk/pages/updates.py:1840
 msgid "The queue will run:"
 msgstr "La cua executarà:"
 
-#: zypp_desk/pages/updates.py:1780
+#: zypp_desk/pages/updates.py:1909
 msgid "the file changed: download it to see its version"
 msgstr "el fitxer ha canviat: baixa'l per veure'n la versió"
 
-#: zypp_desk/pages/updates.py:1782
+#: zypp_desk/pages/updates.py:1911
 msgid "Download the new version"
 msgstr "Baixa la versió nova"
 
-#: zypp_desk/pages/updates.py:1784
+#: zypp_desk/pages/updates.py:1913
 #, python-brace-format
 msgid "Downloads the new version of {name} from {where} and checks it; then it goes to the queue. Nothing is installed until you apply the queue."
 msgstr "Baixa la versió nova del programa {name}, que és a {where}, i la comprova; després va a la cua. No s'instal·la res fins que no apliquis la cua."
 
-#: zypp_desk/pages/updates.py:1798
+#: zypp_desk/pages/updates.py:1927
 #, python-brace-format
 msgid "LVFS (fwupd.org), where {vendor} publishes its firmware"
 msgstr "LVFS (fwupd.org), on {vendor} publica el seu firmware"
 
-#: zypp_desk/pages/updates.py:1800
+#: zypp_desk/pages/updates.py:1929
 msgid "when the computer restarts, before Linux starts"
 msgstr "quan es reiniciï l'ordinador, abans que s'engegui Linux"
 
-#: zypp_desk/pages/updates.py:1801
+#: zypp_desk/pages/updates.py:1930
 msgid "at once, while you work"
 msgstr "de seguida, mentre treballes"
 
-#: zypp_desk/pages/updates.py:1803
+#: zypp_desk/pages/updates.py:1932
 msgid "Urgency"
 msgstr "Urgència"
 
-#: zypp_desk/pages/updates.py:1803
+#: zypp_desk/pages/updates.py:1932
 msgid "high: install it soon"
 msgstr "alta: instal·la'l aviat"
 
-#: zypp_desk/pages/updates.py:1804
+#: zypp_desk/pages/updates.py:1933
 msgid "Plug in the charger and do not switch the computer off while it updates."
 msgstr "Endolla el carregador i no apaguis l'ordinador mentre s'actualitza."
 
-#: zypp_desk/pages/updates.py:1812
+#: zypp_desk/pages/updates.py:1941
 msgid "What changes"
 msgstr "Què canvia"
 
-#: zypp_desk/pages/updates.py:1816 zypp_desk/pages/updates.py:1818
+#: zypp_desk/pages/updates.py:1945 zypp_desk/pages/updates.py:1947
 msgid "All devices"
 msgstr "Tots els dispositius"
 
-#: zypp_desk/pages/updates.py:1816
+#: zypp_desk/pages/updates.py:1945
 msgid "Every device fwupd knows"
 msgstr "Tots els dispositius que coneix fwupd"
 
-#: zypp_desk/pages/updates.py:1828
+#: zypp_desk/pages/updates.py:1957
 #, python-brace-format
 msgid "Puts the update of {name} in the queue. Nothing changes until you apply the queue, which runs:"
 msgstr "Posa a la cua l'actualització per a {name}. No canvia res fins que no apliquis la cua, que executa:"
 
-#: zypp_desk/pages/updates.py:1896
+#: zypp_desk/pages/updates.py:2025
 #, python-brace-format
 msgid "{n} update added to the queue: simulate it or apply it below."
 msgid_plural "{n} updates added to the queue: simulate them or apply them below."
 msgstr[0] "S'ha posat {n} actualització a la cua: simula-la o aplica-la a baix."
 msgstr[1] "S'han posat {n} actualitzacions a la cua: simula-les o aplica-les a baix."
 
-#: zypp_desk/pages/updates.py:1899
+#: zypp_desk/pages/updates.py:2028
 #, python-brace-format
 msgid "{n} program from the web is being downloaded and checked; it joins the queue when it is ready (look at the terminal)."
 msgid_plural "{n} programs from the web are being downloaded and checked one after the other; each joins the queue when it is ready (look at the terminal)."
 msgstr[0] "S'està baixant i comprovant {n} programa de la web; entrarà a la cua quan estigui a punt (mira el terminal)."
 msgstr[1] "S'estan baixant i comprovant {n} programes de la web, un darrere l'altre; cadascun entrarà a la cua quan estigui a punt (mira el terminal)."
 
-#: zypp_desk/pages/updates.py:1920
+#: zypp_desk/pages/updates.py:2049
 msgid "Nothing reached the queue, so there is nothing to simulate."
 msgstr "No ha arribat res a la cua, així que no hi ha res per simular."
 
-#: zypp_desk/pages/updates.py:1927
+#: zypp_desk/pages/updates.py:2056
 msgid "Nothing reached the queue, so there is nothing to apply."
 msgstr "No ha arribat res a la cua, així que no hi ha res per aplicar."
 
-#: zypp_desk/pages/updates.py:1934 zypp_desk/pages/updates.py:1997
+#: zypp_desk/pages/updates.py:2063 zypp_desk/pages/updates.py:2126
 msgid "Simulate updating everything"
 msgstr "Simula actualitzar-ho tot"
 
-#: zypp_desk/pages/updates.py:1937
+#: zypp_desk/pages/updates.py:2066
 msgid "What would 'zypper dup' do?"
 msgstr "Què faria «zypper dup»?"
 
-#: zypp_desk/pages/updates.py:1941
+#: zypp_desk/pages/updates.py:2070
 msgid "Allow a change of vendor (--allow-vendor-change)"
 msgstr "Permet un canvi de proveïdor (--allow-vendor-change)"
 
-#: zypp_desk/pages/updates.py:1942
+#: zypp_desk/pages/updates.py:2071
 msgid "Let a package move to another vendor, for example from openSUSE to Packman. It starts as zypp.conf says (solver.dupAllowVendorChange): the command gets an option only when you choose otherwise."
 msgstr "Deixa que un paquet passi a un altre proveïdor, per exemple d'openSUSE a Packman. Al principi està com diu zypp.conf (solver.dupAllowVendorChange): l'ordre només porta una opció si tries el contrari."
 
-#: zypp_desk/pages/updates.py:1946
+#: zypp_desk/pages/updates.py:2075
 msgid "Without recommended packages (--no-recommends)"
 msgstr "Sense paquets recomanats (--no-recommends)"
 
-#: zypp_desk/pages/updates.py:1949
+#: zypp_desk/pages/updates.py:2078
 msgid "Allow downgrades (--allow-downgrade)"
 msgstr "Permet rebaixar versions (--allow-downgrade)"
 
-#: zypp_desk/pages/updates.py:1950
+#: zypp_desk/pages/updates.py:2079
 msgid "Let zypper install an older version when a repository only has that one (--allow-downgrade)."
 msgstr "Deixa que zypper instal·li una versió més antiga quan un repositori només té aquella (--allow-downgrade)."
 
-#: zypp_desk/pages/updates.py:1954 zypp_desk/pages/updates.py:2047
+#: zypp_desk/pages/updates.py:2083 zypp_desk/pages/updates.py:2176
 msgid "From every enabled repository"
 msgstr "Tots els repositoris actius"
 
-#: zypp_desk/pages/updates.py:1963
+#: zypp_desk/pages/updates.py:2092
 msgid "Only from:"
 msgstr "Només de:"
 
-#: zypp_desk/pages/updates.py:1980
+#: zypp_desk/pages/updates.py:2109
 msgid "It asks for the administrator password. Programs from the web are not in it."
 msgstr "Demana la contrasenya d'administrador. Els programes de la web no hi surten."
 
-#: zypp_desk/pages/updates.py:1981
+#: zypp_desk/pages/updates.py:2110
 msgid "zypper needs root even to simulate, and it does not know a program from the web until its file is downloaded: tick those in the list and simulate them with the button under it."
 msgstr "zypper necessita root fins i tot per simular, i no coneix un programa de la web fins que no se'n baixa el fitxer: aquests, marca'ls a la llista i simula'ls amb el botó de sota."
 
-#: zypp_desk/pages/updates.py:1994
+#: zypp_desk/pages/updates.py:2123
 msgid "Update everything with these options…"
 msgstr "Actualitza-ho tot amb aquestes opcions…"
 
-#: zypp_desk/pages/updates.py:2088
+#: zypp_desk/pages/updates.py:2217
 #, python-brace-format
 msgid "Simulate: {command}"
 msgstr "Simula: {command}"
 
-#: zypp_desk/pages/updates.py:2089
+#: zypp_desk/pages/updates.py:2218
 #, python-brace-format
 msgid "Run: {command}"
 msgstr "Executa: {command}"
 
-#: zypp_desk/pages/updates.py:2092
+#: zypp_desk/pages/updates.py:2221
 msgid "Updates the whole system with the options above. First it simulates the update (unless it was just simulated with these options), then it asks you with the numbers: how big it is and whether it fits on the disk."
 msgstr "Actualitza tot el sistema amb les opcions de dalt. Primer simula l'actualització (tret que s'acabi de simular amb aquestes opcions) i després t'ho pregunta amb les xifres: com és de gran i si hi cap al disc."
 
-#: zypp_desk/pages/updates.py:2096
+#: zypp_desk/pages/updates.py:2225
 msgid "Shows what updating the whole system with the options above would install, update or remove. Nothing changes."
 msgstr "Mostra què instal·laria, actualitzaria o trauria actualitzar tot el sistema amb les opcions de dalt. No canvia res."
 
-#: zypp_desk/pages/updates.py:2166 zypp_desk/simulation.py:708
+#: zypp_desk/pages/updates.py:2295 zypp_desk/simulation.py:708
 #: zypp_desk/simulation.py:826
 #, python-brace-format
 msgid "Download: {size}"
 msgstr "Baixada: {size}"
 
-#: zypp_desk/pages/updates.py:2195
+#: zypp_desk/pages/updates.py:2324
 msgid "The dup is only simulated: what you choose here runs at once (with the password), and then the dup is simulated again."
 msgstr "El dup només s'ha simulat: el que triïs aquí s'executa de seguida (amb la contrasenya), i després es torna a simular el dup."
 
-#: zypp_desk/pages/updates.py:2202
+#: zypp_desk/pages/updates.py:2331
 msgid "Zypp Desk will remind you tomorrow morning. Nothing has been changed."
 msgstr "Zypp Desk t'ho recordarà demà al matí. No s'ha canviat res."
 
-#: zypp_desk/pages/updates.py:2287
+#: zypp_desk/pages/updates.py:2416
 msgid "zypper dup"
 msgstr "zypper dup"
 
-#: zypp_desk/pages/updates.py:2291
+#: zypp_desk/pages/updates.py:2420
 msgid "zypper dup, only download"
 msgstr "zypper dup, només baixar"
 
-#: zypp_desk/pages/updates.py:2338
+#: zypp_desk/pages/updates.py:2467
 #, python-brace-format
 msgid "The update in parts stopped at part {i} of {n}: the parts after it and the full update did not run. What it downloaded and did not install stays in the package cache, so the next try does not download it again."
 msgstr "L'actualització a trossos s'ha aturat al tros {i} de {n}: els trossos següents i l'actualització completa no s'han executat. El que s'ha baixat i no s'ha instal·lat es queda a la memòria cau de paquets, i així el pròxim intent no ho torna a baixar."
 
-#: zypp_desk/pages/updates.py:2358
+#: zypp_desk/pages/updates.py:2487
 msgid "The free space could not be read, so the update cannot be split into parts. Nothing has been changed."
 msgstr "No s'ha pogut llegir l'espai lliure, i per tant l'actualització no es pot fer a trossos. No s'ha canviat res."
 
-#: zypp_desk/pages/updates.py:2362
+#: zypp_desk/pages/updates.py:2491
 msgid "Working out the parts…"
 msgstr "Calculant els trossos…"
 
-#: zypp_desk/pages/updates.py:2375
+#: zypp_desk/pages/updates.py:2504
 #, python-brace-format
 msgid "The parts could not be worked out: {error}"
 msgstr "No s'han pogut calcular els trossos: {error}"
 
-#: zypp_desk/pages/updates.py:2387
+#: zypp_desk/pages/updates.py:2516
 msgid "This update is too small to split into parts: “Update everything…” does it at once. The repositories were refreshed; nothing else has been changed."
 msgstr "Aquesta actualització és massa petita per fer-la a trossos: «Actualitza-ho tot…» la fa d'un cop. S'han refrescat els repositoris; no s'ha canviat res més."
 
-#: zypp_desk/pages/updates.py:2417
+#: zypp_desk/pages/updates.py:2546
 #, python-brace-format
 msgid "Simulation of {n} part"
 msgid_plural "Simulation of {n} parts"
 msgstr[0] "Simulació d'un tros"
 msgstr[1] "Simulació de {n} trossos"
 
-#: zypp_desk/pages/updates.py:2419
+#: zypp_desk/pages/updates.py:2548
 #, python-brace-format
 msgid "Checking the part with a simulation before asking…"
 msgid_plural "Checking each of the {n} parts with a simulation before asking…"
 msgstr[0] "Comprovant el tros amb una simulació abans de preguntar…"
 msgstr[1] "Comprovant cadascun dels {n} trossos amb una simulació abans de preguntar…"
 
-#: zypp_desk/pages/updates.py:2455
+#: zypp_desk/pages/updates.py:2584
 #, python-brace-format
 msgid "Left to the full update at the end (their update needs a decision): {names}"
 msgstr "Queden per a l'actualització completa del final (per actualitzar-los cal una decisió): {names}"
 
-#: zypp_desk/pages/updates.py:2461
+#: zypp_desk/pages/updates.py:2590
 msgid "zypper could not simulate a part of the update, so nothing has been changed:"
 msgstr "zypper no ha pogut simular un tros de l'actualització, i per això no s'ha canviat res:"
 
-#: zypp_desk/pages/updates.py:2469
+#: zypp_desk/pages/updates.py:2598
 msgid "It cannot be done in these parts: checking them with simulations showed that they do not work on their own. The next question says what can be done."
 msgstr "No es pot fer en aquests trossos: en comprovar-los amb simulacions, s'ha vist que no funcionen per separat. La pregunta següent diu què es pot fer."
 
-#: zypp_desk/pages/updates.py:2481
+#: zypp_desk/pages/updates.py:2610
 #, python-brace-format
 msgid "zypper dup, in {n} part"
 msgid_plural "zypper dup, in {n} parts"
 msgstr[0] "zypper dup, en {n} tros"
 msgstr[1] "zypper dup, en {n} trossos"
 
-#: zypp_desk/pages/updates.py:2495
+#: zypp_desk/pages/updates.py:2624
 #, python-brace-format
 msgid "Nothing has been changed. The reminder could not be saved: {error}"
 msgstr "No s'ha canviat res. No s'ha pogut desar el recordatori: {error}"
 
-#: zypp_desk/pages/updates.py:2505
+#: zypp_desk/pages/updates.py:2634
 #, python-brace-format
 msgid "Nothing has been changed. You will be reminded tomorrow at {time}."
 msgstr "No s'ha canviat res. Demà a les {time} t'ho recordarà."
 
-#: zypp_desk/pages/updates.py:2507
+#: zypp_desk/pages/updates.py:2636
 msgid "Nothing has been changed. The tray icon, which reminds you, could not be started: look at the update again tomorrow."
 msgstr "No s'ha canviat res. No s'ha pogut engegar la icona de la safata, que és la que t'ho recorda: torna a mirar l'actualització demà."
 
-#: zypp_desk/pages/updates.py:2514
+#: zypp_desk/pages/updates.py:2643
 msgid "Downloaded. When you are ready, run the update: it will not download it again."
 msgstr "Baixat. Quan estiguis a punt, fes l'actualització: no ho tornarà a baixar."
 
-#: zypp_desk/pages/updates.py:2515
+#: zypp_desk/pages/updates.py:2644
 msgid "The download stopped with errors: look at the terminal."
 msgstr "La baixada s'ha aturat amb errors: mira el terminal."
 
-#: zypp_desk/pages/updates.py:2523
+#: zypp_desk/pages/updates.py:2652
 msgid "Simulating the update again…"
 msgstr "Tornant a simular l'actualització…"
 
-#: zypp_desk/pages/updates.py:2530
+#: zypp_desk/pages/updates.py:2659
 msgid "zypper dup finished."
 msgstr "zypper dup ha acabat."
 
-#: zypp_desk/pages/updates.py:2530
+#: zypp_desk/pages/updates.py:2659
 msgid "zypper dup stopped with errors: look at the terminal."
 msgstr "zypper dup s'ha aturat amb errors: mira el terminal."
 

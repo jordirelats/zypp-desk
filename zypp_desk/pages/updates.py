@@ -31,7 +31,7 @@ from ..runner import Step
 from ..simulation import CATEGORIES, disk_text, human_size, parse_dry_run, summary_lines
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
-from ..ui import Card, Chip, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted, tool
+from ..ui import Card, Chip, ElidedLabel, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted, tool
 from .pkgdetails import PackageDetails, table
 
 FIRMWARE_COLOR = "#16a085"
@@ -889,7 +889,7 @@ STOPPING_CSS = (f"QPushButton:disabled {{ color: {ORANGE}; border: 1px solid {OR
 
 
 class StepBox(QFrame):
-    def __init__(self, number, step, parent=None):
+    def __init__(self, number, step, parent=None, elide=False):
         super().__init__(parent)
         self.setObjectName("step")
         self.number = number
@@ -908,17 +908,23 @@ class StepBox(QFrame):
         f.setBold(True)
         title.setFont(f)
         title.setWordWrap(True)  # German titles are long: they wrap instead of widening the window
-        cmd = QLabel(getattr(step, "band_cmd", None) or step.display(), self)
+        if elide:  # one line that ends with "…": long names (org.freedesktop.Platform…) must not widen the band
+            cmd = ElidedLabel(getattr(step, "band_cmd", None) or step.display(), self)
+        else:
+            cmd = QLabel(getattr(step, "band_cmd", None) or step.display(), self)
+            cmd.setWordWrap(True)
         cmd.setTextFormat(Qt.TextFormat.PlainText)
         cmd.setFont(mono())
         cmd.setStyleSheet("color: palette(link);")
         cmd.setToolTip(step.display())
+        if elide:
+            cmd.set_full_text(cmd.full_text())  # the tooltip stays the whole command
+            cmd.setToolTip(step.display())
         nb = "\u00a0"  # keep "( ; )" together when the line wraps
         cond = (_("runs even if the previous one failed ( ; )").replace("( ; )", f"({nb};{nb})")
                 if step.cond == "always" and number > 1 else
                 _("only if the previous one worked ( && )").replace("( && )", f"({nb}&&{nb})")
                 if step.cond == "success" else "")
-        cmd.setWordWrap(True)
         self.state_lbl = muted(cond, self)
         v.addWidget(title)
         v.addWidget(cmd)
@@ -934,6 +940,31 @@ class StepBox(QFrame):
         self.badge.setStyleSheet(f"border-radius: 12px; background: {color}; color: white; font-weight: bold;")
         if text:
             self.state_lbl.setText(text)
+
+
+class ExtraStepBox(StepBox):
+    """A box after the routine's own: what is ticked in the list and the routine does not update ("Update
+    everything" does it after the routine, in the same run). Dashed while it waits; its command on one line."""
+
+    def __init__(self, number, step, parent=None):
+        super().__init__(number, step, parent, elide=True)
+
+    def set_state(self, state, text=None):
+        super().set_state(state, text)
+        if state == "pending":
+            self.setStyleSheet("#step { border: 1px dashed palette(highlight); border-radius: 5px; background: none; }")
+
+
+class _LaterNote:
+    """A box of the band that is not a command: the programs from the web, downloaded and checked after the
+    routine, which then go through the usual Apply question."""
+    cond = "later"
+
+    def __init__(self, title, cmd):
+        self.band_title, self.band_cmd = title, cmd
+
+    def display(self):
+        return self.band_cmd
 
 
 class UpdatesPage(Page):
@@ -1119,6 +1150,95 @@ class UpdatesPage(Page):
             box = StepBox(i, st, self)
             self.boxes.append(box)
             self.strip.addWidget(box, 1)
+        self.extra_boxes = []
+        if not custom:
+            self._show_extras()
+
+    # ------------------------------------------------ what "Update everything" does after the routine
+    def extra_rows(self):
+        """The ticked rows the routine does not update: Flatpak apps when it has no "flatpak update", firmware when
+        it has no "fwupdmgr update", and programs from the web, which no routine updates. "Update everything" does
+        them after the routine, so that it does what its number says."""
+        kinds = self.routine_kinds()
+        return [row for row, on in self._tick_rows()
+                if on and row["kind"] in ("flatpak", "firmware", "web") and row["kind"] not in kinds]
+
+    def extra_plan(self):
+        """(rows, steps, web names): the queue's own steps for the ticked Flatpak apps and firmware the routine does
+        not update (each runs even if the step before failed: they do not depend on zypper), and the programs from
+        the web, which are downloaded and checked after the routine and then go through the usual Apply question."""
+        rows = self.extra_rows()
+        acts = self._ticked_actions([r for r in rows if r["kind"] in ("flatpak", "firmware")])
+        steps = []
+        if acts:
+            from ..txqueue import TxQueue
+            q = TxQueue(getattr(self.ctx.queue, "settings", None) or self.ctx.settings)
+            with q.batch():
+                for a in acts:
+                    q.add(a)
+            steps = list(q.steps())
+            for st in steps:
+                st.cond = "always"
+        return rows, steps, [r["name"] for r in rows if r["kind"] == "web"]
+
+    def _show_extras(self):
+        """The boxes after the routine's: what "Update everything" will also do (the ticked rows it does not
+        update), and the green button's tooltip that says so. Again whenever the ticks or the list change."""
+        if getattr(self, "_running", False):
+            return  # the boxes of this run follow its steps until it ends
+        for b in getattr(self, "extra_boxes", []):
+            self.strip.removeWidget(b)
+            b.hide()
+            b.deleteLater()
+        self.boxes = [b for b in getattr(self, "boxes", []) if not isinstance(b, ExtraStepBox)]
+        self.extra_boxes, self._extra_steps, self._extra_web, self._extra_note = [], [], [], None
+        if getattr(self, "_band_custom", False) or not hasattr(self, "up_list"):
+            return
+        rows, steps, web = self.extra_plan()
+        self._extra_steps, self._extra_web = steps, web
+        n = len(self.boxes)
+        what = []
+        for st in steps:
+            kind = "flatpak" if st.program == "flatpak" else "firmware"
+            count = sum(1 for r in rows if r["kind"] == kind)
+            if kind == "flatpak":
+                st.band_title = ngettext("Then the ticked Flatpak app", "Then the {n} ticked Flatpak apps",
+                                         count).format(n=count)
+                what.append(ngettext("{n} Flatpak app", "{n} Flatpak apps", count).format(n=count))
+            else:
+                st.band_title = ngettext("Then the ticked firmware", "Then the {n} ticked firmware updates",
+                                         count).format(n=count)
+                what.append(ngettext("{n} firmware update", "{n} firmware updates", count).format(n=count))
+            args = list(st.args)
+            if "--" in args:  # one name and "… and 3 more" (the box stays as low as the routine's; the tooltip
+                i = args.index("--")  # has the whole command)
+                names = args[i + 1:]
+                st.band_cmd = " ".join([st.program, *args[:i + 1], *names[:1]]) + (
+                    " " + _more(len(names) - 1) if len(names) > 1 else "")
+            n += 1
+            box = ExtraStepBox(n, st, self)
+            self.extra_boxes.append(box)
+            self.strip.addWidget(box, 1)
+        if web:
+            n += 1
+            note = _LaterNote(ngettext("Then the ticked program from the web", "Then the {n} ticked programs from "
+                                       "the web", len(web)).format(n=len(web)), ", ".join(web))
+            box = ExtraStepBox(n, note, self)
+            box.state_lbl.setText(_("downloaded and checked first; then the usual Apply question"))
+            self._extra_note = box
+            self.extra_boxes.append(box)
+            self.strip.addWidget(box, 1)
+            what.append(ngettext("{n} program from the web", "{n} programs from the web", len(web)).format(
+                n=len(web)))
+        text = self.ctx.settings["routine"]
+        if what:
+            self.run_btn.setToolTip(
+                _("Runs your routine and then, in the same run, what you ticked that the routine does not update: "
+                  "{what}. It asks first when you unticked some rows.").format(what=", ".join(what))
+                + "\n" + text + "\n" + "\n".join(st.display() for st in steps))
+        else:
+            self.run_btn.setToolTip(_("Runs your routine, which updates the whole system, not only the ticked rows. "
+                                      "It asks first when you unticked some of them.") + "\n" + text)
 
     def _restore_band(self):
         """After a run in parts (or its question), the band shows the saved routine again:
@@ -1268,8 +1388,9 @@ class UpdatesPage(Page):
     def _ask_whole(self, ticked, beyond):
         """"Update the whole system?": what the routine does beyond the ticks. 'no', 'only', 'all' or None."""
         kinds = self.routine_kinds()
-        whole = sum(1 for r in ticked if r["kind"] in kinds) + len(beyond)
-        dlg = whole_question(self, ticked, beyond, whole, self.steps,
+        extra_rows, extra_steps, _web = self.extra_plan()
+        whole = sum(1 for r in ticked if r["kind"] in kinds) + len(beyond) + len(extra_rows)
+        dlg = whole_question(self, ticked, beyond, whole, list(self.steps) + extra_steps,
                              self._queue_preview(self._ticked_actions(ticked)))
         try:
             return dlg.exec()
@@ -1300,7 +1421,13 @@ class UpdatesPage(Page):
         self._start_routine(self.steps)
 
     def _start_routine(self, steps):
-        self.run_steps = steps
+        extra, self._run_web = [], []
+        if steps is self.steps:  # the saved routine: then what is ticked and the routine does not update
+            self._show_extras()
+            extra, self._run_web = list(self._extra_steps), list(self._extra_web)
+            # the boxes of the band follow the steps of the run: the routine's, then the extra commands
+            self.boxes = self.boxes + [b for b in self.extra_boxes if b is not self._extra_note]
+        self.run_steps = list(steps) + extra
         self.result_lbl.setText("")
         self.result_lbl.hide()
         # before ctx.run: the routine may end inside it (no helper, no password) and _routine_done
@@ -1457,6 +1584,14 @@ class UpdatesPage(Page):
 
     def _routine_done(self, ok):
         self._set_running(False)
+        web, self._run_web = getattr(self, "_run_web", []), []
+        stopped = getattr(self.ctx.runner, "stopped", False) or getattr(self, "_stop_asked", False)
+        if web and not stopped:
+            # the ticked programs from the web: downloaded and checked now, then the usual Apply question
+            note = getattr(self, "_extra_note", None)
+            if note is not None:
+                note.set_state("running", _("being downloaded and checked: look at the terminal"))
+            self.ctx.pages["websources"].get_new_versions(web, on_finished=self._apply_queue)
         if not ok and getattr(self.ctx.runner, "stopped", False):
             self.result_lbl.setText(_("The routine was stopped: the steps after it did not run."))
         else:
@@ -1680,7 +1815,10 @@ class UpdatesPage(Page):
         return out
 
     def _update_tick_buttons(self):
-        """The buttons under the list say what they act on: the one ticked row by name, or how many."""
+        """The buttons under the list say what they act on: the one ticked row by name, or how many. The band shows
+        again what "Update everything" does after the routine."""
+        if not getattr(self, "_band_custom", False) and hasattr(self, "boxes"):
+            self._show_extras()
         rows = [row for row, on in self._tick_rows() if on]
         sim, queue, _only = tick_labels(rows)
         n = len(rows)
