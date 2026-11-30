@@ -175,7 +175,7 @@ find . -name '__pycache__' -prune -exec rm -rf {} +
 %dir %{_sysconfdir}/%{name}
 %ghost %{_sysconfdir}/%{name}/download-ahead
 # CacheDirectory= of the refresh and check services (systemd makes it; fwupdmgr may keep its downloads there)
-%ghost %dir %{_localstatedir}/cache/%{name}-refresh
+%ghost %dir %attr(0755,root,root) %{_localstatedir}/cache/%{name}-refresh
 %{_datadir}/polkit-1/actions/%{app_id}.policy
 %{_datadir}/polkit-1/rules.d/50-%{app_id}.rules
 %{_datadir}/applications/%{app_id}.desktop
