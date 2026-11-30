@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-11-30 11:01+0100\n"
+"POT-Creation-Date: 2026-11-30 12:47+0100\n"
 "PO-Revision-Date: 2026-11-25 14:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: German\n"
@@ -15987,7 +15987,7 @@ msgid "When applying the queue"
 msgstr "Beim Anwenden der Warteschlange"
 
 #: zypp_desk/pages/system.py:878 zypp_desk/pages/system.py:891
-#: zypp_desk/terminal.py:293
+#: zypp_desk/terminal.py:295
 msgid "Terminal"
 msgstr "Terminal"
 
@@ -20771,64 +20771,64 @@ msgid "zypper removes the queue's packages and these ones with them, now."
 msgstr ""
 "zypper entfernt jetzt die Pakete der Warteschlange und diese mit ihnen."
 
-#: zypp_desk/terminal.py:167
+#: zypp_desk/terminal.py:168
 #, python-brace-format
 msgid "the same line {n} more times"
 msgstr "dieselbe Zeile noch {n} Mal"
 
-#: zypp_desk/terminal.py:297
+#: zypp_desk/terminal.py:305
 msgid "Only warnings and errors"
 msgstr "Nur Warnungen und Fehler"
 
-#: zypp_desk/terminal.py:300
+#: zypp_desk/terminal.py:308
 msgid "Show only the lines with a warning or an error."
 msgstr "Nur die Zeilen mit einer Warnung oder einem Fehler anzeigen."
 
-#: zypp_desk/terminal.py:303
+#: zypp_desk/terminal.py:311
 msgid "Copy everything the terminal shows."
 msgstr "Alles kopieren, was das Terminal zeigt."
 
-#: zypp_desk/terminal.py:303
+#: zypp_desk/terminal.py:311
 msgid "Copy the output"
 msgstr "Ausgabe kopieren"
 
-#: zypp_desk/terminal.py:304
+#: zypp_desk/terminal.py:312
 msgid "Save everything the terminal shows in a text file."
 msgstr "Alles, was das Terminal zeigt, in einer Textdatei speichern."
 
-#: zypp_desk/terminal.py:304
+#: zypp_desk/terminal.py:312
 msgid "Save the output…"
 msgstr "Ausgabe speichern …"
 
-#: zypp_desk/terminal.py:305
+#: zypp_desk/terminal.py:313
 msgid "Clear the terminal"
 msgstr "Terminal leeren"
 
-#: zypp_desk/terminal.py:305
+#: zypp_desk/terminal.py:313
 msgid "Clear what the terminal shows. Nothing else changes."
 msgstr "Die Anzeige des Terminals leeren. Sonst ändert sich nichts."
 
-#: zypp_desk/terminal.py:307
+#: zypp_desk/terminal.py:315
 msgid "Hide the terminal"
 msgstr "Terminal ausblenden"
 
-#: zypp_desk/terminal.py:307
+#: zypp_desk/terminal.py:315
 msgid "Hide the terminal; “Show the terminal” brings it back."
 msgstr "Das Terminal ausblenden; „Terminal anzeigen“ holt es zurück."
 
-#: zypp_desk/terminal.py:341
+#: zypp_desk/terminal.py:349
 msgid "What the messages mean"
 msgstr "Was die Meldungen bedeuten"
 
-#: zypp_desk/terminal.py:349
+#: zypp_desk/terminal.py:357
 msgid "What to do:"
 msgstr "Was zu tun ist:"
 
-#: zypp_desk/terminal.py:363
+#: zypp_desk/terminal.py:371
 msgid "Save the terminal output"
 msgstr "Terminalausgabe speichern"
 
-#: zypp_desk/terminal.py:364
+#: zypp_desk/terminal.py:372
 msgid "Text files (*.txt)"
 msgstr "Textdateien (*.txt)"
 

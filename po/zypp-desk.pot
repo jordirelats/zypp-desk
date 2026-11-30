@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-11-30 11:01+0100\n"
+"POT-Creation-Date: 2026-11-30 12:47+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -14128,7 +14128,7 @@ msgid "When applying the queue"
 msgstr ""
 
 #: zypp_desk/pages/system.py:878 zypp_desk/pages/system.py:891
-#: zypp_desk/terminal.py:293
+#: zypp_desk/terminal.py:295
 msgid "Terminal"
 msgstr ""
 
@@ -18317,64 +18317,64 @@ msgstr ""
 msgid "zypper removes the queue's packages and these ones with them, now."
 msgstr ""
 
-#: zypp_desk/terminal.py:167
+#: zypp_desk/terminal.py:168
 #, python-brace-format
 msgid "the same line {n} more times"
 msgstr ""
 
-#: zypp_desk/terminal.py:297
+#: zypp_desk/terminal.py:305
 msgid "Only warnings and errors"
 msgstr ""
 
-#: zypp_desk/terminal.py:300
+#: zypp_desk/terminal.py:308
 msgid "Show only the lines with a warning or an error."
 msgstr ""
 
-#: zypp_desk/terminal.py:303
+#: zypp_desk/terminal.py:311
 msgid "Copy everything the terminal shows."
 msgstr ""
 
-#: zypp_desk/terminal.py:303
+#: zypp_desk/terminal.py:311
 msgid "Copy the output"
 msgstr ""
 
-#: zypp_desk/terminal.py:304
+#: zypp_desk/terminal.py:312
 msgid "Save everything the terminal shows in a text file."
 msgstr ""
 
-#: zypp_desk/terminal.py:304
+#: zypp_desk/terminal.py:312
 msgid "Save the output…"
 msgstr ""
 
-#: zypp_desk/terminal.py:305
+#: zypp_desk/terminal.py:313
 msgid "Clear the terminal"
 msgstr ""
 
-#: zypp_desk/terminal.py:305
+#: zypp_desk/terminal.py:313
 msgid "Clear what the terminal shows. Nothing else changes."
 msgstr ""
 
-#: zypp_desk/terminal.py:307
+#: zypp_desk/terminal.py:315
 msgid "Hide the terminal"
 msgstr ""
 
-#: zypp_desk/terminal.py:307
+#: zypp_desk/terminal.py:315
 msgid "Hide the terminal; “Show the terminal” brings it back."
 msgstr ""
 
-#: zypp_desk/terminal.py:341
+#: zypp_desk/terminal.py:349
 msgid "What the messages mean"
 msgstr ""
 
-#: zypp_desk/terminal.py:349
+#: zypp_desk/terminal.py:357
 msgid "What to do:"
 msgstr ""
 
-#: zypp_desk/terminal.py:363
+#: zypp_desk/terminal.py:371
 msgid "Save the terminal output"
 msgstr ""
 
-#: zypp_desk/terminal.py:364
+#: zypp_desk/terminal.py:372
 msgid "Text files (*.txt)"
 msgstr ""
 

@@ -5,8 +5,8 @@ import html
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QFontDatabase, QIcon
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLayout, QMessageBox, QPushButton, QSplitter,
-                               QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLayout, QMessageBox, QPushButton, QSizePolicy,
+                               QSplitter, QToolButton, QVBoxLayout, QWidget)
 
 
 def icon(*names):
@@ -71,6 +71,36 @@ def tool(text, icon_name=None, slot=None, parent=None):
     return b
 
 
+class ElidedLabel(QLabel):
+    """One line that gives way with "…" when there is no room, instead of making the window wider: a command of an
+    update in parts, with hundreds of package names, made the window as wide as two screens. The whole text is in
+    its tooltip (and set_full_text() keeps it)."""
+
+    def __init__(self, text="", parent=None, mode=Qt.TextElideMode.ElideRight):
+        super().__init__(parent)
+        self._full = ""
+        self._mode = mode
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setMinimumWidth(40)
+        self.set_full_text(text)
+
+    def set_full_text(self, text):
+        self._full = text or ""
+        self.setToolTip(self._full if len(self._full) > 60 else "")
+        self._elide()
+
+    def full_text(self):
+        return self._full
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._elide()
+
+    def _elide(self):
+        self.setText(self.fontMetrics().elidedText(self._full, self._mode, max(20, self.width())))
+
+
 class Chip(QToolButton):
     """A small checkable rounded button, used for search options."""
 
@@ -120,6 +150,11 @@ class FlowLayout(QLayout):
         self._arrange(rect, apply=True)
 
     def sizeHint(self):
+        if self._right:  # a row of buttons: one line when there is room for it, wrapped only when there is not
+            shown = [it for it in self._items if not it.isEmpty()]
+            if shown:
+                return QSize(sum(it.sizeHint().width() for it in shown) + self._spacing * (len(shown) - 1),
+                             max(it.sizeHint().height() for it in shown))
         return self.minimumSize()
 
     def minimumSize(self):

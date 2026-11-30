@@ -1,4 +1,16 @@
 -------------------------------------------------------------------
+Mon Nov 30 13:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.5.11: the window no longer grows wider than the screen
+  * During an update in parts, the terminal's title showed the whole
+    command (every part with its package names) on one line, and the
+    window grew as wide as two screens: the output was on the other
+    one. The title now ends with "…" (the whole command is in its
+    tooltip), and the terminal's buttons go on to a second line in a
+    narrow window
+  * The information line of Packages wraps instead of widening the page
+
+-------------------------------------------------------------------
 Mon Nov 30 15:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.10: the same look on every page

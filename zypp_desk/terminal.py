@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QPlainTextEdit,
                                QToolButton, QVBoxLayout, QWidget, QApplication)
 
 from .i18n import _
+from .ui import ElidedLabel, FlowLayout
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 BG, FG = "#232627", "#eff0f1"
@@ -290,13 +291,20 @@ class TerminalPanel(QWidget):
                           "QToolButton:checked { background: rgba(61,174,233,0.35); border-color: #3daee9; }")
         hb = QHBoxLayout(bar)
         hb.setContentsMargins(10, 4, 6, 4)
-        self.title = QLabel(_("Terminal"), bar)
+        # the command can be very long (an update in parts names every package): "…", not a wider window
+        self.title = ElidedLabel(_("Terminal"), bar)
         mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
         self.title.setFont(mono)
+        self.title.setMinimumWidth(260)  # what runs stays readable: in a narrow window the buttons wrap first
         hb.addWidget(self.title, 1)
+        # the buttons go on to a second line when the window is narrow (in French they are long): the window
+        # never gets wider for them
+        btns = QWidget(bar)
+        flow = FlowLayout(btns, spacing=6, right=True)
+        hb.addWidget(btns)
         self.only = self._button(_("Only warnings and errors"), checkable=True)
         self.only.toggled.connect(self.view.set_only_problems)
-        hb.addWidget(self.only)
+        flow.addWidget(self.only)
         self.only.setToolTip(_("Show only the lines with a warning or an error."))
         # each says it acts on the terminal: the queue bar under it has its own "Empty the queue"
         for text, slot, tip in (
@@ -309,7 +317,7 @@ class TerminalPanel(QWidget):
             b = self._button(text)
             b.setToolTip(tip)
             b.clicked.connect(slot)
-            hb.addWidget(b)
+            flow.addWidget(b)
         self.notes = QTextBrowser(self)
         self.notes.setOpenExternalLinks(True)
         self.notes.setMinimumWidth(280)
@@ -353,7 +361,7 @@ class TerminalPanel(QWidget):
         self.notes.show()
 
     def set_title(self, text):
-        self.title.setText(text)
+        self.title.set_full_text(text)
 
     def copy_all(self):
         QApplication.clipboard().setText(self.view.toPlainText())

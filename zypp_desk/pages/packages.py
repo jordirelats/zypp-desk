@@ -115,7 +115,7 @@ class PackagesPage(Page):
             self.list_chips[key] = b
             lists.addWidget(b)
 
-        self.info = muted("", self, wrap=False)
+        self.info = muted("", self)  # it can be long ("Not found…", "… still needed"): two lines, not a wider window
         # mark several and do the same with all of them
         self.mark_all_btn = tool(_("Mark all"), "edit-select-all", self.toggle_mark_all)
         self.mark_all_btn.setToolTip(_("Tick every package in the list, to do the same with all of them. Nothing "
