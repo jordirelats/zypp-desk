@@ -269,8 +269,10 @@ class Question(QDialog):
             bv.addWidget(_means(means))
         if warning:
             bv.addWidget(box("warn", "⚠ " + warning))
+        self.commands_box = None
         if commands_:
-            bv.addWidget(commands(commands_, commands_title))
+            self.commands_box = commands(commands_, commands_title)
+            bv.addWidget(self.commands_box)
         bv.addStretch(1)
 
         scroll = QScrollArea()
@@ -325,6 +327,26 @@ class Question(QDialog):
         self.resize(width, 200)
         self._width = width
         self._fitted = False
+
+    def set_commands(self, cmds, title=None):
+        """Show other commands: a choice inside the question changed what its yes runs."""
+        new = commands(cmds, title)
+        lay = self._body.layout()
+        if self.commands_box is not None:
+            lay.replaceWidget(self.commands_box, new)
+            self.commands_box.hide()
+            self.commands_box.setParent(None)
+            self.commands_box.deleteLater()
+        else:
+            lay.insertWidget(lay.count() - 1, new)  # before the stretch at the end
+        self.commands_box = new
+        self.refit()
+
+    def refit(self):
+        """Its height again, after something in the body changed."""
+        self._body.layout().activate()
+        if self._fitted:
+            QTimer.singleShot(0, self, self._fit)
 
     def press(self, key):
         """Close the question as if the button `key` was pressed (for a button inside the body, like "Free up

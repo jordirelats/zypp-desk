@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-11-27 09:17+0100\n"
+"POT-Creation-Date: 2026-11-30 08:37+0100\n"
 "PO-Revision-Date: 2026-11-25 12:41+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: French\n"
@@ -1831,7 +1831,7 @@ msgstr "Afficher le micrologiciel dans Pilotes"
 
 #: zypp_desk/health.py:1266 zypp_desk/health.py:1319 zypp_desk/migrate.py:849
 #: zypp_desk/pages/home.py:146 zypp_desk/pages/migrate.py:84
-#: zypp_desk/pages/updates.py:1407
+#: zypp_desk/pages/updates.py:1559
 msgid "Flatpak apps"
 msgstr "Applications Flatpak"
 
@@ -2160,7 +2160,7 @@ msgstr ""
 
 #: zypp_desk/mainwindow.py:295 zypp_desk/pages/help.py:98
 #: zypp_desk/pages/problems.py:585 zypp_desk/pages/problems.py:586
-#: zypp_desk/question.py:299 zypp_desk/question.py:375
+#: zypp_desk/question.py:301 zypp_desk/question.py:397
 msgid "Help"
 msgstr "Aide"
 
@@ -2173,7 +2173,7 @@ msgstr "Vider la file d'attente"
 #: zypp_desk/pages/localrpm.py:548 zypp_desk/pages/locks.py:1073
 #: zypp_desk/pages/operations.py:184 zypp_desk/pages/scripts.py:249
 #: zypp_desk/pages/system.py:422 zypp_desk/pages/system.py:649
-#: zypp_desk/pages/system.py:650 zypp_desk/pages/updates.py:1839
+#: zypp_desk/pages/system.py:650 zypp_desk/pages/updates.py:1991
 msgid "Close"
 msgstr "Fermer"
 
@@ -2305,11 +2305,11 @@ msgstr "La sortie de zypper s'affiche ici pendant qu'il travaille."
 msgid "This part is not available: {error}"
 msgstr "Cette partie n'est pas disponible : {error}"
 
-#: zypp_desk/mainwindow.py:785 zypp_desk/pages/updates.py:1124
-#: zypp_desk/pages/updates.py:1160 zypp_desk/pages/updates.py:1231
-#: zypp_desk/pages/updates.py:1694 zypp_desk/pages/updates.py:1751
-#: zypp_desk/pages/updates.py:1953 zypp_desk/pages/updates.py:2070
-#: zypp_desk/pages/updates.py:2109 zypp_desk/pages/updates.py:2205
+#: zypp_desk/mainwindow.py:785 zypp_desk/pages/updates.py:1274
+#: zypp_desk/pages/updates.py:1310 zypp_desk/pages/updates.py:1383
+#: zypp_desk/pages/updates.py:1846 zypp_desk/pages/updates.py:1903
+#: zypp_desk/pages/updates.py:2105 zypp_desk/pages/updates.py:2222
+#: zypp_desk/pages/updates.py:2264 zypp_desk/pages/updates.py:2412
 msgid "Wait until the current command finishes."
 msgstr "Attendez la fin de la commande en cours."
 
@@ -2699,7 +2699,7 @@ msgstr ""
 
 #: zypp_desk/migrate.py:760 zypp_desk/migrate.py:766 zypp_desk/migrate.py:772
 #: zypp_desk/pages/history.py:620 zypp_desk/pages/packages.py:125
-#: zypp_desk/pages/pkgdetails.py:210 zypp_desk/pages/updates.py:1826
+#: zypp_desk/pages/pkgdetails.py:210 zypp_desk/pages/updates.py:1978
 #: zypp_desk/simulation.py:844
 msgid "Repository"
 msgstr "Dépôt"
@@ -2735,7 +2735,7 @@ msgstr "paquets"
 #: zypp_desk/migrate.py:812 zypp_desk/pages/apps.py:1561
 #: zypp_desk/pages/apps.py:1566 zypp_desk/pages/apps.py:1884
 #: zypp_desk/pages/findrepo.py:184 zypp_desk/pages/findrepo.py:185
-#: zypp_desk/pages/updates.py:1826 zypp_desk/simulation.py:844
+#: zypp_desk/pages/updates.py:1978 zypp_desk/simulation.py:844
 msgid "Package"
 msgstr "Paquet"
 
@@ -2755,7 +2755,7 @@ msgstr "dépôts distants Flatpak"
 msgid "Flatpak remote"
 msgstr "Dépôt distant Flatpak"
 
-#: zypp_desk/migrate.py:854 zypp_desk/pages/updates.py:1605
+#: zypp_desk/migrate.py:854 zypp_desk/pages/updates.py:1757
 msgid "Flatpak app"
 msgstr "Application Flatpak"
 
@@ -2897,7 +2897,7 @@ msgstr ""
 "Le dépôt distant n'est pas dans le fichier. Installez à la main : {apps}"
 
 #: zypp_desk/migrate.py:1309 zypp_desk/pages/home.py:149
-#: zypp_desk/pages/migrate.py:85 zypp_desk/pages/updates.py:1410
+#: zypp_desk/pages/migrate.py:85 zypp_desk/pages/updates.py:1562
 #: zypp_desk/pages/websources.py:615 zypp_desk/pages/websources.py:624
 msgid "Programs from the web"
 msgstr "Programmes du web"
@@ -3668,7 +3668,7 @@ msgid "In the menu"
 msgstr "Dans le menu"
 
 #: zypp_desk/pages/apps.py:845 zypp_desk/pages/expert.py:76
-#: zypp_desk/pages/updates.py:824
+#: zypp_desk/pages/updates.py:941
 msgid "Updates"
 msgstr "Mises à jour"
 
@@ -3861,7 +3861,7 @@ msgstr "oui, mais le fichier n'existe plus"
 
 #: zypp_desk/pages/apps.py:991 zypp_desk/pages/flatpak.py:107
 #: zypp_desk/pages/localrpm.py:890 zypp_desk/pages/scripts.py:451
-#: zypp_desk/pages/updates.py:1638 zypp_desk/pages/websources.py:335
+#: zypp_desk/pages/updates.py:1790 zypp_desk/pages/websources.py:335
 #: zypp_desk/pages/websources.py:770
 msgid "Size"
 msgstr "Taille"
@@ -3872,7 +3872,7 @@ msgstr "Taille"
 #: zypp_desk/pages/flatpak.py:26 zypp_desk/pages/flatpak.py:106
 #: zypp_desk/pages/flatpak.py:142 zypp_desk/pages/packages.py:125
 #: zypp_desk/pages/pkgdetails.py:210 zypp_desk/pages/pkgdetails.py:477
-#: zypp_desk/pages/updates.py:1826 zypp_desk/pages/websources.py:335
+#: zypp_desk/pages/updates.py:1978 zypp_desk/pages/websources.py:335
 #: zypp_desk/pages/websources.py:776 zypp_desk/simulation.py:844
 msgid "Version"
 msgstr "Version"
@@ -3908,7 +3908,7 @@ msgstr "Nouvelles versions depuis"
 
 #: zypp_desk/pages/apps.py:1004 zypp_desk/pages/apps.py:1569
 #: zypp_desk/pages/locks.py:291 zypp_desk/pages/pkgdetails.py:475
-#: zypp_desk/pages/updates.py:1603 zypp_desk/pages/updates.py:1636
+#: zypp_desk/pages/updates.py:1755 zypp_desk/pages/updates.py:1788
 msgid "New version"
 msgstr "Nouvelle version"
 
@@ -4054,8 +4054,8 @@ msgstr ""
 "demande à nouveau avant que le nouveau fichier ne prenne la place du vôtre."
 
 #: zypp_desk/pages/apps.py:1073 zypp_desk/pages/home.py:341
-#: zypp_desk/pages/updates.py:901 zypp_desk/pages/updates.py:1332
-#: zypp_desk/pages/updates.py:1463 zypp_desk/tray.py:706
+#: zypp_desk/pages/updates.py:1024 zypp_desk/pages/updates.py:1484
+#: zypp_desk/pages/updates.py:1615 zypp_desk/tray.py:706
 msgid "Looking…"
 msgstr "Recherche…"
 
@@ -4503,8 +4503,9 @@ msgstr ""
 #: zypp_desk/pages/scripts.py:223 zypp_desk/pages/scripts.py:284
 #: zypp_desk/pages/updates.py:491 zypp_desk/pages/updates.py:519
 #: zypp_desk/pages/updates.py:524 zypp_desk/pages/updates.py:540
-#: zypp_desk/pages/updates.py:576 zypp_desk/pages/updates.py:640
-#: zypp_desk/question.py:305 zypp_desk/question.py:421
+#: zypp_desk/pages/updates.py:628 zypp_desk/pages/updates.py:693
+#: zypp_desk/pages/updates.py:757 zypp_desk/question.py:307
+#: zypp_desk/question.py:443
 msgid "Not yet"
 msgstr "Pas encore"
 
@@ -4871,7 +4872,7 @@ msgstr[1] "{n} cochés"
 
 #: zypp_desk/pages/apps.py:1883 zypp_desk/pages/apps.py:1886
 #: zypp_desk/pages/flatpak.py:28 zypp_desk/pages/pkgdetails.py:486
-#: zypp_desk/pages/updates.py:1604 zypp_desk/pages/updates.py:1639
+#: zypp_desk/pages/updates.py:1756 zypp_desk/pages/updates.py:1791
 msgid "Comes from"
 msgstr "Provient de"
 
@@ -5167,7 +5168,7 @@ msgstr ""
 #: zypp_desk/pages/bridges.py:370 zypp_desk/pages/drivers.py:121
 #: zypp_desk/pages/expert.py:932 zypp_desk/pages/locks.py:883
 #: zypp_desk/pages/markbar.py:40 zypp_desk/pages/pkgdetails.py:275
-#: zypp_desk/pages/updates.py:1748 zypp_desk/pages/websources.py:816
+#: zypp_desk/pages/updates.py:1900 zypp_desk/pages/websources.py:816
 msgid "In the queue ✓"
 msgstr "Dans la file d'attente ✓"
 
@@ -7009,7 +7010,7 @@ msgid "Added to the queue: install the Flatpak app {name}."
 msgstr "Ajouté à la file d'attente : installer l'application Flatpak {name}."
 
 #: zypp_desk/pages/flatpak.py:27 zypp_desk/pages/flatpak.py:106
-#: zypp_desk/pages/flatpak.py:142 zypp_desk/pages/updates.py:1603
+#: zypp_desk/pages/flatpak.py:142 zypp_desk/pages/updates.py:1755
 msgid "Branch"
 msgstr "Branche"
 
@@ -7110,7 +7111,7 @@ msgstr "Désinstaller l'application sélectionnée"
 
 #: zypp_desk/pages/flatpak.py:125 zypp_desk/pages/operations.py:65
 #: zypp_desk/pages/packages.py:20 zypp_desk/pages/pkgdetails.py:251
-#: zypp_desk/pages/scripts.py:473 zypp_desk/pages/updates.py:1641
+#: zypp_desk/pages/scripts.py:473 zypp_desk/pages/updates.py:1793
 #: zypp_desk/pages/websources.py:434
 msgid "Installed"
 msgstr "Installé"
@@ -7368,7 +7369,7 @@ msgstr[1] "{n} résultats"
 #: zypp_desk/pages/flatpak.py:468 zypp_desk/pages/keys.py:275
 #: zypp_desk/pages/keys.py:456 zypp_desk/pages/locks.py:323
 #: zypp_desk/pages/locks.py:376 zypp_desk/pages/pkgdetails.py:506
-#: zypp_desk/pages/updates.py:1659
+#: zypp_desk/pages/updates.py:1811
 msgid "Loading…"
 msgstr "Chargement…"
 
@@ -8492,7 +8493,7 @@ msgid "Opens Updates, to choose what to update."
 msgstr "Ouvre Mises à jour, pour choisir ce qu'il faut mettre à jour."
 
 #: zypp_desk/pages/home.py:141 zypp_desk/pages/home.py:218
-#: zypp_desk/pages/updates.py:857 zypp_desk/pages/updates.py:1475
+#: zypp_desk/pages/updates.py:980 zypp_desk/pages/updates.py:1627
 #: zypp_desk/tray.py:901 zypp_desk/tray.py:1045
 msgid "Update everything…"
 msgstr "Tout mettre à jour…"
@@ -8588,7 +8589,7 @@ msgstr ""
 "Ajoute {language} à la file d'attente. Quand vous l'appliquerez, zypper "
 "installera les traductions de vos programmes."
 
-#: zypp_desk/pages/home.py:217 zypp_desk/pages/updates.py:1475
+#: zypp_desk/pages/home.py:217 zypp_desk/pages/updates.py:1627
 #, python-brace-format
 msgid "Update everything ({n})…"
 msgstr "Tout mettre à jour ({n})…"
@@ -9897,7 +9898,7 @@ msgid_plural "Put them in the queue and simulate"
 msgstr[0] "Ajouter le fichier à la file d'attente et simuler"
 msgstr[1] "Les ajouter à la file d'attente et simuler"
 
-#: zypp_desk/pages/localrpm.py:589 zypp_desk/pages/updates.py:596
+#: zypp_desk/pages/localrpm.py:589 zypp_desk/pages/updates.py:713
 #: zypp_desk/pages/websources.py:829
 #, python-brace-format
 msgid "Put {name} in the queue"
@@ -10921,7 +10922,7 @@ msgstr ""
 "vous n'appliquez pas la file d'attente."
 
 #: zypp_desk/pages/markbar.py:113 zypp_desk/pages/packages.py:462
-#: zypp_desk/pages/updates.py:887
+#: zypp_desk/pages/updates.py:1010
 msgid "Unmark all"
 msgstr "Tout décocher"
 
@@ -11087,6 +11088,14 @@ msgid ""
 "Move to another computer, or open the file)."
 msgstr ""
 "Enregistré dans {file}.\n"
+"\n"
+"Copiez-le sur l'autre ordinateur et ouvrez-le là-bas avec Zypp Desk "
+"(Paramètres → Changer d'ordinateur, ou ouvrez le fichier).Enregistré dans "
+"{file}.\n"
+"\n"
+"Copiez-le sur l'autre ordinateur et ouvrez-le là-bas avec Zypp Desk "
+"(Paramètres → Changer d'ordinateur, ou ouvrez le fichier).Enregistré dans "
+"{file}.\n"
 "\n"
 "Copiez-le sur l'autre ordinateur et ouvrez-le là-bas avec Zypp Desk "
 "(Paramètres → Changer d'ordinateur, ou ouvrez le fichier).Enregistré dans "
@@ -11382,8 +11391,8 @@ msgstr "Ajouter la langue {code}"
 msgid "your routine"
 msgstr "votre routine"
 
-#: zypp_desk/pages/migrate.py:478 zypp_desk/pages/updates.py:1152
-#: zypp_desk/pages/updates.py:1210 zypp_desk/pages/updates.py:2153
+#: zypp_desk/pages/migrate.py:478 zypp_desk/pages/updates.py:1302
+#: zypp_desk/pages/updates.py:1362 zypp_desk/pages/updates.py:2308
 #, python-brace-format
 msgid "Routine: {text}"
 msgstr "Routine : {text}"
@@ -12186,7 +12195,7 @@ msgid "Suggested"
 msgstr "Suggérés"
 
 #: zypp_desk/pages/packages.py:119 zypp_desk/pages/packages.py:462
-#: zypp_desk/pages/updates.py:885
+#: zypp_desk/pages/updates.py:1008
 msgid "Mark all"
 msgstr "Tout cocher"
 
@@ -12366,7 +12375,7 @@ msgstr ""
 "Ces boutons ne modifient que la file d'attente. Rien n'arrive à l'ordinateur "
 "tant que vous n'appliquez pas la file d'attente."
 
-#: zypp_desk/pages/pkgdetails.py:194 zypp_desk/pages/updates.py:1666
+#: zypp_desk/pages/pkgdetails.py:194 zypp_desk/pages/updates.py:1818
 msgid "Update"
 msgstr "Mettre à jour"
 
@@ -12485,7 +12494,7 @@ msgstr "La liste des fichiers s'affiche pour les paquets installés."
 msgid "The changelog is shown for installed packages."
 msgstr "Le journal des modifications s'affiche pour les paquets installés."
 
-#: zypp_desk/pages/pkgdetails.py:472 zypp_desk/pages/updates.py:1636
+#: zypp_desk/pages/pkgdetails.py:472 zypp_desk/pages/updates.py:1788
 #: zypp_desk/pages/websources.py:335
 msgid "You have"
 msgstr "Votre version"
@@ -12586,7 +12595,7 @@ msgstr "Problème précédent"
 msgid "Next problem"
 msgstr "Problème suivant"
 
-#: zypp_desk/pages/problems.py:574 zypp_desk/question.py:290
+#: zypp_desk/pages/problems.py:574 zypp_desk/question.py:292
 msgid "It will ask for the administrator password."
 msgstr "Le mot de passe administrateur vous sera demandé."
 
@@ -12711,7 +12720,7 @@ msgstr "Il n'y a rien à choisir."
 msgid "{i} of {n}"
 msgstr "{i} sur {n}"
 
-#: zypp_desk/pages/problems.py:919 zypp_desk/pages/updates.py:2032
+#: zypp_desk/pages/problems.py:919 zypp_desk/pages/updates.py:2184
 msgid "Do it now and simulate again"
 msgstr "Le faire maintenant et simuler à nouveau"
 
@@ -12846,8 +12855,8 @@ msgstr "Au total, {size} sont libérés."
 msgid "not checked yet"
 msgstr "pas encore vérifié"
 
-#: zypp_desk/pages/repos.py:88 zypp_desk/pages/updates.py:716
-#: zypp_desk/pages/updates.py:1412 zypp_desk/pages/updates.py:1594
+#: zypp_desk/pages/repos.py:88 zypp_desk/pages/updates.py:833
+#: zypp_desk/pages/updates.py:1564 zypp_desk/pages/updates.py:1746
 #: zypp_desk/tray.py:984
 msgid "could not check"
 msgstr "vérification impossible"
@@ -13198,7 +13207,7 @@ msgstr ""
 "Saisir une nouvelle adresse pour « {name} », ou la retrouver. Une fenêtre "
 "s'ouvre ; la modification va dans la file d'attente."
 
-#: zypp_desk/pages/repos.py:620 zypp_desk/pages/updates.py:1696
+#: zypp_desk/pages/repos.py:620 zypp_desk/pages/updates.py:1848
 msgid "Refresh every repository"
 msgstr "Actualiser tous les dépôts"
 
@@ -14128,7 +14137,7 @@ msgstr ""
 "cette option, la réponse est oui (-l). Les étapes de mise à jour suivantes "
 "répondent oui aussi."
 
-#: zypp_desk/pages/routine_editor.py:68 zypp_desk/pages/updates.py:1787
+#: zypp_desk/pages/routine_editor.py:68 zypp_desk/pages/updates.py:1939
 msgid ""
 "Install only what the packages need, not what they suggest (--no-recommends)."
 msgstr ""
@@ -15926,8 +15935,8 @@ msgstr ""
 msgid "Keep only the firmware this computer needs?"
 msgstr "Garder seulement les micrologiciels dont cet ordinateur a besoin ?"
 
-#: zypp_desk/pages/system.py:1066 zypp_desk/pages/updates.py:1415
-#: zypp_desk/pages/updates.py:1663 zypp_desk/tray.py:883
+#: zypp_desk/pages/system.py:1066 zypp_desk/pages/updates.py:1567
+#: zypp_desk/pages/updates.py:1815 zypp_desk/tray.py:883
 msgid "Firmware"
 msgstr "Micrologiciels"
 
@@ -16014,7 +16023,7 @@ msgstr "À la fin, un redémarrage peut être nécessaire."
 msgid "Among them {names}."
 msgstr "Parmi eux, {names}."
 
-#: zypp_desk/pages/updates.py:209
+#: zypp_desk/pages/updates.py:209 zypp_desk/pages/updates.py:575
 #, python-brace-format
 msgid "{names} and {n} more."
 msgid_plural "{names} and {n} more."
@@ -16291,7 +16300,7 @@ msgstr ""
 "Occupé {used} · libre {free} · cette mise à jour a besoin de {download} pour "
 "le téléchargement et de {growth} de plus une fois installée"
 
-#: zypp_desk/pages/updates.py:427 zypp_desk/pages/updates.py:557
+#: zypp_desk/pages/updates.py:427 zypp_desk/pages/updates.py:674
 #, python-brace-format
 msgid "The downloads go to {folder}, on another disk: {free} free there."
 msgstr ""
@@ -16306,7 +16315,7 @@ msgstr ""
 "L'instantané pris avant la mise à jour garde les anciens fichiers : les "
 "nouveaux occupent donc toute leur taille."
 
-#: zypp_desk/pages/updates.py:436
+#: zypp_desk/pages/updates.py:436 zypp_desk/pages/updates.py:592
 msgid "There is not enough room to download it all at once"
 msgstr "Il n'y a pas assez de place pour tout télécharger d'un coup"
 
@@ -16408,11 +16417,11 @@ msgstr "Libérez d'abord de l'espace."
 msgid "Even in parts there is not enough room"
 msgstr "Même par lots, il n'y a pas assez de place"
 
-#: zypp_desk/pages/updates.py:476 zypp_desk/pages/updates.py:567
+#: zypp_desk/pages/updates.py:476 zypp_desk/pages/updates.py:684
 msgid "There is little room on the system disk"
 msgstr "Il y a peu de place sur le disque système"
 
-#: zypp_desk/pages/updates.py:481 zypp_desk/pages/updates.py:568
+#: zypp_desk/pages/updates.py:481 zypp_desk/pages/updates.py:685
 msgid "Yes, update in parts:"
 msgstr "Oui, mettre à jour par lots :"
 
@@ -16434,15 +16443,15 @@ msgstr ""
 "Ensuite, la mise à jour est de nouveau simulée et la question vous est "
 "reposée."
 
-#: zypp_desk/pages/updates.py:490 zypp_desk/pages/updates.py:573
+#: zypp_desk/pages/updates.py:490 zypp_desk/pages/updates.py:690
 msgid "First, free up space:"
 msgstr "D'abord, libérer de l'espace :"
 
-#: zypp_desk/pages/updates.py:496 zypp_desk/pages/updates.py:577
+#: zypp_desk/pages/updates.py:496 zypp_desk/pages/updates.py:694
 msgid "Yes, update in parts"
 msgstr "Oui, mettre à jour par lots"
 
-#: zypp_desk/pages/updates.py:497
+#: zypp_desk/pages/updates.py:497 zypp_desk/pages/updates.py:621
 msgid "Update in parts?"
 msgstr "Mettre à jour par lots ?"
 
@@ -16515,20 +16524,106 @@ msgstr "Il fonctionne sur batterie : branchez d'abord le chargeur."
 msgid "Update the whole system now?"
 msgstr "Mettre à jour tout le système maintenant ?"
 
-#: zypp_desk/pages/updates.py:540 zypp_desk/pages/updates.py:644
+#: zypp_desk/pages/updates.py:540 zypp_desk/pages/updates.py:761
 msgid "Yes, update everything"
 msgstr "Oui, tout mettre à jour"
 
-#: zypp_desk/pages/updates.py:555
+#: zypp_desk/pages/updates.py:588
+msgid "There is room to do it all at once"
+msgstr "Il y a la place de tout faire d'un coup"
+
+#: zypp_desk/pages/updates.py:589
+#, python-brace-format
+msgid ""
+"It needs about {need} and there are {free} free: it does not need parts, but "
+"you can do it in parts anyway."
+msgstr ""
+"Il faut environ {need} et {free} sont libres : pas besoin de lots, mais vous "
+"pouvez quand même le faire par lots."
+
+#: zypp_desk/pages/updates.py:593
+#, python-brace-format
+msgid "So it goes in parts: at least {n}."
+msgid_plural "So it goes in parts: at least {n}."
+msgstr[0] "Il faut donc des lots : au moins {n}."
+msgstr[1] "Il faut donc des lots : au moins {n}."
+
+#: zypp_desk/pages/updates.py:601
+msgid "In how many parts?"
+msgstr "En combien de lots ?"
+
+#: zypp_desk/pages/updates.py:608
+#, python-brace-format
+msgid "Do it in {n} part"
+msgid_plural "Do it in {n} parts"
+msgstr[0] "Le faire en {n} lot"
+msgstr[1] "Le faire en {n} lots"
+
+#: zypp_desk/pages/updates.py:612
+msgid "The more parts, the smaller each one, and the more places to stop."
+msgstr ""
+"Plus il y a de lots, plus chacun est petit et plus il y a d'endroits où "
+"s'arrêter."
+
+#: zypp_desk/pages/updates.py:623
+msgid ""
+"each part is downloaded whole before it is installed: if a download fails, "
+"nothing of that part is installed, and the computer stays as the part before "
+"left it. To do it in two goes, press “Stop after this step” when the first "
+"part ends, and do the rest another day with “Update everything…”. Until then "
+"the computer is half updated: better not leave it like that for many days."
+msgstr ""
+"chaque lot est téléchargé en entier avant d'être installé : si un "
+"téléchargement échoue, rien de ce lot n'est installé, et l'ordinateur reste "
+"comme le lot précédent l'a laissé. Pour le faire en deux fois, appuyez sur "
+"« Arrêter après cette étape » quand le premier lot se termine, et faites le "
+"reste un autre jour avec « Tout mettre à jour… ». En attendant, l'ordinateur "
+"est à moitié à jour : mieux vaut ne pas le laisser ainsi plusieurs jours."
+
+#: zypp_desk/pages/updates.py:645
+#, python-brace-format
+msgid "Part {i} · {count} package · {size} to download"
+msgid_plural "Part {i} · {count} packages · {size} to download"
+msgstr[0] "Lot {i} · {count} paquet · {size} à télécharger"
+msgstr[1] "Lot {i} · {count} paquets · {size} à télécharger"
+
+#: zypp_desk/pages/updates.py:650
+msgid "At the end: a normal update (dup)"
+msgstr "À la fin : une mise à jour normale (dup)"
+
+#: zypp_desk/pages/updates.py:651
+msgid ""
+"It finishes what is left: what cannot be updated on its own, and what "
+"changed in the meantime."
+msgstr ""
+"Elle termine ce qui reste : ce qui ne peut pas être mis à jour à part, et ce "
+"qui a changé entre-temps."
+
+#: zypp_desk/pages/updates.py:655
+#, python-brace-format
+msgid "Yes, in {n} part"
+msgid_plural "Yes, in {n} parts"
+msgstr[0] "Oui, en {n} lot"
+msgstr[1] "Oui, en {n} lots"
+
+#: zypp_desk/pages/updates.py:656
+msgid ""
+"Each part is checked with a simulation first; then they run one after "
+"another, and a normal update finishes."
+msgstr ""
+"Chaque lot est d'abord vérifié par une simulation ; puis ils s'exécutent "
+"l'un après l'autre, et une mise à jour normale termine."
+
+#: zypp_desk/pages/updates.py:672
 #, python-brace-format
 msgid "Used {used} · free {free}"
 msgstr "Occupé {used} · libre {free}"
 
-#: zypp_desk/pages/updates.py:559
+#: zypp_desk/pages/updates.py:676
 msgid "Your routine downloads the whole update first"
 msgstr "Votre routine télécharge d'abord toute la mise à jour"
 
-#: zypp_desk/pages/updates.py:560
+#: zypp_desk/pages/updates.py:677
 #, python-brace-format
 msgid ""
 "Without a simulation it is not known how big this update is, but a big "
@@ -16538,11 +16633,11 @@ msgstr ""
 "mais une grosse mise à jour de Tumbleweed peut demander {size} ou plus d'un "
 "coup, et il y a {free} de libre."
 
-#: zypp_desk/pages/updates.py:563
+#: zypp_desk/pages/updates.py:680
 msgid "This time it can go in parts"
 msgstr "Cette fois, elle peut se faire par lots"
 
-#: zypp_desk/pages/updates.py:564
+#: zypp_desk/pages/updates.py:681
 msgid ""
 "First the repositories are refreshed. Then the update is simulated and split "
 "into parts that fit, and you are asked before anything is installed. Your "
@@ -16552,7 +16647,7 @@ msgstr ""
 "découpée en lots qui tiennent, et la question vous est posée avant toute "
 "installation. Votre routine enregistrée ne change pas."
 
-#: zypp_desk/pages/updates.py:566
+#: zypp_desk/pages/updates.py:683
 msgid ""
 "To know exactly how much room it needs, simulate it first with “Simulate "
 "updating everything…”."
@@ -16560,100 +16655,100 @@ msgstr ""
 "Pour savoir exactement combien de place elle demande, simulez-la d'abord "
 "avec « Simuler la mise à jour complète… »."
 
-#: zypp_desk/pages/updates.py:568
+#: zypp_desk/pages/updates.py:685
 msgid "Run the routine as usual:"
 msgstr "Lancer la routine comme d'habitude :"
 
-#: zypp_desk/pages/updates.py:571
+#: zypp_desk/pages/updates.py:688
 msgid "Then the free space is checked again, and your routine runs."
 msgstr ""
 "Ensuite, l'espace libre est vérifié de nouveau, et votre routine se lance."
 
-#: zypp_desk/pages/updates.py:574
+#: zypp_desk/pages/updates.py:691
 msgid "Little room on the disk: run the routine in parts?"
 msgstr "Peu de place sur le disque : lancer la routine par lots ?"
 
-#: zypp_desk/pages/updates.py:576
+#: zypp_desk/pages/updates.py:693
 msgid "Run the routine as usual"
 msgstr "Lancer la routine comme d'habitude"
 
-#: zypp_desk/pages/updates.py:593
+#: zypp_desk/pages/updates.py:710
 msgid "Only the ticked ones"
 msgstr "Seulement les éléments cochés"
 
-#: zypp_desk/pages/updates.py:593 zypp_desk/pages/updates.py:926
+#: zypp_desk/pages/updates.py:710 zypp_desk/pages/updates.py:1049
 msgid "Put the ticked ones in the queue"
 msgstr "Ajouter les éléments cochés à la file d'attente"
 
-#: zypp_desk/pages/updates.py:593 zypp_desk/pages/updates.py:923
+#: zypp_desk/pages/updates.py:710 zypp_desk/pages/updates.py:1046
 msgid "Simulate the ticked ones"
 msgstr "Simuler les éléments cochés"
 
-#: zypp_desk/pages/updates.py:596
+#: zypp_desk/pages/updates.py:713
 #, python-brace-format
 msgid "Simulate only {name}"
 msgstr "Simuler seulement {name}"
 
-#: zypp_desk/pages/updates.py:597
+#: zypp_desk/pages/updates.py:714
 #, python-brace-format
 msgid "Only {name}"
 msgstr "Seulement {name}"
 
-#: zypp_desk/pages/updates.py:599
+#: zypp_desk/pages/updates.py:716
 msgid "Only the ticked one"
 msgstr "Seulement l'élément coché"
 
-#: zypp_desk/pages/updates.py:599
+#: zypp_desk/pages/updates.py:716
 msgid "Put the ticked one in the queue"
 msgstr "Ajouter l'élément coché à la file d'attente"
 
-#: zypp_desk/pages/updates.py:599
+#: zypp_desk/pages/updates.py:716
 msgid "Simulate the ticked one"
 msgstr "Simuler l'élément coché"
 
-#: zypp_desk/pages/updates.py:600
+#: zypp_desk/pages/updates.py:717
 #, python-brace-format
 msgid "Simulate the {n} ticked"
 msgid_plural "Simulate the {n} ticked"
 msgstr[0] "Simuler l'élément coché"
 msgstr[1] "Simuler les {n} éléments cochés"
 
-#: zypp_desk/pages/updates.py:601
+#: zypp_desk/pages/updates.py:718
 #, python-brace-format
 msgid "Put the {n} ticked in the queue"
 msgid_plural "Put the {n} ticked in the queue"
 msgstr[0] "Ajouter l'élément coché à la file d'attente"
 msgstr[1] "Ajouter les {n} éléments cochés à la file d'attente"
 
-#: zypp_desk/pages/updates.py:602
+#: zypp_desk/pages/updates.py:719
 #, python-brace-format
 msgid "Only the {n} ticked"
 msgid_plural "Only the {n} ticked"
 msgstr[0] "Seulement l'élément coché"
 msgstr[1] "Seulement les {n} éléments cochés"
 
-#: zypp_desk/pages/updates.py:623
+#: zypp_desk/pages/updates.py:740
 #, python-brace-format
 msgid "You ticked {n} update"
 msgid_plural "You ticked {n} updates"
 msgstr[0] "Vous avez coché {n} mise à jour"
 msgstr[1] "Vous avez coché {n} mises à jour"
 
-#: zypp_desk/pages/updates.py:626
+#: zypp_desk/pages/updates.py:743
 #, python-brace-format
 msgid "Your routine updates everything: {n} update"
 msgid_plural "Your routine updates everything: {n} updates"
 msgstr[0] "Votre routine met tout à jour : {n} mise à jour"
 msgstr[1] "Votre routine met tout à jour : {n} mises à jour"
 
-#: zypp_desk/pages/updates.py:628
+#: zypp_desk/pages/updates.py:745
 #, python-brace-format
 msgid "The {n} you unticked is updated too: {names}."
 msgid_plural "The {n} you unticked are updated too: {names}."
 msgstr[0] "Celle que vous avez décochée est aussi mise à jour : {names}."
 msgstr[1] "Les {n} que vous avez décochées sont aussi mises à jour : {names}."
 
-#: zypp_desk/pages/updates.py:633
+#: zypp_desk/pages/updates.py:750
 #, python-brace-format
 msgid ""
 "“Update everything” runs your routine as it is, and the routine does not "
@@ -16665,24 +16760,24 @@ msgstr ""
 "avez coché, choisissez « {only} » : cela va dans la file d'attente, et la "
 "question vous est posée avant que quoi que ce soit ne change."
 
-#: zypp_desk/pages/updates.py:636
+#: zypp_desk/pages/updates.py:753
 msgid "Yes, update everything:"
 msgstr "Oui, tout mettre à jour :"
 
-#: zypp_desk/pages/updates.py:638
+#: zypp_desk/pages/updates.py:755
 #, python-brace-format
 msgid "{only}, through the queue:"
 msgstr "{only}, via la file d'attente :"
 
-#: zypp_desk/pages/updates.py:639
+#: zypp_desk/pages/updates.py:756
 msgid "Update the whole system?"
 msgstr "Mettre à jour tout le système ?"
 
-#: zypp_desk/pages/updates.py:640
+#: zypp_desk/pages/updates.py:757
 msgid "Close this question. Nothing changes."
 msgstr "Fermer cette question. Rien ne change."
 
-#: zypp_desk/pages/updates.py:642
+#: zypp_desk/pages/updates.py:759
 #, python-brace-format
 msgid ""
 "Puts {names} in the queue, then asks you as usual before anything changes."
@@ -16690,23 +16785,23 @@ msgstr ""
 "Ajoute {names} à la file d'attente, puis vous pose la question habituelle "
 "avant tout changement."
 
-#: zypp_desk/pages/updates.py:645
+#: zypp_desk/pages/updates.py:762
 msgid "Runs your routine now, which updates the whole system:"
 msgstr "Lance maintenant votre routine, qui met à jour tout le système :"
 
-#: zypp_desk/pages/updates.py:800
+#: zypp_desk/pages/updates.py:917
 msgid "runs even if the previous one failed ( ; )"
 msgstr "s'exécute même si la précédente a échoué ( ; )"
 
-#: zypp_desk/pages/updates.py:802
+#: zypp_desk/pages/updates.py:919
 msgid "only if the previous one worked ( && )"
 msgstr "seulement si la précédente a réussi ( && )"
 
-#: zypp_desk/pages/updates.py:838
+#: zypp_desk/pages/updates.py:955
 msgid "Your routine"
 msgstr "Votre routine"
 
-#: zypp_desk/pages/updates.py:843
+#: zypp_desk/pages/updates.py:960
 msgid ""
 "Nobody can answer zypper in the middle of a routine, so it runs with -n: it "
 "takes its default answers (“yes, continue”) and stops without changing "
@@ -16716,20 +16811,20 @@ msgstr ""
 "avec -n. Il prend ses réponses par défaut (« oui, continuer ») et s'arrête "
 "sans rien changer quand vous devriez choisir, par exemple en cas de conflit."
 
-#: zypp_desk/pages/updates.py:847
+#: zypp_desk/pages/updates.py:964
 msgid "Edit the routine…"
 msgstr "Modifier la routine…"
 
-#: zypp_desk/pages/updates.py:848
+#: zypp_desk/pages/updates.py:965
 msgid "Change the steps of your routine, in a window. Nothing runs."
 msgstr ""
 "Modifier les étapes de votre routine, dans une fenêtre. Rien ne s'exécute."
 
-#: zypp_desk/pages/updates.py:849
+#: zypp_desk/pages/updates.py:966
 msgid "Simulate updating everything…"
 msgstr "Simuler la mise à jour complète…"
 
-#: zypp_desk/pages/updates.py:850
+#: zypp_desk/pages/updates.py:967
 msgid ""
 "Opens a window that simulates updating the whole system (zypper dup --dry-"
 "run): what would be installed, updated or removed. Nothing changes."
@@ -16737,25 +16832,39 @@ msgstr ""
 "Ouvre une fenêtre qui simule la mise à jour de tout le système (zypper dup --"
 "dry-run) : ce qui serait installé, mis à jour ou supprimé. Rien ne change."
 
-#: zypp_desk/pages/updates.py:852 zypp_desk/pages/updates.py:1016
+#: zypp_desk/pages/updates.py:971
+msgid "Update in parts…"
+msgstr "Mettre à jour par lots…"
+
+#: zypp_desk/pages/updates.py:972
+msgid ""
+"Refreshes the repositories, simulates the update and lets you choose in how "
+"many parts to do it. Each part is installed whole before the next one. "
+"Nothing changes until you say yes."
+msgstr ""
+"Actualise les dépôts, simule la mise à jour et vous laisse choisir en "
+"combien de lots la faire. Chaque lot est installé en entier avant le "
+"suivant. Rien ne change tant que vous ne dites pas oui."
+
+#: zypp_desk/pages/updates.py:975 zypp_desk/pages/updates.py:1139
 msgid "Stop after this step"
 msgstr "Arrêter après cette étape"
 
-#: zypp_desk/pages/updates.py:853
+#: zypp_desk/pages/updates.py:976
 msgid "The step that runs now finishes; the steps after it do not run."
 msgstr "L'étape en cours se termine ; les étapes suivantes ne s'exécutent pas."
 
-#: zypp_desk/pages/updates.py:877
+#: zypp_desk/pages/updates.py:1000
 msgid "What there is to update"
 msgstr "Ce qu'il y a à mettre à jour"
 
-#: zypp_desk/pages/updates.py:886
+#: zypp_desk/pages/updates.py:1009
 msgid "Tick every row of the list. Nothing is queued or run."
 msgstr ""
 "Cocher toutes les lignes de la liste. Rien n'est ajouté à la file d'attente "
 "ni exécuté."
 
-#: zypp_desk/pages/updates.py:888
+#: zypp_desk/pages/updates.py:1011
 msgid ""
 "Untick every row of the list, to tick only the ones you want. Nothing is "
 "queued or run."
@@ -16763,11 +16872,11 @@ msgstr ""
 "Décocher toutes les lignes de la liste, pour ne cocher que celles que vous "
 "voulez. Rien n'est ajouté à la file d'attente ni exécuté."
 
-#: zypp_desk/pages/updates.py:890
+#: zypp_desk/pages/updates.py:1013
 msgid "Look again"
 msgstr "Chercher à nouveau"
 
-#: zypp_desk/pages/updates.py:891
+#: zypp_desk/pages/updates.py:1014
 msgid ""
 "Look again for updates, as of the last refresh of the repositories. On "
 "Tumbleweed your routine (zypper dup) updates everything at once; here you "
@@ -16777,11 +16886,11 @@ msgstr ""
 "des dépôts. Sur Tumbleweed, votre routine (zypper dup) met tout à jour d'un "
 "coup ; ici, vous pouvez n'en choisir que certaines."
 
-#: zypp_desk/pages/updates.py:896 zypp_desk/routine.py:136
+#: zypp_desk/pages/updates.py:1019 zypp_desk/routine.py:136
 msgid "Refresh the repositories"
 msgstr "Actualiser les dépôts"
 
-#: zypp_desk/pages/updates.py:897
+#: zypp_desk/pages/updates.py:1020
 msgid ""
 "Ask every repository for what is new (with the administrator password), then "
 "look again: zypper -n -v refresh"
@@ -16789,7 +16898,7 @@ msgstr ""
 "Demander à chaque dépôt ce qu'il y a de nouveau (avec le mot de passe "
 "administrateur), puis chercher à nouveau : zypper -n -v refresh"
 
-#: zypp_desk/pages/updates.py:968
+#: zypp_desk/pages/updates.py:1091
 msgid ""
 "Runs your routine, which updates the whole system, not only the ticked rows. "
 "It asks first when you unticked some of them."
@@ -16798,17 +16907,17 @@ msgstr ""
 "lignes cochées. Si vous en avez décoché certaines, la question vous est "
 "posée d'abord."
 
-#: zypp_desk/pages/updates.py:1030
+#: zypp_desk/pages/updates.py:1154
 msgid "Will stop after this step"
 msgstr "S'arrêtera après cette étape"
 
-#: zypp_desk/pages/updates.py:1040
+#: zypp_desk/pages/updates.py:1164
 #, python-brace-format
 msgid "When this step ends, Zypp Desk stops: {command} will not run."
 msgstr ""
 "À la fin de cette étape, Zypp Desk s'arrête : {command} ne s'exécutera pas."
 
-#: zypp_desk/pages/updates.py:1043
+#: zypp_desk/pages/updates.py:1167
 #, python-brace-format
 msgid ""
 "When this step ends, Zypp Desk stops: {command} and {n} more step will not "
@@ -16823,7 +16932,7 @@ msgstr[1] ""
 "À la fin de cette étape, Zypp Desk s'arrête : ni {command} ni les {n} autres "
 "étapes ne s'exécuteront."
 
-#: zypp_desk/pages/updates.py:1047
+#: zypp_desk/pages/updates.py:1171
 msgid ""
 "When this step ends, Zypp Desk stops: the update will not be simulated or "
 "run."
@@ -16831,99 +16940,108 @@ msgstr ""
 "À la fin de cette étape, Zypp Desk s'arrête : la mise à jour ne sera ni "
 "simulée ni lancée."
 
-#: zypp_desk/pages/updates.py:1049
+#: zypp_desk/pages/updates.py:1173
 msgid "This is the last step: when it ends, nothing else runs."
 msgstr ""
 "C'est la dernière étape : quand elle se termine, rien d'autre ne s'exécute."
 
-#: zypp_desk/pages/updates.py:1055
+#: zypp_desk/pages/updates.py:1179
 msgid "will not run"
 msgstr "ne s'exécutera pas"
 
-#: zypp_desk/pages/updates.py:1106 zypp_desk/pages/updates.py:2016
-#: zypp_desk/pages/updates.py:2079 zypp_desk/pages/updates.py:2229
+#: zypp_desk/pages/updates.py:1230 zypp_desk/pages/updates.py:1256
+#: zypp_desk/pages/updates.py:2168 zypp_desk/pages/updates.py:2231
+#: zypp_desk/pages/updates.py:2436
 msgid "Nothing has been changed."
 msgstr "Rien n'a été modifié."
 
-#: zypp_desk/pages/updates.py:1139 zypp_desk/pages/updates.py:2095
+#: zypp_desk/pages/updates.py:1245
+msgid ""
+"Your routine has no “zypper dup” that installs, so there is nothing to split "
+"into parts. Edit the routine to add one."
+msgstr ""
+"Votre routine n'a aucun « zypper dup » qui installe, il n'y a donc rien à "
+"découper en lots. Modifiez la routine pour en ajouter un."
+
+#: zypp_desk/pages/updates.py:1289 zypp_desk/pages/updates.py:2247
 msgid "Looking at the free space…"
 msgstr "Examen de l'espace libre…"
 
-#: zypp_desk/pages/updates.py:1179 zypp_desk/pages/updates.py:2131
+#: zypp_desk/pages/updates.py:1329 zypp_desk/pages/updates.py:2286
 msgid "Free up space"
 msgstr "Libérer de l'espace"
 
-#: zypp_desk/pages/updates.py:1181
+#: zypp_desk/pages/updates.py:1331
 msgid "The routine did not run."
 msgstr "La routine n'a pas été lancée."
 
-#: zypp_desk/pages/updates.py:1198
+#: zypp_desk/pages/updates.py:1350
 msgid "The repositories were refreshed; nothing else has been changed."
 msgstr "Les dépôts ont été actualisés ; rien d'autre n'a été modifié."
 
-#: zypp_desk/pages/updates.py:1222 zypp_desk/pages/updates.py:1302
+#: zypp_desk/pages/updates.py:1374 zypp_desk/pages/updates.py:1454
 msgid "The routine was stopped: the steps after it did not run."
 msgstr ""
 "La routine a été arrêtée : les étapes suivantes n'ont pas été exécutées."
 
-#: zypp_desk/pages/updates.py:1225 zypp_desk/pages/updates.py:1304
+#: zypp_desk/pages/updates.py:1377 zypp_desk/pages/updates.py:1456
 msgid "The routine stopped with errors: look at the terminal."
 msgstr "La routine s'est arrêtée avec des erreurs : regardez le terminal."
 
-#: zypp_desk/pages/updates.py:1235 zypp_desk/pages/updates.py:1958
+#: zypp_desk/pages/updates.py:1387 zypp_desk/pages/updates.py:2110
 msgid "Simulation of zypper dup"
 msgstr "Simulation de zypper dup"
 
-#: zypp_desk/pages/updates.py:1236 zypp_desk/pages/updates.py:1959
+#: zypp_desk/pages/updates.py:1388 zypp_desk/pages/updates.py:2111
 msgid "Simulating…"
 msgstr "Simulation…"
 
-#: zypp_desk/pages/updates.py:1240 zypp_desk/pages/updates.py:1977
-#: zypp_desk/pages/updates.py:2209
+#: zypp_desk/pages/updates.py:1392 zypp_desk/pages/updates.py:2129
+#: zypp_desk/pages/updates.py:2416
 msgid "Not simulated: the administrator password was not given."
 msgstr "Non simulé : le mot de passe administrateur n'a pas été saisi."
 
-#: zypp_desk/pages/updates.py:1249 zypp_desk/pages/updates.py:1252
-#: zypp_desk/pages/updates.py:2009 zypp_desk/pages/updates.py:2012
+#: zypp_desk/pages/updates.py:1401 zypp_desk/pages/updates.py:1404
+#: zypp_desk/pages/updates.py:2161 zypp_desk/pages/updates.py:2164
 msgid "zypper found a problem:"
 msgstr "zypper a trouvé un problème :"
 
-#: zypp_desk/pages/updates.py:1255 zypp_desk/pages/updates.py:2014
+#: zypp_desk/pages/updates.py:1407 zypp_desk/pages/updates.py:2166
 msgid "Nothing to do: the system is up to date."
 msgstr "Rien à faire : le système est à jour."
 
-#: zypp_desk/pages/updates.py:1265 zypp_desk/pages/updates.py:2293
+#: zypp_desk/pages/updates.py:1417 zypp_desk/pages/updates.py:2510
 msgid "Nothing was freed: the administrator password was not given."
 msgstr ""
 "Rien n'a été libéré : le mot de passe administrateur n'a pas été saisi."
 
-#: zypp_desk/pages/updates.py:1284
+#: zypp_desk/pages/updates.py:1436
 msgid "running…"
 msgstr "en cours…"
 
-#: zypp_desk/pages/updates.py:1291
+#: zypp_desk/pages/updates.py:1443
 msgid "did not run: you stopped the routine"
 msgstr "non exécutée : vous avez arrêté la routine"
 
-#: zypp_desk/pages/updates.py:1293
+#: zypp_desk/pages/updates.py:1445
 msgid "skipped"
 msgstr "ignorée"
 
-#: zypp_desk/pages/updates.py:1295
+#: zypp_desk/pages/updates.py:1447
 #, python-brace-format
 msgid "done (exit code {code})"
 msgstr "terminée (code de sortie {code})"
 
-#: zypp_desk/pages/updates.py:1297
+#: zypp_desk/pages/updates.py:1449
 #, python-brace-format
 msgid "failed (exit code {code})"
 msgstr "a échoué (code de sortie {code})"
 
-#: zypp_desk/pages/updates.py:1304
+#: zypp_desk/pages/updates.py:1456
 msgid "Routine finished."
 msgstr "Routine terminée."
 
-#: zypp_desk/pages/updates.py:1316
+#: zypp_desk/pages/updates.py:1468
 msgid ""
 "Core libraries or services were updated: restarting the computer is "
 "recommended."
@@ -16931,7 +17049,7 @@ msgstr ""
 "Des bibliothèques ou des services essentiels ont été mis à jour : il est "
 "recommandé de redémarrer l'ordinateur."
 
-#: zypp_desk/pages/updates.py:1319
+#: zypp_desk/pages/updates.py:1471
 #, python-brace-format
 msgid ""
 "No need to restart the computer. These programs still use old files; restart "
@@ -16940,40 +17058,40 @@ msgstr ""
 "Inutile de redémarrer l'ordinateur. Ces programmes utilisent encore "
 "d'anciens fichiers ; redémarrez-les : {names}"
 
-#: zypp_desk/pages/updates.py:1322
+#: zypp_desk/pages/updates.py:1474
 msgid "No need to restart anything."
 msgstr "Rien à redémarrer."
 
-#: zypp_desk/pages/updates.py:1404
+#: zypp_desk/pages/updates.py:1556
 msgid "Packages from the repositories"
 msgstr "Paquets des dépôts"
 
-#: zypp_desk/pages/updates.py:1413
+#: zypp_desk/pages/updates.py:1565
 #, python-brace-format
 msgid "{old} → file changed"
 msgstr "{old} → fichier modifié"
 
-#: zypp_desk/pages/updates.py:1466
+#: zypp_desk/pages/updates.py:1618
 #, python-brace-format
 msgid "{n} update waiting."
 msgid_plural "{n} updates waiting."
 msgstr[0] "{n} mise à jour en attente."
 msgstr[1] "{n} mises à jour en attente."
 
-#: zypp_desk/pages/updates.py:1468 zypp_desk/pages/updates.py:1469
+#: zypp_desk/pages/updates.py:1620 zypp_desk/pages/updates.py:1621
 msgid "Everything is up to date."
 msgstr "Tout est à jour."
 
-#: zypp_desk/pages/updates.py:1471
+#: zypp_desk/pages/updates.py:1623
 #, python-brace-format
 msgid "(could not look: {error})"
 msgstr "(recherche impossible : {error})"
 
-#: zypp_desk/pages/updates.py:1534
+#: zypp_desk/pages/updates.py:1686
 msgid "Tick one or more rows first."
 msgstr "Cochez d'abord une ou plusieurs lignes."
 
-#: zypp_desk/pages/updates.py:1541
+#: zypp_desk/pages/updates.py:1693
 #, python-brace-format
 msgid ""
 "Puts {names} in the queue and simulates the queue (zypper --dry-run): what "
@@ -16982,7 +17100,7 @@ msgstr ""
 "Ajoute {names} à la file d'attente et simule la file d'attente (zypper --dry-"
 "run) : ce qui serait installé, mis à jour ou supprimé. Rien ne change."
 
-#: zypp_desk/pages/updates.py:1544
+#: zypp_desk/pages/updates.py:1696
 msgid ""
 "Programs from the web are downloaded and checked first: zypper can only "
 "simulate them with the file."
@@ -16990,18 +17108,18 @@ msgstr ""
 "Les programmes du web sont d'abord téléchargés et vérifiés : zypper ne peut "
 "les simuler qu'avec le fichier."
 
-#: zypp_desk/pages/updates.py:1547
+#: zypp_desk/pages/updates.py:1699
 msgid "What the queue holds already is simulated with them."
 msgstr "Ce que contient déjà la file d'attente est simulé avec eux."
 
-#: zypp_desk/pages/updates.py:1548
+#: zypp_desk/pages/updates.py:1700
 #, python-brace-format
 msgid "Puts {names} in the queue. Nothing changes until you apply the queue."
 msgstr ""
 "Ajoute {names} à la file d'attente. Rien ne change tant que vous n'appliquez "
 "pas la file d'attente."
 
-#: zypp_desk/pages/updates.py:1550
+#: zypp_desk/pages/updates.py:1702
 msgid ""
 "Programs from the web are downloaded and checked first, then they join the "
 "queue."
@@ -17009,19 +17127,19 @@ msgstr ""
 "Les programmes du web sont d'abord téléchargés et vérifiés, puis ils "
 "rejoignent la file d'attente."
 
-#: zypp_desk/pages/updates.py:1552
+#: zypp_desk/pages/updates.py:1704
 msgid "The queue will run:"
 msgstr "La file d'attente exécutera :"
 
-#: zypp_desk/pages/updates.py:1621
+#: zypp_desk/pages/updates.py:1773
 msgid "the file changed: download it to see its version"
 msgstr "le fichier a changé : téléchargez-le pour voir sa version"
 
-#: zypp_desk/pages/updates.py:1623
+#: zypp_desk/pages/updates.py:1775
 msgid "Download the new version"
 msgstr "Télécharger la nouvelle version"
 
-#: zypp_desk/pages/updates.py:1625
+#: zypp_desk/pages/updates.py:1777
 #, python-brace-format
 msgid ""
 "Downloads the new version of {name} from {where} and checks it; then it goes "
@@ -17031,46 +17149,46 @@ msgstr ""
 "vérifie ; ensuite, elle va dans la file d'attente. Rien n'est installé tant "
 "que vous n'appliquez pas la file d'attente."
 
-#: zypp_desk/pages/updates.py:1639
+#: zypp_desk/pages/updates.py:1791
 #, python-brace-format
 msgid "LVFS (fwupd.org), where {vendor} publishes its firmware"
 msgstr "LVFS (fwupd.org), où {vendor} publie ses micrologiciels"
 
-#: zypp_desk/pages/updates.py:1641
+#: zypp_desk/pages/updates.py:1793
 msgid "when the computer restarts, before Linux starts"
 msgstr "au redémarrage de l'ordinateur, avant le démarrage de Linux"
 
-#: zypp_desk/pages/updates.py:1642
+#: zypp_desk/pages/updates.py:1794
 msgid "at once, while you work"
 msgstr "tout de suite, pendant que vous travaillez"
 
-#: zypp_desk/pages/updates.py:1644
+#: zypp_desk/pages/updates.py:1796
 msgid "Urgency"
 msgstr "Urgence"
 
-#: zypp_desk/pages/updates.py:1644
+#: zypp_desk/pages/updates.py:1796
 msgid "high: install it soon"
 msgstr "élevée : installez-le bientôt"
 
-#: zypp_desk/pages/updates.py:1645
+#: zypp_desk/pages/updates.py:1797
 msgid ""
 "Plug in the charger and do not switch the computer off while it updates."
 msgstr ""
 "Branchez le chargeur et n'éteignez pas l'ordinateur pendant la mise à jour."
 
-#: zypp_desk/pages/updates.py:1653
+#: zypp_desk/pages/updates.py:1805
 msgid "What changes"
 msgstr "Ce qui change"
 
-#: zypp_desk/pages/updates.py:1657 zypp_desk/pages/updates.py:1659
+#: zypp_desk/pages/updates.py:1809 zypp_desk/pages/updates.py:1811
 msgid "All devices"
 msgstr "Tous les périphériques"
 
-#: zypp_desk/pages/updates.py:1657
+#: zypp_desk/pages/updates.py:1809
 msgid "Every device fwupd knows"
 msgstr "Tous les périphériques que fwupd connaît"
 
-#: zypp_desk/pages/updates.py:1669
+#: zypp_desk/pages/updates.py:1821
 #, python-brace-format
 msgid ""
 "Puts the update of {name} in the queue. Nothing changes until you apply the "
@@ -17079,7 +17197,7 @@ msgstr ""
 "Ajoute à la file d'attente la mise à jour pour {name}. Rien ne change tant "
 "que vous n'appliquez pas la file d'attente, qui exécute :"
 
-#: zypp_desk/pages/updates.py:1737
+#: zypp_desk/pages/updates.py:1889
 #, python-brace-format
 msgid "{n} update added to the queue: simulate it or apply it below."
 msgid_plural ""
@@ -17091,7 +17209,7 @@ msgstr[1] ""
 "{n} mises à jour ajoutées à la file d'attente : simulez-les ou appliquez-les "
 "en bas."
 
-#: zypp_desk/pages/updates.py:1740
+#: zypp_desk/pages/updates.py:1892
 #, python-brace-format
 msgid ""
 "{n} program from the web is being downloaded and checked; it joins the queue "
@@ -17106,25 +17224,25 @@ msgstr[1] ""
 "{n} programmes du web sont téléchargés et vérifiés l'un après l'autre ; "
 "chacun rejoindra la file d'attente quand il sera prêt (regardez le terminal)."
 
-#: zypp_desk/pages/updates.py:1761
+#: zypp_desk/pages/updates.py:1913
 msgid "Nothing reached the queue, so there is nothing to simulate."
 msgstr ""
 "Rien n'est arrivé dans la file d'attente, il n'y a donc rien à simuler."
 
-#: zypp_desk/pages/updates.py:1768
+#: zypp_desk/pages/updates.py:1920
 msgid "Nothing reached the queue, so there is nothing to apply."
 msgstr ""
 "Rien n'est arrivé dans la file d'attente, il n'y a donc rien à appliquer."
 
-#: zypp_desk/pages/updates.py:1775
+#: zypp_desk/pages/updates.py:1927
 msgid "What would 'zypper dup' do?"
 msgstr "Que ferait « zypper dup » ?"
 
-#: zypp_desk/pages/updates.py:1781
+#: zypp_desk/pages/updates.py:1933
 msgid "Allow a change of vendor (--allow-vendor-change)"
 msgstr "Autoriser un changement de fournisseur (--allow-vendor-change)"
 
-#: zypp_desk/pages/updates.py:1782
+#: zypp_desk/pages/updates.py:1934
 msgid ""
 "Let a package move to another vendor, for example from openSUSE to Packman. "
 "It starts as zypp.conf says (solver.dupAllowVendorChange): the command gets "
@@ -17135,15 +17253,15 @@ msgstr ""
 "(solver.dupAllowVendorChange) : la commande ne reçoit une option que si vous "
 "choisissez autrement."
 
-#: zypp_desk/pages/updates.py:1786
+#: zypp_desk/pages/updates.py:1938
 msgid "Without recommended packages (--no-recommends)"
 msgstr "Sans les paquets recommandés (--no-recommends)"
 
-#: zypp_desk/pages/updates.py:1789
+#: zypp_desk/pages/updates.py:1941
 msgid "Allow downgrades (--allow-downgrade)"
 msgstr "Autoriser le retour à des versions antérieures (--allow-downgrade)"
 
-#: zypp_desk/pages/updates.py:1790
+#: zypp_desk/pages/updates.py:1942
 msgid ""
 "Let zypper install an older version when a repository only has that one (--"
 "allow-downgrade)."
@@ -17151,22 +17269,22 @@ msgstr ""
 "Permettre à zypper d'installer une version plus ancienne quand un dépôt n'a "
 "que celle-là (--allow-downgrade)."
 
-#: zypp_desk/pages/updates.py:1794 zypp_desk/pages/updates.py:1885
+#: zypp_desk/pages/updates.py:1946 zypp_desk/pages/updates.py:2037
 msgid "From every enabled repository"
 msgstr "Tous les dépôts activés"
 
-#: zypp_desk/pages/updates.py:1803
+#: zypp_desk/pages/updates.py:1955
 msgid "Only from:"
 msgstr "Seulement depuis :"
 
-#: zypp_desk/pages/updates.py:1820
+#: zypp_desk/pages/updates.py:1972
 msgid ""
 "It asks for the administrator password. Programs from the web are not in it."
 msgstr ""
 "Le mot de passe administrateur est demandé. Les programmes du web n'y "
 "figurent pas."
 
-#: zypp_desk/pages/updates.py:1821
+#: zypp_desk/pages/updates.py:1973
 msgid ""
 "zypper needs root even to simulate, and it does not know a program from the "
 "web until its file is downloaded: tick those in the list and simulate them "
@@ -17176,29 +17294,29 @@ msgstr ""
 "web qu'une fois son fichier téléchargé : cochez-les dans la liste et simulez-"
 "les avec le bouton situé dessous."
 
-#: zypp_desk/pages/updates.py:1833
+#: zypp_desk/pages/updates.py:1985
 msgid "Update everything with these options…"
 msgstr "Tout mettre à jour avec ces options…"
 
-#: zypp_desk/pages/updates.py:1836
+#: zypp_desk/pages/updates.py:1988
 msgid "Simulate updating everything"
 msgstr "Simuler la mise à jour complète"
 
-#: zypp_desk/pages/updates.py:1841
+#: zypp_desk/pages/updates.py:1993
 msgid "Close this window. Nothing changes."
 msgstr "Fermer cette fenêtre. Rien ne change."
 
-#: zypp_desk/pages/updates.py:1926
+#: zypp_desk/pages/updates.py:2078
 #, python-brace-format
 msgid "Simulate: {command}"
 msgstr "Simulation : {command}"
 
-#: zypp_desk/pages/updates.py:1927
+#: zypp_desk/pages/updates.py:2079
 #, python-brace-format
 msgid "Run: {command}"
 msgstr "Exécution : {command}"
 
-#: zypp_desk/pages/updates.py:1930
+#: zypp_desk/pages/updates.py:2082
 msgid ""
 "Updates the whole system with the options above. First it simulates the "
 "update (unless it was just simulated with these options), then it asks you "
@@ -17209,7 +17327,7 @@ msgstr ""
 "question vous est posée avec les chiffres : sa taille et si elle tient sur "
 "le disque."
 
-#: zypp_desk/pages/updates.py:1934
+#: zypp_desk/pages/updates.py:2086
 msgid ""
 "Shows what updating the whole system with the options above would install, "
 "update or remove. Nothing changes."
@@ -17217,13 +17335,13 @@ msgstr ""
 "Affiche ce que la mise à jour de tout le système avec les options ci-dessus "
 "installerait, mettrait à jour ou supprimerait. Rien ne change."
 
-#: zypp_desk/pages/updates.py:2004 zypp_desk/simulation.py:711
+#: zypp_desk/pages/updates.py:2156 zypp_desk/simulation.py:711
 #: zypp_desk/simulation.py:772
 #, python-brace-format
 msgid "Download: {size}"
 msgstr "Téléchargement : {size}"
 
-#: zypp_desk/pages/updates.py:2033
+#: zypp_desk/pages/updates.py:2185
 msgid ""
 "The dup is only simulated: what you choose here runs at once (with the "
 "password), and then the dup is simulated again."
@@ -17231,19 +17349,19 @@ msgstr ""
 "Le dup n'est que simulé : ce que vous choisissez ici s'exécute tout de suite "
 "(avec le mot de passe), puis le dup est simulé à nouveau."
 
-#: zypp_desk/pages/updates.py:2040
+#: zypp_desk/pages/updates.py:2192
 msgid "Zypp Desk will remind you tomorrow morning. Nothing has been changed."
 msgstr "Zypp Desk vous le rappellera demain matin. Rien n'a été modifié."
 
-#: zypp_desk/pages/updates.py:2122
+#: zypp_desk/pages/updates.py:2277
 msgid "zypper dup"
 msgstr "zypper dup"
 
-#: zypp_desk/pages/updates.py:2126
+#: zypp_desk/pages/updates.py:2281
 msgid "zypper dup, only download"
 msgstr "zypper dup, téléchargement seul"
 
-#: zypp_desk/pages/updates.py:2173
+#: zypp_desk/pages/updates.py:2328
 #, python-brace-format
 msgid ""
 "The update in parts stopped at part {i} of {n}: the parts after it and the "
@@ -17255,14 +17373,40 @@ msgstr ""
 "sans être installé reste dans le cache des paquets : la prochaine tentative "
 "ne le téléchargera pas de nouveau."
 
-#: zypp_desk/pages/updates.py:2200
+#: zypp_desk/pages/updates.py:2348
+msgid ""
+"The free space could not be read, so the update cannot be split into parts. "
+"Nothing has been changed."
+msgstr ""
+"L'espace libre n'a pas pu être lu, la mise à jour ne peut donc pas être "
+"découpée en lots. Rien n'a été modifié."
+
+#: zypp_desk/pages/updates.py:2352
+msgid "Working out the parts…"
+msgstr "Calcul des lots…"
+
+#: zypp_desk/pages/updates.py:2365
+#, python-brace-format
+msgid "The parts could not be worked out: {error}"
+msgstr "Les lots n'ont pas pu être calculés : {error}"
+
+#: zypp_desk/pages/updates.py:2377
+msgid ""
+"This update is too small to split into parts: “Update everything…” does it "
+"at once. The repositories were refreshed; nothing else has been changed."
+msgstr ""
+"Cette mise à jour est trop petite pour être découpée en lots : « Tout mettre "
+"à jour… » la fait d'un coup. Les dépôts ont été actualisés ; rien d'autre "
+"n'a été modifié."
+
+#: zypp_desk/pages/updates.py:2407
 #, python-brace-format
 msgid "Simulation of {n} part"
 msgid_plural "Simulation of {n} parts"
 msgstr[0] "Simulation de {n} lot"
 msgstr[1] "Simulation de {n} lots"
 
-#: zypp_desk/pages/updates.py:2202
+#: zypp_desk/pages/updates.py:2409
 #, python-brace-format
 msgid "Checking the part with a simulation before asking…"
 msgid_plural "Checking each of the {n} parts with a simulation before asking…"
@@ -17272,7 +17416,7 @@ msgstr[1] ""
 "Vérification de chacun des {n} lots par une simulation avant de vous poser "
 "la question…"
 
-#: zypp_desk/pages/updates.py:2238
+#: zypp_desk/pages/updates.py:2445
 #, python-brace-format
 msgid ""
 "Left to the full update at the end (their update needs a decision): {names}"
@@ -17280,31 +17424,40 @@ msgstr ""
 "Laissés à la mise à jour complète de la fin (leur mise à jour demande une "
 "décision) : {names}"
 
-#: zypp_desk/pages/updates.py:2244
+#: zypp_desk/pages/updates.py:2451
 msgid ""
 "zypper could not simulate a part of the update, so nothing has been changed:"
 msgstr ""
 "zypper n'a pas pu simuler un lot de la mise à jour, donc rien n'a été "
 "modifié :"
 
-#: zypp_desk/pages/updates.py:2254
+#: zypp_desk/pages/updates.py:2459
+msgid ""
+"It cannot be done in these parts: checking them with simulations showed that "
+"they do not work on their own. The next question says what can be done."
+msgstr ""
+"Ce n'est pas possible avec ces lots : les vérifier par des simulations a "
+"montré qu'ils ne marchent pas séparément. La question suivante dit ce qui "
+"est possible."
+
+#: zypp_desk/pages/updates.py:2471
 #, python-brace-format
 msgid "zypper dup, in {n} part"
 msgid_plural "zypper dup, in {n} parts"
 msgstr[0] "zypper dup, en {n} lot"
 msgstr[1] "zypper dup, en {n} lots"
 
-#: zypp_desk/pages/updates.py:2268
+#: zypp_desk/pages/updates.py:2485
 #, python-brace-format
 msgid "Nothing has been changed. The reminder could not be saved: {error}"
 msgstr "Rien n'a été modifié. Le rappel n'a pas pu être enregistré : {error}"
 
-#: zypp_desk/pages/updates.py:2278
+#: zypp_desk/pages/updates.py:2495
 #, python-brace-format
 msgid "Nothing has been changed. You will be reminded tomorrow at {time}."
 msgstr "Rien n'a été modifié. Un rappel vous sera fait demain à {time}."
 
-#: zypp_desk/pages/updates.py:2280
+#: zypp_desk/pages/updates.py:2497
 msgid ""
 "Nothing has been changed. The tray icon, which reminds you, could not be "
 "started: look at the update again tomorrow."
@@ -17312,7 +17465,7 @@ msgstr ""
 "Rien n'a été modifié. L'icône de la zone de notification, qui vous fait le "
 "rappel, n'a pas pu être lancée : revoyez la mise à jour demain."
 
-#: zypp_desk/pages/updates.py:2287
+#: zypp_desk/pages/updates.py:2504
 msgid ""
 "Downloaded. When you are ready, run the update: it will not download it "
 "again."
@@ -17320,20 +17473,20 @@ msgstr ""
 "Téléchargé. Lancez la mise à jour quand vous le souhaitez : elle ne "
 "retéléchargera rien."
 
-#: zypp_desk/pages/updates.py:2288
+#: zypp_desk/pages/updates.py:2505
 msgid "The download stopped with errors: look at the terminal."
 msgstr ""
 "Le téléchargement s'est arrêté avec des erreurs : regardez le terminal."
 
-#: zypp_desk/pages/updates.py:2296
+#: zypp_desk/pages/updates.py:2513
 msgid "Simulating the update again…"
 msgstr "Nouvelle simulation de la mise à jour…"
 
-#: zypp_desk/pages/updates.py:2303
+#: zypp_desk/pages/updates.py:2520
 msgid "zypper dup finished."
 msgstr "zypper dup est terminé."
 
-#: zypp_desk/pages/updates.py:2303
+#: zypp_desk/pages/updates.py:2520
 msgid "zypper dup stopped with errors: look at the terminal."
 msgstr "zypper dup s'est arrêté avec des erreurs : regardez le terminal."
 
@@ -19099,11 +19252,11 @@ msgstr[1] "Vous pouvez les déverrouiller dans Verrous."
 msgid "The command each choice uses:"
 msgstr "La commande de chaque choix :"
 
-#: zypp_desk/question.py:305
+#: zypp_desk/question.py:307
 msgid "Yes"
 msgstr "Oui"
 
-#: zypp_desk/question.py:401
+#: zypp_desk/question.py:423
 #, python-brace-format
 msgid "What it means for you: {text}"
 msgstr "Ce que cela signifie pour vous : {text}"

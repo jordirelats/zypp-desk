@@ -227,6 +227,11 @@ class _Room:
         self.used_cache += kept if not self.same else 0
 
 
+def _size(g):
+    """What a group or a part needs, for the cap of plan_in: its download and what the system grows."""
+    return g["download"] + max(0.0, g["growth"])
+
+
 def _group(names, est):
     return dict(names=list(names), download=sum(est[n]["download"] for n in names),
                 growth=sum(est[n]["growth"] for n in names), kept=sum(est[n]["kept"] for n in names))
@@ -249,7 +254,9 @@ def _finish(out):
 def plan(result, space, info=None, kept=None, snapshots=None, est=None, exclude=()):
     """Split the upgrade of a simulation into parts that fit one after another.
 
-    space: diskspace.assess() of the same simulation. info: installed_info() (read when None). kept:
+    space: diskspace.assess() of the same simulation; with "part_cap" (bytes), no part needs more than that
+    (download and growth together), even when the disk would take more: a group of related packages bigger
+    than that goes alone (plan_in, the parts you choose). info: installed_info() (read when None). kept:
     kept_repos() (read when None). est: estimates() (made when None; review() passes them with the sizes the
     simulations of the parts gave). exclude: names left to the final dup (whole groups). Returns dict(parts=
     [dict(groups=[[names]], names, download, growth)], rest=dict(download, growth, count), feasible, reason
@@ -270,6 +277,7 @@ def plan(result, space, info=None, kept=None, snapshots=None, est=None, exclude=
     rest = _rest(est, ok_names)
 
     room = _Room(space)
+    cap = space.get("part_cap")
     out = dict(parts=[], rest=rest, feasible=True, reason=None, need=0, short=0, free=space["root"]["free"],
                est=est, exclude=exclude, moved=[], rounds=0)
     if not glist:
@@ -279,6 +287,8 @@ def plan(result, space, info=None, kept=None, snapshots=None, est=None, exclude=
     while todo:
         part = dict(groups=[], download=0.0, growth=0.0, kept=0.0)
         for g in list(todo):
+            if cap and part["groups"] and _size(part) + _size(g) > cap:
+                continue
             if room.missing(part["download"] + g["download"], part["growth"] + g["growth"]) == 0:
                 part["groups"].append(g["names"])
                 for k in ("download", "growth", "kept"):
@@ -298,6 +308,31 @@ def plan(result, space, info=None, kept=None, snapshots=None, est=None, exclude=
     if missing:
         out.update(feasible=False, reason="rest", short=int(missing), need=int(out["free"] + missing))
     return _finish(out)
+
+
+CHOICES = (2, 3, 4)  # the numbers of parts "Update in parts…" offers
+
+
+def plan_in(result, space, n, est=None, info=None, kept=None):
+    """The update in about n parts, also when it fits at once (you chose it): no part needs more than an n-th of
+    the whole (a little more when that leaves too many parts); a group of related packages bigger than that goes
+    alone. The free space still counts, so a nearly full disk may need more parts. The plan has 'part_cap' (give
+    it to review() through space["part_cap"], so that a plan made again keeps the size)."""
+    if est is None:
+        est = estimates(result, info, kept, space["snapshots"])
+    ok, _rest_upgrades = eligible(result)
+    total = sum(est[it["name"]]["download"] + max(0.0, est[it["name"]]["growth"]) for it in ok if it["name"] in est)
+    best = None
+    for k in range(25):
+        cap = max(1.0, total / n * (1 + 0.04 * k))
+        p = plan(result, dict(space, part_cap=cap), est=est)
+        p["part_cap"] = cap
+        if not p["feasible"]:
+            return p if best is None else best
+        best = p
+        if len(p["parts"]) <= n:
+            break
+    return best
 
 
 def part_need(sim_result, snapshots, sizes=None):
