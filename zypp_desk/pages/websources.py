@@ -18,16 +18,16 @@ from pathlib import Path
 
 from PySide6.QtCore import QFile, QLocale, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QIcon
-from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QPushButton, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel,
+                               QLineEdit, QPushButton, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem,
+                               QVBoxLayout, QWidget)
 
 from .. import appicons, backend, bridge, question, websources
 from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Page, RoomSplitter, button, error_box, heading, icon, info_box, muted, tool
+from ..ui import Card, Page, RoomSplitter, button, error_box, heading, icon, info_box, muted
 from .bridges import RPM_ICON, BridgesBox, ask_bridge, ask_unmapped, queue_bridge, queue_buttons
 
 GREY = "#7f8c8d"
@@ -467,13 +467,13 @@ class WebSourcesPage(Page):
         self.get_btn.setEnabled(False)
         # the header buttons live as long as the page (their labels follow the selected program); without a parent
         # until the window shows them
-        self.h_add = tool(_("Follow a program…"), "list-add", lambda: self.add())
+        self.h_add = button(_("Follow a program…"), "list-add", lambda: self.add())
         self.h_add.setToolTip(_("Choose an installed program and say where it is published (GitHub, a fixed address "
                                 "or a download page): Zypp Desk then looks for its new versions. Nothing is "
                                 "downloaded or installed now."))
-        self.h_edit = tool(_("Edit…"), "document-edit", self.edit)
-        self.h_remove = tool(_("Stop following…"), "list-remove", self.remove)
-        self.h_check = tool(_("Check all now"), "view-refresh", lambda: self.check_all(force=True))
+        self.h_edit = button(_("Edit…"), "document-edit", self.edit)
+        self.h_remove = button(_("Stop following…"), "list-remove", self.remove)
+        self.h_check = button(_("Check all now"), "view-refresh", lambda: self.check_all(force=True))
         self.h_check.setToolTip(_("Look again for new versions of every program you follow (GitHub, the addresses and "
                                   "the pages), without the answers kept from the last minutes. Nothing is downloaded."))
         queue = getattr(ctx, "queue", None)
@@ -488,9 +488,20 @@ class WebSourcesPage(Page):
         brow.addWidget(self.follow_btn)
         brow.addWidget(self.get_btn)
         lv.addLayout(brow)
+        # the list and the program's card, each in a card, as in Updates (B1)
+        self.tree.setFrameShape(QFrame.Shape.NoFrame)
+        lc = Card(None, self)
+        lc.lay.setContentsMargins(12, 10, 12, 10)
+        lc.lay.addWidget(left)
+        dc = Card(None, self)
+        dc.lay.setContentsMargins(12, 10, 12, 10)
+        self.details.setFrameShape(QFrame.Shape.NoFrame)
+        self.details.viewport().setAutoFillBackground(False)
+        self.details.setStyleSheet("QTextBrowser { background: transparent; }")
+        dc.lay.addWidget(self.details)
         split = RoomSplitter(Qt.Orientation.Horizontal, self)
-        split.addWidget(left)
-        split.addWidget(self.details)
+        split.addWidget(lc)
+        split.addWidget(dc)
         split.setStretchFactor(0, 5)
         split.setStretchFactor(1, 3)
         split.setSizes([640, 380])

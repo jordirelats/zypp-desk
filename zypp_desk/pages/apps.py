@@ -26,7 +26,7 @@ from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Chip, FlowLayout, Page, button, heading, icon, mono, muted, rich_tip, tool
+from ..ui import Chip, FlowLayout, Page, button, heading, icon, mono, muted, rich_tip
 from .home import Tile
 from .markbar import MarkBar, amp, check_rect, is_checked, paint_check, queue_label
 
@@ -110,7 +110,8 @@ RELATED = {
 
 SEGMENT_STYLE = (
     "QToolButton { border: 1px solid rgba(127, 140, 141, 0.45); padding: 6px 18px; font-weight: 600; }"
-    "QToolButton:checked { background: #27ae60; color: white; border-color: #1c9450; }"
+    "QToolButton:checked { background: palette(highlight); color: palette(highlighted-text);"
+    " border-color: palette(highlight); }"
     "QToolButton#segleft { border-top-left-radius: 15px; border-bottom-left-radius: 15px; }"
     "QToolButton#segright { border-top-right-radius: 15px; border-bottom-right-radius: 15px; border-left: none; }")
 
@@ -944,7 +945,7 @@ class AppsPage(Page):
 
     # ------------------------------------------------------------ AppImages (appimages.py)
     def header_actions(self):
-        b = tool(_("Add an AppImage…"), "list-add", self.add_appimage)
+        b = button(_("Add an AppImage…"), "list-add", self.add_appimage)
         b.setToolTip(_("Choose an AppImage file: Zypp Desk asks, then puts it in your AppImage folder and in the menu "
                        "at once. AppImages are your own files: this does not go through the queue."))
         return [b]

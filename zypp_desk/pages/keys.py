@@ -17,7 +17,7 @@ from ..question import confirm
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Card, Page, RoomSplitter, button, error_box, heading, hline, mono, muted, plain
+from ..ui import Card, Page, RoomSplitter, button, error_box, heading, hline, mono, muted
 from .markbar import queue_label
 
 GREY = "#7f8c8d"
@@ -26,11 +26,6 @@ ROW_ROLE = Qt.ItemDataRole.UserRole
 MARKS = {"queued": ("new", BLUE), "repos": ("ok", GREEN), "packages": ("warn", AMBER), "vendor": ("ok", BLUE),
          "opensuse": ("ok", GREEN), "unused": ("bad", RED)}
 
-DANGER_CSS = (f"QPushButton {{ background: {RED}; color: white; border: 1px solid #b83845; border-radius: 7px;"
-              " padding: 7px 16px; font-weight: 600; }"
-              " QPushButton:hover { background: #e35d6a; }"
-              " QPushButton:disabled { background: palette(button); color: palette(placeholder-text);"
-              " border: 1px solid rgba(127, 140, 141, 0.35); }")
 NOTE_CSS = {  # the sentence about what deleting means: tinted, readable in light and dark themes
     "green": "background: rgba(39, 174, 96, 0.13); border-radius: 8px; padding: 10px 12px;",
     "orange": "background: rgba(246, 116, 0, 0.12); border-radius: 8px; padding: 10px 12px;",
@@ -265,12 +260,12 @@ class KeyDetails(QWidget):
         brow = QHBoxLayout()
         self.q_lbl = queue_label(self)
         brow.addWidget(self.q_lbl)
-        self.b_delete = QPushButton(_("Delete this key"), self)
-        self.b_delete.setStyleSheet(DANGER_CSS)
+        self.b_delete = button(_("Delete this key"), "edit-delete", parent=self)
         self.b_delete.clicked.connect(self._delete)
         self.b_keep = button(_("Keep this key"), "edit-undo", self._keep)
-        brow.addWidget(self.b_delete, 1)
-        brow.addWidget(self.b_keep, 1)
+        brow.addWidget(self.b_delete)  # as on the package card (B4): their own width, not the whole card
+        brow.addWidget(self.b_keep)
+        brow.addStretch(1)
         v.addLayout(brow)
         self.show_message(_("Loading…"))
 
@@ -677,7 +672,8 @@ SEG_CSS = """
 QPushButton[seg="true"] { border: 1px solid rgba(127, 140, 141, 0.45); border-radius: 0px; padding: 6px 14px;
   background: palette(base); }
 QPushButton[seg="true"]:hover { background: rgba(39, 174, 96, 0.10); }
-QPushButton[seg="true"]:checked { background: #27ae60; color: white; border-color: #1c9450; }
+QPushButton[seg="true"]:checked { background: palette(highlight); color: palette(highlighted-text);
+  border-color: palette(highlight); }
 QPushButton[segpos="first"] { border-top-left-radius: 7px; border-bottom-left-radius: 7px; }
 QPushButton[segpos="last"] { border-top-right-radius: 7px; border-bottom-right-radius: 7px; }
 """

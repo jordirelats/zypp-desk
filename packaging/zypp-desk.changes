@@ -1,4 +1,24 @@
 -------------------------------------------------------------------
+Mon Nov 30 15:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.5.10: the same look on every page
+  * Packages, Flatpak, Programs from the web, Help and "Zypp Desk
+    changes" put the list and the card each in a card, as Updates
+  * The selected row is the soft green of the sidebar in every list
+    and table, not the theme's blue
+  * Selectors that only choose what is shown use the theme's
+    selection colour, not green; searching is not green either
+  * Card buttons as on the package card: "To the queue:" in front of
+    what only goes to the queue, each button its own width; deleting a
+    key and undoing a change are plain buttons with a red or orange
+    icon
+  * Every header button has a frame
+  * The Simulation window looks like the questions: an icon and the
+    title, the changes in words with "Show them", the commands small
+  * History: the filter is above the list it filters
+  * Maintenance: the text of each finding is at most 800 px wide
+
+-------------------------------------------------------------------
 Mon Nov 30 12:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.9: update in parts whenever you want, and the same

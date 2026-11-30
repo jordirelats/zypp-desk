@@ -17,7 +17,7 @@ from .. import operations
 from ..i18n import _, ngettext
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import button, heading, icon
+from ..ui import Card, button, heading, icon
 
 
 def when_text(t):
@@ -164,9 +164,18 @@ class OperationsDialog(QDialog):
         intro.setWordWrap(True)
         lay.addWidget(intro)
         split = QSplitter(Qt.Orientation.Horizontal, self)
-        self.list = QListWidget(split)
-        self.text = QPlainTextEdit(split)
+        # the changes and what the chosen one did, each in a card, as in the pages (B1)
+        lc = Card(None, split)
+        lc.lay.setContentsMargins(8, 8, 8, 8)
+        self.list = QListWidget(lc)
+        self.list.setFrameShape(QFrame.Shape.NoFrame)
+        lc.lay.addWidget(self.list)
+        tc = Card(None, split)
+        tc.lay.setContentsMargins(8, 8, 8, 8)
+        self.text = QPlainTextEdit(tc)
+        self.text.setFrameShape(QFrame.Shape.NoFrame)
         self.text.setReadOnly(True)
+        tc.lay.addWidget(self.text)
         split.setStretchFactor(1, 2)
         lay.addWidget(split, 1)
         self.ops = operations.load_all()

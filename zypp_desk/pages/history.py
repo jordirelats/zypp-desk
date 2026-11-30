@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from PySide6.QtCore import QDate, QEvent, QLocale, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
-                               QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton,
+                               QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
                                QSizePolicy, QSplitter, QStackedWidget, QStyle, QStyledItemDelegate, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -25,12 +25,6 @@ from ..ui import Card, Page, button, error_box, heading, icon, info_box, mono, m
 
 ROW_ROLE = Qt.ItemDataRole.UserRole
 GREY = "#7f8c8d"
-ORANGE_BUTTON = (f"QPushButton {{ background: {ORANGE}; color: white; border: 1px solid #d86400; border-radius: 7px;"
-                 f" padding: 6px 16px; font-weight: 600; }}"
-                 f"QPushButton:hover {{ background: #ff8a1f; }}"
-                 f"QPushButton:pressed {{ background: #d86400; }}"
-                 f"QPushButton:disabled {{ background: palette(button); color: palette(placeholder-text);"
-                 f" border: 1px solid rgba(127, 140, 141, 0.35); }}")
 INFO_BOX = ("background: rgba(29, 153, 243, 0.12); border: 1px solid rgba(29, 153, 243, 0.30); "
             "border-radius: 10px; padding: 8px 10px;")
 CHANGES_ORDER = ("update", "install", "remove", "downgrade", "reinstall", "radd", "rremove", "ralias", "rurl",
@@ -495,7 +489,6 @@ class TxCard(QWidget):
         btns = QHBoxLayout()
         self.b_compare = button(_("Compare the files…"), "document-compare", self.page.compare)
         self.b_undo = button(_("Undo this change…"), "edit-undo", self.page.undo)
-        self.b_undo.setStyleSheet(ORANGE_BUTTON)
         btns.addWidget(self.b_compare, 1)
         btns.addWidget(self.b_undo, 1)
         v.addLayout(btns)
@@ -727,6 +720,14 @@ class HistoryPage(Page):
         # ------------------------------------------------ the list | the card
         lc = Card(None, self)
         lc.lay.setContentsMargins(12, 10, 12, 10)
+        # the filter over the list it filters, as in Applications, Repositories and Languages (B9)
+        f = QLineEdit(self)
+        f.setPlaceholderText(_("Filter by package or word…"))
+        f.setClearButtonEnabled(True)
+        f.addAction(icon("edit-find", "search"), QLineEdit.ActionPosition.LeadingPosition)
+        f.setToolTip(_("Shows only the changes that touch a package, a repository or a word"))
+        f.textChanged.connect(self._set_filter)
+        lc.lay.addWidget(f)
         self.list = QListWidget(self)
         self.list.setFrameShape(QFrame.Shape.NoFrame)
         self.list.setItemDelegate(TxDelegate(self))
@@ -765,20 +766,12 @@ class HistoryPage(Page):
 
     # ------------------------------------------------ header
     def header_actions(self):
-        f = QLineEdit(self)
-        f.setPlaceholderText(_("Filter by package or word…"))
-        f.setClearButtonEnabled(True)
-        f.addAction(icon("edit-find", "search"), QLineEdit.ActionPosition.LeadingPosition)
-        f.setFixedWidth(220)
-        f.setToolTip(_("Shows only the changes that touch a package, a repository or a word"))
-        f.setText(self._filter_text)
-        f.textChanged.connect(self._set_filter)
         from .operations import OperationsDialog
         ops = button(_("Zypp Desk changes…"), "edit-undo", lambda: OperationsDialog.open(self.ctx, self))
         ops.setToolTip(_("Every change made with Zypp Desk that installed, removed or updated packages, with what "
                          "it did and “Undo…”"))
         self.b_load.setVisible(self.stack.currentIndex() != 0)
-        return [f, ops, self.b_load]
+        return [ops, self.b_load]
 
     @staticmethod
     def _load_tip():

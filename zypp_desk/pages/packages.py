@@ -4,14 +4,15 @@
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QIcon
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLineEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLineEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+                               QWidget)
 
 from .. import appicons, backend
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, RED, dot
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Chip, FlowLayout, Page, RoomSplitter, button, icon, muted, rich_tip, tool
+from ..ui import Card, Chip, FlowLayout, Page, RoomSplitter, button, icon, muted, rich_tip, tool
 from .markbar import MarkBar, amp, is_checked
 from .pkgdetails import PackageDetails
 
@@ -147,9 +148,17 @@ class PackagesPage(Page):
         self._mark_timer.setSingleShot(True)
         self._mark_timer.timeout.connect(self._update_markbar)
         self.tree.itemChanged.connect(lambda _it, col: col == 0 and self._mark_timer.start(0))
+        # the list and the package card, each in a card, as in Updates (B1)
+        self.tree.setFrameShape(QFrame.Shape.NoFrame)
+        lc = Card(None, self)
+        lc.lay.setContentsMargins(12, 10, 12, 10)
+        lc.lay.addWidget(left)
+        dc = Card(None, self)
+        dc.lay.setContentsMargins(10, 12, 12, 10)
+        dc.lay.addWidget(self.details)
         split = RoomSplitter(Qt.Orientation.Horizontal, self)
-        split.addWidget(left)
-        split.addWidget(self.details)
+        split.addWidget(lc)
+        split.addWidget(dc)
         split.setStretchFactor(0, 3)
         split.setStretchFactor(1, 2)
 

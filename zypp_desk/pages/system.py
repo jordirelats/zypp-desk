@@ -17,7 +17,7 @@ from .. import APP_ID, backend, diskspace, question, repostate, zyppconf
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
-from ..ui import Card, Page, button, error_box, heading, mono, muted, tool
+from ..ui import Card, Page, button, error_box, heading, mono, muted
 
 
 def kind_label(kind):
@@ -66,12 +66,12 @@ class ServicesPage(Page):
         # the header buttons live as long as the page (the window takes them away and puts them back); the second
         # one names the chosen service and what it would do with it
         args = ["-n", "-v", "refresh-services"]
-        self.b_refresh = tool(_("Refresh the services"), "view-refresh",
+        self.b_refresh = button(_("Refresh the services"), "view-refresh",
                               lambda: self.ctx.run([Step("zypper", list(args))], _("Refresh services"),
                                                    on_done=lambda ok: self.ctx.after_change()))
         self.b_refresh.setToolTip(_("Asks every service for its list of repositories again, now. It asks for the "
                                     "administrator password.") + "\n" + Step("zypper", args).display())
-        self.b_toggle = tool(_("Enable or disable…"), "system-run", self.toggle)
+        self.b_toggle = button(_("Enable or disable…"), "system-run", self.toggle)
         self.tree.currentItemChanged.connect(lambda _cur, _prev: self._toggle_label())
         self._toggle_label()
 
@@ -1024,7 +1024,12 @@ def health_row(severity, title, text="", details=(), action=None, parent=None):
         # the same fold as everywhere else (question.More): blue, and the keyboard focus shows
         v.addWidget(question.More(_("▸ Details"), _("▾ Hide the details"), body), 0, Qt.AlignmentFlag.AlignLeft)
         v.addWidget(body)
-    h.addLayout(v, 1)
+    # short lines also in a wide window (B10): the text is at most 800 px wide, the button stays at the right
+    col = QWidget(row)
+    col.setLayout(v)
+    col.setMaximumWidth(800)
+    h.addWidget(col, 1)
+    h.addStretch(0)
     if action:
         label, slot = action[0], action[1]
         # '&' in a name: not a mnemonic. The icon: the one of the page it leads to

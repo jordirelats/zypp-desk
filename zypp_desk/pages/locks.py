@@ -25,7 +25,7 @@ from ..style import BLUE, GREEN, ORANGE, PURPLE
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, Page, RoomSplitter, button, heading, icon, mono, muted
-from .markbar import MarkBar, amp, check_rect, flash_queued, is_checked, paint_check
+from .markbar import MarkBar, amp, check_rect, flash_queued, is_checked, paint_check, queue_label
 from .system import ask_clean_locks
 
 GREY = "#7f8c8d"
@@ -303,15 +303,20 @@ class LockCard(QWidget):
         v.addLayout(self.grid)
         v.addSpacing(16)
 
+        # as on the package card (B4): "To the queue:" in front of what only goes to the queue; going to another
+        # page on a line of its own
         btns = QHBoxLayout()
         btns.setSpacing(8)
-        self.b_main = button(ngettext("Put the unlock in the queue", "Put the {n} unlocks in the queue", 1).format(n=1),
-                             "object-unlocked", self._main, parent=self)
-        self.b_show = button(_("Show in Packages"), "package-x-generic", self._show, parent=self)
+        btns.addWidget(queue_label(self))
+        self.b_main = button(_("Unlock"), "object-unlocked", self._main, parent=self)
         btns.addWidget(self.b_main)
-        btns.addWidget(self.b_show)
         btns.addStretch(1)
         v.addLayout(btns)
+        self.b_show = button(_("Show in Packages"), "package-x-generic", self._show, parent=self)
+        srow = QHBoxLayout()
+        srow.addWidget(self.b_show)
+        srow.addStretch(1)
+        v.addLayout(srow)
         v.addSpacing(12)
         self.cmd = plain_label("", self)
         f = mono()
@@ -392,8 +397,7 @@ class LockCard(QWidget):
             self.b_main.setIcon(icon("edit-undo"))
             self.b_main.setToolTip(_("It stays locked: the unlock comes out of the queue, now."))
         else:
-            self.b_main.setText(ngettext("Put the unlock in the queue", "Put the {n} unlocks in the queue",
-                                         1).format(n=1))
+            self.b_main.setText(_("Unlock"))
             self.b_main.setIcon(icon("object-unlocked"))
             self.b_main.setToolTip(_("It is unlocked when you apply the queue. Until then, nothing changes.") + "\n"
                                    + lock_command("unlock", lk))

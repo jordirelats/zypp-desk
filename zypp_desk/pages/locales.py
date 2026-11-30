@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, Q
 from .. import backend
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
-from ..style import GREEN, GREEN_DARK, ORANGE, RED
+from ..style import GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, Page, RoomSplitter, button, heading, hline, icon, muted
@@ -46,8 +46,8 @@ SUFFIXES = ("-lang", "-translations-common", "-translations-other", "-locale", "
 NOTE_GREY, NOTE_GREEN, NOTE_RED, NOTE_ORANGE = "grey", "green", "red", "orange"
 FILTER_STYLE = ("QToolButton { border: 1px solid rgba(127, 140, 141, 0.45); border-radius: 7px; padding: 5px 12px; }"
                 "QToolButton:hover { border-color: rgba(39, 174, 96, 0.8); }"
-                f"QToolButton:checked {{ background: {GREEN}; color: white; border-color: {GREEN_DARK};"
-                " font-weight: 600; }")
+                "QToolButton:checked { background: palette(highlight); color: palette(highlighted-text);"
+                " border-color: palette(highlight); font-weight: 600; }")
 
 _UNKNOWN_LANGUAGES = (QLocale.Language.C, QLocale.Language.AnyLanguage)
 _ANY_TERRITORY = getattr(QLocale.Country, "AnyTerritory", None) or QLocale.Country.AnyCountry

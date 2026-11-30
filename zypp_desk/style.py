@@ -69,6 +69,11 @@ QLineEdit#bigsearch:focus {{ border-color: {GREEN}; }}
 
 /* tables: a little more air */
 QTreeView::item {{ padding: 3px 2px; }}
+
+/* the selected row of every list and table: the soft green of the sidebar (B2), not the theme's blue */
+QTreeView::item:selected, QListView::item:selected, QTableView::item:selected {{
+  background: rgba(39, 174, 96, 0.22); color: palette(text); }}
+QTreeView::branch:selected {{ background: rgba(39, 174, 96, 0.22); }}
 """
 
 

@@ -27,7 +27,7 @@ from ..runner import Step
 from ..style import GREEN, RED, dot
 from ..tasks import emit_safely, run_async
 from ..txqueue import Action, TxQueue
-from ..ui import Chip, Page, button, error_box, heading, icon, info_box, muted, tool
+from ..ui import Chip, Page, button, error_box, heading, icon, info_box, muted
 from .markbar import queue_label
 from .repotools import short
 
@@ -527,15 +527,15 @@ class ReposPage(Page):
         page (the window takes them away and puts them back); without a parent until then, so they never show up
         inside the page. Never show() or hide() them while they have no parent: they would open as windows."""
         self.h_queue = queue_label()  # Add and Remove only put something in the queue
-        self.b_add = tool(_("Add a repository…"), "list-add", self.add_repo)
+        self.b_add = button(_("Add a repository…"), "list-add", self.add_repo)
         self.b_add.setToolTip(_("Write the address of a repository (zypper addrepo). It goes to the queue: nothing "
                                 "changes until you apply it."))
-        self.b_remove = tool(_("Remove…"), "list-remove", self.remove_repo)
+        self.b_remove = button(_("Remove…"), "list-remove", self.remove_repo)
         self.h_sep = QFrame()
         self.h_sep.setFrameShape(QFrame.Shape.VLine)
         self.h_sep.setFrameShadow(QFrame.Shadow.Sunken)
-        self.b_refresh = tool(_("Refresh all repositories"), "view-refresh", self.refresh_selected)
-        self.b_check = tool(_("Check the addresses"), "network-connect", self.check_all)
+        self.b_refresh = button(_("Refresh all repositories"), "view-refresh", self.refresh_selected)
+        self.b_check = button(_("Check the addresses"), "network-connect", self.check_all)
         self.b_check.setToolTip(_("Ask the address of every repository and Flatpak remote again whether it answers. "
                                   "It only reads: nothing changes."))
         more = QToolButton()
@@ -543,7 +543,6 @@ class ReposPage(Page):
         more.setToolTip(_("Less common actions on the repositories"))
         more.setIcon(icon("application-menu", "overflow-menu", "open-menu-symbolic"))
         more.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        more.setAutoRaise(True)
         more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(more)
         menu.setToolTipsVisible(True)
@@ -1253,8 +1252,8 @@ class ReposPage(Page):
         f.setBold(True)
         title.setFont(f)
         h.addWidget(title, 1)
-        # the page's one green button: what people come here for most (it only opens a window)
-        b = button(_("Search online…"), "edit-find", self.search_online, primary=True)
+        # it only opens a window: not green (B8), as "Search online…" on Home and in Packages
+        b = button(_("Search online…"), "edit-find", self.search_online)
         b.setToolTip(box.toolTip() + " " + _("A window opens; what you choose there goes to the queue."))
         h.addWidget(b)
         return box

@@ -171,8 +171,9 @@ class FindRepoDialog(QDialog):
         self.term.setText(term)
         self.term.returnPressed.connect(self.search)
         top.addWidget(self.term, 1)
-        # the window's one green button: the buttons below only put something in the queue
-        b_search = button(_("Search"), "edit-find", self.search, primary=True)
+        # searching changes nothing: not green (B8), as "Search" in Packages and Locks
+        b_search = button(_("Search"), "edit-find", self.search)
+        b_search.setDefault(True)
         b_search.setToolTip(_("Look for this name in the openSUSE Build Service, Fedora COPR and Flathub. Only the "
                               "name is sent. It changes nothing."))
         top.addWidget(b_search)

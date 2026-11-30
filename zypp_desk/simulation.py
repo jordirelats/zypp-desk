@@ -5,15 +5,12 @@ import re
 import xml.etree.ElementTree as ET
 
 from PySide6.QtCore import QLocale, Qt
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout)
+from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from .i18n import _, ngettext
 from .pages.problems import ProblemDialog
 from .problemgroups import MANY as MANY_PROBLEMS
 from .txqueue import Action
-from .ui import mono
 
 PROMPT_CONTINUE, PROMPT_DEP_RESOLVE, PROMPT_LICENSE = 0, 1, 10
 
@@ -749,33 +746,23 @@ class SimulationDialog(QDialog):
         self.resize(900, 640)
         lay = QVBoxLayout(self)
 
-        banner = QFrame(self)
-        banner.setObjectName("banner")
+        # as a question (B7): an icon and the title at the top, the changes in words, the packages under
+        # "Show them", the commands small and grey; the body scrolls
+        from . import question
         ok = result["ok"]
-        color = "39,174,96" if ok else "246,116,0"
-        banner.setStyleSheet(f"#banner {{ border: 1px solid rgba({color},0.55); border-radius: 5px;"
-                             f" background: rgba({color},0.09); }}")
-        bl = QVBoxLayout(banner)
-        title = QLabel(_("It can be done. Nothing has been changed.") if ok
-                       else _("zypper found a problem. Nothing has been changed."), banner)
+        head = QHBoxLayout()
+        head.setSpacing(14)
+        pic = QLabel(self)
+        pic.setPixmap(question._qicon("system-software-update" if ok else "dialog-warning").pixmap(44, 44))
+        head.addWidget(pic, 0, Qt.AlignmentFlag.AlignTop)
+        hv = QVBoxLayout()
+        hv.setSpacing(2)
+        title = question.label(_("It can be done. Nothing has been changed.") if ok
+                               else _("zypper found a problem. Nothing has been changed."), bold=True)
         f = title.font()
-        f.setPointSizeF(f.pointSizeF() * 1.3)
-        f.setBold(True)
+        f.setPointSizeF(f.pointSizeF() * 1.35)
         title.setFont(f)
-        bl.addWidget(title)
-        counts = []
-        for key, label in CATEGORIES:
-            n = len(result["groups"].get(key, []))
-            if n:
-                counts.append(f"{label}: {n}")
-        if result["download"]:
-            counts.append(_("Download: {size}").format(size=human_size(result["download"])))
-        if result["disk"]:
-            counts.append(disk_text(result["disk"]))
-        if not counts and ok:
-            counts.append(_("Nothing to do."))
-        if counts:  # an empty line would only leave a gap
-            bl.addWidget(QLabel("  ·  ".join(counts), banner))
+        hv.addWidget(title)
         if queue_count:  # what was simulated is the whole queue, not only what was ticked last
             if not_simulated:
                 text = ngettext("Simulated: {done} of the {n} changes of the queue. The other {left} cannot be "
@@ -787,34 +774,16 @@ class SimulationDialog(QDialog):
             else:
                 text = ngettext("Simulated: the whole queue, {n} change.",
                                 "Simulated: the whole queue, {n} changes.", queue_count).format(n=queue_count)
-            whole = QLabel(text, banner)
-            whole.setWordWrap(True)
-            fw = whole.font()
-            fw.setBold(True)
-            whole.setFont(fw)
-            bl.addWidget(whole)
-        cmd = QLabel(command, banner)
-        cmd.setTextFormat(Qt.TextFormat.PlainText)  # package and repository names come from outside
-        cmd.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        cmd.setFont(mono())
-        cmd.setWordWrap(True)
-        bl.addWidget(cmd)
-        lay.addWidget(banner)
+            hv.addWidget(question.label(text, muted=True))
+        head.addLayout(hv, 1)
+        lay.addLayout(head)
 
+        body = QWidget(self)
+        bv = QVBoxLayout(body)
+        bv.setContentsMargins(0, 0, 0, 0)
+        bv.setSpacing(10)
         if self.unasked:
-            warn = QFrame(self)
-            warn.setObjectName("unasked")
-            warn.setStyleSheet("#unasked { border: 2px solid rgba(218,68,83,0.75); border-radius: 6px;"
-                               " background: rgba(218,68,83,0.10); }")
-            wl = QVBoxLayout(warn)
             n = len(self.unasked)
-            head = QLabel(ngettext("{n} package you did not choose would be removed too",
-                                   "{n} packages you did not choose would be removed too", n).format(n=n), warn)
-            fh = head.font()
-            fh.setBold(True)
-            fh.setPointSizeF(fh.pointSizeF() * 1.1)
-            head.setFont(fh)
-            wl.addWidget(head)
             shown = ", ".join(self.unasked[:15]) + (" …" if n > 15 else "")
             text = _("They need a package of the queue, so zypper would take them away with it: {names}. Nothing has "
                      "been removed. Usually the right thing is to take that package out of the queue: something "
@@ -822,61 +791,57 @@ class SimulationDialog(QDialog):
             if cleaning:
                 text += " " + _("Some of them may be what only the removed packages needed, which you asked to "
                                 "remove too.")
-            body = QLabel(text, warn)
-            body.setWordWrap(True)
-            body.setTextFormat(Qt.TextFormat.PlainText)  # package names come from outside
-            wl.addWidget(body)
-            lay.addWidget(warn)
-
+            bv.addWidget(question.box("error", text, ngettext("{n} package you did not choose would be removed too",
+                                                               "{n} packages you did not choose would be removed too",
+                                                               n).format(n=n)))
         if result["problems"]:
-            lay.addWidget(QLabel("<b>" + _("Problems") + "</b>", self))
-            box = QPlainTextEdit("\n\n".join(result["problems"]), self)
-            box.setReadOnly(True)
-            box.setMaximumHeight(200)
-            lay.addWidget(box)
-            hint = QLabel(_("Choose one of the solutions that zypper offers, or change the queue yourself (for "
-                            "example, lock or remove a package) and simulate again.") if solvable else
-                          _("Change the queue (for example, lock or remove a package) and simulate again."), self)
-            hint.setWordWrap(True)
-            lay.addWidget(hint)
-
-        tree = QTreeWidget(self)
-        tree.setHeaderLabels([_("Package"), _("Version"), _("Repository")])
-        tree.setRootIsDecorated(True)
+            hint = (_("Choose one of the solutions that zypper offers, or change the queue yourself (for example, "
+                      "lock or remove a package) and simulate again.") if solvable else
+                    _("Change the queue (for example, lock or remove a package) and simulate again."))
+            bv.addWidget(question.box("warn", "\n\n".join(result["problems"][:3]) + "\n\n" + hint, _("Problems")))
+        # the changes of the queue in neutral words (the words of a system update, "old packages", do not fit
+        # what you chose to remove)
+        from .pages.updates import _line
+        words = {"to-install": ("list-add", lambda n: ngettext("Install {n} package", "Install {n} packages", n)),
+                 "to-remove": ("list-remove", lambda n: ngettext("Remove {n} package", "Remove {n} packages", n)),
+                 "to-upgrade": ("system-software-update",
+                                lambda n: ngettext("Update {n} package", "Update {n} packages", n)),
+                 "to-reinstall": ("view-refresh",
+                                  lambda n: ngettext("Reinstall {n} package", "Reinstall {n} packages", n))}
         for key, label in CATEGORIES + [(k, k) for k in result["groups"] if k not in dict(CATEGORIES)]:
-            items = result["groups"].get(key)
+            items = result["groups"].get(key) or []
             if not items:
                 continue
-            top = QTreeWidgetItem(tree, [f"{label} ({len(items)})"])
-            ft = top.font(0)
-            ft.setBold(True)
-            top.setFont(0, ft)
-            for it in items:
-                ver = f"{it['old']} → {it['edition']}" if it["old"] else it["edition"]
-                if it.get("old_vendor") and it.get("vendor"):
-                    ver += f"  ({it['old_vendor']} → {it['vendor']})"
-                repo = _("installed") if it["repo"] == "@System" else it["repo"]
-                row = QTreeWidgetItem(top, [it["name"], ver, repo])
-                if key == "to-remove" and it["name"] in self.unasked:  # not in the queue: zypper adds it
-                    row.setText(0, _("{name}  (not in the queue)").format(name=it["name"]))
-                    for col in range(3):
-                        row.setForeground(col, QColor(218, 68, 83))
-            top.setExpanded(True)
-        tree.resizeColumnToContents(0)
-        tree.resizeColumnToContents(1)
-        lay.addWidget(tree, 1)
-
+            ic, title = words.get(key, ("package-x-generic", None))
+            t = title(len(items)).format(n=len(items)) if title else f"{label}: {len(items)}"
+            names = [it["name"] for it in items]
+            shown = ", ".join(names[:4])
+            detail = (ngettext("{names} and {n} more.", "{names} and {n} more.", len(names) - 4).format(
+                names=shown, n=len(names) - 4) if len(names) > 4 else shown + ".")
+            lines = [_("{name}  (not in the queue)").format(name=_line(it))
+                     if key == "to-remove" and it["name"] in self.unasked else _line(it) for it in items]
+            bv.addWidget(question.item(ic, t, detail, more=lines))
+        sizes = []
+        if result["download"]:
+            sizes.append(_("Download: {size}").format(size=human_size(result["download"])))
+        if result["disk"]:
+            sizes.append(disk_text(result["disk"]))
+        if sizes:
+            bv.addWidget(question.label("  ·  ".join(sizes), muted=True))
+        if not result["groups"] and ok:
+            bv.addWidget(question.label(_("Nothing to do.")))
         extra = [step_text(s) for s in extra_steps if step_text(s)]
-        if extra:  # only the ones that were not simulated; the banner shows the whole command, in order
-            lbl = QLabel(_("These commands are also in the queue, but they cannot be simulated:"), self)
-            lbl.setWordWrap(True)
-            lay.addWidget(lbl)
-            cmds = QLabel("\n".join(extra), self)
-            cmds.setTextFormat(Qt.TextFormat.PlainText)
-            cmds.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            cmds.setFont(mono())
-            cmds.setWordWrap(True)
-            lay.addWidget(cmds)
+        bv.addWidget(question.commands([command], _("The command it will use:")))
+        if extra:
+            bv.addWidget(question.commands(extra, _("These commands are also in the queue, but they cannot be "
+                                                    "simulated:")))
+        bv.addStretch(1)
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(body)
+        lay.addWidget(scroll, 1)
 
         # as in the questions: Help on the left; on the right "Close" (Enter: it changes nothing), then the action
         from .question import help_button

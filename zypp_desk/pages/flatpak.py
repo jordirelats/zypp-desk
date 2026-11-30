@@ -5,15 +5,15 @@ import html
 
 from PySide6.QtCore import QLocale, Qt
 from PySide6.QtGui import QBrush, QColor, QPalette, QTextOption
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLineEdit, QTabWidget,
-                               QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QFrame, QHBoxLayout, QLineEdit,
+                               QTabWidget, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import flatpak, question
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
 from ..txqueue import Action, installation_label
-from ..ui import Page, RoomSplitter, button, error_box, heading, muted, tool
+from ..ui import Card, Page, RoomSplitter, button, error_box, heading, muted
 from .markbar import amp, flash_queued, queue_label
 
 FLATHUB = ("flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
@@ -200,10 +200,14 @@ class FlatpakPage(Page):
                                    "It only shows them."))
         self.perm_btn.setCheckable(True)
         self.perm_btn.hide()
-        dbox = QWidget(self)
+        # the app's card on the right, as in Applications and Updates (B1): the text and its button inside
+        dbox = Card(None, self)
         dbox.setMinimumWidth(240)
-        dl = QVBoxLayout(dbox)
-        dl.setContentsMargins(0, 0, 0, 0)
+        dl = dbox.lay
+        dl.setContentsMargins(12, 10, 12, 10)
+        self.details.setFrameShape(QFrame.Shape.NoFrame)
+        self.details.viewport().setAutoFillBackground(False)
+        self.details.setStyleSheet("QTextBrowser { background: transparent; }")
         dl.addWidget(self.details, 1)
         pr = QHBoxLayout()
         pr.addStretch(1)
@@ -234,12 +238,12 @@ class FlatpakPage(Page):
     def header_actions(self):
         if not flatpak.available():
             return []
-        self._up_all = tool(_("Put every update in the queue"), "system-software-update", self._queue_update_all)
+        self._up_all = button(_("Put every update in the queue"), "system-software-update", self._queue_update_all)
         self._update_all_label()
-        unused = tool(_("Remove unused runtimes…"), "edit-clear", self.remove_unused)
+        unused = button(_("Remove unused runtimes…"), "edit-clear", self.remove_unused)
         unused.setToolTip(_("Asks first, then uninstalls at once the runtimes and extensions no app uses any more "
                             "(flatpak uninstall --unused). It does not go through the queue."))
-        fresh = tool(_("Refresh the catalogue"), "view-refresh",
+        fresh = button(_("Refresh the catalogue"), "view-refresh",
                      lambda: self.ctx.run([Step("flatpak", ["update", "--appstream"])], _("Refresh the catalogue"),
                                           on_done=lambda ok: self.reload()))
         fresh.setToolTip(_("Downloads again the list of apps of every remote now (flatpak update --appstream). "
