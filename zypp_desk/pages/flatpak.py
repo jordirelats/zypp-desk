@@ -5,16 +5,15 @@ import html
 
 from PySide6.QtCore import QLocale, Qt
 from PySide6.QtGui import QBrush, QColor, QPalette, QTextOption
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
-                               QLineEdit, QSplitter, QTabWidget, QTextBrowser, QTreeWidget, QTreeWidgetItem,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLineEdit, QTabWidget,
+                               QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import flatpak, question
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
 from ..txqueue import Action, installation_label
-from ..ui import Page, button, error_box, muted, tool
+from ..ui import Page, RoomSplitter, button, error_box, heading, muted, tool
 from .markbar import amp, flash_queued, queue_label
 
 FLATHUB = ("flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
@@ -52,10 +51,16 @@ def _tree(headers, parent):
 
 
 class AddRemoteDialog(QDialog):
+    """The name, the address and the installation of a new remote. Its button only closes the form: the usual
+    question, with the exact command, comes after it (FlatpakPage.add_remote)."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(_("Add a Flatpak remote"))
-        form = QFormLayout(self)
+        self.setMinimumWidth(620)  # the whole address fits
+        lay = QVBoxLayout(self)
+        lay.addWidget(heading(self.windowTitle(), 1.3, self))
+        form = QFormLayout()
         self.name = QLineEdit(FLATHUB[0], self)
         self.url = QLineEdit(FLATHUB[1], self)
         self.inst = QComboBox(self)
@@ -64,10 +69,20 @@ class AddRemoteDialog(QDialog):
         form.addRow(_("Name:"), self.name)
         form.addRow(_("Address (.flatpakrepo or repository URL):"), self.url)
         form.addRow(_("Installation:"), self.inst)
-        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        form.addRow(bb)
+        lay.addLayout(form)
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        cancel = button(_("Cancel"), None, self.reject, parent=self)
+        cancel.setToolTip(_("Close this window without adding anything."))
+        cancel.setAutoDefault(False)
+        btns.addWidget(cancel)
+        # not green: a question with the exact command follows, and Enter there is "Not yet"
+        self.ok = button(_("Add the remote…"), "list-add", self.accept, parent=self)
+        self.ok.setToolTip(_("Asks first, with the exact command (flatpak remote-add), then adds the remote at once. "
+                             "It does not go through the queue."))
+        self.ok.setDefault(True)
+        btns.addWidget(self.ok)
+        lay.addLayout(btns)
 
 
 class FlatpakPage(Page):
@@ -166,9 +181,10 @@ class FlatpakPage(Page):
         rb.addStretch(1)
         # a remote changes at once (after its question): these do not go through the queue
         self.rem_add_btn = button(_("Add a remote…"), "list-add", self.add_remote)
-        self.rem_add_btn.setToolTip(_("A window asks for its name and address, then adds it at once (flatpak "
-                                      "remote-add). It does not go through the queue."))
-        self.rem_toggle_btn = button(_("Enable or disable a remote"), "system-run", self.toggle_remote)
+        self.rem_add_btn.setToolTip(_("A window asks for its name and address; then a question shows the exact "
+                                      "command (flatpak remote-add) before it is added at once. It does not go "
+                                      "through the queue."))
+        self.rem_toggle_btn = button(_("Enable or disable a remote…"), "system-run", self.toggle_remote)
         self.rem_remove_btn = button(_("Remove a remote…"), "list-remove", self.remove_remote)
         for b in (self.rem_add_btn, self.rem_toggle_btn, self.rem_remove_btn):
             rb.addWidget(b)
@@ -193,7 +209,7 @@ class FlatpakPage(Page):
         pr.addStretch(1)
         pr.addWidget(self.perm_btn)
         dl.addLayout(pr)
-        split = QSplitter(Qt.Orientation.Horizontal, self)
+        split = RoomSplitter(Qt.Orientation.Horizontal, self)
         split.addWidget(self.tabs)
         split.addWidget(dbox)
         split.setStretchFactor(0, 3)
@@ -201,9 +217,14 @@ class FlatpakPage(Page):
         split.setSizes([560, 320])
         split.setChildrenCollapsible(False)
         lay = QVBoxLayout(self)
-        lay.addWidget(muted(_("Flatpak apps run isolated from the system and update separately from zypper. "
-                              "Changes go to the same queue; flatpak asks for the password itself when the app is "
-                              "for every user.")))
+        intro = muted(_("Flatpak apps run isolated from the system and update separately from zypper. "
+                        "Changes go to the same queue; flatpak asks for the password itself when the app is "
+                        "for every user."))
+        intro.setMaximumWidth(800)  # short lines, as in Settings
+        top = QHBoxLayout()
+        top.addWidget(intro, 1)
+        top.addStretch(0)
+        lay.addLayout(top)
         lay.addWidget(split, 1)
         ctx.queue.changed.connect(self._paint_installed)
         self._inst_buttons()
@@ -310,15 +331,16 @@ class FlatpakPage(Page):
         name = amp(r["name"]) if r and len(r["name"]) <= NAME_FITS else None
         if r:
             flag = "--disable" if r["enabled"] else "--enable"
+            # a question with the exact command follows: "…"
             if r["enabled"]:
-                self.rem_toggle_btn.setText(_("Disable {name}").format(name=name) if name
-                                            else _("Disable the selected remote"))
-                tip = _("Disables the remote {name} at once ({command}): no new apps or updates come from it until "
-                        "you enable it again.")
+                self.rem_toggle_btn.setText(_("Disable {name}…").format(name=name) if name
+                                            else _("Disable the selected remote…"))
+                tip = _("Asks first, then disables the remote {name} at once ({command}): no new apps or updates "
+                        "come from it until you enable it again.")
             else:
-                self.rem_toggle_btn.setText(_("Enable {name}").format(name=name) if name
-                                            else _("Enable the selected remote"))
-                tip = _("Enables the remote {name} at once ({command}).")
+                self.rem_toggle_btn.setText(_("Enable {name}…").format(name=name) if name
+                                            else _("Enable the selected remote…"))
+                tip = _("Asks first, then enables the remote {name} at once ({command}).")
             self.rem_toggle_btn.setToolTip(tip.format(
                 name=r["name"], command=f"flatpak remote-modify {flag} --{r['installation']} {r['name']}") + " "
                 + _("It does not go through the queue."))
@@ -328,7 +350,7 @@ class FlatpakPage(Page):
                                              "remote-delete). It does not go through the queue.").format(
                                                  name=r["name"]))
         else:
-            self.rem_toggle_btn.setText(_("Enable or disable a remote"))
+            self.rem_toggle_btn.setText(_("Enable or disable a remote…"))
             self.rem_remove_btn.setText(_("Remove a remote…"))
             for b in (self.rem_toggle_btn, self.rem_remove_btn):
                 b.setToolTip(_("Choose a remote in the list first."))
@@ -585,19 +607,52 @@ class FlatpakPage(Page):
         dlg.deleteLater()
         if not accepted or not name or not url:
             return
-        self.ctx.run([Step("flatpak", ["remote-add", "--if-not-exists", f"--{inst}", name, url])],
-                     _("Add a Flatpak remote"), on_done=self._changed)
+        st = Step("flatpak", ["remote-add", "--if-not-exists", f"--{inst}", name, url])
+        # the same question as removing a remote: what it is, the exact command; Enter is "Not yet"
+        if question.confirm(
+                self, _("Add the Flatpak remote “{name}”?").format(name=name), pgettext("remote", "Yes, add it"),
+                buttons=[("no", _("Not yet"), False),
+                         ("yes", pgettext("remote", "Yes, add it"), True,  # Catalan: "afegeix-lo" (a remote)
+                          _("Runs now: {command}").format(command=st.display()))],
+                window_title=_("Add a Flatpak remote"), icon_name="flatpak-discover",
+                items=[("flatpak-discover", pgettext("change", "Add the Flatpak remote “{name}”").format(name=name),
+                        _("A remote is a place Flatpak apps come from, like Flathub. This one is {installation}.")
+                        .format(installation=installation_label(inst)))],
+                means=_("you can install apps from it, and the apps that come from it get their updates. Nothing "
+                        "is installed now."),
+                commands_=[st.display()], password=inst != "user", help_topic="programs"):
+            self.ctx.run([st], _("Add a Flatpak remote"), on_done=self._changed)
 
     def _current_remote(self):
         it = self.t_rem.currentItem()
         return it.data(0, Qt.ItemDataRole.UserRole) if it else None
 
     def toggle_remote(self):
+        """Enable or disable the selected remote, after the usual question with the exact command."""
         r = self._current_remote()
-        if r:
-            flag = "--disable" if r["enabled"] else "--enable"
-            self.ctx.run([Step("flatpak", ["remote-modify", flag, f"--{r['installation']}", r["name"]])],
-                         _("Change a Flatpak remote"), on_done=self._changed)
+        if not r:
+            return
+        name, inst = r["name"], r["installation"]
+        flag = "--disable" if r["enabled"] else "--enable"
+        st = Step("flatpak", ["remote-modify", flag, f"--{inst}", name])
+        if r["enabled"]:
+            title, yes = _("Disable the Flatpak remote “{name}”?"), _("Yes, disable it")
+            change = pgettext("change", "Disable the Flatpak remote “{name}”")
+            means = _("nothing is uninstalled, but no new apps or updates come from it until you enable it again.")
+        else:
+            title, yes = _("Enable the Flatpak remote “{name}”?"), _("Yes, enable it")
+            change = pgettext("change", "Enable the Flatpak remote “{name}”")
+            means = _("new apps and the updates of the apps that come from it can come from it again.")
+        if question.confirm(
+                self, title.format(name=name), yes, window_title=_("Change a Flatpak remote"),
+                buttons=[("no", _("Not yet"), False),
+                         ("yes", yes, True, _("Runs now: {command}").format(command=st.display()))],
+                icon_name="flatpak-discover",
+                items=[("flatpak-discover", change.format(name=name),
+                        _("A remote is a place Flatpak apps come from, like Flathub. This one is {installation}.")
+                        .format(installation=installation_label(inst)))],
+                means=means, commands_=[st.display()], password=inst != "user", help_topic="programs"):
+            self.ctx.run([st], _("Change a Flatpak remote"), on_done=self._changed)
 
     def remove_remote(self):
         """flatpak refuses to delete a remote that installed apps or runtimes come from, unless --force: first

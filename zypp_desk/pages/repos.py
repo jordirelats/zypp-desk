@@ -27,7 +27,7 @@ from ..runner import Step
 from ..style import GREEN, RED, dot
 from ..tasks import emit_safely, run_async
 from ..txqueue import Action, TxQueue
-from ..ui import Chip, Page, button, error_box, icon, info_box, muted, tool
+from ..ui import Chip, Page, button, error_box, heading, icon, info_box, muted, tool
 from .markbar import queue_label
 from .repotools import short
 
@@ -104,6 +104,7 @@ class AddRepoDialog(QDialog):
         self.setWindowTitle(_("Add a repository"))
         self.setMinimumWidth(620)
         lay = QVBoxLayout(self)
+        lay.addWidget(heading(self.windowTitle(), 1.3, self))
         form = QFormLayout()
         self.url = QLineEdit(self)
         self.url.setPlaceholderText("https://download.opensuse.org/repositories/…")
@@ -130,7 +131,7 @@ class AddRepoDialog(QDialog):
         self.problem.setWordWrap(True)
         self.problem.setStyleSheet(f"color: {RED};")
         lay.addWidget(self.problem)
-        self.cmd_title = muted(_("Command that will run:"), self)
+        self.cmd_title = muted(_("The command it will use:"), self)
         lay.addWidget(self.cmd_title)
         from .localrpm import _CommandView  # the exact command, wrapped anywhere (addresses have no spaces)
         self.cmd = _CommandView("", self)
@@ -399,7 +400,7 @@ class ReposPage(Page):
 
         # ---- top row: filter, "only failing", view switch
         self.filter = QLineEdit(self)
-        self.filter.setPlaceholderText(_("Filter by name or address"))
+        self.filter.setPlaceholderText(_("Filter by name or address…"))
         self.filter.setClearButtonEnabled(True)
         self.filter.textChanged.connect(self._apply_filter)
         self.only_fail = Chip(_("Only those that fail"))
@@ -782,7 +783,7 @@ class ReposPage(Page):
         self.prio_text = muted("", band)
         v.addWidget(self.prio_text)
         h.addLayout(v, 1)
-        b_how = button(_("How the priority works"), "help-about", self._how_it_works)
+        b_how = button(_("How the priority works…"), "help-about", self._how_it_works)
         b_how.setToolTip(_("Explains how zypper chooses between repositories. It changes nothing."))
         h.addWidget(b_how)
         # not green: it only leads to the queue, and the page's green button is “Search online…”

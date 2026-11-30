@@ -226,8 +226,9 @@ class ProposeOrderDialog(QDialog):
         self.cmd.setStyleSheet("color: palette(placeholder-text);")
         lay.addWidget(self.cmd)
         btns = QHBoxLayout()
-        b_help = button(_("How the priority works"), "help-about", lambda: _how_it_works(self))
+        b_help = button(_("How the priority works…"), "help-about", lambda: _how_it_works(self))
         b_help.setToolTip(_("Explains how zypper chooses between repositories. It changes nothing."))
+        b_help.setAutoDefault(False)  # Enter does not open it
         btns.addWidget(b_help)
         btns.addStretch(1)
         cancel = button(_("Cancel"), None, self.reject)
@@ -357,7 +358,7 @@ class ChangeUrlDialog(QDialog):
         lay.addWidget(self.keep_lbl)
         self.spacer = QWidget(self)  # takes the free room while there is no list of folders
         lay.addWidget(self.spacer, 1)
-        self.cmd_title = muted(_("Commands that will run, in this order:"), self)
+        self.cmd_title = muted(_("The commands it will use, in this order:"), self)
         lay.addWidget(self.cmd_title)
         from .localrpm import _CommandView  # the exact command, wrapped anywhere (paths have no spaces)
         self.cmd = _CommandView("", self)

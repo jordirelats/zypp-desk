@@ -648,12 +648,18 @@ def check_repos(facts):
     details = [f"{w['name']}: {w['why']}." for w in weak]
     return [finding(sev, ngettext("{n} repository with weak signature checks",
                                   "{n} repositories with weak signature checks", n).format(n=n),
-                    text, "repos", ngettext("Look at the repository", "Look at the {n} repositories", n).format(n=n),
+                    text, "repos", ngettext("Show the repository in Repositories",
+                                            "Show the {n} repositories in Repositories", n).format(n=n),
                     details, dict(repos=[w["alias"] for w in weak]),
                     weight=n, check="repos")]
 
 
 # ====================================================================== signing keys
+
+def _show_keys(n):
+    """The button of a finding about keys: where it leads, as "Show {name} in Applications" does."""
+    return ngettext("Show the key in Signing keys", "Show the keys in Signing keys", n)
+
 
 def rpm_keys():
     """The keys rpm trusts, one per fingerprint (the copy that lasts longest when rpm has it twice)."""
@@ -736,7 +742,7 @@ def check_keys(facts):
         out.append(finding(MEDIUM, title, _(
             "{repos} still sign with it. Usually the project renews it and zypper takes the new date when it "
             "refreshes; if refreshing shows a key error, import the new key in Signing keys.").format(
-            repos=_join(repos_, 3)), "keys", _("Open Signing keys"),
+            repos=_join(repos_, 3)), "keys", _show_keys(n),
             [_("{name} ({key}): expired on {date}; used by {repos}").format(
                 name=k["name"], key=k["fpr"][-8:], date=_date(k.get("expires")), repos=", ".join(used))
              for k, used in items], dict(fingerprints=[k["fpr"] for k, _u in items]), weight=n, check="keys"))
@@ -748,7 +754,7 @@ def check_keys(facts):
                  ngettext("{n} signing key expires soon", "{n} signing keys expire soon", n).format(n=n))
         out.append(finding(LOW, title, _("On {date}. Projects usually renew their key in time: nothing to do "
                                          "unless refreshing shows a key error then.").format(date=_date(first)),
-                           "keys", _("Open Signing keys"),
+                           "keys", _show_keys(n),
                            [_("{name} ({key}): until {date}; used by {repos}").format(
                                name=k["name"], key=k["fpr"][-8:], date=_date(k.get("expires")),
                                repos=", ".join(used)) for k, used in items],
@@ -760,7 +766,7 @@ def check_keys(facts):
                                          "{n} expired keys that no repository uses", n).format(n=n),
                            _("Keys of repositories you no longer have. Signing keys shows whether installed "
                              "packages still use them, and can remove the ones nothing uses."),
-                           "keys", _("Open Signing keys"),
+                           "keys", _show_keys(n),
                            [_("{name} ({key}): expired on {date}").format(
                                name=k["name"], key=k["fpr"][-8:], date=_date(k.get("expires"))) for k, _u in items],
                            dict(fingerprints=[k["fpr"] for k, _u in items]), weight=n, check="keys"))

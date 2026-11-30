@@ -337,6 +337,7 @@ class ScriptsPage(Page):
         self.intro = muted(_("Programs that are not RPM packages or Flatpaks: they install with their own "
                              "installer (a .sh, a .run, a .tgz with install.pl). Zypp Desk cannot update them, but it "
                              "tells you where they are and how much room they take, and it can remove them."), self)
+        self.intro.setMaximumWidth(800)  # short lines, as in Settings
         lay.addWidget(self.intro)
         self.banner = _Banner(self)
         lay.addWidget(self.banner)

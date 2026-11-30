@@ -312,38 +312,17 @@ def reminder_promise():
              "start with the computer (Settings → Notifications). Until then nothing changes.")
 
 
-class _More(QLabel):
-    """'▸ Show them (38)' on a group: a click shows the names under it, a second one hides them. The same words
-    as question.py's, and the window grows or shrinks with it (on_toggle)."""
+class _More(qmod.More):
+    """'▸ Show them (38)' on a group: question.More (the same look and words: a click shows the names under it, a
+    second one hides them), and the window grows or shrinks with it (on_toggle)."""
 
     def __init__(self, n, target, on_toggle, parent=None):
-        self._closed, self._open = _("▸ Show them ({n})").format(n=n), _("▾ Hide them")
-        super().__init__(self._closed, parent)
-        self._target, self._on_toggle = target, on_toggle
-        self.setTextFormat(Qt.TextFormat.PlainText)
-        # the keyboard focus must show, as in question.py
-        self.setStyleSheet(f"QLabel {{ color: {BLUE}; padding: 1px 3px; border-radius: 4px; }} "
-                           "QLabel:focus { background: rgba(29, 153, 243, 0.18); }")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.setAccessibleName(self._closed)
+        super().__init__(_("▸ Show them ({n})").format(n=n), _("▾ Hide them"), target, parent)
+        self._on_toggle = on_toggle
 
     def _toggle(self):
-        on = not self._target.isVisible()
-        self._target.setVisible(on)
-        self.setText(self._open if on else self._closed)
+        super()._toggle()
         self._on_toggle()
-
-    def mouseReleaseEvent(self, ev):
-        if ev.button() == Qt.MouseButton.LeftButton:
-            self._toggle()
-        super().mouseReleaseEvent(ev)
-
-    def keyPressEvent(self, ev):
-        if ev.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self._toggle()
-            return
-        super().keyPressEvent(ev)
 
 
 class GroupCard(QFrame):
@@ -575,15 +554,11 @@ class ProblemDialog(QDialog):
         self.password.hide()
         lay.addWidget(self.password)
         bottom = QHBoxLayout()
-        self.help_btn = QToolButton(self)  # small: the row also has two links and two buttons
-        ic = icon("help-contents", "help-about")
-        if ic.isNull():
-            self.help_btn.setText("?")
-        else:
-            self.help_btn.setIcon(ic)
-        self.help_btn.setAutoRaise(True)
-        self.help_btn.setToolTip(_("Help"))
-        self.help_btn.setAccessibleName(_("Help"))
+        # "Help", flat, at the bottom left: the same button as in the questions
+        self.help_btn = QPushButton(icon("help-contents", "help-about"), _("Help"), self)
+        self.help_btn.setFlat(True)
+        self.help_btn.setAutoDefault(False)
+        self.help_btn.setToolTip(_("What this means, in the help, in a small window over this one. Nothing changes."))
         self.help_btn.clicked.connect(lambda: qmod.show_help(self, "problems"))
         bottom.addWidget(self.help_btn)
         self.show_raw = _link(_("Show zypper's text"), self)

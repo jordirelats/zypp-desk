@@ -57,8 +57,10 @@ class ServicesPage(Page):
         self.tree = simple_tree([_("Name"), _("Enabled"), _("Auto-refresh"), _("Type"), _("Repositories"),
                                  _("Address")], self)
         lay = QVBoxLayout(self)
-        lay.addWidget(muted(_("A service is a list of repositories kept up to date by its provider (openSUSE's "
-                              "own repositories come from one).")))
+        intro = muted(_("A service is a list of repositories kept up to date by its provider (openSUSE's own "
+                        "repositories come from one)."))
+        intro.setMaximumWidth(800)  # short lines, as in Settings
+        lay.addWidget(intro)
         lay.addWidget(self.tree, 1)
         self.repos = []
         # the header buttons live as long as the page (the window takes them away and puts them back); the second
@@ -311,6 +313,7 @@ class MaintenancePage(Page):
         page_lay.setSpacing(8)
         intro = muted(_("Zypp Desk looks at the software of this computer and tells you what is worth a look, from "
                         "the most to the least important."), inner)
+        intro.setMaximumWidth(800)  # short lines, as in Settings
         page_lay.addWidget(intro)
         # the findings, one row each (health_rows), then what takes most room
         self.health_box = QVBoxLayout()
@@ -492,7 +495,7 @@ class MaintenancePage(Page):
         for f in res["findings"]:
             self.health_box.addWidget(health_row(
                 f["severity"], f["title"], f["text"], f["details"],
-                (f["button"], lambda _c=False, f=f: self._health_act(f), self._health_tip(f))
+                (f["button"], lambda _c=False, f=f: self._health_act(f), self._health_tip(f), self._health_icon(f))
                 if f.get("action") and f.get("button") else None, parent=self))
         if res["clean"]:
             self.health_box.addWidget(health_row(
@@ -520,7 +523,6 @@ class MaintenancePage(Page):
         def link(href, label, size=None):
             text = f'<a href="{href}" {PLAIN_LINK}>{html.escape(label)}</a>'
             return text if size is None else f"{text} {html.escape(nice_bytes(size))}"
-        more, less = _("▸ Show all"), _("▾ Show less")
         line = QLabel(card)
         line.setTextFormat(Qt.TextFormat.RichText)
         line.setWordWrap(True)
@@ -530,21 +532,14 @@ class MaintenancePage(Page):
         full.setText("<br>".join(link(*e) for e in pkgs) + ("<br><br>" + "<br>".join(link(*e) for e in extra)
                                                              if extra else ""))
         full.setVisible(False)
-
-        def draw():
-            line.setText(" · ".join(link(*e) for e in short + extra) + " · "
-                         + link("more", less if full.isVisible() else more))
-
-        def clicked(href):
-            if href == "more":
-                full.setVisible(not full.isVisible())
-                draw()
-                return
-            self._room_act(href)
-        draw()
+        line.setText(" · ".join(link(*e) for e in short + extra))
         for lbl in (line, full):
-            lbl.linkActivated.connect(clicked)
-            card.lay.addWidget(lbl)
+            lbl.linkActivated.connect(self._room_act)
+        # "▸ Show all" opens the longer list, as every other fold (question.More)
+        toggle = question.More(_("▸ Show all"), _("▾ Show less"), full)
+        card.lay.addWidget(line)
+        card.lay.addWidget(toggle, 0, Qt.AlignmentFlag.AlignLeft)
+        card.lay.addWidget(full)
         return card
 
     def _room_act(self, href):
@@ -606,6 +601,20 @@ class MaintenancePage(Page):
         if action == "verify":
             return MAINTENANCE_BUTTONS["verify"][2] + "\n" + maintenance_step(["-n", "verify"]).display()
         return ""
+
+    def _health_icon(self, f):
+        """The icon of a finding's button: the one of the page it leads to (as the buttons of the cards do)."""
+        action = f.get("action")
+        if action == "firmware" and "drivers" not in getattr(self.ctx, "pages", {}):
+            return "cpu"  # its own question, about the firmware of the hardware
+        key = {"firmware": "drivers", "show-app": "apps", "duplicates": "apps", "vendor": "packages",
+               "repos": "repos", "keys": "keys", "orphans": "packages"}.get(action)
+        if key is None:
+            return "system-run"  # it runs a maintenance task (verify), as the task cards' buttons
+        page = getattr(self.ctx, "pages", {}).get(key)
+        return getattr(page, "icon_name", None) or {"drivers": "cpu", "apps": "applications-all",
+                                                    "packages": "package-x-generic", "repos": "repository",
+                                                    "keys": "security-high"}[key]
 
     def _health_act(self, f):
         """A finding's button: it opens the right place, or asks and puts the changes in the queue."""
@@ -971,8 +980,8 @@ def clear_layout(lay):
 
 def health_row(severity, title, text="", details=(), action=None, parent=None):
     """One finding: a coloured dot (its importance), the title, one plain sentence, "▸ Details" when there are
-    some, and a button on the right. action: (text, slot) or (text, slot, tooltip), or None. Every text is plain
-    text (package and repository names come from outside)."""
+    some, and a button on the right. action: (text, slot), (text, slot, tooltip) or (text, slot, tooltip, icon
+    name), or None. Every text is plain text (package and repository names come from outside)."""
     from PySide6.QtWidgets import QFrame
     from ..style import GREEN, ORANGE, RED
     row = QFrame(parent)
@@ -1012,21 +1021,14 @@ def health_row(severity, title, text="", details=(), action=None, parent=None):
         body.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         body.setText("\n".join(lines[:400] + (["…"] if len(lines) > 400 else [])))
         body.setVisible(False)
-        toggle = QLabel(row)
-        toggle.setTextFormat(Qt.TextFormat.RichText)
-        show, hide = _("▸ Details"), _("▾ Hide the details")
-
-        def flip(_href, body=body, toggle=toggle):
-            body.setVisible(not body.isVisible())
-            toggle.setText(f'<a href="x" {PLAIN_LINK}>{html.escape(hide if body.isVisible() else show)}</a>')
-        toggle.setText(f'<a href="x" {PLAIN_LINK}>{html.escape(show)}</a>')
-        toggle.linkActivated.connect(flip)
-        v.addWidget(toggle)
+        # the same fold as everywhere else (question.More): blue, and the keyboard focus shows
+        v.addWidget(question.More(_("▸ Details"), _("▾ Hide the details"), body), 0, Qt.AlignmentFlag.AlignLeft)
         v.addWidget(body)
     h.addLayout(v, 1)
     if action:
         label, slot = action[0], action[1]
-        b = button(label.replace("&", "&&"), None, slot, parent=row)  # '&' in a name: not a mnemonic
+        # '&' in a name: not a mnemonic. The icon: the one of the page it leads to
+        b = button(label.replace("&", "&&"), action[3] if len(action) > 3 else None, slot, parent=row)
         if len(action) > 2 and action[2]:
             b.setToolTip(action[2])
         # beside the title and its sentence, also when the details are open

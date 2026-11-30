@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 from PySide6.QtCore import QLocale, Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QLabel, QPlainTextEdit, QTreeWidget,
+from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout)
 
 from .i18n import _, ngettext
@@ -759,7 +759,7 @@ class SimulationDialog(QDialog):
         title = QLabel(_("It can be done. Nothing has been changed.") if ok
                        else _("zypper found a problem. Nothing has been changed."), banner)
         f = title.font()
-        f.setPointSizeF(f.pointSizeF() * 1.25)
+        f.setPointSizeF(f.pointSizeF() * 1.3)
         f.setBold(True)
         title.setFont(f)
         bl.addWidget(title)
@@ -878,40 +878,52 @@ class SimulationDialog(QDialog):
             cmds.setWordWrap(True)
             lay.addWidget(cmds)
 
-        buttons = QDialogButtonBox(self)
-        if self.unasked:
-            # never one click: a question first, with "Not yet" on Enter; the button is not green
-            self.apply_btn = buttons.addButton(ngettext("Remove this one too…", "Remove these {n} too…",
-                                                        len(self.unasked)).format(n=len(self.unasked)),
-                                               QDialogButtonBox.ButtonRole.ActionRole)
-            self.apply_btn.clicked.connect(self._confirm_unasked)
-        else:
-            # it applies at once, what this window shows (no other question): no "…"
-            self.apply_btn = buttons.addButton(_("Apply the queue"), QDialogButtonBox.ButtonRole.AcceptRole)
-            self.apply_btn.setProperty("primary", True)
-            self.apply_btn.setToolTip(_("Makes the changes this window shows, now (with the administrator "
-                                        "password)."))
-        self.apply_btn.setEnabled(can_apply and ok)
+        # as in the questions: Help on the left; on the right "Close" (Enter: it changes nothing), then the action
+        from .question import help_button
+        row = QHBoxLayout()
+        row.addWidget(help_button(self, "queue"))
+        row.addStretch(1)
+        close = QPushButton(_("Close (the queue stays as it is)"), self)
+        close.setToolTip(_("Nothing changes, and every change stays in the queue: Apply the queue does it later."))
+        close.clicked.connect(self.reject)
+        row.addWidget(close)
         if self.unasked:
             # not going ahead must really take them out: closing leaves the queue as it is
-            out = buttons.addButton(_("Take the removals out of the queue"), QDialogButtonBox.ButtonRole.ActionRole)
+            out = QPushButton(_("Take the removals out of the queue"), self)
+            out.setAutoDefault(False)
             out.setToolTip(_("Takes every removal out of the queue, so that nothing is removed when the queue is "
                              "applied. The rest of the queue stays."))
             out.clicked.connect(lambda: self.done(self.TAKE_OUT))
-        close = buttons.addButton(_("Close (the queue stays as it is)"), QDialogButtonBox.ButtonRole.RejectRole)
-        close.setToolTip(_("Nothing changes, and every change stays in the queue: Apply the queue does it later."))
-        close.setDefault(bool(self.unasked))
+            row.addWidget(out)
+            # never one click: a question first, with "Not yet" on Enter; the button is not green
+            self.apply_btn = QPushButton(ngettext("Remove this one too…", "Remove these {n} too…",
+                                                  len(self.unasked)).format(n=len(self.unasked)), self)
+            self.apply_btn.setToolTip(_("Asks first: zypper would also remove these packages that are not in the "
+                                        "queue."))
+            self.apply_btn.clicked.connect(self._confirm_unasked)
+        else:
+            # it applies at once, what this window shows (no other question): no "…"
+            self.apply_btn = QPushButton(_("Apply the queue"), self)
+            self.apply_btn.setProperty("primary", True)
+            self.apply_btn.setToolTip(_("Makes the changes this window shows, now (with the administrator "
+                                        "password)."))
+            self.apply_btn.clicked.connect(self.accept)
+        self.apply_btn.setAutoDefault(False)  # Enter never applies anything
+        self.apply_btn.setEnabled(can_apply and ok)
+        row.addWidget(self.apply_btn)
         self.resolve_btn = None
         if solvable:
-            self.resolve_btn = buttons.addButton(_("Choose a solution…"), QDialogButtonBox.ButtonRole.ActionRole)
+            # it only opens the solutions, a window of its own: Enter may open it
+            self.resolve_btn = QPushButton(_("Choose a solution…"), self)
             self.resolve_btn.setProperty("primary", True)
-            self.resolve_btn.style().unpolish(self.resolve_btn)  # the button box has already styled it
-            self.resolve_btn.style().polish(self.resolve_btn)
-            self.resolve_btn.setDefault(True)
+            self.resolve_btn.setToolTip(_("Opens the solutions zypper offers, explained. Nothing changes until you "
+                                          "choose one."))
             self.resolve_btn.clicked.connect(self.choose_solution)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        lay.addWidget(buttons)
+            row.addWidget(self.resolve_btn)
+            self.resolve_btn.setDefault(True)
+        else:
+            close.setDefault(True)
+        lay.addLayout(row)
 
     def _confirm_unasked(self):
         from . import question

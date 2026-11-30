@@ -16,7 +16,7 @@ import shlex
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QPalette
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
+                               QListWidgetItem, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import backend, question, zyppcmds
 from ..i18n import _, ngettext, user_lang
@@ -182,25 +182,13 @@ class _TypedLine(QLineEdit):
         super().keyPressEvent(ev)
 
 
-class _Fold(QToolButton):
-    """'▸ Global options (-v, --no-refresh…)': a click shows what is under it, a second one hides it."""
-
-    def __init__(self, text, target, parent=None):
-        super().__init__(parent)
-        self._text, self._target = text, target
-        self.setCheckable(True)
-        self.setAutoRaise(True)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setStyleSheet("QToolButton { border: none; padding: 2px 0px; color: palette(placeholder-text); }"
-                           "QToolButton:focus { background: rgba(29, 153, 243, 0.18); border-radius: 4px; }")
-        self.setToolTip(_("Show or hide these options"))
-        self.toggled.connect(self._toggle)
-        target.setVisible(False)
-        self._toggle(False)
-
-    def _toggle(self, on):
-        self._target.setVisible(on)
-        self.setText(("▾ " if on else "▸ ") + self._text)
+def _fold(text, target):
+    """'▸ Global options (-v, --no-refresh…)': a click shows what is under it, a second one hides it. The same fold
+    as everywhere else (question.More)."""
+    target.setVisible(False)
+    fold = question.More("▸ " + text, "▾ " + text, target)
+    fold.setToolTip(_("Show or hide these options"))
+    return fold
 
 
 def _plain(text, *, muted=False, small=False, wrap=True, font=None, color=None):
@@ -546,8 +534,8 @@ class ExpertPage(Page):
                 v.addWidget(_bold(section_title(name)))
                 v.addWidget(box)
             else:
-                v.addWidget(_Fold(ngettext("{section} ({n})", "{section} ({n})", len(opts)).format(
-                    section=section_title(name), n=len(opts)), box))
+                v.addWidget(_fold(ngettext("{section} ({n})", "{section} ({n})", len(opts)).format(
+                    section=section_title(name), n=len(opts)), box), 0, Qt.AlignmentFlag.AlignLeft)
                 v.addWidget(box)
 
         # global options, folded
@@ -574,7 +562,7 @@ class ExpertPage(Page):
                                   "(--root, --config, --plus-repo, --gpg-auto-import-keys…)."), muted=True,
                                 small=True))
             v.addSpacing(4)
-            v.addWidget(_Fold(_("Global options (-v, --no-refresh…)"), box))
+            v.addWidget(_fold(_("Global options (-v, --no-refresh…)"), box), 0, Qt.AlignmentFlag.AlignLeft)
             v.addWidget(box)
         v.addStretch(1)
         return w

@@ -60,6 +60,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="0.5.9" date="2026-11-30">
+      <description>
+        <p>"Update in parts…" is always in the routine band, with the number of parts to choose. Enter never makes a
+          change any more, and every page and dialog follows the same style.</p>
+      </description>
+    </release>
     <release version="0.5.8" date="2026-11-27">
       <description>
         <p>Search online: Fedora COPR also finds names typed with capitals or spaces, real projects come before test

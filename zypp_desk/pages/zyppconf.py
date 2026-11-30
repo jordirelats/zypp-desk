@@ -12,12 +12,12 @@ from PySide6.QtCore import QEvent, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from .. import zyppconf
-from ..i18n import _, ngettext
+from .. import question, zyppconf
+from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Card, ask, button, error_box, heading, mono, muted
+from ..ui import Card, button, error_box, heading, mono, muted
 
 GREY = "#7f8c8d"
 
@@ -322,7 +322,7 @@ class ZyppConfCard(Card):
         self._gen = 0
         self._pending_seen = None
         self.setMaximumWidth(self.MAX_WIDTH)  # short lines; _fit_height() keeps the height right
-        self.lay.addWidget(heading(_("How zypper works"), 1.15, self))
+        self.lay.addWidget(heading(_("How zypper works"), 1.0, self))  # as the other cards of Settings
         self.lay.addWidget(muted(_("This applies to everything: Zypp Desk, zypper in a terminal and Myrlyn."), self))
         self.status = muted(_("Reading the configuration…"), self)
         self.status.setTextFormat(Qt.TextFormat.PlainText)  # it may show an error message
@@ -540,9 +540,19 @@ class ZyppConfCard(Card):
         if not self.snap:
             return
         if self.snap.ours_exists:
-            if not ask(self, _("Back to the defaults"),
-                       _("Zypp Desk's file ({file}) will be deleted when you apply the queue, and the values of "
-                         "openSUSE and of libzypp apply again.").format(file=zyppconf.DROPIN)):
+            # it only puts the deletion in the queue: "Not yet" (Enter), and a button that says so (not green)
+            yes = _("Put it in the queue")
+            if not question.confirm(
+                    self, _("Go back to the default settings of zypper?"), yes,
+                    buttons=[("no", _("Not yet"), False),
+                             ("yes", yes, True, _("Puts the deletion of {file} in the queue.").format(
+                                 file=zyppconf.DROPIN) + " " + _("Nothing changes until you apply the queue."))],
+                    window_title=_("Put the defaults in the queue"), icon_name="edit-reset|configure",
+                    items=[("configure", pgettext("change", "Change zypper's settings (zypp.conf)"),
+                            _("Zypp Desk's file ({file}) will be deleted when you apply the queue, and the values of "
+                              "openSUSE and of libzypp apply again.").format(file=zyppconf.DROPIN))],
+                    means=_("it only goes to the queue: nothing changes until you apply it."),
+                    commands_=["rm " + zyppconf.DROPIN], password=False, queue=True, help_topic="tray"):
                 return
             self._queue({})
         elif self._pending() is not None:

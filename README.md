@@ -10,13 +10,13 @@ maintenance — and always see the exact zypper command and its real output.
 > moving to another computer, AppImages, searching, package details, the change queue with
 > simulation and solutions to dependency problems (grouped by cause when there are many), questions
 > in plain words with the exact commands underneath, routines (written or built step by step), big
-> upgrades that ask whether it is worth waiting, upgrades in parts when the disk is nearly full, your
-> applications by origin, discovering programs by theme, Flatpak apps, firmware updates, programs
-> downloaded from the web, bridge packages for RPMs made for Fedora, repositories with a health check
-> and priorities (and the ones Fedora packages leave where zypper does not look), signing keys,
-> `zypp.conf`, a tray icon that tells you about updates, searching the openSUSE Build Service,
-> Fedora COPR and Flathub, locks, services, languages, the history with snapper snapshots and
-> maintenance work, and warnings are explained. Expect rough edges.
+> upgrades that ask whether it is worth waiting, upgrades in the parts you choose (also when the
+> disk is nearly full), your applications by origin, discovering programs by theme, Flatpak apps,
+> firmware updates, programs downloaded from the web, bridge packages for RPMs made for Fedora,
+> repositories with a health check and priorities (and the ones Fedora packages leave where zypper
+> does not look), signing keys, `zypp.conf`, a tray icon that tells you about updates, searching the
+> openSUSE Build Service, Fedora COPR and Flathub, locks, services, languages, the history with
+> snapper snapshots and maintenance work, and warnings are explained. Expect rough edges.
 
 ![The home page](docs/screenshots/home.png)
 
@@ -80,8 +80,9 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
   problems are first grouped by cause (a repository not yet rebuilt for the new Tumbleweed,
   packages that no longer exist, locks).
 - **Big upgrades and a full disk.** A big upgrade asks whether it is worth waiting, and can only
-  download it or remind you tomorrow. When the disk is nearly full, the upgrade runs in parts:
-  each part is a normal zypper transaction, downloaded completely before it is installed.
+  download it or remind you tomorrow. “Update in parts…” splits it into 2, 3 or 4 parts whenever
+  you want, and when the disk is nearly full it runs in parts by itself: each part is a normal zypper
+  transaction, downloaded completely before it is installed.
 - **RPMs made for Fedora.** When a Fedora RPM asks for things by their Fedora names and openSUSE
   has them under other names, Zypp Desk shows the list and can write a small, empty bridge
   package; repositories that Fedora packages leave in `/etc/yum.repos.d` can be added to zypper.

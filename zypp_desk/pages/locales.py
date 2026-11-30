@@ -374,8 +374,10 @@ class LocalesPage(Page):
 
         lay = QVBoxLayout(self)
         lay.setSpacing(10)
-        lay.addWidget(muted(_("The languages you want the translations of your programs in. Tick or untick them; the "
-                              "changes go to the queue.")))
+        intro = muted(_("The languages you want the translations of your programs in. Tick or untick them; the "
+                        "changes go to the queue."))
+        intro.setMaximumWidth(800)  # short lines, as in Settings
+        lay.addWidget(intro)
 
         # ------------------------------------------------ left: the languages
         left = Card(None, self)
@@ -431,7 +433,7 @@ class LocalesPage(Page):
         right.lay.setContentsMargins(18, 16, 18, 16)
         right.lay.setSpacing(10)
         right.setMinimumWidth(300)
-        self.c_title = heading("", 1.4, right)
+        self.c_title = heading("", 1.3, right)
         self.c_title.setTextFormat(Qt.TextFormat.PlainText)
         self.c_title.setWordWrap(True)
         self.c_sub = muted("", right)

@@ -211,10 +211,11 @@ class DriversPage(Page):
         v = QVBoxLayout(self)
         v.setContentsMargins(16, 10, 16, 16)
         v.setSpacing(10)
-        v.addWidget(muted(_("The hardware of this computer and the driver each part uses. When a proprietary one works "
-                            "better (above all NVIDIA's, and Broadcom's for some Wi-Fi cards), Zypp Desk tells you "
-                            "what it is, where it comes from and what happens with Secure Boot, and puts it in the "
-                            "queue.")))
+        intro = muted(_("The hardware of this computer and the driver each part uses. When a proprietary one works "
+                        "better (above all NVIDIA's, and Broadcom's for some Wi-Fi cards), Zypp Desk tells you what "
+                        "it is, where it comes from and what happens with Secure Boot, and puts it in the queue."))
+        intro.setMaximumWidth(800)  # short lines, as in Settings
+        v.addWidget(intro)
         self.status = muted(_("Looking at the hardware…"))
         self.status.setTextFormat(Qt.TextFormat.PlainText)  # an error can hold anything
         v.addWidget(self.status)
@@ -231,7 +232,7 @@ class DriversPage(Page):
         sv = QVBoxLayout(self.section)
         sv.setContentsMargins(0, 12, 0, 0)
         sv.setSpacing(10)
-        sv.addWidget(heading(_("Not needed for this computer"), 1.3))
+        sv.addWidget(heading(_("Not needed for this computer"), 1.05))
         sv.addWidget(muted(_("Software for hardware this computer does not have. Zypp Desk only lists what it is sure "
                              "nothing here uses.")))
         self.groups_box = QVBoxLayout()

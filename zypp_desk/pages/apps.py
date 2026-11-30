@@ -327,11 +327,16 @@ class Details(QFrame):
         self.info.setWordWrap(True)
         self.info.setTextFormat(Qt.TextFormat.RichText)  # the rows: every value is escaped (html.escape, breakable)
         self.note = muted("", self)
+        # nothing chosen: a hint, grey and in the middle of the card, as on the package card
+        self.hint = muted("", self)
+        self.hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.hint.hide()
         # names and summaries come from files anyone can write (an AppImage, a .desktop file): never rich text
-        for lbl in (self.name, self.summary, self.note):
+        for lbl in (self.name, self.summary, self.note, self.hint):
             lbl.setTextFormat(Qt.TextFormat.PlainText)
         self.buttons = QVBoxLayout()
         self.buttons.setSpacing(6)
+        lay.addWidget(self.hint, 2)  # with the stretch at the end: a third of the way down
         lay.addWidget(self.icon)
         lay.addWidget(self.name)
         lay.addWidget(self.summary)
@@ -346,10 +351,18 @@ class Details(QFrame):
     def clear(self, text=""):
         self.icon.clear()
         self.name.setText("")
-        self.summary.setText(text)
+        self.summary.setText("")
         self.info.setText("")
         self.note.setText("")
+        self.hint.setText(text)
+        self._showing(False)
         self.set_buttons([])
+
+    def _showing(self, on):
+        """The program's card (on), or only the grey hint in the middle."""
+        for w in (self.icon, self.name, self.summary, self.info, self.note):
+            w.setVisible(on)
+        self.hint.setVisible(not on)
 
     def set_buttons(self, buttons):
         while self.buttons.count():
@@ -361,6 +374,7 @@ class Details(QFrame):
             self.buttons.addWidget(b)
 
     def show_app(self, ic, name, summary, rows, note=""):
+        self._showing(True)
         self.icon.setPixmap(ic.pixmap(64, 64))
         self.name.setText(name)
         self.summary.setText(summary)
@@ -369,6 +383,24 @@ class Details(QFrame):
             f"<tr><td style='color:{grey}; padding-right:10px' valign='top'>{html.escape(k)}</td><td>{v}</td></tr>"
             for k, v in rows if v) + "</table>")
         self.note.setText(note)
+
+
+def scrolled(card, parent=None):
+    """The card in a scroll area without a frame, as wide as the card: in a low window (1100×700 with the
+    terminal open) the card scrolls by itself, instead of making the whole page taller and its buttons go below
+    the window. While it scrolls, the card gives the scroll bar its room."""
+    area = QScrollArea(parent)
+    area.setFrameShape(QFrame.Shape.NoFrame)
+    area.setWidgetResizable(True)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    area.setStyleSheet("QScrollArea { background: transparent; }")
+    area.viewport().setAutoFillBackground(False)
+    width = card.width()
+    card.setMinimumWidth(width - area.verticalScrollBar().sizeHint().width())
+    card.setMaximumWidth(width)
+    area.setFixedWidth(width)
+    area.setWidget(card)
+    return area
 
 
 # ------------------------------------------------------------------ the page
@@ -479,7 +511,7 @@ class AppsPage(Page):
         self.mine_list.currentItemChanged.connect(lambda cur, _p: self._show_installed(cur))
         self.mine_details = Details(w)
         body.addWidget(self.mine_list, 1)
-        body.addWidget(self.mine_details)
+        body.addWidget(scrolled(self.mine_details, w))
         v.addLayout(body, 1)
         return w
 
@@ -580,7 +612,7 @@ class AppsPage(Page):
         lv2.addWidget(self.disc_list, 1)
         lv2.addWidget(self.disc_markbar)
         body.addWidget(left, 1)
-        body.addWidget(self.disc_details)
+        body.addWidget(scrolled(self.disc_details, list_page))
         lv.addLayout(body, 1)
         self.discover.addWidget(list_page)
         return self.discover

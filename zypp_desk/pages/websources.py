@@ -18,16 +18,16 @@ from pathlib import Path
 
 from PySide6.QtCore import QFile, QLocale, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QIcon
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QPushButton, QSplitter, QTextBrowser, QToolButton,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QPushButton, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+                               QWidget)
 
 from .. import appicons, backend, bridge, question, websources
 from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Page, ask, button, error_box, icon, info_box, muted, tool
+from ..ui import Page, RoomSplitter, button, error_box, heading, icon, info_box, muted, tool
 from .bridges import RPM_ICON, BridgesBox, ask_bridge, ask_unmapped, queue_bridge, queue_buttons
 
 GREY = "#7f8c8d"
@@ -112,9 +112,20 @@ class SourceDialog(QDialog):
     def __init__(self, local, source=None, default_folder="", package=None, parent=None):
         super().__init__(parent)
         self.local = local
-        self.setWindowTitle(_("Web source"))
+        # what the button that opens it says: "Follow a program…", "Follow {name}…" or "Edit {name}…"
+        if source:
+            self.setWindowTitle(_("Edit where {name} is published").format(name=source["package"]))
+        elif package:
+            self.setWindowTitle(_("Follow {name}").format(name=package))
+        else:
+            self.setWindowTitle(_("Follow a program"))
         self.setMinimumWidth(640)
-        self.form = form = QFormLayout(self)
+        lay = QVBoxLayout(self)
+        title = heading(self.windowTitle(), 1.3, self)
+        title.setTextFormat(Qt.TextFormat.PlainText)  # a package name
+        lay.addWidget(title)
+        self.form = form = QFormLayout()
+        lay.addLayout(form)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.package = QComboBox(self)
         self.package.setEditable(True)
@@ -173,15 +184,21 @@ class SourceDialog(QDialog):
         self.ppattern = QLineEdit(self)
         self.r_ppat = self._row(_("Link to take (regular expression):"), self.ppattern)
 
-        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
-        ok = bb.button(QDialogButtonBox.StandardButton.Ok)
-        ok.setText(_("Save the changes") if source else _("Follow this program"))
+        # Cancel, then the action at the right end (as in every question); the action stays the default (Enter):
+        # it only saves where the program is published, nothing is downloaded or installed
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        cancel = button(_("Cancel"), None, self.reject, parent=self)
+        cancel.setToolTip(_("Close this window without saving anything"))
+        cancel.setAutoDefault(False)
+        btns.addWidget(cancel)
+        ok = button(_("Save the changes") if source else _("Follow this program"),
+                    "document-save" if source else "list-add", self._ok, parent=self)
         ok.setToolTip(_("Zypp Desk remembers where it is published and looks for its new versions. Nothing is "
                         "downloaded or installed now."))
-        bb.button(QDialogButtonBox.StandardButton.Cancel).setToolTip(_("Close this window without saving anything"))
-        bb.accepted.connect(self._ok)
-        bb.rejected.connect(self.reject)
-        form.addRow(bb)
+        ok.setDefault(True)
+        btns.addWidget(ok)
+        lay.addLayout(btns)
         self.kind.currentIndexChanged.connect(self._update_rows)
         self.package.currentTextChanged.connect(self._package_changed)
         if source:
@@ -329,6 +346,7 @@ class TidyDialog(QDialog):
         self.setWindowTitle(_("Tidy up old versions"))
         self.resize(940, 560)
         lay = QVBoxLayout(self)
+        lay.addWidget(heading(self.windowTitle(), 1.3, self))
         lay.addWidget(muted(_("Every new version you download stays in the folder. The ticked files are moved to the "
                               "trash, so you can still get them back. The version you have installed always stays.")))
         self.tree = QTreeWidget(self)
@@ -358,17 +376,19 @@ class TidyDialog(QDialog):
         self.total = QLabel(self)
         lay.addWidget(self.total)
         self.tree.itemChanged.connect(lambda *_a: self._update_total())  # once the list is filled
-        bb = QDialogButtonBox(self)
-        self.go = bb.addButton(_("Move to the trash"), QDialogButtonBox.ButtonRole.AcceptRole)
+        # Cancel, then the action at the right end (as in every question)
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        cancel = button(_("Cancel"), None, self.reject, parent=self)
+        cancel.setToolTip(_("Close this window without moving anything"))
+        cancel.setDefault(True)
+        btns.addWidget(cancel)
+        self.go = button(_("Move to the trash"), "user-trash", self.accept, parent=self)
         self.go.setAutoDefault(False)  # Enter must never throw files away: it presses Cancel
         self.go.setToolTip(_("Moves the ticked files to the trash at once, as you (not through the queue). You can "
                              "get them back from the trash."))
-        cancel = bb.addButton(QDialogButtonBox.StandardButton.Cancel)
-        cancel.setToolTip(_("Close this window without moving anything"))
-        cancel.setDefault(True)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
+        btns.addWidget(self.go)
+        lay.addLayout(btns)
         self._update_total()
 
     def ticked(self):
@@ -468,17 +488,22 @@ class WebSourcesPage(Page):
         brow.addWidget(self.follow_btn)
         brow.addWidget(self.get_btn)
         lv.addLayout(brow)
-        split = QSplitter(Qt.Orientation.Horizontal, self)
+        split = RoomSplitter(Qt.Orientation.Horizontal, self)
         split.addWidget(left)
         split.addWidget(self.details)
         split.setStretchFactor(0, 5)
         split.setStretchFactor(1, 3)
         split.setSizes([640, 380])
         lay = QVBoxLayout(self)
-        lay.addWidget(muted(_("zypper cannot know about new versions of programs you installed from a file "
-                              "downloaded from the web. Here are all of them: say where each one is published "
-                              "(GitHub, a fixed address or a download page) and Zypp Desk looks for new versions, "
-                              "downloads them, checks them and puts them in the queue.")))
+        intro = muted(_("zypper cannot know about new versions of programs you installed from a file "
+                        "downloaded from the web. Here are all of them: say where each one is published "
+                        "(GitHub, a fixed address or a download page) and Zypp Desk looks for new versions, "
+                        "downloads them, checks them and puts them in the queue."))
+        intro.setMaximumWidth(800)  # short lines, as in Settings
+        top = QHBoxLayout()
+        top.addWidget(intro, 1)
+        top.addStretch(0)
+        lay.addLayout(top)
         lay.addLayout(fbar)
         lay.addWidget(split, 1)
         self.bridges = BridgesBox(ctx, self)  # hidden while there is no bridge
@@ -923,12 +948,28 @@ class WebSourcesPage(Page):
         dlg.deleteLater()
 
     def remove(self):
+        """Stop following the selected program (or forget a "not followed" one), after the usual question: "Not yet"
+        (Enter) and a button that says what it does. Only Zypp Desk's list changes: nothing is uninstalled."""
         s = self._current()
-        if s and s.get("type") == "manual":
-            title, text = _("Forget"), _("Forget what you wrote about {name}? Nothing is uninstalled.")
+        if not s:
+            return
+        name = s["package"]
+        if s.get("type") == "manual":
+            window_title, title = _("Forget"), _("Forget what you wrote about {name}?").format(name=name)
+            yes = _("Forget it")
+            change = (_("Forget the note about {name}").format(name=name), s.get("note") or "")
         else:
-            title, text = _("Stop following"), _("Stop looking for new versions of {name}? Nothing is uninstalled.")
-        if s and ask(self, title, text.format(name=s["package"])):
+            window_title, title = _("Stop following"), _("Stop following {name}?").format(name=name)
+            yes = _("Stop following it")
+            change = (_("Stop looking for new versions of {name}").format(name=name),
+                      _("Zypp Desk forgets where it is published and the folder its new versions go to."))
+        tip = _("Changes only Zypp Desk's list, now. Nothing is uninstalled.")
+        if question.confirm(
+                self, title, yes, buttons=[("no", _("Not yet"), False), ("yes", yes, True, tip)],
+                window_title=window_title, icon_name="internet-web-browser",
+                items=[("list-remove", *change)],
+                means=_("nothing is uninstalled: {name} stays as it is now.").format(name=name),
+                password=False, help_topic="web"):
             self.sources = [x for x in self.sources if x["package"] != s["package"]]
             websources.save(self.sources)
             self._fill()

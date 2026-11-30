@@ -84,12 +84,14 @@ class Chip(QToolButton):
 
 class FlowLayout(QLayout):
     """Widgets in a row that wraps onto the next line when there is no room (chips, the buttons of a card):
-    the window can be narrow, and German and French words are long. Hidden widgets take no room."""
+    the window can be narrow, and German and French words are long. Hidden widgets take no room. right: each line
+    keeps to the right (a row of buttons whose last one is the green one)."""
 
-    def __init__(self, parent=None, spacing=6):
+    def __init__(self, parent=None, spacing=6, right=False):
         super().__init__(parent)
         self._items = []
         self._spacing = spacing
+        self._right = right
         self.setContentsMargins(0, 0, 0, 0)
 
     def addItem(self, item):
@@ -129,18 +131,30 @@ class FlowLayout(QLayout):
         return size
 
     def _arrange(self, rect, apply):
-        x, y, line = rect.x(), rect.y(), 0
+        # the lines first (which widgets go on each), then where each widget goes
+        lines, cur, width = [], [], 0
         for it in self._items:
             if it.isEmpty():
                 continue
-            hint = it.sizeHint()
-            if x + hint.width() > rect.right() + 1 and line > 0:
-                x, y, line = rect.x(), y + line + self._spacing, 0
-            if apply:
-                it.setGeometry(QRect(QPoint(x, y), hint))
-            x += hint.width() + self._spacing
-            line = max(line, hint.height())
-        return y + line - rect.y()
+            w = it.sizeHint().width()
+            if cur and width + self._spacing + w > rect.width():
+                lines.append((cur, width))
+                cur, width = [], 0
+            width += (self._spacing if cur else 0) + w
+            cur.append(it)
+        if cur:
+            lines.append((cur, width))
+        y = rect.y()
+        for n, (items, width) in enumerate(lines):
+            x = rect.x() + (max(0, rect.width() - width) if self._right else 0)
+            line = max(it.sizeHint().height() for it in items)
+            for it in items:
+                hint = it.sizeHint()
+                if apply:
+                    it.setGeometry(QRect(QPoint(x, y + (line - hint.height()) // 2), hint))
+                x += hint.width() + self._spacing
+            y += line + (self._spacing if n < len(lines) - 1 else 0)
+        return y - rect.y()
 
 
 class RoomSplitter(QSplitter):

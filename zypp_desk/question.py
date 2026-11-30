@@ -298,11 +298,7 @@ class Question(QDialog):
         outer.addWidget(line)
         bh = QHBoxLayout()
         if help_topic:  # "What does this mean?": the topic of the help, in a small window over this one
-            hb = QPushButton(theme_icon("help-contents", "help-about"), _("Help"))
-            hb.setAutoDefault(False)
-            hb.setFlat(True)
-            hb.clicked.connect(lambda: show_help(self, help_topic))
-            bh.addWidget(hb)
+            bh.addWidget(help_button(self, help_topic))
         bh.addStretch(1)
         buttons = buttons or [("no", _("Not yet"), False), ("yes", _("Yes"), True)]
         default_set = False
@@ -311,6 +307,8 @@ class Question(QDialog):
             b = QPushButton(text)
             if tip and tip[0]:
                 b.setToolTip(tip[0])
+            elif key == "no":
+                b.setToolTip(NOT_YET_TIP())
             if primary:
                 if not queue:
                     b.setProperty("primary", True)
@@ -386,6 +384,20 @@ class Question(QDialog):
     def exec(self):
         super().exec()
         return self.result_key
+
+
+def NOT_YET_TIP():
+    return _("Closes this question. Nothing changes.")
+
+
+def help_button(parent, topic):
+    """"Help", flat, for the bottom left of a question or a dialog: the topic of the help in a small window."""
+    hb = QPushButton(theme_icon("help-contents", "help-about"), _("Help"), parent)
+    hb.setAutoDefault(False)
+    hb.setFlat(True)
+    hb.setToolTip(_("What this means, in the help, in a small window over this one. Nothing changes."))
+    hb.clicked.connect(lambda: show_help(parent, topic))
+    return hb
 
 
 def show_help(parent, topic):

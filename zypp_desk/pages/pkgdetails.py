@@ -148,7 +148,7 @@ class PackageDetails(QWidget):
         content = QWidget(self)
         v = QVBoxLayout(content)
         v.setContentsMargins(8, 0, 0, 0)
-        self.d_name = heading("", 1.4)
+        self.d_name = heading("", 1.3)
         self.d_name.setTextFormat(Qt.TextFormat.PlainText)
         self.d_name.setWordWrap(True)
         self.d_summary = muted("")

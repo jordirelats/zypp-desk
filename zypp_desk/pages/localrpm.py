@@ -311,7 +311,7 @@ class LocalRpmDialog(QDialog):
         bottom = QHBoxLayout()
         self.summary = muted("", self)
         bottom.addWidget(self.summary, 1)
-        self.b_cancel = button(_("Cancel"), "dialog-cancel", self.reject)
+        self.b_cancel = button(_("Cancel"), None, self.reject)
         # both buttons only put the files in the queue (nothing is installed here): never the green one
         self.b_sim = button(_("Put it in the queue and simulate"), "media-playback-start",
                             lambda: self.add_to_queue(simulate=True))
@@ -905,7 +905,7 @@ class LocalRpmDialog(QDialog):
 
         if verdict(it)[2]:
             v.addWidget(muted(_("The commands it will use, in this order:") if (it.get("plan") or {}).get(
-                "needs_bridge") else _("Command that will run:")))
+                "needs_bridge") else _("The command it will use:")))
             v.addWidget(_CommandView(self._command(it)))
             if not info.get("exposed"):  # the note above says it for a file others can change
                 v.addWidget(muted(_("zypper installs a copy of the file, made when it goes to the queue and kept where "
@@ -1121,8 +1121,8 @@ class LocalRpmDialog(QDialog):
                 project=project, error=chk.get("error") or "?"))]
         have = self._repo_with_url(obs["url"])
         if have and have.get("queued"):
-            return [_Note(BLUE, "", "", _("The repository of {project} is in the queue: after Apply, the routine "
-                                          "keeps this program up to date.").format(project=project))]
+            return [_Note(BLUE, "", "", _("The repository of {project} is in the queue: after “Apply the queue…”, "
+                                          "the routine keeps this program up to date.").format(project=project))]
         if have:
             return [_Note(BLUE, "", "", _("You already have the repository of {project} (“{name}”): the routine "
                                           "keeps this program up to date from there.").format(

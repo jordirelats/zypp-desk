@@ -368,39 +368,23 @@ class TxDelegate(QStyledItemDelegate):
 
 
 # ------------------------------------------------------------------ dialogs
-class ConfirmDialog(QDialog):
-    """A question in plain words, the exact command, and the button that does it."""
+class ConfirmDialog:
+    """A question in plain words, the exact command, and the button that does it: the common question
+    (question.Question), so that Enter is "Not yet" and the look is the one of every other question. exec() gives
+    QDialog.DialogCode.Accepted for the button that does it."""
 
-    def __init__(self, parent, title, question, paragraphs, command, ok_text, ok_style=None, subtitle=""):
-        super().__init__(parent)
-        self.setWindowTitle(title)
-        self.setMinimumWidth(520)
-        v = QVBoxLayout(self)
-        v.setSpacing(10)
-        q = heading(question, 1.15, self)
-        q.setTextFormat(Qt.TextFormat.PlainText)
-        q.setWordWrap(True)
-        v.addWidget(q)
-        if subtitle:
-            sub = muted(subtitle, self)
-            sub.setTextFormat(Qt.TextFormat.PlainText)
-            v.addWidget(sub)
-        for text in paragraphs:
-            v.addWidget(plain_label(text, self))
-        v.addWidget(command_label(command, self))
-        v.addStretch(1)
-        box = QDialogButtonBox(self)
-        self.ok = QPushButton(ok_text, self)
-        if ok_style:
-            self.ok.setStyleSheet(ok_style)
-        else:
-            self.ok.setProperty("primary", True)
-        box.addButton(self.ok, QDialogButtonBox.ButtonRole.AcceptRole)
-        cancel = box.addButton(QDialogButtonBox.StandardButton.Cancel)
-        cancel.setDefault(True)  # Enter does not undo anything by accident
-        box.accepted.connect(self.accept)
-        box.rejected.connect(self.reject)
-        v.addWidget(box)
+    def __init__(self, parent, title, question_text, paragraphs, command, ok_text, ok_style=None, subtitle="",
+                 icon_name="view-history"):
+        from .. import question
+        self.dlg = question.Question(
+            parent, question_text, window_title=title, icon_name=icon_name, lead=subtitle or None,
+            extra=[question.label(text) for text in paragraphs], commands_=[command],
+            buttons=[("no", _("Not yet"), False), ("yes", ok_text, True)], help_topic="system")
+
+    def exec(self):
+        key = self.dlg.exec()
+        self.dlg.deleteLater()
+        return QDialog.DialogCode.Accepted if key == "yes" else QDialog.DialogCode.Rejected
 
 
 class FilesDialog(QDialog):
@@ -420,7 +404,7 @@ class FilesDialog(QDialog):
                 created=created, deleted=deleted, other=len(rows) - created - deleted)
         v.addWidget(heading(summary, 1.05, self))
         self.filter = QLineEdit(self)
-        self.filter.setPlaceholderText(_("Filter by path"))
+        self.filter.setPlaceholderText(_("Filter by path…"))
         self.filter.setClearButtonEnabled(True)
         self.filter.textChanged.connect(self._fill)
         v.addWidget(self.filter)
@@ -776,11 +760,13 @@ class HistoryPage(Page):
         split.setSizes([620, 460])
         split.setChildrenCollapsible(False)
         self.stack.addWidget(split)
+        # one "Load the history" at a time: while the big one is in the middle of the page, the header has none
+        self.stack.currentChanged.connect(lambda i: self.b_load.setVisible(i != 0))
 
     # ------------------------------------------------ header
     def header_actions(self):
         f = QLineEdit(self)
-        f.setPlaceholderText(_("Filter"))
+        f.setPlaceholderText(_("Filter by package or word…"))
         f.setClearButtonEnabled(True)
         f.addAction(icon("edit-find", "search"), QLineEdit.ActionPosition.LeadingPosition)
         f.setFixedWidth(220)
@@ -791,6 +777,7 @@ class HistoryPage(Page):
         ops = button(_("Zypp Desk changes…"), "edit-undo", lambda: OperationsDialog.open(self.ctx, self))
         ops.setToolTip(_("Every change made with Zypp Desk that installed, removed or updated packages, with what "
                          "it did and “Undo…”"))
+        self.b_load.setVisible(self.stack.currentIndex() != 0)
         return [f, ops, self.b_load]
 
     @staticmethod
@@ -1032,8 +1019,8 @@ class HistoryPage(Page):
                             "recommended."))
         return ConfirmDialog(
             self, _("Undo this change"), _("Undo “{title}”?").format(title=title), paragraphs,
-            Step("snapper-undo", [str(pre), str(post)]).display(), _("Undo the change"), ORANGE_BUTTON,
-            subtitle=f"{when_text(tx.start)} · {line}")
+            Step("snapper-undo", [str(pre), str(post)]).display(), _("Undo the change"),
+            subtitle=f"{when_text(tx.start)} · {line}", icon_name="edit-undo")
 
     def undo(self):
         tx = self.card.tx

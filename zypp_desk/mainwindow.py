@@ -203,7 +203,7 @@ class TakeOutDialog(QDialog):
         text.setSpacing(6)
         t = question.label(title, bold=True)
         tf = t.font()
-        tf.setPointSizeF(tf.pointSizeF() * 1.25)
+        tf.setPointSizeF(tf.pointSizeF() * 1.3)
         t.setFont(tf)
         text.addWidget(t)
         text.addWidget(question.label(lead))
@@ -221,10 +221,14 @@ class TakeOutDialog(QDialog):
         b_one = QPushButton({"key-import": _("Take only the key out"),
                              "repo-add": _("Take only the repository out")}.get(k, _("Take only this one out")))
         b_keep = QPushButton(_("Keep it in the queue"))
-        b_keep.setProperty("primary", True)
+        b_all.setToolTip(_("Takes it out of the queue, and what needs it too. Nothing has been done yet, so nothing "
+                           "is undone."))
+        b_one.setToolTip(_("Takes only this one out of the queue. What needs it stays, and may then fail when the "
+                           "queue is applied."))
+        b_keep.setToolTip(_("Changes nothing: the queue stays as it is."))
         for b in (b_all, b_one):
             b.setAutoDefault(False)
-        b_keep.setDefault(True)  # the answer that does no harm
+        b_keep.setDefault(True)  # the answer that does no harm (not green: it changes nothing)
         bh = QHBoxLayout()
         bh.addWidget(b_all)
         bh.addStretch(1)
@@ -270,7 +274,7 @@ class QueueDialog(QDialog):
         # again: that would delete the button whose click is still being handled
         self._holding = 0
         self._pending = False
-        self.setWindowTitle(_("Pending changes"))
+        self.setWindowTitle(_("Review the queue"))
         self.resize(760, 560)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 18, 20, 14)
@@ -292,17 +296,19 @@ class QueueDialog(QDialog):
         line.setFrameShadow(QFrame.Shadow.Sunken)
         outer.addWidget(line)
         bh = QHBoxLayout()
-        b_help = QPushButton(icon("help-contents", "help-about"), _("Help"), self)
-        b_help.setAutoDefault(False)
-        b_help.setFlat(True)
-        b_help.clicked.connect(lambda: question.show_help(self, "queue"))
+        b_help = question.help_button(self, "queue")
         self.b_empty = QPushButton(_("Empty the queue"), self)
         self.b_empty.setAutoDefault(False)
+        self.b_empty.setToolTip(_("Takes every change out of the queue. Nothing has been done yet, so nothing is "
+                                  "undone."))
         self.b_empty.clicked.connect(self.queue.clear)
         self.b_close = QPushButton(_("Close"), self)
         self.b_close.setDefault(True)
+        self.b_close.setToolTip(_("Closes this window. The queue stays as it is."))
         self.b_close.clicked.connect(self.reject)
         self.b_apply = QPushButton(_("Apply the queue…"), self)
+        self.b_apply.setToolTip(_("Asks first, then makes the changes of the queue (with the administrator "
+                                  "password)."))
         self.b_apply.setProperty("primary", True)
         self.b_apply.setAutoDefault(False)
         self.b_apply.clicked.connect(self._apply)
@@ -410,6 +416,7 @@ class QueueDialog(QDialog):
         h.addLayout(tv, 1)
         b = _small_button(_("✕ Take it out of the queue") if len(members) == 1 else
                           _("✕ Take them out of the queue"))
+        b.setToolTip(_("Takes it out of the queue. Nothing has been done yet, so nothing is undone."))
         b.clicked.connect(lambda _c=False, m=members: self.take_out(m))
         h.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
         return f

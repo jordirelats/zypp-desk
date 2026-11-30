@@ -31,7 +31,7 @@ from ..runner import Step
 from ..simulation import CATEGORIES, disk_text, human_size, parse_dry_run, summary_lines
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
-from ..ui import Card, Chip, Page, RoomSplitter, button, heading, icon, mono, muted, tool
+from ..ui import Card, Chip, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted, tool
 from .pkgdetails import PackageDetails, table
 
 FIRMWARE_COLOR = "#16a085"
@@ -953,14 +953,13 @@ class UpdatesPage(Page):
         rc.lay.setContentsMargins(16, 10, 16, 10)
         head = QHBoxLayout()
         self.routine_lbl = heading(_("Your routine"), 1.05, self)  # the whole routine is in its tooltip
-        head.addWidget(self.routine_lbl)
-        head.addStretch(1)
+        head.addWidget(self.routine_lbl, 0, Qt.AlignmentFlag.AlignTop)
         info = QLabel(self)
         info.setPixmap(icon("help-about", "dialog-information").pixmap(18, 18))
         info.setToolTip(_("Nobody can answer zypper in the middle of a routine, so it runs with -n: it takes "
                           "its default answers (“yes, continue”) and stops without changing anything when you "
                           "would have to choose, for example in a conflict."))
-        head.addWidget(info)
+        head.addWidget(info, 0, Qt.AlignmentFlag.AlignTop)
         self.edit_btn = button(_("Edit the routine…"), "document-edit", self.edit_routine)
         self.edit_btn.setToolTip(_("Change the steps of your routine, in a window. Nothing runs."))
         self.dup_btn = button(_("Simulate updating everything…"), "system-run", self.open_dup)
@@ -981,8 +980,13 @@ class UpdatesPage(Page):
                               primary=True)
         self._stop_asked = False
         self._in_pre = False  # the refresh before an update in parts: after it, the update is simulated and asked
+        # the buttons keep to the right and go on to a second line when the window is narrow (or in German), so
+        # that the page never gets wider than the window
+        btns = QWidget(self)
+        flow = FlowLayout(btns, spacing=6, right=True)
         for b in (self.edit_btn, self.dup_btn, self.parts_btn, self.stop_btn, self.run_btn):
-            head.addWidget(b)
+            flow.addWidget(b)
+        head.addWidget(btns, 1)
         rc.lay.addLayout(head)
         self.strip = QHBoxLayout()
         self.strip.setSpacing(8)
@@ -1040,9 +1044,8 @@ class UpdatesPage(Page):
         self.up_list.itemChanged.connect(lambda _it: self._update_tick_buttons())
         lc.lay.addWidget(self.up_list, 1)
         ub = QHBoxLayout()
-        ub.addWidget(self.mark_all_btn)  # under the list, next to what is done with the ticked ones
-        ub.addWidget(self.unmark_all_btn)
-        ub.addStretch(1)
+        ub.addWidget(self.mark_all_btn, 0, Qt.AlignmentFlag.AlignTop)  # under the list, next to what is done with
+        ub.addWidget(self.unmark_all_btn, 0, Qt.AlignmentFlag.AlignTop)  # the ticked ones
         self.up_sim_btn = button(_("Simulate the ticked ones"), "media-playback-start",
                                  lambda: self.queue_ticked(simulate=True))
         # only to the queue: never the green one (the green one changes the system now)
@@ -1052,8 +1055,12 @@ class UpdatesPage(Page):
         self._flash.setSingleShot(True)
         self._flash.setInterval(1600)
         self._flash.timeout.connect(self._update_tick_buttons)
-        ub.addWidget(self.up_sim_btn)
-        ub.addWidget(self.up_queue_btn)
+        # they name how many are ticked ("the 241 ticked"): in a narrow window they go on to a second line
+        acts = QWidget(self)
+        af = FlowLayout(acts, spacing=6, right=True)
+        af.addWidget(self.up_sim_btn)
+        af.addWidget(self.up_queue_btn)
+        ub.addWidget(acts, 1)
         lc.lay.addLayout(ub)
         self._total = 0
 
@@ -1924,9 +1931,10 @@ class UpdatesPage(Page):
     # ------------------------------------------------ dup simulation, in its own window
     def _build_dup_dialog(self):
         dlg = QDialog(self)
-        dlg.setWindowTitle(_("What would 'zypper dup' do?"))
+        dlg.setWindowTitle(_("Simulate updating everything"))  # as the button that opens it
         dlg.resize(820, 560)
         dl = QVBoxLayout(dlg)
+        dl.addWidget(heading(_("What would 'zypper dup' do?"), 1.3, dlg))
         s = self.ctx.settings
         # the same names as the options of the routine editor
         self._vendor_conf = self._read_vendor_conf()
@@ -1979,6 +1987,7 @@ class UpdatesPage(Page):
         self.sim_tree.setAlternatingRowColors(True)
         dl.addWidget(self.sim_tree, 1)
         bb = QHBoxLayout()
+        bb.addWidget(question.help_button(dlg, "update"))
         bb.addStretch(1)
         # Enter simulates (nothing changes); the real dup needs a click, and then its question answers No to Enter.
         # The green one is the one that changes the system (after its question), as everywhere.
@@ -1988,10 +1997,11 @@ class UpdatesPage(Page):
         self.dup_sim_btn = button(_("Simulate updating everything"), "media-playback-start",
                                   lambda: self.simulate_dup())
         self.dup_sim_btn.setDefault(True)
-        close_btn = button(_("Close"), "window-close", dlg.close)
+        close_btn = button(_("Close"), None, dlg.close)
         close_btn.setAutoDefault(False)
         close_btn.setToolTip(_("Close this window. Nothing changes."))
-        for b in (self.dup_run_btn, self.dup_sim_btn, close_btn):
+        # as in the questions: Close, then what it does, the green one at the right end
+        for b in (close_btn, self.dup_sim_btn, self.dup_run_btn):
             bb.addWidget(b)
         dl.addLayout(bb)
         self._show_dup_cmd()

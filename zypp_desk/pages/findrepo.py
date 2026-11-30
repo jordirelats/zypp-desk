@@ -25,7 +25,7 @@ from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED, dot
 from ..tasks import run_async
 from ..txqueue import Action, pkg_ident
-from ..question import ask_change, confirm
+from ..question import ask_change, confirm, show_help
 from ..ui import button, icon, muted, rich_tip
 from .apps import Details
 from .markbar import flash_queued, queue_label
@@ -178,7 +178,8 @@ class FindRepoDialog(QDialog):
         top.addWidget(b_search)
         lay.addLayout(top)
         lay.addWidget(muted(_("Looks in the openSUSE Build Service, in Fedora COPR and in Flathub. Only the name you "
-                              "type is sent. Nothing changes until you press Apply in the queue bar.")))
+                              "type is sent. Nothing changes until you press “Apply the queue…” in the queue "
+                              "bar.")))
 
         self.tabs = QTabWidget(self)
         self.obs = ResultPanel("obs", [_("Package"), _("Project"), _("Version"), _("Trust")], self)
@@ -211,8 +212,14 @@ class FindRepoDialog(QDialog):
 
         self.notice = muted("", self)
         bottom = QHBoxLayout()
+        b_help = button(_("Help"), None, lambda: show_help(self, "repos"), parent=self)
+        b_help.setIcon(icon("help-contents", "help-about"))
+        b_help.setFlat(True)
+        b_help.setAutoDefault(False)
+        b_help.setToolTip(_("What this means, in the help, in a small window over this one. Nothing changes."))
+        bottom.addWidget(b_help)
         bottom.addWidget(self.notice, 1)
-        b_close = button(_("Close"), "dialog-close", self.accept)
+        b_close = button(_("Close"), None, self.accept)
         b_close.setToolTip(_("Close this window. What you put in the queue stays there."))
         bottom.addWidget(b_close)
         lay.addLayout(bottom)

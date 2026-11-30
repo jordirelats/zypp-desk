@@ -8,8 +8,8 @@ from pathlib import Path
 from PySide6.QtCore import QDateTime, QLocale, QPointF, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QListWidget, QListWidgetItem, QPushButton, QSplitter,
-                               QStackedWidget, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
+                               QLineEdit, QListWidget, QListWidgetItem, QPushButton, QStackedWidget, QStyle,
+                               QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from .. import keys as keyring
 from ..i18n import _, ngettext, pgettext
@@ -17,7 +17,7 @@ from ..question import confirm
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Card, Page, button, error_box, heading, hline, mono, muted, plain
+from ..ui import Card, Page, RoomSplitter, button, error_box, heading, hline, mono, muted, plain
 from .markbar import queue_label
 
 GREY = "#7f8c8d"
@@ -422,7 +422,7 @@ class KeysPage(Page):
         self.details = KeyDetails(self, right)
         right.lay.addWidget(self.details)
 
-        split = QSplitter(Qt.Orientation.Horizontal, self)
+        split = RoomSplitter(Qt.Orientation.Horizontal, self)  # a low window: the list scrolls, not the page
         split.addWidget(left)
         split.addWidget(right)
         split.setStretchFactor(0, 3)
@@ -643,12 +643,18 @@ class KeysPage(Page):
         if not keys:
             return
         lines = [f"{k['keyid']}  {key_title(k)}" + (" — " + _("expired") if k.get("expired") else "") for k in keys]
+        # it only goes to the queue: not green, and the label says so
+        yes = ngettext("Put the unused key in the queue", "Put the {n} unused keys in the queue",
+                       len(keys)).format(n=len(keys))
+        tip = ngettext("Puts the deletion of the key in the queue (rpmkeys --delete).",
+                       "Puts the deletion of the {n} keys in the queue (rpmkeys --delete, one for each key).",
+                       len(keys)).format(n=len(keys)) + " " + _("Nothing changes until you apply the queue.")
         if confirm(
                 self, ngettext("Delete {n} key that no repository uses and that signed none of your packages?",
                                "Delete these {n} keys that no repository uses and that signed none of your packages?",
                                len(keys)).format(n=len(keys)),
-                _("Delete it") if len(keys) == 1 else _("Delete them"), window_title=_("Delete the unused keys"),
-                icon_name="edit-delete",
+                yes, buttons=[("no", _("Not yet"), False), ("yes", yes, True, tip)],
+                window_title=_("Delete the unused keys"), icon_name="edit-delete",
                 items=[("security-low|object-unlocked|edit-delete",
                         ngettext("Stop trusting {n} signing key", "Stop trusting {n} signing keys", len(keys)).format(
                             n=len(keys)), ngettext("No repository uses it, and it signed none of your packages.",
@@ -658,7 +664,7 @@ class KeysPage(Page):
                 means=ngettext("no program is removed. It goes to the queue: nothing changes until you apply it.",
                                "no program is removed. They go to the queue: nothing changes until you apply it.",
                                len(keys)),
-                password=False, help_topic="repos"):
+                password=False, help_topic="repos", queue=True):
             self.queue_delete(keys)
 
     def import_key(self):
@@ -700,7 +706,7 @@ class ImportKeyDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(20, 16, 20, 16)
         lay.setSpacing(10)
-        lay.addWidget(heading(_("Import a signing key"), 1.2, self))
+        lay.addWidget(heading(_("Import a signing key"), 1.3, self))
 
         seg = QHBoxLayout()
         seg.setSpacing(0)

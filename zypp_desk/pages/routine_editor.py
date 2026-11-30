@@ -521,6 +521,8 @@ class RoutineEditorDialog(QDialog):
         lay.addWidget(self.error)
         lay.addWidget(hline())
         foot = QHBoxLayout()
+        from ..question import help_button
+        foot.addWidget(help_button(self, "update"))  # as in the questions: Help at the bottom left
         self.hand_btn = tool(_("Write it by hand"), "document-edit", self.toggle_hand, self)
         self.hand_btn.setStyleSheet("color: palette(link);")
         foot.addWidget(self.hand_btn)

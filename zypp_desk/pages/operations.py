@@ -10,14 +10,14 @@ whole queue is simulated: nothing changes until it is applied, as for any other 
 import datetime
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-                               QPlainTextEdit, QSplitter, QToolButton, QVBoxLayout)
+from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit,
+                               QSplitter, QToolButton, QVBoxLayout)
 
 from .. import operations
 from ..i18n import _, ngettext
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import button, icon
+from ..ui import button, heading, icon
 
 
 def when_text(t):
@@ -158,6 +158,7 @@ class OperationsDialog(QDialog):
         self.setWindowTitle(_("Changes made with Zypp Desk"))
         self.resize(860, 560)
         lay = QVBoxLayout(self)
+        lay.addWidget(heading(self.windowTitle(), 1.3, self))
         intro = QLabel(_("Every change that installed, removed or updated packages, with what it did. “Undo…” "
                          "puts back what it removed and removes what it installed."), self)
         intro.setWordWrap(True)
@@ -177,14 +178,20 @@ class OperationsDialog(QDialog):
         if not self.ops:
             self.text.setPlainText(_("Nothing yet: changes made with Zypp Desk will show here."))
         self.list.currentItemChanged.connect(lambda cur, _p: self._show(cur))
-        buttons = QDialogButtonBox(self)
-        self.b_undo = button(_("Undo…"), "edit-undo", self._undo)
-        self.b_undo.setEnabled(False)
-        buttons.addButton(self.b_undo, QDialogButtonBox.ButtonRole.ActionRole)
-        close = buttons.addButton(_("Close"), QDialogButtonBox.ButtonRole.RejectRole)
+        # as in the other windows: Close, then the action at the right end; Enter only closes
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        close = button(_("Close"), None, self.reject, parent=self)
+        close.setToolTip(_("Close this window. Nothing changes."))
         close.setDefault(True)
-        buttons.rejected.connect(self.reject)
-        lay.addWidget(buttons)
+        buttons.addWidget(close)
+        self.b_undo = button(_("Undo…"), "edit-undo", self._undo, parent=self)
+        self.b_undo.setToolTip(_("Puts back what this change removed and removes what it installed (after a "
+                                 "question, through the queue and its simulation)."))
+        self.b_undo.setAutoDefault(False)  # Enter never starts an undo
+        self.b_undo.setEnabled(False)
+        buttons.addWidget(self.b_undo)
+        lay.addLayout(buttons)
         idx = next((i for i, op in enumerate(self.ops) if op["id"] == select), 0)
         if self.ops:
             self.list.setCurrentRow(idx)

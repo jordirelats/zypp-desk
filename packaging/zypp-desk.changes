@@ -1,4 +1,30 @@
 -------------------------------------------------------------------
+Mon Nov 30 12:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.5.9: update in parts whenever you want, and the same
+  style everywhere
+  * "Update in parts…" is always in the routine band: it refreshes,
+    simulates and asks in how many parts (2, 3 or 4), shows what goes
+    in each one, checks every part with a simulation and runs them,
+    then the normal dup; a part is a «tros» everywhere in Catalan
+  * Enter never makes a change: in the Simulation window it closed by
+    applying the queue, and in History it undid a change; "Apply the
+    queue" there is green again
+  * Undo and keep a snapshot in History, adding, enabling and
+    disabling a Flatpak remote, forgetting a web source and going back
+    to zypper's defaults use the common question, with the exact
+    command; deleting unused keys only goes to the queue and says so
+  * The routine band and the list's buttons go on to a second line in
+    a narrow window, so that Updates fits in 940 px again
+  * Dialogs: a title inside, Help at the bottom left, Close and the
+    action at the right in the same order, tooltips on every button,
+    windows named as the buttons that open them
+  * Pages: the same title sizes, intros no wider than 800 px, the same
+    fold-outs, cards that scroll by themselves in a low window
+    (Applications, Keys, Flatpak, Programs from the web), icons on the
+    card buttons, "Show … in …" for buttons that go to another page
+
+-------------------------------------------------------------------
 Fri Nov 27 09:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.8: search online

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel
 
 from .. import appicons, backend
 from ..i18n import _, ngettext, pgettext
+from ..question import show_help
 from ..runner import Step, zypper_subcommand
 from ..style import BLUE, GREEN, ORANGE, PURPLE
 from ..tasks import run_async
@@ -259,7 +260,7 @@ class LockCard(QWidget):
         top.addWidget(self.icon, 0, Qt.AlignmentFlag.AlignVCenter)
         names = QVBoxLayout()
         names.setSpacing(2)
-        self.name = heading("", 1.45, self)
+        self.name = heading("", 1.3, self)
         self.name.setTextFormat(Qt.TextFormat.PlainText)
         self.name.setWordWrap(True)
         self.summary = muted("", self)
@@ -305,8 +306,8 @@ class LockCard(QWidget):
         btns = QHBoxLayout()
         btns.setSpacing(8)
         self.b_main = button(ngettext("Put the unlock in the queue", "Put the {n} unlocks in the queue", 1).format(n=1),
-                             None, self._main, parent=self)
-        self.b_show = button(_("Show in Packages"), None, self._show, parent=self)
+                             "object-unlocked", self._main, parent=self)
+        self.b_show = button(_("Show in Packages"), "package-x-generic", self._show, parent=self)
         btns.addWidget(self.b_main)
         btns.addWidget(self.b_show)
         btns.addStretch(1)
@@ -384,13 +385,16 @@ class LockCard(QWidget):
         self._row("origin", self.page.origin_text(e))
         if pend == "lock":
             self.b_main.setText(_("Take the lock out of the queue"))
+            self.b_main.setIcon(icon("edit-undo"))  # as "Leave as it is" on the package card
             self.b_main.setToolTip(_("It will not be locked: the lock comes out of the queue, now."))
         elif pend == "unlock":
             self.b_main.setText(_("Take the unlock out of the queue"))
+            self.b_main.setIcon(icon("edit-undo"))
             self.b_main.setToolTip(_("It stays locked: the unlock comes out of the queue, now."))
         else:
             self.b_main.setText(ngettext("Put the unlock in the queue", "Put the {n} unlocks in the queue",
                                          1).format(n=1))
+            self.b_main.setIcon(icon("object-unlocked"))
             self.b_main.setToolTip(_("It is unlocked when you apply the queue. Until then, nothing changes.") + "\n"
                                    + lock_command("unlock", lk))
         set_primary(self.b_main, False)  # it only changes the queue: never the green button
@@ -1038,7 +1042,7 @@ class LockDialog(QDialog):
         top.addWidget(pic, 0, Qt.AlignmentFlag.AlignTop)
         texts = QVBoxLayout()
         texts.setSpacing(2)
-        texts.addWidget(heading(_("Which packages do you want to lock?"), 1.25, self))
+        texts.addWidget(heading(_("Which packages do you want to lock?"), 1.3, self))
         texts.addWidget(muted(_("A locked package is never installed, removed or updated by any zypper command "
                                 "until you unlock it."), self))
         top.addLayout(texts, 1)
@@ -1069,8 +1073,15 @@ class LockDialog(QDialog):
         self.markbar.clear_btn.setAutoDefault(False)
         v.addWidget(self.markbar)
         bottom = QHBoxLayout()
+        b_help = button(_("Help"), None, lambda: show_help(self, "system"), parent=self)
+        b_help.setIcon(icon("help-contents", "help-about"))
+        b_help.setFlat(True)
+        b_help.setAutoDefault(False)
+        b_help.setToolTip(_("What this means, in the help, in a small window over this one. Nothing changes."))
+        bottom.addWidget(b_help)
         bottom.addStretch(1)
         close = button(_("Close"), None, self.reject, parent=self)
+        close.setToolTip(_("Close this window. What you put in the queue stays there."))
         close.setAutoDefault(False)
         bottom.addWidget(close)
         v.addLayout(bottom)
