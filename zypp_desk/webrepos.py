@@ -1,0 +1,764 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Find the RPM repository that a program's own authors publish on their web site.
+
+Many programs are not in openSUSE, the Build Service, COPR or Flathub in the form their authors make: the
+authors keep their own repository (Kopia, Brave, Visual Studio Code, Google Chrome…) and explain on their web
+site how to add it. This module finds that explanation and checks what it finds; nothing is changed here.
+
+Where the web site comes from, in this order:
+1. a package with this name that zypper already knows (installed, or in an enabled repository): its URL;
+2. the Flathub app with this name: its home page;
+3. the GitHub project with this name: its home page, and its README.
+A GitHub address found by 1 or 2 is followed to the project's own home page as well.
+
+What is looked for, on the home page and on the pages of the same site that talk about installing or
+downloading (at most PAGES_PER_SITE pages, only https, nothing is run):
+- .repo files (links, or addresses in “zypper addrepo”, “dnf config-manager” and similar commands);
+- repository definitions written in the page (“baseurl=… gpgkey=…”);
+- signing keys named in “rpm --import”.
+
+Each repository found is checked before it is shown: its metadata (repodata/repomd.xml) is read over
+https, its package list says which packages it has, its signing key is read (fingerprint), and the newest
+package is checked to be signed with that key (only the first bytes of the package are downloaded, and its
+signature header is read here, without rpm).
+
+Limits, so that a search stays quick and light: DEADLINE seconds in all, PAGES_PER_SITE pages of SITES sites,
+REPOS_MAX repositories, pages of MAX_PAGE, a package list read as a stream (never whole in memory).
+Everything that comes from a page is data: addresses must be https and pass repoprio.url_problem, names are
+cut and cleaned, and keys pass the same checks as the Signing keys page (keys.inspect_key, save_for_import).
+"""
+
+import bz2
+import configparser
+import gzip
+import html
+import io
+import json
+import lzma
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
+
+from . import keys, online
+from .backend import ENV_C, vercmp
+from .i18n import _
+from .websources import USER_AGENT, https_open
+
+VENDOR = "vendor"
+ARCH = platform.machine() or "x86_64"
+MAX_PAGE = 2 * 1024 * 1024
+MAX_REPOMD = 1024 * 1024
+MAX_PRIMARY = 24 * 1024 * 1024           # compressed
+MAX_PRIMARY_XML = 160 * 1024 * 1024      # once uncompressed (read as a stream)
+RPM_HEAD = 128 * 1024                    # the start of a package: its lead and signature header
+SITES = 3
+PAGES_PER_SITE = 10
+REPOS_MAX = 8
+DEADLINE = 75                            # seconds for the whole search
+TIMEOUT = 20
+NAME_MAX = 80
+NS_REPO = "{http://linux.duke.edu/metadata/repo}"
+NS_COMMON = "{http://linux.duke.edu/metadata/common}"
+
+_GOOD_LINK = re.compile(r"install|download|linux|\brpm\b|\byum\b|\bdnf\b|zypper|fedora|opensuse|suse|\brepos?\b|"
+                        r"setup|get-?started|getting-started|quick-?start", re.I)
+_BAD_LINK = re.compile(r"windows|macos|\bmac\b|android|\bios\b|blog|news|forum|community|careers|jobs|pricing|"
+                       r"privacy|terms|legal|login|sign-?in|sign-?up|cookie|\.(zip|exe|dmg|msi|deb|rpm|apk|"
+                       r"appimage|tar|gz|xz|png|jpe?g|svg|pdf)$", re.I)
+_URL = r"https?://[^\s\"'<>()\\`]+"
+_REPO_FILE = re.compile(_URL + r"\.repo\b")
+_ZYPPER_AR = re.compile(r"zypper\s+(?:-\S+\s+)*(?:ar|addrepo)\s+(?:-\S+\s+)*(" + _URL + r")")
+_RPM_IMPORT = re.compile(r"rpm\s+(?:-\S+\s+)*--import\s+(" + _URL + r")")
+# a value of a .repo line as written in a page: "\$basearch" is kept, an escaped newline or quote (JSON) ends it
+_VALUE = r"((?:[^\s\\\"'<>`]|\\\$)+)"
+_BASEURL = re.compile(r"baseurl\s*=\s*" + _VALUE, re.I)
+_LOCALE = re.compile(r"^/(?!en(?:-us)?/)[a-z]{2}(?:[-_][a-zA-Z]{2,4})?/")
+_DISTRO_RHEL = re.compile(r"fedora|\bfc\d+\b|\bel\d+\b|/el/|rhel|centos|rocky|alma", re.I)
+_DISTRO_SUSE = re.compile(r"opensuse|\bsuse\b|sles|tumbleweed", re.I)
+
+
+class Error(Exception):
+    pass
+
+
+# ------------------------------------------------------------------ network
+
+def _open(url, limit, headers=None):
+    if not url.startswith("https://"):
+        raise Error(_("Only https addresses are allowed."))
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
+    try:
+        with https_open(req, timeout=TIMEOUT) as r:
+            body = r.read(limit + 1)
+            final = r.geturl()
+    except urllib.error.HTTPError as e:
+        raise Error(_("The site answered with an error ({code}).").format(code=e.code)) from e
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        raise Error(_("Could not reach the site: {reason}").format(reason=getattr(e, "reason", e))) from e
+    return body, final
+
+
+def _get(url, limit=MAX_PAGE):
+    body, _final = _open(url, limit)
+    if len(body) > limit:
+        raise Error(_("The answer is too big."))
+    return body
+
+
+def _exists(url):
+    try:
+        _open(url, 64 * 1024)
+        return True
+    except Error:
+        return False
+
+
+def _clean(text, limit=NAME_MAX):
+    """A name from a web page, fit to show and to give to zypper as --name: one line, no control characters."""
+    text = " ".join("".join(c for c in (text or "") if c.isprintable()).split())
+    return text[:limit].strip()
+
+
+def _https(url):
+    """The https form of an address (vendors often still write http in their instructions)."""
+    url = html.unescape(url).strip().rstrip(".,;)")
+    if url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    return url
+
+
+# ------------------------------------------------------------------ where the web site comes from
+
+def _github_repo(url):
+    m = re.match(r"https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)", url or "")
+    return f"{m.group(1)}/{m.group(2).removesuffix('.git')}" if m else None
+
+
+SOLV_URL = r"""
+import json, sys
+try:
+    import solv
+except ImportError:
+    sys.exit(3)
+job = json.load(sys.stdin)
+for alias, path in job["repos"]:
+    pool = solv.Pool()
+    try:
+        f = solv.xfopen(path)
+        if not f:
+            continue
+        repo = pool.add_repo(alias)
+        ok = repo.add_solv(f)
+        f.close()
+        if not ok:
+            continue
+        for d in pool.Dataiterator(solv.SOLVABLE_NAME, job["term"], solv.Dataiterator.SEARCH_STRING):
+            url = d.solvable.lookup_str(solv.SOLVABLE_URL)
+            if url:
+                sys.stdout.write(url)
+                sys.exit(0)
+    finally:
+        pool.free()
+"""
+
+
+def _package_url(term):
+    """The URL of a package with this name: installed (rpm), or in a repository (zypper's own cache, read with
+    python3-solv like the health review; one such reader at a time)."""
+    p = subprocess.run(["rpm", "-q", "--qf", "%{URL}", "--", term], capture_output=True, text=True, env=ENV_C,
+                       timeout=30)
+    if p.returncode == 0 and p.stdout.startswith("http"):
+        return p.stdout.strip()
+    from . import health
+    try:
+        if not health._has_solv():
+            return None
+        repos = [[a, os.path.join(health.SOLV_CACHE, a, "solv")] for a in sorted(os.listdir(health.SOLV_CACHE))
+                 if not a.startswith("@") and os.path.isfile(os.path.join(health.SOLV_CACHE, a, "solv"))]
+        with health._solv_lock:
+            p = subprocess.run([sys.executable or "python3", "-I", "-c", SOLV_URL], capture_output=True, text=True,
+                               input=json.dumps({"term": term, "repos": repos}), errors="replace", timeout=90)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    url = p.stdout.strip() if p.returncode == 0 else ""
+    return url if url.startswith("http") else None
+
+
+def _plain(name):
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+
+def _flathub_homepage(term):
+    try:
+        hits = online.search_flathub(term)
+    except online.SearchError:
+        return None, None
+    t = _plain(term)
+    for h in hits:
+        if _plain(h["name"]) == t or _plain(h["app_id"].rsplit(".", 1)[-1]) == t:
+            try:
+                d = json.loads(_get(f"https://flathub.org/api/v2/appstream/{h['app_id']}"))
+            except (Error, ValueError):
+                return None, None
+            return (d.get("urls") or {}).get("homepage"), h["app_id"]
+    return None, None
+
+
+def _github(url):
+    """GitHub's API, through the cache of the web sources (ETag: an unchanged answer does not count against the 60
+    questions an hour GitHub allows without an account)."""
+    from . import websources
+    try:
+        return websources._get_json(url)
+    except (ValueError, OSError, urllib.error.URLError):
+        return None
+
+
+def _github_info(full):
+    return _github(f"https://api.github.com/repos/{full}")
+
+
+def _github_search(term):
+    q = urllib.parse.quote(f"{term} in:name")
+    d = _github(f"https://api.github.com/search/repositories?q={q}&sort=stars&per_page=5")
+    t = term.lower()
+    for i in (d or {}).get("items", []):
+        if i.get("name", "").lower() == t:
+            return i
+    return None
+
+
+def sites(term):
+    """[(url, how)] the web sites to look at, the most trusted first; 'how' says where the address came from."""
+    out, seen = [], set()
+
+    def add(url, how):
+        url = _https(url or "")
+        if not url.startswith("https://"):
+            return
+        host = urllib.parse.urlsplit(url).hostname or ""
+        if host and host not in seen:
+            seen.add(host)
+            out.append((url, how))
+
+    def follow_github(url, how):
+        full = _github_repo(url)
+        if not full:
+            add(url, how)
+            return
+        info = _github_info(full)
+        if info and info.get("homepage"):
+            add(info["homepage"], how + " → " + _("home page of {project} on GitHub").format(project=full))
+        add(f"https://raw.githubusercontent.com/{full}/HEAD/README.md",
+            how + " → " + _("README of {project} on GitHub").format(project=full))
+
+    url = _package_url(term)
+    if url:
+        follow_github(url, _("address of the package {name}").format(name=term))
+    home, app = _flathub_homepage(term)
+    if home:
+        follow_github(home, _("home page of {app} on Flathub").format(app=app))
+    if not out:
+        g = _github_search(term)
+        if g:
+            follow_github(g["html_url"], _("GitHub project {project}").format(project=g["full_name"]))
+    return out[:SITES * 2]
+
+
+# ------------------------------------------------------------------ reading pages
+
+class _Page(HTMLParser):
+    BLOCK = {"p", "div", "pre", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article",
+             "table", "ul", "ol", "dd", "dt", "blockquote"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.text, self.links, self._skip, self._a = [], [], 0, None
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style", "noscript", "svg"):
+            self._skip += 1
+        if tag in self.BLOCK:
+            self.text.append("\n")
+        if tag == "a":
+            href = dict(attrs).get("href")
+            if href:
+                self._a = [href, []]
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "noscript", "svg") and self._skip:
+            self._skip -= 1
+        if tag in self.BLOCK:
+            self.text.append("\n")
+        if tag == "a" and self._a:
+            self.links.append((self._a[0], " ".join("".join(self._a[1]).split())))
+            self._a = None
+
+    def handle_data(self, data):
+        if self._skip:
+            return
+        self.text.append(data)
+        if self._a:
+            self._a[1].append(data)
+
+
+def _read_page(url):
+    body, final = _open(url, MAX_PAGE)
+    text = body[:MAX_PAGE].decode("utf-8", "replace")
+    if url.endswith((".md", ".txt", ".repo")) or not re.search(r"<(html|body|div|p)\b", text[:4096], re.I):
+        return final, text, []
+    p = _Page()
+    try:
+        p.feed(text)
+    except Exception:  # a broken page: what was read so far
+        pass
+    links = [(urllib.parse.urljoin(final, h), t) for h, t in p.links]
+    return final, "".join(p.text), links + [(h, "") for h in re.findall(_URL, text)]
+
+
+def _base_domain(host):
+    parts = (host or "").lower().split(".")
+    if len(parts) >= 3 and len(parts[-1]) == 2 and parts[-2] in ("co", "com", "org", "net", "gov", "ac", "edu"):
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def _same_site(url, site):
+    host = urllib.parse.urlsplit(url).hostname or ""
+    return _base_domain(host) == _base_domain(urllib.parse.urlsplit(site).hostname or "")
+
+
+def _link_score(url, text):
+    path = urllib.parse.urlsplit(url).path
+    if _BAD_LINK.search(path) or _BAD_LINK.search(text) or _LOCALE.match(path) or path.endswith(".xml"):
+        return 0
+    hits = _GOOD_LINK.findall(path) + _GOOD_LINK.findall(text)
+    return sum(3 if h.lower() == "linux" else 1 for h in hits)
+
+
+# ------------------------------------------------------------------ what a page says
+
+def _ini_near(text, start):
+    """The repository definition around 'baseurl=' at start: [section], name, gpgkey, repo_gpgcheck."""
+    before, after = text[max(0, start - 600):start], text[start:start + 900]
+    sec = re.findall(r"\[([A-Za-z0-9_.:-]+)\]", before)
+    name = re.findall(r"(?m)^\s*name\s*=\s*(.+)$", before + after.split("\n[", 1)[0])
+    key = re.search(r"gpgkey\s*=\s*" + _VALUE, after) or re.search(r"gpgkey\s*=\s*" + _VALUE, before)
+    rg = re.search(r"repo_gpgcheck\s*=\s*(\d)", after.split("\n[", 1)[0])
+    return {"section": sec[-1] if sec else "", "name": name[0].strip() if name else "",
+            "gpgkey": key.group(1) if key else "", "repo_gpgcheck": rg.group(1) if rg else None}
+
+
+def candidates(text, links, page):
+    """What a page says about RPM repositories: [dict(kind, url, gpgkey, name, page)]."""
+    found = []
+    for m in _BASEURL.finditer(text):
+        ini = _ini_near(text, m.start())
+        found.append(dict(kind="baseurl", url=m.group(1), page=page, **ini))
+    for url in set(_REPO_FILE.findall(text)) | {h for h, _t in links if re.search(r"\.repo$", h.split("?")[0])}:
+        found.append(dict(kind="repofile", url=url, page=page, gpgkey="", name="", section="", repo_gpgcheck=None))
+    for url in _ZYPPER_AR.findall(text):
+        if not url.endswith(".repo"):
+            found.append(dict(kind="baseurl", url=url, page=page, gpgkey="", name="", section="",
+                              repo_gpgcheck=None))
+    imports = [_https(u) for u in _RPM_IMPORT.findall(text)]
+    for c in found:
+        if not c["gpgkey"] and imports:
+            c["gpgkey"] = imports[0]
+    return found
+
+
+def _repo_file(url):
+    """The repositories in a .repo file: [dict(section, name, baseurl, gpgkey, repo_gpgcheck)]."""
+    text = _get(_https(url), limit=256 * 1024).decode("utf-8", "replace")
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        cp.read_string(text)
+    except configparser.Error as e:
+        raise Error(_("The .repo file cannot be read: {error}").format(error=e)) from e
+    out = []
+    for sec in cp.sections():
+        s = cp[sec]
+        base = (s.get("baseurl") or "").split()
+        if not base:
+            continue
+        out.append({"section": sec, "name": s.get("name", sec), "url": base[0],
+                    "gpgkey": (s.get("gpgkey") or "").split()[0] if s.get("gpgkey") else "",
+                    "repo_gpgcheck": s.get("repo_gpgcheck"), "enabled": s.get("enabled", "1")})
+    return out
+
+
+def _expand(url):
+    """(address with the processor filled in, None) or (None, why it does not fit this computer)."""
+    url = _https(url.replace("\\$", "$"))
+    url = re.sub(r"\$\{?(basearch|arch)\}?", ARCH, url)
+    if "$" in url:
+        return None, _("it is made for one Fedora or Red Hat version ({var})").format(
+            var=re.search(r"\$\{?\w+\}?", url).group(0))
+    if not url.startswith("https://"):
+        return None, _("it is not on an https address")
+    return url.rstrip("/") + "/", None
+
+
+def distro_of(url):
+    if _DISTRO_SUSE.search(url):
+        return "suse"
+    if _DISTRO_RHEL.search(url):
+        return "rhel"
+    return "any"
+
+
+# ------------------------------------------------------------------ checking a repository
+
+class _Capped(io.RawIOBase):
+    """A stream that stops with an Error after limit bytes (a package list that would fill the memory)."""
+
+    def __init__(self, f, limit):
+        self.f, self.left = f, limit
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        data = self.f.read(min(len(b), 1 << 16))
+        self.left -= len(data)
+        if self.left < 0:
+            raise Error(_("The package list is too big."))
+        b[:len(data)] = data
+        return len(data)
+
+
+def _primary_stream(data, name, stack):
+    """The uncompressed package list as a stream. stack: things to close afterwards."""
+    if name.endswith(".gz"):
+        f = gzip.GzipFile(fileobj=io.BytesIO(data))
+    elif name.endswith(".xz"):
+        f = lzma.LZMAFile(io.BytesIO(data))
+    elif name.endswith(".bz2"):
+        f = bz2.BZ2File(io.BytesIO(data))
+    elif name.endswith(".zst"):
+        if not shutil.which("zstd"):
+            raise Error(_("The package list is compressed with zstd, and zstd is not installed."))
+        tmp = tempfile.NamedTemporaryFile(suffix=".zst")
+        stack.append(tmp)
+        tmp.write(data)
+        tmp.flush()
+        proc = subprocess.Popen(["zstd", "-dc", "--no-progress", "--", tmp.name], stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL)
+        stack.append(proc)
+        f = proc.stdout
+    else:
+        f = io.BytesIO(data)
+    stack.append(f)
+    return io.BufferedReader(_Capped(f, MAX_PRIMARY_XML))
+
+
+def read_repo(base):
+    """dict(signed_metadata, packages={name: dict(name, version, arch, summary, description, url, location,
+    size)}) of the repository at base (an https address ending in /)."""
+    try:
+        root = ET.fromstring(_get(base + "repodata/repomd.xml", MAX_REPOMD))
+    except ET.ParseError as e:
+        raise Error(_("This address is not an RPM repository.")) from e
+    href = None
+    for d in root.iter(NS_REPO + "data"):
+        if d.get("type") == "primary":
+            loc = d.find(NS_REPO + "location")
+            href = loc.get("href") if loc is not None else None
+    if not href or ".." in href or href.startswith("/"):
+        raise Error(_("This address is not an RPM repository."))
+    data = _get(base + href, MAX_PRIMARY)
+    packages, stack = {}, []
+    try:
+        for _ev, el in ET.iterparse(_primary_stream(data, href, stack)):
+            if el.tag == NS_COMMON + "package":
+                _add_package(packages, el)
+                el.clear()
+    except (ET.ParseError, OSError, EOFError, lzma.LZMAError) as e:
+        raise Error(_("The package list cannot be uncompressed.")) from e
+    finally:
+        for x in reversed(stack):
+            if isinstance(x, subprocess.Popen):
+                x.kill()
+                x.wait()
+            else:
+                x.close()
+    return {"signed_metadata": _exists(base + "repodata/repomd.xml.asc"), "packages": packages}
+
+
+def _add_package(packages, el):
+    """One <package> of the list, kept when it is for this computer and newer than one of the same name.""" 
+    name = el.findtext(NS_COMMON + "name") or ""
+    arch = el.findtext(NS_COMMON + "arch") or ""
+    v = el.find(NS_COMMON + "version")
+    loc = el.find(NS_COMMON + "location")
+    size = el.find(NS_COMMON + "size")
+    href = loc.get("href") if loc is not None else ""
+    if (arch not in (ARCH, "noarch") or v is None or not href or not online.RPM_NAME_RE.fullmatch(name)
+            or not re.fullmatch(r"[A-Za-z0-9_.+~%/-]+\.rpm", href) or ".." in href or href.startswith("/")):
+        return
+    evr = f"{v.get('ver')}-{v.get('rel')}"
+    old = packages.get(name)
+    if old and vercmp(evr, old["version"]) <= 0:
+        return
+
+    def number(attr):
+        try:
+            return int(size.get(attr) or 0) if size is not None else 0
+        except ValueError:
+            return 0
+    packages[name] = {"name": name, "version": evr, "arch": arch,
+                      "summary": _clean(el.findtext(NS_COMMON + "summary") or "", 200),
+                      "description": online.plain_description(el.findtext(NS_COMMON + "description") or ""),
+                      "url": el.findtext(NS_COMMON + "url") or "", "location": href,
+                      "size": number("package"), "installed_size": number("installed")}
+
+
+_SIG_TAGS = {267, 268, 1002, 1005}  # DSAHEADER, RSAHEADER, PGP, GPG: OpenPGP signatures in the signature header
+
+
+def _packet_issuers(data):
+    """Issuer key IDs (16 hex digits) or fingerprints of the OpenPGP signature packets in data."""
+    out, i = set(), 0
+    while i < len(data):
+        b = data[i]
+        if not b & 0x80:
+            break
+        if b & 0x40:  # new format
+            tag, n = b & 0x3F, data[i + 1]
+            if n < 192:
+                size, i = n, i + 2
+            elif n < 224:
+                size, i = ((n - 192) << 8) + data[i + 2] + 192, i + 3
+            elif n == 255:
+                size, i = int.from_bytes(data[i + 2:i + 6], "big"), i + 6
+            else:
+                break
+        else:  # old format
+            tag, lt = (b >> 2) & 0x0F, b & 3
+            if lt == 3:
+                break
+            w = (1, 2, 4)[lt]
+            size, i = int.from_bytes(data[i + 1:i + 1 + w], "big"), i + 1 + w
+        body, i = data[i:i + size], i + size
+        if tag != 2 or not body:
+            continue
+        if body[0] == 3 and len(body) >= 15:
+            out.add(body[7:15].hex().upper())
+            continue
+        if body[0] not in (4, 5, 6):
+            continue
+        w = 2 if body[0] == 4 else 4
+        j = 4
+        for _part in range(2):  # hashed, then unhashed subpackets
+            n = int.from_bytes(body[j:j + w], "big")
+            sub, j = body[j + w:j + w + n], j + w + n
+            k = 0
+            while k < len(sub):
+                c = sub[k]
+                if c < 192:
+                    ln, k = c, k + 1
+                elif c < 255:
+                    ln, k = ((c - 192) << 8) + sub[k + 1] + 192, k + 2
+                else:
+                    ln, k = int.from_bytes(sub[k + 1:k + 5], "big"), k + 5
+                kind, val = sub[k] & 0x7F if ln else 0, sub[k + 1:k + ln]
+                if kind == 16 and len(val) == 8:
+                    out.add(val.hex().upper())
+                elif kind == 33 and len(val) > 20:
+                    out.add(val[1:].hex().upper())
+                k += ln
+    return out
+
+
+def rpm_signers(head):
+    """Key IDs that signed an RPM, read from its first bytes (the lead and the signature header) without rpm,
+    so a package with a header too big to download in part can still be checked."""
+    if len(head) < 112 or head[:4] != b"\xed\xab\xee\xdb" or head[96:99] != b"\x8e\xad\xe8":
+        return set()
+    nindex = int.from_bytes(head[104:108], "big")
+    hsize = int.from_bytes(head[108:112], "big")
+    store = 112 + nindex * 16
+    if nindex > 1000 or store + hsize > len(head):
+        return set()
+    out = set()
+    for e in range(nindex):
+        at = 112 + e * 16
+        tag, typ, off, cnt = (int.from_bytes(head[at + k:at + k + 4], "big") for k in (0, 4, 8, 12))
+        if tag in _SIG_TAGS and typ == 7 and off + cnt <= hsize:
+            out |= _packet_issuers(head[store + off:store + off + cnt])
+    return out
+
+
+def package_signers(url):
+    """Key IDs that sign the package at url (only its first bytes are downloaded), or set()."""
+    body, _final = _open(url, RPM_HEAD, headers={"Range": f"bytes=0-{RPM_HEAD - 1}"})
+    return rpm_signers(body[:RPM_HEAD])
+
+
+_BLOCK = re.compile(rb"-----BEGIN PGP PUBLIC KEY BLOCK-----.*?-----END PGP PUBLIC KEY BLOCK-----", re.S)
+
+
+def vendor_key(url, signers):
+    """The vendor's key that signs the packages, read like online.fetch_key: dict(path, fingerprint, uids, name,
+    expired, revoked, signs, of). A file with several keys (Brave publishes its old and new keys together) is cut
+    into its blocks, and only the block whose key signs the packages is kept; each block is checked on its own."""
+    data = _get(url, keys.MAX_KEY)
+    blocks = _BLOCK.findall(data) or [data]
+    chosen = None
+    for b in blocks:
+        try:
+            found = keys.inspect_key(b + b"\n")
+        except ValueError:
+            continue
+        if len(found) != 1:
+            continue
+        k = found[0]
+        signs = any(keys.matches_id(k, s) for s in signers)
+        if chosen is None or (signs and not chosen[2]):
+            chosen = (b + b"\n", k, signs)
+    if chosen is None:
+        raise Error(_("The site does not publish a readable signing key."))
+    data, k, signs = chosen
+    path = keys.save_for_import(data, k["fpr"])
+    return {"path": path, "fingerprint": k["fpr"], "uids": k["uids"], "name": k["name"] or k["email"],
+            "expired": k["expired"], "revoked": k["revoked"], "signs": signs, "of": len(blocks),
+            "created": k.get("created"), "expires": k.get("expires")}
+
+
+# ------------------------------------------------------------------ the whole search
+
+def _matching(packages, term):
+    t = term.lower()
+    hit = [p for n, p in packages.items() if t in n.lower() and not re.search(r"-(debug\w*|devel|doc)$", n)]
+    if hit:
+        return hit
+    return list(packages.values()) if len(packages) <= 12 else []
+
+
+def alias(result):
+    """A short alias for a repository found on the web: its section in the .repo file, or the name of the site."""
+    raw = result.get("section") or _base_domain(urllib.parse.urlsplit(result["base"]).hostname or "").split(".")[0]
+    return re.sub(r"[^a-z0-9_.-]+", "-", raw.lower()).strip("-.") or "vendor"
+
+
+def search(term, progress=None, site=None):
+    """Repositories that the authors of term publish, checked: dict(results, sites, pages, skipped); the best
+    results first. site: a web address typed by the user, looked at instead of finding one. progress(text) is
+    called from this thread with what is being looked at."""
+    say = progress or (lambda _t: None)
+    end = time.monotonic() + DEADLINE
+    term = (term or "").strip()
+    if not online.valid_term(term):
+        raise Error(_("Type a package name: letters, digits and . _ + - only."))
+    if site:
+        site = _https(site if "://" in site else "https://" + site)
+        if not site.startswith("https://") or not urllib.parse.urlsplit(site).hostname:
+            raise Error(_("Only https addresses are allowed."))
+        places = [(site, _("the address you wrote"))]
+    else:
+        say(_("Looking for the web site of {name}…").format(name=term))
+        places = sites(term)
+    found, pages_read = [], []
+    for place, how in places[:SITES * 2]:
+        say(_("Reading {site}…").format(site=urllib.parse.urlsplit(place).hostname))
+        todo, seen, n = [(place, 99)], set(), 0
+        while todo and n < PAGES_PER_SITE and time.monotonic() < end:
+            todo.sort(key=lambda x: -x[1])
+            url, _score = todo.pop(0)
+            if url in seen:
+                continue
+            seen.add(url)
+            try:
+                final, text, links = _read_page(url)
+            except Error:
+                continue
+            n += 1
+            pages_read.append(final)
+            for c in candidates(text, links, final):
+                c["how"] = how
+                found.append(c)
+            if "raw.githubusercontent.com" in final:
+                continue
+            for h, t in links:
+                h = h.split("#", 1)[0]
+                if h.startswith("https://") and _same_site(h, place) and h not in seen:
+                    score = _link_score(h, t)
+                    if score:
+                        todo.append((h, score))
+    # .repo files → the repositories they define
+    defs, files = [], set()
+    for c in found:
+        if c["kind"] != "repofile":
+            defs.append(dict(c, repo_file=""))
+            continue
+        url = _https(c["url"])
+        if url in files or time.monotonic() > end:
+            continue
+        files.add(url)
+        try:
+            for r in _repo_file(url):
+                if r.get("enabled", "1").strip() != "0":
+                    defs.append(dict(r, page=c["page"], how=c["how"], repo_file=url,
+                                     gpgkey=r["gpgkey"] or c["gpgkey"]))
+        except Error:
+            continue
+    from .repoprio import url_problem
+    results, done, skipped = [], set(), []
+    for d in defs:
+        base, why = _expand(d["url"])
+        if base and url_problem(base):
+            base, why = None, url_problem(base)
+        if not base:
+            skipped.append((d["url"], why))
+            continue
+        if base in done:
+            continue
+        if len(done) >= REPOS_MAX or time.monotonic() > end:
+            skipped.append((base, _("there was no time left to check it")))
+            continue
+        done.add(base)
+        say(_("Checking the repository {url}…").format(url=base))
+        try:
+            repo = read_repo(base)
+        except Error as e:
+            skipped.append((base, str(e)))
+            continue
+        pkgs = _matching(repo["packages"], term)
+        if not pkgs:
+            continue
+        newest = max(pkgs, key=lambda p: (p["name"].lower() == term.lower(), p["installed_size"]))
+        try:
+            signers = package_signers(base + newest["location"])
+        except Error:
+            signers = set()
+        key, key_error = None, None
+        key_url = _https((d.get("gpgkey") or "").replace("\\$", "$"))
+        if key_url and "$" not in key_url and not url_problem(key_url):
+            try:
+                key = vendor_key(key_url, signers)
+            except (Error, ValueError, OSError, subprocess.SubprocessError) as e:
+                key_error = str(e)
+        else:
+            key_url, key_error = "", _("The site does not say which key signs it.")
+        host = urllib.parse.urlsplit(base).hostname or ""
+        results.append({"base": base, "name": _clean(d.get("name") or d.get("section") or host) or host,
+                        "section": _clean(d.get("section") or "", 40), "repo_file": d.get("repo_file", ""),
+                        "page": d["page"], "how": d["how"], "distro": distro_of(base),
+                        "signed_metadata": repo["signed_metadata"], "key": key, "key_error": key_error,
+                        "key_url": key_url, "signers": sorted(signers),
+                        "signed_by_key": (key["signs"] if key and signers else None),
+                        "packages": sorted(pkgs, key=lambda p: p["name"]), "all_packages": len(repo["packages"]),
+                        "trust": VENDOR})
+    results.sort(key=lambda r: ({"suse": 0, "any": 1, "rhel": 2}[r["distro"]], not r["signed_by_key"]))
+    return {"results": results, "sites": places, "pages": pages_read, "skipped": skipped}

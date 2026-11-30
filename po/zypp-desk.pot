@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-11-30 12:47+0100\n"
+"POT-Creation-Date: 2026-11-30 16:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1938,7 +1938,7 @@ msgid ""
 "is undone."
 msgstr ""
 
-#: zypp_desk/mainwindow.py:305 zypp_desk/pages/findrepo.py:223
+#: zypp_desk/mainwindow.py:305 zypp_desk/pages/findrepo.py:289
 #: zypp_desk/pages/localrpm.py:548 zypp_desk/pages/locks.py:1087
 #: zypp_desk/pages/operations.py:193 zypp_desk/pages/scripts.py:249
 #: zypp_desk/pages/system.py:425 zypp_desk/pages/system.py:658
@@ -2418,6 +2418,7 @@ msgid ""
 msgstr ""
 
 #: zypp_desk/migrate.py:760 zypp_desk/migrate.py:766 zypp_desk/migrate.py:772
+#: zypp_desk/pages/findrepo.py:248 zypp_desk/pages/findrepo.py:618
 #: zypp_desk/pages/history.py:597 zypp_desk/pages/packages.py:126
 #: zypp_desk/pages/pkgdetails.py:210 zypp_desk/pages/updates.py:1986
 msgid "Repository"
@@ -2436,6 +2437,7 @@ msgid "keys"
 msgstr ""
 
 #: zypp_desk/migrate.py:797 zypp_desk/migrate.py:801 zypp_desk/migrate.py:1155
+#: zypp_desk/pages/findrepo.py:619
 msgid "Signing key"
 msgstr ""
 
@@ -2453,8 +2455,8 @@ msgstr ""
 
 #: zypp_desk/migrate.py:812 zypp_desk/pages/apps.py:1594
 #: zypp_desk/pages/apps.py:1599 zypp_desk/pages/apps.py:1917
-#: zypp_desk/pages/findrepo.py:186 zypp_desk/pages/findrepo.py:187
-#: zypp_desk/pages/updates.py:1986
+#: zypp_desk/pages/findrepo.py:244 zypp_desk/pages/findrepo.py:245
+#: zypp_desk/pages/findrepo.py:248 zypp_desk/pages/updates.py:1986
 msgid "Package"
 msgstr ""
 
@@ -2716,7 +2718,7 @@ msgstr ""
 msgid "Add it by hand in Repositories."
 msgstr ""
 
-#: zypp_desk/online.py:107
+#: zypp_desk/online.py:107 zypp_desk/webrepos.py:98 zypp_desk/webrepos.py:667
 msgid "Only https addresses are allowed."
 msgstr ""
 
@@ -2730,12 +2732,12 @@ msgstr ""
 msgid "Could not reach the service: {reason}"
 msgstr ""
 
-#: zypp_desk/online.py:123
+#: zypp_desk/online.py:123 zypp_desk/webrepos.py:114
 msgid "The answer is too big."
 msgstr ""
 
 #: zypp_desk/online.py:179 zypp_desk/online.py:374
-#: zypp_desk/pages/findrepo.py:297
+#: zypp_desk/pages/findrepo.py:371 zypp_desk/webrepos.py:663
 msgid "Type a package name: letters, digits and . _ + - only."
 msgstr ""
 
@@ -3294,8 +3296,9 @@ msgid "in the queue"
 msgstr ""
 
 #: zypp_desk/pages/apps.py:820 zypp_desk/pages/apps.py:1922
-#: zypp_desk/pages/findrepo.py:370 zypp_desk/pages/findrepo.py:377
-#: zypp_desk/pages/pkgdetails.py:440 zypp_desk/simulation.py:309
+#: zypp_desk/pages/findrepo.py:512 zypp_desk/pages/findrepo.py:519
+#: zypp_desk/pages/findrepo.py:523 zypp_desk/pages/pkgdetails.py:440
+#: zypp_desk/simulation.py:309
 msgid "installed"
 msgstr ""
 
@@ -3526,8 +3529,9 @@ msgid "Size"
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1025 zypp_desk/pages/apps.py:1600
-#: zypp_desk/pages/findrepo.py:186 zypp_desk/pages/findrepo.py:187
-#: zypp_desk/pages/findrepo.py:437 zypp_desk/pages/findrepo.py:440
+#: zypp_desk/pages/findrepo.py:244 zypp_desk/pages/findrepo.py:245
+#: zypp_desk/pages/findrepo.py:248 zypp_desk/pages/findrepo.py:596
+#: zypp_desk/pages/findrepo.py:599 zypp_desk/pages/findrepo.py:616
 #: zypp_desk/pages/flatpak.py:25 zypp_desk/pages/flatpak.py:121
 #: zypp_desk/pages/flatpak.py:157 zypp_desk/pages/packages.py:126
 #: zypp_desk/pages/pkgdetails.py:210 zypp_desk/pages/pkgdetails.py:477
@@ -4081,7 +4085,7 @@ msgstr ""
 #: zypp_desk/pages/apps.py:1463 zypp_desk/pages/bridges.py:44
 #: zypp_desk/pages/drivers.py:441 zypp_desk/pages/drivers.py:569
 #: zypp_desk/pages/drivers.py:595 zypp_desk/pages/drivers.py:628
-#: zypp_desk/pages/findrepo.py:782 zypp_desk/pages/flatpak.py:618
+#: zypp_desk/pages/findrepo.py:1006 zypp_desk/pages/flatpak.py:618
 #: zypp_desk/pages/flatpak.py:652 zypp_desk/pages/history.py:376
 #: zypp_desk/pages/keys.py:651 zypp_desk/pages/repos.py:1204
 #: zypp_desk/pages/repos.py:1388 zypp_desk/pages/scripts.py:195
@@ -4189,7 +4193,7 @@ msgid "Origin"
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1589 zypp_desk/pages/apps.py:1920
-#: zypp_desk/pages/findrepo.py:443
+#: zypp_desk/pages/findrepo.py:622
 msgid "App ID"
 msgstr ""
 
@@ -4235,7 +4239,7 @@ msgid "In the queue: {change}."
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1621 zypp_desk/pages/apps.py:1874
-#: zypp_desk/pages/apps.py:1933 zypp_desk/pages/findrepo.py:543
+#: zypp_desk/pages/apps.py:1933 zypp_desk/pages/findrepo.py:726
 #: zypp_desk/pages/flatpak.py:294 zypp_desk/pages/flatpak.py:329
 #: zypp_desk/pages/keys.py:646 zypp_desk/pages/packages.py:523
 #: zypp_desk/pages/repos.py:1405 zypp_desk/pages/zyppconf.py:549
@@ -4408,7 +4412,7 @@ msgid "Nothing found. Try another word, or every source."
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1864 zypp_desk/pages/apps.py:1959
-#: zypp_desk/pages/findrepo.py:551 zypp_desk/pages/findrepo.py:596
+#: zypp_desk/pages/findrepo.py:734 zypp_desk/pages/findrepo.py:807
 #: zypp_desk/pages/flatpak.py:323 zypp_desk/pages/packages.py:495
 #, python-brace-format
 msgid "Install {name}"
@@ -4467,8 +4471,8 @@ msgid ""
 "them; they take more space and are updated apart from zypper."
 msgstr ""
 
-#: zypp_desk/pages/apps.py:1959 zypp_desk/pages/findrepo.py:551
-#: zypp_desk/pages/findrepo.py:596
+#: zypp_desk/pages/apps.py:1959 zypp_desk/pages/findrepo.py:734
+#: zypp_desk/pages/findrepo.py:807
 msgid "Install it"
 msgstr ""
 
@@ -5058,9 +5062,10 @@ msgstr ""
 msgid "Fingerprint {fpr}. NVIDIA signs its repository for openSUSE with it."
 msgstr ""
 
-#: zypp_desk/pages/drivers.py:536 zypp_desk/pages/findrepo.py:707
-#: zypp_desk/pages/repotools.py:705 zypp_desk/pages/repotools.py:734
-#: zypp_desk/pages/websources.py:650 zypp_desk/txqueue.py:180
+#: zypp_desk/pages/drivers.py:536 zypp_desk/pages/findrepo.py:931
+#: zypp_desk/pages/findrepo.py:1071 zypp_desk/pages/repotools.py:705
+#: zypp_desk/pages/repotools.py:734 zypp_desk/pages/websources.py:650
+#: zypp_desk/txqueue.py:180
 #, python-brace-format
 msgctxt "change"
 msgid "Add the repository “{name}”"
@@ -5197,8 +5202,9 @@ msgstr ""
 msgid "For a device of this computer."
 msgstr ""
 
-#: zypp_desk/pages/drivers.py:616 zypp_desk/pages/findrepo.py:709
-#: zypp_desk/pages/repotools.py:737 zypp_desk/txqueue.py:272
+#: zypp_desk/pages/drivers.py:616 zypp_desk/pages/findrepo.py:933
+#: zypp_desk/pages/findrepo.py:1076 zypp_desk/pages/repotools.py:737
+#: zypp_desk/txqueue.py:272
 #, python-brace-format
 msgctxt "change"
 msgid "Install {name}"
@@ -5242,7 +5248,7 @@ msgstr[1] ""
 msgid "Packages"
 msgstr ""
 
-#: zypp_desk/pages/expert.py:76 zypp_desk/pages/findrepo.py:175
+#: zypp_desk/pages/expert.py:76 zypp_desk/pages/findrepo.py:233
 #: zypp_desk/pages/flatpak.py:150 zypp_desk/pages/flatpak.py:173
 #: zypp_desk/pages/locks.py:1059 zypp_desk/pages/packages.py:61
 msgid "Search"
@@ -5764,44 +5770,44 @@ msgstr ""
 msgid "Yes, run it"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:37
+#: zypp_desk/pages/findrepo.py:44
 msgid "Official"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:37
+#: zypp_desk/pages/findrepo.py:44
 msgid "Official Tumbleweed package"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:38
+#: zypp_desk/pages/findrepo.py:45
 msgid ""
 "Built and tested by openSUSE for Tumbleweed. It is already in your openSUSE "
 "repositories: no repository needs to be added."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:40
+#: zypp_desk/pages/findrepo.py:47
 msgid "Community team"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:40
+#: zypp_desk/pages/findrepo.py:47
 msgid "openSUSE community project"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:41
+#: zypp_desk/pages/findrepo.py:48
 msgid ""
 "A project of the openSUSE Build Service kept by a team, often the place "
 "where the official package is prepared. It is built for Tumbleweed and is "
 "usually safe, but it can bring newer libraries than the official ones."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:44
+#: zypp_desk/pages/findrepo.py:51
 msgid "One person"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:44
+#: zypp_desk/pages/findrepo.py:51
 msgid "Personal project of one person"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:45
+#: zypp_desk/pages/findrepo.py:52
 msgid ""
 "Projects whose name starts with home: belong to one person of the openSUSE "
 "Build Service. It is built for Tumbleweed, but nobody else reviews it and it "
@@ -5809,199 +5815,306 @@ msgid ""
 "nothing better exists."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:48
+#: zypp_desk/pages/findrepo.py:55
 msgid "Built for Fedora, not for openSUSE"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:48
+#: zypp_desk/pages/findrepo.py:55
 msgid "Made for Fedora"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:49
+#: zypp_desk/pages/findrepo.py:56
 msgid ""
 "COPR builds packages for Fedora. Library names and dependencies are "
 "different in openSUSE, so installing them can fail or break other programs. "
 "Use it only when nothing else exists; a Flatpak app is a safer choice."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:52
+#: zypp_desk/pages/findrepo.py:59
 msgid "Verified"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:52
+#: zypp_desk/pages/findrepo.py:59
 msgid "Verified on Flathub"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:53
+#: zypp_desk/pages/findrepo.py:60
 msgid ""
 "The developers of the program confirmed on Flathub that this app is theirs. "
 "Flatpak apps run apart from the system and do not touch openSUSE packages."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:55
+#: zypp_desk/pages/findrepo.py:62
 msgid "Not verified"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:55
+#: zypp_desk/pages/findrepo.py:62
 msgid "Not verified on Flathub"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:56
+#: zypp_desk/pages/findrepo.py:63
 msgid ""
 "Someone packaged it for Flathub, but the developers of the program have not "
 "confirmed it. Flatpak apps run apart from the system and do not touch "
 "openSUSE packages."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:59
+#: zypp_desk/pages/findrepo.py:66
 msgid "Built for Tumbleweed on COPR"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:60
+#: zypp_desk/pages/findrepo.py:67
 msgid ""
 "This COPR project also builds for openSUSE Tumbleweed, so the dependencies "
 "fit, but it is made by one person or team on Fedora's build service and "
 "nobody at openSUSE reviews it."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:67
+#: zypp_desk/pages/findrepo.py:71
+msgid "Authors"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:71
+msgid "Repository of the program's authors"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:72
+msgid ""
+"The authors of the program publish it on their own web site. openSUSE does "
+"not review it, but Zypp Desk checked that its packages are signed with the "
+"key that the site publishes. It is added with priority 100: a package that "
+"openSUSE also has keeps coming from openSUSE."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:75
+msgid "Authors' repository made for Fedora or Red Hat"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:75
+msgid "Made for Red Hat"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:76
+msgid ""
+"The authors publish it for Fedora or Red Hat. The packages are signed with "
+"the site's key, but library names can differ in openSUSE, so installing them "
+"can fail."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:78
+msgid "Its packages could not be checked"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:78
+msgid "Not checked"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:79
+msgid ""
+"The packages are not signed with the key that the site publishes, or the "
+"site does not say which key it is. Zypp Desk does not add it."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:103
 msgid "Tumbleweed build"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:82 zypp_desk/pages/findrepo.py:431
+#: zypp_desk/pages/findrepo.py:118 zypp_desk/pages/findrepo.py:590
 msgid "Choose a result from the list."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:154
-msgid "Find software on line"
-msgstr ""
-
-#: zypp_desk/pages/findrepo.py:169
-msgid "Name of the program or package, for example zed"
+#: zypp_desk/pages/findrepo.py:175
+msgid "Another web site:"
 msgstr ""
 
 #: zypp_desk/pages/findrepo.py:177
+msgid ""
+"https://… the program's web address, if the site found is not the right one"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:181
+msgid "Look there"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:182
+msgid ""
+"Read this web site, and the pages of it about installing on Linux, looking "
+"for an RPM repository. It changes nothing."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:206
+msgid "Find software on line"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:227
+msgid "Name of the program or package, for example zed"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:235
 msgid ""
 "Look for this name in the openSUSE Build Service, Fedora COPR and Flathub. "
 "Only the name is sent. It changes nothing."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:181
+#: zypp_desk/pages/findrepo.py:239
 msgid ""
-"Looks in the openSUSE Build Service, in Fedora COPR and in Flathub. Only the "
-"name you type is sent. Nothing changes until you press “Apply the queue…” in "
-"the queue bar."
+"Looks in the openSUSE Build Service, in Fedora COPR, in Flathub and on the "
+"program's own web site. Only the name you type is sent. Nothing changes "
+"until you press “Apply the queue…” in the queue bar."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:186 zypp_desk/pages/findrepo.py:437
+#: zypp_desk/pages/findrepo.py:244 zypp_desk/pages/findrepo.py:596
 msgid "Project"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:186 zypp_desk/pages/findrepo.py:187
-#: zypp_desk/pages/findrepo.py:189
+#: zypp_desk/pages/findrepo.py:244 zypp_desk/pages/findrepo.py:245
+#: zypp_desk/pages/findrepo.py:247 zypp_desk/pages/findrepo.py:248
 msgid "Trust"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:187 zypp_desk/pages/findrepo.py:440
+#: zypp_desk/pages/findrepo.py:245 zypp_desk/pages/findrepo.py:599
 #: zypp_desk/pages/localrpm.py:887
 msgid "Built for"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:187
+#: zypp_desk/pages/findrepo.py:245
 msgid "COPR project"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:189
+#: zypp_desk/pages/findrepo.py:247
 msgid "App"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:189 zypp_desk/pages/findrepo.py:443
+#: zypp_desk/pages/findrepo.py:247 zypp_desk/pages/findrepo.py:622
 msgid "Developer"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:189 zypp_desk/pages/packages.py:126
+#: zypp_desk/pages/findrepo.py:247 zypp_desk/pages/packages.py:126
 msgid "Summary"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:190 zypp_desk/pages/findrepo.py:286
-#: zypp_desk/pages/findrepo.py:323
+#: zypp_desk/pages/findrepo.py:250 zypp_desk/pages/findrepo.py:353
+#: zypp_desk/pages/findrepo.py:446
 msgid "openSUSE Build Service"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:191 zypp_desk/pages/findrepo.py:286
-#: zypp_desk/pages/findrepo.py:323 zypp_desk/pages/findrepo.py:706
+#: zypp_desk/pages/findrepo.py:251 zypp_desk/pages/findrepo.py:353
+#: zypp_desk/pages/findrepo.py:446 zypp_desk/pages/findrepo.py:930
 msgid "Fedora COPR"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:192 zypp_desk/pages/findrepo.py:287
-#: zypp_desk/pages/findrepo.py:323
+#: zypp_desk/pages/findrepo.py:252 zypp_desk/pages/findrepo.py:354
+#: zypp_desk/pages/findrepo.py:446
 msgid "Flathub"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:197 zypp_desk/pages/findrepo.py:202
-#: zypp_desk/pages/findrepo.py:522 zypp_desk/pages/findrepo.py:526
+#: zypp_desk/pages/findrepo.py:253 zypp_desk/pages/findrepo.py:354
+#: zypp_desk/pages/findrepo.py:447 zypp_desk/pages/findrepo.py:1086
+msgid "Authors' web sites"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:258 zypp_desk/pages/findrepo.py:263
+#: zypp_desk/pages/findrepo.py:276 zypp_desk/pages/findrepo.py:701
+#: zypp_desk/pages/findrepo.py:705 zypp_desk/pages/findrepo.py:708
 msgid "Add the repository and install…"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:198 zypp_desk/pages/findrepo.py:523
+#: zypp_desk/pages/findrepo.py:259 zypp_desk/pages/findrepo.py:275
+#: zypp_desk/pages/findrepo.py:702 zypp_desk/pages/findrepo.py:709
 msgid "Only add the repository…"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:199 zypp_desk/pages/findrepo.py:203
+#: zypp_desk/pages/findrepo.py:260 zypp_desk/pages/findrepo.py:264
 msgid "Open the project page"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:206
+#: zypp_desk/pages/findrepo.py:267
 msgid "Open on Flathub"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:207
+#: zypp_desk/pages/findrepo.py:268
 msgid "Open the Flatpak page"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:208
+#: zypp_desk/pages/findrepo.py:269
 msgid ""
 "Close this window and go to Flatpak, where the Flathub remote can be added."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:209 zypp_desk/pages/findrepo.py:529
+#: zypp_desk/pages/findrepo.py:270 zypp_desk/pages/findrepo.py:712
 #: zypp_desk/pages/pkgdetails.py:193
 msgid "Install"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:216 zypp_desk/pages/help.py:98
+#: zypp_desk/pages/findrepo.py:274
+msgid "Open the page it comes from"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:282 zypp_desk/pages/help.py:98
 #: zypp_desk/pages/locks.py:1080 zypp_desk/pages/problems.py:558
 #: zypp_desk/question.py:395 zypp_desk/question.py:409
 msgid "Help"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:220 zypp_desk/pages/locks.py:1084
+#: zypp_desk/pages/findrepo.py:286 zypp_desk/pages/locks.py:1084
 #: zypp_desk/pages/problems.py:561 zypp_desk/question.py:398
 msgid ""
 "What this means, in the help, in a small window over this one. Nothing "
 "changes."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:224 zypp_desk/pages/locks.py:1088
+#: zypp_desk/pages/findrepo.py:290 zypp_desk/pages/locks.py:1088
 msgid "Close this window. What you put in the queue stays there."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:289 zypp_desk/pages/flatpak.py:466
+#: zypp_desk/pages/findrepo.py:356 zypp_desk/pages/flatpak.py:466
 #: zypp_desk/pages/locks.py:1111 zypp_desk/pages/packages.py:256
 #: zypp_desk/pages/websources.py:278
 msgid "Searching…"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:325
+#: zypp_desk/pages/findrepo.py:363
+msgid ""
+"Looking for the program's web site and reading it: it takes a few seconds…"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:384
+msgid "Type the program's name above and its web address here."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:389 zypp_desk/webrepos.py:674
+#, python-brace-format
+msgid "Reading {site}…"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:449
 #, python-brace-format
 msgid "Could not search: {error}"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:332
+#: zypp_desk/pages/findrepo.py:465
+#, python-brace-format
+msgid "The authors publish {n} repository on {sites}."
+msgid_plural "The authors publish {n} repositories on {sites}."
+msgstr[0] ""
+msgstr[1] ""
+
+#: zypp_desk/pages/findrepo.py:468
+#, python-brace-format
+msgid ""
+"No RPM repository was found on {sites}. Some programs only offer an .rpm "
+"file to download: Web sources can follow its new versions."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:472
+msgid "The program's web site was not found. Write its address below."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:474
 msgid "Nothing found with this name."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:335
+#: zypp_desk/pages/findrepo.py:477
 #, python-brace-format
 msgid ""
 "{n} project publishes exactly this name for Tumbleweed; similar names follow."
@@ -6010,301 +6123,426 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/findrepo.py:338
+#: zypp_desk/pages/findrepo.py:480
 msgid "No project publishes exactly this name; these names are similar."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:340
+#: zypp_desk/pages/findrepo.py:482
 #, python-brace-format
 msgid "{n} COPR project built a package with this exact name."
 msgid_plural "{n} COPR projects built a package with this exact name."
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/findrepo.py:344
+#: zypp_desk/pages/findrepo.py:486
 #, python-brace-format
 msgid "{n} app found."
 msgid_plural "{n} apps found."
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/findrepo.py:346
+#: zypp_desk/pages/findrepo.py:488
 #, python-brace-format
 msgid "Looked for as the package name “{name}”."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:400
+#: zypp_desk/pages/findrepo.py:549
 msgid "Looking up its description…"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:403
+#: zypp_desk/pages/findrepo.py:552
 msgid "Its description could not be read."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:406
+#: zypp_desk/pages/findrepo.py:555
 #, python-brace-format
 msgid "Built from the sources of {package}."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:408
+#: zypp_desk/pages/findrepo.py:557
 #, python-brace-format
 msgid "COPR project {project}"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:409
+#: zypp_desk/pages/findrepo.py:558
 msgid ""
 "This project has no description: it is often a test build or a rebuild of "
 "Fedora's own packages."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:411
+#: zypp_desk/pages/findrepo.py:560
 #, python-brace-format
 msgid ""
 "Its newest build is for Fedora {n}, which Fedora no longer keeps: the "
 "project may have been left behind."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:438 zypp_desk/pages/findrepo.py:441
+#: zypp_desk/pages/findrepo.py:569
+#, python-brace-format
+msgid "The same repository also has: {names}."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:570
+msgid ""
+"If openSUSE has a package with the same name, the one from openSUSE stays: "
+"this repository is added with priority 100."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:597 zypp_desk/pages/findrepo.py:600
 msgid "Home page"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:520
+#: zypp_desk/pages/findrepo.py:607 zypp_desk/pages/findrepo.py:1004
+#: zypp_desk/pages/keys.py:1063
+msgid "Its owner revoked this key: it must not be used."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:608 zypp_desk/pages/findrepo.py:1005
+msgid "This key has expired."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:609
+msgid "The packages are signed with this key."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:610
+msgid "The packages are NOT signed with this key."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:614
+msgid "The list of packages is signed too."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:615
+msgid "The list of packages is not signed (only the packages are)."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:617 zypp_desk/pages/flatpak.py:30
+msgid "Download"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:618
+msgid "Found on"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:619 zypp_desk/pages/repos.py:456
+msgid "Signatures"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:620
+msgid "How the site was found"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:699
 msgid "Select a result in the list first."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:548 zypp_desk/pages/findrepo.py:593
+#: zypp_desk/pages/findrepo.py:731 zypp_desk/pages/findrepo.py:776
 #, python-brace-format
 msgid "Open the page of {project} in the web browser."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:553
+#: zypp_desk/pages/findrepo.py:736
 #, python-brace-format
 msgid "Puts in the queue: install {name} from your openSUSE repositories."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:555 zypp_desk/pages/findrepo.py:576
+#: zypp_desk/pages/findrepo.py:738 zypp_desk/pages/findrepo.py:759
+#: zypp_desk/pages/findrepo.py:800
 msgid "Only add the repository"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:556
+#: zypp_desk/pages/findrepo.py:739
 msgid ""
 "It is already in your openSUSE repositories: no repository needs to be added."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:564
+#: zypp_desk/pages/findrepo.py:747
 msgid "Then it offers to trust the signing key of the project."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:566
+#: zypp_desk/pages/findrepo.py:749 zypp_desk/pages/findrepo.py:791
 msgid "Install it from this repository"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:566
+#: zypp_desk/pages/findrepo.py:749 zypp_desk/pages/findrepo.py:790
 #, python-brace-format
 msgid "Install {name} from it"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:567
+#: zypp_desk/pages/findrepo.py:750
 #, python-brace-format
 msgid "Puts in the queue: install {name} from the repository you already have."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:570
+#: zypp_desk/pages/findrepo.py:753
 #, python-brace-format
 msgid "Add the repository and install {name}"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:571
+#: zypp_desk/pages/findrepo.py:754
 msgid "Add the repository and install it"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:572
+#: zypp_desk/pages/findrepo.py:755
 #, python-brace-format
 msgid ""
 "Puts in the queue: add the repository {project} and install {name} from it."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:578
+#: zypp_desk/pages/findrepo.py:761 zypp_desk/pages/findrepo.py:802
 msgid "This repository is already added here."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:579
+#: zypp_desk/pages/findrepo.py:762
 #, python-brace-format
 msgid ""
 "Puts in the queue: add the repository {project}, without installing anything."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:587
+#: zypp_desk/pages/findrepo.py:770 zypp_desk/pages/findrepo.py:788
 #, python-brace-format
 msgid "Add the repository and install {name}…"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:588
+#: zypp_desk/pages/findrepo.py:771 zypp_desk/pages/findrepo.py:789
 msgid "Add the repository and install it…"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:590
+#: zypp_desk/pages/findrepo.py:773
 #, python-brace-format
 msgid ""
 "Asks first, then puts in the queue: add the COPR repository {project} and "
 "install {name} from it."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:607
+#: zypp_desk/pages/findrepo.py:782
+msgid "Open in the web browser the page where the repository was found."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:793
+#, python-brace-format
+msgid ""
+"Asks first, then puts in the queue: trust the signing key of the site, add "
+"the repository and install {name} from it."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:797
+msgid "It is installed"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:797
+#, python-brace-format
+msgid "{name} is installed"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:798
+msgid ""
+"This package is already installed, and the repository is already added here: "
+"its updates come with the others."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:803
+msgid ""
+"Asks first, then puts in the queue: trust the signing key of the site and "
+"add the repository, without installing anything."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:818
 #, python-brace-format
 msgid "Puts in the queue: install the Flatpak app {name} from {remote}."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:612 zypp_desk/pages/findrepo.py:661
+#: zypp_desk/pages/findrepo.py:823 zypp_desk/pages/findrepo.py:885
 msgid ""
 "The Flathub remote is not configured here: add it in the Flatpak page first."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:614
+#: zypp_desk/pages/findrepo.py:825
 msgid "Remotes other than Flathub have no page there."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:615
+#: zypp_desk/pages/findrepo.py:826
 #, python-brace-format
 msgid "Open the page of {name} on Flathub in the web browser."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:648
+#: zypp_desk/pages/findrepo.py:865 zypp_desk/pages/findrepo.py:878
 #, python-brace-format
 msgid "This repository is already added here as “{name}”."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:655
+#: zypp_desk/pages/findrepo.py:872
 #, python-brace-format
 msgid "Repository: {url}"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:658
+#: zypp_desk/pages/findrepo.py:882
 #, python-brace-format
 msgid "From the Flatpak remote “{remote}” configured here."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:664
+#: zypp_desk/pages/findrepo.py:888
 #, python-brace-format
 msgid "{n} installation last month"
 msgid_plural "{n} installations last month"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/findrepo.py:679
+#: zypp_desk/pages/findrepo.py:903
 #, python-brace-format
 msgid "Added to the queue: install {name}."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:692
+#: zypp_desk/pages/findrepo.py:916
 #, python-brace-format
 msgid "Added to the queue: the repository {project}{and_install}."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:693
+#: zypp_desk/pages/findrepo.py:917 zypp_desk/pages/findrepo.py:1099
 #, python-brace-format
 msgid " and {name} from it"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:704
+#: zypp_desk/pages/findrepo.py:928
 #, python-brace-format
 msgid "Add the repository {project} ({chroot}) and install {name} from it?"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:705
+#: zypp_desk/pages/findrepo.py:929 zypp_desk/pages/findrepo.py:1086
 msgid "Add them to the queue"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:710 zypp_desk/pages/repotools.py:738
+#: zypp_desk/pages/findrepo.py:934 zypp_desk/pages/repotools.py:738
 msgid "From this repository."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:712 zypp_desk/pages/keys.py:375
-#: zypp_desk/pages/repotools.py:482 zypp_desk/pages/repotools.py:745
-#: zypp_desk/pages/zyppconf.py:554
+#: zypp_desk/pages/findrepo.py:936 zypp_desk/pages/findrepo.py:1090
+#: zypp_desk/pages/keys.py:375 zypp_desk/pages/repotools.py:482
+#: zypp_desk/pages/repotools.py:745 zypp_desk/pages/zyppconf.py:554
 msgid "it only goes to the queue: nothing changes until you apply it."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:723
+#: zypp_desk/pages/findrepo.py:947
 #, python-brace-format
 msgid "Added to the queue: the repository {project} and {name} from it."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:763
+#: zypp_desk/pages/findrepo.py:987
 #, python-brace-format
 msgid ""
 "Its signing key could not be read ({error}): zypper will ask about it when "
 "it refreshes."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:770
+#: zypp_desk/pages/findrepo.py:994
 #, python-brace-format
 msgid ""
 "The packages of {project} are signed with this key. Add its import to the "
 "queue, so that they can be checked?"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:773
+#: zypp_desk/pages/findrepo.py:997
 #, python-brace-format
 msgid ""
 "zypper must trust the signing key of {project} before it can read the "
 "repository. Add its import to the queue?"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:775
+#: zypp_desk/pages/findrepo.py:999 zypp_desk/pages/findrepo.py:1063
 #, python-brace-format
 msgid "Fingerprint: {fpr}"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:777
+#: zypp_desk/pages/findrepo.py:1001
 #, python-brace-format
 msgid "Name in the key: {uid}"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:778
+#: zypp_desk/pages/findrepo.py:1002
 msgid "From then on, rpm trusts every package signed with this key."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:780 zypp_desk/pages/keys.py:1063
-msgid "Its owner revoked this key: it must not be used."
-msgstr ""
-
-#: zypp_desk/pages/findrepo.py:781
-msgid "This key has expired."
-msgstr ""
-
-#: zypp_desk/pages/findrepo.py:784 zypp_desk/pages/repotools.py:717
+#: zypp_desk/pages/findrepo.py:1008 zypp_desk/pages/repotools.py:717
 msgid "Add to the queue"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:786
+#: zypp_desk/pages/findrepo.py:1010
 #, python-brace-format
 msgid "Trust the signing key of {project}?"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:787 zypp_desk/pages/keys.py:699
+#: zypp_desk/pages/findrepo.py:1011 zypp_desk/pages/keys.py:699
 #: zypp_desk/pages/keys.py:705 zypp_desk/pages/localrpm.py:741
 msgid "Import a signing key"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:790 zypp_desk/pages/repotools.py:698
-#: zypp_desk/txqueue.py:149
+#: zypp_desk/pages/findrepo.py:1014 zypp_desk/pages/findrepo.py:1068
+#: zypp_desk/pages/repotools.py:698 zypp_desk/txqueue.py:149
 #, python-brace-format
 msgctxt "change"
 msgid "Trust the signing key “{name}”"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:792
+#: zypp_desk/pages/findrepo.py:1016
 msgid ""
 "it is imported first when you apply the queue, before the repository is "
 "added. Nothing changes until then."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:799
+#: zypp_desk/pages/findrepo.py:1023
 msgid "Its signing key too."
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:817
+#: zypp_desk/pages/findrepo.py:1064
+#, python-brace-format
+msgid "Published on {url}, the address that {site} gives."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:1066
+msgid "The packages of this repository are signed with it."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:1072
+msgid "Priority 100: what openSUSE also has keeps coming from openSUSE."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:1077
+#, python-brace-format
+msgid "Version {version}, {size} to download."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:1078
+#, python-brace-format
+msgid "Version {version}."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:1081
+#, python-brace-format
+msgid "Install {name} from the repository of {site}?"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:1083
+#, python-brace-format
+msgid "Add the repository of {site} and install {name}?"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:1085
+#, python-brace-format
+msgid "Add the repository of {site}?"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:1088
+#, python-brace-format
+msgid "Found on {page}"
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:1098
+#, python-brace-format
+msgid "Added to the queue: the repository of {site}{and_install}."
+msgstr ""
+
+#: zypp_desk/pages/findrepo.py:1123
 #, python-brace-format
 msgid "Added to the queue: install the Flatpak app {name}."
 msgstr ""
@@ -6320,10 +6558,6 @@ msgstr ""
 
 #: zypp_desk/pages/flatpak.py:29 zypp_desk/pages/pkgdetails.py:489
 msgid "Size on disk"
-msgstr ""
-
-#: zypp_desk/pages/flatpak.py:30
-msgid "Download"
 msgstr ""
 
 #: zypp_desk/pages/flatpak.py:31 zypp_desk/pages/help.py:255
@@ -11706,10 +11940,6 @@ msgstr ""
 #. TRANSLATORS: column header: zypper keeps the packages it downloads from this repository.
 #: zypp_desk/pages/repos.py:455
 msgid "Keep packages"
-msgstr ""
-
-#: zypp_desk/pages/repos.py:456
-msgid "Signatures"
 msgstr ""
 
 #: zypp_desk/pages/repos.py:474 zypp_desk/pages/repos.py:1052
@@ -19045,6 +19275,97 @@ msgid "{n} Flatpak change"
 msgid_plural "{n} Flatpak changes"
 msgstr[0] ""
 msgstr[1] ""
+
+#: zypp_desk/webrepos.py:105
+#, python-brace-format
+msgid "The site answered with an error ({code})."
+msgstr ""
+
+#: zypp_desk/webrepos.py:107
+#, python-brace-format
+msgid "Could not reach the site: {reason}"
+msgstr ""
+
+#: zypp_desk/webrepos.py:261
+#, python-brace-format
+msgid "home page of {project} on GitHub"
+msgstr ""
+
+#: zypp_desk/webrepos.py:263
+#, python-brace-format
+msgid "README of {project} on GitHub"
+msgstr ""
+
+#: zypp_desk/webrepos.py:267
+#, python-brace-format
+msgid "address of the package {name}"
+msgstr ""
+
+#: zypp_desk/webrepos.py:270
+#, python-brace-format
+msgid "home page of {app} on Flathub"
+msgstr ""
+
+#: zypp_desk/webrepos.py:274
+#, python-brace-format
+msgid "GitHub project {project}"
+msgstr ""
+
+#: zypp_desk/webrepos.py:388
+#, python-brace-format
+msgid "The .repo file cannot be read: {error}"
+msgstr ""
+
+#: zypp_desk/webrepos.py:406
+#, python-brace-format
+msgid "it is made for one Fedora or Red Hat version ({var})"
+msgstr ""
+
+#: zypp_desk/webrepos.py:409
+msgid "it is not on an https address"
+msgstr ""
+
+#: zypp_desk/webrepos.py:436
+msgid "The package list is too big."
+msgstr ""
+
+#: zypp_desk/webrepos.py:451
+msgid "The package list is compressed with zstd, and zstd is not installed."
+msgstr ""
+
+#: zypp_desk/webrepos.py:472 zypp_desk/webrepos.py:479
+msgid "This address is not an RPM repository."
+msgstr ""
+
+#: zypp_desk/webrepos.py:488
+msgid "The package list cannot be uncompressed."
+msgstr ""
+
+#: zypp_desk/webrepos.py:631
+msgid "The site does not publish a readable signing key."
+msgstr ""
+
+#: zypp_desk/webrepos.py:668
+msgid "the address you wrote"
+msgstr ""
+
+#: zypp_desk/webrepos.py:670
+#, python-brace-format
+msgid "Looking for the web site of {name}…"
+msgstr ""
+
+#: zypp_desk/webrepos.py:728
+msgid "there was no time left to check it"
+msgstr ""
+
+#: zypp_desk/webrepos.py:731
+#, python-brace-format
+msgid "Checking the repository {url}…"
+msgstr ""
+
+#: zypp_desk/webrepos.py:753
+msgid "The site does not say which key signs it."
+msgstr ""
 
 #: zypp_desk/websources.py:155
 msgid "The server sent the download to an address that is not https."

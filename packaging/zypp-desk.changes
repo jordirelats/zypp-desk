@@ -1,4 +1,24 @@
 -------------------------------------------------------------------
+Mon Nov 30 15:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.6.0: the repositories of the programs' own authors
+  * Find software on line has a new tab, "Authors' web sites": many
+    programs (Kopia, Brave, Visual Studio Code, 1Password…) keep their
+    own RPM repository and explain on their web site how to add it.
+    Zypp Desk finds the site (from the package's address, Flathub or
+    GitHub, or an address you write), reads its pages about installing
+    on Linux and finds the repository and its signing key
+  * Each repository is checked before it is shown: its package list is
+    read over https, and its newest package must be signed with the
+    key the site publishes (only the start of the package is
+    downloaded). A key file with several keys gives the one that signs
+  * One question puts three things in the queue: trust the key, add
+    the repository with priority 100 (what openSUSE also has keeps
+    coming from openSUSE) and install the package
+  * The buttons of every tab of Find software on line know about the
+    repositories already added as soon as they are read
+
+-------------------------------------------------------------------
 Mon Nov 30 13:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.11: the window no longer grows wider than the screen

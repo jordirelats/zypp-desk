@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Find software on line: openSUSE Build Service, Fedora COPR and Flathub.
+"""Find software on line: openSUSE Build Service, Fedora COPR, Flathub and the authors' own web sites.
 
 Type a program name and see who publishes it, with how much each source can be trusted. The
 buttons only put changes in the queue (add a repository, install a package or a Flatpak app, import
@@ -10,19 +10,26 @@ As in the other pages, the list is on the left and the card of the selected resu
 is, its description and its details. Flathub and COPR send the description with the results; for the Build
 Service it is asked for after (the first rows at once, the others when the mouse reaches them or they are
 selected).
+
+The authors' web sites (webrepos.py): the repository that the authors of a program publish on their own site, found
+from the package's address, Flathub or GitHub, and checked (its packages must be signed with the key the site
+publishes). Adding it puts three things in the queue, after one question: trust the key, add the repository with
+priority 100 (openSUSE's own packages stay first), and install the package.
 """
 
 import html
+import urllib.parse
 
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import backend, flatpak, keys, online
+from .. import backend, flatpak, keys, online, webrepos
 from ..explain import SERIOUS, WARN, severity_label
 from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED, dot
+from ..simulation import human_size
 from ..tasks import run_async
 from ..txqueue import Action, pkg_ident
 from ..question import ask_change, confirm, show_help
@@ -61,7 +68,36 @@ COPR_TUMBLEWEED = (ORANGE, _("Built for Tumbleweed on COPR"),
                      "by one person or team on Fedora's build service and nobody at openSUSE reviews it."))
 
 
+VENDOR_OK = (BLUE, _("Authors"), _("Repository of the program's authors"),
+             _("The authors of the program publish it on their own web site. openSUSE does not review it, but Zypp "
+               "Desk checked that its packages are signed with the key that the site publishes. It is added with "
+               "priority 100: a package that openSUSE also has keeps coming from openSUSE."))
+VENDOR_RHEL = (ORANGE, _("Made for Red Hat"), _("Authors' repository made for Fedora or Red Hat"),
+               _("The authors publish it for Fedora or Red Hat. The packages are signed with the site's key, but "
+                 "library names can differ in openSUSE, so installing them can fail."))
+VENDOR_UNCHECKED = (RED, _("Not checked"), _("Its packages could not be checked"),
+                    _("The packages are not signed with the key that the site publishes, or the site does not say "
+                      "which key it is. Zypp Desk does not add it."))
+
+
+def _host(url):
+    """The site of an address, as people write it (without “www.”)."""
+    host = urllib.parse.urlsplit(url or "").hostname or ""
+    return host[4:] if host.startswith("www.") else host
+
+
+def vendor_ok(row):
+    """Whether a repository found on the authors' site can be added: its packages are signed with the site's key."""
+    x = row["repo"]
+    k = x.get("key")
+    return bool(k and x.get("signed_by_key") and not k.get("revoked") and not k.get("expired"))
+
+
 def trust_of(row, kind):
+    if kind == "vendor":
+        color, short, title, text = (VENDOR_UNCHECKED if not vendor_ok(row) else
+                                     VENDOR_RHEL if row["repo"]["distro"] == "rhel" else VENDOR_OK)
+        return color, short, title, text
     if kind == "copr" and row.get("tumbleweed"):
         color, title, text = COPR_TUMBLEWEED
         return color, _("Tumbleweed build"), title, text
@@ -133,6 +169,22 @@ class ResultPanel(QWidget):
         lay.addLayout(self.buttons)
         self.queue_lbl = queue_label(self)  # in front of the buttons that only put something in the queue
 
+    def add_address_row(self, owner):
+        """The authors' web sites: a web address to look at, when the site found is not the right one."""
+        row = QHBoxLayout()
+        row.addWidget(muted(_("Another web site:"), self))
+        self.address = QLineEdit(self)
+        self.address.setPlaceholderText(_("https://… the program's web address, if the site found is not the right "
+                                          "one"))
+        self.address.returnPressed.connect(owner.search_address)
+        row.addWidget(self.address, 1)
+        look = button(_("Look there"), "edit-find", owner.search_address)
+        look.setToolTip(_("Read this web site, and the pages of it about installing on Linux, looking for an RPM "
+                          "repository. It changes nothing."))
+        look.setAutoDefault(False)
+        row.addWidget(look)
+        self.layout().insertLayout(1, row)
+
     def current(self):
         it = self.tree.currentItem()
         return it.data(0, Qt.ItemDataRole.UserRole) if it else None
@@ -161,6 +213,12 @@ class FindRepoDialog(QDialog):
         self.obs_desc = {}  # (project, package) → obs_description() or None: kept while the window is open
         self._obs_asking = set()
         self._pkg_term = None  # the package name looked for, when it is not what was typed
+        self.vendor_found = None
+        self.vendor_gen = 0  # its own count: another address there must not drop the answers of the other tabs
+        self._vendor_said = [""]  # what the search of the authors' web sites is reading now (written by its thread)
+        self._vendor_timer = QTimer(self)
+        self._vendor_timer.setInterval(400)
+        self._vendor_timer.timeout.connect(self._vendor_progress)
 
         lay = QVBoxLayout(self)
         top = QHBoxLayout()
@@ -178,18 +236,21 @@ class FindRepoDialog(QDialog):
                               "name is sent. It changes nothing."))
         top.addWidget(b_search)
         lay.addLayout(top)
-        lay.addWidget(muted(_("Looks in the openSUSE Build Service, in Fedora COPR and in Flathub. Only the name you "
-                              "type is sent. Nothing changes until you press “Apply the queue…” in the queue "
-                              "bar.")))
+        lay.addWidget(muted(_("Looks in the openSUSE Build Service, in Fedora COPR, in Flathub and on the program's "
+                              "own web site. Only the name you type is sent. Nothing changes until you press “Apply "
+                              "the queue…” in the queue bar.")))
 
         self.tabs = QTabWidget(self)
         self.obs = ResultPanel("obs", [_("Package"), _("Project"), _("Version"), _("Trust")], self)
         self.copr = ResultPanel("copr", [_("Package"), _("COPR project"), _("Built for"), _("Version"), _("Trust")],
                                 self)
         self.flathub = ResultPanel("flathub", [_("App"), _("Summary"), _("Developer"), _("Trust")], self)
+        self.vendor = ResultPanel("vendor", [_("Package"), _("Repository"), _("Version"), _("Trust")], self)
+        self.vendor.add_address_row(self)
         self.tabs.addTab(self.obs, icon("repository", "folder-download"), _("openSUSE Build Service"))
         self.tabs.addTab(self.copr, icon("fedora", "folder-download"), _("Fedora COPR"))
         self.tabs.addTab(self.flathub, icon("flatpak-discover", "application-vnd.flatpak.ref"), _("Flathub"))
+        self.tabs.addTab(self.vendor, icon("internet-web-browser", "applications-internet"), _("Authors' web sites"))
         lay.addWidget(self.tabs, 1)
 
         # buttons of each source: the ones after “To the queue:” only put changes in the queue, so none is green;
@@ -210,6 +271,11 @@ class FindRepoDialog(QDialog):
         for b in (self.b_fh_page, self.b_fh_go, self.flathub.queue_lbl, self.b_fh_install):
             self.flathub.buttons.addWidget(b)
         self.b_fh_go.hide()
+        self.b_web_page = button(_("Open the page it comes from"), "internet-web-browser", self.vendor_page)
+        self.b_web_repo = button(_("Only add the repository…"), "repository", lambda: self.vendor_add(False))
+        self.b_web_install = button(_("Add the repository and install…"), "list-add", lambda: self.vendor_add(True))
+        for b in (self.b_web_page, self.vendor.queue_lbl, self.b_web_repo, self.b_web_install):
+            self.vendor.buttons.addWidget(b)
 
         self.notice = muted("", self)
         bottom = QHBoxLayout()
@@ -225,7 +291,7 @@ class FindRepoDialog(QDialog):
         bottom.addWidget(b_close)
         lay.addLayout(bottom)
 
-        for panel in (self.obs, self.copr, self.flathub):
+        for panel in (self.obs, self.copr, self.flathub, self.vendor):
             panel.tree.currentItemChanged.connect(lambda cur, _p, pn=panel: self._selected(pn))
             self._selected(panel)
         # the description of a Build Service result is asked for when the mouse reaches it (or it is selected)
@@ -258,7 +324,8 @@ class FindRepoDialog(QDialog):
         if self._closed or err or not res:
             return
         self.repos, self.flatpak_remotes, self.flatpak_installed = res
-        self._selected(self.flathub)
+        for panel in (self.obs, self.copr, self.flathub, self.vendor):  # “already added” may change the buttons
+            self._selected(panel)
 
     def _repo_with_url(self, url):
         """A repository with this address, on the system or already waiting in the queue."""
@@ -284,7 +351,7 @@ class FindRepoDialog(QDialog):
         self.generation += 1
         gen = self.generation
         for panel, label in ((self.obs, _("openSUSE Build Service")), (self.copr, _("Fedora COPR")),
-                             (self.flathub, _("Flathub"))):
+                             (self.flathub, _("Flathub")), (self.vendor, _("Authors' web sites"))):
             panel.tree.clear()
             panel.status.setText(_("Searching…"))
             self.tabs.setTabText(self.tabs.indexOf(panel), label)
@@ -293,11 +360,67 @@ class FindRepoDialog(QDialog):
         if pkg:
             run_async(online.search_obs, pkg, on_done=lambda r, e: self._got(gen, self.obs, r, e))
             run_async(online.search_copr, pkg, on_done=lambda r, e: self._got(gen, self.copr, r, e))
+            self.vendor.status.setText(_("Looking for the program's web site and reading it: it takes a few "
+                                         "seconds…"))
+            self.vendor_gen += 1
+            vgen = self.vendor_gen
+            self._vendor_said = said = [""]
+            self._vendor_timer.start()
+            run_async(self._vendor_search, pkg, None, said, on_done=lambda r, e: self._got_vendor(vgen, r, e))
         else:
             msg = _("Type a package name: letters, digits and . _ + - only.")
             self.obs.status.setText(msg)
             self.copr.status.setText(msg)
+            self.vendor.status.setText(msg)
+            self.vendor_gen += 1  # an older search of the authors' sites must not show up now
+            self._vendor_timer.stop()
         run_async(self._search_flatpak, term, on_done=lambda r, e: self._got(gen, self.flathub, r, e))
+
+    def search_address(self):
+        """The authors' web sites, at the address the user wrote."""
+        term = online.package_term(self.term.text().strip())
+        site = self.vendor.address.text().strip()
+        if not term or not site:
+            self.vendor.status.setText(_("Type the program's name above and its web address here."))
+            return
+        self.vendor_gen += 1
+        vgen = self.vendor_gen
+        self.vendor.tree.clear()
+        self.vendor.status.setText(_("Reading {site}…").format(site=site))
+        self._vendor_said = said = [""]
+        self._vendor_timer.start()
+        run_async(self._vendor_search, term, site, said, on_done=lambda r, e: self._got_vendor(vgen, r, e))
+
+    def _vendor_progress(self):
+        if self._vendor_said[0] and not self._closed:
+            self.vendor.status.setText(self._vendor_said[0])
+
+    @staticmethod
+    def _vendor_search(term, site=None, said=None):
+        """webrepos.search, and which of the packages found are installed (in the worker thread: rpm is asked).
+        said[0] gets what the search is reading now; the window shows it every 400 ms."""
+        progress = (lambda text: said.__setitem__(0, text)) if said is not None else None
+        res = webrepos.search(term, progress=progress, site=site)
+        names = {p["name"] for x in res["results"] for p in x["packages"]}
+        res["installed"] = online._installed(names) if names else set()
+        return res
+
+    @staticmethod
+    def _vendor_rows(res):
+        rows = []
+        installed = res.get("installed") or set()
+        for x in res["results"]:
+            for p in x["packages"]:
+                rows.append(dict(p, repo=x, site=_host(x["page"]), installed=p["name"] in installed,
+                                 trust=webrepos.VENDOR))
+        return rows
+
+    def _got_vendor(self, vgen, res, err):
+        if self._closed or vgen != self.vendor_gen:
+            return  # the dialog is closed, or an older search of this tab
+        self._vendor_timer.stop()
+        self.vendor_found = res
+        self._got(self.generation, self.vendor, None if err else self._vendor_rows(res), err)
 
     def _search_flatpak(self, term):
         installed = self.flatpak_installed
@@ -320,7 +443,8 @@ class FindRepoDialog(QDialog):
         if self._closed or gen != self.generation:
             return  # the dialog is closed, or an older search
         idx = self.tabs.indexOf(panel)
-        base = {"obs": _("openSUSE Build Service"), "copr": _("Fedora COPR"), "flathub": _("Flathub")}[panel.kind]
+        base = {"obs": _("openSUSE Build Service"), "copr": _("Fedora COPR"), "flathub": _("Flathub"),
+                "vendor": _("Authors' web sites")}[panel.kind]
         if err:
             panel.status.setText(_("Could not search: {error}").format(error=err))
             panel.status.setStyleSheet(f"color: {RED};")
@@ -328,7 +452,25 @@ class FindRepoDialog(QDialog):
         panel.status.setStyleSheet("color: palette(placeholder-text);")
         rows = rows or []
         self.tabs.setTabText(idx, f"{base} ({len(rows)})")
-        if not rows:
+        if panel.kind == "vendor":
+            res = getattr(self, "vendor_found", None) or {}
+            hosts = []
+            for url, _how in res.get("sites", []):
+                h = _host(url)
+                if h and h not in hosts and h != "raw.githubusercontent.com":
+                    hosts.append(h)
+            repos = {r["repo"]["base"] for r in rows}
+            if rows:
+                panel.status.setText(ngettext(
+                    "The authors publish {n} repository on {sites}.", "The authors publish {n} repositories on "
+                    "{sites}.", len(repos)).format(n=len(repos), sites=", ".join(hosts)))
+            elif hosts:
+                panel.status.setText(_("No RPM repository was found on {sites}. Some programs only offer an .rpm "
+                                       "file to download: Web sources can follow its new versions.").format(
+                    sites=", ".join(hosts)))
+            else:
+                panel.status.setText(_("The program's web site was not found. Write its address below."))
+        elif not rows:
             panel.status.setText(_("Nothing found with this name."))
         elif panel.kind == "obs":
             exact = sum(1 for r in rows if r["exact"])
@@ -340,7 +482,7 @@ class FindRepoDialog(QDialog):
             panel.status.setText(ngettext("{n} COPR project built a package with this exact name.",
                                           "{n} COPR projects built a package with this exact name.",
                                           len(rows)).format(n=len(rows)))
-        else:
+        elif panel.kind == "flathub":
             panel.status.setText(ngettext("{n} app found.", "{n} apps found.", len(rows)).format(n=len(rows)))
         if self._pkg_term and panel.kind in ("obs", "copr"):
             panel.status.setText(panel.status.text() + " " + _("Looked for as the package name “{name}”.").format(
@@ -353,7 +495,7 @@ class FindRepoDialog(QDialog):
             panel.tree.setColumnWidth(1, 380)
         if panel.tree.topLevelItemCount():
             panel.tree.setCurrentItem(panel.tree.topLevelItem(0))
-        if panel.kind in ("obs", "copr") and not self.ctx.icon_catalog:
+        if panel.kind in ("obs", "copr", "vendor") and not self.ctx.icon_catalog:
             self._icon_tries = 0
             QTimer.singleShot(2000, self, self._refresh_pkg_icons)  # the dialog as context: no call once it is gone
         if panel.kind == "obs":
@@ -373,6 +515,10 @@ class FindRepoDialog(QDialog):
         elif panel.kind == "copr":
             vals = [r["name"], r["project"], r["chroot"].rsplit("-", 1)[0], r["version"], short]
             ic = self._pkg_icon(r["name"])
+        elif panel.kind == "vendor":
+            vals = [r["name"] + ("  ✓ " + _("installed") if r.get("installed") else ""), r["repo"]["name"],
+                    r["version"], short]
+            ic = self._pkg_icon(r["name"])
         else:
             vals = [r["name"] + ("  ✓ " + _("installed") if r["installed"] else ""), r["summary"], r["developer"]
                     or r["remote"], short]
@@ -381,11 +527,14 @@ class FindRepoDialog(QDialog):
         it.setData(0, Qt.ItemDataRole.UserRole, r)
         it.setIcon(0, ic)
         it.setIcon(len(vals) - 1, dot(color))
-        if panel.kind == "obs" and r["exact"]:
+        if (panel.kind == "obs" and r["exact"]) or (panel.kind == "vendor" and r["name"] == self._vendor_term()):
             f = it.font(0)
             f.setBold(True)
             it.setFont(0, f)
         self._set_tip(panel, it, r)
+
+    def _vendor_term(self):
+        return online.package_term(self.term.text().strip())
 
     # ------------------------------------------------------------ what each result is (its card and tooltip)
     @staticmethod
@@ -410,6 +559,16 @@ class FindRepoDialog(QDialog):
                   "packages.") if r.get("description") == "" else "",
                 _("Its newest build is for Fedora {n}, which Fedora no longer keeps: the project may have been "
                   "left behind.").format(n=r["fedora"]) if r.get("stale") else ""]
+        if kind == "vendor":
+            x = r["repo"]
+            others = [p["name"] for p in x["packages"] if p["name"] != r["name"]]
+            desc = r.get("description", "")
+            if desc.strip().rstrip(".") == (r.get("summary") or "").strip().rstrip("."):
+                desc = ""  # some vendors repeat the summary as the description
+            return r.get("summary", ""), desc, [
+                _("The same repository also has: {names}.").format(names=", ".join(others)) if others else "",
+                _("If openSUSE has a package with the same name, the one from openSUSE stays: this repository is "
+                  "added with priority 100.")]
         return r.get("summary", ""), r.get("description", ""), []
 
     def _set_tip(self, panel, it, r):
@@ -439,6 +598,26 @@ class FindRepoDialog(QDialog):
         elif panel.kind == "copr":
             rows = [(_("Built for"), e(r["chroot"])), (_("Version"), e(r["version"])),
                     (_("Home page"), self._link(r.get("homepage") or ""))]
+        elif panel.kind == "vendor":
+            x = r["repo"]
+            k = x.get("key")
+            if k:
+                key = e(k["name"] or "") + "<br>" + e(keys.nice_fpr(k["fingerprint"]))
+                if k.get("revoked") or k.get("expired"):
+                    key += "<br><b>" + e(_("Its owner revoked this key: it must not be used.") if k.get("revoked")
+                                         else _("This key has expired.")) + "</b>"
+                signs = (_("The packages are signed with this key.") if x.get("signed_by_key") else
+                         _("The packages are NOT signed with this key."))
+            else:
+                key = e(x.get("key_error") or "")
+                signs = ""
+            sig = signs + " " + (_("The list of packages is signed too.") if x.get("signed_metadata") else
+                                 _("The list of packages is not signed (only the packages are)."))
+            rows = [(_("Version"), e(r["version"])),
+                    (_("Download"), e(human_size(r["size"])) if r.get("size") else ""),
+                    (_("Repository"), e(x["base"])), (_("Found on"), self._link(x["page"])),
+                    (_("Signing key"), key), (_("Signatures"), e(sig.strip())),
+                    (_("How the site was found"), e(x.get("how") or ""))]
         else:
             rows = [(_("Developer"), e(r.get("developer") or "")), (_("App ID"), e(r["app_id"]))]
         panel.card.show_result(it.icon(0), r["name"], summary, desc, rows, "\n\n".join(n for n in notes if n))
@@ -525,6 +704,10 @@ class FindRepoDialog(QDialog):
         elif panel.kind == "copr":
             self.b_copr_add.setText(_("Add the repository and install…"))
             buttons = (self.b_copr_add, self.b_copr_page)
+        elif panel.kind == "vendor":
+            self.b_web_install.setText(_("Add the repository and install…"))
+            self.b_web_repo.setText(_("Only add the repository…"))
+            buttons = (self.b_web_install, self.b_web_repo, self.b_web_page)
         else:
             self.b_fh_install.setText(_("Install"))
             buttons = (self.b_fh_install, self.b_fh_page)
@@ -592,6 +775,34 @@ class FindRepoDialog(QDialog):
                 + "\n".join(commands_of(add + install)))
             self.b_copr_page.setToolTip(_("Open the page of {project} in the web browser.").format(project=r["project"])
                                         + "\n" + (r.get("page") or ""))
+        elif panel.kind == "vendor":
+            x = r["repo"]
+            plan = self._vendor_actions(r, install=True)
+            have = self._repo_with_url(x["base"])
+            self.b_web_page.setToolTip(_("Open in the web browser the page where the repository was found.") + "\n"
+                                       + x["page"])
+            if not vendor_ok(r):
+                for b in (self.b_web_install, self.b_web_repo):
+                    b.setToolTip(VENDOR_UNCHECKED[3])
+                return
+            self.b_web_install.setText((_("Add the repository and install {name}…").format(name=s) if s else
+                                        _("Add the repository and install it…")) if not have else
+                                       (_("Install {name} from it").format(name=s) if s else
+                                        _("Install it from this repository")))
+            self.b_web_install.setToolTip(
+                _("Asks first, then puts in the queue: trust the signing key of the site, add the repository and "
+                  "install {name} from it.").format(name=r["name"]) + " " + later + "\n"
+                + "\n".join(commands_of(plan)))
+            if have and r.get("installed"):
+                self.b_web_install.setText(_("{name} is installed").format(name=s) if s else _("It is installed"))
+                self.b_web_install.setToolTip(_("This package is already installed, and the repository is already "
+                                                "added here: its updates come with the others."))
+            self.b_web_repo.setText(_("Only add the repository") + ("" if have else "…"))
+            self.b_web_repo.setToolTip(
+                _("This repository is already added here.") if have else
+                _("Asks first, then puts in the queue: trust the signing key of the site and add the repository, "
+                  "without installing anything.") + " " + later + "\n"
+                + "\n".join(commands_of(self._vendor_actions(r, install=False))))
         else:
             self.b_fh_install.setText(_("Install {name}").format(name=s) if s else _("Install it"))
             local_remote = r.get("remote") != "flathub"
@@ -624,6 +835,12 @@ class FindRepoDialog(QDialog):
         elif panel.kind == "copr":
             for b in (self.b_copr_add, self.b_copr_page):
                 b.setEnabled(bool(r))
+        elif panel.kind == "vendor":
+            ok = bool(r) and vendor_ok(r)
+            have = bool(r) and bool(self._repo_with_url(r["repo"]["base"]))
+            self.b_web_install.setEnabled(ok and not (have and r.get("installed")))
+            self.b_web_repo.setEnabled(ok and not have)
+            self.b_web_page.setEnabled(bool(r))
         else:
             hub = self._flathub_remote()
             local_remote = r and r.get("remote") != "flathub"
@@ -653,6 +870,13 @@ class FindRepoDialog(QDialog):
             if not r.get("tumbleweed"):
                 short_ = severity_label(SERIOUS) + " · " + short_
             extra = "<br>" + html.escape(_("Repository: {url}").format(url=r["url"]))
+        elif panel.kind == "vendor":
+            if not vendor_ok(r):
+                short_ = severity_label(SERIOUS) + " · " + short_
+            have = self._repo_with_url(r["repo"]["base"])
+            if have:
+                extra = "<br><i>" + html.escape(_("This repository is already added here as “{name}”.").format(
+                    name=have.get("name") or have["alias"])) + "</i>"
         else:
             if r.get("remote") != "flathub":
                 extra = "<br>" + html.escape(_("From the Flatpak remote “{remote}” configured here.").format(
@@ -797,6 +1021,88 @@ class FindRepoDialog(QDialog):
         link = {"for_repo": alias} if alias else {}  # the queue review: the repository needs this key
         self.ctx.queue.add(Action("key-import", fpr, path=k["path"], name=k.get("name") or project, **link))
         self._queued(self.notice.text() + " " + _("Its signing key too."))
+
+    def _vendor_actions(self, r, install):
+        """What adding a repository found on the authors' site puts in the queue: its key (when rpm does not trust it
+        yet), the repository (priority 100; a list of packages that is not signed is allowed, the packages are still
+        checked) and the package."""
+        x = r["repo"]
+        have = self._repo_with_url(x["base"])
+        alias = have["alias"] if have else self._free_alias(webrepos.alias(x))
+        out = []
+        k = x.get("key")
+        if not have and k and not self._key_known(k["fingerprint"]):
+            out.append(Action("key-import", k["fingerprint"], path=k["path"], name=k.get("name") or x["name"],
+                              for_repo=alias))
+        if not have:
+            out.append(Action("repo-add", alias, url=x["base"], name=x["name"], autorefresh=True, priority=100,
+                              gpg="default" if x.get("signed_metadata") else "allow-unsigned-repo"))
+        if install:
+            out.append(Action("install", f"{alias}:{r['name']}", package=r["name"]))
+        return out
+
+    def _key_known(self, fpr):
+        if not hasattr(self, "_rpm_keys"):
+            try:
+                self._rpm_keys = set(keys.installed_keys())
+            except Exception:
+                self._rpm_keys = set()
+        return fpr in self._rpm_keys or self.ctx.queue.key_state(fpr) == "key-import"
+
+    def vendor_add(self, install):
+        r = self.vendor.current()
+        if not r or not vendor_ok(r):
+            return
+        x = r["repo"]
+        site = _host(x["page"]) or x["page"]
+        plan = self._vendor_actions(r, install)
+        items = []
+        for a in plan:
+            if a.kind == "key-import":
+                k = x["key"]
+                detail = _("Fingerprint: {fpr}").format(fpr=keys.nice_fpr(k["fingerprint"]))
+                detail += "\n" + _("Published on {url}, the address that {site} gives.").format(url=x["key_url"],
+                                                                                          site=site)
+                detail += "\n" + _("The packages of this repository are signed with it.")
+                items.append(("security-high|object-locked|dialog-password",
+                              pgettext("change", "Trust the signing key “{name}”").format(name=k.get("name") or site),
+                              detail))
+            elif a.kind == "repo-add":
+                items.append((REPO_ICON, pgettext("change", "Add the repository “{name}”").format(name=x["name"]),
+                              x["base"] + "\n" + _("Priority 100: what openSUSE also has keeps coming from openSUSE.")))
+            elif a.kind == "install":
+                size = human_size(r["size"]) if r.get("size") else ""
+                items.append(("application-x-rpm|package-x-generic",
+                              pgettext("change", "Install {name}").format(name=r["name"]),
+                              (_("Version {version}, {size} to download.").format(version=r["version"], size=size)
+                               if size else _("Version {version}.").format(version=r["version"]))))
+        color, short_, title, text = trust_of(r, "vendor")
+        if not any(a.kind == "repo-add" for a in plan):  # the repository is already here, or in the queue
+            question = _("Install {name} from the repository of {site}?").format(site=site, name=r["name"])
+        elif install:
+            question = _("Add the repository of {site} and install {name}?").format(site=site, name=r["name"])
+        else:
+            question = _("Add the repository of {site}?").format(site=site)
+        if not confirm(self, question, _("Add them to the queue"), window_title=_("Authors' web sites"),
+                       icon_name="internet-web-browser|applications-internet", items=items,
+                       lead=_("Found on {page}").format(page=x["page"]), warning=title + "\n" + text,
+                       commands_=commands_of(plan),
+                       means=_("it only goes to the queue: nothing changes until you apply it."),
+                       password=False, help_topic="repos", queue=True):
+            return
+        for a in plan:
+            if a.kind == "install":
+                self._install(r["name"], a.target)
+            else:
+                self.ctx.queue.add(a)
+        self._queued(_("Added to the queue: the repository of {site}{and_install}.").format(
+            site=site, and_install=(_(" and {name} from it").format(name=r["name"]) if install else "")))
+        flash_queued(self.b_web_install if install else self.b_web_repo, lambda: self._selected(self.vendor))
+
+    def vendor_page(self):
+        r = self.vendor.current()
+        if r:
+            QDesktopServices.openUrl(QUrl(r["repo"]["page"]))
 
     def flathub_install(self):
         r = self.flathub.current()

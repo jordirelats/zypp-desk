@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-11-30 12:47+0100\n"
+"POT-Creation-Date: 2026-11-30 16:53+0100\n"
 "PO-Revision-Date: 2026-11-25 15:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Catalan\n"
@@ -26,7 +26,7 @@ msgstr "Aquesta AppImage no diu on es publiquen les versions noves a GitHub."
 #: zypp_desk/appimages.py:976
 #, python-brace-format
 msgid "The latest release of {repo} has no AppImage for this computer."
-msgstr "La darrera versió publicada del projecte {repo} no té cap AppImage per a aquest ordinador."
+msgstr "La darrera versió publicada del projecte {repo} no té cap AppImage per a aquest ordinador.La darrera versió publicada del projecte {repo} no té cap AppImage per a aquest ordinador."
 
 #: zypp_desk/appimages.py:985 zypp_desk/websources.py:165
 #: zypp_desk/websources.py:200 zypp_desk/websources.py:256
@@ -295,7 +295,7 @@ msgstr "Processador"
 #: zypp_desk/drivers.py:1265
 #, python-brace-format
 msgid "{names} is not installed: it has the processor's microcode updates."
-msgstr "{names} no està instal·lat: conté les actualitzacions del microcodi del processador."
+msgstr "{names} no està instal·lat: conté les actualitzacions del microcodi del processador.{names} no està instal·lat: conté les actualitzacions del microcodi del processador."
 
 #: zypp_desk/drivers.py:1266
 msgid "Chips on the board or devices without a card of their own."
@@ -379,7 +379,7 @@ msgstr "Proposat: el controlador de NVIDIA per a targetes més antigues (sèrie 
 
 #: zypp_desk/drivers.py:1402
 msgid "Secure Boot is on: at the next start you will be asked to enroll a key."
-msgstr "El Secure Boot està activat: a la pròxima arrencada se't demanarà que registris una clau."
+msgstr "El Secure Boot està activat: a la pròxima arrencada se't demanarà que registris una clau.El Secure Boot està activat: a la pròxima arrencada se't demanarà que registris una clau."
 
 #: zypp_desk/drivers.py:1406
 #, python-brace-format
@@ -538,7 +538,7 @@ msgstr "{what}. Aquest ordinador no és una màquina virtual."
 
 #: zypp_desk/drivers.py:1675
 msgid "Broadcom's own Wi-Fi driver; this computer has no Broadcom card."
-msgstr "Controlador wifi propi de Broadcom; aquest ordinador no té cap targeta Broadcom."
+msgstr "Controlador wifi propi de Broadcom; aquest ordinador no té cap targeta Broadcom.Controlador wifi propi de Broadcom; aquest ordinador no té cap targeta Broadcom."
 
 #: zypp_desk/drivers.py:1680
 #, python-brace-format
@@ -1156,7 +1156,7 @@ msgstr "En tens una còpia. Protegeix-la també (des d'Aplicacions), perquè no 
 
 #: zypp_desk/health.py:827
 msgid "Protect it and save a copy in Applications, so you do not lose it."
-msgstr "Protegeix-la i desa'n una còpia des d'Aplicacions, perquè no la perdis."
+msgstr "Protegeix-la i desa'n una còpia des d'Aplicacions, perquè no la perdis.Protegeix-la i desa'n una còpia des d'Aplicacions, perquè no la perdis."
 
 #: zypp_desk/health.py:829
 #, python-brace-format
@@ -1450,7 +1450,7 @@ msgstr "Firmware que aquest ordinador no fa servir: {size}"
 #: zypp_desk/health.py:1243
 #, python-brace-format
 msgid "This computer uses {used}. The others are for devices it does not have."
-msgstr "Aquest ordinador fa servir: {used}. Els altres són per a dispositius que no té."
+msgstr "Aquest ordinador fa servir: {used}. Els altres són per a dispositius que no té.Aquest ordinador fa servir: {used}. Els altres són per a dispositius que no té."
 
 #: zypp_desk/health.py:1245 zypp_desk/health.py:1246
 #, python-brace-format
@@ -1737,7 +1737,7 @@ msgstr "Buida la cua"
 msgid "Takes every change out of the queue. Nothing has been done yet, so nothing is undone."
 msgstr "Treu tots els canvis de la cua. Encara no s'ha fet res, i per això no es desfà res."
 
-#: zypp_desk/mainwindow.py:305 zypp_desk/pages/findrepo.py:223
+#: zypp_desk/mainwindow.py:305 zypp_desk/pages/findrepo.py:289
 #: zypp_desk/pages/localrpm.py:548 zypp_desk/pages/locks.py:1087
 #: zypp_desk/pages/operations.py:193 zypp_desk/pages/scripts.py:249
 #: zypp_desk/pages/system.py:425 zypp_desk/pages/system.py:658
@@ -1812,7 +1812,7 @@ msgstr "Revisa la cua…"
 
 #: zypp_desk/mainwindow.py:602
 msgid "See every change in the queue, in the order it runs, and take some out."
-msgstr "Mira tots els canvis de la cua, en l'ordre en què s'executen, i treu-ne els que vulguis."
+msgstr "Mira tots els canvis de la cua, en l'ordre en què s'executen, i treu-ne els que vulguis.Mira tots els canvis de la cua, en l'ordre en què s'executen, i treu-ne els que vulguis."
 
 #: zypp_desk/mainwindow.py:604
 msgid "Take every change out of the queue. Nothing on the computer changes."
@@ -2157,7 +2157,7 @@ msgstr "El fitxer està malmès ({what})."
 #: zypp_desk/migrate.py:717 zypp_desk/migrate.py:821
 #, python-brace-format
 msgid "The file holds too many {what} ({n}; at most {limit}): it was not used."
-msgstr "El fitxer té massa {what} ({n}; com a màxim {limit}): no s'ha fet servir."
+msgstr "El fitxer té massa {what} ({n}; com a màxim {limit}): no s'ha fet servir.El fitxer té massa {what} ({n}; com a màxim {limit}): no s'ha fet servir."
 
 #: zypp_desk/migrate.py:733
 msgid "version"
@@ -2173,6 +2173,7 @@ msgid "its address is not one Zypp Desk can use (http or https, without a passwo
 msgstr "l'adreça no és de les que pot fer servir Zypp Desk (http o https, sense contrasenya)"
 
 #: zypp_desk/migrate.py:760 zypp_desk/migrate.py:766 zypp_desk/migrate.py:772
+#: zypp_desk/pages/findrepo.py:248 zypp_desk/pages/findrepo.py:618
 #: zypp_desk/pages/history.py:597 zypp_desk/pages/packages.py:126
 #: zypp_desk/pages/pkgdetails.py:210 zypp_desk/pages/updates.py:1986
 msgid "Repository"
@@ -2191,6 +2192,7 @@ msgid "keys"
 msgstr "claus"
 
 #: zypp_desk/migrate.py:797 zypp_desk/migrate.py:801 zypp_desk/migrate.py:1155
+#: zypp_desk/pages/findrepo.py:619
 msgid "Signing key"
 msgstr "Clau de signatura"
 
@@ -2208,8 +2210,8 @@ msgstr "paquets"
 
 #: zypp_desk/migrate.py:812 zypp_desk/pages/apps.py:1594
 #: zypp_desk/pages/apps.py:1599 zypp_desk/pages/apps.py:1917
-#: zypp_desk/pages/findrepo.py:186 zypp_desk/pages/findrepo.py:187
-#: zypp_desk/pages/updates.py:1986
+#: zypp_desk/pages/findrepo.py:244 zypp_desk/pages/findrepo.py:245
+#: zypp_desk/pages/findrepo.py:248 zypp_desk/pages/updates.py:1986
 msgid "Package"
 msgstr "Paquet"
 
@@ -2453,7 +2455,7 @@ msgstr "El repositori «{name}»"
 msgid "Add it by hand in Repositories."
 msgstr "Afegeix-lo a mà a Repositoris."
 
-#: zypp_desk/online.py:107
+#: zypp_desk/online.py:107 zypp_desk/webrepos.py:98 zypp_desk/webrepos.py:667
 msgid "Only https addresses are allowed."
 msgstr "Només es permeten adreces https."
 
@@ -2467,12 +2469,12 @@ msgstr "El servei ha respost amb un error ({code})."
 msgid "Could not reach the service: {reason}"
 msgstr "No s'ha pogut connectar amb el servei: {reason}"
 
-#: zypp_desk/online.py:123
+#: zypp_desk/online.py:123 zypp_desk/webrepos.py:114
 msgid "The answer is too big."
 msgstr "La resposta és massa gran."
 
 #: zypp_desk/online.py:179 zypp_desk/online.py:374
-#: zypp_desk/pages/findrepo.py:297
+#: zypp_desk/pages/findrepo.py:371 zypp_desk/webrepos.py:663
 msgid "Type a package name: letters, digits and . _ + - only."
 msgstr "Escriu el nom d'un paquet (només lletres, xifres i . _ + -)."
 
@@ -2930,7 +2932,7 @@ msgstr "Mostra només les aplicacions Flatpak"
 
 #: zypp_desk/pages/apps.py:493
 msgid "Show only the programs installed from files downloaded from the web"
-msgstr "Mostra només els programes instal·lats des de fitxers baixats de la web"
+msgstr "Mostra només els programes instal·lats des de fitxers baixats de la webMostra només els programes instal·lats des de fitxers baixats de la web"
 
 #: zypp_desk/pages/apps.py:494
 msgid "Show only the web apps of your browsers"
@@ -3030,8 +3032,9 @@ msgid "in the queue"
 msgstr "a la cua"
 
 #: zypp_desk/pages/apps.py:820 zypp_desk/pages/apps.py:1922
-#: zypp_desk/pages/findrepo.py:370 zypp_desk/pages/findrepo.py:377
-#: zypp_desk/pages/pkgdetails.py:440 zypp_desk/simulation.py:309
+#: zypp_desk/pages/findrepo.py:512 zypp_desk/pages/findrepo.py:519
+#: zypp_desk/pages/findrepo.py:523 zypp_desk/pages/pkgdetails.py:440
+#: zypp_desk/simulation.py:309
 msgid "installed"
 msgstr "instal·lat"
 
@@ -3238,8 +3241,9 @@ msgid "Size"
 msgstr "Mida"
 
 #: zypp_desk/pages/apps.py:1025 zypp_desk/pages/apps.py:1600
-#: zypp_desk/pages/findrepo.py:186 zypp_desk/pages/findrepo.py:187
-#: zypp_desk/pages/findrepo.py:437 zypp_desk/pages/findrepo.py:440
+#: zypp_desk/pages/findrepo.py:244 zypp_desk/pages/findrepo.py:245
+#: zypp_desk/pages/findrepo.py:248 zypp_desk/pages/findrepo.py:596
+#: zypp_desk/pages/findrepo.py:599 zypp_desk/pages/findrepo.py:616
 #: zypp_desk/pages/flatpak.py:25 zypp_desk/pages/flatpak.py:121
 #: zypp_desk/pages/flatpak.py:157 zypp_desk/pages/packages.py:126
 #: zypp_desk/pages/pkgdetails.py:210 zypp_desk/pages/pkgdetails.py:477
@@ -3400,7 +3404,7 @@ msgstr "Busca una versió nova…"
 
 #: zypp_desk/pages/apps.py:1113
 msgid "Opens in your browser the page where its publisher puts new versions."
-msgstr "Obre al navegador la pàgina on qui la publica hi posa les versions noves."
+msgstr "Obre al navegador la pàgina on qui la publica hi posa les versions noves.Obre al navegador la pàgina on qui la publica hi posa les versions noves."
 
 #: zypp_desk/pages/apps.py:1116
 msgid "The file does not say where new versions are published: Zypp Desk asks you for its GitHub project first, then looks there. Nothing is downloaded."
@@ -3560,7 +3564,7 @@ msgstr "Ocupa el lloc de la que tens"
 
 #: zypp_desk/pages/apps.py:1297
 msgid "Same name and folder: the menu entries keep working."
-msgstr "Mateix nom i mateixa carpeta: els accessos del menú continuen funcionant."
+msgstr "Mateix nom i mateixa carpeta: els accessos del menú continuen funcionant.Mateix nom i mateixa carpeta: els accessos del menú continuen funcionant."
 
 #: zypp_desk/pages/apps.py:1298
 #, python-brace-format
@@ -3734,7 +3738,7 @@ msgstr "A {folder} ja hi ha un fitxer que es diu {file}: anirà a la paperera."
 #: zypp_desk/pages/apps.py:1463 zypp_desk/pages/bridges.py:44
 #: zypp_desk/pages/drivers.py:441 zypp_desk/pages/drivers.py:569
 #: zypp_desk/pages/drivers.py:595 zypp_desk/pages/drivers.py:628
-#: zypp_desk/pages/findrepo.py:782 zypp_desk/pages/flatpak.py:618
+#: zypp_desk/pages/findrepo.py:1006 zypp_desk/pages/flatpak.py:618
 #: zypp_desk/pages/flatpak.py:652 zypp_desk/pages/history.py:376
 #: zypp_desk/pages/keys.py:651 zypp_desk/pages/repos.py:1204
 #: zypp_desk/pages/repos.py:1388 zypp_desk/pages/scripts.py:195
@@ -3839,7 +3843,7 @@ msgid "Origin"
 msgstr "Origen"
 
 #: zypp_desk/pages/apps.py:1589 zypp_desk/pages/apps.py:1920
-#: zypp_desk/pages/findrepo.py:443
+#: zypp_desk/pages/findrepo.py:622
 msgid "App ID"
 msgstr "ID de l'aplicació"
 
@@ -3883,7 +3887,7 @@ msgid "In the queue: {change}."
 msgstr "A la cua: {change}."
 
 #: zypp_desk/pages/apps.py:1621 zypp_desk/pages/apps.py:1874
-#: zypp_desk/pages/apps.py:1933 zypp_desk/pages/findrepo.py:543
+#: zypp_desk/pages/apps.py:1933 zypp_desk/pages/findrepo.py:726
 #: zypp_desk/pages/flatpak.py:294 zypp_desk/pages/flatpak.py:329
 #: zypp_desk/pages/keys.py:646 zypp_desk/pages/packages.py:523
 #: zypp_desk/pages/repos.py:1405 zypp_desk/pages/zyppconf.py:549
@@ -3907,7 +3911,7 @@ msgstr "Actualitza {name}"
 #: zypp_desk/pages/apps.py:1633
 #, python-brace-format
 msgid "Puts the update of {name} to {version} in the queue ({command})."
-msgstr "Posa a la cua l'actualització del programa {name} a la versió {version} ({command})."
+msgstr "Posa a la cua l'actualització del programa {name} a la versió {version} ({command}).Posa a la cua l'actualització del programa {name} a la versió {version} ({command})."
 
 #: zypp_desk/pages/apps.py:1638 zypp_desk/pages/apps.py:1936
 msgid "Drop it from the queue"
@@ -4043,7 +4047,7 @@ msgid "Nothing found. Try another word, or every source."
 msgstr "No s'ha trobat res. Prova una altra paraula, o totes les fonts."
 
 #: zypp_desk/pages/apps.py:1864 zypp_desk/pages/apps.py:1959
-#: zypp_desk/pages/findrepo.py:551 zypp_desk/pages/findrepo.py:596
+#: zypp_desk/pages/findrepo.py:734 zypp_desk/pages/findrepo.py:807
 #: zypp_desk/pages/flatpak.py:323 zypp_desk/pages/packages.py:495
 #, python-brace-format
 msgid "Install {name}"
@@ -4100,8 +4104,8 @@ msgstr "no instal·lat"
 msgid "Flatpak apps run isolated from the system and bring what they need with them; they take more space and are updated apart from zypper."
 msgstr "Les aplicacions Flatpak funcionen aïllades del sistema i porten amb elles el que necessiten; ocupen més espai i s'actualitzen a part de zypper."
 
-#: zypp_desk/pages/apps.py:1959 zypp_desk/pages/findrepo.py:551
-#: zypp_desk/pages/findrepo.py:596
+#: zypp_desk/pages/apps.py:1959 zypp_desk/pages/findrepo.py:734
+#: zypp_desk/pages/findrepo.py:807
 msgid "Install it"
 msgstr "Instal·la'l"
 
@@ -4338,7 +4342,7 @@ msgstr "{program} encara el necessita: si treus el pont, també es treu {program
 
 #: zypp_desk/pages/bridges.py:402
 msgid "both removals go to the queue. Nothing is removed until you apply it."
-msgstr "les dues desinstal·lacions van a la cua. No es treu res fins que no l'apliquis."
+msgstr "les dues desinstal·lacions van a la cua. No es treu res fins que no l'apliquis.les dues desinstal·lacions van a la cua. No es treu res fins que no l'apliquis."
 
 #: zypp_desk/pages/bridges.py:404
 msgid "Put both removals in the queue"
@@ -4455,7 +4459,7 @@ msgstr "No s'ha pogut llegir el maquinari: {error}"
 
 #: zypp_desk/pages/drivers.py:317
 msgid "Zypp Desk found no graphics, network, sound or printer to show."
-msgstr "Zypp Desk no ha trobat ni gràfics, ni xarxa, ni so, ni impressores per mostrar."
+msgstr "Zypp Desk no ha trobat ni gràfics, ni xarxa, ni so, ni impressores per mostrar.Zypp Desk no ha trobat ni gràfics, ni xarxa, ni so, ni impressores per mostrar."
 
 #: zypp_desk/pages/drivers.py:342
 msgid "The package that brings all the others; it stays locked."
@@ -4565,7 +4569,7 @@ msgstr "El Secure Boot està desactivat en aquest ordinador. Si algun dia l'acti
 
 #: zypp_desk/pages/drivers.py:472
 msgid "openSUSE signs this kernel part, so it also starts with Secure Boot on."
-msgstr "openSUSE signa aquesta part del nucli, i per això també arrenca amb el Secure Boot activat."
+msgstr "openSUSE signa aquesta part del nucli, i per això també arrenca amb el Secure Boot activat.openSUSE signa aquesta part del nucli, i per això també arrenca amb el Secure Boot activat."
 
 #: zypp_desk/pages/drivers.py:474
 msgid "Secure Boot is on. This driver is signed with a key made on this computer, so at the next start a blue screen (MokManager) asks to enroll it: choose “Enroll MOK”, then “Continue” and “Yes”, and type the root password (the keyboard there is English, US). If you skip it, the computer starts with nouveau, and you can enroll the key at a later start."
@@ -4610,11 +4614,12 @@ msgstr "Confiar en la clau de signatura de NVIDIA"
 #: zypp_desk/pages/drivers.py:532
 #, python-brace-format
 msgid "Fingerprint {fpr}. NVIDIA signs its repository for openSUSE with it."
-msgstr "Empremta {fpr}. NVIDIA la fa servir per signar el seu repositori per a openSUSE."
+msgstr "Empremta {fpr}. NVIDIA la fa servir per signar el seu repositori per a openSUSE.Empremta {fpr}. NVIDIA la fa servir per signar el seu repositori per a openSUSE."
 
-#: zypp_desk/pages/drivers.py:536 zypp_desk/pages/findrepo.py:707
-#: zypp_desk/pages/repotools.py:705 zypp_desk/pages/repotools.py:734
-#: zypp_desk/pages/websources.py:650 zypp_desk/txqueue.py:180
+#: zypp_desk/pages/drivers.py:536 zypp_desk/pages/findrepo.py:931
+#: zypp_desk/pages/findrepo.py:1071 zypp_desk/pages/repotools.py:705
+#: zypp_desk/pages/repotools.py:734 zypp_desk/pages/websources.py:650
+#: zypp_desk/txqueue.py:180
 #, python-brace-format
 msgctxt "change"
 msgid "Add the repository “{name}”"
@@ -4680,7 +4685,7 @@ msgstr "Zypp Desk posarà això a la cua, en aquest ordre:"
 #: zypp_desk/pages/drivers.py:572
 #, python-brace-format
 msgid "Added to the queue: NVIDIA's driver, series {series} ({flavor} kernel)."
-msgstr "Posat a la cua: el controlador de NVIDIA, sèrie {series} (nucli {flavor})."
+msgstr "Posat a la cua: el controlador de NVIDIA, sèrie {series} (nucli {flavor}).Posat a la cua: el controlador de NVIDIA, sèrie {series} (nucli {flavor})."
 
 #: zypp_desk/pages/drivers.py:581
 msgid "openSUSE's non-free repository: programs openSUSE may share but not as free software."
@@ -4729,8 +4734,9 @@ msgstr "Firmware que ha demanat un controlador: el carrega quan s'engega."
 msgid "For a device of this computer."
 msgstr "Per a un dispositiu d'aquest ordinador."
 
-#: zypp_desk/pages/drivers.py:616 zypp_desk/pages/findrepo.py:709
-#: zypp_desk/pages/repotools.py:737 zypp_desk/txqueue.py:272
+#: zypp_desk/pages/drivers.py:616 zypp_desk/pages/findrepo.py:933
+#: zypp_desk/pages/findrepo.py:1076 zypp_desk/pages/repotools.py:737
+#: zypp_desk/txqueue.py:272
 #, python-brace-format
 msgctxt "change"
 msgid "Install {name}"
@@ -4771,7 +4777,7 @@ msgstr[1] "Posat a la cua: instal·lar {names}."
 msgid "Packages"
 msgstr "Paquets"
 
-#: zypp_desk/pages/expert.py:76 zypp_desk/pages/findrepo.py:175
+#: zypp_desk/pages/expert.py:76 zypp_desk/pages/findrepo.py:233
 #: zypp_desk/pages/flatpak.py:150 zypp_desk/pages/flatpak.py:173
 #: zypp_desk/pages/locks.py:1059 zypp_desk/pages/packages.py:61
 msgid "Search"
@@ -5180,7 +5186,7 @@ msgstr "Un fitxer baixat va a la cua des del mateix fitxer (obre'l amb Zypp Desk
 
 #: zypp_desk/pages/expert.py:852
 msgid "The queue installs only packages from one repository. Use “Run”."
-msgstr "D'un repositori concret, la cua només instal·la paquets. Fes servir «Executa»."
+msgstr "D'un repositori concret, la cua només instal·la paquets. Fes servir «Executa».D'un repositori concret, la cua només instal·la paquets. Fes servir «Executa»."
 
 #: zypp_desk/pages/expert.py:868
 msgid "The priority must be a whole number, 1 or more."
@@ -5233,499 +5239,708 @@ msgstr "Executar «zypper {command}»?"
 msgid "Yes, run it"
 msgstr "Sí, executa-la"
 
-#: zypp_desk/pages/findrepo.py:37
+#: zypp_desk/pages/findrepo.py:44
 msgid "Official"
 msgstr "Oficial"
 
-#: zypp_desk/pages/findrepo.py:37
+#: zypp_desk/pages/findrepo.py:44
 msgid "Official Tumbleweed package"
 msgstr "Paquet oficial de Tumbleweed"
 
-#: zypp_desk/pages/findrepo.py:38
+#: zypp_desk/pages/findrepo.py:45
 msgid "Built and tested by openSUSE for Tumbleweed. It is already in your openSUSE repositories: no repository needs to be added."
 msgstr "Fet i provat per openSUSE per a Tumbleweed. Ja és als teus repositoris d'openSUSE: no cal afegir cap repositori."
 
-#: zypp_desk/pages/findrepo.py:40
+#: zypp_desk/pages/findrepo.py:47
 msgid "Community team"
 msgstr "Equip de la comunitat"
 
-#: zypp_desk/pages/findrepo.py:40
+#: zypp_desk/pages/findrepo.py:47
 msgid "openSUSE community project"
 msgstr "Projecte de la comunitat d'openSUSE"
 
-#: zypp_desk/pages/findrepo.py:41
+#: zypp_desk/pages/findrepo.py:48
 msgid "A project of the openSUSE Build Service kept by a team, often the place where the official package is prepared. It is built for Tumbleweed and is usually safe, but it can bring newer libraries than the official ones."
 msgstr "Un projecte de l'openSUSE Build Service que manté un equip, sovint el lloc on es prepara el paquet oficial. Està fet per a Tumbleweed i normalment és segur, però pot portar biblioteques més noves que les oficials."
 
-#: zypp_desk/pages/findrepo.py:44
+#: zypp_desk/pages/findrepo.py:51
 msgid "One person"
 msgstr "Una persona"
 
-#: zypp_desk/pages/findrepo.py:44
+#: zypp_desk/pages/findrepo.py:51
 msgid "Personal project of one person"
 msgstr "Projecte personal d'una sola persona"
 
-#: zypp_desk/pages/findrepo.py:45
+#: zypp_desk/pages/findrepo.py:52
 msgid "Projects whose name starts with home: belong to one person of the openSUSE Build Service. It is built for Tumbleweed, but nobody else reviews it and it can stop being updated at any time. Use it only if you trust this person or nothing better exists."
 msgstr "Els projectes que comencen per home: són d'una sola persona de l'openSUSE Build Service. Està fet per a Tumbleweed, però ningú més no el revisa i pot deixar d'actualitzar-se en qualsevol moment. Fes-lo servir només si et fies d'aquesta persona o si no hi ha res millor."
 
-#: zypp_desk/pages/findrepo.py:48
+#: zypp_desk/pages/findrepo.py:55
 msgid "Built for Fedora, not for openSUSE"
 msgstr "Fet per a Fedora, no per a openSUSE"
 
-#: zypp_desk/pages/findrepo.py:48
+#: zypp_desk/pages/findrepo.py:55
 msgid "Made for Fedora"
 msgstr "Per a Fedora"
 
-#: zypp_desk/pages/findrepo.py:49
+#: zypp_desk/pages/findrepo.py:56
 msgid "COPR builds packages for Fedora. Library names and dependencies are different in openSUSE, so installing them can fail or break other programs. Use it only when nothing else exists; a Flatpak app is a safer choice."
 msgstr "COPR fa paquets per a Fedora. A openSUSE els noms de les biblioteques i les dependències són diferents, i instal·lar-los pot fallar o espatllar altres programes. Fes-lo servir només quan no hi hagi res més; una aplicació Flatpak és una opció més segura."
 
-#: zypp_desk/pages/findrepo.py:52
+#: zypp_desk/pages/findrepo.py:59
 msgid "Verified"
 msgstr "Verificat"
 
-#: zypp_desk/pages/findrepo.py:52
+#: zypp_desk/pages/findrepo.py:59
 msgid "Verified on Flathub"
 msgstr "Verificat a Flathub"
 
-#: zypp_desk/pages/findrepo.py:53
+#: zypp_desk/pages/findrepo.py:60
 msgid "The developers of the program confirmed on Flathub that this app is theirs. Flatpak apps run apart from the system and do not touch openSUSE packages."
 msgstr "Els desenvolupadors del programa han confirmat a Flathub que aquesta aplicació és seva. Les aplicacions Flatpak funcionen a part del sistema i no toquen els paquets d'openSUSE."
 
-#: zypp_desk/pages/findrepo.py:55
+#: zypp_desk/pages/findrepo.py:62
 msgid "Not verified"
 msgstr "No verificat"
 
-#: zypp_desk/pages/findrepo.py:55
+#: zypp_desk/pages/findrepo.py:62
 msgid "Not verified on Flathub"
 msgstr "No verificat a Flathub"
 
-#: zypp_desk/pages/findrepo.py:56
+#: zypp_desk/pages/findrepo.py:63
 msgid "Someone packaged it for Flathub, but the developers of the program have not confirmed it. Flatpak apps run apart from the system and do not touch openSUSE packages."
 msgstr "Algú l'ha empaquetat per a Flathub, però els desenvolupadors del programa no ho han confirmat. Les aplicacions Flatpak funcionen a part del sistema i no toquen els paquets d'openSUSE."
 
-#: zypp_desk/pages/findrepo.py:59
+#: zypp_desk/pages/findrepo.py:66
 msgid "Built for Tumbleweed on COPR"
 msgstr "Fet per a Tumbleweed a COPR"
 
-#: zypp_desk/pages/findrepo.py:60
+#: zypp_desk/pages/findrepo.py:67
 msgid "This COPR project also builds for openSUSE Tumbleweed, so the dependencies fit, but it is made by one person or team on Fedora's build service and nobody at openSUSE reviews it."
 msgstr "Aquest projecte de COPR també fa paquets per a openSUSE Tumbleweed, i per això les dependències encaixen, però el fa una persona o un equip al servei de construcció de Fedora i ningú d'openSUSE no el revisa."
 
-#: zypp_desk/pages/findrepo.py:67
+#: zypp_desk/pages/findrepo.py:71
+msgid "Authors"
+msgstr "Dels autors"
+
+#: zypp_desk/pages/findrepo.py:71
+msgid "Repository of the program's authors"
+msgstr "Repositori dels autors del programa"
+
+#: zypp_desk/pages/findrepo.py:72
+msgid "The authors of the program publish it on their own web site. openSUSE does not review it, but Zypp Desk checked that its packages are signed with the key that the site publishes. It is added with priority 100: a package that openSUSE also has keeps coming from openSUSE."
+msgstr "Els autors del programa el publiquen al seu web. openSUSE no el revisa, però Zypp Desk ha comprovat que els paquets estan signats amb la clau que publica el web. S'afegeix amb prioritat 100: si openSUSE també té un paquet, continua venint d'openSUSE."
+
+#: zypp_desk/pages/findrepo.py:75
+msgid "Authors' repository made for Fedora or Red Hat"
+msgstr "Repositori dels autors fet per a Fedora o Red Hat"
+
+#: zypp_desk/pages/findrepo.py:75
+msgid "Made for Red Hat"
+msgstr "Fet per a Red Hat"
+
+#: zypp_desk/pages/findrepo.py:76
+msgid "The authors publish it for Fedora or Red Hat. The packages are signed with the site's key, but library names can differ in openSUSE, so installing them can fail."
+msgstr "Els autors el publiquen per a Fedora o Red Hat. Els paquets estan signats amb la clau del web, però a openSUSE les biblioteques poden tenir un altre nom, i la instal·lació pot fallar."
+
+#: zypp_desk/pages/findrepo.py:78
+msgid "Its packages could not be checked"
+msgstr "No se n'han pogut comprovar els paquets"
+
+#: zypp_desk/pages/findrepo.py:78
+msgid "Not checked"
+msgstr "Sense comprovar"
+
+#: zypp_desk/pages/findrepo.py:79
+msgid "The packages are not signed with the key that the site publishes, or the site does not say which key it is. Zypp Desk does not add it."
+msgstr "Els paquets no estan signats amb la clau que publica el web, o el web no diu quina clau és. Zypp Desk no l'afegeix."
+
+#: zypp_desk/pages/findrepo.py:103
 msgid "Tumbleweed build"
 msgstr "Per a Tumbleweed"
 
-#: zypp_desk/pages/findrepo.py:82 zypp_desk/pages/findrepo.py:431
+#: zypp_desk/pages/findrepo.py:118 zypp_desk/pages/findrepo.py:590
 msgid "Choose a result from the list."
 msgstr "Tria un resultat de la llista."
 
-#: zypp_desk/pages/findrepo.py:154
+#: zypp_desk/pages/findrepo.py:175
+msgid "Another web site:"
+msgstr "Un altre web:"
+
+#: zypp_desk/pages/findrepo.py:177
+msgid "https://… the program's web address, if the site found is not the right one"
+msgstr "https://… l'adreça web del programa, si el web trobat no és el bo"
+
+#: zypp_desk/pages/findrepo.py:181
+msgid "Look there"
+msgstr "Busca-hi"
+
+#: zypp_desk/pages/findrepo.py:182
+msgid "Read this web site, and the pages of it about installing on Linux, looking for an RPM repository. It changes nothing."
+msgstr "Llegeix aquest web, i les seves pàgines sobre com instal·lar a Linux, buscant-hi un repositori RPM. No canvia res."
+
+#: zypp_desk/pages/findrepo.py:206
 msgid "Find software on line"
 msgstr "Cerca programari a Internet"
 
-#: zypp_desk/pages/findrepo.py:169
+#: zypp_desk/pages/findrepo.py:227
 msgid "Name of the program or package, for example zed"
 msgstr "Nom del programa o del paquet, per exemple zed"
 
-#: zypp_desk/pages/findrepo.py:177
+#: zypp_desk/pages/findrepo.py:235
 msgid "Look for this name in the openSUSE Build Service, Fedora COPR and Flathub. Only the name is sent. It changes nothing."
 msgstr "Busca aquest nom a l'openSUSE Build Service, a Fedora COPR i a Flathub. Només s'envia el nom. No canvia res."
 
-#: zypp_desk/pages/findrepo.py:181
-msgid "Looks in the openSUSE Build Service, in Fedora COPR and in Flathub. Only the name you type is sent. Nothing changes until you press “Apply the queue…” in the queue bar."
-msgstr "Busca a l'openSUSE Build Service, a Fedora COPR i a Flathub. Només s'envia el nom que escrius. No canvia res fins que no premis «Aplica la cua…» a la barra de la cua."
+#: zypp_desk/pages/findrepo.py:239
+msgid "Looks in the openSUSE Build Service, in Fedora COPR, in Flathub and on the program's own web site. Only the name you type is sent. Nothing changes until you press “Apply the queue…” in the queue bar."
+msgstr "Busca a l'openSUSE Build Service, a Fedora COPR, a Flathub i al web del mateix programa. Només s'envia el nom que escrius. No canvia res fins que prems «Aplica la cua…» a la barra de la cua."
 
-#: zypp_desk/pages/findrepo.py:186 zypp_desk/pages/findrepo.py:437
+#: zypp_desk/pages/findrepo.py:244 zypp_desk/pages/findrepo.py:596
 msgid "Project"
 msgstr "Projecte"
 
-#: zypp_desk/pages/findrepo.py:186 zypp_desk/pages/findrepo.py:187
-#: zypp_desk/pages/findrepo.py:189
+#: zypp_desk/pages/findrepo.py:244 zypp_desk/pages/findrepo.py:245
+#: zypp_desk/pages/findrepo.py:247 zypp_desk/pages/findrepo.py:248
 msgid "Trust"
 msgstr "Confiança"
 
-#: zypp_desk/pages/findrepo.py:187 zypp_desk/pages/findrepo.py:440
+#: zypp_desk/pages/findrepo.py:245 zypp_desk/pages/findrepo.py:599
 #: zypp_desk/pages/localrpm.py:887
 msgid "Built for"
 msgstr "Fet per a"
 
-#: zypp_desk/pages/findrepo.py:187
+#: zypp_desk/pages/findrepo.py:245
 msgid "COPR project"
 msgstr "Projecte de COPR"
 
-#: zypp_desk/pages/findrepo.py:189
+#: zypp_desk/pages/findrepo.py:247
 msgid "App"
 msgstr "Aplicació"
 
-#: zypp_desk/pages/findrepo.py:189 zypp_desk/pages/findrepo.py:443
+#: zypp_desk/pages/findrepo.py:247 zypp_desk/pages/findrepo.py:622
 msgid "Developer"
 msgstr "Desenvolupador"
 
-#: zypp_desk/pages/findrepo.py:189 zypp_desk/pages/packages.py:126
+#: zypp_desk/pages/findrepo.py:247 zypp_desk/pages/packages.py:126
 msgid "Summary"
 msgstr "Resum"
 
-#: zypp_desk/pages/findrepo.py:190 zypp_desk/pages/findrepo.py:286
-#: zypp_desk/pages/findrepo.py:323
+#: zypp_desk/pages/findrepo.py:250 zypp_desk/pages/findrepo.py:353
+#: zypp_desk/pages/findrepo.py:446
 msgid "openSUSE Build Service"
 msgstr "openSUSE Build Service"
 
-#: zypp_desk/pages/findrepo.py:191 zypp_desk/pages/findrepo.py:286
-#: zypp_desk/pages/findrepo.py:323 zypp_desk/pages/findrepo.py:706
+#: zypp_desk/pages/findrepo.py:251 zypp_desk/pages/findrepo.py:353
+#: zypp_desk/pages/findrepo.py:446 zypp_desk/pages/findrepo.py:930
 msgid "Fedora COPR"
 msgstr "Fedora COPR"
 
-#: zypp_desk/pages/findrepo.py:192 zypp_desk/pages/findrepo.py:287
-#: zypp_desk/pages/findrepo.py:323
+#: zypp_desk/pages/findrepo.py:252 zypp_desk/pages/findrepo.py:354
+#: zypp_desk/pages/findrepo.py:446
 msgid "Flathub"
 msgstr "Flathub"
 
-#: zypp_desk/pages/findrepo.py:197 zypp_desk/pages/findrepo.py:202
-#: zypp_desk/pages/findrepo.py:522 zypp_desk/pages/findrepo.py:526
+#: zypp_desk/pages/findrepo.py:253 zypp_desk/pages/findrepo.py:354
+#: zypp_desk/pages/findrepo.py:447 zypp_desk/pages/findrepo.py:1086
+msgid "Authors' web sites"
+msgstr "Webs dels autors"
+
+#: zypp_desk/pages/findrepo.py:258 zypp_desk/pages/findrepo.py:263
+#: zypp_desk/pages/findrepo.py:276 zypp_desk/pages/findrepo.py:701
+#: zypp_desk/pages/findrepo.py:705 zypp_desk/pages/findrepo.py:708
 msgid "Add the repository and install…"
 msgstr "Afegeix el repositori i instal·la…"
 
-#: zypp_desk/pages/findrepo.py:198 zypp_desk/pages/findrepo.py:523
+#: zypp_desk/pages/findrepo.py:259 zypp_desk/pages/findrepo.py:275
+#: zypp_desk/pages/findrepo.py:702 zypp_desk/pages/findrepo.py:709
 msgid "Only add the repository…"
 msgstr "Només afegeix el repositori…"
 
-#: zypp_desk/pages/findrepo.py:199 zypp_desk/pages/findrepo.py:203
+#: zypp_desk/pages/findrepo.py:260 zypp_desk/pages/findrepo.py:264
 msgid "Open the project page"
 msgstr "Obre la pàgina del projecte"
 
-#: zypp_desk/pages/findrepo.py:206
+#: zypp_desk/pages/findrepo.py:267
 msgid "Open on Flathub"
 msgstr "Obre a Flathub"
 
-#: zypp_desk/pages/findrepo.py:207
+#: zypp_desk/pages/findrepo.py:268
 msgid "Open the Flatpak page"
 msgstr "Obre la pàgina de Flatpak"
 
-#: zypp_desk/pages/findrepo.py:208
+#: zypp_desk/pages/findrepo.py:269
 msgid "Close this window and go to Flatpak, where the Flathub remote can be added."
 msgstr "Tanca aquesta finestra i ves a Flatpak, on es pot afegir el remot de Flathub."
 
-#: zypp_desk/pages/findrepo.py:209 zypp_desk/pages/findrepo.py:529
+#: zypp_desk/pages/findrepo.py:270 zypp_desk/pages/findrepo.py:712
 #: zypp_desk/pages/pkgdetails.py:193
 msgid "Install"
 msgstr "Instal·la"
 
-#: zypp_desk/pages/findrepo.py:216 zypp_desk/pages/help.py:98
+#: zypp_desk/pages/findrepo.py:274
+msgid "Open the page it comes from"
+msgstr "Obre la pàgina d'on surt"
+
+#: zypp_desk/pages/findrepo.py:282 zypp_desk/pages/help.py:98
 #: zypp_desk/pages/locks.py:1080 zypp_desk/pages/problems.py:558
 #: zypp_desk/question.py:395 zypp_desk/question.py:409
 msgid "Help"
 msgstr "Ajuda"
 
-#: zypp_desk/pages/findrepo.py:220 zypp_desk/pages/locks.py:1084
+#: zypp_desk/pages/findrepo.py:286 zypp_desk/pages/locks.py:1084
 #: zypp_desk/pages/problems.py:561 zypp_desk/question.py:398
 msgid "What this means, in the help, in a small window over this one. Nothing changes."
 msgstr "Què vol dir això, a l'ajuda, en una finestra petita a sobre d'aquesta. No canvia res."
 
-#: zypp_desk/pages/findrepo.py:224 zypp_desk/pages/locks.py:1088
+#: zypp_desk/pages/findrepo.py:290 zypp_desk/pages/locks.py:1088
 msgid "Close this window. What you put in the queue stays there."
 msgstr "Tanca aquesta finestra. El que hagis posat a la cua s'hi queda."
 
-#: zypp_desk/pages/findrepo.py:289 zypp_desk/pages/flatpak.py:466
+#: zypp_desk/pages/findrepo.py:356 zypp_desk/pages/flatpak.py:466
 #: zypp_desk/pages/locks.py:1111 zypp_desk/pages/packages.py:256
 #: zypp_desk/pages/websources.py:278
 msgid "Searching…"
 msgstr "Cercant…"
 
-#: zypp_desk/pages/findrepo.py:325
+#: zypp_desk/pages/findrepo.py:363
+msgid "Looking for the program's web site and reading it: it takes a few seconds…"
+msgstr "Busco el web del programa i el llegeixo: triga uns segons…"
+
+#: zypp_desk/pages/findrepo.py:384
+msgid "Type the program's name above and its web address here."
+msgstr "Escriu el nom del programa a dalt, i l'adreça del seu web aquí."
+
+#: zypp_desk/pages/findrepo.py:389 zypp_desk/webrepos.py:674
+#, python-brace-format
+msgid "Reading {site}…"
+msgstr "Llegint {site}…"
+
+#: zypp_desk/pages/findrepo.py:449
 #, python-brace-format
 msgid "Could not search: {error}"
 msgstr "No s'ha pogut cercar: {error}"
 
-#: zypp_desk/pages/findrepo.py:332
+#: zypp_desk/pages/findrepo.py:465
+#, python-brace-format
+msgid "The authors publish {n} repository on {sites}."
+msgid_plural "The authors publish {n} repositories on {sites}."
+msgstr[0] "Els autors publiquen {n} repositori a {sites}."
+msgstr[1] "Els autors publiquen {n} repositoris a {sites}."
+
+#: zypp_desk/pages/findrepo.py:468
+#, python-brace-format
+msgid "No RPM repository was found on {sites}. Some programs only offer an .rpm file to download: Web sources can follow its new versions."
+msgstr "No s'ha trobat cap repositori RPM a {sites}. Alguns programes només ofereixen un fitxer .rpm per baixar: Fonts web en pot seguir les versions noves."
+
+#: zypp_desk/pages/findrepo.py:472
+msgid "The program's web site was not found. Write its address below."
+msgstr "No s'ha trobat el web del programa. Escriu-ne l'adreça a sota."
+
+#: zypp_desk/pages/findrepo.py:474
 msgid "Nothing found with this name."
 msgstr "No s'ha trobat res amb aquest nom."
 
-#: zypp_desk/pages/findrepo.py:335
+#: zypp_desk/pages/findrepo.py:477
 #, python-brace-format
 msgid "{n} project publishes exactly this name for Tumbleweed; similar names follow."
 msgid_plural "{n} projects publish exactly this name for Tumbleweed; similar names follow."
 msgstr[0] "{n} projecte publica exactament aquest nom per a Tumbleweed; després venen noms semblants."
 msgstr[1] "{n} projectes publiquen exactament aquest nom per a Tumbleweed; després venen noms semblants."
 
-#: zypp_desk/pages/findrepo.py:338
+#: zypp_desk/pages/findrepo.py:480
 msgid "No project publishes exactly this name; these names are similar."
 msgstr "Cap projecte no publica exactament aquest nom; aquests noms s'hi assemblen."
 
-#: zypp_desk/pages/findrepo.py:340
+#: zypp_desk/pages/findrepo.py:482
 #, python-brace-format
 msgid "{n} COPR project built a package with this exact name."
 msgid_plural "{n} COPR projects built a package with this exact name."
 msgstr[0] "{n} projecte de COPR ha fet un paquet amb aquest nom exacte."
 msgstr[1] "{n} projectes de COPR han fet un paquet amb aquest nom exacte."
 
-#: zypp_desk/pages/findrepo.py:344
+#: zypp_desk/pages/findrepo.py:486
 #, python-brace-format
 msgid "{n} app found."
 msgid_plural "{n} apps found."
 msgstr[0] "S'ha trobat {n} aplicació."
 msgstr[1] "S'han trobat {n} aplicacions."
 
-#: zypp_desk/pages/findrepo.py:346
+#: zypp_desk/pages/findrepo.py:488
 #, python-brace-format
 msgid "Looked for as the package name “{name}”."
 msgstr "S'ha buscat amb el nom de paquet «{name}»."
 
-#: zypp_desk/pages/findrepo.py:400
+#: zypp_desk/pages/findrepo.py:549
 msgid "Looking up its description…"
 msgstr "S'està buscant què és…"
 
-#: zypp_desk/pages/findrepo.py:403
+#: zypp_desk/pages/findrepo.py:552
 msgid "Its description could not be read."
 msgstr "No s'ha pogut llegir què és."
 
-#: zypp_desk/pages/findrepo.py:406
+#: zypp_desk/pages/findrepo.py:555
 #, python-brace-format
 msgid "Built from the sources of {package}."
 msgstr "Es fa amb les fonts de {package}."
 
-#: zypp_desk/pages/findrepo.py:408
+#: zypp_desk/pages/findrepo.py:557
 #, python-brace-format
 msgid "COPR project {project}"
 msgstr "Projecte de COPR {project}"
 
-#: zypp_desk/pages/findrepo.py:409
+#: zypp_desk/pages/findrepo.py:558
 msgid "This project has no description: it is often a test build or a rebuild of Fedora's own packages."
 msgstr "Aquest projecte no diu què és: sovint és una prova, o torna a fer paquets de la mateixa Fedora."
 
-#: zypp_desk/pages/findrepo.py:411
+#: zypp_desk/pages/findrepo.py:560
 #, python-brace-format
 msgid "Its newest build is for Fedora {n}, which Fedora no longer keeps: the project may have been left behind."
 msgstr "El més nou que ha fet és per a Fedora {n}, que Fedora ja no manté: potser el projecte està abandonat."
 
-#: zypp_desk/pages/findrepo.py:438 zypp_desk/pages/findrepo.py:441
+#: zypp_desk/pages/findrepo.py:569
+#, python-brace-format
+msgid "The same repository also has: {names}."
+msgstr "El mateix repositori també té: {names}."
+
+#: zypp_desk/pages/findrepo.py:570
+msgid "If openSUSE has a package with the same name, the one from openSUSE stays: this repository is added with priority 100."
+msgstr "Si openSUSE té un paquet amb el mateix nom, es queda el d'openSUSE: aquest repositori s'afegeix amb prioritat 100."
+
+#: zypp_desk/pages/findrepo.py:597 zypp_desk/pages/findrepo.py:600
 msgid "Home page"
 msgstr "Pàgina web"
 
-#: zypp_desk/pages/findrepo.py:520
+#: zypp_desk/pages/findrepo.py:607 zypp_desk/pages/findrepo.py:1004
+#: zypp_desk/pages/keys.py:1063
+msgid "Its owner revoked this key: it must not be used."
+msgstr "El propietari ha revocat aquesta clau: no s'ha de fer servir."
+
+#: zypp_desk/pages/findrepo.py:608 zypp_desk/pages/findrepo.py:1005
+msgid "This key has expired."
+msgstr "Aquesta clau ha caducat."
+
+#: zypp_desk/pages/findrepo.py:609
+msgid "The packages are signed with this key."
+msgstr "Els paquets estan signats amb aquesta clau."
+
+#: zypp_desk/pages/findrepo.py:610
+msgid "The packages are NOT signed with this key."
+msgstr "Els paquets NO estan signats amb aquesta clau."
+
+#: zypp_desk/pages/findrepo.py:614
+msgid "The list of packages is signed too."
+msgstr "La llista de paquets també està signada."
+
+#: zypp_desk/pages/findrepo.py:615
+msgid "The list of packages is not signed (only the packages are)."
+msgstr "La llista de paquets no està signada (només els paquets)."
+
+#: zypp_desk/pages/findrepo.py:617 zypp_desk/pages/flatpak.py:30
+msgid "Download"
+msgstr "Baixada"
+
+#: zypp_desk/pages/findrepo.py:618
+msgid "Found on"
+msgstr "Trobat a"
+
+#: zypp_desk/pages/findrepo.py:619 zypp_desk/pages/repos.py:456
+msgid "Signatures"
+msgstr "Signatures"
+
+#: zypp_desk/pages/findrepo.py:620
+msgid "How the site was found"
+msgstr "Com s'ha trobat el web"
+
+#: zypp_desk/pages/findrepo.py:699
 msgid "Select a result in the list first."
 msgstr "Primer selecciona un resultat de la llista."
 
-#: zypp_desk/pages/findrepo.py:548 zypp_desk/pages/findrepo.py:593
+#: zypp_desk/pages/findrepo.py:731 zypp_desk/pages/findrepo.py:776
 #, python-brace-format
 msgid "Open the page of {project} in the web browser."
 msgstr "Obre la pàgina del projecte {project} al navegador web."
 
-#: zypp_desk/pages/findrepo.py:553
+#: zypp_desk/pages/findrepo.py:736
 #, python-brace-format
 msgid "Puts in the queue: install {name} from your openSUSE repositories."
 msgstr "Posa a la cua: instal·lar {name} dels teus repositoris d'openSUSE."
 
-#: zypp_desk/pages/findrepo.py:555 zypp_desk/pages/findrepo.py:576
+#: zypp_desk/pages/findrepo.py:738 zypp_desk/pages/findrepo.py:759
+#: zypp_desk/pages/findrepo.py:800
 msgid "Only add the repository"
 msgstr "Només afegeix el repositori"
 
-#: zypp_desk/pages/findrepo.py:556
+#: zypp_desk/pages/findrepo.py:739
 msgid "It is already in your openSUSE repositories: no repository needs to be added."
 msgstr "Ja és als teus repositoris d'openSUSE: no cal afegir cap repositori."
 
-#: zypp_desk/pages/findrepo.py:564
+#: zypp_desk/pages/findrepo.py:747
 msgid "Then it offers to trust the signing key of the project."
 msgstr "Després proposa confiar en la clau de signatura del projecte."
 
-#: zypp_desk/pages/findrepo.py:566
+#: zypp_desk/pages/findrepo.py:749 zypp_desk/pages/findrepo.py:791
 msgid "Install it from this repository"
 msgstr "Instal·la'l d'aquest repositori"
 
-#: zypp_desk/pages/findrepo.py:566
+#: zypp_desk/pages/findrepo.py:749 zypp_desk/pages/findrepo.py:790
 #, python-brace-format
 msgid "Install {name} from it"
 msgstr "Instal·la {name} d'aquest repositori"
 
-#: zypp_desk/pages/findrepo.py:567
+#: zypp_desk/pages/findrepo.py:750
 #, python-brace-format
 msgid "Puts in the queue: install {name} from the repository you already have."
 msgstr "Posa a la cua: instal·lar {name} del repositori que ja tens."
 
-#: zypp_desk/pages/findrepo.py:570
+#: zypp_desk/pages/findrepo.py:753
 #, python-brace-format
 msgid "Add the repository and install {name}"
 msgstr "Afegeix el repositori i instal·la {name}"
 
-#: zypp_desk/pages/findrepo.py:571
+#: zypp_desk/pages/findrepo.py:754
 msgid "Add the repository and install it"
 msgstr "Afegeix el repositori i instal·la'l"
 
-#: zypp_desk/pages/findrepo.py:572
+#: zypp_desk/pages/findrepo.py:755
 #, python-brace-format
 msgid "Puts in the queue: add the repository {project} and install {name} from it."
 msgstr "Posa a la cua: afegir el repositori {project} i instal·lar-ne {name}."
 
-#: zypp_desk/pages/findrepo.py:578
+#: zypp_desk/pages/findrepo.py:761 zypp_desk/pages/findrepo.py:802
 msgid "This repository is already added here."
 msgstr "Aquest repositori ja està afegit aquí."
 
-#: zypp_desk/pages/findrepo.py:579
+#: zypp_desk/pages/findrepo.py:762
 #, python-brace-format
 msgid "Puts in the queue: add the repository {project}, without installing anything."
 msgstr "Posa a la cua: afegir el repositori {project}, sense instal·lar res."
 
-#: zypp_desk/pages/findrepo.py:587
+#: zypp_desk/pages/findrepo.py:770 zypp_desk/pages/findrepo.py:788
 #, python-brace-format
 msgid "Add the repository and install {name}…"
 msgstr "Afegeix el repositori i instal·la {name}…"
 
-#: zypp_desk/pages/findrepo.py:588
+#: zypp_desk/pages/findrepo.py:771 zypp_desk/pages/findrepo.py:789
 msgid "Add the repository and install it…"
 msgstr "Afegeix el repositori i instal·la'l…"
 
-#: zypp_desk/pages/findrepo.py:590
+#: zypp_desk/pages/findrepo.py:773
 #, python-brace-format
 msgid "Asks first, then puts in the queue: add the COPR repository {project} and install {name} from it."
 msgstr "Pregunta abans i després posa a la cua: afegir el repositori COPR {project} i instal·lar-ne {name}."
 
-#: zypp_desk/pages/findrepo.py:607
+#: zypp_desk/pages/findrepo.py:782
+msgid "Open in the web browser the page where the repository was found."
+msgstr "Obre al navegador la pàgina on s'ha trobat el repositori."
+
+#: zypp_desk/pages/findrepo.py:793
+#, python-brace-format
+msgid "Asks first, then puts in the queue: trust the signing key of the site, add the repository and install {name} from it."
+msgstr "Primer pregunta, i després posa a la cua: confiar en la clau del web, afegir el repositori i instal·lar-ne {name}."
+
+#: zypp_desk/pages/findrepo.py:797
+msgid "It is installed"
+msgstr "Ja hi és"
+
+#: zypp_desk/pages/findrepo.py:797
+#, python-brace-format
+msgid "{name} is installed"
+msgstr "{name} ja hi és"
+
+#: zypp_desk/pages/findrepo.py:798
+msgid "This package is already installed, and the repository is already added here: its updates come with the others."
+msgstr "Aquest paquet ja està instal·lat, i el repositori ja hi és: les actualitzacions arriben amb les altres."
+
+#: zypp_desk/pages/findrepo.py:803
+msgid "Asks first, then puts in the queue: trust the signing key of the site and add the repository, without installing anything."
+msgstr "Primer pregunta, i després posa a la cua: confiar en la clau del web i afegir el repositori, sense instal·lar res."
+
+#: zypp_desk/pages/findrepo.py:818
 #, python-brace-format
 msgid "Puts in the queue: install the Flatpak app {name} from {remote}."
 msgstr "Posa a la cua: instal·lar l'aplicació Flatpak {name} des de {remote}."
 
-#: zypp_desk/pages/findrepo.py:612 zypp_desk/pages/findrepo.py:661
+#: zypp_desk/pages/findrepo.py:823 zypp_desk/pages/findrepo.py:885
 msgid "The Flathub remote is not configured here: add it in the Flatpak page first."
 msgstr "El remot de Flathub no està configurat aquí: primer afegeix-lo a la pàgina Flatpak."
 
-#: zypp_desk/pages/findrepo.py:614
+#: zypp_desk/pages/findrepo.py:825
 msgid "Remotes other than Flathub have no page there."
 msgstr "Els remots que no són Flathub no hi tenen pàgina."
 
-#: zypp_desk/pages/findrepo.py:615
+#: zypp_desk/pages/findrepo.py:826
 #, python-brace-format
 msgid "Open the page of {name} on Flathub in the web browser."
 msgstr "Obre al navegador web la pàgina de Flathub de l'aplicació {name}."
 
-#: zypp_desk/pages/findrepo.py:648
+#: zypp_desk/pages/findrepo.py:865 zypp_desk/pages/findrepo.py:878
 #, python-brace-format
 msgid "This repository is already added here as “{name}”."
 msgstr "Aquest repositori ja està afegit aquí amb el nom «{name}»."
 
-#: zypp_desk/pages/findrepo.py:655
+#: zypp_desk/pages/findrepo.py:872
 #, python-brace-format
 msgid "Repository: {url}"
 msgstr "Repositori: {url}"
 
-#: zypp_desk/pages/findrepo.py:658
+#: zypp_desk/pages/findrepo.py:882
 #, python-brace-format
 msgid "From the Flatpak remote “{remote}” configured here."
 msgstr "Del remot de Flatpak «{remote}» configurat aquí."
 
-#: zypp_desk/pages/findrepo.py:664
+#: zypp_desk/pages/findrepo.py:888
 #, python-brace-format
 msgid "{n} installation last month"
 msgid_plural "{n} installations last month"
 msgstr[0] "{n} instal·lació el mes passat"
 msgstr[1] "{n} instal·lacions el mes passat"
 
-#: zypp_desk/pages/findrepo.py:679
+#: zypp_desk/pages/findrepo.py:903
 #, python-brace-format
 msgid "Added to the queue: install {name}."
 msgstr "Posat a la cua: la instal·lació del paquet {name}."
 
-#: zypp_desk/pages/findrepo.py:692
+#: zypp_desk/pages/findrepo.py:916
 #, python-brace-format
 msgid "Added to the queue: the repository {project}{and_install}."
 msgstr "Posat a la cua: el repositori {project}{and_install}."
 
-#: zypp_desk/pages/findrepo.py:693
+#: zypp_desk/pages/findrepo.py:917 zypp_desk/pages/findrepo.py:1099
 #, python-brace-format
 msgid " and {name} from it"
 msgstr " i {name} d'aquest repositori"
 
-#: zypp_desk/pages/findrepo.py:704
+#: zypp_desk/pages/findrepo.py:928
 #, python-brace-format
 msgid "Add the repository {project} ({chroot}) and install {name} from it?"
 msgstr "Vols afegir el repositori {project} ({chroot}) i instal·lar-ne {name}?"
 
-#: zypp_desk/pages/findrepo.py:705
+#: zypp_desk/pages/findrepo.py:929 zypp_desk/pages/findrepo.py:1086
 msgid "Add them to the queue"
 msgstr "Posa'ls a la cua"
 
-#: zypp_desk/pages/findrepo.py:710 zypp_desk/pages/repotools.py:738
+#: zypp_desk/pages/findrepo.py:934 zypp_desk/pages/repotools.py:738
 msgid "From this repository."
 msgstr "D'aquest repositori."
 
-#: zypp_desk/pages/findrepo.py:712 zypp_desk/pages/keys.py:375
-#: zypp_desk/pages/repotools.py:482 zypp_desk/pages/repotools.py:745
-#: zypp_desk/pages/zyppconf.py:554
+#: zypp_desk/pages/findrepo.py:936 zypp_desk/pages/findrepo.py:1090
+#: zypp_desk/pages/keys.py:375 zypp_desk/pages/repotools.py:482
+#: zypp_desk/pages/repotools.py:745 zypp_desk/pages/zyppconf.py:554
 msgid "it only goes to the queue: nothing changes until you apply it."
 msgstr "només va a la cua: no canvia res fins que no l'apliquis."
 
-#: zypp_desk/pages/findrepo.py:723
+#: zypp_desk/pages/findrepo.py:947
 #, python-brace-format
 msgid "Added to the queue: the repository {project} and {name} from it."
 msgstr "Posat a la cua: el repositori {project} i {name} d'aquest repositori."
 
-#: zypp_desk/pages/findrepo.py:763
+#: zypp_desk/pages/findrepo.py:987
 #, python-brace-format
 msgid "Its signing key could not be read ({error}): zypper will ask about it when it refreshes."
 msgstr "No se n'ha pogut llegir la clau de signatura ({error}): zypper en preguntarà quan refresqui."
 
-#: zypp_desk/pages/findrepo.py:770
+#: zypp_desk/pages/findrepo.py:994
 #, python-brace-format
 msgid "The packages of {project} are signed with this key. Add its import to the queue, so that they can be checked?"
 msgstr "Els paquets del projecte {project} estan signats amb aquesta clau. Vols posar-ne la importació a la cua, perquè es puguin comprovar?"
 
-#: zypp_desk/pages/findrepo.py:773
+#: zypp_desk/pages/findrepo.py:997
 #, python-brace-format
 msgid "zypper must trust the signing key of {project} before it can read the repository. Add its import to the queue?"
 msgstr "zypper s'ha de fiar de la clau de signatura del projecte {project} abans de poder llegir el repositori. Vols posar-ne la importació a la cua?"
 
-#: zypp_desk/pages/findrepo.py:775
+#: zypp_desk/pages/findrepo.py:999 zypp_desk/pages/findrepo.py:1063
 #, python-brace-format
 msgid "Fingerprint: {fpr}"
 msgstr "Empremta: {fpr}"
 
-#: zypp_desk/pages/findrepo.py:777
+#: zypp_desk/pages/findrepo.py:1001
 #, python-brace-format
 msgid "Name in the key: {uid}"
 msgstr "Nom que figura a la clau: {uid}"
 
-#: zypp_desk/pages/findrepo.py:778
+#: zypp_desk/pages/findrepo.py:1002
 msgid "From then on, rpm trusts every package signed with this key."
 msgstr "A partir d'aleshores, rpm es fiarà de tots els paquets signats amb aquesta clau."
 
-#: zypp_desk/pages/findrepo.py:780 zypp_desk/pages/keys.py:1063
-msgid "Its owner revoked this key: it must not be used."
-msgstr "El propietari ha revocat aquesta clau: no s'ha de fer servir."
-
-#: zypp_desk/pages/findrepo.py:781
-msgid "This key has expired."
-msgstr "Aquesta clau ha caducat."
-
-#: zypp_desk/pages/findrepo.py:784 zypp_desk/pages/repotools.py:717
+#: zypp_desk/pages/findrepo.py:1008 zypp_desk/pages/repotools.py:717
 msgid "Add to the queue"
 msgstr "Posa a la cua"
 
-#: zypp_desk/pages/findrepo.py:786
+#: zypp_desk/pages/findrepo.py:1010
 #, python-brace-format
 msgid "Trust the signing key of {project}?"
 msgstr "Confiar en la clau de signatura del projecte {project}?"
 
-#: zypp_desk/pages/findrepo.py:787 zypp_desk/pages/keys.py:699
+#: zypp_desk/pages/findrepo.py:1011 zypp_desk/pages/keys.py:699
 #: zypp_desk/pages/keys.py:705 zypp_desk/pages/localrpm.py:741
 msgid "Import a signing key"
 msgstr "Importa una clau de signatura"
 
-#: zypp_desk/pages/findrepo.py:790 zypp_desk/pages/repotools.py:698
-#: zypp_desk/txqueue.py:149
+#: zypp_desk/pages/findrepo.py:1014 zypp_desk/pages/findrepo.py:1068
+#: zypp_desk/pages/repotools.py:698 zypp_desk/txqueue.py:149
 #, python-brace-format
 msgctxt "change"
 msgid "Trust the signing key “{name}”"
 msgstr "Confiar en la clau de signatura «{name}»"
 
-#: zypp_desk/pages/findrepo.py:792
+#: zypp_desk/pages/findrepo.py:1016
 msgid "it is imported first when you apply the queue, before the repository is added. Nothing changes until then."
 msgstr "s'importarà primer, quan apliquis la cua, abans d'afegir el repositori. Fins llavors, no canvia res."
 
-#: zypp_desk/pages/findrepo.py:799
+#: zypp_desk/pages/findrepo.py:1023
 msgid "Its signing key too."
 msgstr "També la seva clau de signatura."
 
-#: zypp_desk/pages/findrepo.py:817
+#: zypp_desk/pages/findrepo.py:1064
+#, python-brace-format
+msgid "Published on {url}, the address that {site} gives."
+msgstr "Publicada a {url}, l'adreça que dona {site}."
+
+#: zypp_desk/pages/findrepo.py:1066
+msgid "The packages of this repository are signed with it."
+msgstr "Els paquets d'aquest repositori estan signats amb aquesta clau."
+
+#: zypp_desk/pages/findrepo.py:1072
+msgid "Priority 100: what openSUSE also has keeps coming from openSUSE."
+msgstr "Prioritat 100: el que també té openSUSE continua venint d'openSUSE."
+
+#: zypp_desk/pages/findrepo.py:1077
+#, python-brace-format
+msgid "Version {version}, {size} to download."
+msgstr "Versió {version}, {size} per baixar."
+
+#: zypp_desk/pages/findrepo.py:1078
+#, python-brace-format
+msgid "Version {version}."
+msgstr "Versió {version}."
+
+#: zypp_desk/pages/findrepo.py:1081
+#, python-brace-format
+msgid "Install {name} from the repository of {site}?"
+msgstr "Instal·lar {name} del repositori de {site}?"
+
+#: zypp_desk/pages/findrepo.py:1083
+#, python-brace-format
+msgid "Add the repository of {site} and install {name}?"
+msgstr "Afegir el repositori de {site} i instal·lar {name}?"
+
+#: zypp_desk/pages/findrepo.py:1085
+#, python-brace-format
+msgid "Add the repository of {site}?"
+msgstr "Afegir el repositori de {site}?"
+
+#: zypp_desk/pages/findrepo.py:1088
+#, python-brace-format
+msgid "Found on {page}"
+msgstr "Trobat a {page}"
+
+#: zypp_desk/pages/findrepo.py:1098
+#, python-brace-format
+msgid "Added to the queue: the repository of {site}{and_install}."
+msgstr "Afegit a la cua: el repositori de {site}{and_install}."
+
+#: zypp_desk/pages/findrepo.py:1123
 #, python-brace-format
 msgid "Added to the queue: install the Flatpak app {name}."
 msgstr "Posat a la cua: la instal·lació de l'aplicació Flatpak {name}."
@@ -5742,10 +5957,6 @@ msgstr "Instal·lació"
 #: zypp_desk/pages/flatpak.py:29 zypp_desk/pages/pkgdetails.py:489
 msgid "Size on disk"
 msgstr "Mida al disc"
-
-#: zypp_desk/pages/flatpak.py:30
-msgid "Download"
-msgstr "Baixada"
 
 #: zypp_desk/pages/flatpak.py:31 zypp_desk/pages/help.py:255
 #: zypp_desk/pages/pkgdetails.py:490
@@ -5838,7 +6049,7 @@ msgstr "Esborra'n també les dades"
 
 #: zypp_desk/pages/flatpak.py:134
 msgid "With the app, its data in your home folder goes too (--delete-data)."
-msgstr "Amb l'aplicació també se'n van les seves dades de la teva carpeta personal (--delete-data)."
+msgstr "Amb l'aplicació també se'n van les seves dades de la teva carpeta personal (--delete-data).Amb l'aplicació també se'n van les seves dades de la teva carpeta personal (--delete-data)."
 
 #: zypp_desk/pages/flatpak.py:136 zypp_desk/pages/flatpak.py:308
 msgid "Uninstall the selected app"
@@ -5953,7 +6164,7 @@ msgstr[1] "Posa les {n} actualitzacions a la cua"
 
 #: zypp_desk/pages/flatpak.py:274
 msgid "No Flatpak app or runtime has an update waiting."
-msgstr "Cap aplicació ni entorn d'execució Flatpak no té cap actualització pendent."
+msgstr "Cap aplicació ni entorn d'execució Flatpak no té cap actualització pendent.Cap aplicació ni entorn d'execució Flatpak no té cap actualització pendent."
 
 #: zypp_desk/pages/flatpak.py:276
 msgid "Puts “flatpak update” in the queue: every app and runtime with an update waiting. Nothing changes until you apply the queue."
@@ -6008,7 +6219,7 @@ msgstr "Activa el remot seleccionat…"
 #: zypp_desk/pages/flatpak.py:347
 #, python-brace-format
 msgid "Asks first, then enables the remote {name} at once ({command})."
-msgstr "Primer pregunta i després activa el remot {name} de seguida ({command})."
+msgstr "Primer pregunta i després activa el remot {name} de seguida ({command}).Primer pregunta i després activa el remot {name} de seguida ({command})."
 
 #: zypp_desk/pages/flatpak.py:350
 msgid "It does not go through the queue."
@@ -7094,7 +7305,7 @@ msgstr "Obre Repositoris."
 
 #: zypp_desk/pages/home.py:161
 msgid "Opens Maintenance: the health check and the maintenance tasks."
-msgstr "Obre Manteniment: la revisió de l'ordinador i les tasques de manteniment."
+msgstr "Obre Manteniment: la revisió de l'ordinador i les tasques de manteniment.Obre Manteniment: la revisió de l'ordinador i les tasques de manteniment."
 
 #: zypp_desk/pages/home.py:162
 msgid "Keep it tidy"
@@ -8813,7 +9024,7 @@ msgstr "Bloqueja un paquet…"
 
 #: zypp_desk/pages/locks.py:577
 msgid "Opens a window to find packages and put their locks in the queue."
-msgstr "Obre una finestra per buscar paquets i posar-ne els bloquejos a la cua."
+msgstr "Obre una finestra per buscar paquets i posar-ne els bloquejos a la cua.Obre una finestra per buscar paquets i posar-ne els bloquejos a la cua."
 
 #: zypp_desk/pages/locks.py:579 zypp_desk/pages/system.py:202
 msgid "Clean the useless locks…"
@@ -8821,7 +9032,7 @@ msgstr "Treu els bloquejos inútils…"
 
 #: zypp_desk/pages/locks.py:580
 msgid "Asks first, then removes now the locks that match no package."
-msgstr "Primer pregunta, i després treu ara mateix els bloquejos que no corresponen a cap paquet."
+msgstr "Primer pregunta, i després treu ara mateix els bloquejos que no corresponen a cap paquet.Primer pregunta, i després treu ara mateix els bloquejos que no corresponen a cap paquet."
 
 #: zypp_desk/pages/locks.py:615
 #, python-brace-format
@@ -9023,7 +9234,7 @@ msgstr "Amb les seves prioritats i les claus de signatura que fan servir."
 
 #: zypp_desk/pages/migrate.py:82
 msgid "Not those installed as dependencies: zypper brings them back."
-msgstr "No els que es van instal·lar com a dependències: zypper ja els torna a portar."
+msgstr "No els que es van instal·lar com a dependències: zypper ja els torna a portar.No els que es van instal·lar com a dependències: zypper ja els torna a portar."
 
 #: zypp_desk/pages/migrate.py:82
 msgid "The packages you chose"
@@ -9147,6 +9358,18 @@ msgid ""
 "Copy it to the other computer and open it there with Zypp Desk (Settings → Move to another computer, or open the file)."
 msgstr ""
 "Desat a {file}.\n"
+"\n"
+"Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
+"\n"
+"Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
+"\n"
+"Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
+"\n"
+"Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
+"\n"
+"Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
+"\n"
+"Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
 "\n"
 "Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
 "\n"
@@ -9372,7 +9595,7 @@ msgstr "Des de {remotes}."
 #: zypp_desk/pages/migrate.py:451
 #, python-brace-format
 msgid "{name} is no longer on {remote}: install it from the copy you saved."
-msgstr "{name} ja no és a {remote}: instal·la-la des de la còpia que vas desar."
+msgstr "{name} ja no és a {remote}: instal·la-la des de la còpia que vas desar.{name} ja no és a {remote}: instal·la-la des de la còpia que vas desar."
 
 #: zypp_desk/pages/migrate.py:454
 #, python-brace-format
@@ -9632,7 +9855,7 @@ msgstr[1] "Protegir {n} aplicacions"
 
 #: zypp_desk/pages/migrate.py:732
 msgid "Zypp Desk never removes a protected app until you stop protecting it."
-msgstr "Zypp Desk mai no treu una aplicació protegida fins que deixis de protegir-la."
+msgstr "Zypp Desk mai no treu una aplicació protegida fins que deixis de protegir-la.Zypp Desk mai no treu una aplicació protegida fins que deixis de protegir-la."
 
 #: zypp_desk/pages/migrate.py:739
 #, python-brace-format
@@ -9837,7 +10060,7 @@ msgstr "Torna a posar el que aquest canvi va treure i treu el que va instal·lar
 
 #: zypp_desk/pages/operations.py:116
 msgid "Hide this band (History → “Zypp Desk changes…” still has it)"
-msgstr "Amaga aquesta franja (a Historial → «Canvis de Zypp Desk…» encara hi és)"
+msgstr "Amaga aquesta franja (a Historial → «Canvis de Zypp Desk…» encara hi és)Amaga aquesta franja (a Historial → «Canvis de Zypp Desk…» encara hi és)"
 
 #: zypp_desk/pages/operations.py:132
 msgid "If something does not work as before, you can undo it."
@@ -10502,7 +10725,7 @@ msgstr "Recorda-m'ho demà"
 
 #: zypp_desk/pages/problems.py:947
 msgid "Shows each problem with the solutions zypper offers. Nothing changes."
-msgstr "Mostra cada problema amb les solucions que ofereix zypper. No canvia res."
+msgstr "Mostra cada problema amb les solucions que ofereix zypper. No canvia res.Mostra cada problema amb les solucions que ofereix zypper. No canvia res."
 
 #: zypp_desk/pages/removedlg.py:49
 #, python-brace-format
@@ -10657,7 +10880,7 @@ msgstr "Llista"
 
 #: zypp_desk/pages/repos.py:412
 msgid "Show the repositories as a table. Double-click a priority to change it."
-msgstr "Mostra els repositoris en una taula. Fes doble clic a una prioritat per canviar-la."
+msgstr "Mostra els repositoris en una taula. Fes doble clic a una prioritat per canviar-la.Mostra els repositoris en una taula. Fes doble clic a una prioritat per canviar-la."
 
 #: zypp_desk/pages/repos.py:413
 msgid "Cards"
@@ -10702,10 +10925,6 @@ msgstr "Refresc automàtic"
 #: zypp_desk/pages/repos.py:455
 msgid "Keep packages"
 msgstr "Conserva els paquets"
-
-#: zypp_desk/pages/repos.py:456
-msgid "Signatures"
-msgstr "Signatures"
 
 #: zypp_desk/pages/repos.py:474 zypp_desk/pages/repos.py:1052
 msgid "Tick or untick to queue a change. Double-click the priority to change it. Lower priority numbers win."
@@ -11627,7 +11846,7 @@ msgstr "+ Afegeix un pas:"
 
 #: zypp_desk/pages/routine_editor.py:459
 msgid "These buttons add a step at the end of the routine. Nothing runs now."
-msgstr "Aquests botons afegeixen un pas al final de la rutina. Ara no s'executa res."
+msgstr "Aquests botons afegeixen un pas al final de la rutina. Ara no s'executa res.Aquests botons afegeixen un pas al final de la rutina. Ara no s'executa res."
 
 #: zypp_desk/pages/routine_editor.py:468
 msgid "Adds this step at the end of the routine. Nothing runs now."
@@ -11687,7 +11906,7 @@ msgstr "Torna als passos, una targeta per a cadascun."
 
 #: zypp_desk/pages/routine_editor.py:617
 msgid "Shows the routine as one line of text, to write it as in a terminal."
-msgstr "Mostra la rutina com una línia de text, per escriure-la com en un terminal."
+msgstr "Mostra la rutina com una línia de text, per escriure-la com en un terminal.Mostra la rutina com una línia de text, per escriure-la com en un terminal."
 
 #: zypp_desk/pages/routine_editor.py:619
 msgid "Write it as in a terminal. ';' runs the next command anyway, '&&' only if the previous one worked. Only zypper, flatpak and fwupdmgr commands are allowed."
@@ -12481,7 +12700,7 @@ msgstr "Mostra quant espai allibera, i primer pregunta. No canvia res del que hi
 
 #: zypp_desk/pages/system.py:203
 msgid "Asks first, then removes the locks that match no package."
-msgstr "Primer pregunta i després treu els bloquejos que no corresponen a cap paquet."
+msgstr "Primer pregunta i després treu els bloquejos que no corresponen a cap paquet.Primer pregunta i després treu els bloquejos que no corresponen a cap paquet."
 
 #: zypp_desk/pages/system.py:204
 msgid "Find the programs to restart"
@@ -12670,7 +12889,7 @@ msgstr "No s'ha pogut comprovar: {checks}"
 
 #: zypp_desk/pages/system.py:508
 msgid "Check again later; if it keeps failing, the details say why."
-msgstr "Torna a comprovar-ho més tard; si continua fallant, els detalls en diuen el motiu."
+msgstr "Torna a comprovar-ho més tard; si continua fallant, els detalls en diuen el motiu.Torna a comprovar-ho més tard; si continua fallant, els detalls en diuen el motiu."
 
 #: zypp_desk/pages/system.py:516
 msgid "What takes most room"
@@ -12707,7 +12926,7 @@ msgstr "Obre Repositoris, on cada repositori diu com se'n comproven les signatur
 
 #: zypp_desk/pages/system.py:598
 msgid "Opens Signing keys, where each key says which repositories use it."
-msgstr "Obre Claus de signatura, on cada clau diu quins repositoris la fan servir."
+msgstr "Obre Claus de signatura, on cada clau diu quins repositoris la fan servir.Obre Claus de signatura, on cada clau diu quins repositoris la fan servir."
 
 #: zypp_desk/pages/system.py:600
 msgid "Opens Packages with the packages that no repository has (zypper packages --orphaned)."
@@ -12874,7 +13093,7 @@ msgstr[1] "Treure {n} paquets de firmware"
 #: zypp_desk/pages/system.py:1056
 #, python-brace-format
 msgid "No device of this computer uses them. Frees about {size}."
-msgstr "Cap dispositiu d'aquest ordinador no els fa servir. Allibera uns {size}."
+msgstr "Cap dispositiu d'aquest ordinador no els fa servir. Allibera uns {size}.Cap dispositiu d'aquest ordinador no els fa servir. Allibera uns {size}."
 
 #: zypp_desk/pages/system.py:1061
 msgid "The kernel recommends it: without the lock, the next kernel update would install it again, and all the firmware with it. The lock appears in Locks, where you can remove it."
@@ -13618,7 +13837,7 @@ msgstr "Edita la rutina…"
 
 #: zypp_desk/pages/updates.py:964
 msgid "Change the steps of your routine, in a window. Nothing runs."
-msgstr "Canvia els passos de la teva rutina, en una finestra. No s'executa res."
+msgstr "Canvia els passos de la teva rutina, en una finestra. No s'executa res.Canvia els passos de la teva rutina, en una finestra. No s'executa res."
 
 #: zypp_desk/pages/updates.py:965
 msgid "Simulate updating everything…"
@@ -13650,7 +13869,7 @@ msgstr "Què hi ha per actualitzar"
 
 #: zypp_desk/pages/updates.py:1013
 msgid "Tick every row of the list. Nothing is queued or run."
-msgstr "Marca totes les files de la llista. No es posa res a la cua ni s'executa res."
+msgstr "Marca totes les files de la llista. No es posa res a la cua ni s'executa res.Marca totes les files de la llista. No es posa res a la cua ni s'executa res."
 
 #: zypp_desk/pages/updates.py:1015
 msgid "Untick every row of the list, to tick only the ones you want. Nothing is queued or run."
@@ -14400,7 +14619,7 @@ msgstr "Edita {name}…"
 #: zypp_desk/pages/websources.py:535
 #, python-brace-format
 msgid "Change where {name} is published and the folder its new versions go to."
-msgstr "Canvia on es publica {name} i la carpeta on van les seves versions noves."
+msgstr "Canvia on es publica {name} i la carpeta on van les seves versions noves.Canvia on es publica {name} i la carpeta on van les seves versions noves."
 
 #: zypp_desk/pages/websources.py:538
 #, python-brace-format
@@ -14433,7 +14652,7 @@ msgstr "Zypp Desk deixa de buscar versions noves del programa {name}, després d
 #: zypp_desk/pages/websources.py:550
 #, python-brace-format
 msgid "{name} is not followed yet: follow it with the button under the list."
-msgstr "Encara no se segueix el programa {name}: segueix-lo amb el botó de sota la llista."
+msgstr "Encara no se segueix el programa {name}: segueix-lo amb el botó de sota la llista.Encara no se segueix el programa {name}: segueix-lo amb el botó de sota la llista."
 
 #: zypp_desk/pages/websources.py:551
 msgid "Choose a program in the list first."
@@ -14518,7 +14737,7 @@ msgstr "al dia"
 
 #: zypp_desk/pages/websources.py:721
 msgid "No program from the web yet. Use “Follow a program…”."
-msgstr "Encara no hi ha cap programa de la web. Fes servir «Segueix un programa…»."
+msgstr "Encara no hi ha cap programa de la web. Fes servir «Segueix un programa…».Encara no hi ha cap programa de la web. Fes servir «Segueix un programa…»."
 
 #: zypp_desk/pages/websources.py:767
 #, python-brace-format
@@ -17310,6 +17529,97 @@ msgid_plural "{n} Flatpak changes"
 msgstr[0] "{n} canvi de Flatpak"
 msgstr[1] "{n} canvis de Flatpak"
 
+#: zypp_desk/webrepos.py:105
+#, python-brace-format
+msgid "The site answered with an error ({code})."
+msgstr "El web ha respost amb un error ({code})."
+
+#: zypp_desk/webrepos.py:107
+#, python-brace-format
+msgid "Could not reach the site: {reason}"
+msgstr "No s'ha pogut arribar al web: {reason}"
+
+#: zypp_desk/webrepos.py:261
+#, python-brace-format
+msgid "home page of {project} on GitHub"
+msgstr "pàgina principal de {project} a GitHub"
+
+#: zypp_desk/webrepos.py:263
+#, python-brace-format
+msgid "README of {project} on GitHub"
+msgstr "README de {project} a GitHub"
+
+#: zypp_desk/webrepos.py:267
+#, python-brace-format
+msgid "address of the package {name}"
+msgstr "adreça del paquet {name}"
+
+#: zypp_desk/webrepos.py:270
+#, python-brace-format
+msgid "home page of {app} on Flathub"
+msgstr "pàgina principal de {app} a Flathub"
+
+#: zypp_desk/webrepos.py:274
+#, python-brace-format
+msgid "GitHub project {project}"
+msgstr "projecte {project} de GitHub"
+
+#: zypp_desk/webrepos.py:388
+#, python-brace-format
+msgid "The .repo file cannot be read: {error}"
+msgstr "El fitxer .repo no es pot llegir: {error}"
+
+#: zypp_desk/webrepos.py:406
+#, python-brace-format
+msgid "it is made for one Fedora or Red Hat version ({var})"
+msgstr "està fet per a una versió concreta de Fedora o Red Hat ({var})"
+
+#: zypp_desk/webrepos.py:409
+msgid "it is not on an https address"
+msgstr "no és en una adreça https"
+
+#: zypp_desk/webrepos.py:436
+msgid "The package list is too big."
+msgstr "La llista de paquets és massa gran."
+
+#: zypp_desk/webrepos.py:451
+msgid "The package list is compressed with zstd, and zstd is not installed."
+msgstr "La llista de paquets està comprimida amb zstd, i zstd no està instal·lat."
+
+#: zypp_desk/webrepos.py:472 zypp_desk/webrepos.py:479
+msgid "This address is not an RPM repository."
+msgstr "Aquesta adreça no és un repositori RPM."
+
+#: zypp_desk/webrepos.py:488
+msgid "The package list cannot be uncompressed."
+msgstr "La llista de paquets no es pot descomprimir."
+
+#: zypp_desk/webrepos.py:631
+msgid "The site does not publish a readable signing key."
+msgstr "El web no publica cap clau de signatura llegible."
+
+#: zypp_desk/webrepos.py:668
+msgid "the address you wrote"
+msgstr "l'adreça que has escrit"
+
+#: zypp_desk/webrepos.py:670
+#, python-brace-format
+msgid "Looking for the web site of {name}…"
+msgstr "Buscant el web de {name}…"
+
+#: zypp_desk/webrepos.py:728
+msgid "there was no time left to check it"
+msgstr "no hi ha hagut temps per comprovar-lo"
+
+#: zypp_desk/webrepos.py:731
+#, python-brace-format
+msgid "Checking the repository {url}…"
+msgstr "Comprovant el repositori {url}…"
+
+#: zypp_desk/webrepos.py:753
+msgid "The site does not say which key signs it."
+msgstr "El web no diu quina clau el signa."
+
 #: zypp_desk/websources.py:155
 msgid "The server sent the download to an address that is not https."
 msgstr "El servidor ha enviat la baixada a una adreça que no és https."
@@ -17474,6 +17784,12 @@ msgstr "No cal sudo: Zypp Desk mateix demana la contrasenya d'administrador quan
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Aquí només s'executa zypper: «{word}» no és cap ordre de zypper."
+
+#~ msgid "Not the right site? The program's web address:"
+#~ msgstr "No és el web bo? L'adreça web del programa:"
+
+#~ msgid "Looks in the openSUSE Build Service, in Fedora COPR and in Flathub. Only the name you type is sent. Nothing changes until you press “Apply the queue…” in the queue bar."
+#~ msgstr "Busca a l'openSUSE Build Service, a Fedora COPR i a Flathub. Només s'envia el nom que escrius. No canvia res fins que no premis «Aplica la cua…» a la barra de la cua."
 
 #, python-brace-format
 #~ msgid "Look at the repository"
