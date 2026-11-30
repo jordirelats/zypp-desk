@@ -17,7 +17,7 @@ from .. import APP_ID, backend, diskspace, question, repostate, zyppconf
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
-from ..ui import Card, Page, button, error_box, heading, mono, muted
+from ..ui import Card, FlowLayout, Page, button, error_box, heading, mono, muted
 
 
 def kind_label(kind):
@@ -168,7 +168,8 @@ MAINTENANCE = [
      _("Looks for installed packages whose dependencies are broken and proposes how to fix them."),
      ["verify", "--dry-run"], ["-n", "verify"]),
     ("inr", _("Install new recommended packages"),
-     _("Installs packages recommended by what you have, added since it was installed."),
+     _("Installs every package your programs recommend that is not installed: new ones, and also ones you removed. "
+       "It may add many packages."),
      ["install-new-recommends", "--dry-run"], ["-n", "install-new-recommends"]),
     ("purge", _("Remove old kernels"),
      _("Keeps the kernels set in zypp.conf (multiversion.kernels; on Tumbleweed /usr/etc/zypp/zypp.conf and "
@@ -192,9 +193,11 @@ MAINTENANCE = [
 # "…" when a question follows (the ones that change the system ask first; the ones that only read run at once).
 MAINTENANCE_BUTTONS = {
     "verify": (_("Simulate the check"), _("Check the dependencies…"),
-               _("Asks first. If something is missing or in conflict, zypper installs or removes packages to fix it.")),
+               _("Simulates it first, then asks. If something is missing or in conflict, zypper installs or removes "
+                 "packages to fix it.")),
     "inr": (_("Simulate installing them"), _("Install the new recommended…"),
-            _("Asks first, then installs what your programs started to recommend after you installed them.")),
+            _("Asks first, then installs everything your programs recommend that is missing, also what you removed "
+              "on purpose (unless it is locked).")),
     "purge": (_("Simulate removing old kernels"), _("Remove the old kernels…"),
               _("Shows which kernels stay and which go, and asks first.")),
     "clean": (None, _("Clean the cache…"),
@@ -330,7 +333,9 @@ class MaintenancePage(Page):
             cmd = muted("zypper " + " ".join(run))
             cmd.setStyleSheet("color: palette(link); font-family: monospace;")
             card.lay.addWidget(cmd)
-            row = QHBoxLayout()
+            # the buttons wrap: in one row each card was 430 px wide, and the two columns pushed the buttons of
+            # the findings above off a 940 px window (inside the page's own scroll area)
+            row = FlowLayout()
             sim_label, run_label, run_tip = MAINTENANCE_BUTTONS[key]
             if sim:
                 sim_step = Step("zypper", ["-n", "-v", *sim])
@@ -342,7 +347,6 @@ class MaintenancePage(Page):
             b = button(run_label, "system-run", lambda _c=False, k=key, a=run, t=title: self._run(k, a, t))
             b.setToolTip(run_tip + "\n" + maintenance_step(run).display())
             row.addWidget(b)
-            row.addStretch(1)
             card.lay.addLayout(row)
             grid.addWidget(card, i // 2, i % 2)
         scroll = QScrollArea(self)
@@ -369,7 +373,46 @@ class MaintenancePage(Page):
             if ask_clean_locks(self, st):
                 self._start(st, title)
             return
+        if key in ("verify", "inr"):
+            # they may install many packages ('inr' also what you removed on purpose) or remove some ('verify'):
+            # simulated first, so that the question shows what they would do
+            self._simulate_then_ask(key, st, title)
+            return
         self._ask_then_run(st, title, self._question(key, st))
+
+    def _simulate_then_ask(self, key, st, title):
+        sub = st.args[-1]
+        sim = Step("zypper", ["--xmlout", "-n", sub, "--dry-run"], root=True, lang="C", capture=True, cond="always")
+        self.ctx.run([sim], _("Simulate: zypper {command}").format(command=sub),
+                     on_done=lambda ok: self._simulated(key, sim, st, title))
+
+    def _simulated(self, key, sim, st, title):
+        from ..simulation import parse_dry_run, summary_lines
+        if sim.code in (126, 127):
+            return  # the password was not given: nothing was simulated, nothing to ask
+        res = parse_dry_run(sim.output, source="zypper " + st.args[-1])
+        view = getattr(getattr(self.ctx, "terminal", None), "view", None)
+        if view is not None:
+            for line in summary_lines(res):
+                view.note(line, "ok" if res["ok"] else "error")
+        if not res["ok"]:
+            question.ask_change(
+                self, _("zypper found a problem. Nothing has been changed."), window_title=title,
+                icon_name="dialog-warning", password=False, help_topic="problems",
+                extra=[question.box("warn", "\n\n".join(res["problems"][:3]), _("Problems"))],
+                commands_=[sim.display()], commands_title=_("The simulation:"), buttons=[("no", _("Close"), False)])
+            return
+        if not res["groups"]:
+            question.ask_change(
+                self, _("Nothing to do."), window_title=title, icon_name="dialog-information", password=False,
+                help_topic="problems",
+                lead=(_("Every installed package has what it needs: there is nothing to fix.") if key == "verify" else
+                      _("Your programs recommend nothing that is missing.")),
+                commands_=[sim.display()], commands_title=_("The simulation:"), buttons=[("no", _("Close"), False)])
+            return
+        q = self._question(key, st, res)
+        if question.confirm(self, **{"help_topic": "problems", **q}):
+            self._start(st, title)
 
     def _ask_then_run(self, st, title, q):
         if q is None or question.confirm(self, **{"help_topic": "problems", **q}):
@@ -380,25 +423,40 @@ class MaintenancePage(Page):
         self.ctx.run([st], title, on_done=lambda ok: self.ctx.after_change())
 
     @staticmethod
-    def _question(key, st):
-        """The question for a maintenance command, as question.confirm's arguments; None for one that only reads."""
+    def _question(key, st, sim=None):
+        """The question for a maintenance command, as question.confirm's arguments; None for one that only reads.
+        sim: what its simulation says it would do (simulation.parse_dry_run), shown as the changes."""
+        from .expert import simulation_items
         cmds = [st.display()]
+        changes = simulation_items(sim) if sim else []
+        removed = len(sim["groups"].get("to-remove", [])) if sim else 0
         if key == "verify":
-            return dict(title=_("Check and fix the dependencies?"), yes=_("Yes, check them"), icon_name="tools",
-                        items=[("tools", _("Check that every installed package has what it needs"),
-                                _("If something is missing or in conflict, zypper installs or removes packages to "
-                                  "fix it, without asking again."))],
-                        means=_("most of the time there is nothing to fix. “Simulate the check” shows first what "
-                                "it would change."), commands_=cmds)
+            q = dict(title=_("Check and fix the dependencies?"), yes=_("Yes, fix them") if sim else _("Yes, check them"),
+                     icon_name="tools",
+                     items=[("tools", _("Check that every installed package has what it needs"),
+                             _("If something is missing or in conflict, zypper installs or removes packages to "
+                               "fix it, without asking again."))] + changes,
+                     means=(_("these are the changes the simulation found; zypper makes them now.") if sim else
+                            _("most of the time there is nothing to fix. “Simulate the check” shows first what "
+                              "it would change.")), commands_=cmds)
+            if removed:
+                q["warning"] = ngettext("To fix the dependencies, zypper would remove {n} package: make sure you do "
+                                        "not use it.",
+                                        "To fix the dependencies, zypper would remove {n} packages: make sure you do "
+                                        "not use them.", removed).format(n=removed)
+            return q
         if key == "inr":
             return dict(title=_("Install the new recommended packages?"), yes=_("Yes, install them"),
                         icon_name="tools",
                         items=[("package-install|system-software-install",
                                 _("Install what your programs recommend now"),
-                                _("Only what they started to recommend after you installed them: translations, "
-                                  "plugins…"))],
-                        means=_("“Simulate installing them” shows first which packages and how much space they "
-                                "take."),
+                                _("Everything they recommend that is not installed: what they started to recommend "
+                                  "after you installed them (translations, plugins…), and also what you removed on "
+                                  "purpose, unless it is locked."))] + changes,
+                        means=(_("these are the packages the simulation found. To keep one of them out, lock it "
+                                 "first in Locks.") if sim else
+                               _("“Simulate installing them” shows first which packages and how much space they "
+                                 "take.")),
                         commands_=cmds)
         return None
 
@@ -743,16 +801,105 @@ def _desktop_name(desktop_id):
     return next((found[k] for k in wanted if found.get(k)), desktop_id)
 
 
+RPM_MIMES = (RPM_MIME, "application/x-redhat-package-manager")  # the second is an alias of the first
+
+
+def _desktops():
+    return [d.strip().lower() for d in (os.environ.get("XDG_CURRENT_DESKTOP") or "").split(":") if d.strip()]
+
+
+def _mimeapps_files():
+    """The mimeapps.list files, most important first, as the freedesktop.org specification orders them (the
+    desktop's own "kde-mimeapps.list" before the common one in each folder)."""
+    home = Path.home()
+    config = [os.environ.get("XDG_CONFIG_HOME") or str(home / ".config")] + \
+        [d for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
+    data = [os.environ.get("XDG_DATA_HOME") or str(home / ".local" / "share")] + \
+        [d for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
+    names = [f"{d}-mimeapps.list" for d in _desktops()] + ["mimeapps.list"]
+    return [Path(d) / n for d in config for n in names] + [Path(d) / "applications" / n for d in data for n in names]
+
+
+def _ini_sections(path):
+    """{section: {key: value}} of a small .ini-like file (mimeapps.list, a menu entry); {} when it cannot be read."""
+    out, section = {}, None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line.startswith("[") and line.endswith("]"):
+                    section = out.setdefault(line[1:-1], {})
+                elif section is not None and "=" in line:
+                    k, v = line.split("=", 1)
+                    section.setdefault(k.strip(), v.strip())
+    except OSError:
+        return {}
+    return out
+
+
+def mime_choice(mimes, files=None):
+    """The program chosen for these MIME types in the mimeapps.list files: the first installed entry of
+    [Default Applications] (what 'xdg-mime default' and the desktop's settings write), else of [Added Associations];
+    '' when nobody chose one. Only what is written counts: 'xdg-mime query' on Plasma 6 has no method of its own
+    and answers with the first menu entry in alphabetical order, which is not what Plasma opens."""
+    parsed = [_ini_sections(f) for f in (files if files is not None else _mimeapps_files())]
+    removed = set()
+    for sec in parsed:
+        for m in mimes:
+            removed.update(x for x in sec.get("Removed Associations", {}).get(m, "").split(";") if x)
+    for group in ("Default Applications", "Added Associations"):
+        for sec in parsed:
+            for m in mimes:
+                for app in sec.get(group, {}).get(m, "").split(";"):
+                    app = app.strip()
+                    if app and (group == "Default Applications" or app not in removed) and _desktop_file(app):
+                        return app
+    return ""
+
+
+def kde_preferred(mimes, removed=()):
+    """What Plasma opens when nobody chose a program: the menu entry for the type with the highest
+    InitialPreference (1 when it has none), or ''."""
+    home = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    dirs = [home] + [d for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
+    seen, best, best_pref = set(), "", None
+    for d in dirs:
+        base = Path(d) / "applications"
+        for root, _dirs, files in os.walk(base, onerror=lambda e: None):
+            for fn in sorted(files):
+                if not fn.endswith(".desktop"):
+                    continue
+                full = Path(root) / fn
+                app = str(full.relative_to(base)).replace(os.sep, "-")
+                if app in seen:
+                    continue  # a menu entry of the same id in a folder that comes first hides it
+                seen.add(app)
+                entry = _ini_sections(full).get("Desktop Entry", {})
+                types = [t.strip() for t in entry.get("MimeType", "").split(";")]
+                if entry.get("Hidden", "").lower() == "true" or app in removed or not any(m in types for m in mimes):
+                    continue
+                try:
+                    pref = int(entry.get("InitialPreference", "1"))
+                except ValueError:
+                    pref = 1
+                if best_pref is None or pref > best_pref:
+                    best, best_pref = app, pref
+    return best
+
+
 def rpm_opener():
-    """Which program opens .rpm files now (xdg-mime, as the user): dict(available, current, name, ours)."""
+    """Which program opens .rpm files now, as the desktop decides: dict(available, current, name, ours, chosen).
+    chosen: someone chose it (mimeapps.list); else, on Plasma, the one with the highest InitialPreference, and
+    elsewhere '' (the desktop picks one). available: xdg-mime is there to change it."""
     xdg = shutil.which("xdg-mime")
-    current = ""
-    if xdg:
-        p = subprocess.run([xdg, "query", "default", RPM_MIME], capture_output=True, text=True, timeout=30,
-                           stdin=subprocess.DEVNULL)
-        current = (p.stdout.strip().splitlines() or [""])[0].strip()
+    current = mime_choice(RPM_MIMES)
+    chosen = bool(current)
+    if not current and "kde" in _desktops():
+        current = kde_preferred(RPM_MIMES)
     return dict(available=bool(xdg), current=current, name=_desktop_name(current) if current else "",
-                ours=_desktop_file(DESKTOP_ID) is not None)
+                ours=_desktop_file(DESKTOP_ID) is not None, chosen=chosen)
 
 
 def set_rpm_opener():
@@ -856,9 +1003,9 @@ class SettingsPage(Page):
                                  "Ticked, the queue installs only what is needed: --no-recommends."))
         self.lic = QCheckBox(_("Accept licenses without asking"), band)
         self.lic.setChecked(s["apply_accept_licenses"])
-        self.lic.setToolTip(_("Changes are applied without questions (-n), after you have seen the simulation. "
-                              "If a license must be accepted and this option is off, zypper stops and nothing "
-                              "is installed."))
+        self.lic.setToolTip(_("Changes are applied without questions (-n), after the Apply question (and after "
+                              "the simulation, when the queue removes packages). If a license must be accepted and "
+                              "this option is off, zypper stops and nothing is installed."))
         title = heading(_("When applying the queue"), 1.0, band)
         title.setMinimumHeight(self.no_rec.sizeHint().height())
         title.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
@@ -915,16 +1062,19 @@ class SettingsPage(Page):
         from .migrate import open_export, open_import
         card = Card(_("Move to another computer"), parent)
         card.lay.addWidget(muted(_("Save in a file the repositories, programs and settings of this computer. On the "
-                                   "other computer, open the file with Zypp Desk: everything goes to the queue, for "
-                                   "you to look at before applying it. The file has no passwords or documents.")))
+                                   "other computer, open the file with Zypp Desk: the changes to the system go to "
+                                   "the queue, for you to look at before applying it; the routine, the protected "
+                                   "apps and the programs from the web change as soon as you answer. The file has "
+                                   "no passwords or documents.")))
         row = QHBoxLayout()
         b = button(_("Save this computer's software…"), "document-export", lambda: open_export(self.ctx, self))
         b.setToolTip(_("Opens a window to choose what goes in the file and where to save it. Nothing changes on this "
                        "computer."))
         row.addWidget(b)
         b = button(_("Open another computer's file…"), "document-import", lambda: open_import(self.ctx, self))
-        b.setToolTip(_("Choose a file saved on another computer: Zypp Desk shows what it has, and what you choose "
-                       "goes to the queue."))
+        b.setToolTip(_("Choose a file saved on another computer: Zypp Desk shows what it has. The changes to the "
+                       "system you choose go to the queue and run when you apply it; the routine, the protected apps "
+                       "and the programs from the web change as soon as you answer."))
         row.addWidget(b)
         row.addStretch(1)
         card.lay.addLayout(row)
@@ -1041,10 +1191,13 @@ def health_row(severity, title, text="", details=(), action=None, parent=None):
     return row
 
 
-def firmware_question(plan, changes):
+def firmware_question(plan, changes, snapshots=None):
     """The question before the firmware this computer does not use goes into the queue (question.confirm's
-    arguments). changes: health.firmware_changes(plan)."""
+    arguments). changes: health.firmware_changes(plan). snapshots: snapper keeps a snapshot of / before each change
+    (None: look now), and with it the files removed: the space comes back only when those snapshots go."""
     from .. import health
+    if snapshots is None:
+        snapshots = diskspace.snapshots_in_use()
     what = health.firmware_for()
     sizes = plan.get("sizes") or {}
     remove = plan["remove"]
@@ -1053,11 +1206,13 @@ def firmware_question(plan, changes):
              for name, _why in remove]
     items = [("package-remove|edit-delete",
               ngettext("Remove {n} firmware package", "Remove {n} firmware packages", n).format(n=n),
-              _("No device of this computer uses them. Frees about {size}.").format(
+              (_("No device of this computer uses them. About {size} comes back once the snapshots from before this "
+                 "change are deleted.") if snapshots else
+               _("No device of this computer uses them. Frees about {size}.")).format(
                   size=nice_bytes(plan["size_freed"])), lines)]
     locks = [target for kind, target, _opts in changes if kind == "lock"]
     if locks:
-        items.append(("object-locked", _("Lock {name}").format(name=locks[0]), _(
+        items.append(("object-locked", pgettext("change", "Lock {name}").format(name=locks[0]), _(
             "The kernel recommends it: without the lock, the next kernel update would install it again, and all the "
             "firmware with it. The lock appears in Locks, where you can remove it.")))
     kept = list(plan["keep"]) + list(plan["unsure"])
@@ -1076,7 +1231,8 @@ def firmware_question(plan, changes):
                 items=items, warning=warning, password=False, help_topic="drivers",
                 means=_("the devices of this computer keep working. A device you plug in later may need firmware "
                         "that is gone: each firmware package says which devices it is for, so “Install new "
-                        "recommended packages” (zypper inr) puts the right one back once the device is plugged in."),
+                        "recommended packages” (zypper inr) puts the right one back once the device is plugged in "
+                        "(simulate it first: it also installs anything else your programs recommend)."),
                 queue=True)
 
 

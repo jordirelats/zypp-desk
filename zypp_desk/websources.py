@@ -49,6 +49,12 @@ MAX_RPM_IN_ZIP = 2 * 1024 * 1024 * 1024
 MAX_DOWNLOAD = 2 * 1024 * 1024 * 1024
 ARCH_RE = re.compile(r"x86[_-]64|amd64|aarch64|arm64|i[3-6]86|noarch", re.I)
 VERSION_RE = re.compile(r"\d+(?:[._]\d+)+")
+# The patterns that choose the file: Python's re holds the whole program while it matches, so a pattern must be
+# one that cannot take long (usable_pattern; safe_pattern, stricter, for a pattern that comes from a file), and it
+# is only compared with names and links of a sane length.
+PATTERN_MAX = 300
+NAME_MAX = 256  # a file name or a link longer than this is not compared with the pattern
+LINKS_MAX = 1000  # links of a download page compared with the pattern, at most
 
 
 def _path():
@@ -113,6 +119,130 @@ def guess_pattern(package, filename=None):
         if m:
             return rf"^{re.escape(package)}-.*{re.escape(m.group(2))}$"
     return rf"^{re.escape(package)}-.*\.x86_64.*\.rpm$"
+
+
+_FLAGS_GROUP = re.compile(r"\(\?[aiLmsux]+\)")
+_COUNT = re.compile(r"\{(\d*)(,?)(\d*)\}")
+
+
+def _pattern_shape(value):
+    """(open, product, bars) of a regular expression: how many open repetitions (*, +, {n,}, or a long {m,n})
+    with 1 more when it does not start with ^ (re.search tries every position), the product of the small bounded
+    ones (?, {m,n}) and how many |. None when it is not a usable pattern at all: too long, it does not compile, a
+    repeated group ((a+)+, (\\d|\\d)*: the time can double with each character), a back reference or a
+    look-around."""
+    if not isinstance(value, str) or not value or len(value) > PATTERN_MAX:
+        return None
+    try:
+        re.compile(value)
+    except (re.error, RecursionError, OverflowError, ValueError):
+        return None
+    anchored = value.startswith("^")
+    open_reps, bars, product, depth = 0, 0, 1, 0
+    can_repeat = group_end = False
+    i, n = 0, len(value)
+    while i < n:
+        c = value[i]
+        if c == "\\":
+            if i + 1 >= n or value[i + 1] in "123456789":
+                return None  # a back reference
+            i += 2
+            can_repeat, group_end = True, False
+            continue
+        if c == "[":  # a set of characters: one character, whatever is inside
+            j = i + 1
+            if j < n and value[j] == "^":
+                j += 1
+            if j < n and value[j] == "]":
+                j += 1
+            while j < n and value[j] != "]":
+                j += 2 if value[j] == "\\" else 1
+            if j >= n:
+                return None
+            i = j + 1
+            can_repeat, group_end = True, False
+            continue
+        if c == "(":
+            if value.startswith("(?:", i):
+                i += 3
+            elif value.startswith("(?P<", i):
+                j = value.find(">", i)
+                if j < 0:
+                    return None
+                i = j + 1
+            elif value.startswith("(?", i):
+                m = _FLAGS_GROUP.match(value, i)
+                if not m:
+                    return None  # look-around, a back reference by name, a condition, scoped flags
+                i = m.end()
+                continue
+            else:
+                i += 1
+            depth += 1
+            can_repeat = group_end = False
+            continue
+        if c == ")":
+            depth -= 1
+            i += 1
+            can_repeat, group_end = True, True
+            continue
+        if c == "|":
+            bars += 1
+            if depth == 0:
+                anchored = False  # ^ only holds for the first alternative
+            i += 1
+            can_repeat = group_end = False
+            continue
+        if c in "*+?" or (c == "{" and _COUNT.match(value, i)):
+            if c == "{":
+                m = _COUNT.match(value, i)
+                lo, comma, hi = m.groups()
+                i = m.end()
+                if not comma:
+                    unbounded, width = False, 1
+                elif not hi:
+                    unbounded, width = True, 0
+                else:
+                    width = int(hi) - int(lo or 0) + 1
+                    unbounded = width > 10
+            else:
+                unbounded, width = c in "*+", 2
+                i += 1
+            if not can_repeat or group_end:
+                return None  # a repeated group
+            if i < n and value[i] in "?+":  # lazy or possessive
+                i += 1
+            if unbounded:
+                open_reps += 1
+            else:
+                product *= max(width, 1)
+            can_repeat = False
+            continue
+        i += 1
+        can_repeat, group_end = c not in "^$", False
+    return open_reps + (0 if anchored else 1), product, bars
+
+
+def usable_pattern(value):
+    """True for a pattern that cannot take very long, whoever wrote it (see _pattern_shape): no repeated group,
+    back reference or look-around, at most three open repetitions, a few small bounded ones and a few |. What
+    Programs from the web checks before it uses a pattern, and what its window accepts."""
+    shape = _pattern_shape(value)
+    return bool(shape) and shape[0] <= 3 and shape[1] <= 64 and shape[2] <= 6
+
+
+def safe_pattern(value):
+    """True for a pattern that takes at most about a millisecond on any name of NAME_MAX characters: for a
+    pattern that comes from a file (another computer). At most two open repetitions counting the start (one when
+    it does not start with ^), and with two of them nothing else that repeats or alternates (but one |). Every
+    pattern Zypp Desk proposes (guess_pattern, guess_link_pattern) passes."""
+    shape = _pattern_shape(value)
+    if not shape or len(value) > 200:
+        return False
+    k, product, bars = shape
+    if k > 2 or product > 16 or bars > 2:
+        return False
+    return k < 2 or (product == 1 and bars <= 1)
 
 
 def guess_link_pattern(package):
@@ -274,19 +404,29 @@ def _links(page):
     if len(data) > MAX_PAGE:
         raise ValueError(_("The page is too big."))
     text = data.decode(charset, errors="replace")
-    out = []
+    out, seen = [], set()
     for m in re.finditer(r"""href\s*=\s*["']([^"'<>\s]+)["']""", text, re.I):
         u = urllib.parse.urljoin(base, m.group(1).replace("&amp;", "&"))
-        if u.startswith("https://") and u not in out:
+        if u.startswith("https://") and u not in seen:
+            seen.add(u)
             out.append(u)
     return out
+
+
+def _pattern(source, flags=0):
+    """The source's pattern, compiled, when it is one that cannot take very long (usable_pattern)."""
+    if not usable_pattern(source.get("pattern")):
+        raise ValueError(_("The pattern that chooses the file of {name} could take too long: change it with "
+                           "“Edit {name}…”.").format(name=source.get("package") or "?"))
+    return re.compile(source["pattern"], flags)
 
 
 def _check_github(source):
     rel = _get_json(API.format(repo=source["repo"]))
     tag = rel.get("tag_name") or ""
-    rx = re.compile(source["pattern"])
-    asset = next((a for a in rel.get("assets", []) if rx.search(a["name"])), None)
+    rx = _pattern(source)
+    asset = next((a for a in rel.get("assets", []) if isinstance(a.get("name"), str)
+                  and len(a["name"]) <= NAME_MAX and rx.search(a["name"])), None)
     digest = (asset or {}).get("digest") or ""
     return {
         "tag": tag, "version": re.sub(r"^[vV]", "", tag), "published": (rel.get("published_at") or "")[:10],
@@ -305,10 +445,10 @@ def _check_url(url, page=""):
 
 
 def _check_page(source):
-    rx = re.compile(source["pattern"], re.I)
+    rx = _pattern(source, re.I)
     host = urllib.parse.urlsplit(source["page"]).hostname or ""
-    links = [u for u in _links(source["page"]) if rx.search(urllib.parse.unquote(u))
-             and _same_site(urllib.parse.urlsplit(u).hostname or "", host)]
+    links = [u for u in _links(source["page"])[:LINKS_MAX] if len(u) <= NAME_MAX
+             and _same_site(urllib.parse.urlsplit(u).hostname or "", host) and rx.search(urllib.parse.unquote(u))]
     if not links:
         raise ValueError(_("No link on the page matches {pattern}.").format(pattern=source["pattern"]))
     versioned = [(version_in_url(u), u) for u in links]

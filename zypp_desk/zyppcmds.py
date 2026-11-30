@@ -3,7 +3,10 @@
 
 What a command is and which options it has comes from zypper itself: 'LC_ALL=C zypper help' (the list of commands,
 their aliases and the global options) and 'LC_ALL=C zypper help <command>' (its usage, description and options).
-It is read once per zypper version and kept in ~/.cache/zypp-desk/zypper-help-<version>.json.
+zypper has translations: when the window is not in English, the same help is read again in the user's language and
+the summaries, descriptions and the help of each option are taken from it, matched by the command's name and the
+option's flags (what is missing stays in English). It is read once per zypper version and language and kept in
+~/.cache/zypp-desk/zypper-help-<version>[-<language>].json.
 
 What is Zypp Desk's own is the policy on top of it:
 - the group each command goes in on the page (GROUPS), and the ones shown before "All commands" (COMMON);
@@ -23,10 +26,10 @@ import shlex
 import subprocess
 import tempfile
 
-from .i18n import _
+from .i18n import _, user_lang
 
 ZYPPER = "/usr/bin/zypper"
-FORMAT = 1  # of the cached JSON: a new parser writes a new number, and the old cache is read again from zypper
+FORMAT = 2  # of the cached JSON: a new parser writes a new number, and the old cache is read again from zypper
 
 # ------------------------------------------------------------------ the helper's rules (helper/zypp-desk-helper)
 HELPER_SUBCOMMANDS = {
@@ -109,10 +112,26 @@ ARGS_OVERRIDE = {"help": "[COMMAND]", "subcommand": ""}
 
 # ------------------------------------------------------------------ reading zypper's help
 
-def _zypper(args, timeout=30):
+def help_language():
+    """The language zypper's help is also read in: 'ca', 'de'… (the window's), or '' for English."""
+    loc = user_lang()
+    base = loc.split(".")[0].split("@")[0]
+    if base in ("", "C", "POSIX"):
+        return ""  # gettext ignores LANGUAGE with the C locale: zypper speaks English
+    lang = (os.environ.get("LANGUAGE", "").split(":")[0] or base).split(".")[0].split("@")[0]
+    return "" if not re.fullmatch(r"[A-Za-z]{2,3}(_[A-Za-z]{2})?", lang) or lang.startswith("en") else lang
+
+
+def _zypper(args, timeout=30, localized=False):
+    """zypper's output in English (LC_ALL=C), or in the user's language (localized: their locale and LANGUAGE)."""
     from .backend import ZYPPER_SLOTS  # never more than two zypper processes of the window at once
-    env = {k: v for k, v in os.environ.items() if not k.startswith("LC_") and k not in ("LANG", "LANGUAGE")}
-    env.update(LC_ALL="C", LANG="C")
+    keep = ("LANGUAGE",) if localized else ()
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith("LC_") and (k not in ("LANG", "LANGUAGE") or k in keep)}
+    if localized:
+        env.update(LC_ALL=user_lang())
+    else:
+        env.update(LC_ALL="C", LANG="C")
     with ZYPPER_SLOTS:
         p = subprocess.run([ZYPPER, *args], capture_output=True, text=True, errors="replace", timeout=timeout,
                            env=env, stdin=subprocess.DEVNULL)
@@ -293,8 +312,100 @@ def _text_of(lines):
     return "\n\n".join(paras)
 
 
-def read_help(version=None):
-    """Everything zypper's help says, as the dict that is cached (zypper runs about 55 times, ~1 s)."""
+_LOC_HEADING_RE = re.compile(r"^ {1,4}[^\s-]")  # a section of a translated help ("  Opcions de l'ordre:")
+
+
+def _flag_key(flags):
+    """The name an option is matched by in a translation: its long flag, or its short one."""
+    return next((f for f in flags if f.startswith("--")), flags[0] if flags else "")
+
+
+def parse_localized_main(text):
+    """From a translated 'zypper help': ({command: summary}, {flag: help of the global option}). The headings are
+    translated, so only the lines of commands and options are read (the names and flags are never translated)."""
+    summaries, helps = {}, {}
+    cur = None  # (dict, key) the continuation lines go to
+    for line in text.splitlines():
+        if _OPT_START_RE.match(line):
+            m = _OPT_RE.match(line.strip())
+            if m:
+                flags = [f.strip() for f in m.group("flags").split(",")]
+                helps[_flag_key(flags)] = m.group("help") or ""
+                cur = (helps, _flag_key(flags))
+                continue
+        m = _CMD_RE.match(line)
+        if m:
+            name = m.group(1).split(", ")[0]
+            summaries[name] = m.group(2) or ""
+            cur = (summaries, name)
+            continue
+        m = _CONT_RE.match(line)
+        if m and cur is not None:
+            d, k = cur
+            d[k] = (d[k] + " " + m.group(1)).strip()
+            continue
+        cur = None
+    for k in list(helps):
+        helps[k] = re.sub(r"\s*Default: false\.?$", "", helps[k])
+    return summaries, helps
+
+
+def parse_localized_command(text):
+    """From a translated 'zypper help <command>': (description, {flag: help}). The description is what comes
+    between the usage lines and the first section."""
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines) and lines[i].strip():
+        i += 1
+    paragraphs, para = [], []
+    while i < len(lines):
+        line = lines[i]
+        if _LOC_HEADING_RE.match(line) or _OPT_START_RE.match(line):
+            break
+        if line.strip():
+            para.append(line.strip())
+        elif para:
+            paragraphs.append(" ".join(para))
+            para = []
+        i += 1
+    if para:
+        paragraphs.append(" ".join(para))
+    helps = {_flag_key(o["flags"]): o["help"] for o in _option_block(lines[i:], "")}
+    return "\n\n".join(paragraphs), helps
+
+
+def _localize(globs, cmds):
+    """Put the summaries, descriptions and option helps of zypper's translated help into the English data (in
+    place). What the translation lacks keeps its English text."""
+    code, main = _zypper(["help"], localized=True)
+    if code != 0:
+        return
+    summaries, gl = parse_localized_main(main)
+    for o in globs:
+        if gl.get(_flag_key(o["flags"])):
+            o["help"] = gl[_flag_key(o["flags"])]
+    for c in cmds:
+        if summaries.get(c["name"]) and c["summary"]:
+            c["summary"] = summaries[c["name"]]
+        if c["external"] or not c.get("help_ok"):
+            continue
+        try:
+            code, out = _zypper(["help", c["name"]], localized=True)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if code != 0:
+            continue
+        desc, helps = parse_localized_command(out)
+        if desc and c["description"]:
+            c["description"] = desc
+        for o in c["options"]:
+            if helps.get(_flag_key(o["flags"])):
+                o["help"] = helps[_flag_key(o["flags"])]
+
+
+def read_help(version=None, lang=""):
+    """Everything zypper's help says, as the dict that is cached (zypper runs about 55 times, ~1 s; twice as many
+    with a language: lang, see help_language)."""
     code, main = _zypper(["help"])
     if code != 0 or "Commands:" not in main:
         raise RuntimeError(_("zypper's help could not be read (exit code {code}).").format(code=code))
@@ -312,13 +423,19 @@ def read_help(version=None):
                  dict(usage=[], args=ARGS_OVERRIDE.get(c["name"], ""), description="", args_help="", examples="",
                       options=[]))
         c["help_ok"] = code == 0
-    return dict(format=FORMAT, zypper=version or zypper_version(), globals=globs, commands=cmds)
+    if lang:
+        try:
+            _localize(globs, cmds)  # the choices of each option are already read from the English help
+        except (OSError, subprocess.SubprocessError):
+            pass  # the English help is complete on its own
+    return dict(format=FORMAT, zypper=version or zypper_version(), lang=lang, globals=globs, commands=cmds)
 
 
-def cache_path(version):
+def cache_path(version, lang=""):
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     safe = re.sub(r"[^\w.+-]", "_", version or "unknown")
-    return os.path.join(base, "zypp-desk", f"zypper-help-{safe}.json")
+    suffix = "-" + re.sub(r"[^\w]", "_", lang) if lang else ""
+    return os.path.join(base, "zypp-desk", f"zypper-help-{safe}{suffix}.json")
 
 
 def load(refresh=False):
@@ -327,16 +444,18 @@ def load(refresh=False):
     version = zypper_version()
     if not version:
         raise RuntimeError(_("zypper could not be run."))
-    path = cache_path(version)
+    lang = help_language()
+    path = cache_path(version, lang)
     if not refresh:
         try:
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
-            if data.get("format") == FORMAT and data.get("zypper") == version and data.get("commands"):
+            if (data.get("format") == FORMAT and data.get("zypper") == version and data.get("lang", "") == lang
+                    and data.get("commands")):
                 return Catalog(data)
         except (OSError, ValueError, KeyError, TypeError):
             pass
-    data = read_help(version)
+    data = read_help(version, lang)
     try:
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
         fd, tmp = tempfile.mkstemp(prefix=".zypper-help-", dir=os.path.dirname(path))

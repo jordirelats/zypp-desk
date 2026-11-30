@@ -6,7 +6,7 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 0.5, early development.** Drivers and what the hardware does not need, a health check,
+> **Status: 0.6, early development.** Drivers and what the hardware does not need, a health check,
 > moving to another computer, AppImages, searching, package details, the change queue with
 > simulation and solutions to dependency problems (grouped by cause when there are many), questions
 > in plain words with the exact commands underneath, routines (written or built step by step), big

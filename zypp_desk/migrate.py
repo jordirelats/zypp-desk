@@ -9,7 +9,12 @@ No Qt here (pages/migrate.py has the two windows).
 - load() reads a file as untrusted input: every field is checked, names are plain text cut to a sane length,
   aliases are made safe, addresses can only be http or https (a local folder is a path under the home folder),
   lists have a maximum size, and whatever does not pass is left out and said. Nothing in it is ever run: it only
-  becomes changes for the queue, which the user reviews before applying.
+  becomes changes for the queue, which the user reviews before applying. The same rules as the repositories of
+  /etc/yum.repos.d (yumrepos.py): no zypper settings in an address (ssl_verify, proxy…), never a repository whose
+  packages are checked against no signature, https when the server answers it (look_here). A routine is taken
+  only when every step is one the routine editor knows (no other zypper command), a lock must name a package
+  (not only wildcards), and the pattern of a program from the web is used only when it cannot take long
+  (websources.safe_pattern); otherwise it is made again from the package name.
 - prepare() compares a loaded file with this computer (slow: in a thread) and returns a plan: what to add, what
   this computer has already, what cannot be done by itself (the list "by hand").
 
@@ -40,9 +45,10 @@ import subprocess
 import tempfile
 import time
 import urllib.parse
+from collections import Counter
 from pathlib import Path
 
-from . import VERSION, backend, cleandeps, flatpak, keys, websources, zyppconf
+from . import VERSION, backend, cleandeps, flatpak, keys, websources, yumrepos, zyppconf
 from .i18n import _, ngettext, pgettext
 
 FORMAT = "zypp-desk-migration"
@@ -76,7 +82,8 @@ PARTS = {
 }
 GPG_MODES = ("default", "allow-unsigned-repo", "allow-unsigned-package", "off")
 LOCK_KINDS = ("package", "pattern", "patch", "product", "srcpackage")
-TODO_KINDS = ("installer", "appimage", "webapp", "file-package", "repository")
+TODO_KINDS = ("installer", "appimage", "webapp", "file-package", "repository", "web-source")
+SAFE_PRIORITY = 99  # a new repository with a smaller number comes before openSUSE's: not ticked by default
 
 PKG_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._+-]{0,199}")
 LOCK_RE = re.compile(r"[A-Za-z0-9_*?][A-Za-z0-9._+*?-]{0,199}")
@@ -98,7 +105,6 @@ _HIDDEN_RE = re.compile("[\x00-\x1f\x7f-\x9f​-‏‪-‮⁦-⁩﻿]")
 # a query word in an address that carries a secret: such an address is never written to the file
 _SECRET_WORDS = ("credentials", "token", "auth", "key", "pass", "secret", "sig", "session", "login", "user")
 _URL_CHARS = re.compile(r"[A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]+")
-_NESTED_QUANT = re.compile(r"\((?:[^()\\]|\\.)*[*+}](?:[^()\\]|\\.)*\)[*+{?]")
 
 
 class MigrateError(ValueError):
@@ -190,15 +196,56 @@ def under_home(rel, home=None):
 
 
 def check_pattern(value):
-    """A web source's regular expression, when it is short, compiles and has no nested repetition (a pattern like
-    (a+)+ can take forever on a file name)."""
-    if not isinstance(value, str) or not value or len(value) > 300 or _NESTED_QUANT.search(value):
-        return None
+    """A web source's regular expression from a file, when it is one that cannot take long on a file name
+    (websources.safe_pattern: short, no repeated group, at most a couple of open repetitions…); else None.
+    A pattern like (a+)+ or (\\d|\\d)*x could take hours, and Python's re holds the whole program meanwhile."""
+    return value if websources.safe_pattern(value) else None
+
+
+def _lock_too_wide(name):
+    """True for a lock that is only wildcards (or almost: fewer than two letters or digits besides * and ?),
+    which would stop every update, also the security ones."""
+    return sum(c.isalnum() for c in re.sub(r"[*?]", "", name)) < 2
+
+
+_ROUTINE_CLEAN = ("clean", "cc")  # only empties zypper's caches: Zypp Desk's own proposal has it (routine.proposals)
+_ROUTINE_CLEAN_FLAGS = {"-a", "--all", "-m", "--metadata", "-M", "--raw-metadata"}
+_ROUTINE_GLOBAL_FLAGS = {"-v", "--verbose", "-n", "--non-interactive", "-q", "--quiet"}
+
+
+def _harmless_step(raw):
+    """True for 'zypper clean' (with its own flags): a step the routine editor has no kind for, but which only
+    empties caches."""
+    import shlex
     try:
-        re.compile(value)
-    except (re.error, RecursionError, OverflowError):
-        return None
-    return value
+        words = shlex.split(raw)
+    except ValueError:
+        return False
+    if words[:1] == ["sudo"]:
+        words = words[1:]
+    if words[:1] != ["zypper"]:
+        return False
+    words = words[1:]
+    while words and words[0] in _ROUTINE_GLOBAL_FLAGS:
+        words = words[1:]
+    return bool(words) and words[0] in _ROUTINE_CLEAN and set(words[1:]) <= _ROUTINE_CLEAN_FLAGS
+
+
+def routine_problem(text):
+    """Why a routine from a file cannot be used ('' when it can): every step must be one the routine editor knows
+    (refresh, download, update the system…) or 'zypper clean', never another zypper command (ar, mr, in, al…),
+    and it must parse."""
+    from . import routine
+    try:
+        routine.parse(text)
+        items = routine.to_items(text)
+    except routine.RoutineError as e:
+        return str(e)
+    other = [it.get("raw") or "" for it in items if it.get("kind") == "custom" and not _harmless_step(it.get("raw"))]
+    if other:
+        return _("it has steps that are not one of the routine editor's kinds: {steps}").format(
+            steps="; ".join(other[:3]) + (" …" if len(other) > 3 else ""))
+    return ""
 
 
 def norm_url(url):
@@ -557,6 +604,9 @@ def collect(settings=None, home=None):
     # ---- programs from the web (the folder only under the home folder)
     web = []
     for s in websources.load():
+        if any(isinstance(s.get(k), str) and s.get(k) and has_secret(s[k]) for k in ("url", "page")):
+            todo.append({"kind": "web-source", "name": str(s.get("package") or "?"), "reason": "secret"})
+            continue
         out = {k: s[k] for k in ("package", "type", "repo", "pattern", "url", "page", "note", "signer")
                if isinstance(s.get(k), str) and s.get(k)}
         if s.get("folder"):
@@ -771,6 +821,10 @@ def clean(data):
             if url is None or has_secret(url):
                 refuse(_("Repository"), name, bad_address)
                 continue
+            options = yumrepos._url_options_problem(url)  # ?ssl_verify=no, ?proxy=… change how zypper checks it
+            if options:
+                refuse(_("Repository"), name, options)
+                continue
             entry["url"] = url
         prio = r.get("priority", 99)
         entry["priority"] = prio if isinstance(prio, int) and not isinstance(prio, bool) and 1 <= prio <= 999 else 99
@@ -778,6 +832,10 @@ def clean(data):
         entry["autorefresh"] = _bool(r.get("autorefresh"), True)
         entry["keeppackages"] = _bool(r.get("keeppackages"), False)
         entry["gpg"] = r.get("gpg") if r.get("gpg") in GPG_MODES else "default"
+        if entry["gpg"] == "off" and not entry.get("home_folder"):
+            refuse(_("Repository"), name, _("zypper would install its packages without checking any signature, as "
+                                            "administrator"))
+            continue
         fprs = r.get("keys") if isinstance(r.get("keys"), list) else []
         entry["keys"] = list(dict.fromkeys(f for f in (keys.normalize_fpr(x) if isinstance(x, str) else ""
                                                        for x in fprs[:20]) if f))
@@ -876,22 +934,27 @@ def clean(data):
         kind = s.get("type") if s.get("type") in websources.TYPES else None
         entry = {"package": pkg, "type": kind}
         ok = kind is not None
+        # the pattern that chooses the file: the file's only when it cannot take long, else made from the name
         if kind == "github":
             repo = s.get("repo")
-            ok = isinstance(repo, str) and bool(GITHUB_RE.fullmatch(repo)) and check_pattern(s.get("pattern"))
-            entry.update(repo=repo, pattern=s.get("pattern"))
+            ok = isinstance(repo, str) and bool(GITHUB_RE.fullmatch(repo))
+            entry.update(repo=repo, pattern=check_pattern(s.get("pattern")) or websources.guess_pattern(pkg))
         elif kind == "url":
             entry["url"] = check_url(s.get("url"))
             ok = entry["url"] is not None
         elif kind == "page":
-            entry.update(page=check_url(s.get("page")), pattern=check_pattern(s.get("pattern")))
-            ok = bool(entry["page"] and entry["pattern"])
+            entry.update(page=check_url(s.get("page")),
+                         pattern=check_pattern(s.get("pattern")) or websources.guess_link_pattern(pkg))
+            ok = bool(entry["page"])
         elif kind == "manual" and s.get("page"):
             page = check_url(s.get("page"))
             if page:
                 entry["page"] = page
         if not ok:
             refuse(_("Program from the web"), pkg, _("where it is published cannot be used"))
+            continue
+        if any(has_secret(entry.get(k)) for k in ("url", "page") if entry.get(k)):
+            refuse(_("Program from the web"), pkg, _("its address has a user name, a password or a token"))
             continue
         if text(s.get("note"), 300):
             entry["note"] = text(s.get("note"), 300)
@@ -917,6 +980,9 @@ def clean(data):
             refuse(pgettext("noun", "Lock"), name if isinstance(name, str) else "?",
                    _("it is not a lock Zypp Desk can add"))
             continue
+        if _lock_too_wide(name):
+            refuse(pgettext("noun", "Lock"), name, _("it would lock nearly every package, and stop every update"))
+            continue
         entry = {"name": name, "range": rng, "type": kind, "repo": safe_alias(lk.get("repo"))}
         key = (name, rng, kind, entry["repo"])
         if key not in seen:
@@ -934,7 +1000,11 @@ def clean(data):
     out["routine"] = ""
     if isinstance(routine, str) and routine.strip():
         if len(routine) <= 2000 and not _HIDDEN_RE.search(routine):
-            out["routine"] = routine.strip()
+            problem = routine_problem(routine.strip())
+            if problem:
+                refuse(_("Routine"), routine.strip(), problem)
+            else:
+                out["routine"] = routine.strip()
         else:
             refuse(_("Routine"), _("Routine"), _("it is not one line of commands"))
     prot = []
@@ -996,6 +1066,13 @@ def look_here(clean_data, settings=None):
         except (OSError, subprocess.SubprocessError):
             pass
     here["web_sources"] = websources.load()
+    here["web_folder"] = settings.get("web_folder") or ""
+    # a repository of the file at an http address: the same address with https, when the server answers it
+    here["https"] = {}
+    for r in clean_data.get("repositories", []):
+        url = r.get("url") or ""
+        if url.lower().startswith("http://") and url not in here["https"]:
+            here["https"][url] = yumrepos.https_answers(url)
     try:
         snap = zyppconf.Snapshot()
         here["zypp_conf_ours"] = {k: zyppconf.normalize(k, v) for k, v in snap.ours_raw.items()}
@@ -1050,7 +1127,8 @@ def plan(data, here, queued=None, remote_add=False):
     holds already. remote_add: the queue can add a Flatpak remote (a "flatpak-remote-add" change).
 
     The plan (every list can be empty):
-      repos: [{alias, name, url, opts, keys, kind: 'add'}] — opts are the repo-add options of the queue;
+      repos: [{alias, name, url, opts, keys, kind: 'add', risks}] — opts are the repo-add options of the queue;
+        risks: 'http' (not encrypted: https does not answer there), 'priority' (comes before openSUSE's);
       repos_enable: [{alias, name}] — the same repository here, disabled: enable it;
       repos_have: how many are here already; keys: [{fpr, name, data, for_repo, repos}] — keys to trust (repos:
         every new repository it signs; for_repo: the first one);
@@ -1102,6 +1180,8 @@ def plan(data, here, queued=None, remote_add=False):
                          and os.path.realpath(urllib.parse.unquote(x["url"].split(":", 1)[1])) == folder), None)
         else:
             url, key = r["url"], norm_url(r["url"])
+            if url.lower().startswith("http://") and (here.get("https") or {}).get(url):
+                url = "https://" + url[len("http://"):]  # the same repository, encrypted
             same = by_url.get(key)
         if same is not None:
             alias_map[r["alias"]] = same["alias"]
@@ -1127,8 +1207,14 @@ def plan(data, here, queued=None, remote_add=False):
             opts["enabled"] = False
         if r["keeppackages"]:
             opts["keeppackages"] = True
+        risks = []
+        if url.lower().startswith("http://"):
+            risks.append("http")
+        if r["priority"] < SAFE_PRIORITY and not r.get("home_folder"):
+            risks.append("priority")
         out["repos"].append({"alias": alias, "name": r["name"], "url": url, "opts": opts, "keys": r["keys"],
-                             "local": bool(r.get("home_folder")), "file_alias": r["alias"]})
+                             "local": bool(r.get("home_folder")), "file_alias": r["alias"], "risks": risks,
+                             "priority": r["priority"]})
 
     # ---- keys of the new repositories
     trusted = here.get("trusted") or set()
@@ -1235,8 +1321,9 @@ def plan(data, here, queued=None, remote_add=False):
             (r for (n, _i), r in remotes_file.items() if n == a["remote"]), None)
         if a["eol"]:
             out["todo"].append({"kind": "flatpak-eol", "title": a["name"], "detail": _(
-                "It is no longer on {remote}: install it from the copy you saved with “Save a copy…” in "
-                "Applications (flatpak install --{installation} <file>).").format(
+                "It is no longer maintained (end of life on {remote}), so Zypp Desk does not install it by itself. "
+                "If you saved a copy with “Save a copy…” in Applications, install it from there (flatpak install "
+                "--{installation} <file>).").format(
                     remote=(rf or {}).get("title") or a["remote"] or "?", installation=a["installation"]),
                 "id": a["id"], "remote": (rf or {}).get("title") or a["remote"]})
             continue
@@ -1298,6 +1385,10 @@ def plan(data, here, queued=None, remote_add=False):
 
     # ---- programs from the web
     have_web = {s.get("package") for s in here.get("web_sources") or []}
+    # the folder of a program the file names none for: the one Programs from the web uses here (as its page does)
+    used = Counter(s.get("folder") for s in here.get("web_sources") or [] if isinstance(s.get("folder"), str)
+                   and s.get("folder"))
+    web_folder = here.get("web_folder") or (used.most_common(1)[0][0] if used else "~/RPM")
     out["web_sources"], out["web_have"] = [], 0
     for s in data["web_sources"]:
         if s["package"] in have_web:
@@ -1306,7 +1397,7 @@ def plan(data, here, queued=None, remote_add=False):
         src = {k: v for k, v in s.items() if k != "home_folder"}
         src["folder"] = "~/" + s["home_folder"] if s.get("home_folder") else ""
         if src["type"] != "manual" and not src["folder"]:
-            src["folder"] = "~/" + _("Programs from the web")
+            src["folder"] = web_folder
         out["web_sources"].append(src)
         if src["type"] == "manual":
             out["todo"].append({"kind": "web-manual", "title": s["package"], "detail": s.get("note") or _(
@@ -1354,6 +1445,10 @@ def _todo_words(t):
     if k == "file-package":
         return {"kind": k, "title": name, "detail": _("A package installed from a file, with nothing that says "
                                                       "where it comes from: download it again from its maker.")}
+    if k == "web-source":
+        return {"kind": k, "title": name, "detail": _(
+            "A program from the web whose address has a user name, a password or a token, which are never written "
+            "to the file. Follow it again by hand in Programs from the web.")}
     why = (_("Its address has a user name, a password or a token, which are never written to the file.")
            if t.get("reason") == "secret" else _("Its kind of address cannot go in the file."))
     return {"kind": k, "title": _("The repository “{name}”").format(name=name),

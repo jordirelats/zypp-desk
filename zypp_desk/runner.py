@@ -2,9 +2,10 @@
 """Run commands that change the system, one after another, and stream their output.
 
 zypper commands that need root go through pkexec and the helper (helper/zypp-desk-helper),
-which only accepts zypper with a fixed list of subcommands. polkit's "auth_admin_keep" means the
-password is asked once and remembered for a few minutes. Other commands (flatpak, read-only
-zypper) run as the user.
+which only accepts zypper with a fixed list of subcommands, and a few other commands of its own
+(ROOT_VERBS: signing keys, snapper, the Flatpak changes of the system installation…). polkit's
+"auth_admin_keep" means the password is asked once and remembered for a few minutes. Other
+commands (read-only zypper, the user's own Flatpak installation, fwupdmgr) run as the user.
 """
 
 import codecs
@@ -42,6 +43,12 @@ ROOT_VERBS = {
 }
 # Programs that run as the user (fwupd asks for the password itself, through polkit).
 USER_PROGRAMS = {"flatpak", "fwupdmgr"}
+# Root steps the helper runs as its child and stops when it reads the line "stop" ("Stop now"): it sends them SIGINT.
+STOPPABLE_ROOT = {"zypper", "flatpak-system"}
+# Exit codes of a step that "Stop now" reached: zypper's "interrupted" (105), a child killed by SIGINT (130 from the
+# helper, -1 here), 2. flatpak ends at once on SIGINT with its own code 1 (its handler shows the cursor and exits).
+STOPPED_CODES = {105, 130, -1, 2}
+FLATPAK_PROGRAMS = {"flatpak", "flatpak-system"}
 
 
 _RPM_MAJOR = None
@@ -185,15 +192,15 @@ class Runner(QObject):
         return True
 
     def stop_now(self):
-        """"Stop now": zypper finishes the package it is installing or removing and does no more; the steps after
-        it do not run. A zypper step as root gets the line "stop" on its input (the helper sends zypper SIGINT); a
-        step as the user (flatpak) gets SIGINT; any other step (a key import, snapper) ends as it is and nothing
-        after it runs. True when the running step was asked to stop at once."""
+        """"Stop now": zypper finishes the package it is installing or removing and does no more; flatpak stops at
+        once; the steps after it do not run. A zypper or flatpak step as root gets the line "stop" on its input (the
+        helper sends it SIGINT); a step as the user gets SIGINT; any other step (a key import, snapper) ends as it
+        is and nothing after it runs. True when the running step was asked to stop at once."""
         self.stop_after_current()
         if self.proc is None or not (0 <= self.index < len(self.steps)):
             return False
         st = self.steps[self.index]
-        if st.root and st.program == "zypper":
+        if st.root and st.program in STOPPABLE_ROOT:
             self.proc.write(b"stop\n")
             self.stop_sent = True
             return True
@@ -318,10 +325,15 @@ class Runner(QObject):
             self.stop_requested = True  # do not ask for the password again for the next steps
         st.state = "done" if ok else "failed"
         self.last_ok = ok
-        if self.stop_sent and code in (105, 130, -1, 2):  # stopped as you asked: say it plainly, not as an error
+        stopped_codes = STOPPED_CODES | ({1} if st.program in FLATPAK_PROGRAMS else set())
+        if self.stop_sent and code in stopped_codes:  # stopped as you asked: say it plainly, not as an error
             self.stopped = True
-            self.note.emit(_("Stopped as you asked: what was already done stays done, and nothing more was done. "
-                             "“Undo…” can put it back."), "info")
+            if st.program == "zypper":
+                self.note.emit(_("Stopped as you asked: what was already done stays done, and nothing more was "
+                                 "done. “Undo…” can put it back."), "info")
+            else:  # "Undo…" only puts back packages (operations.py)
+                self.note.emit(_("Stopped as you asked: what was already done stays done, and nothing more was "
+                                 "done."), "info")
         elif not ok and code not in PKEXEC_CANCELLED:
             if st.program == "zypper":
                 self.note.emit(_("Exit code {code}: {meaning}").format(

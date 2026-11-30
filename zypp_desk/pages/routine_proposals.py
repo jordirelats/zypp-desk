@@ -120,6 +120,7 @@ class ProposalsDialog(QDialog):
 
     def __init__(self, current, parent=None):
         super().__init__(parent)
+        self._closed = False  # set when it closes: what the computer has may be known only afterwards
         self.setWindowTitle(_("Proposed routines"))
         self.chosen = None
         self.current = current
@@ -160,7 +161,13 @@ class ProposalsDialog(QDialog):
         self.resize(820, 720)
         run_async(routine.machine_facts, on_done=self._facts)
 
+    def done(self, result):
+        self._closed = True
+        super().done(result)
+
     def _facts(self, facts, err):
+        if self._closed:
+            return  # closed before the answer came (its widgets may be gone)
         while self.bv.count():
             w = self.bv.takeAt(0).widget()
             if w is not None:

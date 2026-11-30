@@ -420,6 +420,10 @@ class AppsPage(Page):
         self._ai_errors = {}  # path → why it could not look
         self._ai_busy = {}  # path → "checking" or "downloading"
         self._ai_select = None  # the path to select once the AppImages are read again
+        # the row of My applications was chosen by the user: it stays chosen when the list is filled again. Until
+        # then the first row is (the lists come one after the other: the first one's row 0 became row 137)
+        self._picked = False
+        self._filling = False
         self.updates = {"rpm": {}, "flatpak": {}}
         self.catalogue = []
         self.rpm_names, self.flatpak_ids = set(), set()
@@ -443,7 +447,8 @@ class AppsPage(Page):
         self.b_discover.setObjectName("segright")
         self.b_discover.setText(_("Discover by theme"))
         self.b_mine.setToolTip(_("Every program you have, and where it comes from"))
-        self.b_discover.setToolTip(_("Programs to install, by theme, from the openSUSE repositories and Flathub"))
+        self.b_discover.setToolTip(_("Programs to install, by theme, from the openSUSE repositories and your "
+                                     "Flatpak remotes"))
         for i, b in enumerate((self.b_mine, self.b_discover)):
             b.setCheckable(True)
             b.setStyleSheet(SEGMENT_STYLE)
@@ -483,14 +488,17 @@ class AppsPage(Page):
         w = QWidget(self)
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
-        top = QHBoxLayout()
+        # the chips wrap onto a second line when there is no room (seven in one row made the page wider than a
+        # 940 px window, and the card on the right lost its buttons)
+        top = FlowLayout()
         self.filter_group = QButtonGroup(self)
         self.filter_group.setExclusive(True)
         self.chips = {}
         tips = {"all": _("Show every program you have"),
                 "repo": _("Show only the programs installed from a repository"),
                 "flatpak": _("Show only the Flatpak apps"),
-                "web": _("Show only the programs installed from files downloaded from the web"),
+                "web": _("Show only the programs that come from no repository you have now: files downloaded from "
+                         "the web, a local folder, or a repository that is gone"),
                 "webapp": _("Show only the web apps of your browsers"),
                 "appimage": _("Show only the AppImages"),
                 "updates": _("Show only the programs with a new version waiting")}
@@ -501,7 +509,6 @@ class AppsPage(Page):
             c.toggled.connect(lambda on, k=key: on and self._fill_mine())
             self.chips[key] = c
             top.addWidget(c)
-        top.addStretch(1)
         v.addLayout(top)
         self._chip_texts()
         self.mine_hint = muted(_("Looking at what is installed…"), w)
@@ -509,7 +516,7 @@ class AppsPage(Page):
         body = QHBoxLayout()
         body.setSpacing(12)
         self.mine_list = app_list(self)
-        self.mine_list.currentItemChanged.connect(lambda cur, _p: self._show_installed(cur))
+        self.mine_list.currentItemChanged.connect(lambda cur, _p: self._mine_current(cur))
         self.mine_details = Details(w)
         body.addWidget(self.mine_list, 1)
         body.addWidget(scrolled(self.mine_details, w))
@@ -570,8 +577,8 @@ class AppsPage(Page):
         self.src_chips = {}
         src_tips = {"all": _("Show programs from every source"),
                     "rpm": _("Show only programs from the openSUSE repositories"),
-                    "flatpak": _("Show only Flatpak apps from Flathub")}
-        for key, label in (("all", _("Every source")), ("rpm", "openSUSE"), ("flatpak", "Flathub")):
+                    "flatpak": _("Show only Flatpak apps from your Flatpak remotes")}
+        for key, label in (("all", _("Every source")), ("rpm", "openSUSE"), ("flatpak", "Flatpak")):
             c = Chip(label, key == "all", list_page)
             c.setToolTip(src_tips[key])
             self.src_group.addButton(c)
@@ -687,7 +694,7 @@ class AppsPage(Page):
         if self.catalogue or self.catalogue_loading:
             return
         self.catalogue_loading = True
-        self.disc_hint.setText(_("Reading the catalogues of the repositories and of Flathub…"))
+        self.disc_hint.setText(_("Reading the catalogues of the repositories and of your Flatpak remotes…"))
         run_async(apps.catalogue, on_done=self._catalogue_loaded)
         run_async(apps.installed_names, on_done=self._names_loaded)
 
@@ -702,7 +709,7 @@ class AppsPage(Page):
         n_rpm = sum(1 for a in self.catalogue if a["kind"] == "rpm")
         self.disc_hint.setText(ngettext("{n} program to discover", "{n} programs to discover", len(self.catalogue))
                                .format(n=len(self.catalogue)) + " · " +
-                               _("{rpm} from the openSUSE repositories, {fp} from Flathub").format(
+                               _("{rpm} from the openSUSE repositories, {fp} from your Flatpak remotes").format(
                                    rpm=n_rpm, fp=len(self.catalogue) - n_rpm))
         self._fill_tiles()
         if self.discover.currentIndex() == 1:
@@ -788,7 +795,9 @@ class AppsPage(Page):
         if a["kind"] == "appimage":
             return None  # AppImages never go through the queue: they are the user's files
         if a["kind"] == "flatpak":
-            return self.ctx.queue.flatpak_state(a["package"])
+            # an app can be in both installations: only the change of this copy (an app of the catalogue, not
+            # installed, has none: any)
+            return self.ctx.queue.flatpak_state(a["package"], a.get("installation") or None)
         return self.ctx.queue.state_of(a["package"])
 
     def is_installed(self, a):
@@ -807,7 +816,8 @@ class AppsPage(Page):
         if a["origin"] == "web":
             if a["web_kind"] in ("github", "url", "page") and a["origin_name"]:
                 return _("Web · {site}").format(site=a["origin_name"]), ORANGE
-            return _("Local file"), ORANGE
+            # a downloaded file, a local folder or a repository that is gone: none of the repositories it has now
+            return _("No repository"), ORANGE
         return (repo_label(a["origin_name"]), BLUE)
 
     def badges(self, a):
@@ -865,8 +875,9 @@ class AppsPage(Page):
                                "the queue."))
         return self._btn("app_protect", self._named(_("Protect {name}…"), _("Protect it…"), a["name"]),
                          "security-high", lambda: self.toggle_protect(a),
-                         _("Asks first, then marks it so that Zypp Desk never removes it, from any page. Nothing on "
-                           "the system changes, and nothing goes to the queue."))
+                         _("Asks first, then marks it so that no page of Zypp Desk puts its removal in the queue. "
+                           "zypper can still remove it when another change needs that. Nothing on the system "
+                           "changes, and nothing goes to the queue."))
 
     # ------------------------------------------------------------ web apps of the browsers (webapps.py)
     def _show_webapp(self, a):
@@ -1495,7 +1506,8 @@ class AppsPage(Page):
                 self, _("Protect {name}?").format(name=a["name"]), _("Yes, protect it"),
                 icon_name="security-high",
                 items=[("security-high", _("Never remove it by mistake"),
-                        _("Zypp Desk refuses to remove it, from any page, until you stop protecting it."))],
+                        _("No page of Zypp Desk puts its removal in the queue until you stop protecting it. "
+                          "zypper can still remove it when another change needs that."))],
                 means=_("nothing changes now: it is only a mark in Zypp Desk. Updates still come, unless it is "
                         "masked in Flatpak."), password=False, help_topic="programs")
             if not ok:
@@ -1545,14 +1557,29 @@ class AppsPage(Page):
     def _chip_texts(self):
         labels = {"all": _("All"), "repo": _("Repositories"), "flatpak": _("Flatpak"), "web": _("From the web"),
                   "webapp": _("Web apps"), "appimage": "AppImage", "updates": _("With updates")}
+        # the numbers as soon as a list has come (the AppImages and the web apps often come before the programs of
+        # the repositories, which take a few seconds): they count what the list shows
+        known = bool(self._mine())
         for key, c in self.chips.items():
-            c.setText(f"{labels[key]}  {self._origin_count(key)}" if self.installed else labels[key])
+            c.setText(f"{labels[key]}  {self._origin_count(key)}" if known else labels[key])
+
+    def _mine_current(self, cur):
+        if not self._filling:
+            self._picked = cur is not None  # a click, the keyboard, or a page that shows one
+        self._show_installed(cur)
 
     def _fill_mine(self):
+        self._filling = True
+        try:
+            self._fill_mine_rows()
+        finally:
+            self._filling = False
+
+    def _fill_mine_rows(self):
         key = next((k for k, c in self.chips.items() if c.isChecked()), "all")
         term = self.mine_search.text().strip().lower()
-        cur = self.mine_list.currentItem()
-        cur_id = cur.data(Qt.ItemDataRole.UserRole)["id"] if cur else None
+        cur = self.mine_list.currentItem() if self._picked else None
+        cur_id = (cur.data(Qt.ItemDataRole.UserRole) or {}).get("id") if cur else None
         self.mine_list.clear()
         for a in self._mine():
             if key == "updates" and not self.update_of(a):
@@ -1590,7 +1617,8 @@ class AppsPage(Page):
                     (_("Installation"), html.escape(_("for every user") if a["installation"] != "user"
                                                     else _("only for you")))]
         elif a["origin"] == "web":
-            rows = [(_("Origin"), html.escape(_("a file downloaded from the web, installed from a local folder"))),
+            rows = [(_("Origin"), html.escape(_("not from any repository you have now: a downloaded file, a local "
+                                                "folder, or a repository that is gone"))),
                     (_("Package"), html.escape(a["package"]))]
             if a["web_kind"] in ("github", "url", "page") and a["origin_name"]:
                 rows.append((_("New versions from"), breakable(a["origin_name"])))
@@ -1609,8 +1637,8 @@ class AppsPage(Page):
         elif a["origin"] == "web":
             note = _("Web sources looks for new versions of this program.")
         if a["kind"] != "webapp" and self.is_protected(a):
-            note = (note + "\n\n" if note else "") + _("Protected: Zypp Desk does not remove it until you stop "
-                                                       "protecting it.")
+            note = (note + "\n\n" if note else "") + _("Protected: no page of Zypp Desk puts its removal in the "
+                                                       "queue until you stop protecting it.")
         if state:
             note = (note + "\n\n" if note else "") + _("In the queue: {change}.").format(change=self._state_text(state))
         self.mine_details.show_app(self.app_icon(a), a["name"], a["summary"] or "", rows, note)
@@ -1638,8 +1666,7 @@ class AppsPage(Page):
             rest.append(self._btn("app_drop", self._named(_("Drop {name} from the queue"), _("Drop it from the queue"),
                                                           name),
                                   "edit-undo", lambda: self._drop(a),
-                                  _("Takes the change of {name} out of the queue ({change}). Nothing on the system "
-                                    "changes.").format(name=name, change=self._state_text(state))))
+                                  self._drop_tip(a, state)))
         else:
             rm = self._btn("app_remove", self._named(_("Remove {name}") if a["kind"] == "rpm" else _("Uninstall {name}"),
                                                      _("Remove it") if a["kind"] == "rpm" else _("Uninstall it"), name),
@@ -1694,15 +1721,31 @@ class AppsPage(Page):
         else:
             self.ctx.queue.add(Action("remove", a["package"]))
 
+    def _drop_tip(self, a, state):
+        """What "Drop it from the queue" takes out: for a Flatpak app, "update every Flatpak app" when the queue
+        holds that one (it goes with it)."""
+        if a["kind"] == "flatpak" and any(act.kind == "flatpak-update" and act.target == "*"
+                                          for act in self.ctx.queue.actions):
+            return _("Takes the update of every Flatpak app out of the queue (it includes {name}). Nothing on the "
+                     "system changes.").format(name=a["name"])
+        return _("Takes the change of {name} out of the queue ({change}). Nothing on the system changes.").format(
+            name=a["name"], change=self._state_text(state))
+
     def _drop(self, a):
         """Take this program's install, update or removal out of the queue (locks and the rest stay)."""
         q = self.ctx.queue
+
+        def inst(x):  # as the queue counts it: 'user', or the system's
+            return "user" if x == "user" else "system"
         with q.batch():
             for act in list(q.actions):
                 if a["kind"] == "flatpak":
-                    # "update every Flatpak app" (target *) also covers this one
-                    same = act.kind in ("flatpak-install", "flatpak-uninstall", "flatpak-update") and \
-                        act.target in (a["package"], "*")
+                    # "update every Flatpak app" (target *) also covers this one; a change of the same app in the
+                    # other installation stays
+                    same = act.kind in ("flatpak-install", "flatpak-uninstall", "flatpak-update") and (
+                        act.target == "*" or (act.target == a["package"] and (
+                            not a.get("installation")
+                            or inst(act.opts.get("installation")) == inst(a["installation"]))))
                 else:
                     name = act.opts.get("package") or act.target.split("=")[0]
                     same = act.kind in ("install", "remove") and (name == a["package"] or
@@ -1812,7 +1855,7 @@ class AppsPage(Page):
 
     def _fill_discover(self):
         if not self.catalogue:
-            self.disc_count.setText(_("Reading the catalogues of the repositories and of Flathub…"))
+            self.disc_count.setText(_("Reading the catalogues of the repositories and of your Flatpak remotes…"))
             return
         cat = self.category
         checked = self.sub_group.checkedButton()
@@ -1936,8 +1979,7 @@ class AppsPage(Page):
             btns.append(self._btn("disc_drop", self._named(_("Drop {name} from the queue"), _("Drop it from the queue"),
                                                            name),
                                   "edit-undo", lambda: self._drop(a),
-                                  _("Takes the change of {name} out of the queue ({change}). Nothing on the system "
-                                    "changes.").format(name=name, change=self._state_text(state))))
+                                  self._drop_tip(a, state)))
         elif installed:
             inst = next((x for x in self.installed if x["package"] == a["package"] and x["kind"] == a["kind"]), None)
             target = inst or dict(a, installation="system")

@@ -10,7 +10,7 @@ Enter never starts a change: the default button is the first one that is not pri
 Every text is plain text: package and repository names come from the network.
 """
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QLocale, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication, QIcon
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
                                QVBoxLayout, QWidget)
@@ -117,7 +117,8 @@ def item(ic, title, detail="", more=None, right=None):
         names = label("\n".join(more) if len(more) <= 400 else "\n".join(list(more[:400]) + ["…"]),
                       small=True, selectable=True, font=mono())
         names.setVisible(False)
-        v.addWidget(_More(_("▸ Show them ({n})").format(n=len(more)), _("▾ Hide them"), names))
+        n = QLocale().toString(len(more))  # 1.803 in Catalan, as the title above it
+        v.addWidget(_More(_("▸ Show them ({n})").format(n=n), _("▾ Hide them"), names))
         v.addWidget(names)
     h.addLayout(v, 1)
     if right is not None:
@@ -309,6 +310,8 @@ class Question(QDialog):
                 b.setToolTip(tip[0])
             elif key == "no":
                 b.setToolTip(NOT_YET_TIP())
+            else:  # every button says what it does (the buttons' rules): what the question says, and its commands
+                b.setToolTip(default_tip(queue and primary, commands_))
             if primary:
                 if not queue:
                     b.setProperty("primary", True)
@@ -369,15 +372,19 @@ class Question(QDialog):
         widgets really are (wrapped labels: their height depends on the width they get)."""
         scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
         lay = self._body.layout()
-        # the height the content needs at the width it gets without a scroll bar (the geometry of the widgets is
-        # not laid out again yet when the scroll bar has just gone: that left an empty band)
-        width = self._scroll.width()
+        # the height the content needs at the width it gets WITH a scroll bar: a scroll area decides whether it
+        # needs one at the width it has now, so a bar shown while the window was still short (text wrapped
+        # narrower, so taller) stayed, 15 px short, with Breeze's wider bar. At this height it goes, and the
+        # text, now wider, needs a little less: a few pixels of room at the end (the widgets are not laid out
+        # again yet when the bar has just gone, so their geometry cannot be used: that left an empty band)
+        frame = 2 * self._scroll.frameWidth()
+        width = self._scroll.width() - frame - self._scroll.verticalScrollBar().sizeHint().width()
         if lay.hasHeightForWidth():
             bottom = lay.totalHeightForWidth(width)
         else:
             bottom = lay.totalSizeHint().height()
         rest = self.height() - self._scroll.height()
-        want = min(bottom + 2, max(160, int(scr.height() * 0.85) - rest))
+        want = min(bottom + frame + 2, max(160, int(scr.height() * 0.85) - rest))
         self._scroll.setMinimumHeight(want)
         self.resize(self.width(), rest + want)
 
@@ -388,6 +395,20 @@ class Question(QDialog):
 
 def NOT_YET_TIP():
     return _("Closes this question. Nothing changes.")
+
+
+def default_tip(queue, cmds):
+    """The explanation of a button of a question that brings none: a button that only puts changes in the queue
+    says so; one that changes the computer says it does what the question says, with its command (the first three,
+    when there are more; when each button runs its own, they are in the question)."""
+    if queue:
+        return _("Only puts it in the queue: nothing changes until you apply the queue.")
+    cmds = list(cmds or [])
+    if not cmds or isinstance(cmds[0], (tuple, list)):
+        return _("Does what this question says.") if not cmds else _(
+            "Does what this question says, with the command shown for it above.")
+    shown = "\n".join(cmds[:3]) + ("\n…" if len(cmds) > 3 else "")
+    return _("Does what this question says:\n{commands}").format(commands=shown)
 
 
 def help_button(parent, topic):

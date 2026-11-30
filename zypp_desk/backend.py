@@ -237,26 +237,32 @@ def rpm_query(args):
     return p.stdout if p.returncode == 0 else ""
 
 
-def needed_by(names, limit=300):
+def needed_by(names, limit=None):
     """{name: [installed packages that need it]} for these installed packages: what requires something one of them
-    provides (a library's soname, its name...), leaving out the packages of the list itself (removed together,
-    they do not count). "Orphaned" only means that no repository has a package any more: something installed may
-    still need it (an older library that a package not updated yet still uses), and 'zypper remove' would take that
-    away too, without asking. One rpm query per package; read-only."""
-    names = [n for n in names if n and not n.startswith("-")][:limit]
+    provides (a library's soname, its name...). "Orphaned" only means that no repository has a package any more:
+    something installed may still need it (an older library that a package not updated yet still uses), and
+    'zypper remove' would take that away too, without asking.
+
+    The other packages of the list count too: removing this one alone would take them away with it. Every package
+    of the list is looked at (limit: at most that many, the first ones), the provides a few hundred at a time and
+    one rpm query per package for what needs it. Read-only."""
+    names = [n for n in names if n and not n.startswith("-")]
+    if limit:
+        names = names[:limit]
     if not names:
         return {}
-    try:
-        p = subprocess.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{PROVIDENAME}\n]", "--", *names], capture_output=True,
-                           text=True, errors="replace", env=ENV_C, timeout=120)
-    except (OSError, subprocess.SubprocessError):
-        return {}
     provides = {}
-    for line in p.stdout.splitlines():
-        name, _sep, cap = line.partition("\t")
-        if cap and not cap.startswith("config("):  # config(x) is only required by x itself
-            provides.setdefault(name, set()).add(cap)
-    together = set(names)
+    for i in range(0, len(names), 200):  # a long list in a few rpm calls, not one huge command line
+        chunk = names[i:i + 200]
+        try:
+            p = subprocess.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{PROVIDENAME}\n]", "--", *chunk],
+                               capture_output=True, text=True, errors="replace", env=ENV_C, timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        for line in p.stdout.splitlines():
+            name, _sep, cap = line.partition("\t")
+            if cap and not cap.startswith("config("):  # config(x) is only required by x itself
+                provides.setdefault(name, set()).add(cap)
     out = {}
     for name, caps in provides.items():
         try:
@@ -266,7 +272,7 @@ def needed_by(names, limit=300):
             continue
         # "no package requires X" lines have spaces; package names do not
         who = {ln.strip() for ln in q.stdout.splitlines() if ln.strip() and " " not in ln.strip()}
-        who -= together
+        who.discard(name)  # what a package needs of itself does not keep it
         if who:
             out[name] = sorted(who)
     return out
@@ -284,6 +290,25 @@ def installed_among(names):
         return set(names)  # it cannot be told: as if they were all there
     # an installed package prints its name; one that is not prints "package X is not installed"
     return {line.strip() for line in p.stdout.splitlines()} & set(names)
+
+
+def installed_versions(names):
+    """{name: {"epoch:version-release", ...}} of these package names that are installed: every version (the kernel
+    has several at once). One rpm call; None when rpm cannot be asked."""
+    names = [n for n in names if n and not n.startswith("-")]
+    if not names:
+        return {}
+    try:
+        p = subprocess.run(["rpm", "-q", "--qf", "%{NAME}\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\n", "--", *names],
+                           capture_output=True, text=True, errors="replace", env=ENV_C, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    want, out = set(names), {}
+    for line in p.stdout.splitlines():  # "package X is not installed" has no tab
+        name, sep, evr = line.strip().partition("\t")
+        if sep and name in want:
+            out.setdefault(name, set()).add(evr)
+    return out
 
 
 def files_of(name):

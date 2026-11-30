@@ -30,7 +30,7 @@ import re
 import subprocess
 
 from . import rpmwrite
-from .backend import ENV_C
+from .backend import ENV_C, ZYPPER_SLOTS
 from .i18n import _, ngettext
 from .localrpm import SENSE_EQUAL, SENSE_GREATER, SENSE_LESS, SENSE_RPMLIB, op_text, satisfies
 
@@ -176,9 +176,11 @@ def zypper_providers(caps):
     if not caps:
         return {}
     try:
-        p = subprocess.run(["zypper", "-n", "--no-refresh", "search", "--provides", "--match-exact", "--verbose",
-                            "--", *caps], capture_output=True, text=True, env=ENV_C, errors="replace",
-                           timeout=TIMEOUT)
+        # at most two zypper of the window at once (backend.ZYPPER_SLOTS): each one loads every repository
+        with ZYPPER_SLOTS:
+            p = subprocess.run(["zypper", "-n", "--no-refresh", "search", "--provides", "--match-exact", "--verbose",
+                                "--", *caps], capture_output=True, text=True, env=ENV_C, errors="replace",
+                               timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return {}
     want, out, row = set(caps), {}, None

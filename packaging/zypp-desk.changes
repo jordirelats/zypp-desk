@@ -1,5 +1,40 @@
 -------------------------------------------------------------------
-Mon Nov 30 20:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Mon Nov 30 22:26:49 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.6.3: the fixes of a review in six areas (security,
+  zypper, code, look, language, packaging)
+  * Security: a .zdesk file from another computer can no longer add a
+    repository without signature checks, with zypper options in its
+    address or a low priority without saying so, replace the routine
+    with other zypper commands, or lock everything; risky settings
+    come unticked. Patterns of imported web sources cannot freeze the
+    window. A key from a file is never shown as a project's key.
+    "Authors' web sites" found only by the program's name get an
+    orange "Found by name" instead of "Authors"
+  * Flatpak: the system installation's "unused" runtimes also take the
+    user's own apps into account; "Delete the data too" deletes the
+    user's data; an app in both installations keeps both changes;
+    "Stop now" reaches Flatpak steps
+  * Expert's remove and verify, and Maintenance's verify and "install
+    new recommended", simulate first and show what else would go
+  * "Update in parts" also does the ticked Flatpak, firmware and web
+    programs; zypper's exit codes 102 and 103 are not errors
+  * Undo handles kernels and other packages with several versions
+  * The simulation refuses to remove a protected app, and does not
+    try packages of a repository the queue only adds or enables
+  * The window tells when Zypp Desk updated itself and must be opened
+    again; it no longer freezes while it reads the installed packages
+    or the keys; searches of authors' web sites are cancelled
+  * Every page fits a 940 px window (1,020 in German and French) with
+    Plasma's font; Expert, Applications, Maintenance, Languages,
+    Flatpak and the page headers wrap instead of widening the window
+  * 227 translations that were repeated are fixed, and many wording
+    corrections in Catalan, German and French
+  * Packaging: bytecode is compiled (faster start), recommends
+    libzypp-plugin-appdata, owns its cache folder
+
+-------------------------------------------------------------------
+Mon Nov 30 20:30:08 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.6.2: Flatpak changes of the system installation work
   * openSUSE asks for the administrator password to update, install
@@ -13,7 +48,7 @@ Mon Nov 30 20:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
   * The Flatpak updates of the list say which installation they are in
 
 -------------------------------------------------------------------
-Mon Nov 30 19:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Mon Nov 30 18:49:46 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.6.1: "Update everything" does what its number says
   * The green button counted every update of the list but only ran
@@ -29,7 +64,7 @@ Mon Nov 30 19:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     counts and shows them. Unticked rows are not done
 
 -------------------------------------------------------------------
-Mon Nov 30 15:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Mon Nov 30 15:56:02 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.6.0: the repositories of the programs' own authors
   * Find software on line has a new tab, "Authors' web sites": many
@@ -49,7 +84,7 @@ Mon Nov 30 15:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     repositories already added as soon as they are read
 
 -------------------------------------------------------------------
-Mon Nov 30 13:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Mon Nov 30 11:47:30 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.11: the window no longer grows wider than the screen
   * During an update in parts, the terminal's title showed the whole
@@ -61,7 +96,7 @@ Mon Nov 30 13:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
   * The information line of Packages wraps instead of widening the page
 
 -------------------------------------------------------------------
-Mon Nov 30 15:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Mon Nov 30 10:12:48 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.10: the same look on every page
   * Packages, Flatpak, Programs from the web, Help and "Zypp Desk
@@ -81,7 +116,7 @@ Mon Nov 30 15:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
   * Maintenance: the text of each finding is at most 800 px wide
 
 -------------------------------------------------------------------
-Mon Nov 30 12:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Mon Nov 30 09:03:13 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.9: update in parts whenever you want, and the same
   style everywhere
@@ -107,7 +142,7 @@ Mon Nov 30 12:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     card buttons, "Show … in …" for buttons that go to another page
 
 -------------------------------------------------------------------
-Fri Nov 27 09:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Fri Nov 27 08:46:13 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.8: search online
   * Fedora COPR finds names typed with capitals ("Zed" is asked again
@@ -125,7 +160,7 @@ Fri Nov 27 09:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     tooltip
 
 -------------------------------------------------------------------
-Thu Nov 26 22:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Thu Nov 26 21:24:35 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.7: stop now, and undo
   * "Stop now": a red button while anything runs; zypper finishes the
@@ -142,7 +177,7 @@ Thu Nov 26 22:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     cannot be undone is said before
 
 -------------------------------------------------------------------
-Thu Nov 26 21:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Thu Nov 26 20:53:50 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.6: removals can no longer take away more than you chose
   * 'zypper remove' also removes, without asking, every installed
@@ -161,7 +196,7 @@ Thu Nov 26 21:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     that no repository has it any more)
 
 -------------------------------------------------------------------
-Thu Nov 26 19:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Thu Nov 26 16:13:04 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.5:
   * Tray: "Look for new updates" (was "Check now") asks every
@@ -173,7 +208,7 @@ Thu Nov 26 19:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     the count; the automatic checks still only count
 
 -------------------------------------------------------------------
-Thu Nov 26 18:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Thu Nov 26 15:58:24 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.4: every button says what it acts on
   * Labels name their object: everything, the one item, the n ticked,
@@ -194,7 +229,7 @@ Thu Nov 26 18:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
   * Help and translations updated
 
 -------------------------------------------------------------------
-Thu Nov 26 13:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Thu Nov 26 13:37:19 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.3:
   * New Drivers page: each device with the driver it uses; proprietary
@@ -231,7 +266,7 @@ Thu Nov 26 13:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
   * Recommends squashfs and python3-solv
 
 -------------------------------------------------------------------
-Thu Nov 26 10:10:02 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Thu Nov 26 10:10:09 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.2:
   * Fix a freeze of the whole computer: going through the rows of
@@ -244,7 +279,7 @@ Thu Nov 26 10:10:02 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
   * Repositories: "Refresh" with nothing selected refreshes them all
 
 -------------------------------------------------------------------
-Thu Nov 26 09:18:23 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Thu Nov 26 09:36:38 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.1, fixes from a review from six points of view and:
   * Help in English, Catalan, German and French (F1), with links that
@@ -271,7 +306,7 @@ Thu Nov 26 09:18:23 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
   * Recommends fwupd and xdg-utils, suggests snapper
 
 -------------------------------------------------------------------
-Thu Nov 26 07:45:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Thu Nov 26 07:09:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.5.0:
   * Every question that changes the system says what will be done in
@@ -302,7 +337,7 @@ Thu Nov 26 07:45:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
   * The version is shown in the window title
 
 -------------------------------------------------------------------
-Thu Nov 26 08:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Wed Nov 25 23:20:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.4.1, fixes from a review (security, zypper, code,
   interface, language, packaging):

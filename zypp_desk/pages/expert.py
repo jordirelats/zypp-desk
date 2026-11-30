@@ -3,14 +3,19 @@
 
 For people who know zypper and want all of it without leaving the window. On the left, zypper's commands by
 group; on the right, a line to type a command, the form of the chosen command (its options as zypper's help
-gives them, in English) and the exact command it will use.
+gives them, in the user's language when zypper has it) and the exact command it will use.
 
 The commands and their options come from zypper's own help (zyppcmds.py). The ones that only read run as the user,
 with the output in the terminal panel. The ones that change the system go through the root helper, after the
 question of question.py (Enter never starts a change), and always with -n: nobody can answer zypper here.
+'remove' and 'verify' are simulated before that question: zypper takes away, without asking, every package that
+needs what is removed (the command of the 26/11 incident, 'zypper -n remove --no-clean-deps', removed 341), so the
+question shows everything that would go, as Apply the queue does.
 """
 
+import fnmatch
 import os
+import re
 import shlex
 
 from PySide6.QtCore import Qt, QTimer
@@ -25,7 +30,7 @@ from ..style import GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..terminal import BG, FG
 from ..txqueue import Action, is_file_target
-from ..ui import Card, Page, button, heading, mono
+from ..ui import Card, FlowLayout, Page, button, heading, mono
 
 TOGGLE = "__all__"  # the "All commands" row of the list
 
@@ -62,6 +67,11 @@ QUEUE_CARRIES = {
     "modifyrepo": {"--name", "--enable", "--disable", "--refresh", "--no-refresh", "--priority", "--keep-packages",
                    "--no-keep-packages", "-r", "-R"},
 }
+# Simulated before the question: they may remove packages that were not named (see the module's docstring).
+SIMULATE_FIRST = {"remove", "verify"}
+# The kinds a package name may be written with ('pattern:kde') and the version operators ('vlc>=3', 'vlc=3.0').
+_KINDS = ("package", "patch", "pattern", "product", "srcpackage", "application")
+_VERSION_OP = re.compile(r"\s*(<=|>=|=|<|>).*$")
 # Shown first under "Options" when the command has them: the options people use most.
 PROMOTED = ("--no-recommends", "--oldpackage", "--download-only")
 OPPOSITES = [("--enable", "--disable"), ("--refresh", "--no-refresh"), ("--keep-packages", "--no-keep-packages"),
@@ -129,7 +139,7 @@ def warnings_for(cmd, used):
     if cmd.name == "dist-upgrade":
         out.append(_("A distribution upgrade can change hundreds of packages at once. The Updates page checks the "
                      "space and the problems first."))
-    if cmd.name == "remove" and "--no-clean-deps" not in longs:
+    if cmd.name == "remove":  # also with --no-clean-deps (-U): it only keeps what nothing needs any more
         out.append(_("Programs that need what you remove are removed with it, without asking (-n)."))
     notes = {
         "--allow-unsigned-rpm": _("Packages without a signature are installed without asking."),
@@ -149,9 +159,83 @@ def warnings_for(cmd, used):
         "--all": _("It applies to all of them."),
     }
     for flag, text in notes.items():
-        if flag in longs and (flag != "--all" or cmd.effect == "sources"):
-            out.append(text)
+        if flag not in longs:
+            continue
+        if (flag == "--all" and cmd.effect != "sources") or (flag == "--force" and cmd.effect != "packages"):
+            continue  # 'refresh --force' downloads the lists again; 'clean --all' is not about repositories
+        out.append(text)
     return " ".join(out) or None
+
+
+def dry_run_args(parsed):
+    """zypper's arguments to simulate a parsed change: --xmlout first (the window reads the result) and --dry-run
+    after the command."""
+    args = list(parsed.args)
+    at = parsed.at if parsed.at is not None else 0
+    if "--dry-run" not in parsed.rest:
+        args.insert(at + 1, "--dry-run")
+    return ["--xmlout", *args] if "--xmlout" not in args[:at] else args
+
+
+def _name_patterns(plain):
+    """What each argument of 'zypper remove' names, as a name or a pattern of names: 'pattern:kde' → 'kde',
+    'vlc>=3' → 'vlc', 'vlc.x86_64' → 'vlc.x86_64' and 'vlc'."""
+    out = []
+    for a in plain:
+        head, sep, rest = a.partition(":")
+        base = rest if sep and head in _KINDS else a
+        base = _VERSION_OP.sub("", base).strip()
+        if not base:
+            continue
+        out.append(base)
+        stem, dot, arch = base.rpartition(".")
+        if dot and stem and arch in ("x86_64", "noarch", "i586", "i686", "aarch64", "ppc64le", "s390x", "armv7hl",
+                                     "riscv64"):
+            out.append(stem)
+    return out
+
+
+def unasked_removals(cmd_name, plain, removed):
+    """The names of the packages a simulation removes that the command did not name: for 'remove', what needs a
+    package you remove (zypper takes it away with it); for 'verify', every removal (it names nothing)."""
+    if cmd_name != "remove":
+        return sorted(set(removed))
+    pats = _name_patterns(plain)
+
+    def named(name):
+        for p in pats:
+            if name == p or fnmatch.fnmatchcase(name, p):
+                return True
+            # 'vlc-3.0.21-1.1': a name written with its version
+            if p.startswith(name + "-") and p[len(name) + 1:2 + len(name)].isdigit():
+                return True
+        return False
+    return sorted({n for n in removed if not named(n)})
+
+
+def simulation_items(res, unasked=()):
+    """The changes of a simulation as question items, in the words of the queue's simulation window."""
+    from .updates import _line
+    words = {"to-install": ("list-add", lambda n: ngettext("Install {n} package", "Install {n} packages", n)),
+             "to-remove": ("list-remove", lambda n: ngettext("Remove {n} package", "Remove {n} packages", n)),
+             "to-upgrade": ("system-software-update", lambda n: ngettext("Update {n} package", "Update {n} packages",
+                                                                          n)),
+             "to-reinstall": ("view-refresh", lambda n: ngettext("Reinstall {n} package", "Reinstall {n} packages",
+                                                                  n))}
+    out = []
+    for key, items in res.get("groups", {}).items():
+        if not items:
+            continue
+        ic, title = words.get(key, ("package-x-generic", None))
+        n = len(items)
+        t = title(n).format(n=n) if title else f"{key}: {n}"
+        names = [it["name"] for it in items]
+        detail = (ngettext("{names} and {n} more.", "{names} and {n} more.", n - 4).format(
+            names=", ".join(names[:4]), n=n - 4) if n > 4 else ", ".join(names) + ".")
+        lines = [_("{name}  (you did not name it)").format(name=_line(it))
+                 if key == "to-remove" and it["name"] in unasked else _line(it) for it in items]
+        out.append((ic, t, detail, lines))
+    return out
 
 
 class _TypedLine(QLineEdit):
@@ -307,21 +391,19 @@ class ExpertPage(Page):
         cc.lay.addWidget(self.cmd_view)
         self.cmd_info = _plain("", muted=True, small=True)
         cc.lay.addWidget(self.cmd_info)
-        brow = QHBoxLayout()
         self.b_copy = button(_("Copy this command"), "edit-copy", self.copy_command)
-        self.copied = _plain("", muted=True, small=True, wrap=False)
+        self.copied = _plain("", muted=True, small=True)
         self.b_sim = button(_("Simulate this command"), "media-playback-start", self.simulate)
         self.b_queue = button(_("Put this command in the queue"), "list-add", self.put_in_queue)  # never green
         self.b_run = button(_("Run this command"), "system-run", self.run_form, primary=True)
+        # one line when there is room; else they wrap and the green one stays on the right, in sight (the four
+        # need about 750 px, and the column has 400 at 940 px)
+        brow = FlowLayout(right=True)
         for b in (self.b_copy, self.b_sim, self.b_queue, self.b_run):
             b.setAutoDefault(False)
-        brow.addWidget(self.b_copy)
-        brow.addWidget(self.copied)
-        brow.addStretch(1)
-        brow.addWidget(self.b_sim)
-        brow.addWidget(self.b_queue)
-        brow.addWidget(self.b_run)
+            brow.addWidget(b)
         cc.lay.addLayout(brow)
+        cc.lay.addWidget(self.copied)  # "Copied.", "1 change in the queue.": under the buttons
         right.addWidget(cc)
         self._refresh_command()
 
@@ -506,6 +588,9 @@ class ExpertPage(Page):
             v.addSpacing(4)
             v.addWidget(_bold(_("From the repository")))
             self.repo_combo = QComboBox()
+            # as wide as the form, not as the longest repository name (it made the form wider than the column)
+            self.repo_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            self.repo_combo.setMinimumContentsLength(12)
             self.repo_combo.setToolTip(f"{ro.label} {ro.value}: {ro.help}")
             self._fill_repos(self.repo_combo, None)
             self.repo_combo.currentIndexChanged.connect(self._refresh_command)
@@ -693,12 +778,18 @@ class ExpertPage(Page):
             self.b_run.setText(_("Run “zypper {command}”").format(command=cmd.name))
         if cmd is not None and cmd.mode == "none":
             self.b_run.setToolTip(zyppcmds.reason_text(cmd))
+        elif problem:
+            self.b_run.setToolTip(problem)
         elif missing:
             self.b_run.setToolTip(_("Write first what it works on ({what}).").format(
                 what=in_sentence(arg_label(cmd.args_kind))))
         elif change:
             self.b_run.setToolTip(_("Asks first, then runs it at once as administrator, with the password (not "
                                     "through the queue): {command}").format(command=shown or "zypper " + cmd.name))
+        elif cmd is not None and cmd.mode == "root":  # with --dry-run: it changes nothing, but needs the password
+            self.b_run.setToolTip(_("Runs it at once with --dry-run, as administrator: zypper shows what it would do "
+                                    "and changes nothing. It asks for the administrator password: {command}. The "
+                                    "output goes to the terminal below.").format(command=shown or "zypper " + cmd.name))
         elif cmd is not None:
             self.b_run.setToolTip(_("Runs it at once, as you, without the password: {command}. The output goes to "
                                     "the terminal below.").format(command=shown or "zypper " + cmd.name))
@@ -708,7 +799,8 @@ class ExpertPage(Page):
         self.b_sim.setEnabled(ok)
         self.b_sim.setToolTip(_("Runs it with --dry-run at once: zypper shows what it would do and changes nothing. "
                                 "It still asks for the administrator password when the command needs it."))
-        plan, why = self.queue_plan() if ok else (None, None)
+        # disabled, it says why, as the Run button does (missing arguments, a quote not closed, no command)
+        plan, why = self.queue_plan() if ok else (None, problem or self.b_run.toolTip())
         self.b_queue.setText(_("Put this command in the queue"))
         self.b_queue.setEnabled(bool(plan))
         self.b_queue.setToolTip(ngettext(
@@ -773,6 +865,10 @@ class ExpertPage(Page):
             if change:
                 tip = _("Asks first, then runs it at once as administrator, with the password (not through the "
                         "queue): {command}").format(command=parsed.display())
+            elif parsed.root:
+                tip = _("Runs it at once with --dry-run, as administrator: zypper shows what it would do and changes "
+                        "nothing. It asks for the administrator password: {command}. The output goes to the terminal "
+                        "below.").format(command=parsed.display())
             else:
                 tip = _("Runs it at once, as you, without the password: {command}. The output goes to the terminal "
                         "below.").format(command=parsed.display())
@@ -811,12 +907,21 @@ class ExpertPage(Page):
         return Step("zypper", parsed.args, root=parsed.root)
 
     # ------------------------------------------------------------------ the queue
+    @staticmethod
+    def _run_label(cmd):
+        """The label of the form's Run button for this command (the messages below name it)."""
+        if cmd is None:
+            return _("Run this command")
+        return (_("Run “zypper {command}”…") if cmd.mode == "root" else _("Run “zypper {command}”")).format(
+            command=cmd.name)
+
     def queue_plan(self):
         """The queue's changes for the form: ([Action], None), or (None, why it cannot go to the queue)."""
         cmd = self.cmd
+        run = self._run_label(cmd)
         if cmd is None or not cmd.queue_kind:
-            return None, _("The queue carries installs, removals, locks, languages and repository changes. Use "
-                           "“Run” for this one.")
+            return None, _("The queue carries installs, removals, locks, languages and repository changes. For this "
+                           "one, use the button {button}.").format(button=run)
         try:
             globs, opts, args, repo = self.form_state()
         except ValueError as e:
@@ -824,13 +929,13 @@ class ExpertPage(Page):
         extra = [o.label for o, _v in globs if not (set(o.flags) & QUEUE_IGNORES_GLOBALS)]
         if extra:
             return None, _("The queue runs its own commands: these global options do not go with it: {opts}. Use "
-                           "“Run”.").format(opts=", ".join(extra))
+                           "the button {button}.").format(opts=", ".join(extra), button=run)
         carried = QUEUE_CARRIES[cmd.name]
         names = {}
         for o, val in opts:
             if (o.long or o.short) not in carried:
-                return None, _("The queue cannot carry {option}. Use “Run”, or leave it out.").format(
-                    option=o.cli)
+                return None, _("The queue cannot carry {option}. Use the button {button}, or leave it out.").format(
+                    option=o.cli, button=run)
             names[o.long or o.short] = val
         for a, b in OPPOSITES:
             if a in names and b in names:
@@ -845,19 +950,21 @@ class ExpertPage(Page):
             for n in args:
                 if is_file_target(n):
                     return None, _("A downloaded file goes to the queue from the file itself (open it with Zypp "
-                                   "Desk), which checks it first. Use “Run” to install it as it is.")
+                                   "Desk), which checks it first. Use the button {button} to install it as it "
+                                   "is.").format(button=run)
                 t = n if typ == "package" else f"{typ}:{n}"
                 if k == "install":
                     if where and typ != "package":
-                        return None, _("The queue installs only packages from one repository. Use “Run”.")
+                        return None, _("The queue installs only packages from one repository. Use the button "
+                                       "{button}.").format(button=run)
                     if where:
                         t = f"{where}:{t}"
                     out.append(Action("install", t, oldpackage=bool(names.get("--oldpackage"))))
                 else:
                     out.append(Action("remove", t, **({"clean_deps": True} if names.get("--clean-deps") else {})))
             return out, None
-        if k in ("lock", "unlock"):
-            return [Action(k, n, type=typ, repo=names.get("--repo") or "") for n in args], None
+        if k in ("lock", "unlock"):  # "From the repository" sets --repo (it is not among the options then)
+            return [Action(k, n, type=typ, repo=repo or names.get("--repo") or "") for n in args], None
         if k in ("locale-add", "locale-remove"):
             return [Action(k, n) for n in args], None
         if k == "repo-remove":
@@ -870,7 +977,7 @@ class ExpertPage(Page):
         if k == "repo-add":
             if len(args) != 2:
                 return None, _("The queue adds a repository from its address and an alias (two words). A .repo file "
-                               "goes through “Run” or the Repositories page.")
+                               "goes through the button {button} or the Repositories page.").format(button=run)
             url, alias = args
             o = dict(url=url, name=names.get("--name") or alias, autorefresh=bool(names.get("--refresh")))
             if names.get("--disable"):
@@ -965,22 +1072,78 @@ class ExpertPage(Page):
 
     def _run(self, parsed, title):
         """Read-only commands and simulations at once; a change after the question. Always through ctx.run, so the
-        output goes to the terminal panel."""
+        output goes to the terminal panel. 'remove' and 'verify' are simulated before the question."""
         step = self._step(parsed)
         change = parsed.root and not parsed.dry_run
+        if change and self._simulate_first(parsed):
+            return self._simulate_then_ask(parsed, step, title)
         if change and not self._ask(parsed, step):
             return False
         on_done = (lambda ok: self._changed()) if change else None
         return self.ctx.run([step], title, on_done=on_done)
+
+    @staticmethod
+    def _simulate_first(parsed):
+        cmd = parsed.command
+        return cmd is not None and cmd.name in SIMULATE_FIRST and cmd.has_dry_run and not cmd.external
+
+    def _terminal_note(self, text, kind="info"):
+        view = getattr(getattr(self.ctx, "terminal", None), "view", None)
+        if view is not None:
+            view.note(text, kind)
+
+    def _simulate_then_ask(self, parsed, step, title):
+        """The same command with --dry-run first (it asks for the password, as any simulation of a change); then
+        the question, with everything it would remove."""
+        sim = Step("zypper", dry_run_args(parsed), root=True, lang="C", capture=True, cond="always")
+        self._terminal_note(_("“zypper {command}” can also take away packages you did not name: it is simulated "
+                              "first, so that you see everything it would remove.").format(
+            command=parsed.command.name))
+        return self.ctx.run([sim], _("Simulate: zypper {command}").format(command=parsed.command.name),
+                            on_done=lambda ok: self._simulated(sim, parsed, step, title))
+
+    def _simulated(self, sim, parsed, step, title):
+        from ..simulation import parse_dry_run, summary_lines
+        if sim.code in (126, 127):
+            return False  # the password was not given: nothing was simulated, nothing to ask
+        res = parse_dry_run(sim.output, source="zypper " + parsed.command.name)
+        for line in summary_lines(res):
+            self._terminal_note(line, "ok" if res["ok"] else "error")
+        if not res["ok"]:
+            question.ask_change(
+                self, _("zypper found a problem. Nothing has been changed."), window_title=_("Expert"),
+                icon_name="dialog-warning", password=False, help_topic="expert",
+                extra=[question.box("warn", "\n\n".join(res["problems"][:3]) + "\n\n" + _(
+                    "It does not run: zypper would stop on it too, as it cannot ask you anything here (-n). Change "
+                    "the command and try again."), _("Problems"))],
+                commands_=[sim.display()], commands_title=_("The simulation:"),
+                buttons=[("no", _("Close"), False)])
+            return False
+        if not res["groups"]:
+            question.ask_change(
+                self, _("Nothing to do."), window_title=_("Expert"), icon_name="dialog-information",
+                password=False, help_topic="expert",
+                lead=_("The simulation says zypper would change nothing, so it does not run."),
+                commands_=[sim.display()], commands_title=_("The simulation:"),
+                buttons=[("no", _("Close"), False)])
+            return False
+        _used, plain = zyppcmds.split_rest(parsed.command, parsed.rest)
+        removed = [it["name"] for it in res["groups"].get("to-remove", [])]
+        unasked = unasked_removals(parsed.command.name, plain, removed)
+        if not self._ask(parsed, step, sim=res, unasked=unasked):
+            return False
+        return self.ctx.run([step], title, on_done=lambda ok: self._changed())
 
     def _changed(self):
         after = getattr(self.ctx, "after_change", None)
         if after is not None:
             after()
 
-    def _ask(self, parsed, step):
+    def _ask(self, parsed, step, sim=None, unasked=()):
         """The question before a change: what it is in zypper's words, what it means, careful notes, the exact
-        command and the password. 'Not yet' is the default: Enter never starts it."""
+        command and the password. 'Not yet' is the default: Enter never starts it. sim: the result of its
+        simulation (simulation.parse_dry_run), shown as the changes it would make; unasked: what it would remove
+        that was not named, in a red box (then the yes says it removes them too)."""
         cmd = parsed.command
         used, plain = zyppcmds.split_rest(cmd, parsed.rest)
         what = cmd.summary or cmd.name
@@ -992,10 +1155,29 @@ class ExpertPage(Page):
             shown = " ".join(plain[:12]) + (" …" if len(plain) > 12 else "")
             items.append(("document-edit|edit-entry", _("On: {names}").format(names=shown), "",
                           plain if len(plain) > 12 else None))
+        extra = []
+        yes = _("Yes, run it")
+        if sim is not None:
+            items += simulation_items(sim, unasked)
+            n = len(unasked)
+            if n:
+                names = ", ".join(unasked[:15]) + (" …" if n > 15 else "")
+                if cmd.name == "remove":
+                    text = _("They need a package you are removing, so zypper would take them away with it: {names}. "
+                             "Nothing has been removed. Usually the right thing is not to go ahead: something you "
+                             "use still needs it.").format(names=names)
+                    head = ngettext("{n} package you did not choose would be removed too",
+                                    "{n} packages you did not choose would be removed too", n).format(n=n)
+                    yes = ngettext("Yes, remove it too", "Yes, remove these {n} too", n).format(n=n)
+                else:
+                    text = _("To fix the dependencies, zypper would remove: {names}. Nothing has been removed yet. "
+                             "Make sure you do not use them.").format(names=names)
+                    head = ngettext("{n} package would be removed", "{n} packages would be removed", n).format(n=n)
+                extra.append(question.box("error", text, head))
         return question.confirm(
-            self, _("Run “zypper {command}”?").format(command=cmd.name), _("Yes, run it"),
-            window_title=_("Expert"), icon_name="utilities-terminal", items=items, means=means_text(cmd),
-            help_topic="expert",
+            self, _("Run “zypper {command}”?").format(command=cmd.name), yes,
+            window_title=_("Expert"), icon_name="utilities-terminal", items=items, extra=extra,
+            means=means_text(cmd), help_topic="expert",
             warning=warnings_for(cmd, used), commands_=[step.display()])
 
     def header_actions(self):

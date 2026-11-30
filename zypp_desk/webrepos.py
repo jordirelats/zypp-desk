@@ -10,6 +10,10 @@ Where the web site comes from, in this order:
 2. the Flathub app with this name: its home page;
 3. the GitHub project with this name: its home page, and its README.
 A GitHub address found by 1 or 2 is followed to the project's own home page as well.
+Each result says where its site came from (origin) and whether that is a trusted reference (trusted): the URL of
+the installed package or of a package of an openSUSE repository, a Flathub app its developers verified, or the
+address the user typed. A site found only by its name (the GitHub search, an app Flathub has not verified, a package
+of a repository that is not openSUSE's) may belong to anybody who chose that name.
 
 What is looked for, on the home page and on the pages of the same site that talk about installing or
 downloading (at most PAGES_PER_SITE pages, only https, nothing is run):
@@ -23,7 +27,9 @@ package is checked to be signed with that key (only the first bytes of the packa
 signature header is read here, without rpm).
 
 Limits, so that a search stays quick and light: DEADLINE seconds in all, PAGES_PER_SITE pages of SITES sites,
-REPOS_MAX repositories, pages of MAX_PAGE, a package list read as a stream (never whole in memory).
+REPOS_MAX repositories, pages of MAX_PAGE, a package list read as a stream (never whole in memory). A search can be
+stopped (search(cancelled=…): a new search, or the window closed): downloads, pages and repositories look at it
+and the search ends with Cancelled. One damaged repository is left out (skipped) without stopping the others.
 Everything that comes from a page is data: addresses must be https and pass repoprio.url_problem, names are
 cut and cleaned, and keys pass the same checks as the Signing keys page (keys.inspect_key, save_for_import).
 """
@@ -42,11 +48,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+import zlib
 from html.parser import HTMLParser
 
 from . import keys, online
@@ -67,6 +75,7 @@ REPOS_MAX = 8
 DEADLINE = 75                            # seconds for the whole search
 TIMEOUT = 20
 NAME_MAX = 80
+CHUNK = 256 * 1024                       # a download is read in pieces of this size (a stop is seen between them)
 NS_REPO = "{http://linux.duke.edu/metadata/repo}"
 NS_COMMON = "{http://linux.duke.edu/metadata/common}"
 
@@ -87,8 +96,28 @@ _DISTRO_RHEL = re.compile(r"fedora|\bfc\d+\b|\bel\d+\b|/el/|rhel|centos|rocky|al
 _DISTRO_SUSE = re.compile(r"opensuse|\bsuse\b|sles|tumbleweed", re.I)
 
 
+# where the web site of a result comes from (result["origin"]); the first four are trusted references
+INSTALLED, OPENSUSE, FLATHUB_VERIFIED, TYPED = "installed", "opensuse", "flathub-verified", "typed"
+REPOSITORY, FLATHUB, GITHUB = "repository", "flathub", "github"
+TRUSTED_ORIGINS = (INSTALLED, OPENSUSE, FLATHUB_VERIFIED, TYPED)
+
+
 class Error(Exception):
     pass
+
+
+class Cancelled(Exception):
+    """The search was stopped (a newer search, or the window closed). Not an Error: nothing catches it on the
+    way out of search()."""
+
+
+_tls = threading.local()  # the stop of the search running in this thread (search(cancelled=…))
+
+
+def _check_cancel():
+    stop = getattr(_tls, "cancelled", None)
+    if stop is not None and stop():
+        raise Cancelled()
 
 
 # ------------------------------------------------------------------ network
@@ -96,11 +125,20 @@ class Error(Exception):
 def _open(url, limit, headers=None):
     if not url.startswith("https://"):
         raise Error(_("Only https addresses are allowed."))
+    _check_cancel()
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
     try:
         with https_open(req, timeout=TIMEOUT) as r:
-            body = r.read(limit + 1)
             final = r.geturl()
+            parts, got = [], 0
+            while got <= limit:  # in pieces: a stopped search does not finish a big download
+                _check_cancel()
+                piece = r.read(min(CHUNK, limit + 1 - got))
+                if not piece:
+                    break
+                parts.append(piece)
+                got += len(piece)
+            body = b"".join(parts)
     except urllib.error.HTTPError as e:
         raise Error(_("The site answered with an error ({code}).").format(code=e.code)) from e
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
@@ -165,33 +203,64 @@ for alias, path in job["repos"]:
         for d in pool.Dataiterator(solv.SOLVABLE_NAME, job["term"], solv.Dataiterator.SEARCH_STRING):
             url = d.solvable.lookup_str(solv.SOLVABLE_URL)
             if url:
-                sys.stdout.write(url)
+                sys.stdout.write(alias + "\t" + url)
                 sys.exit(0)
     finally:
         pool.free()
 """
 
 
+def _opensuse_aliases(folder="/etc/zypp/repos.d"):
+    """The aliases of openSUSE's own repositories (the .repo files are readable by everyone)."""
+    from .repoprio import proposal
+    out = set()
+    for f in sorted(_repo_files(folder)):
+        cp = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            cp.read(f, encoding="utf-8")
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            continue
+        for sec in cp.sections():
+            url = (cp[sec].get("baseurl") or "").split()
+            if proposal({"alias": sec, "url": url[0] if url else "", "name": cp[sec].get("name", "")}) == 99:
+                out.add(sec)
+    return out
+
+
+def _repo_files(folder):
+    try:
+        return [os.path.join(folder, n) for n in os.listdir(folder) if n.endswith(".repo")]
+    except OSError:
+        return []
+
+
 def _package_url(term):
-    """The URL of a package with this name: installed (rpm), or in a repository (zypper's own cache, read with
-    python3-solv like the health review; one such reader at a time)."""
+    """(URL, origin, repository) of a package with this name: installed (rpm; origin INSTALLED), or in a
+    repository (zypper's own cache, read with python3-solv like the health review; one such reader at a time).
+    openSUSE's repositories are read first, and only they give OPENSUSE; another repository gives REPOSITORY.
+    (None, None, "") when there is none."""
     p = subprocess.run(["rpm", "-q", "--qf", "%{URL}", "--", term], capture_output=True, text=True, env=ENV_C,
                        timeout=30)
     if p.returncode == 0 and p.stdout.startswith("http"):
-        return p.stdout.strip()
+        return p.stdout.strip(), INSTALLED, ""
     from . import health
     try:
         if not health._has_solv():
-            return None
+            return None, None, ""
+        official = _opensuse_aliases()
         repos = [[a, os.path.join(health.SOLV_CACHE, a, "solv")] for a in sorted(os.listdir(health.SOLV_CACHE))
                  if not a.startswith("@") and os.path.isfile(os.path.join(health.SOLV_CACHE, a, "solv"))]
+        repos.sort(key=lambda r: r[0] not in official)
         with health._solv_lock:
+            _check_cancel()  # a search stopped while it waited for the reader
             p = subprocess.run([sys.executable or "python3", "-I", "-c", SOLV_URL], capture_output=True, text=True,
                                input=json.dumps({"term": term, "repos": repos}), errors="replace", timeout=90)
     except (OSError, subprocess.SubprocessError):
-        return None
-    url = p.stdout.strip() if p.returncode == 0 else ""
-    return url if url.startswith("http") else None
+        return None, None, ""
+    alias, _tab, url = (p.stdout.strip() if p.returncode == 0 else "").partition("\t")
+    if not url.startswith("http"):
+        return None, None, ""
+    return url, (OPENSUSE if alias in official else REPOSITORY), alias
 
 
 def _plain(name):
@@ -199,19 +268,20 @@ def _plain(name):
 
 
 def _flathub_homepage(term):
+    """(home page, app ID, verified) of the Flathub app with this name, or (None, None, False)."""
     try:
         hits = online.search_flathub(term)
     except online.SearchError:
-        return None, None
+        return None, None, False
     t = _plain(term)
     for h in hits:
         if _plain(h["name"]) == t or _plain(h["app_id"].rsplit(".", 1)[-1]) == t:
             try:
                 d = json.loads(_get(f"https://flathub.org/api/v2/appstream/{h['app_id']}"))
             except (Error, ValueError):
-                return None, None
-            return (d.get("urls") or {}).get("homepage"), h["app_id"]
-    return None, None
+                return None, None, False
+            return (d.get("urls") or {}).get("homepage"), h["app_id"], bool(h.get("verified"))
+    return None, None, False
 
 
 def _github(url):
@@ -239,39 +309,48 @@ def _github_search(term):
 
 
 def sites(term):
-    """[(url, how)] the web sites to look at, the most trusted first; 'how' says where the address came from."""
+    """[(url, how, origin, origin_name)] the web sites to look at, the most trusted first; 'how' says in words
+    where the address came from, 'origin' which kind of reference it is (TRUSTED_ORIGINS are trusted) and
+    'origin_name' the repository, Flathub app or GitHub project it came through."""
     out, seen = [], set()
 
-    def add(url, how):
+    def add(url, how, origin, name):
         url = _https(url or "")
         if not url.startswith("https://"):
             return
         host = urllib.parse.urlsplit(url).hostname or ""
         if host and host not in seen:
             seen.add(host)
-            out.append((url, how))
+            out.append((url, how, origin, name))
 
-    def follow_github(url, how):
+    def follow_github(url, how, origin, name):
         full = _github_repo(url)
         if not full:
-            add(url, how)
+            add(url, how, origin, name)
             return
         info = _github_info(full)
         if info and info.get("homepage"):
-            add(info["homepage"], how + " → " + _("home page of {project} on GitHub").format(project=full))
+            add(info["homepage"], how + " → " + _("home page of {project} on GitHub").format(project=full), origin,
+                name)
         add(f"https://raw.githubusercontent.com/{full}/HEAD/README.md",
-            how + " → " + _("README of {project} on GitHub").format(project=full))
+            how + " → " + _("README of {project} on GitHub").format(project=full), origin, name)
 
-    url = _package_url(term)
+    url, origin, repo = _package_url(term)
     if url:
-        follow_github(url, _("address of the package {name}").format(name=term))
-    home, app = _flathub_homepage(term)
+        how = (_("address of the package {name}").format(name=term) if origin != REPOSITORY else
+               _("address of the package {name} in the repository {repo}").format(name=term, repo=repo))
+        follow_github(url, how, origin, repo)
+    _check_cancel()
+    home, app, verified = _flathub_homepage(term)
     if home:
-        follow_github(home, _("home page of {app} on Flathub").format(app=app))
+        follow_github(home, _("home page of {app} on Flathub").format(app=app),
+                      FLATHUB_VERIFIED if verified else FLATHUB, app)
+    _check_cancel()
     if not out:
         g = _github_search(term)
         if g:
-            follow_github(g["html_url"], _("GitHub project {project}").format(project=g["full_name"]))
+            follow_github(g["html_url"], _("GitHub project {project}").format(project=g["full_name"]), GITHUB,
+                          g["full_name"])
     return out[:SITES * 2]
 
 
@@ -478,13 +557,16 @@ def read_repo(base):
     if not href or ".." in href or href.startswith("/"):
         raise Error(_("This address is not an RPM repository."))
     data = _get(base + href, MAX_PRIMARY)
-    packages, stack = {}, []
+    packages, stack, n = {}, [], 0
     try:
         for _ev, el in ET.iterparse(_primary_stream(data, href, stack)):
             if el.tag == NS_COMMON + "package":
                 _add_package(packages, el)
                 el.clear()
-    except (ET.ParseError, OSError, EOFError, lzma.LZMAError) as e:
+                n += 1
+                if not n % 2000:
+                    _check_cancel()
+    except (ET.ParseError, OSError, EOFError, lzma.LZMAError, zlib.error) as e:
         raise Error(_("The package list cannot be uncompressed.")) from e
     finally:
         for x in reversed(stack):
@@ -583,7 +665,15 @@ def _packet_issuers(data):
 
 def rpm_signers(head):
     """Key IDs that signed an RPM, read from its first bytes (the lead and the signature header) without rpm,
-    so a package with a header too big to download in part can still be checked."""
+    so a package with a header too big to download in part can still be checked. A header that is cut or damaged
+    gives set() (no signer known)."""
+    try:
+        return _rpm_signers(head)
+    except (IndexError, ValueError):
+        return set()
+
+
+def _rpm_signers(head):
     if len(head) < 112 or head[:4] != b"\xed\xab\xee\xdb" or head[96:99] != b"\x8e\xad\xe8":
         return set()
     nindex = int.from_bytes(head[104:108], "big")
@@ -652,10 +742,65 @@ def alias(result):
     return re.sub(r"[^a-z0-9_.-]+", "-", raw.lower()).strip("-.") or "vendor"
 
 
-def search(term, progress=None, site=None):
+def _host_of(url):
+    return (urllib.parse.urlsplit(url or "").hostname or "").lower()
+
+
+def _check_repo(d, base, term):
+    """One repository found on a site, checked: the result for the window, or None when it has no package with
+    this name. Raises Error (or anything a damaged answer gives) when it cannot be read."""
+    repo = read_repo(base)
+    pkgs = _matching(repo["packages"], term)
+    if not pkgs:
+        return None
+    newest = max(pkgs, key=lambda p: (p["name"].lower() == term.lower(), p["installed_size"]))
+    try:
+        signers = package_signers(base + newest["location"])
+    except Error:
+        signers = set()
+    from .repoprio import url_problem
+    key, key_error = None, None
+    key_url = _https((d.get("gpgkey") or "").replace("\\$", "$"))
+    if key_url and "$" not in key_url and not url_problem(key_url):
+        try:
+            key = vendor_key(key_url, signers)
+        except (Error, ValueError, OSError, subprocess.SubprocessError) as e:
+            key_error = str(e)
+    else:
+        key_url, key_error = "", _("The site does not say which key signs it.")
+    host = urllib.parse.urlsplit(base).hostname or ""
+    page_site = _base_domain(_host_of(d["page"]))
+    return {"base": base, "name": _clean(d.get("name") or d.get("section") or host) or host,
+            "section": _clean(d.get("section") or "", 40), "repo_file": d.get("repo_file", ""),
+            "page": d["page"], "how": d["how"], "distro": distro_of(base),
+            "origin": d.get("origin") or "", "origin_name": _clean(d.get("origin_name") or "", 120),
+            "trusted": d.get("origin") in TRUSTED_ORIGINS,
+            # the servers of the repository and of its key, when they are not the site of the page
+            "elsewhere": {"repo": host.lower() if _base_domain(host.lower()) != page_site else "",
+                          "key": (_host_of(key_url) if key_url and _base_domain(_host_of(key_url)) != page_site
+                                  else ""),
+                          "page": _host_of(d["page"])},
+            "signed_metadata": repo["signed_metadata"], "key": key, "key_error": key_error,
+            "key_url": key_url, "signers": sorted(signers),
+            "signed_by_key": (key["signs"] if key and signers else None),
+            "packages": sorted(pkgs, key=lambda p: p["name"]), "all_packages": len(repo["packages"]),
+            "trust": VENDOR}
+
+
+def search(term, progress=None, site=None, cancelled=None):
     """Repositories that the authors of term publish, checked: dict(results, sites, pages, skipped); the best
     results first. site: a web address typed by the user, looked at instead of finding one. progress(text) is
-    called from this thread with what is being looked at."""
+    called from this thread with what is being looked at. cancelled(): True when the search must stop (a newer
+    search, the window closed); it is looked at between pages, repositories and pieces of a download, and the
+    search then raises Cancelled."""
+    _tls.cancelled = cancelled
+    try:
+        return _search(term, progress, site)
+    finally:
+        _tls.cancelled = None
+
+
+def _search(term, progress, site):
     say = progress or (lambda _t: None)
     end = time.monotonic() + DEADLINE
     term = (term or "").strip()
@@ -665,15 +810,17 @@ def search(term, progress=None, site=None):
         site = _https(site if "://" in site else "https://" + site)
         if not site.startswith("https://") or not urllib.parse.urlsplit(site).hostname:
             raise Error(_("Only https addresses are allowed."))
-        places = [(site, _("the address you wrote"))]
+        places = [(site, _("the address you wrote"), TYPED, "")]
     else:
         say(_("Looking for the web site of {name}…").format(name=term))
         places = sites(term)
     found, pages_read = [], []
-    for place, how in places[:SITES * 2]:
+    for place, how, origin, origin_name in places[:SITES * 2]:
+        _check_cancel()
         say(_("Reading {site}…").format(site=urllib.parse.urlsplit(place).hostname))
         todo, seen, n = [(place, 99)], set(), 0
         while todo and n < PAGES_PER_SITE and time.monotonic() < end:
+            _check_cancel()
             todo.sort(key=lambda x: -x[1])
             url, _score = todo.pop(0)
             if url in seen:
@@ -686,7 +833,7 @@ def search(term, progress=None, site=None):
             n += 1
             pages_read.append(final)
             for c in candidates(text, links, final):
-                c["how"] = how
+                c.update(how=how, origin=origin, origin_name=origin_name)
                 found.append(c)
             if "raw.githubusercontent.com" in final:
                 continue
@@ -706,11 +853,12 @@ def search(term, progress=None, site=None):
         if url in files or time.monotonic() > end:
             continue
         files.add(url)
+        _check_cancel()
         try:
             for r in _repo_file(url):
                 if r.get("enabled", "1").strip() != "0":
-                    defs.append(dict(r, page=c["page"], how=c["how"], repo_file=url,
-                                     gpgkey=r["gpgkey"] or c["gpgkey"]))
+                    defs.append(dict(r, page=c["page"], how=c["how"], origin=c["origin"],
+                                     origin_name=c["origin_name"], repo_file=url, gpgkey=r["gpgkey"] or c["gpgkey"]))
         except Error:
             continue
     from .repoprio import url_problem
@@ -728,37 +876,23 @@ def search(term, progress=None, site=None):
             skipped.append((base, _("there was no time left to check it")))
             continue
         done.add(base)
+        _check_cancel()
         say(_("Checking the repository {url}…").format(url=base))
         try:
-            repo = read_repo(base)
+            result = _check_repo(d, base, term)
+        except Cancelled:
+            raise
         except Error as e:
             skipped.append((base, str(e)))
             continue
-        pkgs = _matching(repo["packages"], term)
-        if not pkgs:
+        except Exception:  # a damaged answer of one repository must not stop the others
+            skipped.append((base, _("its answer could not be read")))
             continue
-        newest = max(pkgs, key=lambda p: (p["name"].lower() == term.lower(), p["installed_size"]))
-        try:
-            signers = package_signers(base + newest["location"])
-        except Error:
-            signers = set()
-        key, key_error = None, None
-        key_url = _https((d.get("gpgkey") or "").replace("\\$", "$"))
-        if key_url and "$" not in key_url and not url_problem(key_url):
-            try:
-                key = vendor_key(key_url, signers)
-            except (Error, ValueError, OSError, subprocess.SubprocessError) as e:
-                key_error = str(e)
-        else:
-            key_url, key_error = "", _("The site does not say which key signs it.")
-        host = urllib.parse.urlsplit(base).hostname or ""
-        results.append({"base": base, "name": _clean(d.get("name") or d.get("section") or host) or host,
-                        "section": _clean(d.get("section") or "", 40), "repo_file": d.get("repo_file", ""),
-                        "page": d["page"], "how": d["how"], "distro": distro_of(base),
-                        "signed_metadata": repo["signed_metadata"], "key": key, "key_error": key_error,
-                        "key_url": key_url, "signers": sorted(signers),
-                        "signed_by_key": (key["signs"] if key and signers else None),
-                        "packages": sorted(pkgs, key=lambda p: p["name"]), "all_packages": len(repo["packages"]),
-                        "trust": VENDOR})
-    results.sort(key=lambda r: ({"suse": 0, "any": 1, "rhel": 2}[r["distro"]], not r["signed_by_key"]))
-    return {"results": results, "sites": places, "pages": pages_read, "skipped": skipped}
+        if result is None:
+            skipped.append((base, _("it has no package with this name")))
+            continue
+        results.append(result)
+    results.sort(key=lambda r: (not r["trusted"], {"suse": 0, "any": 1, "rhel": 2}[r["distro"]],
+                                not r["signed_by_key"]))
+    return {"results": results, "sites": [(u, h) for u, h, _o, _n in places], "pages": pages_read,
+            "skipped": skipped, "out_of_time": time.monotonic() > end}

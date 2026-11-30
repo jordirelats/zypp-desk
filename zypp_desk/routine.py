@@ -118,7 +118,23 @@ def _make_step(words, cond):
                 args.append("--no-reboot-check")
             if "--no-unreported-check" not in args:  # else --assume-yes says yes to sending update reports
                 args.append("--no-unreported-check")
-    return Step(words[0], args, cond=cond, strict=True)  # '&&' as in a shell: only exit code 0 goes on
+    # '&&' as in a shell: only exit code 0 goes on (and zypper's 102 and 103, which are not errors: info_exit)
+    return Step(words[0], args, cond=cond, strict=True)
+
+
+# Two exit codes of zypper that a shell's '&&' would stop at, though zypper did its work ('man zypper', EXIT CODES):
+# 102, what it installed asks for a restart of the computer; 103, a patch updated zypper itself, and zypper asks to
+# run the same command once more to install the rest.
+REBOOT_NEEDED = 102
+RUN_AGAIN = 103
+
+
+def info_exit(step, code):
+    """'reboot' (102) or 'again' (103) when a zypper step of a routine ended with one of the exit codes above, else
+    None. Only the routine's own steps (strict): every other zypper step already counts these codes as success."""
+    if step.program != "zypper" or not step.strict:
+        return None
+    return {REBOOT_NEEDED: "reboot", RUN_AGAIN: "again"}.get(code)
 
 
 def _has_non_interactive(args):
@@ -518,10 +534,18 @@ def proposals(current, facts):
     steps.append("zypper ps -s")
     why.append(_("It tells you at the end which programs need a restart"))
     full = " ; ".join(steps)
+    # what it updates, from its own steps: the Flatpak apps and the firmware only when it has their step
+    updated = [_("the system")]
+    if apps:
+        updated.append(_("the Flatpak apps"))
+    if facts.get("firmware"):
+        updated.append(_("the firmware"))
+    updated = updated[0] if len(updated) == 1 else _("{list} and {last}").format(list=", ".join(updated[:-1]),
+                                                                                 last=updated[-1])
     out = [dict(key="suggested", title=_("Complete, with cleaning") if clean else _("Complete"),
-                what=_("Updates the system, the Flatpak apps and the firmware, removes what is no longer needed and "
-                       "tells you what needs a restart.") if clean else
-                _("Updates the system, the Flatpak apps and the firmware, and tells you what needs a restart."),
+                what=_("Updates {what}, removes what is no longer needed and tells you what needs a restart.").format(
+                    what=updated) if clean else
+                _("Updates {what}, and tells you what needs a restart.").format(what=updated),
                 why=why, text=full, tag="suggested")]
     if (current or "").strip() and current.strip() != full:
         out.append(dict(key="yours", title=_("Yours now"), what=_("The routine you have saved."), why=[],

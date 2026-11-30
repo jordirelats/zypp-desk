@@ -16,12 +16,14 @@ It runs zypper with a fixed list of subcommands, and only with global options fr
 list: nothing that points zypper at another root, configuration or cache directory. Flatpak
 changes of the system installation go through it too (openSUSE asks for the administrator
 password for them, and flatpak run without a terminal cannot ask it): only install, update and
-uninstall, only with --system, with checked names. The polkit
+uninstall, only with --system, with checked names, never --delete-data (that is the data in a
+home folder: the window deletes the user's as the user). The polkit
 action (data/*.policy) names this file, so pkexec asks for the administrator password before
 it runs. Keep it small and easy to review.
 """
 
 import os
+import pwd
 import re
 import stat
 import subprocess
@@ -30,7 +32,7 @@ import tempfile
 
 ZYPPER = "/usr/bin/zypper"
 # The window compares this with its own version and asks to reinstall the helper when they differ.
-VERSION = "0.6.2"
+VERSION = "0.6.3"
 RPM = "/usr/bin/rpm"
 HISTORY = "/var/log/zypp/history"
 
@@ -82,11 +84,13 @@ LANG_RE = re.compile(r"(C|POSIX|[A-Za-z]{2,3}(_[A-Za-z]{2})?)(\.[A-Za-z0-9-]+)?(
 FPR_RE = re.compile(r"[0-9A-F]{40}|[0-9A-F]{64}")
 FLATPAK = "/usr/bin/flatpak"
 # flatpak-system: what the window may ask of the system installation, and the options of each (--system is
-# required: never the installation of root; nobody can answer flatpak from here, so --noninteractive and -y too)
+# required: never the installation of root; nobody can answer flatpak from here, so --noninteractive and -y too).
+# Never --delete-data: as root it would delete /root/.var/app/<id> instead of the user's data, and then fail
+# without a session bus (it also resets the app's permissions there); the window does both as the user.
 FLATPAK_OPTIONS = {
     "install": {"--system", "--noninteractive", "-y"},
     "update": {"--system", "--noninteractive", "-y"},
-    "uninstall": {"--system", "--noninteractive", "-y", "--delete-data", "--unused"},
+    "uninstall": {"--system", "--noninteractive", "-y", "--unused"},
 }
 FLATPAK_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+(//[A-Za-z0-9_.-]+)?")
 FLATPAK_REF_RE = re.compile(r"(app|runtime)/[A-Za-z][A-Za-z0-9_.-]*/[A-Za-z0-9_]+/[A-Za-z0-9_.-]+")
@@ -110,6 +114,32 @@ def clean_env(lang):
         "LC_ALL": lang,
         "LANGUAGE": lang.split(".")[0] if lang not in ("C", "POSIX") else lang,
     }
+
+
+def flatpak_env(lang):
+    """The environment of flatpak-system: the clean one, and FLATPAK_USER_DIR, the Flatpak installation of the user
+    who asked (pkexec says who, in PKEXEC_UID).
+
+    flatpak decides by itself what nothing uses any more ('uninstall --unused'; 'update' without names, which also
+    uninstalls the end-of-life runtimes nothing uses), and for the system installation it also counts what the apps
+    of the user's own installation use: an app installed only for a user often runs on a runtime of the system's.
+    It finds that installation at $FLATPAK_USER_DIR, else at ~/.local/share/flatpak, and HOME here is /root: without
+    this it would look at root's, and could uninstall a runtime the user's apps need.
+
+    flatpak only reads there (it lists the installed refs and reads their metadata files: with --system it never
+    writes to another installation), and what it reads can only keep more runtimes, never remove one. It is the
+    user's usual place: an XDG_DATA_HOME or FLATPAK_USER_DIR of the user's own is not known here."""
+    env = clean_env(lang)
+    uid = os.environ.get("PKEXEC_UID", "")
+    if not ASCII_NUM.fullmatch(uid) or int(uid) == 0:
+        return env
+    try:
+        home = pwd.getpwuid(int(uid)).pw_dir
+    except (KeyError, OverflowError):
+        return env
+    if os.path.isabs(home):
+        env["FLATPAK_USER_DIR"] = os.path.join(home, ".local", "share", "flatpak")
+    return env
 
 
 def check_zypper_args(args):
@@ -147,7 +177,7 @@ def check_zypper_args(args):
 def run_zypper(args, lang):
     """zypper as a child, so that the window can stop it (run_child)."""
     check_zypper_args(args)
-    run_child([ZYPPER, *args], lang)
+    run_child([ZYPPER, *args], clean_env(lang))
 
 
 def check_flatpak_args(args):
@@ -183,14 +213,15 @@ def check_flatpak_args(args):
     return [FLATPAK, sub, *opts, *(["--", *names] if names else [])]
 
 
-def run_child(cmd, lang):
+def run_child(cmd, env):
     """A command as a child, so that the window can stop it: a line "stop" on our standard input (the only thing
     read there) sends it SIGINT; zypper then finishes the package it is installing or removing and does no more
-    (exit code 105). The child itself reads nothing: its input is /dev/null (every step that may ask a question
-    carries -n or --noninteractive). Its output goes straight to ours."""
+    (exit code 105); flatpak stops at once (its own handler exits with code 1). The child itself reads nothing: its
+    input is /dev/null (every step that may ask a question carries -n or --noninteractive). Its output goes straight
+    to ours."""
     import signal
     import threading
-    child = subprocess.Popen(cmd, env=clean_env(lang), stdin=subprocess.DEVNULL)
+    child = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL)
 
     def stop():
         if child.poll() is None:
@@ -430,7 +461,7 @@ def main(argv):
     if verb == "zypper":
         run_zypper(rest, lang)
     elif verb == "flatpak-system":
-        run_child(check_flatpak_args(rest), lang)
+        run_child(check_flatpak_args(rest), flatpak_env(lang))
     elif verb == "rpm-import" and len(rest) == 2:
         rpm_import(rest[0], rest[1], lang)
     elif verb == "history" and not rest:

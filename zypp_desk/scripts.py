@@ -75,7 +75,7 @@ SNAP_LIMIT = 100_000  # files under ~/.local/share/icons, at most
 # nothing from a file name is ever read as shell code.
 WRAPPER = ('cd -- "$1" || exit 1; st=$2; ok=$3; bad=$4; bye=$5; shift 5; '
            'printf "%s\\n\\n" "\\$ $*"; "$@"; c=$?; printf "%s\\n" "$c" > "$st"; '
-           'if [ "$c" -eq 0 ]; then printf "\\n%s\\n" "$ok"; else printf "\\n%s %s\\n" "$bad" "$c"; fi; '
+           'if [ "$c" -eq 0 ]; then printf "\\n%s\\n" "$ok"; else printf "\\n%s\\n" "$(printf "%s" "$bad" | sed "s/{code}/$c/")"; fi; '
            'printf "%s" "$bye"; read -r _ 2>/dev/null; exit "$c"')
 
 
@@ -1041,7 +1041,7 @@ def inspect_installer(path, places=None):
         except (tarfile.TarError, zipfile.BadZipFile, EOFError) as e:
             raise ValueError(str(e)) from e
         if len(members) > MAX_MEMBERS:
-            raise UnsafeArchive("too many files")
+            raise UnsafeArchive(_("the archive has too many files to be an installer"))
         total = sum(s for _r, f, s, _m, _h in members if f)
         ranked = sorted((r, rel) for rel, is_file, _s, _m, _h in members if is_file
                         for r in [_installer_rank(rel)] if r)
@@ -1076,7 +1076,7 @@ def _own_folder(path, places):
 def _inside(dest, name):
     target = os.path.normpath(os.path.join(str(dest), name))
     if name.startswith("/") or not (target == str(dest) or target.startswith(str(dest).rstrip("/") + "/")):
-        raise UnsafeArchive(name)
+        raise UnsafeArchive(_("it would write outside its own folder: {name}").format(name=name))
     return target
 
 
@@ -1096,7 +1096,7 @@ def unpack(archive, dest, places):
         with zipfile.ZipFile(archive) as z:
             infos = z.infolist()
             if len(infos) > MAX_MEMBERS or sum(i.file_size for i in infos) > MAX_UNPACKED:
-                raise UnsafeArchive("too big")
+                raise UnsafeArchive(_("the archive is too big to be an installer"))
             for info in infos:
                 target = _inside(dest, info.filename)
                 mode = info.external_attr >> 16
@@ -1116,7 +1116,7 @@ def unpack(archive, dest, places):
             members.append(m)
             total += m.size if m.isfile() else 0
             if len(members) > MAX_MEMBERS or total > MAX_UNPACKED:
-                raise UnsafeArchive("too big")
+                raise UnsafeArchive(_("the archive is too big to be an installer"))
         try:
             t.extractall(dest, members=members, filter="data")
         except tarfile.FilterError as e:
@@ -1131,7 +1131,7 @@ def prepare_installer(info, places):
         dest = unpack(info["path"], info["dest"], places)
         installer = os.path.realpath(_inside(dest, info["installer"]))
         if not _under(installer, os.path.realpath(dest)) or not os.path.isfile(installer):
-            raise UnsafeArchive(info["installer"])
+            raise UnsafeArchive(_("it would write outside its own folder: {name}").format(name=info["installer"]))
         argv = command_for(installer)
         if argv is None and is_elf(installer):
             os.chmod(installer, 0o755)
@@ -1151,7 +1151,7 @@ def prepare_installer(info, places):
         installer = info["path"]
         argv = command_for(installer)
     if not argv:
-        raise ValueError(installer)
+        raise ValueError(_("Zypp Desk does not know how to run {file}").format(file=os.path.basename(installer)))
     return {"workdir": os.path.dirname(installer), "argv": argv, "installer": installer,
             "before": snapshot(places)}
 

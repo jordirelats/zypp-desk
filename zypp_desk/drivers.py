@@ -1127,8 +1127,8 @@ def _missing_text(names):
                               "Its driver can use firmware from {names}, which are not installed.",
                               len(fw)).format(names=join(fw)))
     if other:
-        parts.append(ngettext("{names} is not installed: zypper installs it for this hardware.",
-                              "{names} are not installed: zypper installs them for this hardware.",
+        parts.append(ngettext("{names} is not installed, though it is made for this hardware.",
+                              "{names} are not installed, though they are made for this hardware.",
                               len(other)).format(names=join(other)))
     return " ".join(parts)
 
@@ -1351,7 +1351,9 @@ def nvidia_plan(d, hw):
             alias, n = f"{NVIDIA_ALIAS}-{n}", n + 1
         plan["repo"] = dict(alias=alias, url=url, name=NVIDIA_ALIAS, state="new")
         plan["key"] = dict(url=url + "/repodata/repomd.xml.key", fpr=NVIDIA_KEY_FPR, name="NVIDIA Linux Driver Team")
-        actions.append(("key-import", NVIDIA_KEY_FPR, dict(name="NVIDIA Linux Driver Team", for_repo=alias)))
+        # fetched_from: the key comes from the repository's own address, so Apply may call it the repository's
+        actions.append(("key-import", NVIDIA_KEY_FPR, dict(name="NVIDIA Linux Driver Team", for_repo=alias,
+                                                           fetched_from=plan["key"]["url"])))
         actions.append(("repo-add", alias, dict(url=url, name=NVIDIA_ALIAS, autorefresh=True, priority=99,
                                                 gpg="default")))
     else:
@@ -1362,7 +1364,9 @@ def nvidia_plan(d, hw):
         if not repo["enabled"]:
             actions.append(("repo-modify", alias, dict(enabled=True)))
     for name, from_nvidia in packages:
-        target = f"{alias}:{name}" if from_nvidia and plan["repo"]["state"] == "new" else name
+        # from a repository the same queue adds or enables: named with it, so that the simulation knows it cannot
+        # see it yet (the repository is only there once the queue is applied)
+        target = f"{alias}:{name}" if from_nvidia and plan["repo"]["state"] in ("new", "disabled") else name
         actions.append(("install", target, dict(package=name)))
     plan["actions"] = actions
     return plan
@@ -1480,15 +1484,19 @@ def _broadcom_card(d, hw, title, icon, aliases, fw):
     if avail and kmp not in avail and kmp not in hw["installed"]:  # (no answer from zypper: no guess either)
         repo = next((r for r in hw["repos"] if re.search(r"(^|:)repo-non-oss$", r["alias"])
                      or "/repo/non-oss" in r["url"]), None)
-        if repo is None or repo["enabled"]:
+        if repo is None:
             detail += " " + _("Broadcom's driver wl is in openSUSE's non-free repository (repo-non-oss), which "
                               "this computer does not have.")
+            return _card("network", icon, title, detail, "nodriver", devices=[d], aliases=aliases)
+        if repo["enabled"]:  # it is there, but its list does not have the driver (not refreshed yet?)
+            detail += " " + _("{kmp} is not in openSUSE's non-free repository as this computer has it: refresh "
+                              "the repositories and look again.").format(kmp=kmp)
             return _card("network", icon, title, detail, "nodriver", devices=[d], aliases=aliases)
         actions.append(("repo-modify", repo["alias"], dict(enabled=True)))
     detail += " " + _("Proposed: Broadcom's driver wl (proprietary), from openSUSE's non-free repository, signed "
                       "by openSUSE.")
-    for name in ("broadcom-wl", kmp):
-        actions.append(("install", name, dict(package=name)))
+    for name in ("broadcom-wl", kmp):  # from repo-non-oss when the queue enables it (see nvidia_plan)
+        actions.append(("install", f"{repo['alias']}:{name}" if repo else name, dict(package=name)))
     proposal = dict(kind="broadcom", chip=chip, device=device_name(d), packages=["broadcom-wl", kmp],
                     repo=repo, secure_boot=hw.get("secure_boot"), actions=actions)
     return _card("network", icon, title, detail, "nodriver", proposal, devices=[d], aliases=aliases)
@@ -1558,16 +1566,20 @@ def _log_cards(hw, out):
     cards_ = []
     if found:
         cards_.append(dict(kind="other", icon="dialog-warning", title=_("Firmware the kernel asked for"),
-                           detail=ngettext("At start, a driver could not load its firmware. {names} has it.",
-                                           "At start, drivers could not load their firmware. {names} have it.",
+                           # the number is of packages (how many drivers asked is not known)
+                           detail=ngettext("At start, the kernel could not load firmware that {names} has.",
+                                           "At start, the kernel could not load firmware that {names} have.",
                                            len(found)).format(names=join(found)),
                            status="firmware", devices=[], aliases=[],
                            proposal=dict(kind="install", packages=found, firmware=True, device="",
                                          actions=[("install", n, dict(package=n)) for n in found])))
     if unknown:
-        detail = _("At start, a driver asked for {files}, and no package of your repositories has it. Some drivers "
-                   "ask for a newer file first and then use an older one: if everything works, it does not "
-                   "matter.").format(files=join(unknown, 3))
+        detail = ngettext("At start, a driver asked for {files}, and no package of your repositories has it. Some "
+                          "drivers ask for a newer file first and then use an older one: if everything works, it does "
+                          "not matter.",
+                          "At start, drivers asked for {files}, and no package of your repositories has them. Some "
+                          "drivers ask for a newer file first and then use an older one: if everything works, it does "
+                          "not matter.", len(unknown)).format(files=join(unknown, 3))
         if any(f.startswith(("b43/", "b43legacy/")) for f in unknown):
             detail += " " + _("The b43 driver needs Broadcom's firmware, which openSUSE may not ship: install "
                               "b43-fwcutter and run install_bcm43xx_firmware as root, which downloads it.")
@@ -1622,7 +1634,7 @@ def _display_vendors(hw):
 def _vendor_names(vids):
     names = {"1af4": _("virtual (virtio)"), "1b36": _("virtual (QXL)"), "15ad": _("VMware's virtual"),
              "80ee": _("VirtualBox's virtual"), "1234": _("QEMU's virtual")}
-    return join(sorted({names.get(v) or PCI_VENDORS.get(v, v) for v in vids})) or _("no")
+    return join(sorted({names.get(v) or PCI_VENDORS.get(v, v) for v in vids}))  # '' for none: see the callers
 
 
 def _upper_first(text):
@@ -1653,6 +1665,8 @@ def _rule(name, p, hw):
         if NVIDIA_USERSPACE.match(b) or NVIDIA_KMP.match(b):
             if NVIDIA in present or "nvidia" in hw["modules"]:
                 return None
+            if not present:  # no PCI graphics card (Arm, some virtual machines): whole sentences, not "has no"
+                return _("For NVIDIA cards; this computer has no graphics card."), "safe"
             return _("For NVIDIA cards; this computer has {vendors} graphics.").format(
                 vendors=_vendor_names(present)), "safe"
         need = GRAPHICS_FOR.get(b)
@@ -1661,6 +1675,8 @@ def _rule(name, p, hw):
         if need & present:
             return None
         what = _vendor_names(need)
+        if not present:
+            return _("For {need} graphics; this computer has no graphics card.").format(need=what), "safe"
         return _("For {need} graphics; this computer has {vendors}.").format(
             need=what, vendors=_vendor_names(present)), "safe"
     if group == "vm":
@@ -1902,7 +1918,7 @@ def unneeded(hw):
 def group_title(group, items):
     names = [i["package"] for i in items]
     if group == "firmware":
-        return _("Firmware for hardware you don't have")
+        return _("Firmware for hardware you do not have")
     if group == "microcode":
         if names == ["ucode-amd"]:
             return _("Microcode for AMD processors")
@@ -1910,9 +1926,9 @@ def group_title(group, items):
             return _("Microcode for Intel processors")
         return _("Microcode for other processors")
     if group == "graphics":
-        return _("Graphics drivers for cards you don't have")
+        return _("Graphics drivers for cards you do not have")
     if group == "wireless":
-        return _("Wi-Fi drivers for cards you don't have")
+        return _("Wi-Fi drivers for cards you do not have")
     if group == "vm":
         return _("Parts for virtual machines")
     if group == "printers":
@@ -1935,8 +1951,10 @@ def group_detail(group, items, hw):
         return _("{names}. This processor is {vendor} ({own} is the one it needs).").format(
             names=join(names), vendor=cpu, own=own)
     if group == "graphics":
-        return _("{names}. This computer has {vendors} graphics.").format(
-            names=join(names, 5), vendors=_vendor_names(_display_vendors(hw)))
+        vendors = _vendor_names(_display_vendors(hw))
+        if not vendors:
+            return _("{names}. This computer has no graphics card.").format(names=join(names, 5))
+        return _("{names}. This computer has {vendors} graphics.").format(names=join(names, 5), vendors=vendors)
     if group == "vm":
         if n == 1:
             return _("{name}, {what}. This computer is not a virtual machine.").format(

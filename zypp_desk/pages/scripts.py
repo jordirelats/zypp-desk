@@ -621,6 +621,11 @@ class ScriptsPage(Page):
                 "{name} is installed for the whole computer: removing it needs the administrator password, which "
                 "Zypp Desk does not use for this. It shows you the commands to run in a terminal.").format(name=name)
         if p["state"] == "ok" and p.get("uninstaller"):
+            if self.terminal_argv(["true"]) is None:  # no terminal program: the terminal panel, where nobody types
+                return _("Uninstall it…"), _(
+                    "Runs the uninstaller of {name} ({file}) at once, as you, in the terminal below, where nobody "
+                    "can type, after a question. It does not go through the queue. The question also offers to move "
+                    "it to the trash instead.").format(name=name, file=os.path.basename(p["uninstaller"]))
             return _("Uninstall it…"), _(
                 "Runs the uninstaller of {name} ({file}) at once, as you, in a terminal window, after a question. "
                 "It does not go through the queue. The question also offers to move it to the trash instead.").format(
@@ -742,14 +747,16 @@ class ScriptsPage(Page):
     # ------------------------------------------------------------ running in a terminal window
     def _run_in_terminal(self, kind, argv, workdir, program=None, info=None, before=None):
         status = scripts.status_file(self.places, kind)
+        # without a terminal program it runs in the terminal panel, with no window to close and no Enter to press
+        in_panel = self.terminal_argv(["true"]) is None
         inner = scripts.wrapped(argv, workdir, status, ok=_("It has ended."),
-                                bad=_("It has ended with an error, code"),
-                                bye=_("Press Enter to close this window."))
-        term = self.terminal_argv(inner)
+                                bad=_("It has ended with an error (code {code})."),
+                                bye="" if in_panel else _("Press Enter to close this window."))
+        term = None if in_panel else self.terminal_argv(inner)
         wall = time.time()
         r = {"kind": kind, "status": str(status), "started": time.monotonic(), "wall": wall, "program": program,
              "info": info, "before": before, "proc": None, "pid": None, "id": f"{int(wall * 1000)}",
-             "waiting": False}
+             "waiting": False, "in_panel": not term}
         name = (program or {}).get("name") or (info or {}).get("name") or ""
         if term:
             try:
@@ -809,7 +816,14 @@ class ScriptsPage(Page):
             self.banner.hide()
             return
         name = (r.get("program") or {}).get("name") or (r.get("info") or {}).get("name") or ""
-        if r["kind"] == "install":
+        in_panel = bool(r.get("in_panel"))
+        if in_panel and r["kind"] == "install":
+            text = _("The installer {file} is running in the terminal below, where nobody can type: if it asks "
+                     "something, it gets no answer. When it ends, Zypp Desk notes what it created.").format(file=name)
+        elif in_panel:
+            text = _("The uninstaller of {name} is running in the terminal below, where nobody can type. When it "
+                     "ends, Zypp Desk looks again.").format(name=name)
+        elif r["kind"] == "install":
             text = _("The installer {file} is running in its own window. Answer its questions there; when it "
                      "ends, Zypp Desk notes what it created.").format(file=name)
         else:
@@ -818,6 +832,7 @@ class ScriptsPage(Page):
         if r.get("waiting"):
             text += " " + _("If its window has already closed, press “It has ended”.")
         self.banner.text.setText(text)
+        self.banner.done.setVisible(not in_panel)  # no window to wait for: the panel says when it ends
         self.banner.show()
 
     def _poll(self, force=False):

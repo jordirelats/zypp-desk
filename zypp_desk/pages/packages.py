@@ -41,7 +41,7 @@ class PackagesPage(Page):
         self.term = QLineEdit(self)
         self.term.setPlaceholderText(_("Search packages, for example vlc"))
         self.term.setClearButtonEnabled(True)
-        self.term.setMinimumWidth(150)
+        self.term.setMinimumWidth(110)  # with the combos and buttons beside it: 940 px in Catalan, 1,020 in French
         self.term.returnPressed.connect(self.search)
         self.kind = QComboBox(self)
         for k, label in KIND_LABELS:
@@ -55,7 +55,7 @@ class PackagesPage(Page):
         # text is in the open list and in the tooltip
         for combo in (self.kind, self.status, self.repo):
             combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-            combo.setMinimumContentsLength(6)
+            combo.setMinimumContentsLength(5)
             combo.currentTextChanged.connect(lambda text, c=combo: c.setToolTip(text))
             combo.setToolTip(combo.currentText())
         self.search_btn = button(_("Search"), "edit-find", self.search)
@@ -118,8 +118,9 @@ class PackagesPage(Page):
         self.info = muted("", self)  # it can be long ("Not found…", "… still needed"): two lines, not a wider window
         # mark several and do the same with all of them
         self.mark_all_btn = tool(_("Mark all"), "edit-select-all", self.toggle_mark_all)
-        self.mark_all_btn.setToolTip(_("Tick every package in the list, to do the same with all of them. Nothing "
-                                       "changes until you choose what to do with them."))
+        self._mark_all_tip = _("Tick every package in the list, to do the same with all of them. Nothing changes "
+                               "until you choose what to do with them.")
+        self.mark_all_btn.setToolTip(self._mark_all_tip)
         self.mark_all_btn.setVisible(False)
 
         self.tree = QTreeWidget(self)
@@ -294,12 +295,16 @@ class PackagesPage(Page):
         self.online_btn.style().unpolish(self.online_btn)
         self.online_btn.style().polish(self.online_btn)
         self.tree.setSortingEnabled(False)
+        # orphans: none can be ticked until it is known which of them something installed still needs
+        checking = special == "orphaned" and any(d["installed"] for d in results)
         for d in results:
             ref = d["installed"] or d["best"] or (d["versions"][0] if d["versions"] else None)
             it = QTreeWidgetItem(self.tree, ["", d["name"], d["summary"], ref["edition"] if ref else "",
                                              ref["repo"] if ref else ""])
             it.setData(0, Qt.ItemDataRole.UserRole, d)
             it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            if checking and d["installed"]:
+                it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
             it.setCheckState(0, Qt.CheckState.Unchecked)
             it.setIcon(1, self.pkg_icon(d))
             tip = rich_tip(d["name"], d["summary"] or "")  # the summary column is often cut short
@@ -309,6 +314,11 @@ class PackagesPage(Page):
                 it.setToolTip(3, _("{n} versions available").format(n=len(d["versions"])))
             self._paint_status(it, d)
         self.mark_all_btn.setVisible(n > 0)
+        self.mark_all_btn.setEnabled(not checking)
+        self.mark_all_btn.setToolTip(_("Wait: Zypp Desk is looking which of them other packages still need.")
+                                     if checking else self._mark_all_tip)
+        if checking:
+            self.info.setText(self.info.text() + " · " + _("Looking which of them other packages still need…"))
         self._update_markbar()
         # keep the order of the search (the exact name first); clicking a header sorts as usual
         self.tree.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
@@ -332,8 +342,13 @@ class PackagesPage(Page):
                       on_done=lambda res, err, s=sid: self._orphans_needed(s, res or {}))
 
     def _orphans_needed(self, sid, needed):
-        if sid != self.search_id or not needed:
+        if sid != self.search_id:
             return
+        # the boxes of the ones nothing needs can be ticked now (if the look failed, all of them: removing one is
+        # simulated first anyway, and the simulation shows what else would go)
+        self.info.setText(self.info.text().replace(" · " + _("Looking which of them other packages still need…"), ""))
+        self.mark_all_btn.setEnabled(True)
+        self.mark_all_btn.setToolTip(self._mark_all_tip)
         n = 0
         self.tree.blockSignals(True)
         try:
@@ -342,14 +357,17 @@ class PackagesPage(Page):
                 d = it.data(0, Qt.ItemDataRole.UserRole) or {}
                 who = needed.get(d.get("name"))
                 if not who:
+                    it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                     continue
                 n += 1
                 it.setCheckState(0, Qt.CheckState.Unchecked)
                 it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
                 it.setData(0, Qt.ItemDataRole.CheckStateRole, None)  # no box: it cannot be removed from here
                 more = len(who) - 3
-                shown = ", ".join(who[:3]) + (" " + ngettext("and {n} more", "and {n} more", more).format(n=more)
-                                              if more > 0 else "")
+                shown = (ngettext("{names} and {n} more", "{names} and {n} more", more).format(
+                    names=", ".join(who[:3]), n=more) if more > 0 else
+                    _("{list} and {last}").format(list=", ".join(who[:-1]), last=who[-1]) if len(who) > 1 else
+                    who[0])
                 it.setText(2, _("Still needed by {names}").format(names=shown))
                 it.setForeground(2, QColor(ORANGE))
                 tip = _("No repository has {name} any more, but these installed packages still need it: {names}. "
@@ -511,10 +529,10 @@ class PackagesPage(Page):
         if key == "install":
             text = _("Puts {names} in the queue to be installed ({command}).")
         elif key == "remove":
-            text = ngettext("Puts the removal of {names} in the queue ({command}). Simulate shows what else would "
-                            "go with it.",
-                            "Puts the removal of {names} in the queue ({command}). Simulate shows what else would "
-                            "go with them.", k)
+            text = ngettext("Puts the removal of {names} in the queue ({command}). “Simulate the queue” shows what "
+                            "else would go with it.",
+                            "Puts the removal of {names} in the queue ({command}). “Simulate the queue” shows what "
+                            "else would go with them.", k)
         else:
             text = ngettext("Puts a lock on {names} in the queue ({command}): then zypper does not install, update "
                             "or remove it until you unlock it.",

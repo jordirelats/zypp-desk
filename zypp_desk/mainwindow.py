@@ -2,15 +2,17 @@
 """The main window: sidebar, page header, pages, terminal panel and the queue bar."""
 
 import os
+import re
 import shutil
+from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QLocale, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QListWidget,
                                QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter,
                                QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
-from . import APP_NAME, VERSION, appicons, backend, operations, question, repostate, websources
+from . import APP_NAME, VERSION, appicons, backend, operations, protect, question, repostate, websources
 from .i18n import _, ngettext, pgettext
 from .pages.apps import AppsPage
 from .pages.flatpak import FlatpakPage
@@ -30,13 +32,13 @@ from .pages.updates import UpdatesPage
 from .pages.websources import WebSourcesPage
 from .runner import Runner, helper_path, helper_version
 from .settings import Settings
-from .simulation import SimulationDialog, merge_results, parse_dry_run, summary_lines
+from .simulation import SimulationDialog, merge_results, parse_dry_run, summary_lines, why_not_simulated
 from .tasks import run_async
 from .terminal import TerminalPanel
 from .style import ORANGE
 from .txqueue import (PKG_KINDS, REVIEW_GROUP_FROM, Action, Needs, TxQueue, describe_actions, grouped,
                       installed_names, is_file_target, pkg_ident, quoted, repo_info, repo_name, step_actions)
-from .ui import button, error_box, icon, info_box, mono, muted
+from .ui import FlowLayout, button, error_box, icon, info_box, mono, muted
 
 SIDEBAR = [
     (None, ["home", "apps", "packages", "updates", "flatpak"]),
@@ -51,6 +53,32 @@ ROW_HEIGHTS = ((38, 32), (36, 30), (34, 28), (32, 26), (30, 24))
 FOOT_STYLE = ("QToolButton { border: none; border-radius: 8px; padding: 4px 8px; }"
               "QToolButton:hover { background: rgba(39, 174, 96, 0.10); }"
               "QToolButton:checked { background: rgba(39, 174, 96, 0.22); }")
+# the queue bar: the commands in a dark box, like a terminal; with an empty queue, what to do in plain grey text
+CMD_STYLE = "background: #2a2e32; color: #e6e9ec; border-radius: 4px; padding: 4px 8px;"
+HINT_STYLE = "color: palette(placeholder-text); padding: 4px 0px;"
+
+
+def version_on_disk():
+    """The VERSION of the Zypp Desk files on disk now (updating the package replaces them), or None."""
+    try:
+        text = Path(__file__).with_name("__init__.py").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    m = re.search(r'^VERSION\s*=\s*"([^"]+)"', text, re.M)
+    return m[1] if m else None
+
+
+def and_list(names):
+    """'a', 'a and b', 'a, b and c'."""
+    names = list(names)
+    if len(names) < 2:
+        return "".join(names)
+    return _("{list} and {last}").format(list=", ".join(names[:-1]), last=names[-1])
+
+
+def number(n):
+    """A count in the user's own format: '1.803' in Catalan, '1,803' in English."""
+    return QLocale().toString(int(n))
 
 
 class QueueBar(QFrame):
@@ -372,7 +400,7 @@ class QueueDialog(QDialog):
         if steps:
             cmds = question.commands([s.display() for s in steps])
             cmds.setVisible(False)
-            more = question.More(_("▸ Show the exact commands ({n})").format(n=len(steps)),
+            more = question.More(_("▸ Show the exact commands ({n})").format(n=number(len(steps))),
                                  _("▾ Hide the exact commands"), cmds)
             v.addWidget(more)
             v.addWidget(cmds)
@@ -409,7 +437,7 @@ class QueueDialog(QDialog):
             names = question.label("\n".join(more) if len(more) <= 400 else "\n".join(list(more[:400]) + ["…"]),
                                    small=True, selectable=True, font=mono())
             names.setVisible(False)
-            tv.addWidget(question.More(_("▸ Show them ({n})").format(n=len(more)), _("▾ Hide them"), names))
+            tv.addWidget(question.More(_("▸ Show them ({n})").format(n=number(len(more))), _("▾ Hide them"), names))
             tv.addWidget(names)
         if nums:
             tv.addWidget(question.label(_steps_list(nums), small=True, color=ORANGE))
@@ -468,6 +496,12 @@ class MainWindow(QMainWindow):
         self._on_done = None
         self._starting = False  # inside self.runner.run(): a run that ends at once is answered a moment later
         self._finish_pending = False
+        # a run waiting for the list of installed packages before it (read in a thread): dict(steps, meta, stopped)
+        self._before = None
+        # the installed packages as they are now: a run that changes packages compares with it afterwards
+        self._pkgs, self._pkgs_stamp, self._op, self._pkgs_loading = None, None, None, False
+        self._told_version = None  # the newer version on disk the window has already told about
+        self._q_cmd_hint = None  # the queue bar shows the hint of an empty queue (True) or commands (False)
         self._terminal_used = False
         self.icon_catalog = {}
 
@@ -538,6 +572,7 @@ class MainWindow(QMainWindow):
             self.foot[k] = b
         foot.addStretch(1)
         self.foot["help"].setToolTip(_("Help (F1)"))
+        self.foot["about"].setToolTip(_("About Zypp Desk: its version, who made it and its license"))
         line = QFrame(self)
         line.setFrameShape(QFrame.Shape.HLine)
         line.setStyleSheet("color: rgba(127, 140, 141, 0.35);")
@@ -558,23 +593,26 @@ class MainWindow(QMainWindow):
         sv.addWidget(self.term_toggle)
 
         # ------------------------------------------------ header, terminal, queue bar
-        # the title gives way ("…") before the page's buttons make the window wider than the screen (German
-        # Repositories widened a 1100 px window to 1113)
+        # the page's buttons are one row at the right when there is room; when there is not, they wrap onto a
+        # second line (still at the right) instead of making the window wider than asked or shortening the title
+        # to "R…" (Repositories, Flatpak and Programs from the web made a 940 px window 1,044–1,261 px wide). The
+        # title keeps its whole text (go() sets its minimum), up to a cap; only a very long one gives way ("…")
         self.page_title = ElidedLabel(self)
         f = self.page_title.font()
         f.setBold(True)
         f.setPointSizeF(f.pointSizeF() * 1.35)
         self.page_title.setFont(f)
         self.page_icon = QLabel(self)
-        self.actions_box = QHBoxLayout()
         header = QWidget(self)
         header.setObjectName("pageheader")
         header.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.actions_host = QWidget(header)
+        self.actions_box = FlowLayout(self.actions_host, right=True)
         hh = QHBoxLayout(header)
         hh.setContentsMargins(14, 8, 10, 8)
         hh.addWidget(self.page_icon)
         hh.addWidget(self.page_title, 1)
-        hh.addLayout(self.actions_box)
+        hh.addWidget(self.actions_host)
 
         self.split = QSplitter(Qt.Orientation.Vertical, self)
         self.split.addWidget(self.stack)
@@ -592,7 +630,7 @@ class MainWindow(QMainWindow):
         self.q_summary = ElidedLabel(self, cap=300)
         self.q_cmd = ElidedLabel(self)
         self.q_cmd.setFont(mono())
-        self.q_cmd.setStyleSheet("background: #2a2e32; color: #e6e9ec; border-radius: 4px; padding: 4px 8px;")
+        self.q_cmd.setStyleSheet(CMD_STYLE)
         # the summary gives way first; the command shrinks to a short start (all of it in its tooltip) so that the
         # bar, whose buttons say "the queue", does not make the window wider
         self.q_cmd.setMinimumWidth(110)
@@ -615,9 +653,9 @@ class MainWindow(QMainWindow):
                                   " border: 1px solid #b8303f; border-radius: 6px; padding: 4px 12px; }"
                                   "QPushButton#stopnow:disabled { background: rgba(246,116,0,0.15); color: #a65200;"
                                   " border-color: #f67400; }")
-        self.b_stop.setToolTip(_("zypper finishes the package it is installing or removing and does no more; the "
-                                 "commands after it do not run. What was already done stays done, and “Undo…” "
-                                 "can put it back."))
+        self.b_stop.setToolTip(_("Stops the command that is running, safely: zypper finishes the package it is "
+                                 "installing or removing and does no more. The commands after it do not run. What "
+                                 "was already done stays done, and “Undo…” can put the packages back."))
         self.b_stop.hide()
         # in a narrow window (or a language with long words) the labels get short: the bar is titled "Queue" on the
         # left, and each tooltip says the rest. Each button's minimum is its short label, so the window can shrink.
@@ -677,9 +715,7 @@ class MainWindow(QMainWindow):
         self.status_timer.start(30000)
         self.update_status()
         run_async(appicons.load_catalog, on_done=self._catalog_loaded)
-        # the installed packages as they are now: a run that changes packages compares with it afterwards
-        self._pkgs, self._pkgs_stamp, self._op = None, None, None
-        self._refresh_pkgs()
+        self._refresh_pkgs()  # (update_status already started it: then nothing more)
         run_async(websources.clean_downloads, on_done=lambda _r, _e: None)
         self.sidebar.setCurrentItem(self._rows["home"])
         self.terminal.view.note(_("zypper's own output appears here while it works."), "info")
@@ -703,6 +739,9 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self._wrap[key])
         self.page_title.set_full_text(page.title)
         self.page_title.setToolTip(page.title)
+        # the whole title, unless it is very long: the buttons wrap first
+        cap = self.page_title.fontMetrics().averageCharWidth() * 24
+        self.page_title.setMinimumWidth(min(self.page_title.sizeHint().width(), cap))
         self.page_icon.setPixmap(icon(page.icon_name, "application-vnd.flatpak.ref", "package-x-generic").pixmap(28, 28))
         while self.actions_box.count():
             w = self.actions_box.takeAt(0).widget()
@@ -710,6 +749,7 @@ class MainWindow(QMainWindow):
                 w.setParent(None)
         for w in page.header_actions():
             self.actions_box.addWidget(w)
+        self.actions_box.invalidate()  # (a FlowLayout: the lines are worked out again for the new buttons)
         # an empty terminal only takes room: it appears the first time something runs, and then stays
         self.terminal.setVisible(self.term_toggle.isChecked() and (self.runner.busy or self._terminal_used))
         page.activated()
@@ -735,7 +775,7 @@ class MainWindow(QMainWindow):
             self.pages["packages"].term.setText(str(req["search"]))
             self.pages["packages"].search()
         if req.get("run_routine"):
-            self.go("updates", run_routine=not self.runner.busy)
+            self.go("updates", run_routine=not self.working())
         files = [f for f in req.get("files") or [] if isinstance(f, str)]
         if files:
             QTimer.singleShot(0, lambda: self.open_files(files))
@@ -785,10 +825,14 @@ class MainWindow(QMainWindow):
         self.settings.save()
 
     # ------------------------------------------------ running
+    def working(self):
+        """True while something runs, or is about to: the list of installed packages before it is being read."""
+        return self.runner.busy or self._finish_pending or self._before is not None
+
     def run(self, steps, title, on_done=None):
         """Run the steps now, with their output in the terminal. on_done(ok) is called when they end, always
         after run() has returned (also when they end at once, for example without the helper)."""
-        if self.runner.busy or self._finish_pending:
+        if self.working():
             QMessageBox.information(self, APP_NAME, _("Wait until the current command finishes."))
             return False
         self._terminal_used = True
@@ -800,21 +844,51 @@ class MainWindow(QMainWindow):
         self._run_start = self.terminal.view.document().blockCount()
         self._on_done = on_done
         self._op = None
+        self._set_busy(True)
         if operations.changes_packages(steps):
             # what is installed before it, to know afterwards what it did (and to undo it): the list taken at
-            # start or after the last run, unless something changed the packages since (then taken now)
-            before = self._pkgs if self._pkgs is not None and self._pkgs_stamp == operations.rpmdb_stamp() else None
-            if before is None:
-                before = operations.snapshot()
-            if before is not None:
-                self._op = dict(before=before, title=title, commands=[s.display() for s in steps])
-        self._set_busy(True)
+            # start or after the last run, unless something changed the packages since. Then it is read again
+            # first: 'rpm -qa' takes seconds, so in a thread, and the run starts when the list is there (the
+            # window does not freeze; "Stop now" until then runs nothing)
+            meta = dict(title=title, commands=[s.display() for s in steps])
+            if self._pkgs is not None and self._pkgs_stamp == operations.rpmdb_stamp():
+                self._op = dict(before=self._pkgs, **meta)
+            else:
+                self._before = dict(steps=list(steps), meta=meta, stopped=False)
+                self.runner.stop_requested = False  # "Stop after this step" from now on is about this run
+                self.terminal.view.note(_("Reading the list of installed packages before the change…"), "info")
+                stamp = operations.rpmdb_stamp()
+                run_async(operations.snapshot, on_done=lambda snap, err, st=stamp: self._before_read(snap, st))
+                return True
+        self._start(steps)
+        return True
+
+    def _start(self, steps):
         self._starting = True
         try:
             self.runner.run(steps)
         finally:
             self._starting = False
-        return True
+
+    def _before_read(self, snap, stamp):
+        """The list of installed packages before a run has been read: the run starts now, unless "Stop now" (or
+        "Stop after this step") was pressed meanwhile; then nothing runs."""
+        pending, self._before = self._before, None
+        if pending is None:
+            return
+        steps = pending["steps"]
+        if pending["stopped"] or self.runner.stop_requested:
+            for st in steps:
+                st.state = "skipped"
+                self.terminal.view.note(_("Not run (stopped): {cmd}").format(cmd=st.display()), "info")
+            self.runner.steps = steps
+            self.runner.stopped = True
+            self._finished(False)
+            return
+        if snap is not None:
+            self._pkgs, self._pkgs_stamp = snap, stamp
+            self._op = dict(before=snap, **pending["meta"])
+        self._start(steps)
 
     def _explain_run(self):
         from .explain import explain
@@ -844,6 +918,8 @@ class MainWindow(QMainWindow):
         self._set_busy(False)
         if ok:
             self.terminal.view.note(_("Finished."), "ok")
+        elif self.runner.stopped and not any(s.state in ("done", "failed") for s in self.runner.steps):
+            self.terminal.view.note(_("Stopped as you asked: nothing ran."), "info")
         elif self.runner.stopped:
             self.terminal.view.note(_("Stopped as you asked: the steps after it did not run."), "info")
         else:
@@ -852,25 +928,35 @@ class MainWindow(QMainWindow):
         if self._op is not None:
             op, self._op = self._op, None
             outcome = "done" if ok else ("stopped" if self.runner.stopped else "failed")
-            run_async(operations.snapshot, on_done=lambda after, err, o=op, out=outcome: self._recorded(o, out, after))
+            self._pkgs_loading = True  # the list after it is also the next run's "before"
+            stamp = operations.rpmdb_stamp()
+            run_async(operations.snapshot,
+                      on_done=lambda after, err, o=op, out=outcome, st=stamp: self._recorded(o, out, after, st))
+        self._check_self_update()
         cb, self._on_done = self._on_done, None
         if cb:
             cb(ok)
         self.update_status()
 
     def _refresh_pkgs(self):
+        """Read the installed packages again, in a thread (one reading at a time)."""
+        if self._pkgs_loading:
+            return
+        self._pkgs_loading = True
         stamp = operations.rpmdb_stamp()
         run_async(operations.snapshot, on_done=lambda snap, err, st=stamp: self._pkgs_loaded(snap, st))
 
     def _pkgs_loaded(self, snap, stamp):
+        self._pkgs_loading = False
         if snap is not None:
             self._pkgs, self._pkgs_stamp = snap, stamp
 
-    def _recorded(self, op, outcome, after):
+    def _recorded(self, op, outcome, after, stamp=None):
         """After a run that may have changed packages: keep what it did, and say it with "Undo…"."""
+        self._pkgs_loading = False
         if after is None:
             return
-        self._pkgs, self._pkgs_stamp = after, operations.rpmdb_stamp()
+        self._pkgs, self._pkgs_stamp = after, stamp if stamp is not None else operations.rpmdb_stamp()
         d = operations.diff(op["before"], after)
         if operations.empty(d):
             return
@@ -881,6 +967,23 @@ class MainWindow(QMainWindow):
     def _finished_later(self, ok):
         self._finish_pending = False
         self._finished(ok)
+
+    def _check_self_update(self):
+        """After a run that updated Zypp Desk itself: this window still runs the old version, and a part of it
+        that is opened later would come from the new files. It says to close the window and open it again
+        (once per version; the tray restarts itself instead)."""
+        new = version_on_disk()
+        if not new or new == VERSION or new == self._told_version:
+            return
+        self._told_version = new
+        text = _("Zypp Desk {new} is installed now, but this window is still {old}. Close the window and open it "
+                 "again to use the new version.").format(new=new, old=VERSION)
+        self.terminal.view.note(text, "info")
+        box = QMessageBox(QMessageBox.Icon.Information, APP_NAME, text, QMessageBox.StandardButton.Ok, self)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setWindowModality(Qt.WindowModality.NonModal)  # the run's own questions may follow: never in their way
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.show()
 
     def _set_busy(self, busy):
         self.b_stop.setVisible(busy)
@@ -898,26 +1001,48 @@ class MainWindow(QMainWindow):
     def _queue_changed(self):
         n = len(self.queue)
         parts = self.queue.summary()
+        if n and not (self.queue.of("install", "remove")
+                      or any(a.kind.startswith("flatpak-") for a in self.queue.actions)):
+            # only changes of other kinds: "1 change", not "1 other change" (there is no other)
+            parts = [ngettext("{n} change", "{n} changes", n).format(n=n)]
         self.q_summary.set_full_text(" · ".join(parts) if parts else _("empty"))
         self.q_summary.setToolTip(" · ".join(parts))
-        preview = self.queue.preview() or _("Nothing to do yet: choose packages, locks or repository changes.")
+        preview = self.queue.preview()
+        hint = not preview
+        if hint != self._q_cmd_hint:
+            # an empty queue has no command: what to do, in plain grey text, not in the dark box of the commands
+            self._q_cmd_hint = hint
+            self.q_cmd.setFont(QApplication.font() if hint else mono())
+            self.q_cmd.setStyleSheet(HINT_STYLE if hint else CMD_STYLE)
+        preview = preview or _("Nothing to do yet: choose packages, locks or repository changes.")
         self.q_cmd.set_full_text(preview)  # shortened with "…" to the width it gets, also after a resize
         self.q_cmd.setToolTip(preview)  # a tool tip that looks like markup would be shown as markup: never is
-        busy = self.runner.busy
+        busy = self.working()
         for b in (self.b_review, self.b_clear, self.b_sim, self.b_apply):
             b.setEnabled(n > 0 and not busy)
         self._paint_apply()
 
     def stop_now(self):
-        """"Stop now": zypper finishes the package it is on and does no more (runner.stop_now)."""
+        """"Stop now": zypper finishes the package it is on and does no more (runner.stop_now). While the list
+        of installed packages before a run is still being read, nothing has run yet, and nothing will."""
+        if self._before is not None:
+            self._before["stopped"] = True
+            self.b_stop.setEnabled(False)
+            self.b_stop.setText(_("Stopping…"))
+            return
         if not self.runner.busy:
             return
+        st = self.runner.steps[self.runner.index] if 0 <= self.runner.index < len(self.runner.steps) else None
         at_once = self.runner.stop_now()
         self.b_stop.setEnabled(False)
         self.b_stop.setText(_("Stopping…"))
-        self.terminal.view.note(_("Stopping: zypper finishes the package it is on and does no more.") if at_once else
-                                _("This command cannot be interrupted safely: it ends, and nothing after it runs."),
-                                "info")
+        if not at_once:
+            text = _("This command cannot be interrupted safely: it ends, and nothing after it runs.")
+        elif st is not None and st.program == "zypper":
+            text = _("Stopping: zypper finishes the package it is on and does no more.")
+        else:
+            text = _("Stopping: the command ends as soon as it can, and nothing after it runs.")
+        self.terminal.view.note(text, "info")
 
     def _fit_qbar(self):
         """Full labels ("Review the queue…") when they fit in the bar, short ones ("Review…") when they do not."""
@@ -952,7 +1077,8 @@ class MainWindow(QMainWindow):
     def _drop_stale_removals(self):
         """Removals of packages that are no longer installed leave the queue, and the terminal says so: zypper
         would stop on them (code 104, "No provider found"). It happens when a page still showed a package an
-        earlier Apply removed."""
+        earlier Apply removed. A removal of one version ('kernel-default.x86_64=7.3.6-1.1', from Undo) leaves when
+        that version is no longer installed."""
         from .txqueue import SOLVABLE_KINDS
         by_name = {}
         for a in self.queue.actions:
@@ -967,13 +1093,22 @@ class MainWindow(QMainWindow):
                 by_name.setdefault(name, []).append(a)
         if not by_name:
             return
-        have = backend.installed_among(list(by_name))
-        gone = [n for n in by_name if n not in have]
-        if gone:
-            self.queue.discard_actions([a for n in gone for a in by_name[n]])
+        have = backend.installed_versions(list(by_name))
+        if have is None:
+            return  # rpm could not be asked: as if they were all there
+        stale, gone = [], []
+        for name, acts in by_name.items():
+            for a in acts:
+                want = a.target.split("=", 1)[1].strip() if "=" in a.target else None
+                if name not in have or (want and not any(want in (e, operations.plain_evr(e)) for e in have[name])):
+                    stale.append(a)
+                    gone.append(f"{name} {want}" if want else name)
+        if stale:
+            self.queue.discard_actions(stale)
+            gone = list(dict.fromkeys(gone))
             self.terminal.view.note(ngettext("{names} is no longer installed: it left the queue.",
                                              "{names} are no longer installed: they left the queue.",
-                                             len(gone)).format(names=", ".join(gone)), "info")
+                                             len(gone)).format(names=and_list(gone)), "info")
 
     def simulate_queue(self):
         self._drop_stale_removals()
@@ -984,25 +1119,40 @@ class MainWindow(QMainWindow):
         others = [s for s in self.queue.steps() if not s.args[1:2] or s.args[1] not in ("install", "remove")]
         later = self.queue.not_simulable()
         if later:
-            self.terminal.view.note(_("Not simulated, because their repository is only added when the queue is "
-                                      "applied: {list}").format(list=", ".join(a.target for a in later)), "info")
+            self.terminal.view.note(_("Not simulated, because their repository is only added or enabled when the "
+                                      "queue is applied: {list}").format(list=", ".join(a.target for a in later)),
+                                    "info")
         if not sims:
-            info_box(self, _("Simulate"), _("Changes to repositories, locks, languages and Flatpak apps cannot be "
-                                            "simulated. These commands will run:") + "\n\n" + preview)
+            info_box(self, _("Simulate the queue"),
+                     _("Changes to repositories, signing keys, locks, languages, zypp.conf, Flatpak apps and "
+                       "firmware cannot be simulated. These commands will run:") + "\n\n" + preview)
             return
         self.run(sims, _("Simulation of the queue"), on_done=lambda ok: self._simulated(sims, others, snapshot, preview))
 
     def _unasked_removals(self, res):
         """The packages a simulation would remove that are not in the queue: zypper takes away what needs a package
         you remove (and, with "also remove what only it needed", what nothing needs any more)."""
-        asked = set()
+        asked, asked_version = set(), set()
         for a in self.queue.of("remove"):
             target = a.opts.get("package") or a.target
-            asked.add(target.split(":", 1)[-1].split("=", 1)[0])
-        gone = [it["name"] for it in res.get("groups", {}).get("to-remove", [])]
-        return sorted({n for n in gone if n not in asked})
+            name = target.split(":", 1)[-1].split("=", 1)[0]
+            if "=" in a.target:  # one version of it (Undo of a new kernel): the other versions were not asked for
+                asked_version.add((name, a.target.split("=", 1)[1].strip()))
+            else:
+                asked.add(name)
+        out = set()
+        for it in res.get("groups", {}).get("to-remove", []):
+            name, ed = it["name"], it.get("edition") or ""
+            if name in asked or (name, ed) in asked_version or (name, operations.plain_evr(ed)) in asked_version:
+                continue
+            out.add(name)
+        return sorted(out)
 
     def _simulated(self, sims, others, snapshot, preview):
+        if self.runner.stopped:
+            # "Stop now": what zypper printed is cut short, and is neither a result nor a problem
+            self.terminal.view.note(why_not_simulated(sims, stopped=True), "info")
+            return
         if any(st.code in (126, 127) for st in sims):
             return  # the password was not given: nothing was simulated, nothing to show
         res = merge_results([parse_dry_run(st.output, source="zypper " + (st.args[2] if len(st.args) > 2 else ""))
@@ -1013,6 +1163,8 @@ class MainWindow(QMainWindow):
                                problem_note=_("A lock or an unlock you choose runs at once (a simulation only knows "
                                               "the locks that exist); the rest goes to the queue."),
                                unasked=self._unasked_removals(res),
+                               protected=protect.protected_rpms(
+                                   self.settings, [it["name"] for it in res.get("groups", {}).get("to-remove", [])]),
                                cleaning=any(a.opts.get("clean_deps") for a in self.queue.of("remove")),
                                queue_count=len(snapshot),
                                not_simulated=len([a for a in snapshot if a.kind not in PKG_KINDS])
@@ -1139,7 +1291,8 @@ class MainWindow(QMainWindow):
         else:
             means.append(_("If it fails, it stays in the queue."))
         if any(a.kind in PKG_KINDS for a in acts):
-            means.append(_("“Simulate” shows first what else zypper would install or remove with these changes."))
+            means.append(_("“Simulate the queue” shows first what else zypper would install or remove with these "
+                           "changes."))
         warnings = []
         for a in acts:
             if a.kind == "repo-remove" or (a.kind == "repo-modify" and a.opts.get("enabled") is False):
@@ -1246,13 +1399,19 @@ class MainWindow(QMainWindow):
     def update_status(self):
         run_async(lambda: (backend.zypp_lock(), backend.run_c(["needs-rebooting"]).returncode),
                   on_done=self._status_loaded)
+        # packages changed outside Zypp Desk (a terminal, a key imported): the list is read again now, in a
+        # thread, so that the next run does not have to wait for it
+        if not self.working() and self._pkgs_stamp != operations.rpmdb_stamp():
+            self._refresh_pkgs()
 
     def _status_loaded(self, res, err):
-        if err or not res or self.runner.busy:
+        if err or not res or self.working():
             return
         lock, nr = res
         lines = [_("Package manager in use by {proc}").format(proc=lock) if lock else _("Package manager free"),
                  _("Restart needed") if nr == 102 else _("No restart needed")]
+        if self._told_version:
+            lines.append(_("Open the window again for {version}").format(version=self._told_version))
         self.status_lbl.setText("\n".join(lines))
 
     def _warn_old_helper(self):
@@ -1275,7 +1434,7 @@ class MainWindow(QMainWindow):
                                                   "anything yet. Run install.sh from the source folder."))
 
     def closeEvent(self, ev):
-        if self.runner.busy:
+        if self.working():
             # Stopping zypper half-way through installing could leave the system half updated.
             QMessageBox.information(self, APP_NAME, _("zypper is still working. Wait until it finishes before "
                                                       "closing the window."))

@@ -7,7 +7,10 @@ open_export(ctx, parent) and open_import(ctx, parent, path=None) are what the re
 Both windows follow the pattern of question.py (Enter never starts anything; every text is plain text: names
 come from a file). The import changes nothing by itself: "Put it in the queue" adds the changes to the queue in
 one batch, and they run only when the queue is applied. The routine, the protected apps and the programs from the
-web are settings of Zypp Desk, not changes in the queue: they change only after a question of their own.
+web are settings of Zypp Desk, not changes in the queue: they change only after a question of their own, which
+also asks about the locks and zypper's settings (those two go to the queue). What could do harm when the file is
+not yours starts unticked: a repository that is not encrypted (http) or that comes before openSUSE's (priority
+under 99), and in the question the locks, the routine, zypper's settings and the programs from the web.
 """
 
 import os
@@ -111,8 +114,9 @@ class ExportDialog(question.Question):
             checks[key], counts[key] = cb, n
         super().__init__(
             parent, _("Move to another computer"), icon_name="document-export|document-save-as",
-            lead=_("Save in a file what this computer has. On the other computer, open it with Zypp Desk: it puts "
-                   "everything in the queue, so that you review it before applying it."),
+            lead=_("Save in a file what this computer has. On the other computer, open it with Zypp Desk: it puts the "
+                   "changes in the queue, so that you review them before applying them, and asks before it changes "
+                   "its settings."),
             extra=[status, rows_box],
             means=_("the file holds no passwords and none of your documents: only the list of your software and "
                     "where it comes from."),
@@ -281,7 +285,8 @@ class ChooseDialog(QDialog):
     def _count(self, *_a):
         n = sum(1 for i in range(self.list.count())
                 if self.list.item(i).checkState() == Qt.CheckState.Checked)
-        self.count.setText(_("{n} of {total} ticked").format(n=_num(n), total=_num(self.list.count())))
+        self.count.setText(ngettext("{n} of {total} ticked", "{n} of {total} ticked", n).format(
+            n=_num(n), total=_num(self.list.count())))
         # Tick all and Untick all act on the rows the filter leaves: they say how many
         shown = sum(1 for i in range(self.list.count()) if not self.list.item(i).isHidden())
         if shown == self.list.count():
@@ -318,8 +323,9 @@ class ImportDialog(question.Question):
         super().__init__(
             parent, _("Import the software from {computer}").format(computer=computer),
             icon_name="document-import|document-open",
-            lead=_("From the file “{file}”. Nothing changes until you apply the queue.").format(
-                file=migrate.text(os.path.basename(path), 120)),
+            lead=_("From the file “{file}”. The changes to the system go to the queue and run when you apply it; the "
+                   "routine, the protected apps and the programs from the web change as soon as you answer the "
+                   "question about them.").format(file=migrate.text(os.path.basename(path), 120)),
             extra=[body], password=False,
             buttons=[("cancel", _("Cancel"), False), ("queue", _("Put it in the queue"), False)],
             width=740, help_topic="move")
@@ -356,7 +362,9 @@ class ImportDialog(question.Question):
                 plan["refused"].append((_("Routine"), plan["routine"], str(e)))
                 plan["routine"] = ""
         self.plan = plan
-        self.sel_repos = {r["alias"] for r in plan["repos"]} | {r["alias"] for r in plan["repos_enable"]}
+        # a repository that is not encrypted or comes before openSUSE's waits until it is ticked (Choose…)
+        self.sel_repos = {r["alias"] for r in plan["repos"] if not r.get("risks")} | {
+            r["alias"] for r in plan["repos_enable"]}
         self.sel_pkgs = {p["name"] for p in plan["packages"] if not p.get("for_flatpak")}
         self.sel_fp = {f["id"] for f in plan["flatpak"]}
         self._fill()
@@ -369,6 +377,27 @@ class ImportDialog(question.Question):
                and (not x["repo"] or x["repo"] not in new or x["repo"] in self.sel_repos)]
         return out
 
+    @staticmethod
+    def _risk_words(r):
+        """What could do harm in a repository of the file, in words (one line each)."""
+        out = []
+        if "http" in r.get("risks", ()):
+            out.append(_("not encrypted (http): anybody on the network could change what it sends"))
+        if "priority" in r.get("risks", ()):
+            out.append(_("priority {n}: it comes before openSUSE's repositories").format(n=r.get("priority", "?")))
+        return out
+
+    def _queue_count(self):
+        """How many changes “Put it in the queue” adds before the question about the settings (zypper's settings
+        and the locks are added only if the question says so)."""
+        p = self.plan
+        chosen = {r["alias"] for r in p["repos"] if r["alias"] in self.sel_repos}
+        fps = [f for f in p["flatpak"] if f["id"] in self.sel_fp]
+        remotes = [r for r in p["flatpak_remotes"] if any(f["remote"] == r["name"] for f in fps)]
+        return (sum(1 for k in p["keys"] if any(a in chosen for a in k["repos"])) + len(chosen)
+                + sum(1 for r in p["repos_enable"] if r["alias"] in self.sel_repos) + len(self._chosen_packages())
+                + len(p["locales"]) + len(remotes) + len(fps))
+
     def _fill(self):
         p = self.plan
         lay = self.body_lay
@@ -380,32 +409,45 @@ class ImportDialog(question.Question):
         keys_new = [k for k in p["keys"] if any(a in self.sel_repos for a in k["repos"])]
         pkgs = self._chosen_packages()
         fps = [f for f in p["flatpak"] if f["id"] in self.sel_fp]
-        total = 0
 
         # repositories
         if p["repos"] or p["repos_enable"]:
             n = len(repos)
             title = ngettext("Add {n} repository", "Add {n} repositories", n).format(n=_num(n))
-            detail = ngettext("With its key ({k} new) and priority.", "With their keys ({k} new) and priorities.",
-                              n).format(k=_num(len(keys_new))) if n else _("None chosen.")
+            if n:
+                detail = ngettext("With its key and priority.", "With their keys and priorities.", n)
+                if keys_new:
+                    detail += " " + ngettext("{n} new key.", "{n} new keys.", len(keys_new)).format(
+                        n=_num(len(keys_new)))
+            else:
+                detail = _("None chosen.")
             if enable:
                 detail += " " + ngettext("And enable {n} that is here but disabled.",
                                          "And enable {n} that are here but disabled.", len(enable)).format(
                     n=_num(len(enable)))
-            more = []
+            risky = [r for r in p["repos"] if r.get("risks") and r["alias"] not in self.sel_repos]
+            if risky:
+                detail += "\n" + ngettext(
+                    "{n} more is not ticked: it is not encrypted (http), or it comes before openSUSE's repositories. "
+                    "Tick it in “Choose the repositories…” only if you trust it.",
+                    "{n} more are not ticked: they are not encrypted (http), or they come before openSUSE's "
+                    "repositories. Tick them in “Choose the repositories…” only if you trust them.",
+                    len(risky)).format(n=_num(len(risky)))
+            more = []  # one entry a repository (its key and what could do harm under it): “Show them (n)”
             for r in repos:
-                more.append(f"{r['name']} — {r['url'] if not r['local'] else _('a folder on this computer')}")
+                lines = [f"{r['name']} — {r['url'] if not r['local'] else _('a folder on this computer')}"]
+                lines += ["    ⚠ " + w for w in self._risk_words(r)]
                 for k in keys_new:
                     if r["alias"] in k["repos"]:
-                        more.append("    " + _("key “{name}”, fingerprint {fpr}").format(
+                        lines.append("    " + _("key “{name}”, fingerprint {fpr}").format(
                             name=k["name"], fpr=txqueue.nice_fpr(k["fpr"])))
+                more.append("\n".join(lines))
             more += [_("Enable “{name}”").format(name=r["name"]) for r in enable]
             lay.addWidget(question.item("folder-cloud|folder-network", title, detail, more or None,
                                         right=self._choose_button(
                                             _("Choose the repositories…"),
                                             _("Tick or untick the repositories that go in the queue"),
                                             self.choose_repos)))
-            total += n + len(enable)
 
         # packages
         if p["packages"]:
@@ -426,7 +468,6 @@ class ImportDialog(question.Question):
                 "Install {n} package", "Install {n} packages", n).format(n=_num(n)), detail, more or None,
                 right=self._choose_button(_("Choose the packages…"), _("Tick or untick the packages that go in the "
                                                                         "queue"), self.choose_packages)))
-            total += n
         skipped = []
         if p["packages_missing"]:
             skipped.append(ngettext("{n} package is not in the repositories of this computer",
@@ -448,8 +489,9 @@ class ImportDialog(question.Question):
             remotes = sorted({f.get("remote_title") or f["remote"] for f in fps})
             detail = _("From {remotes}.").format(remotes=", ".join(remotes)) if fps else ""
             for t in eol:
-                detail += (" " if detail else "") + _("{name} is no longer on {remote}: install it from the copy "
-                                                      "you saved.").format(name=t["title"], remote=t.get("remote"))
+                detail += (" " if detail else "") + _("{name} is no longer maintained on {remote}: Zypp Desk does not "
+                                                      "install it by itself.").format(name=t["title"],
+                                                                                      remote=t.get("remote"))
             if p["flatpak_remotes"]:
                 detail += " " + ngettext("The remote {names} is added first.", "The remotes {names} are added first.",
                                          len(p["flatpak_remotes"])).format(
@@ -460,19 +502,21 @@ class ImportDialog(question.Question):
                 right=self._choose_button(_("Choose the apps…"), _("Tick or untick the Flatpak apps that go in the "
                                                                     "queue"), self.choose_flatpaks)
                 if p["flatpak"] else None))
-            total += n
 
         # locks, languages, routine, zypp.conf, protected apps
+        from .locales import native_name  # the name the page Languages shows ('Català (Espanya)')
         parts, more = [], []
         if p["locks"]:
             parts.append(ngettext("{n} lock", "{n} locks", len(p["locks"])).format(n=_num(len(p["locks"]))))
             more += [_("Lock {name}").format(name=lk["target"]) + (f"  ({lk['repo']})" if lk["repo"] else "")
                      for lk in p["locks"]]
         if p["locales"]:
-            parts.append(_("the language {code}").format(code=p["locales"][0]) if len(p["locales"]) == 1 else
+            parts.append(_("the language {name}").format(name=native_name(p["locales"][0]) or p["locales"][0])
+                         if len(p["locales"]) == 1 else
                          ngettext("{n} language", "{n} languages", len(p["locales"])).format(
                              n=_num(len(p["locales"]))))
-            more += [_("Add the language {code}").format(code=c) for c in p["locales"]]
+            more += [_("Add the language {name}").format(name=native_name(c) or c) + f"  ({c})"
+                     for c in p["locales"]]
         if p["routine"]:
             parts.append(_("your routine"))
             more.append(_("Routine: {text}").format(text=p["routine"]))
@@ -484,11 +528,12 @@ class ImportDialog(question.Question):
                 n=_num(len(p["protected"]))))
             more += [_("Protect {name}").format(name=x.partition(":")[2]) for x in p["protected"]]
         if parts:
-            asked = p["routine"] or p["zypp_conf"] or p["protected"]
-            lay.addWidget(question.item("object-locked|preferences-system", _cap(", ".join(parts)),
-                                        _("Your routine, zypper's settings and the protected apps change only if you "
-                                          "say so.") if asked else "", more))
-            total += len(p["locks"]) + len(p["locales"]) + bool(asked)
+            asked = p["locks"] or p["routine"] or p["zypp_conf"] or p["protected"]
+            detail = ""
+            if asked:
+                detail = (_("Zypp Desk asks before it changes any of these, except the languages, which go to the "
+                            "queue.") if p["locales"] else _("Zypp Desk asks before it changes any of these."))
+            lay.addWidget(question.item("object-locked|preferences-system", _cap(", ".join(parts)), detail, more))
 
         # programs from the web
         if p["web_sources"]:
@@ -502,9 +547,9 @@ class ImportDialog(question.Question):
             lay.addWidget(question.item("applications-internet|internet-web-browser", ngettext(
                 "Follow {n} program from the web", "Follow {n} programs from the web", n).format(n=_num(n)), detail,
                 [s["package"] for s in p["web_sources"]]))
-            total += n
 
-        if total == 0:
+        total = self._queue_count()
+        if total == 0 and not self._settings_rows():
             lay.addWidget(question.box("ok", _("This computer already has everything in the file that can go in "
                                                "the queue.")))
         have = []
@@ -540,20 +585,24 @@ class ImportDialog(question.Question):
             self._fit()
 
     def _label_queue(self, total):
-        """“Put the 312 changes in the queue”, with “…” when the question about the settings comes first."""
+        """“Put the 312 changes in the queue” (the changes it adds, _queue_count), with “…” when the question about
+        the settings comes first."""
         b = self.buttons["queue"]
-        b.setEnabled(total > 0)
         asks = bool(self._settings_rows())
+        b.setEnabled(total > 0 or asks)
         if total > 0:
             text = ngettext("Put {n} change in the queue", "Put the {n} changes in the queue", total).format(
-                n=_num(total))
+                n=_num(total)) + ("…" if asks else "")
+        elif asks:
+            text = _("Choose the settings to change…")
         else:
             text = _("Put it in the queue")
-        b.setText(text + ("…" if asks else ""))
-        tip = _("Adds the chosen changes to the queue in one go. Nothing changes until you apply the queue.")
+        b.setText(text)
+        tip = _("Adds the chosen changes to the queue in one go. They run when you apply the queue.")
         if asks:
-            tip += " " + _("First it asks about the routine, zypper's settings, the protected apps and the programs "
-                           "from the web: those settings change as soon as you answer.")
+            tip += " " + _("First it asks about the locks, the routine, zypper's settings, the protected apps and the "
+                           "programs from the web: the routine, the protected apps and the programs from the web "
+                           "change as soon as you answer; the locks and zypper's settings go to the queue.")
         b.setToolTip(tip)
 
     def _choose_button(self, text, tip, slot):
@@ -624,7 +673,8 @@ class ImportDialog(question.Question):
 
     def choose_repos(self):
         p = self.plan
-        rows = [(r["alias"], r["name"], r["url"] if not r["local"] else _("a folder on this computer"))
+        rows = [(r["alias"], r["name"], " · ".join([r["url"] if not r["local"] else _("a folder on this computer")]
+                                                   + ["⚠ " + w for w in self._risk_words(r)]))
                 for r in p["repos"]] + [(r["alias"], r["name"], _("here, disabled: enable it"))
                                         for r in p["repos_enable"]]
         got = self._choose(_("Which repositories?"), rows, self.sel_repos)
@@ -656,10 +706,10 @@ class ImportDialog(question.Question):
         super()._press(key)
 
     def _ask_settings(self, rows):
-        """The question before the settings change: rows are (key, title, detail, more). Returns the ticked keys,
-        set() for “Leave them as they are”, or None when the window is closed (tests replace it)."""
+        """The question before the settings change: rows are (key, title, detail, more, ticked). Returns the ticked
+        keys, set() for “Leave them as they are”, or None when the window is closed (tests replace it)."""
         boxes, extra = {}, []
-        for key, title, detail, more in rows:
+        for key, title, detail, more, ticked in rows:
             w = QWidget()
             v = QVBoxLayout(w)
             v.setContentsMargins(0, 0, 0, 0)
@@ -668,7 +718,7 @@ class ImportDialog(question.Question):
             f = cb.font()
             f.setBold(True)
             cb.setFont(f)
-            cb.setChecked(True)
+            cb.setChecked(ticked)
             v.addWidget(cb)
             if detail:
                 d = question.label(detail, small=True, muted=True)
@@ -682,10 +732,10 @@ class ImportDialog(question.Question):
             extra.append(w)
         dlg = question.Question(
             self, _("Also change these settings?"), icon_name="configure|preferences-system",
-            lead=_("They are settings of Zypp Desk and of zypper, not packages. Untick what should stay as it is "
-                   "on this computer."), extra=extra,
+            lead=_("They are settings of Zypp Desk and of zypper, not packages, and they come from another computer: "
+                   "tick only what should change on this computer."), extra=extra,
             means=_("the routine, the protected apps and the programs from the web change as soon as you press the "
-                    "button; zypper's settings go in the queue with the rest."),
+                    "button; the locks and zypper's settings go in the queue with the rest."),
             password=False, buttons=[("keep", _("Leave them as they are"), False),
                                      ("change", _("Change the ticked ones"), True)], width=660)
         dlg.buttons["keep"].setToolTip(_("Nothing of these changes; the rest still goes to the queue."))
@@ -702,8 +752,8 @@ class ImportDialog(question.Question):
             else:
                 b.setText(_("Change the ticked ones"))
             b.setEnabled(n > 0)
-            b.setToolTip(_("The routine, the protected apps and the programs from the web change at once; zypper's "
-                           "settings go to the queue with the rest."))
+            b.setToolTip(_("The routine, the protected apps and the programs from the web change at once; the locks "
+                           "and zypper's settings go to the queue with the rest."))
         for cb in boxes.values():
             cb.toggled.connect(label_change)
         label_change()
@@ -716,21 +766,31 @@ class ImportDialog(question.Question):
         return {k for k, cb in boxes.items() if cb.isChecked()} if answer == "change" else set()
 
     def _settings_rows(self):
+        """(key, title, detail, more, ticked) of the question about the settings. What could do harm when the file
+        is not yours starts unticked: the locks (they stop updates), the routine (it runs as administrator at every
+        update), zypper's settings and the programs from the web; the protected apps start ticked."""
         p = self.plan
         rows = []
+        if p["locks"]:
+            n = len(p["locks"])
+            rows.append(("locks", ngettext("Add {n} lock", "Add {n} locks", n).format(n=_num(n)),
+                         _("In the queue. zypper does not install, remove or update a locked package, not even for a "
+                           "security fix."),
+                         [lk["target"] + (f"  ({lk['repo']})" if lk["repo"] else "") for lk in p["locks"]], False))
         if p["routine"]:  # checked in _planned
             now = self.ctx.settings.get("routine") or ""
-            rows.append(("routine", _("Use the routine of the other computer"), "",
-                         [_("Now: {text}").format(text=now), _("New: {text}").format(text=p["routine"])]))
+            rows.append(("routine", _("Use the routine of the other computer"),
+                         _("“Update everything” runs it as administrator."),
+                         [_("Now: {text}").format(text=now), _("New: {text}").format(text=p["routine"])], False))
         if p["zypp_conf"]:
             rows.append(("zypp_conf", pgettext("change", "Change zypper's settings (zypp.conf)"),
                          _("In the queue: written when you apply it."),
-                         [f"{k}: {now or '-'} → {new}" for k, now, new in p["zypp_conf"]["changes"]]))
+                         [f"{k}: {now or '-'} → {new}" for k, now, new in p["zypp_conf"]["changes"]], False))
         if p["protected"]:
             n = len(p["protected"])
             rows.append(("protected", ngettext("Protect {n} app", "Protect {n} apps", n).format(n=_num(n)),
                          _("Zypp Desk never removes a protected app until you stop protecting it."),
-                         [x.partition(":")[2] for x in p["protected"]]))
+                         [x.partition(":")[2] for x in p["protected"]], True))
         if p["web_sources"]:
             n = len(p["web_sources"])
             folders = sorted({s["folder"] for s in p["web_sources"] if s.get("folder")})
@@ -738,7 +798,7 @@ class ImportDialog(question.Question):
                                          n).format(n=_num(n)),
                          _("They download into {folders} (Zypp Desk makes the folder when it needs it).").format(
                              folders=", ".join(folders)) if folders else "",
-                         [s["package"] for s in p["web_sources"]]))
+                         [s["package"] for s in p["web_sources"]], False))
         return rows
 
     def _put_in_queue(self):
@@ -775,7 +835,7 @@ class ImportDialog(question.Question):
             acts.append(Action("repo-add", r["alias"], **r["opts"]))
         for r in enable:
             acts.append(Action("repo-modify", r["alias"], enabled=True))
-        for lk in p["locks"]:
+        for lk in p["locks"] if "locks" in change else ():
             if lk["repo"] and lk["repo"] in new_aliases and lk["repo"] not in chosen:
                 continue
             opts = {"type": lk["type"]} if lk["type"] != "package" else {}

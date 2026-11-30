@@ -2,10 +2,14 @@
 """Protected applications: an app that is no longer maintained nor distributed (no longer on Flathub, say) can
 be protected so that it is not removed by mistake.
 
-A protected app is never removed through Zypp Desk: the queue refuses its removal (TxQueue.add) until it is
-unprotected. For a Flatpak app, protecting it can also mask it in flatpak (`flatpak mask`: no updates and no
-automatic replacement), and its file can be saved with `flatpak build-bundle`, to install it again when the remote
-no longer has it. An AppImage is protected by its path: Zypp Desk does not move it to the trash. Kept in
+No page of Zypp Desk puts the removal of a protected app in the queue: the queue refuses it (TxQueue.add) until
+it is unprotected. zypper does not know about it, though: it can still remove an rpm app with another change (a
+package the app needs, or one that replaces it). So the simulation of the queue says so, and does not let the
+queue be applied, when it would remove a protected app (protected_rpms, SimulationDialog).
+
+For a Flatpak app, protecting it can also mask it in flatpak (`flatpak mask`: no updates and no automatic
+replacement), and its file can be saved with `flatpak build-bundle`, to install it again when the remote no
+longer has it. An AppImage is protected by its path: Zypp Desk does not move it to the trash. Kept in
 settings["protected_apps"] as "flatpak:<app id>", "appimage:<path>" or "rpm:<package>".
 """
 
@@ -37,6 +41,12 @@ def set_protected(settings, kind, ident, on):
         keys.discard(k)
     settings["protected_apps"] = sorted(keys)
     settings.save()
+
+
+def protected_rpms(settings, names):
+    """The names, among these packages, of the protected rpm apps (in their order, each once)."""
+    keys = protected(settings or {})
+    return [n for n in dict.fromkeys(names) if key("rpm", n) in keys]
 
 
 def action_target(action):

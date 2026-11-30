@@ -535,9 +535,6 @@ class ReposPage(Page):
         self.h_sep.setFrameShape(QFrame.Shape.VLine)
         self.h_sep.setFrameShadow(QFrame.Shadow.Sunken)
         self.b_refresh = button(_("Refresh all repositories"), "view-refresh", self.refresh_selected)
-        self.b_check = button(_("Check the addresses"), "network-connect", self.check_all)
-        self.b_check.setToolTip(_("Ask the address of every repository and Flatpak remote again whether it answers. "
-                                  "It only reads: nothing changes."))
         more = QToolButton()
         more.setText(_("More"))
         more.setToolTip(_("Less common actions on the repositories"))
@@ -549,6 +546,10 @@ class ReposPage(Page):
         a = menu.addAction(icon("view-refresh"), _("Refresh all repositories"), self.refresh_all)
         a.setToolTip(_("Refresh the list of packages of every enabled repository now. It installs nothing.")
                      + "\nzypper -n -v refresh")
+        # a rare action, in the menu: as a button of its own it made the header wider than a 940 px window
+        self.a_check = menu.addAction(icon("network-connect"), _("Check the addresses"), self.check_all)
+        self.a_check.setToolTip(_("Ask the address of every repository and Flatpak remote again whether it "
+                                  "answers. It only reads: nothing changes."))
         a = menu.addAction(icon("edit-clear"), _("Clean the cache…"), self.clean_cache)
         a.setToolTip(_("Delete the packages and lists zypper downloaded. A question comes first.")
                      + "\nzypper -v -n clean --all")
@@ -572,7 +573,7 @@ class ReposPage(Page):
     def header_actions(self):
         # "Search online…" is the green banner's button, right under the header: a second one here only made the
         # header wider than the window in German
-        return [self.h_queue, self.b_add, self.b_remove, self.h_sep, self.b_refresh, self.b_check, self.b_more]
+        return [self.h_queue, self.b_add, self.b_remove, self.h_sep, self.b_refresh, self.b_more]
 
     def _update_actions(self):
         """Remove, Refresh and Change the address say which repository they act on: the selected one, by its name
@@ -1357,8 +1358,10 @@ class ReposPage(Page):
             try:
                 for k in prep["import"]:
                     path = keyring.save_for_import(k["data"], k["fpr"])
+                    # fetched_from: where the key came from (its https address, or the file a package installed)
                     imports.append(Action("key-import", k["fpr"], path=path, for_repo=action.target,
-                                          name=k["name"] or k["email"] or k["fpr"][-8:]))
+                                          name=k["name"] or k["email"] or k["fpr"][-8:],
+                                          fetched_from=k.get("source") or ""))
             except (OSError, ValueError) as e:
                 error_box(self, title, str(e))
                 return

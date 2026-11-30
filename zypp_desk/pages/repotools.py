@@ -288,6 +288,7 @@ class ChangeUrlDialog(QDialog):
 
     def __init__(self, repo, health, parent=None):
         super().__init__(parent)
+        self._closed = False  # set when it closes: the checks of the addresses may answer later
         self.repo = repo
         self.repo_file = None  # written when the change goes to the queue
         self._answer = None  # (url, "ok" / "fail", text) of the last check of the address
@@ -383,6 +384,11 @@ class ChangeUrlDialog(QDialog):
         else:
             run_async(repoprio.candidates, repo["url"], on_done=self._found)
 
+    def done(self, result):
+        self._closed = True
+        self.timer.stop()
+        super().done(result)
+
     def url(self):
         return self.edit.text().strip()
 
@@ -458,6 +464,8 @@ class ChangeUrlDialog(QDialog):
                   on_done=lambda res, err, u=u: self._checked(u, res, err))
 
     def _checked(self, u, res, err):
+        if self._closed:
+            return
         ok = bool(res and res["state"] == "ok")
         text = res["text"] if res else str(err)
         if res and res["state"] == "skip":
@@ -490,6 +498,8 @@ class ChangeUrlDialog(QDialog):
         self.accept()
 
     def _found(self, cands, err):
+        if self._closed:
+            return  # the window was closed before the answer came
         if err:
             self.found_lbl.setText(_("Could not look: {error}").format(error=err))
             return
@@ -542,6 +552,8 @@ class ChangeUrlDialog(QDialog):
             first.setChecked(True)
 
     def _grow(self):
+        if self._closed:
+            return
         lay = self.layout()
         lay.activate()
         need = lay.totalMinimumSize().height()
@@ -549,6 +561,8 @@ class ChangeUrlDialog(QDialog):
             self.resize(self.width(), need)
 
     def _cand_checked(self, lbl, res):
+        if self._closed:
+            return
         ok = bool(res and res["state"] == "ok")
         lbl.setText(("✓ " + _("answers")) if ok else ("✗ " + (res["text"] if res else "")))
         lbl.setStyleSheet(f"color: {GREEN if ok else RED};")
@@ -709,8 +723,10 @@ def yum_question(entry, prep, action, key_path):
         if all(k.get("owner") and k["owner"] == entry.get("package") for k in prep["import"]):
             note += " " + _("This one came with {who}, which you already installed.").format(who=who)
         warnings.insert(0, note)
+    # fetched_from: the address or file the .repo names for the key (it only changes how the Apply question names it)
     imports = [Action("key-import", k["fpr"], path=key_path(k["fpr"]), for_repo=action.target,
-                      name=k["name"] or k["email"] or k["fpr"][-8:]) for k in prep["import"]]
+                      name=k["name"] or k["email"] or k["fpr"][-8:], fetched_from=k.get("source") or "")
+               for k in prep["import"]]
     n = len(imports) + 1
     return {
         "title": _("Add the repository of {who} to zypper?").format(who=who),

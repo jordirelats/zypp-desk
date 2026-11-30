@@ -54,6 +54,8 @@ translate the text. The window shows the file of your language, or the English o
 - The password message: `data/io.github.jordirelats.ZyppDesk.policy.in` (`xml:lang="it"` lines).
 - The software centre's summary: `data/io.github.jordirelats.ZyppDesk.metainfo.xml`
   (`<summary xml:lang="it">`).
+- The name of the file type of “Move to another computer” (`.zdesk`):
+  `data/io.github.jordirelats.ZyppDesk.mime.xml` (`<comment xml:lang="it">`).
 
 ## For developers
 

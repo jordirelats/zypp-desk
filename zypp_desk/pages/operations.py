@@ -9,7 +9,7 @@ whole queue is simulated: nothing changes until it is applied, as for any other 
 
 import datetime
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDate, QLocale, Qt, QTime
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit,
                                QSplitter, QToolButton, QVBoxLayout)
 
@@ -21,13 +21,17 @@ from ..ui import Card, button, heading, icon
 
 
 def when_text(t):
+    """'today at 21:16', 'yesterday at 9:05' or '26/11/26 at 21:16', in the user's own date and time format."""
     d = datetime.datetime.fromtimestamp(t)
     today = datetime.date.today()
+    loc = QLocale()
+    time_text = loc.toString(QTime(d.hour, d.minute), QLocale.FormatType.ShortFormat)
     if d.date() == today:
-        return _("today at {time}").format(time=d.strftime("%H:%M"))
+        return _("today at {time}").format(time=time_text)
     if d.date() == today - datetime.timedelta(days=1):
-        return _("yesterday at {time}").format(time=d.strftime("%H:%M"))
-    return d.strftime("%d/%m/%Y %H:%M")
+        return _("yesterday at {time}").format(time=time_text)
+    return _("{date} at {time}").format(date=loc.toString(QDate(d.year, d.month, d.day),
+                                                           QLocale.FormatType.ShortFormat), time=time_text)
 
 
 def what_text(op):
@@ -46,11 +50,26 @@ def what_text(op):
 
 
 def names_text(names, n=3):
+    """'konsole, dolphin and kate', or 'konsole, dolphin, kate and 33 more' (each name once)."""
+    names = list(dict.fromkeys(names))
     shown, more = operations.short_names(names, n)
-    text = ", ".join(shown)
     if more:
-        text = ngettext("{names} and {n} more", "{names} and {n} more", more).format(names=text, n=more)
-    return text
+        return ngettext("{names} and {n} more", "{names} and {n} more", more).format(names=", ".join(shown), n=more)
+    if len(shown) > 1:
+        return _("{list} and {last}").format(list=", ".join(shown[:-1]), last=shown[-1])
+    return "".join(shown)
+
+
+def versions_text(items, n=6):
+    """'kernel-default 7.3.6-1.1, …' for [name, evr, …] items: which version, when several are installed at once."""
+    return names_text([f"{it[0]} {operations.plain_evr(it[1])}" for it in items], n)
+
+
+# what Undo does, the same words in the band and in the window
+def UNDO_TIP():
+    return _("Puts back the packages this change removed or updated (when a repository still has them) and removes "
+             "the packages it installed, after a question, through the queue and its simulation. Repositories, "
+             "keys, locks and Flatpak apps are not undone.")
 
 
 def headline(op):
@@ -107,9 +126,10 @@ class OperationBand(QFrame):
         col.addWidget(self.detail)
         lay.addLayout(col, 1)
         self.b_show = button(_("Show what it did"), "view-list-details", self._show)
+        self.b_show.setToolTip(_("Shows every package this change installed, removed or updated, and its commands, "
+                                 "in the list of changes made with Zypp Desk. Nothing changes."))
         self.b_undo = button(_("Undo…"), "edit-undo", self._undo)
-        self.b_undo.setToolTip(_("Puts back what this change removed and removes what it installed (after a "
-                                 "question, through the queue and its simulation)."))
+        self.b_undo.setToolTip(UNDO_TIP())
         close = QToolButton(self)
         close.setText("×")
         close.setAutoRaise(True)
@@ -160,7 +180,8 @@ class OperationsDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.addWidget(heading(self.windowTitle(), 1.3, self))
         intro = QLabel(_("Every change that installed, removed or updated packages, with what it did. “Undo…” "
-                         "puts back what it removed and removes what it installed."), self)
+                         "puts back the packages it removed or updated and removes the ones it installed (not "
+                         "repositories, keys, locks or Flatpak apps)."), self)
         intro.setWordWrap(True)
         lay.addWidget(intro)
         split = QSplitter(Qt.Orientation.Horizontal, self)
@@ -191,12 +212,11 @@ class OperationsDialog(QDialog):
         buttons = QHBoxLayout()
         buttons.addStretch(1)
         close = button(_("Close"), None, self.reject, parent=self)
-        close.setToolTip(_("Close this window. Nothing changes."))
+        close.setToolTip(_("Closes this window. Nothing changes."))
         close.setDefault(True)
         buttons.addWidget(close)
         self.b_undo = button(_("Undo…"), "edit-undo", self._undo, parent=self)
-        self.b_undo.setToolTip(_("Puts back what this change removed and removes what it installed (after a "
-                                 "question, through the queue and its simulation)."))
+        self.b_undo.setToolTip(UNDO_TIP())
         self.b_undo.setAutoDefault(False)  # Enter never starts an undo
         self.b_undo.setEnabled(False)
         buttons.addWidget(self.b_undo)
@@ -239,12 +259,38 @@ def _ask(ctx, op, plan, err, parent):
         return
     reinstall = [n for n in plan["reinstall"] if operations.safe_name(n)]
     remove = [n for n in plan["remove"] if operations.safe_name(n)]
-    downgrade = [d for d in plan["downgrade"] if operations.safe_name(d[0])]
-    if not (reinstall or remove or downgrade):
-        why = names_text([c[0] for c in plan["cannot"]]) if plan["cannot"] else ""
-        info_box(parent, _("Undo"), (_("There is nothing to undo: it is already as before.") if not why else
-                                     _("It cannot be undone: no repository has the earlier versions any more "
-                                       "({names}).").format(names=why)))
+    downgrade = [d for d in plan["downgrade"] if operations.safe_name(d[0]) and operations.safe_evr(d[1])]
+    # a package with several versions installed at once (the kernel): that exact version
+    put_back = [d for d in plan.get("reinstall_exact", []) if operations.safe_name(d[0]) and operations.safe_evr(d[1])]
+    take_away = [d for d in plan.get("remove_exact", [])
+                 if operations.safe_name(d[0]) and operations.safe_evr(d[1]) and operations.safe_name(d[2])]
+    cannot = plan["cannot"]
+    old = [c[0] for c in cannot if c[1] in ("gone", "old version gone")]
+    since = [c[0] for c in cannot if c[1] == "removed since"]
+    last = [c[0] for c in cannot if c[1] == "last version"]
+    warnings = []
+    if old:
+        warnings.append(ngettext("{n} change cannot be undone: no repository has its earlier version any more "
+                                 "({names}).",
+                                 "{n} changes cannot be undone: no repository has their earlier versions any more "
+                                 "({names}).", len(old)).format(n=len(old), names=names_text(old)))
+    if since:
+        warnings.append(ngettext("{n} package was removed after this change, so its update is not undone ({names}).",
+                                 "{n} packages were removed after this change, so their updates are not undone "
+                                 "({names}).", len(since)).format(n=len(since), names=names_text(since)))
+    if last:
+        warnings.append(ngettext("{n} package is not removed: no other version of it is installed ({names}).",
+                                 "{n} packages are not removed: no other version of them is installed ({names}).",
+                                 len(last)).format(n=len(last), names=names_text(last)))
+    if not (reinstall or remove or downgrade or put_back or take_away):
+        if not cannot:
+            text = _("There is nothing to undo: it is already as before.")
+        elif old and not (since or last):
+            text = _("It cannot be undone: no repository has the earlier versions any more ({names}).").format(
+                names=names_text(old))
+        else:
+            text = "\n".join(warnings)
+        info_box(parent, _("Undo"), text)
         return
     items = []
     if reinstall:
@@ -252,32 +298,41 @@ def _ask(ctx, op, plan, err, parent):
             "Install again {n} package it removed", "Install again {n} packages it removed", len(reinstall)).format(
             n=len(reinstall)), names_text(reinstall, 6) + " · " + _("the version the repositories have now"),
             reinstall))
+    if put_back:
+        items.append(("system-software-install|list-add", ngettext(
+            "Install again {n} version it removed", "Install again {n} versions it removed", len(put_back)).format(
+            n=len(put_back)), versions_text(put_back) + " · " + _("the other versions stay installed"),
+            [f"{n} {v}" for n, v in put_back]))
     if remove:
         items.append(("edit-delete", ngettext("Remove {n} package it installed", "Remove {n} packages it installed",
                                               len(remove)).format(n=len(remove)), names_text(remove, 6), remove))
+    if take_away:
+        items.append(("edit-delete", ngettext("Remove {n} version it installed", "Remove {n} versions it installed",
+                                              len(take_away)).format(n=len(take_away)),
+                      versions_text(take_away) + " · " + _("the other versions stay installed"),
+                      [f"{n} {operations.plain_evr(v)}" for n, v, _a in take_away]))
     if downgrade:
         names = [d[0] for d in downgrade]
         items.append(("go-down", ngettext("Put back the earlier version of {n} package",
                                           "Put back the earlier versions of {n} packages", len(downgrade)).format(
             n=len(downgrade)), names_text(names, 6), [f"{n} {v}" for n, v in downgrade]))
-    warning = None
-    if plan["cannot"]:
-        warning = ngettext("{n} change cannot be undone: no repository has its earlier version any more ({names}).",
-                           "{n} changes cannot be undone: no repository has their earlier versions any more "
-                           "({names}).", len(plan["cannot"])).format(n=len(plan["cannot"]),
-                                                                     names=names_text([c[0] for c in plan["cannot"]]))
     title = _("Undo the change of {when}?").format(when=when_text(op["time"]))
     if not question.confirm(
             parent, title, _("Put the undo in the queue"), window_title=_("Undo"), icon_name="edit-undo",
-            items=items, warning=warning, password=False, help_topic="queue", queue=True,
+            items=items, warning="\n".join(warnings) or None, password=False, help_topic="queue", queue=True,
             means=_("it goes to the queue, and the whole queue is simulated at once: you see everything that would "
                     "change, and nothing changes until you apply it.")):
         return
     with ctx.queue.batch():
         for n in reinstall:
             ctx.queue.add(Action("install", n))
+        for n, v in put_back:
+            ctx.queue.add(Action("install", f"{n}={v}", oldpackage=True, package=n))
         for n in remove:
             ctx.queue.add(Action("remove", n))
+        for n, v, a in take_away:
+            # 'name.arch=version': that version only, and apart (for the queue) from an install of another one
+            ctx.queue.add(Action("remove", operations.exact_target(n, v, a), package=n))
         for n, v in downgrade:
             ctx.queue.add(Action("install", f"{n}={v}", oldpackage=True, package=n))
     ctx.simulate_queue()

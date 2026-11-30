@@ -17,11 +17,12 @@ import os
 import re
 import time
 
-from PySide6.QtCore import QDateTime, QEvent, QLocale, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+import shiboken6
+from PySide6.QtCore import QDateTime, QEvent, QLocale, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QListWidget, QListWidgetItem, QPushButton, QStyle, QStyledItemDelegate,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QLabel, QLayout, QListWidget, QListWidgetItem, QPushButton, QStyle,
+                               QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import (appicons, backend, diskspace, firmware, flatpak, heaps, question, repostate, routine, websources,
                zyppconf)
@@ -45,6 +46,12 @@ WARN_HTML = ("<table width='100%' cellpadding='7' cellspacing='0' style='margin-
 def is_checked(value):
     """A check state as PySide hands it back (the enum, or its number)."""
     return getattr(value, "value", value) == Qt.CheckState.Checked.value
+
+
+def row_key(row):
+    """What a row of the list is, to keep its tick when the list fills again: a Flatpak app can be in both
+    installations (for every user and only for you), each with its own row."""
+    return row["kind"], row["name"], (row.get("data") or {}).get("installation") or ""
 
 
 # ------------------------------------------------------------------ the question before a real dup
@@ -268,10 +275,11 @@ def download_item(res, detail=None):
 
 def _copy(st):
     """A new Step with the same command (a Step keeps its state and output: each run gets its own). The title and
-    the short command of the routine band (band_title, band_cmd) go with it."""
+    the short command of the routine band (band_title, band_cmd) go with it, and whether it is done after the
+    routine because it is ticked (extra: a dashed box)."""
     new = Step(st.program, list(st.args), cond=st.cond, root=st.root, lang=st.lang, capture=st.capture,
                strict=st.strict, shown=st.shown)
-    for attr in ("band_title", "band_cmd"):
+    for attr in ("band_title", "band_cmd", "extra"):
         if hasattr(st, attr):
             setattr(new, attr, getattr(st, attr))
     return new
@@ -279,6 +287,22 @@ def _copy(st):
 
 def _more(n):
     return _("… and {n} more").format(n=_n(n))
+
+
+def join_list(items):
+    """'a, b and c' (a list in a sentence)."""
+    items = list(items)
+    if len(items) <= 1:
+        return "".join(items)
+    return _("{list} and {last}").format(list=", ".join(items[:-1]), last=items[-1])
+
+
+def extras_item(what):
+    """The questions' line for what "Update everything" also does after the routine, in the same run, because it
+    is ticked and the routine does not update it (UpdatesPage.extra_plan). what: ["2 Flatpak apps", …]."""
+    return question.item("checkbox|emblem-checked|dialog-ok",
+                         _("Then, in the same run, what you ticked that the routine does not update"),
+                         join_list(what) + ".")
 
 
 def part_steps(plan, opts):
@@ -405,12 +429,15 @@ def wait_reasons(res, facts, big, tip=True):
 
 def dup_question(parent, res, steps, facts):
     """The question before a real 'zypper dup'. steps: dict(now, download, parts=[Step…] (the parts and the final
-    dup), free=[Step…]): the commands each answer runs; facts: dup_facts() (with the plan that heaps.review()
-    checked). Returns a question.Question whose exec() gives 'now', 'download', 'parts', 'free', 'remind',
-    'history', 'no' or None; its .kind is 'D' (the usual one), 'G' (big, or a brand-new Tumbleweed) or 'H' (it
+    dup), free=[Step…], after=[Step…] (what runs after the update when it is the routine's: the rest of the
+    routine and what is ticked that it does not update), what=[str] (those ticked ones in words)): the commands
+    each answer runs; facts: dup_facts() (with the plan that heaps.review() checked). Returns a question.Question
+    whose exec() gives 'now', 'download', 'parts', 'free', 'remind', 'history', 'no' or None; its .kind is 'D' (the usual one), 'G' (big, or a brand-new Tumbleweed) or 'H' (it
     does not fit on the disk with room to spare: in parts, or not at all)."""
     space = facts.get("space")
     download = _download(res)
+    after = [st.display() for st in steps.get("after") or []]
+    then = [extras_item(steps["what"])] if steps.get("what") else []
     big = _changes(res) >= BIG_CHANGES or download >= BIG_DOWNLOAD
     tw = facts.get("tw_hours")
     fresh = tw is not None and tw < FRESH_TW_HOURS
@@ -475,12 +502,12 @@ def dup_question(parent, res, steps, facts):
             rows.append((RED, _("Even in parts there is not enough room"), text))
         extra = [_space_box(_("There is little room on the system disk"), root,
                             space["need_all"] if space["same"] else space["growth"], caption, rows),
-                 change_summary(res)]
+                 change_summary(res)] + then
         cmds = []
         if feasible:
-            cmds.append((_("Yes, update in parts:"), [st.display() for st in steps["parts"]]))
+            cmds.append((_("Yes, update in parts:"), [st.display() for st in steps["parts"]] + after))
         if tight:
-            cmds.append((_("Update everything anyway:"), [steps["now"].display()]))
+            cmds.append((_("Update everything anyway:"), [steps["now"].display()] + after))
         if steps.get("free"):
             card, free_btn = free_card(space["free"], _("After that it should fit all at once. The update is "
                                                          "simulated again and you are asked again.")
@@ -512,15 +539,16 @@ def dup_question(parent, res, steps, facts):
         items = change_items(res) + [download_item(res, ngettext(
             "About {n} minute at {speed} Mbit/s.", "About {n} minutes at {speed} Mbit/s.", dl_min).format(
             n=dl_min, speed=ASSUMED_MBIT))]
+        items += then
         downloaded = download < diskspace.MiB
         # always a plain way out that changes nothing, and Enter takes it
         if downloaded:
-            cmds = [steps["now"].display()]
+            cmds = [steps["now"].display()] + after
             buttons = [("no", _("Not yet"), False), ("remind", _("Remind me tomorrow"), False),
                        ("now", _("Update everything now"), True)]
         else:
             cmds = [(_("Only download the update:"), [steps["download"].display()]),
-                    (_("Update everything now:"), [steps["now"].display()])]
+                    (_("Update everything now:"), [steps["now"].display()] + after)]
             buttons = [("no", _("Not yet"), False), ("remind", _("Remind me tomorrow"), False),
                        ("download", _("Only download the update"), False), ("now", _("Update everything now"), True)]
         title = _("A big update: shall we do it now?") if big else _("A brand-new Tumbleweed: update now?")
@@ -535,8 +563,8 @@ def dup_question(parent, res, steps, facts):
         if (facts.get("power") or (None,))[0] == "battery":
             warning += " " + _("It is on battery: plug in the charger first.")
         dlg = question.Question(parent, _("Update the whole system now?"),
-                                items=change_items(res, short=True) + [download_item(res)], means=" ".join(means),
-                                warning=warning, commands_=[steps["now"].display()],
+                                items=change_items(res, short=True) + [download_item(res)] + then,
+                                means=" ".join(means), warning=warning, commands_=[steps["now"].display()] + after,
                                 buttons=[("no", _("Not yet"), False), ("now", _("Yes, update everything"), True)],
                                 width=680, help_topic="update")
     if free_btn is not None:
@@ -576,10 +604,12 @@ def _part_names(res, names):
     return ", ".join(hl) + "."
 
 
-def parts_question(parent, res, facts, choices, opts, now):
+def parts_question(parent, res, facts, choices, opts, now, after=(), what=()):
     """"Update in parts?" from "Update in parts…": the changes, whether it would fit at once, in how many parts
     (choices: {number of parts: heaps.plan_in() plan}, 2 when it can), what goes in each one, how to do it in two
-    goes, and the commands. exec() gives 'parts' (yes), 'no' or None; .chosen is the number of parts."""
+    goes, and the commands. after: the steps that run after the full update (the rest of the routine, then what is
+    ticked that the routine does not update); what: those ticked ones in words. exec() gives 'parts' (yes), 'no'
+    or None; .chosen is the number of parts."""
     space = facts["space"]
     hs = human_size
     counts = sorted(choices)
@@ -622,9 +652,9 @@ def parts_question(parent, res, facts, choices, opts, now):
         items=change_items(res, short=True), extra=[status, chooser, parts_box],
         means=_("each part is downloaded whole before it is installed: if a download fails, nothing of that part is "
                 "installed, and the computer stays as the part before left it. To do it in two goes, press “Stop "
-                "after this step” when the first part ends, and do the rest another day with “Update "
-                "everything…”. Until then the computer is half updated: better not leave it like that for many "
-                "days."),
+                "after this step” while the first part runs: it stops when that part ends. Do the rest another "
+                "day with “Update everything…”. Until then the computer is half updated: better not leave it like "
+                "that for many days."),
         commands_=["…"], buttons=[("no", _("Not yet"), False), ("parts", "", True)], width=760,
         help_topic="update")
     dlg.chosen = default
@@ -649,7 +679,9 @@ def parts_question(parent, res, facts, choices, opts, now):
         pv.addWidget(question.item(
             "system-software-update", _("At the end: a normal update (dup)"),
             _("It finishes what is left: what cannot be updated on its own, and what changed in the meantime.")))
-        steps = part_steps(plan, opts) + [final_step(now)]
+        if what:
+            pv.addWidget(extras_item(what))
+        steps = part_steps(plan, opts) + [final_step(now)] + list(after)
         dlg.set_commands([st.display() for st in steps])
         yes = dlg.buttons["parts"]
         yes.setText(ngettext("Yes, in {n} part", "Yes, in {n} parts", n).format(n=_n(n)))
@@ -720,19 +752,23 @@ def tick_labels(rows):
 
 
 def names_text(rows, limit=4):
-    """'digikam, showfoto … and 3 more'."""
+    """'digikam, showfoto and kdenlive', or 'digikam, showfoto, kdenlive, gimp and 3 more'."""
     names = [r["name"] for r in rows]
     if len(names) <= limit:
-        return ", ".join(names)
-    return ", ".join(names[:limit]) + " " + _more(len(names) - limit)
+        return join_list(names)
+    rest = len(names) - limit
+    return ngettext("{names} and {n} more", "{names} and {n} more", rest).format(names=", ".join(names[:limit]),
+                                                                                n=_n(rest))
 
 
-def whole_question(parent, ticked, beyond, whole, steps, queue_cmds):
+def whole_question(parent, ticked, beyond, whole, steps, queue_cmds, extra=(), what=()):
     """Before "Update everything" when some rows are ticked and the routine would also update rows you
     unticked: the routine does not look at the ticks. ticked: the ticked rows; beyond: the unticked rows it
-    updates too; whole: how many rows it updates; steps: the routine; queue_cmds: the queue's commands for the
-    ticked ones. exec() gives 'no' (Enter), 'only' (the ticked ones go to the queue, then the usual Apply
-    question), 'all' or None."""
+    updates too; whole: how many rows the routine updates; steps: the routine; queue_cmds: the queue's commands
+    for the ticked ones; extra: the steps that "Update everything" runs after the routine for what is ticked and
+    the routine does not update, and what: all those ticked ones in words (also the programs from the web, which
+    are downloaded after it). exec() gives 'no' (Enter), 'only' (the ticked ones go to the queue, then the usual
+    Apply question), 'all' or None."""
     n_t, n_b = len(ticked), len(beyond)
     _sim, _queue, only = tick_labels(ticked)
     items = [
@@ -747,20 +783,29 @@ def whole_question(parent, ticked, beyond, whole, steps, queue_cmds):
                           n=_n(n_b), names=names_text(beyond)),
                       more=[r["name"] for r in beyond] if n_b > 4 else None),
     ]
-    means = _("“Update everything” runs your routine as it is, and the routine does not look at the ticks. To "
-              "update only what you ticked, choose “{only}”: it goes to the queue, and you are asked before "
-              "anything changes.").format(only=only)
-    cmds = [(_("Yes, update everything:"), [st.display() for st in steps])]
+    if what:
+        items.append(extras_item(what))
+        means = _("“Update everything” runs your routine as it is, which does not look at the ticks, and then, in "
+                  "the same run, what you ticked that the routine does not update. To update only what you ticked, "
+                  "choose “{only}”: it goes to the queue, and you are asked before anything changes.").format(
+            only=only)
+        all_tip = _("Runs your routine now, which updates the whole system, and then what you ticked that it does "
+                    "not update:")
+    else:
+        means = _("“Update everything” runs your routine as it is, and the routine does not look at the ticks. To "
+                  "update only what you ticked, choose “{only}”: it goes to the queue, and you are asked before "
+                  "anything changes.").format(only=only)
+        all_tip = _("Runs your routine now, which updates the whole system:")
+    run = [st.display() for st in list(steps) + list(extra)]
+    cmds = [(_("Yes, update everything:"), run)]
     if queue_cmds:
         cmds.append((_("{only}, through the queue:").format(only=only), list(queue_cmds)))
     return question.Question(parent, _("Update the whole system?"), items=items, means=means, commands_=cmds,
-                             buttons=[("no", _("Not yet"), False, _("Close this question. Nothing changes.")),
+                             buttons=[("no", _("Not yet"), False, question.NOT_YET_TIP()),
                                       ("only", only, False,
                                        _("Puts {names} in the queue, then asks you as usual before anything "
                                          "changes.").format(names=names_text(ticked))),
-                                      ("all", _("Yes, update everything"), True,
-                                       _("Runs your routine now, which updates the whole system:") + "\n"
-                                       + "\n".join(st.display() for st in steps))],
+                                      ("all", _("Yes, update everything"), True, all_tip + "\n" + "\n".join(run))],
                              width=680, help_topic="update")
 
 
@@ -967,12 +1012,146 @@ class _LaterNote:
         return self.band_cmd
 
 
+class LineFlowLayout(FlowLayout):
+    """A FlowLayout that keeps to the left and would rather be one line: its size hint is the whole line, so that
+    a row gives it that room when there is some, and it only wraps when there is not."""
+
+    def __init__(self, parent=None, spacing=6):
+        super().__init__(parent, spacing=spacing)
+        self._gap = spacing
+
+    def sizeHint(self):
+        shown = [self.itemAt(i) for i in range(self.count()) if not self.itemAt(i).isEmpty()]
+        if not shown:
+            return QSize(0, 0)
+        return QSize(sum(it.sizeHint().width() for it in shown) + self._gap * (len(shown) - 1),
+                     max(it.sizeHint().height() for it in shown))
+
+
+class BandLayout(QLayout):
+    """The boxes of the routine band: one row of boxes that share its width, as a row of the same stretch does.
+    When their narrowest widths do not fit in one row (a narrow window, long German words, a big font), they go on
+    as a grid of two or more rows with columns of the same width, so that the page never gets wider than the
+    window."""
+
+    def __init__(self, parent=None, spacing=8):
+        super().__init__(parent)
+        self._items = []
+        self._spacing = spacing
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item):
+        self._items.append(item)
+
+    def insertWidget(self, index, widget):
+        self.addWidget(widget)  # Qt makes its item, as for the others; then it moves to its place
+        item = self._items.pop()
+        self._items.insert(max(0, min(index, len(self._items))), item)
+        self.invalidate()
+
+    def count(self):
+        return len(self._items)
+
+    def itemAt(self, i):
+        return self._items[i] if 0 <= i < len(self._items) else None
+
+    def takeAt(self, i):
+        if not 0 <= i < len(self._items):
+            return None
+        item = self._items.pop(i)
+        self.invalidate()
+        return item
+
+    def expandingDirections(self):
+        return Qt.Orientation.Horizontal
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return self._arrange(QRect(0, 0, width, 0), apply=False)
+
+    def setGeometry(self, rect):
+        super().setGeometry(rect)
+        self._arrange(rect, apply=True)
+
+    def _shown(self):
+        return [it for it in self._items if not it.isEmpty()]
+
+    def sizeHint(self):
+        shown = self._shown()
+        if not shown:
+            return QSize(0, 0)
+        return QSize(sum(it.sizeHint().width() for it in shown) + self._spacing * (len(shown) - 1),
+                     max(it.sizeHint().height() for it in shown))
+
+    def minimumSize(self):
+        # one column, at the narrowest: the widest box's own minimum
+        size = QSize(0, 0)
+        for it in self._shown():
+            size = size.expandedTo(it.minimumSize())
+        return size
+
+    def _rows(self, width):
+        """[[(item, width)…]…]: one row when the minimum widths fit, else a grid with as many columns as fit,
+        spread over rows of about the same length (5 boxes: 3 + 2, not 4 + 1)."""
+        shown = self._shown()
+        n = len(shown)
+        if not n:
+            return []
+        sp = self._spacing
+        mins = [it.minimumSize().width() for it in shown]
+        if sum(mins) + sp * (n - 1) <= width:
+            # one row, as a row of the same stretch: equal widths, but never less than a box's minimum
+            fixed, free = {}, list(range(n))
+            while True:
+                room = width - sp * (n - 1) - sum(fixed.values())
+                share = room // len(free) if free else 0
+                over = [i for i in free if mins[i] > share]
+                if not over:
+                    break
+                for i in over:
+                    fixed[i] = mins[i]
+                free = [i for i in free if i not in fixed]
+            row, extra = [], room - share * len(free) if free else 0
+            for i, it in enumerate(shown):
+                w = fixed.get(i, share)
+                if i in free and extra > 0:  # the pixels left over by the division
+                    w += 1
+                    extra -= 1
+                row.append((it, w))
+            return [row]
+        cols = max(1, n - 1)
+        while cols > 1 and (width - sp * (cols - 1)) // cols < max(mins):
+            cols -= 1
+        lines = math.ceil(n / cols)
+        cols = math.ceil(n / lines)
+        colw = max(max(mins), (width - sp * (cols - 1)) // cols)
+        return [[(it, colw) for it in shown[k:k + cols]] for k in range(0, n, cols)]
+
+    def _arrange(self, rect, apply):
+        y = rect.y()
+        rows = self._rows(rect.width())
+        for k, row in enumerate(rows):
+            height = max(it.heightForWidth(w) if it.hasHeightForWidth() else it.sizeHint().height()
+                         for it, w in row)
+            height = max([height] + [it.minimumSize().height() for it, _w in row])
+            x = rect.x()
+            for it, w in row:
+                if apply:
+                    it.setGeometry(QRect(QPoint(x, y), QSize(w, height)))
+                x += w + self._spacing
+            y += height + (self._spacing if k < len(rows) - 1 else 0)
+        return y - rect.y()
+
+
 class UpdatesPage(Page):
     key = "updates"
     title = _("Updates")
     icon_name = "system-software-update"
     # what the list found, each time it fills: {"total", "repo", "flatpak", "web", "firmware", "busy",
-    # "pending" (parts still looking), "errors", "flatpak_ids"}; the Home page shows the same numbers
+    # "pending" (parts still looking), "errors", "flatpak_ids", "run" (how many of them "Update everything" updates,
+    # again when the ticks change it)}; the Home page shows the same numbers
     counted = Signal(object)
 
     def __init__(self, ctx, parent=None):
@@ -1019,8 +1198,8 @@ class UpdatesPage(Page):
             flow.addWidget(b)
         head.addWidget(btns, 1)
         rc.lay.addLayout(head)
-        self.strip = QHBoxLayout()
-        self.strip.setSpacing(8)
+        # the boxes share the band's width; when they do not fit, they go on to a second row (BandLayout)
+        self.strip = BandLayout(spacing=8)
         rc.lay.addLayout(self.strip)
         self.result_lbl = QLabel("", self)
         self.result_lbl.setWordWrap(True)
@@ -1032,29 +1211,38 @@ class UpdatesPage(Page):
         lc = Card(None, self)
         lc.lay.setContentsMargins(12, 10, 12, 10)
         lh = QHBoxLayout()
-        lh.addWidget(heading(_("What there is to update"), 1.05, self))
+        # the title and its number, in line with the first line of buttons (they may go on to a second line)
+        title = QWidget(self)
+        th = QHBoxLayout(title)
+        th.setContentsMargins(0, 0, 0, 0)
+        th.addWidget(heading(_("What there is to update"), 1.05, self))
         self.up_count = QLabel("", self)
         self.up_count.setStyleSheet(f"background: {GREEN}; color: white; border-radius: 9px; padding: 1px 8px;"
                                     " font-weight: bold;")
         self.up_count.hide()
-        lh.addWidget(self.up_count)
-        lh.addStretch(1)
+        th.addWidget(self.up_count)
+        lh.addWidget(title, 0, Qt.AlignmentFlag.AlignTop)
         # tick or untick every row at once: updating only one package meant unticking every other row by hand
-        self.mark_all_btn = tool(_("Mark all"), "edit-select-all", lambda: self.set_all_ticked(True))
+        self.mark_all_btn = tool(_("Tick all"), "edit-select-all", lambda: self.set_all_ticked(True))
         self.mark_all_btn.setToolTip(_("Tick every row of the list. Nothing is queued or run."))
-        self.unmark_all_btn = tool(_("Unmark all"), "edit-select-none", lambda: self.set_all_ticked(False))
+        self.unmark_all_btn = tool(_("Untick all"), "edit-select-none", lambda: self.set_all_ticked(False))
         self.unmark_all_btn.setToolTip(_("Untick every row of the list, to tick only the ones you want. Nothing is "
                                          "queued or run."))
         again = button(_("Look again"), "view-refresh", lambda: self.load_updates())
         again.setToolTip(_("Look again for updates, as of the last refresh of the repositories. On Tumbleweed your "
                            "routine (zypper dup) updates everything at once; here you can pick only some."))
-        lh.addWidget(again)
         # "Look again" only reads what the computer already knows; this asks the repositories for what is new
         # (a version just published does not show until the repositories are refreshed)
         fresh = button(_("Refresh the repositories"), "download", self.refresh_and_look)
         fresh.setToolTip(_("Ask every repository for what is new (with the administrator password), then look "
                            "again: zypper -n -v refresh"))
-        lh.addWidget(fresh)
+        # to the right; on to a second line when the card is narrow (a big font, German)
+        looks = QWidget(self)
+        lf = FlowLayout(looks, spacing=6, right=True)
+        lf.addWidget(again)
+        lf.addWidget(fresh)
+        lh.addWidget(looks, 1)
+        title.setMinimumHeight(again.sizeHint().height())
         lc.lay.addLayout(lh)
         self.up_lbl = muted(_("Looking…"), self)
         lc.lay.addWidget(self.up_lbl)
@@ -1075,8 +1263,12 @@ class UpdatesPage(Page):
         self.up_list.itemChanged.connect(lambda _it: self._update_tick_buttons())
         lc.lay.addWidget(self.up_list, 1)
         ub = QHBoxLayout()
-        ub.addWidget(self.mark_all_btn, 0, Qt.AlignmentFlag.AlignTop)  # under the list, next to what is done with
-        ub.addWidget(self.unmark_all_btn, 0, Qt.AlignmentFlag.AlignTop)  # the ticked ones
+        # under the list, next to what is done with the ticked ones; one above the other when the card is narrow
+        marks = QWidget(self)
+        mf = LineFlowLayout(marks, spacing=6)
+        mf.addWidget(self.mark_all_btn)
+        mf.addWidget(self.unmark_all_btn)
+        ub.addWidget(marks, 0, Qt.AlignmentFlag.AlignTop)
         self.up_sim_btn = button(_("Simulate the ticked ones"), "media-playback-start",
                                  lambda: self.queue_ticked(simulate=True))
         # only to the queue: never the green one (the green one changes the system now)
@@ -1129,16 +1321,23 @@ class UpdatesPage(Page):
         self.run_btn.setToolTip(_("Runs your routine, which updates the whole system, not only the ticked rows. "
                                   "It asks first when you unticked some of them.") + "\n" + text)
         try:
-            self.steps = routine.parse(text)
+            steps, error = routine.parse(text), None
         except routine.RoutineError as e:
-            self.steps = []
-            self._show_steps([])
-            self.strip.addWidget(QLabel(str(e), self))
+            steps, error = [], str(e)
+        if getattr(self, "_running", False):
+            # the routine changed while a run goes on (a file of another computer was opened): the band keeps
+            # following this run's steps, and shows the new routine when it ends (_restore_band)
+            self.steps = steps
+            self._band_stale = True
             return
-        self._show_steps(self.steps)
+        self.steps = steps
+        self._show_steps(steps)
+        if error:
+            self.strip.addWidget(QLabel(error, self))
 
     def _show_steps(self, steps, custom=False):
-        """The band: one box per step (the saved routine, or this run's steps when it runs in parts: custom)."""
+        """The band: one box per step (the saved routine, or this run's steps when it runs in parts: custom). A
+        step done after the routine because it is ticked (.extra) gets a dashed box."""
         while self.strip.count():
             w = self.strip.takeAt(0).widget()
             if w:
@@ -1146,13 +1345,25 @@ class UpdatesPage(Page):
                 w.deleteLater()
         self.boxes = []
         self._band_custom = custom
+        self._band_stale = False
         for i, st in enumerate(steps, 1):
-            box = StepBox(i, st, self)
+            box = (ExtraStepBox if getattr(st, "extra", False) else StepBox)(i, st, self)
             self.boxes.append(box)
-            self.strip.addWidget(box, 1)
+            self.strip.addWidget(box)
         self.extra_boxes = []
+        self._extra_note = None
         if not custom:
             self._show_extras()
+
+    def _web_box(self, number, web):
+        """The dashed box for the ticked programs from the web, downloaded and checked after the run (the last one
+        of the band)."""
+        note = _LaterNote(ngettext("Then the ticked program from the web", "Then the {n} ticked programs from "
+                                   "the web", len(web)).format(n=len(web)), ", ".join(web))
+        box = ExtraStepBox(number, note, self)
+        box.state_lbl.setText(_("downloaded and checked first; then the usual Apply question"))
+        self.strip.addWidget(box)
+        return box
 
     # ------------------------------------------------ what "Update everything" does after the routine
     def extra_rows(self):
@@ -1183,22 +1394,25 @@ class UpdatesPage(Page):
 
     def _show_extras(self):
         """The boxes after the routine's: what "Update everything" will also do (the ticked rows it does not
-        update), and the green button's tooltip that says so. Again whenever the ticks or the list change."""
-        if getattr(self, "_running", False):
-            return  # the boxes of this run follow its steps until it ends
+        update), and the green button's label and tooltip that say so. Again whenever the ticks or the list
+        change. A run's band (and one made for a run in parts) keeps its boxes: they follow its steps."""
+        if getattr(self, "_running", False) or getattr(self, "_band_custom", False):
+            return
         for b in getattr(self, "extra_boxes", []):
             self.strip.removeWidget(b)
             b.hide()
             b.deleteLater()
         self.boxes = [b for b in getattr(self, "boxes", []) if not isinstance(b, ExtraStepBox)]
-        self.extra_boxes, self._extra_steps, self._extra_web, self._extra_note = [], [], [], None
-        if getattr(self, "_band_custom", False) or not hasattr(self, "up_list"):
+        self.extra_boxes, self._extra_steps, self._extra_web, self._extra_what = [], [], [], []
+        self._extra_note = None
+        if not hasattr(self, "up_list"):
             return
         rows, steps, web = self.extra_plan()
         self._extra_steps, self._extra_web = steps, web
         n = len(self.boxes)
         what = []
         for st in steps:
+            st.extra = True  # a dashed box in the band of a run in parts too
             kind = "flatpak" if st.program in ("flatpak", "flatpak-system") else "firmware"
             count = len(getattr(st, "actions", None) or []) or sum(1 for r in rows if r["kind"] == kind)
             if kind == "flatpak":
@@ -1218,32 +1432,46 @@ class UpdatesPage(Page):
             n += 1
             box = ExtraStepBox(n, st, self)
             self.extra_boxes.append(box)
-            self.strip.addWidget(box, 1)
+            self.strip.addWidget(box)
         if web:
             n += 1
-            note = _LaterNote(ngettext("Then the ticked program from the web", "Then the {n} ticked programs from "
-                                       "the web", len(web)).format(n=len(web)), ", ".join(web))
-            box = ExtraStepBox(n, note, self)
-            box.state_lbl.setText(_("downloaded and checked first; then the usual Apply question"))
-            self._extra_note = box
-            self.extra_boxes.append(box)
-            self.strip.addWidget(box, 1)
+            self._extra_note = self._web_box(n, web)
+            self.extra_boxes.append(self._extra_note)
             what.append(ngettext("{n} program from the web", "{n} programs from the web", len(web)).format(
                 n=len(web)))
+        self._extra_what = what
         text = self.ctx.settings["routine"]
         if what:
             self.run_btn.setToolTip(
                 _("Runs your routine and then, in the same run, what you ticked that the routine does not update: "
-                  "{what}. It asks first when you unticked some rows.").format(what=", ".join(what))
+                  "{what}. It asks first when you unticked some rows.").format(what=join_list(what))
                 + "\n" + text + "\n" + "\n".join(st.display() for st in steps))
         else:
             self.run_btn.setToolTip(_("Runs your routine, which updates the whole system, not only the ticked rows. "
                                       "It asks first when you unticked some of them.") + "\n" + text)
+        self._run_label()
+
+    def _run_label(self, emit=True):
+        """"Update everything (4)…": how many rows of the list it updates. The routine updates every row of the
+        kinds it knows, ticked or not; after it, the ticked rows it does not update (extra_rows). When the number
+        changes, the Home page hears it (counted), unless emit is False (the list is filling: it says it then)."""
+        if not hasattr(self, "up_list"):
+            return
+        kinds = self.routine_kinds()
+        n = sum(1 for row, on in self._tick_rows()
+                if row["kind"] in kinds or (on and row["kind"] in ("flatpak", "firmware", "web")))
+        self.run_btn.setText(_("Update everything ({n})…").format(n=_n(n)) if n else _("Update everything…"))
+        last = getattr(self, "_counted_last", None)
+        if last is not None and last.get("run") != n:
+            last["run"] = n
+            if emit and not last.get("busy"):
+                self.counted.emit(dict(last))
 
     def _restore_band(self):
-        """After a run in parts (or its question), the band shows the saved routine again:
-        what this run did is in the terminal and in the line under the band."""
-        if getattr(self, "_band_custom", False) and not getattr(self, "_running", False):
+        """After a run in parts (or its question), the band shows the saved routine again: what this run did is in
+        the terminal and in the line under the band. Also after a run during which the routine changed."""
+        if (getattr(self, "_band_custom", False) or getattr(self, "_band_stale", False)) \
+                and not getattr(self, "_running", False):
             self.show_routine()
 
     def edit_routine(self):
@@ -1262,6 +1490,7 @@ class UpdatesPage(Page):
         self._running = running
         if running:
             self._stop_asked = False
+            self._reboot_needed = False
         self.run_btn.setVisible(not running)
         self.stop_btn.setText(_("Stop after this step"))
         self.stop_btn.setStyleSheet("")
@@ -1388,10 +1617,11 @@ class UpdatesPage(Page):
     def _ask_whole(self, ticked, beyond):
         """"Update the whole system?": what the routine does beyond the ticks. 'no', 'only', 'all' or None."""
         kinds = self.routine_kinds()
-        extra_rows, extra_steps, _web = self.extra_plan()
-        whole = sum(1 for r in ticked if r["kind"] in kinds) + len(beyond) + len(extra_rows)
-        dlg = whole_question(self, ticked, beyond, whole, list(self.steps) + extra_steps,
-                             self._queue_preview(self._ticked_actions(ticked)))
+        whole = sum(1 for r in ticked if r["kind"] in kinds) + len(beyond)
+        # what it does after the routine (_show_extras keeps it as the ticks are), on a line of its own
+        dlg = whole_question(self, ticked, beyond, whole, list(self.steps),
+                             self._queue_preview(self._ticked_actions(ticked)),
+                             extra=list(getattr(self, "_extra_steps", [])), what=list(getattr(self, "_extra_what", [])))
         try:
             return dlg.exec()
         finally:
@@ -1435,7 +1665,9 @@ class UpdatesPage(Page):
         self._set_running(True)
         if not self.ctx.run(self.run_steps, _("Routine: {text}").format(text=self.ctx.settings["routine"]),
                             on_done=self._routine_done):
+            self._run_web = []
             self._set_running(False)
+            self._restore_band()  # the routine may have changed meanwhile
 
     def _routine_space(self, info, err):
         self._routine_asking = False
@@ -1452,7 +1684,9 @@ class UpdatesPage(Page):
         first = [st.display() for st in split["pre"]] + [
             Step("zypper", ["--xmlout", "-n", *args, "--dry-run"], lang="C", capture=True).display()]
         cleaning = free_steps(info["free"])
-        dlg = routine_question(self, info, self.steps, first, cleaning)
+        # as usual: the routine, then what is ticked that it does not update (_start_routine)
+        dlg = routine_question(self, info, list(self.steps) + list(getattr(self, "_extra_steps", [])), first,
+                               cleaning)
         key = dlg.exec()
         dlg.deleteLater()
         if key == "usual":
@@ -1477,12 +1711,16 @@ class UpdatesPage(Page):
         checked after that."""
         args, lic = routine.dup_arguments(split["dup"])
         dup = split["dup"]
+        # what "Update everything" does after the routine (the ticked rows it does not update, as _show_extras keeps
+        # them): in parts too, after the parts, the full update and the rest of the routine
         job = dict(args=tuple(args), now=_copy(dup),
                    download=Step(dup.program, [*dup.args, "--download-only"], cond=dup.cond, strict=dup.strict),
                    opts=heaps.update_options(args, lic), parent=self, say=self._routine_say, post=split["post"],
                    done=self._routine_done, routine=True, end=self._restore_band,
                    cancel=lambda: self._routine_say(_("The repositories were refreshed; nothing else has been "
-                                                      "changed.")), choose=choose)
+                                                      "changed.")), choose=choose,
+                   extra=[_copy(st) for st in getattr(self, "_extra_steps", [])],
+                   web=list(getattr(self, "_extra_web", [])), what=list(getattr(self, "_extra_what", [])))
         job["resimulate"] = lambda: self._routine_simulate(job)
         if not split["pre"]:
             self._routine_simulate(job)
@@ -1522,6 +1760,9 @@ class UpdatesPage(Page):
             self._routine_say(_("Simulating…"))
 
     def _routine_simulated(self, job, sim):
+        if getattr(self.ctx.runner, "stopped", False):  # "Stop now": zypper's output is cut, not a problem
+            self._job_end(job, _("Stopped as you asked: nothing more was simulated, and nothing was changed."))
+            return
         if sim.code in (126, 127):
             self._job_end(job, _("Not simulated: the administrator password was not given."))
             return
@@ -1539,8 +1780,8 @@ class UpdatesPage(Page):
             return
         if not _changes(res):
             self._routine_say(_("Nothing to do: the system is up to date."))
-            if job["post"]:
-                self._run_job(job, [], "")  # the rest of the routine (Flatpak…) still runs
+            if job["post"] or job.get("extra") or job.get("web"):
+                self._run_job(job, [], "")  # the rest of the routine (Flatpak…) and the ticked extras still run
             else:
                 self._restore_band()
             return
@@ -1569,10 +1810,64 @@ class UpdatesPage(Page):
         if getattr(self, "_running", False) and i < len(self.boxes):
             self.boxes[i].set_state("running", _("running…"))
 
+    def _info_exit(self, i, st, code):
+        """A zypper step of the routine ended with 102 or 103 (routine.info_exit): zypper did its work, so it counts
+        as done and the routine goes on, as '&&' would after a success. With 103 a patch updated zypper itself,
+        and zypper asks to run the same command once more to install the rest: Zypp Desk runs it once more, right
+        after it. This runs before the runner looks at the next step. True when it was one of them."""
+        kind = routine.info_exit(st, code)
+        if kind is None or st.state not in ("failed", "done"):  # done: a runner that already counts them as success
+            return False
+        runner = self.ctx.runner
+        st.state = "done"
+        runner.last_ok = True
+        view = getattr(getattr(self.ctx, "terminal", None), "view", None)
+        if kind == "reboot":
+            self._reboot_needed = True
+            text = _("Exit code 102 is not an error: zypper did its work and says that the computer must be "
+                     "restarted. The routine goes on.")
+            self.boxes[i].set_state("done", _("done; restart the computer afterwards (exit code 102)"))
+        elif getattr(st, "again", False) or not (0 <= i < len(runner.steps) and runner.steps[i] is st):
+            text = _("Exit code 103 is not an error: a patch updated zypper itself again. Run the routine once "
+                     "more later to install the rest.")
+            self.boxes[i].set_state("done", _("done; zypper updated itself (exit code 103)"))
+        else:
+            again = _copy(st)
+            again.again = True
+            again.cond = "success"
+            runner.steps.insert(i + 1, again)  # the runner takes its next step from this list
+            if self.run_steps is not runner.steps:
+                self.run_steps.insert(i + 1, again)
+            box = StepBox(i + 2, again, self)
+            self.strip.insertWidget(self.strip.indexOf(self.boxes[i]) + 1, box)
+            self.boxes.insert(i + 1, box)
+            self._renumber()
+            text = _("Exit code 103 is not an error: a patch updated zypper itself, and zypper asks to run the same "
+                     "command once more to install the rest. Zypp Desk runs it again now.")
+            self.boxes[i].set_state("done", _("done; zypper updated itself, so it runs once more (exit code 103)"))
+        if view is not None:
+            view.note(text, "info")
+        return True
+
+    def _renumber(self):
+        """The numbers of the band's boxes again, after a box was added in the middle of a run."""
+        boxes = list(self.boxes)
+        note = getattr(self, "_extra_note", None)
+        if note is not None and shiboken6.isValid(note) and note not in boxes:
+            boxes.append(note)
+        for k, box in enumerate(boxes, 1):
+            box.number = k
+            if box.badge.text().isdigit():
+                box.badge.setText(str(k))
+
     def _step_finished(self, i, code):
         if not getattr(self, "_running", False) or i >= len(self.boxes):
             return
         st = self.run_steps[i]
+        if code == routine.REBOOT_NEEDED and st.program == "zypper":
+            self._reboot_needed = True  # said at the end (a part of an update in parts too)
+        if self._info_exit(i, st, code):
+            return
         if st.state == "skipped" and self._stop_asked:
             self.boxes[i].set_state("skipped", _("did not run: you stopped the routine"))
         elif st.state == "skipped":
@@ -1585,11 +1880,12 @@ class UpdatesPage(Page):
     def _routine_done(self, ok):
         self._set_running(False)
         web, self._run_web = getattr(self, "_run_web", []), []
+        reboot, self._reboot_needed = getattr(self, "_reboot_needed", False), False
         stopped = getattr(self.ctx.runner, "stopped", False) or getattr(self, "_stop_asked", False)
         if web and not stopped:
             # the ticked programs from the web: downloaded and checked now, then the usual Apply question
             note = getattr(self, "_extra_note", None)
-            if note is not None:
+            if note is not None and shiboken6.isValid(note):  # the band may have been made again meanwhile
                 note.set_state("running", _("being downloaded and checked: look at the terminal"))
             self.ctx.pages["websources"].get_new_versions(web, on_finished=self._apply_queue)
         if not ok and getattr(self.ctx.runner, "stopped", False):
@@ -1597,6 +1893,9 @@ class UpdatesPage(Page):
         else:
             self.result_lbl.setText(_("Routine finished.") if ok else _("The routine stopped with errors: look "
                                                                          "at the terminal."))
+        if reboot:
+            self.result_lbl.setText(self.result_lbl.text() + " " + _("zypper says that the computer must be "
+                                                                     "restarted."))
         self.result_lbl.show()
         self._restore_band()
         if ok and self.ctx.settings["after_routine_check_restart"]:
@@ -1687,10 +1986,10 @@ class UpdatesPage(Page):
             it = self.up_list.item(i)
             row = it.data(ROW_ROLE)
             if row and not row.get("header"):
-                kept[(row["kind"], row["name"])] = it.checkState()
+                kept[row_key(row)] = it.checkState()
         cur = self.up_list.currentItem()
         if cur and cur.data(ROW_ROLE) and not cur.data(ROW_ROLE).get("header"):
-            cur_key = (cur.data(ROW_ROLE)["kind"], cur.data(ROW_ROLE)["name"])
+            cur_key = row_key(cur.data(ROW_ROLE))
         self.up_list.blockSignals(True)
         self.up_list.clear()
         self.updates = {u["name"]: u for u in (f["repo"] or [])}
@@ -1729,11 +2028,11 @@ class UpdatesPage(Page):
                     it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
                 else:
                     it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
-                    it.setCheckState(kept.get((key, row["name"]), Qt.CheckState.Checked))
+                    it.setCheckState(kept.get(row_key(row), Qt.CheckState.Checked))
                     total += 1
                 self.up_list.addItem(it)
-                if (key, row["name"]) == cur_key or select is None:
-                    select = it if (key, row["name"]) == cur_key or select is None else select
+                if row_key(row) == cur_key or select is None:
+                    select = it if row_key(row) == cur_key or select is None else select
         self.up_list.blockSignals(False)
         if select is not None and self.up_list.currentItem() is None:
             self.up_list.setCurrentItem(select)
@@ -1749,9 +2048,9 @@ class UpdatesPage(Page):
         counts = {key: sum(1 for r in rows if not r.get("error")) for key, _l, rows in groups}
         if not busy:  # the sidebar shows the count too: "Updates (4)"
             self.ctx.set_badge(self.key, str(total) if total else "")
-        self.counted.emit(dict(counts, total=total, busy=busy, pending=sorted(self.up_pending),
-                               errors=dict(self.up_errors),
-                               flatpak_ids=[u.get("application") for u in (f["flatpak"] or [])]))
+        self._counted_last = dict(counts, total=total, busy=busy, pending=sorted(self.up_pending),
+                                  errors=dict(self.up_errors),
+                                  flatpak_ids=[u.get("application") for u in (f["flatpak"] or [])], run=None)
         errors = [f"{k}: {v[:80]}" for k, v in self.up_errors.items()]
         if busy:
             text = _("Looking…")
@@ -1765,8 +2064,10 @@ class UpdatesPage(Page):
             text = (text + "  " + _("(could not look: {error})").format(error="; ".join(errors))).strip()
         self._say(text)
         self._total = total
-        # "Update everything (97)…": the number of updates found so far, as the green number next to the list
-        self.run_btn.setText(_("Update everything ({n})…").format(n=_n(total)) if total else _("Update everything…"))
+        # "Update everything (97)…": how many of them it updates (_run_label; again as the ticks change), and the
+        # numbers for the Home page
+        self._run_label(emit=False)
+        self.counted.emit(dict(self._counted_last))
         self._update_tick_buttons()
 
     # ------------------------------------------------ the ticks and the buttons under the list
@@ -1820,7 +2121,10 @@ class UpdatesPage(Page):
         again what "Update everything" does after the routine."""
         if not getattr(self, "_band_custom", False) and hasattr(self, "boxes"):
             self._show_extras()
-        rows = [row for row, on in self._tick_rows() if on]
+        tickable = self._tick_rows()
+        self.mark_all_btn.setEnabled(bool(tickable))  # nothing to tick when everything is up to date
+        self.unmark_all_btn.setEnabled(bool(tickable))
+        rows = [row for row, on in tickable if on]
         sim, queue, _only = tick_labels(rows)
         n = len(rows)
         self.up_sim_btn.setText(sim)
@@ -1900,7 +2204,10 @@ class UpdatesPage(Page):
             e = html.escape
             rows = [(_("New version"), f"<b>{e(u.get('version') or '')}</b>"), (_("Branch"), e(u.get("branch") or "")),
                     (_("Comes from"), e(u.get("origin") or ""))]
-            self.details.show_simple(row["name"], _("Flatpak app"), self.row_icon(row), table(rows))
+            # an application ID is one long word: it may break after its dots, or the card would not get narrower
+            # than it (and the page would get wider than a narrow window)
+            self.details.show_simple(row["name"].replace(".", ".\u200b"), _("Flatpak app"), self.row_icon(row),
+                                     table(rows))
             return
         name = row["name"]
         if getattr(self, "_detail_for", None) == (row["kind"], name) and self.details.current \
@@ -2139,7 +2446,7 @@ class UpdatesPage(Page):
         self.dup_sim_btn.setDefault(True)
         close_btn = button(_("Close"), None, dlg.close)
         close_btn.setAutoDefault(False)
-        close_btn.setToolTip(_("Close this window. Nothing changes."))
+        close_btn.setToolTip(_("Closes this window. Nothing changes."))
         # as in the questions: Close, then what it does, the green one at the right end
         for b in (close_btn, self.dup_sim_btn, self.dup_run_btn):
             bb.addWidget(b)
@@ -2275,6 +2582,9 @@ class UpdatesPage(Page):
         return [p for p in all_items if any(x.get("possible") for x in p.get("solutions") or [])]
 
     def _simulated(self, st, args=None, then=None):
+        if getattr(self.ctx.runner, "stopped", False):  # "Stop now": zypper's output is cut, not a problem
+            self.sim_lbl.setText(_("Stopped as you asked: nothing more was simulated, and nothing was changed."))
+            return
         if st.code in (126, 127):
             self.sim_lbl.setText(_("Not simulated: the administrator password was not given."))
             return
@@ -2418,7 +2728,8 @@ class UpdatesPage(Page):
             cleaning = free_steps(space["free"]) if space else []
             parts = part_steps(plan, job["opts"]) + [final_step(job["now"])] if plan and plan["feasible"] else []
             dlg = dup_question(job["parent"], res, dict(now=job["now"], download=job["download"], parts=parts,
-                                                        free=cleaning), facts)
+                                                        free=cleaning, after=self._job_after(job),
+                                                        what=job.get("what") or []), facts)
             key = dlg.exec()
             dlg.deleteLater()
         finally:
@@ -2447,18 +2758,32 @@ class UpdatesPage(Page):
             job["cancel"]()
             job["end"]()
 
+    @staticmethod
+    def _job_after(job):
+        """The steps after the update: the rest of the routine, then what is ticked that the routine does not
+        update (each of those even if the step before failed, as after the routine)."""
+        return list(job["post"]) + list(job.get("extra") or [])
+
     def _run_job(self, job, steps, title, parts=0):
-        """The chosen steps, then the rest of the routine (when it is the routine's job). parts: how many of the
-        steps are parts of an update in parts (for the message when one of them stops)."""
-        chain = [_copy(st) for st in list(steps) + list(job["post"])]
+        """The chosen steps, then the rest of the routine and what is ticked that it does not update (when it is
+        the routine's job: the programs from the web are downloaded when it ends). parts: how many of the steps
+        are parts of an update in parts (for the message when one of them stops)."""
+        chain = [_copy(st) for st in list(steps) + self._job_after(job)]
         if chain:
             chain[0].cond = "always"  # nothing before it in this run
         job["say"]("")  # "Looking at the free space…" and the like are over: the terminal says what runs
+        web = list(job.get("web") or []) if job["routine"] else []
         if job["routine"]:
             title = _("Routine: {text}").format(text=routine.steps_text(chain))
             self.run_steps = chain
             self._show_steps(chain, custom=True)  # the band shows what runs
+            if web:  # and, last, the programs from the web it downloads when it ends
+                self._extra_note = self._web_box(len(chain) + 1, web)
+            self._run_web = web  # before ctx.run: the run may end inside it
             self._set_running(True)
+            if not chain:  # nothing to run, only the programs from the web to download
+                QTimer.singleShot(0, lambda: job["done"](True))
+                return
 
         def done(ok):
             job["done"](ok)
@@ -2466,6 +2791,7 @@ class UpdatesPage(Page):
                 self._parts_stopped(job, chain[:parts])
 
         if not self.ctx.run(chain, title, on_done=done) and job["routine"]:
+            self._run_web = []
             self._set_running(False)
             self._restore_band()
 
@@ -2529,7 +2855,8 @@ class UpdatesPage(Page):
             return
         self._dup_asking = True
         try:
-            dlg = parts_question(job["parent"], res, facts, choices, job["opts"], job["now"])
+            dlg = parts_question(job["parent"], res, facts, choices, job["opts"], job["now"],
+                                 after=self._job_after(job) if job["routine"] else [], what=job.get("what") or [])
             key = dlg.exec()
             n = dlg.chosen
             dlg.deleteLater()
@@ -2562,6 +2889,9 @@ class UpdatesPage(Page):
             self._job_end(job, _("Wait until the current command finishes."))
 
     def _parts_simulated(self, job, res, facts, p, sims, todo, steps):
+        if getattr(self.ctx.runner, "stopped", False):  # "Stop now" while the parts were checked
+            self._job_end(job, _("Stopped as you asked: nothing more was simulated, and nothing was changed."))
+            return
         if any(st.code in (126, 127) or st.state == "skipped" for st in steps):
             self._job_end(job, _("Not simulated: the administrator password was not given."))
             return

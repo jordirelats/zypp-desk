@@ -246,6 +246,8 @@ class KeyDetails(QWidget):
         self.rows["id"][1].setFont(mono())
         self.rows["id"][1].setStyleSheet(f"color: {BLUE};")
         self.rows["fpr"][1].setFont(mono())
+        # two fixed lines of five groups (keys.nice_fpr(…, 2)): wrapped at the card's width, it broke 5 + 4 + 1
+        self.rows["fpr"][1].setWordWrap(False)
         v.addLayout(self.grid)
         v.addSpacing(10)
         self.note = plain_label("", self)

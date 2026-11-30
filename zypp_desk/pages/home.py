@@ -3,7 +3,7 @@
 
 import html
 
-from PySide6.QtCore import QLocale, Qt, Signal
+from PySide6.QtCore import QEvent, QLocale, Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
 
 from .. import backend, flatpak, langcheck, websources
@@ -160,16 +160,16 @@ class HomePage(Page):
         self.t_maint.clicked.connect(lambda: ctx.go("maintenance"))
         self.t_maint.setToolTip(_("Opens Maintenance: the health check and the maintenance tasks."))
         self.t_maint.set(_("Keep it tidy"), _("Old kernels, cache, broken dependencies…"))
-        tiles = [self.t_updates, self.t_flatpak, self.t_web, self.t_restart, self.t_repos, self.t_maint]
-        for i, t in enumerate(tiles):
-            grid.addWidget(t, i // 3, i % 3)
-        for c in range(3):
-            grid.setColumnStretch(c, 1)
+        self.tiles = [self.t_updates, self.t_flatpak, self.t_web, self.t_restart, self.t_repos, self.t_maint]
+        self.grid = grid
+        self._cols = 0
+        self._place_tiles(3)
         lay.addLayout(grid)
         lay.addStretch(1)
         # "Move to another computer": save this computer's software in a file, or open one from another computer
         move = QLabel(self)
         move.setTextFormat(Qt.TextFormat.RichText)
+        move.setWordWrap(True)  # in one line it made the page wider than a 1,020 px window in German
         move.setText(html.escape(_("Moving to another computer?")) + " " + " · ".join(
             f'<a href="{key}">{html.escape(text)}</a>' for key, text in
             (("export", _("Save this computer's software…")), ("import", _("Open another computer's file…")))))
@@ -177,6 +177,36 @@ class HomePage(Page):
         lay.addWidget(move)
         lay.addWidget(muted(_("Every change waits in the queue at the bottom until you apply it. You can always see "
                               "the exact zypper command and what zypper answers.")))
+
+    # ------------------------------------------------ the tiles: three columns, or two in a narrow window
+    def _place_tiles(self, cols):
+        for t in self.tiles:
+            self.grid.removeWidget(t)
+        for i, t in enumerate(self.tiles):
+            self.grid.addWidget(t, i // cols, i % cols)
+        for c in range(3):
+            self.grid.setColumnStretch(c, 1 if c < cols else 0)
+        self._cols = cols
+
+    def _fit_columns(self):
+        """Three columns when they fit the room the page has, else two: the tile with "Update everything (97)…"
+        alone needs some 270 px, and three columns made the page wider than a 940 px window."""
+        room = self.parentWidget().width() if self.parentWidget() is not None else self.width()
+        m = self.layout().contentsMargins()
+        need = sum(max(t.minimumSizeHint().width() for t in self.tiles[c::3]) for c in range(3)) \
+            + 2 * max(0, self.grid.horizontalSpacing()) + m.left() + m.right()
+        cols = 3 if room >= need else 2
+        if cols != self._cols:
+            self._place_tiles(cols)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._fit_columns()
+
+    def event(self, ev):
+        if ev.type() == QEvent.Type.LayoutRequest:  # a tile's text changed: it may need more room now
+            QTimer.singleShot(0, self, self._fit_columns)
+        return super().event(ev)
 
     # ------------------------------------------------ the language of the computer
     def _lang_name(self, code):
@@ -216,8 +246,9 @@ class HomePage(Page):
         """The routine's button: everything, with the number of updates when it is known (as Updates says it)."""
         self.run_btn.setText(_("Update everything ({n})…").format(n=QLocale().toString(int(n))) if n
                              else _("Update everything…"))
-        self.run_btn.setToolTip(_("Runs your update routine on the Updates page: it updates everything, also what is "
-                                  "unticked there.") + "\n" + str(self.ctx.settings.get("routine") or ""))
+        self.run_btn.setToolTip(_("Runs your update routine on the Updates page: it updates every package, also the "
+                                  "unticked ones, and the Flatpak apps, firmware and programs from the web that are "
+                                  "ticked there.") + "\n" + str(self.ctx.settings.get("routine") or ""))
 
     def _update_everything(self):
         """The same as Updates' "Update everything…": its question when rows are unticked there, then the
@@ -303,7 +334,7 @@ class HomePage(Page):
         if c.get("busy"):
             return  # the total shows once every part has answered
         n = c.get("total", 0)
-        self._routine_tip(n)
+        self._routine_tip(self._everything_count(c))
         since = _("Since the last refresh. Your routine refreshes first.")
         self.t_updates.setToolTip(_("Opens Updates, to choose what to update.") + "\n" + since)
         if c.get("errors") and not n:
@@ -318,6 +349,18 @@ class HomePage(Page):
             ("web", ngettext("{n} program from the web", "{n} programs from the web", c.get("web", 0))),
             ("firmware", ngettext("{n} firmware", "{n} firmware", c.get("firmware", 0)))) if c.get(key)]
         self.t_updates.set(ngettext("{n} update", "{n} updates", n).format(n=n), " · ".join(parts), GREEN)
+
+    def _everything_count(self, c):
+        """What "Update everything" does, as Updates counts it ("run": it changes with the ticks): every row of the
+        kinds the routine updates, and the ticked rows of the other kinds (it does them after the routine)."""
+        if "run" in c:
+            return c["run"]
+        page = self.ctx.pages.get("updates")
+        try:
+            kinds = page.routine_kinds()
+            return sum(c.get(k, 0) for k in kinds) + len(page.extra_rows())
+        except (AttributeError, TypeError):
+            return c.get("total", 0)
 
     def _flatpak(self, res, err):
         if err or not res:

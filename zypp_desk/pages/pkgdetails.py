@@ -345,6 +345,7 @@ class PackageDetails(QWidget):
     # ------------------------------------------------------------ the tabs
     def _set_tabs(self, rpm, extra=()):
         """The RPM tabs only for RPM packages; extra = [(label, html)] after Information."""
+        self.tabs.setVisible(True)
         for i in range(1, 1 + RPM_TABS):
             self.tabs.setTabVisible(i, rpm)
         while len(self._extra) < len(extra):
@@ -401,6 +402,8 @@ class PackageDetails(QWidget):
         self.t_info.setHtml(info_html)
         self._set_tabs(False, tabs)
         self.tabs.setCurrentIndex(0)
+        if not info_html and not tabs:
+            self.tabs.hide()  # nothing to say ("Everything is up to date."): no empty box under the title
 
     def load(self, d, overrides=None):
         """Show a package (a dict as backend.search returns it). overrides: what the host knows better than

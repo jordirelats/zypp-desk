@@ -9,13 +9,13 @@
 %define helperdir %{_prefix}/libexec/%{name}
 
 Name:           zypp-desk
-Version:        0.6.2
+Version:        0.6.3
 Release:        0
 Summary:        Every zypper feature in a window
 License:        GPL-3.0-or-later
 URL:            https://github.com/jordirelats/zypp-desk
-# git archive of the released commit (tools/build-rpm.sh; on OBS the obs_scm service makes it): the releases
-# are not tagged on GitHub, so there is no download address
+# git archive of the released commit, tagged v%%{version} on GitHub (tools/build-rpm.sh makes it locally; on OBS the
+# obs_scm service makes it from the same commit)
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 BuildRequires:  AppStream
@@ -40,6 +40,9 @@ Recommends:     xdg-utils
 Recommends:     squashfs >= 4.6
 Suggests:       snapper
 Recommends:     kf6-breeze-icons
+# fills /var/cache/swcatalog: the openSUSE catalogue of "Discover by theme" and the icons of the programs of the
+# repositories (without Discover or PackageKit, nothing else may bring it)
+Recommends:     libzypp-plugin-appdata
 %{?systemd_ordering}
 
 %description
@@ -72,6 +75,8 @@ done
 install -d %{buildroot}%{_datadir}/%{name}
 cp -a zypp_desk %{buildroot}%{_datadir}/%{name}/
 find %{buildroot}%{_datadir}/%{name} -name '__pycache__' -prune -exec rm -rf {} +
+# bytecode: the user cannot write it there, so without it every start compiles the modules again (about 0.5 s)
+python3 -m compileall -q -j0 -d %{_datadir}/%{name} %{buildroot}%{_datadir}/%{name}
 
 # launcher: the system Python, without the user's site-packages (a venv earlier in PATH must not win)
 install -d %{buildroot}%{_bindir}
@@ -169,6 +174,8 @@ find . -name '__pycache__' -prune -exec rm -rf {} +
 %{_presetdir}/90-%{name}.preset
 %dir %{_sysconfdir}/%{name}
 %ghost %{_sysconfdir}/%{name}/download-ahead
+# CacheDirectory= of the refresh and check services (systemd makes it; fwupdmgr may keep its downloads there)
+%ghost %dir %{_localstatedir}/cache/%{name}-refresh
 %{_datadir}/polkit-1/actions/%{app_id}.policy
 %{_datadir}/polkit-1/rules.d/50-%{app_id}.rules
 %{_datadir}/applications/%{app_id}.desktop

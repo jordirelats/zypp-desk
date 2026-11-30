@@ -47,7 +47,8 @@ def group_label(kind, n):
         "rurl": ngettext("Repository address changed ({n})", "Repository addresses changed ({n})", n),
         "rprio": ngettext("Repository priority changed ({n})", "Repository priorities changed ({n})", n),
     }
-    return texts[kind].format(n=n) if kind in texts else f"{kind} ({n})"
+    shown = QLocale().toString(int(n))  # '1.803' in Catalan, not '1803'
+    return texts[kind].format(n=shown) if kind in texts else f"{kind} ({shown})"
 
 
 def join_names(names):

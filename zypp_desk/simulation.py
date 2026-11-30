@@ -60,6 +60,17 @@ def cancelled(steps):
     return any(getattr(s, "code", None) in (126, 127) for s in steps)
 
 
+def why_not_simulated(steps, stopped=False):
+    """Why a simulation has nothing to show, or None: "Stop now" was pressed while it ran (stopped: the runner's
+    .stopped), or the administrator password was not given. Then say this, not what zypper printed: it was cut
+    short, so it is neither a result nor a problem."""
+    if stopped:
+        return _("Stopped as you asked: the simulation did not finish. Nothing has changed.")
+    if cancelled(steps):
+        return _("Not simulated: the administrator password was not given.")
+    return None
+
+
 # Lines of zypper's dependency solver (the dry run runs in English) said in plain words.
 _SOLVER = [
     (r"nothing provides '?([^'\s]+)'? needed by the to be installed (\S+)",
@@ -725,15 +736,19 @@ class SimulationDialog(QDialog):
     extra_steps: the commands of the queue that could not be simulated (runner.Step or strings).
     unasked: the packages it would remove that are not in the queue (zypper takes away what needs a package you
     remove). Then a red box says so, they are marked in the list, and Apply asks first; cleaning: some of them may
-    be what only the removed packages needed, which was asked for ("also remove what only it needed")."""
+    be what only the removed packages needed, which was asked for ("also remove what only it needed").
+    protected: the protected apps (protect.py) it would remove. zypper does not know about the protection, so a
+    red box says so and the queue cannot be applied from here: take out what removes them, or unprotect them."""
 
     RESOLVE = 2
     TAKE_OUT = 3  # "Take the removals out of the queue"
 
     def __init__(self, result, command, *, can_apply=True, extra_steps=(), parent=None, problem_label=None,
-                 problem_note=None, now=False, unasked=(), cleaning=False, queue_count=None, not_simulated=0):
+                 problem_note=None, now=False, unasked=(), cleaning=False, queue_count=None, not_simulated=0,
+                 protected=()):
         super().__init__(parent)
         self.unasked = list(unasked)
+        self.protected = list(protected)
         self.sim_result = result  # not 'result': that would hide QDialog.result()
         self.chosen = []
         self.problem_label, self.problem_note, self.now = problem_label, problem_note, now
@@ -765,12 +780,14 @@ class SimulationDialog(QDialog):
         hv.addWidget(title)
         if queue_count:  # what was simulated is the whole queue, not only what was ticked last
             if not_simulated:
-                text = ngettext("Simulated: {done} of the {n} changes of the queue. The other {left} cannot be "
-                                "simulated (repositories, locks, languages, Flatpak): they are listed below.",
-                                "Simulated: {done} of the {n} changes of the queue. The other {left} cannot be "
-                                "simulated (repositories, locks, languages, Flatpak): they are listed below.",
-                                queue_count).format(done=queue_count - not_simulated, n=queue_count,
-                                                    left=not_simulated)
+                # two sentences: each word agrees with its own number
+                text = ngettext("Simulated: {done} of the {n} changes of the queue.",
+                                "Simulated: {done} of the {n} changes of the queue.", queue_count).format(
+                    done=queue_count - not_simulated, n=queue_count) + " " + ngettext(
+                    "The other {left} cannot be simulated (repositories, signing keys, locks, languages, zypp.conf, "
+                    "Flatpak, firmware): it is listed below.",
+                    "The other {left} cannot be simulated (repositories, signing keys, locks, languages, zypp.conf, "
+                    "Flatpak, firmware): they are listed below.", not_simulated).format(left=not_simulated)
             else:
                 text = ngettext("Simulated: the whole queue, {n} change.",
                                 "Simulated: the whole queue, {n} changes.", queue_count).format(n=queue_count)
@@ -782,6 +799,17 @@ class SimulationDialog(QDialog):
         bv = QVBoxLayout(body)
         bv.setContentsMargins(0, 0, 0, 0)
         bv.setSpacing(10)
+        if self.protected:
+            n = len(self.protected)
+            text = ngettext("You protected {names} in Applications, but zypper would remove it with the changes of "
+                            "the queue: it needs a package that goes, or a change replaces it. Nothing has been "
+                            "removed. Take out of the queue what removes it, or first stop protecting it.",
+                            "You protected {names} in Applications, but zypper would remove them with the changes "
+                            "of the queue: they need a package that goes, or a change replaces them. Nothing has "
+                            "been removed. Take out of the queue what removes them, or first stop protecting them.",
+                            n).format(names=", ".join(self.protected[:15]) + (" …" if n > 15 else ""))
+            bv.addWidget(question.box("error", text, ngettext("{n} protected app would be removed",
+                                                               "{n} protected apps would be removed", n).format(n=n)))
         if self.unasked:
             n = len(self.unasked)
             shown = ", ".join(self.unasked[:15]) + (" …" if n > 15 else "")
@@ -818,7 +846,9 @@ class SimulationDialog(QDialog):
             shown = ", ".join(names[:4])
             detail = (ngettext("{names} and {n} more.", "{names} and {n} more.", len(names) - 4).format(
                 names=shown, n=len(names) - 4) if len(names) > 4 else shown + ".")
-            lines = [_("{name}  (not in the queue)").format(name=_line(it))
+            lines = [_("{name}  (protected)").format(name=_line(it))
+                     if key == "to-remove" and it["name"] in self.protected else
+                     _("{name}  (not in the queue)").format(name=_line(it))
                      if key == "to-remove" and it["name"] in self.unasked else _line(it) for it in items]
             bv.addWidget(question.item(ic, t, detail, more=lines))
         sizes = []
@@ -849,10 +879,11 @@ class SimulationDialog(QDialog):
         row.addWidget(help_button(self, "queue"))
         row.addStretch(1)
         close = QPushButton(_("Close (the queue stays as it is)"), self)
-        close.setToolTip(_("Nothing changes, and every change stays in the queue: Apply the queue does it later."))
+        close.setToolTip(_("Nothing changes, and every change stays in the queue: “Apply the queue…” does it "
+                           "later."))
         close.clicked.connect(self.reject)
         row.addWidget(close)
-        if self.unasked:
+        if self.unasked or self.protected:
             # not going ahead must really take them out: closing leaves the queue as it is
             out = QPushButton(_("Take the removals out of the queue"), self)
             out.setAutoDefault(False)
@@ -860,6 +891,7 @@ class SimulationDialog(QDialog):
                              "applied. The rest of the queue stays."))
             out.clicked.connect(lambda: self.done(self.TAKE_OUT))
             row.addWidget(out)
+        if self.unasked:
             # never one click: a question first, with "Not yet" on Enter; the button is not green
             self.apply_btn = QPushButton(ngettext("Remove this one too…", "Remove these {n} too…",
                                                   len(self.unasked)).format(n=len(self.unasked)), self)
@@ -869,12 +901,14 @@ class SimulationDialog(QDialog):
         else:
             # it applies at once, what this window shows (no other question): no "…"
             self.apply_btn = QPushButton(_("Apply the queue"), self)
-            self.apply_btn.setProperty("primary", True)
+            self.apply_btn.setProperty("primary", not self.protected)  # green only when it can be pressed
             self.apply_btn.setToolTip(_("Makes the changes this window shows, now (with the administrator "
                                         "password)."))
             self.apply_btn.clicked.connect(self.accept)
         self.apply_btn.setAutoDefault(False)  # Enter never applies anything
-        self.apply_btn.setEnabled(can_apply and ok)
+        self.apply_btn.setEnabled(can_apply and ok and not self.protected)
+        if self.protected:
+            self.apply_btn.setToolTip(_("It cannot be applied from here: it would remove an app you protected."))
         row.addWidget(self.apply_btn)
         self.resolve_btn = None
         if solvable:

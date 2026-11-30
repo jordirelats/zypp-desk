@@ -6,11 +6,18 @@ Before a run that may install, remove or update packages, the window takes the l
 ~/.local/share/zypp-desk/operations/<time>.json: what was removed, what was installed, and what changed version.
 It is the same whether the run ended well, failed half way or was stopped.
 
+Some packages have several versions installed at once (the kernel and its modules: zypp.conf's "multiversion").
+So the lists keep every installed version, and a version that came or went is "installed" or "removed"; only a
+package with exactly one version before and after is "changed" (an update). A new kernel next to the others is
+"installed", and a kernel taken away by purge-kernels is "removed".
+
 Undoing an operation is the opposite, through the queue (and so through its simulation): put back what it
 removed (the version the repositories have now), remove what it installed, and put back the version a package
-had before when a repository still has it. What cannot be undone (an older version no repository has any more,
-often on Tumbleweed) is said before. On a computer with Btrfs and snapper, the History page can also go back to
-the snapshot taken before, which undoes everything. No Qt; nothing here needs root.
+had before when a repository still has it. For a package with several versions, the exact version: the new
+kernel is removed (the others stay) and a removed one is installed again. What cannot be undone (an older
+version no repository has any more, often on Tumbleweed) is said before. Only packages are undone: not
+repositories, keys, locks, Flatpak apps or firmware. On a computer with Btrfs and snapper, the History page can
+also go back to the snapshot taken before, which undoes everything. No Qt; nothing here needs root.
 """
 
 import json
@@ -23,9 +30,12 @@ from pathlib import Path
 from . import backend
 
 KEEP = 50  # operations kept; the oldest go
-# zypper subcommands that install, remove or update packages: a run with one of them is recorded
+# zypper subcommands that install, remove or update packages: a run with one of them is recorded. "verify" may
+# install or remove packages to fix dependencies, and adding or removing a language installs or removes its
+# translations.
 CHANGING = {"install", "in", "remove", "rm", "update", "up", "dist-upgrade", "dup", "patch", "inr",
-            "install-new-recommends", "purge-kernels", "source-install", "si", "removeptf", "rmptf"}
+            "install-new-recommends", "purge-kernels", "source-install", "si", "removeptf", "rmptf",
+            "verify", "ve", "addlocale", "aloc", "removelocale", "rloc"}
 
 
 def folder():
@@ -48,7 +58,9 @@ def changes_packages(steps):
 
 
 def snapshot():
-    """{"name.arch": [name, "epoch:version-release", arch]} of every installed package (gpg-pubkey left out)."""
+    """{"name-epoch:version-release.arch": [name, "epoch:version-release", arch]} of every installed package
+    (gpg-pubkey left out): one entry per installed version, so that the kernels and their modules, of which
+    several versions are installed at once, are all there. Only the values count (see versions())."""
     try:
         p = subprocess.run(["rpm", "-qa", "--qf", "%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{ARCH}\\n"],
                            capture_output=True, text=True, errors="replace", env=backend.ENV_C, timeout=120)
@@ -60,7 +72,15 @@ def snapshot():
         if len(parts) != 3 or parts[0] == "gpg-pubkey":
             continue
         name, evr, arch = parts
-        out[f"{name}.{arch}"] = [name, evr, arch]
+        out[f"{name}-{evr}.{arch}"] = [name, evr, arch]
+    return out
+
+
+def versions(snap):
+    """{(name, arch): {"epoch:version-release", ...}}: every installed version of each package."""
+    out = {}
+    for name, evr, arch in (snap or {}).values():
+        out.setdefault((name, arch), set()).add(evr)
     return out
 
 
@@ -84,19 +104,23 @@ def plain_evr(evr):
 
 
 def diff(before, after):
-    """dict(removed=[[name, evr, arch]], installed=[...], changed=[[name, old evr, new evr, arch]])."""
+    """dict(removed=[[name, evr, arch]], installed=[...], changed=[[name, old evr, new evr, arch]]).
+
+    Version by version: a version that went is removed and one that came is installed. Only a package with
+    exactly one version before and one after, a different one, is changed (an update or a downgrade). So a new
+    kernel next to the ones that were there is installed, and purge-kernels removes the old ones."""
     removed, installed, changed = [], [], []
-    for key, (name, evr, arch) in before.items():
-        now = after.get(key)
-        if now is None:
-            removed.append([name, evr, arch])
-        elif now[1] != evr:
-            changed.append([name, evr, now[1], arch])
-    for key, (name, evr, arch) in after.items():
-        if key not in before:
-            installed.append([name, evr, arch])
+    old_v, new_v = versions(before), versions(after)
+    for name, arch in set(old_v) | set(new_v):
+        was, now = old_v.get((name, arch), set()), new_v.get((name, arch), set())
+        gone, came = was - now, now - was
+        if len(was) == 1 and len(now) == 1 and gone and came:
+            changed.append([name, next(iter(gone)), next(iter(came)), arch])
+            continue
+        removed += [[name, evr, arch] for evr in gone]
+        installed += [[name, evr, arch] for evr in came]
     for lst in (removed, installed, changed):
-        lst.sort(key=lambda x: x[0])
+        lst.sort(key=lambda x: (x[0], x[-1], x[1:-1]))
     return dict(removed=removed, installed=installed, changed=changed)
 
 
@@ -170,33 +194,85 @@ def _same(evr, editions):
     return evr in editions or plain_evr(evr) in editions
 
 
+def multiversion_names():
+    """The installed packages of which several versions may be installed at once: what provides
+    'multiversion(kernel)' (the kernels, their -devel and the kernel modules, as zypp.conf's "multiversion" says by
+    default). Installing an older version of one of them adds it next to the others instead of replacing one."""
+    try:
+        p = subprocess.run(["rpm", "-q", "--whatprovides", "multiversion(kernel)", "--qf", "%{NAME}\\n"],
+                           capture_output=True, text=True, errors="replace", env=backend.ENV_C, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return {ln.strip() for ln in p.stdout.splitlines() if ln.strip() and " " not in ln.strip()}
+
+
 def undo_plan(op):
     """What undoing an operation means now, as dict(reinstall=[names], remove=[names], downgrade=[[name, evr]],
-    cannot=[[name, why]], nothing_to_do=[names]) — from the installed packages as they are now, so that what
-    was already put back or taken away again is not done twice. Runs zypper and rpm: call it in a thread."""
-    now = snapshot() or {}
-    have = {v[0]: v[1] for v in now.values()}
-    names = [r[0] for r in op.get("removed", [])] + [c[0] for c in op.get("changed", [])]
+    reinstall_exact=[[name, evr]], remove_exact=[[name, evr, arch]], cannot=[[name, why]], nothing_to_do=[names])
+    — from the installed packages as they are now, so that what was already put back or taken away again is not
+    done twice. reinstall_exact and remove_exact are for packages with several versions installed at once (the
+    kernel and its modules): that exact version is installed again or removed, and the other versions stay. Runs
+    zypper and rpm: call it in a thread."""
+    now = versions(snapshot() or {})
+    have = {name for name, _arch in now}  # the names installed now, in any version and architecture
+    removed, installed, changed = op.get("removed", []), op.get("installed", []), op.get("changed", [])
+    names = [r[0] for r in removed] + [c[0] for c in changed]
     avail = available_versions(names)
-    plan = dict(reinstall=[], remove=[], downgrade=[], cannot=[], nothing_to_do=[])
-    for name, evr, _arch in op.get("removed", []):
-        if name in have:
+    multi = multiversion_names() | {name for (name, _arch), evrs in now.items() if len(evrs) > 1}
+    plan = dict(reinstall=[], remove=[], downgrade=[], reinstall_exact=[], remove_exact=[], cannot=[],
+                nothing_to_do=[])
+    for name, evr, arch in removed:
+        cur = now.get((name, arch), set())
+        if name in multi and cur:
+            # another version stays (purge-kernels took an older kernel): that exact version comes back
+            if evr in cur:
+                plan["nothing_to_do"].append(name)
+            elif _same(evr, avail.get(name, ())):
+                plan["reinstall_exact"].append([name, plain_evr(evr)])
+            else:
+                plan["cannot"].append([name, "gone"])
+        elif name in have:
             plan["nothing_to_do"].append(name)
         elif name in avail:
             plan["reinstall"].append(name)
         else:
             plan["cannot"].append([name, "gone"])  # no repository has it: a file it came from may still
-    for name, evr, _arch in op.get("installed", []):
-        if name in have:
+    for name, evr, arch in installed:
+        cur = now.get((name, arch), set())
+        if name in multi and cur:
+            # a new kernel next to the others: only that version goes, and never the last one there is
+            if evr not in cur:
+                plan["nothing_to_do"].append(name)
+            elif len(cur) > 1:
+                plan["remove_exact"].append([name, evr, arch])
+            else:
+                plan["cannot"].append([name, "last version"])
+        elif name in have:
             plan["remove"].append(name)
         else:
             plan["nothing_to_do"].append(name)
-    for name, old, new, _arch in op.get("changed", []):
-        cur = have.get(name)
-        if cur is None:
+    for name, old, new, arch in changed:
+        cur = now.get((name, arch), set())
+        if name not in have:
             plan["cannot"].append([name, "removed since"])
-        elif cur == old:
+        elif name in multi and new in cur:
+            # installing the old version of a kernel adds it next to the new one: the new one is removed too,
+            # but never the last version there is
+            back = old in cur or _same(old, avail.get(name, ()))
+            if old not in cur:
+                if back:
+                    plan["reinstall_exact"].append([name, plain_evr(old)])
+                else:
+                    plan["cannot"].append([name, "old version gone"])
+            if back or len(cur) > 1:
+                plan["remove_exact"].append([name, new, arch])
+        elif old in cur:
             plan["nothing_to_do"].append(name)
+        elif name in multi:
+            if _same(old, avail.get(name, ())):
+                plan["reinstall_exact"].append([name, plain_evr(old)])
+            else:
+                plan["cannot"].append([name, "old version gone"])
         elif _same(old, avail.get(name, ())):
             plan["downgrade"].append([name, plain_evr(old)])
         else:
@@ -216,3 +292,18 @@ def safe_name(name):
     """Package names from a file in the user's folder go to zypper as plain arguments (after '--'): still, only
     names that look like package names are used."""
     return bool(_SAFE.match(name or ""))
+
+
+_SAFE_EVR = re.compile(r"^[A-Za-z0-9_.+:~^-]+$")
+
+
+def safe_evr(evr):
+    """The same for a version ('1:2.0~rc1-3.1': versions may also have '~' and '^')."""
+    return bool(_SAFE_EVR.match(evr or ""))
+
+
+def exact_target(name, evr, arch=""):
+    """The argument that names one installed version for zypper: 'kernel-default.x86_64=7.3.6-1.1' (zypper's
+    NAME[.ARCH][OP EDITION]). With the architecture it is about that package only, and the queue keeps it apart
+    from an install of another version of the same name (the queue knows a change by what it names)."""
+    return f"{name}.{arch}={plain_evr(evr)}" if arch else f"{name}={plain_evr(evr)}"

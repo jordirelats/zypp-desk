@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
                                QWidget)
 
-from .. import drivers
+from .. import diskspace, drivers
 from ..i18n import _, ngettext, pgettext
 from ..question import GREY, More, ask_change, box, label
 from ..simulation import human_size
@@ -339,7 +339,7 @@ class DriversPage(Page):
         if it["package"] == drivers.FIRMWARE_ALL:
             plan = (self.hw or {}).get("fw_plan") or {}
             if plan.get("lock"):
-                return _("The package that brings all the others; it stays locked.")
+                return _("The package that brings all the others: it goes, and a lock keeps it from coming back.")
             return it["reason"]
         if it["group"] == "firmware" and it["package"] in what:
             return _("{what}: none here").format(what=what[it["package"]])
@@ -379,10 +379,11 @@ class DriversPage(Page):
             self.b_remove.setText(_("Remove the packages…"))
             self.b_remove.setEnabled(False)
             return
-        self.total.setText(ngettext("Ticked: {n} package, {size}. If you plug in a device that needs it, you will see "
-                                    "it on this page.",
-                                    "Ticked: {n} packages, {size}. If you plug in a device that needs one of them, "
-                                    "you will see it on this page.", n).format(n=n, size=human_size(size)))
+        self.total.setText(ngettext("Ticked: {n} package, {size}. If you plug in a device that needs firmware or "
+                                    "microcode that is gone, you will see it on this page.",
+                                    "Ticked: {n} packages, {size}. If you plug in a device that needs firmware or "
+                                    "microcode that is gone, you will see it on this page.", n).format(
+            n=n, size=human_size(size)))
         self.b_remove.setText(ngettext("Remove the {n} package…", "Remove the {n} packages…", n).format(n=n)
                               if n else _("Remove the packages…"))
         self.b_remove.setEnabled(n > 0)
@@ -416,12 +417,17 @@ class DriversPage(Page):
         others = [n for n in names if n not in fw and n != drivers.FIRMWARE_ALL]
         parts = []
         if fw:
-            parts.append(ngettext("{n} of firmware", "{n} of firmware", len(fw)).format(n=len(fw)))
+            parts.append(ngettext("{n} firmware package", "{n} firmware packages", len(fw)).format(n=len(fw)))
         parts += others
         n = len(removes)
-        items = [("user-trash|edit-delete", ngettext("Remove {n} package this computer doesn't use",
-                                                     "Remove {n} packages this computer doesn't use", n).format(n=n),
-                  drivers.join(parts, 5) + ". " + _("Frees {size}.").format(size=human_size(size)),
+        # with snapshots of the system, the files stay in them until those snapshots are deleted
+        if diskspace.snapshots_in_use():
+            freed = _("{list}. About {size} comes back once the snapshots from before this change are deleted.")
+        else:
+            freed = _("{list}. Frees {size}.")
+        items = [("user-trash|edit-delete", ngettext("Remove {n} package this computer does not use",
+                                                     "Remove {n} packages this computer does not use", n).format(n=n),
+                  freed.format(list=drivers.join(parts, 5), size=human_size(size)),
                   [a.target for a in removes])]
         for lk in locks:
             items.append(("object-locked", pgettext("change", "Lock {name}").format(name=lk.target),
@@ -429,14 +435,15 @@ class DriversPage(Page):
                                    "package.",
                                    "Otherwise every new kernel would bring it back, and with it the {n} firmware "
                                    "packages.", len(fw)).format(n=len(fw))))
-        means = _("the computer works the same. If one day you connect a device that needs one of these packages, "
-                  "this page tells you, and you can put it back with one click.")
+        means = _("the computer works the same. If one day you connect a device that needs firmware or microcode "
+                  "that is gone, this page tells you, and you can put it back with one click; printer drivers and the "
+                  "other packages you install again from Packages.")
         if locks:
             means += " " + _("The lock can be removed in Locks.")
         means += " " + _("Everything goes to the queue: nothing changes until you apply it.")
         answer = ask_change(
-            self, _("Remove what this computer doesn't need?"), window_title=_("Not needed for this computer"),
-            icon_name="cpu|computer", lead=_("Zypp Desk will do this, in this order:"), items=items,
+            self, _("Remove what this computer does not need?"), window_title=_("Not needed for this computer"),
+            icon_name="cpu|computer", lead=_("Zypp Desk will put this in the queue, in this order:"), items=items,
             means=means, commands_=self._commands(actions),
             help_topic="drivers", buttons=[("no", _("Not yet"), False),
                                            ("simulate", _("Put it in the queue and simulate"), False),
@@ -552,7 +559,7 @@ class DriversPage(Page):
             series=series), detail, names))
         means = _("after the next restart, the {card} uses NVIDIA's driver instead of nouveau: faster, with video "
                   "decoding in the card and CUDA. NVIDIA's part is proprietary: nobody outside NVIDIA can check or fix "
-                  "its code, and NVIDIA's licence applies.").format(card=p.get("model") or p["device"])
+                  "its code, and NVIDIA's license applies.").format(card=p.get("model") or p["device"])
         if plan.get("legacy"):
             means += " " + _("This old series only works in an X11 session, not in Wayland.")
         means += " " + _("It goes to the queue: nothing changes until you apply it.")
@@ -581,7 +588,7 @@ class DriversPage(Page):
                 name=p["repo"]["name"]), _("openSUSE's non-free repository: programs openSUSE may share but not as "
                                            "free software.")))
         items.append(("network-wireless", _("Install Broadcom's driver wl"),
-                      _("From openSUSE's non-free repository (repo-non-oss): Broadcom's licence does not allow it "
+                      _("From openSUSE's non-free repository (repo-non-oss): Broadcom's license does not allow it "
                         "to be shipped as free software."), p["packages"]))
         means = _("after the next restart, the {card} ({chip}) works with Broadcom's driver wl. It switches off the "
                   "free drivers b43, bcma, brcmfmac, brcmsmac and ssb, which no other device of this computer uses. "

@@ -12,8 +12,8 @@ from .. import flatpak, question
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
-from ..txqueue import Action, installation_label
-from ..ui import Card, Page, RoomSplitter, button, error_box, heading, muted
+from ..txqueue import Action, flatpak_installation, installation_label
+from ..ui import Card, FlowLayout, Page, RoomSplitter, button, error_box, heading, muted
 from .markbar import amp, flash_queued, queue_label
 
 FLATHUB = ("flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
@@ -92,6 +92,8 @@ class FlatpakPage(Page):
 
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
+        # (installation, app ID) → the update waiting: an app or runtime may be in both installations, each with its
+        # own update (or none)
         self.updates = {}
         self.eol = {}  # app ID → (message, replacement) for apps that are no longer maintained
         self.selected = None  # (kind, row): kind is "installed" or "search"
@@ -123,20 +125,25 @@ class FlatpakPage(Page):
         self.t_inst.currentItemChanged.connect(lambda cur, _p: self._select("installed", cur))
         self.t_inst.currentItemChanged.connect(lambda _c, _p: self._inst_buttons())
         # the switch above the list, the actions below it: one row of everything was too wide in French.
-        # Both actions only add to the queue: "To the queue:" in front of the row says so (none is green)
+        # Both actions only add to the queue: "To the queue:" in front of the row says so (none is green).
+        # The row keeps to the right and wraps onto a second line only when there is no room for it (German and
+        # French, a 1,020 pixel window: visual.md #6 of the review of 0.6.2); so do the rows of the other tabs.
+        # "Also delete its data" is not tied to its button: together they would not fit 940 px in Catalan when no
+        # app is chosen ("Desinstal·la l'aplicació seleccionada"); wrapped, it stays right above it
         il.addWidget(self.show_runtimes)
-        ib = QHBoxLayout()
+        ib_box = QWidget(inst)
+        ib = FlowLayout(ib_box, right=True)
         ib.addWidget(queue_label(self))
         self.up_btn = button(_("Update the selected app"), "system-software-update", self.queue_update)
         ib.addWidget(self.up_btn)
-        ib.addStretch(1)
         self.delete_data = QCheckBox(_("Also delete its data"), self)
-        self.delete_data.setToolTip(_("With the app, its data in your home folder goes too (--delete-data)."))
+        self.delete_data.setToolTip(_("With the app, its data in your home folder (~/.var/app) goes too, and the "
+                                      "permissions you gave it."))
         ib.addWidget(self.delete_data)
         self.un_btn = button(_("Uninstall the selected app"), "edit-delete", self.queue_uninstall)
         ib.addWidget(self.un_btn)
         il.addWidget(self.t_inst, 1)
-        il.addLayout(ib)
+        il.addWidget(ib_box)
         self.tabs.addTab(inst, _("Installed"))
         # search
         srch = QWidget(self)
@@ -158,8 +165,8 @@ class FlatpakPage(Page):
         self.t_search.currentItemChanged.connect(lambda cur, _p: self._select("search", cur))
         self.t_search.currentItemChanged.connect(lambda _c, _p: self._install_button())
         sl.addWidget(self.t_search, 1)
-        sb = QHBoxLayout()
-        sb.addStretch(1)
+        sb_box = QWidget(srch)
+        sb = FlowLayout(sb_box, right=True)
         sb.addWidget(queue_label(self))
         self.target = QComboBox(self)
         self.target.addItem(installation_label("system"), "system")
@@ -169,7 +176,7 @@ class FlatpakPage(Page):
         sb.addWidget(self.target)
         self.inst_btn = button(_("Install the selected app"), "list-add", self.queue_install)
         sb.addWidget(self.inst_btn)
-        sl.addLayout(sb)
+        sl.addWidget(sb_box)
         self.tabs.addTab(srch, _("Search"))
         # remotes
         rem = QWidget(self)
@@ -177,8 +184,8 @@ class FlatpakPage(Page):
         self.t_rem = _tree([_("Name"), _("Title"), _("Address"), _("Installation"), _("Enabled")], rem)
         self.t_rem.currentItemChanged.connect(lambda _c, _p: self._remote_buttons())
         rl.addWidget(self.t_rem, 1)
-        rb = QHBoxLayout()
-        rb.addStretch(1)
+        rb_box = QWidget(rem)
+        rb = FlowLayout(rb_box, right=True)
         # a remote changes at once (after its question): these do not go through the queue
         self.rem_add_btn = button(_("Add a remote…"), "list-add", self.add_remote)
         self.rem_add_btn.setToolTip(_("A window asks for its name and address; then a question shows the exact "
@@ -188,7 +195,7 @@ class FlatpakPage(Page):
         self.rem_remove_btn = button(_("Remove a remote…"), "list-remove", self.remove_remote)
         for b in (self.rem_add_btn, self.rem_toggle_btn, self.rem_remove_btn):
             rb.addWidget(b)
-        rl.addLayout(rb)
+        rl.addWidget(rb_box)
         self.tabs.addTab(rem, _("Remotes"))
 
         self.details = QTextBrowser(self)
@@ -221,9 +228,9 @@ class FlatpakPage(Page):
         split.setSizes([560, 320])
         split.setChildrenCollapsible(False)
         lay = QVBoxLayout(self)
-        intro = muted(_("Flatpak apps run isolated from the system and update separately from zypper. "
-                        "Changes go to the same queue; flatpak asks for the password itself when the app is "
-                        "for every user."))
+        intro = muted(_("Flatpak apps run isolated from the system and update separately from zypper. Changes go "
+                        "to the same queue; for apps for every user it asks for the administrator password, as "
+                        "zypper does. Remotes and unused runtimes change at once, after a question."))
         intro.setMaximumWidth(800)  # short lines, as in Settings
         top = QHBoxLayout()
         top.addWidget(intro, 1)
@@ -282,6 +289,11 @@ class FlatpakPage(Page):
             flash_queued(self._up_all, self._update_all_label)
 
     @staticmethod
+    def _update_key(r):
+        """The key of an installed row in self.updates: its installation and its ID."""
+        return flatpak_installation(r.get("installation")), r.get("application") or ""
+
+    @staticmethod
     def _name(r):
         """The name of a row for a button, or None when it is too long for one."""
         name = (r or {}).get("name") or (r or {}).get("application") or ""
@@ -294,7 +306,7 @@ class FlatpakPage(Page):
         nothing_yet = _("Nothing changes until you apply the queue.")
         if not self.up_btn.property("flashing"):
             self.up_btn.setText(_("Update {name}").format(name=name) if name else _("Update the selected app"))
-            waiting = bool(r) and (not self._updates_known or r["application"] in self.updates)
+            waiting = bool(r) and (not self._updates_known or self._update_key(r) in self.updates)
             self.up_btn.setEnabled(waiting)
             if not r:
                 self.up_btn.setToolTip(_("Choose an app in the list first."))
@@ -420,7 +432,7 @@ class FlatpakPage(Page):
 
     def _updates_loaded(self, rows, err):
         if not err:
-            self.updates = {r["application"]: r for r in rows}
+            self.updates = {self._update_key(r): r for r in rows}
             self._updates_known = True
             self._paint_installed()
             self._inst_buttons()
@@ -432,13 +444,15 @@ class FlatpakPage(Page):
         for i in range(self.t_inst.topLevelItemCount()):
             it = self.t_inst.topLevelItem(i)
             r = it.data(0, Qt.ItemDataRole.UserRole)
-            state = self.ctx.queue.flatpak_state(r["application"])
+            # this copy's own change and update (the same app may be in both installations)
+            state = self.ctx.queue.flatpak_state(r["application"], flatpak_installation(r.get("installation")))
+            waiting = self._update_key(r) in self.updates
             text, color = "", None
             if state == "flatpak-uninstall":
                 text, color = _("Will be uninstalled"), "#da4453"
-            elif state == "flatpak-update" and r["application"] in self.updates:
+            elif state == "flatpak-update" and waiting:
                 text, color = _("Will be updated"), "#27ae60"
-            elif r["application"] in self.updates:
+            elif waiting:
                 # the theme's link colour: a fixed blue is hard to read on a dark background
                 text, color = _("Update available"), self.palette().color(QPalette.ColorRole.Link).name()
             elif r["application"] in self.eol:
@@ -592,7 +606,9 @@ class FlatpakPage(Page):
             self.reload()
 
     def remove_unused(self):
-        # the system installation as root (the same password as zypper), then the user's own
+        # the system installation as root (the same password as zypper), then the user's own. As root, flatpak
+        # still counts what the apps of the user's own installation use: the helper points it there
+        # (FLATPAK_USER_DIR), so a system runtime that only an app "only for you" uses stays
         steps = [Step("flatpak-system", ["uninstall", "--system", "--noninteractive", "-y", "--unused"]),
                  Step("flatpak", ["uninstall", "--user", "--noninteractive", "-y", "--unused"], cond="always")]
         if question.confirm(

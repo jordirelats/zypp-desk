@@ -391,7 +391,7 @@ class LocalesPage(Page):
         self.search.setPlaceholderText(_("Search for a language…"))
         self.search.setClearButtonEnabled(True)
         self.search.addAction(icon("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
-        self.search.setMinimumWidth(140)
+        self.search.setMinimumWidth(100)  # the filter buttons beside it set the list's narrowest width
         self.search.textEdited.connect(self._typed)
         self.search.textChanged.connect(lambda _t: self._search_timer.start())
         bh.addWidget(self.search, 1)
@@ -450,6 +450,9 @@ class LocalesPage(Page):
         self.grid.setVerticalSpacing(6)
         self.grid.setColumnStretch(1, 1)
         self._kv_labels = []
+        # the names of the lines wrap and take at most 45 % of the card: unwrapped, they took the whole width and
+        # left the values a column of 25 to 55 px, a word per line
+        self.grid_box.installEventFilter(self)
         right.lay.addWidget(self.grid_box)
         self.c_means = plain_label("", right)
         self.c_means.setStyleSheet(INFO_BOX)
@@ -749,17 +752,29 @@ class LocalesPage(Page):
         if self.current and self._codes_for(self.current) == codes:
             self._show_card(self.current)
 
+    def eventFilter(self, obj, ev):
+        if obj is getattr(self, "grid_box", None) and ev.type() == QEvent.Type.Resize:
+            self._fit_keys()
+        return super().eventFilter(obj, ev)
+
+    def _fit_keys(self):
+        most = max(80, int(self.grid_box.width() * 0.45))
+        for key, _value in self._kv_labels:
+            if key.maximumWidth() != most:
+                key.setMaximumWidth(most)
+
     def _kv(self, rows):
         """Name: value lines (the labels are reused while browsing)."""
         while len(self._kv_labels) < len(rows):
             i = len(self._kv_labels)
-            key = muted("", self.grid_box, wrap=False)
+            key = muted("", self.grid_box, wrap=True)
             key.setTextFormat(Qt.TextFormat.PlainText)
             value = plain_label("", self.grid_box)
             value.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             self.grid.addWidget(key, i, 0, Qt.AlignmentFlag.AlignTop)
             self.grid.addWidget(value, i, 1)
             self._kv_labels.append((key, value))
+            self._fit_keys()
         for i, (key, value) in enumerate(self._kv_labels):
             if i < len(rows):
                 key.setText(rows[i][0])
@@ -824,8 +839,8 @@ class LocalesPage(Page):
                 self.c_button.setText(pgettext("language", "Remove {language}").format(language=name) if name else
                                       pgettext("language", "Remove it"))
                 self.c_button.setIcon(icon("list-remove"))
-                self.c_button.setToolTip(_("Puts its removal in the queue: zypper no longer installs its "
-                                           "translations once you apply it.") + "\n"
+                self.c_button.setToolTip(_("Puts its removal in the queue: once you apply it, zypper removes its "
+                                           "translations and no longer installs them.") + "\n"
                                          + self.command("locale-remove", code))
                 cmd_kind = "locale-remove"
             else:
@@ -850,10 +865,10 @@ class LocalesPage(Page):
         if code == ENGLISH:
             return _("always there: the programs are written in English")
         if kind == "locale-add":
-            return _("you don't have it; it is in the queue to be added")
+            return _("you do not have it; it is in the queue to be added")
         if kind == "locale-remove":
             return _("you have it; it is in the queue to be removed")
-        return pgettext("language", "you have it") if requested else _("you don't have it")
+        return pgettext("language", "you have it") if requested else _("you do not have it")
 
     def _package_rows(self, code, requested):
         codes = self._codes_for(code)
@@ -897,7 +912,7 @@ class LocalesPage(Page):
     def _means_text(self, code, requested, kind, is_system):
         if code == ENGLISH:
             return _("The programs are written in English: it is always there and needs no translation packages.")
-        window = _("The language of the window does not change: that is chosen in Plasma's settings.")
+        window = _("The language of the window does not change: that is chosen in the settings of your desktop.")
         if kind == "locale-add":
             text = _("When the queue is applied, zypper installs the translations of the programs you have into it, "
                      "and from then on those of the programs you install.") + " " + window

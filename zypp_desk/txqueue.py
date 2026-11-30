@@ -141,7 +141,9 @@ class Action:
                 return _w("security-high", pgettext("change", "Trust the key of the project {project}").format(
                     project=project), _("Then the computer accepts the programs that come from this project. "
                                         "Fingerprint {end}.").format(end=fpr))
-            repo = _key_repo(self, actions)
+            # "the key of the repository" only when it was downloaded for it (Search online, Drivers): a key that came
+            # in a file (a .zdesk) is linked to its repository too, but nothing says whose key it is but its name
+            repo = _key_repo(self, actions) if o.get("fetched_from") else None
             if repo is not None:
                 title = pgettext("change", "Trust the key of the repository “{name}”").format(
                     name=repo.opts.get("name") or repo.target)
@@ -214,19 +216,30 @@ class Action:
                                                                  installation=installation_label(o.get("installation"))))
         if k == "flatpak-uninstall":
             return _w("flatpak-discover", pgettext("change", "Uninstall the Flatpak app {app}").format(app=t),
-                      _("Its data in your home folder is deleted too.") if o.get("delete_data") else
-                      _("Its data stays in your home folder."))
+                      self._twin_note(actions) + (_("Its data in your home folder is deleted too.")
+                                                  if o.get("delete_data") else
+                                                  _("Its data stays in your home folder.")))
         if k == "flatpak-update":
             if t == "*":
                 return _w("flatpak-discover", pgettext("change", "Update every Flatpak app"),
                           _("And the runtimes they use."))
             return _w("flatpak-discover", pgettext("change", "Update the Flatpak app {app}").format(app=t),
-                      _("And the runtime it uses, if it needs a new one."))
+                      self._twin_note(actions) + _("And the runtime it uses, if it needs a new one."))
         if k == "firmware":
             return _w("cpu|computer", pgettext("change", "Update the firmware of {name} to {version}").format(
                 name=o.get("name") or t, version=o.get("version") or "?"),
                 _("Keep the computer plugged in. It may need a restart to finish."))
         return _w("system-run", f"{k} {t}")
+
+    def _twin_note(self, actions):
+        """'The copy for every user. ' when the queue also changes the same Flatpak app in the other installation:
+        two lines with the same title must say which copy each one is about."""
+        mine = flatpak_installation(self)
+        if not any(a is not self and a.kind == self.kind and a.target == self.target
+                   and flatpak_installation(a) != mine for a in actions):
+            return ""
+        # TRANSLATORS: {installation} is "for every user" or "only for you"
+        return _("The copy {installation}.").format(installation=installation_label(mine)) + " "
 
     def _install_words(self, actions, installed):
         t, o = self.target, self.opts
@@ -485,10 +498,14 @@ def step_actions(step):
 # ------------------------------------------------------------------ what needs what
 # Which signing key belongs to which repository waiting in the queue. Only links that someone made on purpose
 # (a key's name is whatever its maker wrote in it, so it never links a key):
-# - the key was fetched for that repository, from its own address or its .repo file (opts for_repo=<alias>);
+# - the key goes with that repository: fetched for it, from its own address or its .repo file, or brought with it
+#   in a .zdesk file (opts for_repo=<alias>);
 # - the key was fetched from an OBS project's own address (opts project=<project>): it signs that project's
 #   repositories, and those of its subprojects that have no key of their own; the repository's address holds the
 #   project (…/repositories/home:/jordirelats/openSUSE_Factory/).
+# Where a key was downloaded from (opts fetched_from=<url>) only changes how the Apply question names it: "the key of
+# the project X" needs the key to come from that project's own repository (OBS publishes it in it, at
+# repodata/repomd.xml.key); a key that came in a file is "the signing key “<the name gpg reads in it>”".
 
 
 def obs_project(url):
@@ -510,13 +527,24 @@ def _key_repo(key, actions):
     return next((a for a in actions if a.kind == "repo-add" and a.target == alias), None)
 
 
+def _under(url, base):
+    """True when url is base itself or below it ('…/openSUSE_Factory/repodata/repomd.xml.key' below
+    '…/openSUSE_Factory/'), compared without the query and the fragment."""
+    url = (url or "").split("#", 1)[0].split("?", 1)[0]
+    base = (base or "").split("#", 1)[0].split("?", 1)[0].rstrip("/")
+    return bool(base) and "://" in base and (url == base or url.startswith(base + "/"))
+
+
 def key_project(key, actions=()):
     """The OBS project whose key this is, only when that is known for sure: the import says so (opts project=), or
-    the key was fetched for a queued OBS repository (opts for_repo=); else None."""
+    the key was downloaded from the address of a queued OBS repository it was fetched for (opts for_repo= and
+    fetched_from=); else None. A key that came in a file is never called a project's: the file only says so."""
     if key.opts.get("project"):
         return key.opts["project"]
     repo = _key_repo(key, actions)
-    return obs_project(repo.opts.get("url")) if repo is not None else None
+    if repo is None or not _under(key.opts.get("fetched_from"), repo.opts.get("url")):
+        return None
+    return obs_project(repo.opts.get("url"))
 
 
 def keys_for_repo(repo, keys):
@@ -654,11 +682,38 @@ def installation_label(inst):
     return _("for every user") if inst != "user" else _("only for you")
 
 
+def flatpak_installation(action_or_inst):
+    """'user' or 'system': the Flatpak installation a change is for (or an installation's name, as flatpak list
+    says it). Any other is the system's: the queue runs it with --system, and an app from Flathub goes there when
+    nothing says otherwise."""
+    inst = action_or_inst.opts.get("installation") if isinstance(action_or_inst, Action) else action_or_inst
+    return "user" if inst == "user" else "system"
+
+
+# An app ID, as flatpak checks it: the name of the folder that holds its data in a home folder (~/.var/app/<id>)
+FLATPAK_ID_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+")
+
+
+def flatpak_app_id(target):
+    """'org.gimp.GIMP' for 'org.gimp.GIMP', 'org.gimp.GIMP//beta' or 'app/org.gimp.GIMP/x86_64/stable'; None
+    when it is not an app ID (it never makes a path with '/' or '..')."""
+    t = target or ""
+    if t.startswith(("app/", "runtime/")):
+        parts = t.split("/")
+        t = parts[1] if len(parts) > 1 else ""
+    t = t.split("//", 1)[0]
+    return t if FLATPAK_ID_RE.fullmatch(t) else None
+
+
 def _key(action):
     """What an action is about: the package for 'vlc', 'vlc=3.0' or 'packman:vlc', 'pattern:devel_basis' for that
-    pattern, the target of the other kinds."""
+    pattern, 'system/org.gimp.GIMP' for a Flatpak change of the system installation (each installation has its own
+    copy of an app: their changes do not replace each other; '*', every update, is of both), the target of the other
+    kinds."""
     if action.kind in PKG_KINDS:
         return pkg_ident(action)
+    if action.kind.startswith("flatpak-") and action.target != "*":
+        return f"{flatpak_installation(action)}/{action.target}"
     return action.opts.get("package") or action.target.split("=")[0]
 
 
@@ -798,9 +853,15 @@ class TxQueue(QObject):
                 return a.kind  # also 'packman:vlc' (queued from Search online) for vlc
         return None
 
-    def flatpak_state(self, app):
+    def flatpak_state(self, app, installation=None):
+        """The queued Flatpak change of this app ('flatpak-install', 'flatpak-uninstall', 'flatpak-update'), or
+        None. With installation ('system' or 'user'), only a change of that installation's copy (or the update of
+        every app); without it, a change of either."""
+        want = None if installation is None else flatpak_installation(installation)
         for a in self._actions:
-            if a.kind.startswith("flatpak-") and a.target in (app, "*"):
+            if not a.kind.startswith("flatpak-"):
+                continue
+            if a.target == "*" or (a.target == app and (want is None or flatpak_installation(a) == want)):
                 return a.kind
         return None
 
@@ -863,10 +924,14 @@ class TxQueue(QObject):
 
     # ---------------------------------------------------------- commands
     def not_simulable(self):
-        """Installs that name a repository still waiting in the queue ('alias:package'): zypper does not know
-        that repository until the queue runs, so a dry run would only say it cannot find them."""
-        new_aliases = {a.target for a in self.of("repo-add")}
-        return [a for a in self.of("install") if ":" in a.target and a.target.split(":", 1)[0] in new_aliases]
+        """Installs from a repository that the queue only adds or enables when it runs ('alias:package', or an
+        install that names its repository in opts alias= or repo=, see install_alias): zypper does not know that
+        repository yet, or does not look at it while it is disabled, so a dry run would only say it cannot find
+        them (zypper.md #8 of the review of 0.6.2: Broadcom's driver with repo-non-oss disabled). A new address
+        that also enables the repository counts too (a change of its settings joins the new address, see add)."""
+        waiting = {a.target for a in self.of("repo-add")} | {
+            a.target for a in self.of("repo-modify", "repo-url") if a.opts.get("enabled") is True}
+        return [a for a in self.of("install") if install_alias(a) in waiting]
 
     def package_args(self, dry_run=False):
         """The zypper commands for packages, each one a list of arguments.
@@ -1031,7 +1096,18 @@ class TxQueue(QObject):
         """The Flatpak changes. The system installation's run as root through the helper ("flatpak-system", with
         --system): openSUSE asks for the administrator password for them, and with --noninteractive flatpak
         cannot ask it itself; through the helper it is the same password as zypper, kept for five minutes. The
-        user's own installation's run as the user, with --user: they need no password."""
+        user's own installation's run as the user, with --user: they need no password.
+
+        As root, flatpak would also look at root's own installation when it works out what nothing uses ('update'
+        without names uninstalls the end-of-life runtimes nothing uses): the helper points it at the user's
+        (FLATPAK_USER_DIR). Running these as the user instead cannot work: with -y flatpak tells polkit not to ask
+        for the password, and without -y it answers "n" to its own question when there is no terminal.
+
+        "Also delete its data" of an app for every user: root never gets --delete-data (it would delete root's
+        folder, not the user's, and then fail without a session bus). After the uninstall the user's data folder
+        (~/.var/app/<id>) is deleted as the user, and the app's permissions are reset, as flatpak's --delete-data
+        does. Those steps carry no change of the queue: when the uninstall worked, it leaves the queue even if they
+        fail (another try would only fail: the app is gone), and the terminal says what failed."""
         out = []
 
         def step(acts, inst, args, names=()):
@@ -1045,15 +1121,30 @@ class TxQueue(QObject):
 
         groups = {}
         for a in self.of("flatpak-install"):
-            groups.setdefault((a.opts.get("installation") or "system", a.opts.get("remote", "flathub")), []).append(a)
+            groups.setdefault((flatpak_installation(a), a.opts.get("remote", "flathub")), []).append(a)
         for (inst, remote), acts in groups.items():
             step(acts, inst, ["install", "--noninteractive", "-y"], [remote, *(a.target for a in acts)])
         groups = {}
         for a in self.of("flatpak-uninstall"):
-            groups.setdefault((a.opts.get("installation") or "system", bool(a.opts.get("delete_data"))), []).append(a)
+            inst = flatpak_installation(a)
+            # the user's own: flatpak deletes the data itself, as the user
+            delete = inst == "user" and bool(a.opts.get("delete_data"))
+            groups.setdefault((inst, delete), []).append(a)
         for (inst, delete), acts in groups.items():
             step(acts, inst, ["uninstall", "--noninteractive", "-y", *(["--delete-data"] if delete else [])],
                  [a.target for a in acts])
+            if inst == "user":
+                continue
+            ids = [i for i in dict.fromkeys(flatpak_app_id(a.target) for a in acts if a.opts.get("delete_data")) if i]
+            if ids:
+                data = os.path.join(os.path.expanduser("~"), ".var", "app")
+                st = Step("rm", ["-rf", "--", *(os.path.join(data, i) for i in ids)], root=False)
+                st.actions = []
+                out.append(st)
+                for i in ids:
+                    st = Step("flatpak", ["permission-reset", "--", i], root=False)
+                    st.actions = []
+                    out.append(st)
         ups = self.of("flatpak-update")
         if any(a.target == "*" for a in ups):  # every update, of both installations
             step(ups, "system", ["update", "--noninteractive", "-y"])
@@ -1061,7 +1152,7 @@ class TxQueue(QObject):
         else:
             groups = {}
             for a in ups:
-                groups.setdefault(a.opts.get("installation") or "system", []).append(a)
+                groups.setdefault(flatpak_installation(a), []).append(a)
             for inst in sorted(groups, key=lambda i: i != "system"):
                 step(groups[inst], inst, ["update", "--noninteractive", "-y"], [a.target for a in groups[inst]])
         return out

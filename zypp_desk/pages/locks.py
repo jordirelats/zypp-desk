@@ -373,12 +373,17 @@ class LockCard(QWidget):
         elif pend == "unlock":
             self._note(_("It will be unlocked when you apply the queue. Then zypper may install, update or remove "
                          "it again."), "green", "object-unlocked")
-        elif pattern:
-            self._note(_("Locked: zypper does not install, remove or update any package whose name matches it "
-                         "until you unlock it."), "orange", "object-locked")
         else:
-            self._note(_("Locked: zypper does not install, remove or update it until you unlock it."), "orange",
-                       "object-locked")
+            text = (_("Locked: zypper does not install, remove or update any package whose name matches it until "
+                      "you unlock it.") if pattern else
+                    _("Locked: zypper does not install, remove or update it until you unlock it."))
+            # a lock of some versions, or of one repository, holds only those
+            if lk.get("range"):
+                text += " " + _("The lock only covers the versions {range}.").format(range=lk["range"])
+            if lk.get("repo"):
+                text += " " + _("The lock only covers what comes from {repo}.").format(
+                    repo=self.page.repo_name(lk["repo"]))
+            self._note(text, "orange", "object-locked")
         self._row("now", _("Loading…"))
         self._row("new", "")
         self._row("avail", "")
@@ -424,7 +429,7 @@ class LockCard(QWidget):
         d = found[0] if found else None
         if d is None:
             self._row("now", _("not installed"))
-            self._row("avail", _("no package has this name now: “Clean the useless locks” takes this lock away"))
+            self._row("avail", _("no package has this name now: “Clean the useless locks…” takes this lock away"))
             return
         if d.get("summary"):
             self.summary.setText(d["summary"])
@@ -453,7 +458,7 @@ class LockCard(QWidget):
             elif repo:
                 self._row("avail", _("none in the repository {repo}").format(repo=self.page.repo_name(repo)))
             else:
-                self._row("avail", _("no package has this name now: “Clean the useless locks” takes this lock away"))
+                self._row("avail", _("no package has this name now: “Clean the useless locks…” takes this lock away"))
 
     @staticmethod
     def _held_text(edition, held):
@@ -476,7 +481,7 @@ class LockCard(QWidget):
             self._row("avail", ngettext("{n} package matches it: {names}", "{n} packages match it: {names}",
                                         len(found)).format(n=len(found), names=names(found)))
         else:
-            self._row("avail", _("no package matches it now: “Clean the useless locks” takes this lock away"))
+            self._row("avail", _("no package matches it now: “Clean the useless locks…” takes this lock away"))
 
     # ------------------------------------------------------------ buttons
     def _main(self):

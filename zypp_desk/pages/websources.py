@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Web sources: programs installed from RPM files downloaded from the web, and their new versions.
+"""Programs from the web: programs installed from RPM files downloaded from the web, and their new versions.
 
 Under the list, "Bridge packages" (pages/bridges.py): the packages Zypp Desk made so that programs made for
 Fedora could be installed, and whether each one is still needed. A new version of a program from the web is
@@ -111,6 +111,7 @@ class SourceDialog(QDialog):
 
     def __init__(self, local, source=None, default_folder="", package=None, parent=None):
         super().__init__(parent)
+        self._closed = False  # set when it closes: the answer of “Look for it on GitHub” may come later
         self.local = local
         # what the button that opens it says: "Follow a program…", "Follow {name}…" or "Edit {name}…"
         if source:
@@ -278,7 +279,13 @@ class SourceDialog(QDialog):
         self.repo.setPlaceholderText(_("Searching…"))
         run_async(github_guess, name, on_done=self._found)
 
+    def done(self, result):
+        self._closed = True
+        super().done(result)
+
     def _found(self, hits, err):
+        if self._closed:
+            return  # the window was closed meanwhile
         self.repo.setPlaceholderText(_("owner/project on github.com"))
         if err:
             error_box(self, self.windowTitle(), str(err)[:300])
@@ -309,11 +316,19 @@ class SourceDialog(QDialog):
             error_box(self, self.windowTitle(), _("Fill in every field. Addresses must start with https://."))
             return
         if kind in ("github", "page"):
+            pattern = self.gpattern.text() if kind == "github" else self.ppattern.text()
             try:
-                re.compile(self.gpattern.text() if kind == "github" else self.ppattern.text())
+                re.compile(pattern)
             except re.error as e:
                 self.adv.setChecked(True)
                 error_box(self, self.windowTitle(), _("The regular expression is not valid: {error}").format(error=e))
+                return
+            if not websources.usable_pattern(pattern.strip()):
+                self.adv.setChecked(True)
+                error_box(self, self.windowTitle(), _(
+                    "This regular expression could take too long on some names, and Zypp Desk would stop "
+                    "meanwhile. Write a simpler one: without a repeated group such as (…)+ or (…)*, without a back "
+                    "reference, and with only a few * or +."))
                 return
         self.accept()
 
@@ -416,7 +431,7 @@ class WebSourcesPage(Page):
     # a new version queued): the Updates and Applications pages look again
     sources_changed = Signal()
     key = "websources"
-    title = _("Web sources")
+    title = _("Programs from the web")
     icon_name = "internet-web-browser"
 
     def __init__(self, ctx, parent=None):
@@ -874,13 +889,17 @@ class WebSourcesPage(Page):
                 tip = _("Zypp Desk is looking for its latest version.")
             elif s and f and not f.get("url"):
                 text = _("No file found for {name}").format(name=short) if short else text
-                tip = _("No file of its latest release matches. Check where it is published (Edit…).")
+                tip = (_("No file of its latest release matches. Check where it is published with “Edit {name}…”.")
+                       .format(name=short) if short else
+                       _("No file of its latest release matches. Check where it is published."))
             elif s and f and not worth:
                 text = _("{name} is up to date").format(name=short) if short else text
                 tip = _("You already have the latest version.")
             elif worth:
-                tip = _("Downloads {file} ({size}) from {where}, checks its SHA-256 and its signature, and puts it in "
-                        "the queue. Nothing is installed until you apply the queue.").format(
+                tip = (_("Downloads {file} ({size}) from {where}, checks its SHA-256 and its signature, and puts it "
+                         "in the queue. Nothing is installed until you apply the queue.") if f.get("sha256") else
+                       _("Downloads {file} ({size}) from {where}, checks its signature and puts it in the queue (it "
+                         "may ask first). Nothing is installed until you apply the queue.")).format(
                     file=f.get("asset") or name, size=fmt_size(f.get("size")) if f.get("size") else "?",
                     where=websources.origin_text(s))
             else:

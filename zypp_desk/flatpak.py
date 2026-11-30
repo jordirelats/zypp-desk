@@ -5,6 +5,8 @@ Changes (install, uninstall, update) go through the queue (txqueue.flatpak_steps
 installation run as root through the helper ("flatpak-system"), with the same password as zypper: openSUSE asks
 for the administrator password for them, and with --noninteractive flatpak cannot ask it itself ("Flatpak system
 operation Deploy not allowed for user"). Those of the user's own installation run as the user: they need none.
+As root, flatpak still sees the user's own installation when it works out what nothing uses (the helper sets
+FLATPAK_USER_DIR): an app installed only for the user may run on a runtime of the system installation.
 """
 
 import os
