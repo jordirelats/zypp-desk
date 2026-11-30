@@ -9050,6 +9050,10 @@ msgstr ""
 "\n"
 "Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
 "\n"
+"Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
+"\n"
+"Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer).Desat a {file}.\n"
+"\n"
 "Copia'l a l'altre ordinador i obre'l allà amb Zypp Desk (Configuració → Canvia d'ordinador, o obre el fitxer)."
 
 #: zypp_desk/pages/migrate.py:227
@@ -13133,18 +13137,18 @@ msgstr "Allibera espai aviat: els altres programes també necessiten lloc."
 
 #: zypp_desk/pages/updates.py:450
 msgid "Each part is downloaded completely before it is installed, so if a download fails nothing of that part is installed, and the system stays as the previous part left it. Then a normal update finishes what is left."
-msgstr "Cada part es baixa sencera abans d'instal·lar-la: si una baixada falla, d'aquella part no s'instal·la res, i el sistema queda com l'havia deixat la part anterior. Al final, una actualització normal acaba el que queda."
+msgstr "Cada tros es baixa sencer abans d'instal·lar-lo: si una baixada falla, d'aquell tros no s'instal·la res, i el sistema queda com l'havia deixat el tros anterior. Al final, una actualització normal acaba el que queda."
 
 #: zypp_desk/pages/updates.py:454
 msgid "Each part makes its own pair of snapshots."
-msgstr "Cada part fa el seu parell d'instantànies."
+msgstr "Cada tros fa el seu parell d'instantànies."
 
 #: zypp_desk/pages/updates.py:457
 #, python-brace-format
 msgid "It can be done in {n} part"
 msgid_plural "It can be done in {n} parts"
-msgstr[0] "Es pot fer en {n} part"
-msgstr[1] "Es pot fer en {n} parts"
+msgstr[0] "Es pot fer en {n} tros"
+msgstr[1] "Es pot fer en {n} trossos"
 
 #: zypp_desk/pages/updates.py:462
 msgid "Its changes cannot be split into parts."
@@ -13153,11 +13157,11 @@ msgstr "Els seus canvis no es poden partir a trossos."
 #: zypp_desk/pages/updates.py:464
 #, python-brace-format
 msgid "It would need more than {n} parts."
-msgstr "Caldrien més de {n} parts."
+msgstr "Caldrien més de {n} trossos."
 
 #: zypp_desk/pages/updates.py:466
 msgid "zypper kept finding problems in the parts, so Zypp Desk could not find parts that work."
-msgstr "zypper trobava problemes a les parts una vegada i una altra, i Zypp Desk no ha pogut trobar unes parts que funcionin."
+msgstr "zypper trobava problemes als trossos una vegada i una altra, i Zypp Desk no ha pogut trobar uns trossos que funcionin."
 
 #: zypp_desk/pages/updates.py:468
 #, python-brace-format
@@ -13923,7 +13927,7 @@ msgstr "zypper dup, només baixar"
 #: zypp_desk/pages/updates.py:2328
 #, python-brace-format
 msgid "The update in parts stopped at part {i} of {n}: the parts after it and the full update did not run. What it downloaded and did not install stays in the package cache, so the next try does not download it again."
-msgstr "L'actualització a trossos s'ha aturat a la part {i} de {n}: les parts següents i l'actualització completa no s'han executat. El que s'ha baixat i no s'ha instal·lat es queda a la memòria cau de paquets, i així el pròxim intent no ho torna a baixar."
+msgstr "L'actualització a trossos s'ha aturat al tros {i} de {n}: els trossos següents i l'actualització completa no s'han executat. El que s'ha baixat i no s'ha instal·lat es queda a la memòria cau de paquets, i així el pròxim intent no ho torna a baixar."
 
 #: zypp_desk/pages/updates.py:2348
 msgid "The free space could not be read, so the update cannot be split into parts. Nothing has been changed."
@@ -13946,15 +13950,15 @@ msgstr "Aquesta actualització és massa petita per fer-la a trossos: «Actualit
 #, python-brace-format
 msgid "Simulation of {n} part"
 msgid_plural "Simulation of {n} parts"
-msgstr[0] "Simulació d'una part"
-msgstr[1] "Simulació de {n} parts"
+msgstr[0] "Simulació d'un tros"
+msgstr[1] "Simulació de {n} trossos"
 
 #: zypp_desk/pages/updates.py:2409
 #, python-brace-format
 msgid "Checking the part with a simulation before asking…"
 msgid_plural "Checking each of the {n} parts with a simulation before asking…"
-msgstr[0] "Comprovant la part amb una simulació abans de preguntar…"
-msgstr[1] "Comprovant cadascuna de les {n} parts amb una simulació abans de preguntar…"
+msgstr[0] "Comprovant el tros amb una simulació abans de preguntar…"
+msgstr[1] "Comprovant cadascun dels {n} trossos amb una simulació abans de preguntar…"
 
 #: zypp_desk/pages/updates.py:2445
 #, python-brace-format
@@ -13963,7 +13967,7 @@ msgstr "Queden per a l'actualització completa del final (per actualitzar-los ca
 
 #: zypp_desk/pages/updates.py:2451
 msgid "zypper could not simulate a part of the update, so nothing has been changed:"
-msgstr "zypper no ha pogut simular una part de l'actualització, i per això no s'ha canviat res:"
+msgstr "zypper no ha pogut simular un tros de l'actualització, i per això no s'ha canviat res:"
 
 #: zypp_desk/pages/updates.py:2459
 msgid "It cannot be done in these parts: checking them with simulations showed that they do not work on their own. The next question says what can be done."
@@ -13973,8 +13977,8 @@ msgstr "No es pot fer en aquests trossos: en comprovar-los amb simulacions, s'ha
 #, python-brace-format
 msgid "zypper dup, in {n} part"
 msgid_plural "zypper dup, in {n} parts"
-msgstr[0] "zypper dup, en {n} part"
-msgstr[1] "zypper dup, en {n} parts"
+msgstr[0] "zypper dup, en {n} tros"
+msgstr[1] "zypper dup, en {n} trossos"
 
 #: zypp_desk/pages/updates.py:2485
 #, python-brace-format
