@@ -1028,27 +1028,42 @@ class TxQueue(QObject):
         return out
 
     def flatpak_steps(self):
-        out, groups = [], {}
+        """The Flatpak changes. The system installation's run as root through the helper ("flatpak-system", with
+        --system): openSUSE asks for the administrator password for them, and with --noninteractive flatpak
+        cannot ask it itself; through the helper it is the same password as zypper, kept for five minutes. The
+        user's own installation's run as the user, with --user: they need no password."""
+        out = []
 
-        def step(acts, args):
-            st = Step("flatpak", args)
+        def step(acts, inst, args, names=()):
+            tail = ["--", *names] if names else []
+            if inst == "user":
+                st = Step("flatpak", [args[0], "--user", *args[1:], *tail])
+            else:
+                st = Step("flatpak-system", [args[0], "--system", *args[1:], *tail])
             st.actions = list(acts)
             out.append(st)
 
+        groups = {}
         for a in self.of("flatpak-install"):
-            groups.setdefault((a.opts.get("installation", "system"), a.opts.get("remote", "flathub")), []).append(a)
+            groups.setdefault((a.opts.get("installation") or "system", a.opts.get("remote", "flathub")), []).append(a)
         for (inst, remote), acts in groups.items():
-            step(acts, ["install", "--noninteractive", "-y", f"--{inst}", "--", remote, *(a.target for a in acts)])
+            step(acts, inst, ["install", "--noninteractive", "-y"], [remote, *(a.target for a in acts)])
         groups = {}
         for a in self.of("flatpak-uninstall"):
-            groups.setdefault((a.opts.get("installation", "system"), bool(a.opts.get("delete_data"))), []).append(a)
+            groups.setdefault((a.opts.get("installation") or "system", bool(a.opts.get("delete_data"))), []).append(a)
         for (inst, delete), acts in groups.items():
-            step(acts, ["uninstall", "--noninteractive", "-y", f"--{inst}", *(["--delete-data"] if delete else []),
-                        "--", *(a.target for a in acts)])
+            step(acts, inst, ["uninstall", "--noninteractive", "-y", *(["--delete-data"] if delete else [])],
+                 [a.target for a in acts])
         ups = self.of("flatpak-update")
-        if ups:
-            targets = [a.target for a in ups]
-            step(ups, ["update", "--noninteractive", "-y", *([] if "*" in targets else ["--", *targets])])
+        if any(a.target == "*" for a in ups):  # every update, of both installations
+            step(ups, "system", ["update", "--noninteractive", "-y"])
+            step(ups, "user", ["update", "--noninteractive", "-y"])
+        else:
+            groups = {}
+            for a in ups:
+                groups.setdefault(a.opts.get("installation") or "system", []).append(a)
+            for inst in sorted(groups, key=lambda i: i != "system"):
+                step(groups[inst], inst, ["update", "--noninteractive", "-y"], [a.target for a in groups[inst]])
         return out
 
     def simulation_steps(self):

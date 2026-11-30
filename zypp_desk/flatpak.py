@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Read-only queries to the flatpak command, run as the user.
 
-Changes (install, uninstall, update) go through the queue and run 'flatpak' as the user too:
-for the system installation flatpak asks polkit itself, so the usual password dialog appears.
+Changes (install, uninstall, update) go through the queue (txqueue.flatpak_steps). Those of the system
+installation run as root through the helper ("flatpak-system"), with the same password as zypper: openSUSE asks
+for the administrator password for them, and with --noninteractive flatpak cannot ask it itself ("Flatpak system
+operation Deploy not allowed for user"). Those of the user's own installation run as the user: they need none.
 """
 
 import os
@@ -70,8 +72,14 @@ def installed_from(remote, installation):
 
 
 def updates():
-    """Apps and runtimes with an update waiting, in every installation."""
-    return _table(["remote-ls", "--updates"], ["application", "version", "branch", "origin"], timeout=180)
+    """Apps and runtimes with an update waiting, in every installation, each with its "installation" ('system' or
+    'user'): the system's are updated as root, through the helper, and the user's as the user."""
+    out = []
+    for inst in ("system", "user"):
+        for r in _table(["remote-ls", "--updates", f"--{inst}"], ["application", "version", "branch", "origin"],
+                        timeout=180):
+            out.append(dict(r, installation=inst))
+    return out
 
 
 def search(term):

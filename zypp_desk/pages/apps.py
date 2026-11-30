@@ -1683,7 +1683,7 @@ class AppsPage(Page):
 
     def _queue_update(self, a):
         if a["kind"] == "flatpak":
-            self.ctx.queue.add(Action("flatpak-update", a["package"]))
+            self.ctx.queue.add(Action("flatpak-update", a["package"], installation=a.get("installation") or "system"))
         else:
             self.ctx.queue.add(Action("install", a["package"]))
 

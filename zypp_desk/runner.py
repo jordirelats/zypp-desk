@@ -37,6 +37,8 @@ ROOT_VERBS = {
     "snapper-rollback": "snapper rollback",
     "zypp-conf": "zypp.conf",
     "download-ahead": "download-ahead",
+    # the system installation of Flatpak, as root: the same password as zypper (txqueue.flatpak_steps)
+    "flatpak-system": "flatpak",
 }
 # Programs that run as the user (fwupd asks for the password itself, through polkit).
 USER_PROGRAMS = {"flatpak", "fwupdmgr"}

@@ -1199,8 +1199,8 @@ class UpdatesPage(Page):
         n = len(self.boxes)
         what = []
         for st in steps:
-            kind = "flatpak" if st.program == "flatpak" else "firmware"
-            count = sum(1 for r in rows if r["kind"] == kind)
+            kind = "flatpak" if st.program in ("flatpak", "flatpak-system") else "firmware"
+            count = len(getattr(st, "actions", None) or []) or sum(1 for r in rows if r["kind"] == kind)
             if kind == "flatpak":
                 st.band_title = ngettext("Then the ticked Flatpak app", "Then the {n} ticked Flatpak apps",
                                          count).format(n=count)
@@ -1788,7 +1788,8 @@ class UpdatesPage(Page):
             if row["kind"] == "repo":
                 out.append(Action("install", row["name"]))
             elif row["kind"] == "flatpak":
-                out.append(Action("flatpak-update", row["name"]))
+                out.append(Action("flatpak-update", row["name"],
+                                  installation=(row.get("data") or {}).get("installation") or "system"))
             elif row["kind"] == "firmware":
                 u = row["data"]
                 out.append(Action("firmware", u["id"], name=u["name"], version=u["new_version"]))
@@ -2023,7 +2024,8 @@ class UpdatesPage(Page):
                     self.ctx.queue.add(Action("install", row["name"]))
                     n += 1
                 elif row["kind"] == "flatpak":
-                    self.ctx.queue.add(Action("flatpak-update", row["name"]))
+                    self.ctx.queue.add(Action("flatpak-update", row["name"],
+                                              installation=(row.get("data") or {}).get("installation") or "system"))
                     n += 1
                 elif row["kind"] == "firmware":
                     u = row["data"]

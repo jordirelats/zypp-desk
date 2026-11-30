@@ -560,7 +560,7 @@ class FlatpakPage(Page):
     def queue_update(self):
         r = self._current_installed()
         if r:
-            self.ctx.queue.add(Action("flatpak-update", r["application"]))
+            self.ctx.queue.add(Action("flatpak-update", r["application"], installation=r.get("installation") or "system"))
             flash_queued(self.up_btn, self._inst_buttons)
 
     def queue_uninstall(self):
@@ -592,7 +592,9 @@ class FlatpakPage(Page):
             self.reload()
 
     def remove_unused(self):
-        st = Step("flatpak", ["uninstall", "--unused", "--noninteractive", "-y"])
+        # the system installation as root (the same password as zypper), then the user's own
+        steps = [Step("flatpak-system", ["uninstall", "--system", "--noninteractive", "-y", "--unused"]),
+                 Step("flatpak", ["uninstall", "--user", "--noninteractive", "-y", "--unused"], cond="always")]
         if question.confirm(
                 self, _("Remove the unused runtimes?"), _("Yes, remove them"), window_title=_("Remove unused runtimes"),
                 icon_name="flatpak-discover",
@@ -601,8 +603,8 @@ class FlatpakPage(Page):
                         _("A runtime is the shared base Flatpak apps run on, such as org.kde.Platform."))],
                 means=_("your apps keep working: only what none of them uses goes. If an app needs one again, "
                         "Flatpak downloads it."),
-                commands_=[st.display()], help_topic="programs"):
-            self.ctx.run([st], _("Remove unused runtimes"), on_done=self._changed)
+                commands_=[st.display() for st in steps], help_topic="programs"):
+            self.ctx.run(steps, _("Remove unused runtimes"), on_done=self._changed)
 
     def add_remote(self):
         dlg = AddRemoteDialog(self)

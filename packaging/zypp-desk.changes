@@ -1,4 +1,18 @@
 -------------------------------------------------------------------
+Mon Nov 30 20:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.6.2: Flatpak changes of the system installation work
+  * openSUSE asks for the administrator password to update, install
+    or uninstall Flatpak apps of the system installation, and flatpak
+    run by the window with --noninteractive could not ask it: "Flatpak
+    system operation Deploy not allowed for user". These changes now
+    run as root through the helper, with the same password as zypper;
+    those of the user's own installation run as the user, with --user
+  * The helper takes only install, update and uninstall, with
+    --system, --noninteractive and -y, and checked names
+  * The Flatpak updates of the list say which installation they are in
+
+-------------------------------------------------------------------
 Mon Nov 30 19:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.6.1: "Update everything" does what its number says

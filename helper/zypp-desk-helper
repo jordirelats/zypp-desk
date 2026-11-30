@@ -10,9 +10,13 @@ Usage:
     zypp-desk-helper [--lang LANG] snapper-list | snapper-status PRE POST | snapper-undo PRE POST | snapper-rollback
     zypp-desk-helper zypp-conf KEY=VALUE... | zypp-conf --reset
     zypp-desk-helper download-ahead on|off
+    zypp-desk-helper [--lang LANG] flatpak-system install|update|uninstall --system --noninteractive -y [...] [-- NAMES]
 
 It runs zypper with a fixed list of subcommands, and only with global options from a short
-list: nothing that points zypper at another root, configuration or cache directory. The polkit
+list: nothing that points zypper at another root, configuration or cache directory. Flatpak
+changes of the system installation go through it too (openSUSE asks for the administrator
+password for them, and flatpak run without a terminal cannot ask it): only install, update and
+uninstall, only with --system, with checked names. The polkit
 action (data/*.policy) names this file, so pkexec asks for the administrator password before
 it runs. Keep it small and easy to review.
 """
@@ -26,7 +30,7 @@ import tempfile
 
 ZYPPER = "/usr/bin/zypper"
 # The window compares this with its own version and asks to reinstall the helper when they differ.
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 RPM = "/usr/bin/rpm"
 HISTORY = "/var/log/zypp/history"
 
@@ -76,6 +80,17 @@ ZYPP_CONF = {
 }
 LANG_RE = re.compile(r"(C|POSIX|[A-Za-z]{2,3}(_[A-Za-z]{2})?)(\.[A-Za-z0-9-]+)?(@[A-Za-z]+)?")
 FPR_RE = re.compile(r"[0-9A-F]{40}|[0-9A-F]{64}")
+FLATPAK = "/usr/bin/flatpak"
+# flatpak-system: what the window may ask of the system installation, and the options of each (--system is
+# required: never the installation of root; nobody can answer flatpak from here, so --noninteractive and -y too)
+FLATPAK_OPTIONS = {
+    "install": {"--system", "--noninteractive", "-y"},
+    "update": {"--system", "--noninteractive", "-y"},
+    "uninstall": {"--system", "--noninteractive", "-y", "--delete-data", "--unused"},
+}
+FLATPAK_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+(//[A-Za-z0-9_.-]+)?")
+FLATPAK_REF_RE = re.compile(r"(app|runtime)/[A-Za-z][A-Za-z0-9_.-]*/[A-Za-z0-9_]+/[A-Za-z0-9_.-]+")
+FLATPAK_REMOTE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")
 GPG = "/usr/bin/gpg"
 GPGCONF = "/usr/bin/gpgconf"
 
@@ -130,14 +145,52 @@ def check_zypper_args(args):
 
 
 def run_zypper(args, lang):
-    """zypper as a child, so that the window can stop it: a line "stop" on our standard input (the only thing read
-    there) sends zypper SIGINT, and zypper then finishes the package it is installing or removing and does no more
-    (exit code 105). zypper itself reads nothing: its input is /dev/null, as before (every step that may ask a
-    question carries -n). Its output goes straight to ours."""
+    """zypper as a child, so that the window can stop it (run_child)."""
+    check_zypper_args(args)
+    run_child([ZYPPER, *args], lang)
+
+
+def check_flatpak_args(args):
+    """flatpak-system: install (a remote, then apps), update (apps, or none: every update) or uninstall (apps, or
+    --unused) of the system installation, with --system, --noninteractive and -y; names are app IDs (with //branch)
+    or full refs, never an option. Returns the command."""
+    if not args or args[0] not in FLATPAK_OPTIONS:
+        die("flatpak subcommand not allowed")
+    sub, rest = args[0], args[1:]
+    for a in rest:
+        if "\0" in a or "\n" in a:
+            die("invalid character in arguments")
+    if "--" in rest:
+        i = rest.index("--")
+        opts, names = rest[:i], rest[i + 1:]
+    else:
+        opts, names = rest, []
+    for o in opts:
+        if o not in FLATPAK_OPTIONS[sub]:
+            die(f"flatpak option not allowed: {o}")
+    if not {"--system", "--noninteractive", "-y"} <= set(opts):
+        die("flatpak must run with --system, --noninteractive and -y")
+    refs = names
+    if sub == "install":
+        if len(names) < 2 or not FLATPAK_REMOTE_RE.fullmatch(names[0]):
+            die("flatpak install needs a remote and what to install")
+        refs = names[1:]
+    if sub == "uninstall" and ("--unused" in opts) == bool(refs):
+        die("flatpak uninstall takes either --unused or names")
+    for r in refs:
+        if not (FLATPAK_NAME_RE.fullmatch(r) or FLATPAK_REF_RE.fullmatch(r)):
+            die(f"not a Flatpak name: {r}")
+    return [FLATPAK, sub, *opts, *(["--", *names] if names else [])]
+
+
+def run_child(cmd, lang):
+    """A command as a child, so that the window can stop it: a line "stop" on our standard input (the only thing
+    read there) sends it SIGINT; zypper then finishes the package it is installing or removing and does no more
+    (exit code 105). The child itself reads nothing: its input is /dev/null (every step that may ask a question
+    carries -n or --noninteractive). Its output goes straight to ours."""
     import signal
     import threading
-    check_zypper_args(args)
-    child = subprocess.Popen([ZYPPER, *args], env=clean_env(lang), stdin=subprocess.DEVNULL)
+    child = subprocess.Popen(cmd, env=clean_env(lang), stdin=subprocess.DEVNULL)
 
     def stop():
         if child.poll() is None:
@@ -376,6 +429,8 @@ def main(argv):
     verb, rest = argv[0], argv[1:]
     if verb == "zypper":
         run_zypper(rest, lang)
+    elif verb == "flatpak-system":
+        run_child(check_flatpak_args(rest), lang)
     elif verb == "rpm-import" and len(rest) == 2:
         rpm_import(rest[0], rest[1], lang)
     elif verb == "history" and not rest:
