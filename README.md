@@ -71,6 +71,7 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
   also reads the program's own web site for the repository its authors publish (Kopia, Brave,
   Visual Studio Code…), checks that its packages are signed with the site's key, and queues the
   key, the repository and the package after one question.
+- **Where you look for it.** In Plasma, System Settings › System › Software and updates opens it.
 - **Told when there is something new.** Without Discover nobody tells you about updates: a tray
   icon counts them (repositories, Flatpak, the web, firmware) and a notification says so once a
   day. A system timer refreshes the repositories as root every six hours, and “Look for new updates” in the

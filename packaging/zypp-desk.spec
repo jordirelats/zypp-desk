@@ -9,7 +9,7 @@
 %define helperdir %{_prefix}/libexec/%{name}
 
 Name:           zypp-desk
-Version:        0.6.3
+Version:        0.6.4
 Release:        0
 Summary:        Every zypper feature in a window
 License:        GPL-3.0-or-later
@@ -111,6 +111,11 @@ touch %{buildroot}%{_sysconfdir}/%{name}/download-ahead
 # menu entry, icon and AppStream metadata
 install -d %{buildroot}%{_datadir}/applications
 sed 's|@EXEC@|%{name}|' data/%{app_id}.desktop.in > %{buildroot}%{_datadir}/applications/%{app_id}.desktop
+# an entry of Plasma's System Settings (System › Software and updates) that opens the window; outside Plasma
+# nothing reads this folder
+install -d %{buildroot}%{_datadir}/plasma/systemsettings/externalmodules
+sed 's|@EXEC@|%{name}|' data/%{app_id}.systemsettings.desktop.in \
+  > %{buildroot}%{_datadir}/plasma/systemsettings/externalmodules/%{app_id}.desktop
 # the tray icon that tells about updates starts at login for everyone (turned off per user in Settings, which
 # writes a Hidden=true entry in ~/.config/autostart, the standard way to switch off a system autostart entry)
 install -d %{buildroot}%{_sysconfdir}/xdg/autostart
@@ -155,6 +160,7 @@ for f in zypp_desk/help/*.html; do
 done
 desktop-file-validate %{buildroot}%{_datadir}/applications/%{app_id}.desktop
 desktop-file-validate %{buildroot}%{_sysconfdir}/xdg/autostart/%{app_id}.tray.desktop
+desktop-file-validate %{buildroot}%{_datadir}/plasma/systemsettings/externalmodules/%{app_id}.desktop
 appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/%{app_id}.metainfo.xml
 python3 -m py_compile helper/%{name}-helper $(find zypp_desk -name '*.py')
 sh -n helper/%{name}-refresh
@@ -179,6 +185,11 @@ find . -name '__pycache__' -prune -exec rm -rf {} +
 %{_datadir}/polkit-1/actions/%{app_id}.policy
 %{_datadir}/polkit-1/rules.d/50-%{app_id}.rules
 %{_datadir}/applications/%{app_id}.desktop
+# the folders belong to Plasma, which is not required: owned here too, so they go with the package
+%dir %{_datadir}/plasma
+%dir %{_datadir}/plasma/systemsettings
+%dir %{_datadir}/plasma/systemsettings/externalmodules
+%{_datadir}/plasma/systemsettings/externalmodules/%{app_id}.desktop
 %config(noreplace) %{_sysconfdir}/xdg/autostart/%{app_id}.tray.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{app_id}.svg
 %{_datadir}/metainfo/%{app_id}.metainfo.xml

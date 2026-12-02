@@ -51,6 +51,8 @@ translate the text. The window shows the file of your language, or the English o
   `Comment[it]=`, `Keywords[it]=`).
 - The tray icon that starts at login: `data/io.github.jordirelats.ZyppDesk.tray.desktop.in`
   (`Comment[it]=`).
+- The entry of Plasma's System Settings (System › Software and updates):
+  `data/io.github.jordirelats.ZyppDesk.systemsettings.desktop.in` (`Name[it]=`, `Comment[it]=`).
 - The password message: `data/io.github.jordirelats.ZyppDesk.policy.in` (`xml:lang="it"` lines).
 - The software centre's summary: `data/io.github.jordirelats.ZyppDesk.metainfo.xml`
   (`<summary xml:lang="it">`).

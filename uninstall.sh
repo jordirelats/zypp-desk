@@ -42,7 +42,8 @@ sudo sh -c 'if [ -e /etc/systemd/system/zypp-desk-refresh.timer ]; then
   "$PACKAGE"
 rm -f "$HOME/.local/bin/zypp-desk" "$HOME/.local/share/applications/$APP_ID.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/$APP_ID.svg" \
-      "$HOME/.local/share/mime/packages/$APP_ID.xml"
+      "$HOME/.local/share/mime/packages/$APP_ID.xml" \
+      "$HOME/.local/share/plasma/systemsettings/externalmodules/$APP_ID.desktop"
 if [ -d "$HOME/.local/share/mime" ] && command -v update-mime-database >/dev/null; then
   update-mime-database "$HOME/.local/share/mime" || true
 fi

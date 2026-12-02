@@ -1,0 +1,17 @@
+[Desktop Entry]
+# An entry of Plasma's System Settings, under "System", that opens Zypp Desk in its own window (System Settings
+# lists the .desktop files of plasma/systemsettings/externalmodules/ as external applications). Not a menu entry.
+Type=Application
+Name=Software and updates
+Name[ca]=Programari i actualitzacions
+Name[de]=Software und Aktualisierungen
+Name[fr]=Logiciels et mises à jour
+Comment=Zypp Desk: programs, updates, repositories and Flatpak apps
+Comment[ca]=Zypp Desk: programes, actualitzacions, repositoris i aplicacions Flatpak
+Comment[de]=Zypp Desk: Programme, Aktualisierungen, Paketquellen und Flatpak-Apps
+Comment[fr]=Zypp Desk : programmes, mises à jour, dépôts et applications Flatpak
+Exec=@EXEC@
+Icon=io.github.jordirelats.ZyppDesk
+Terminal=false
+X-KDE-System-Settings-Parent-Category=system-administration
+X-KDE-Weight=60

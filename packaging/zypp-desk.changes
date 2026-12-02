@@ -1,4 +1,15 @@
 -------------------------------------------------------------------
+Wed Dec 02 09:05:44 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.6.4: an entry in Plasma's System Settings
+  * System › Software and updates opens Zypp Desk in its own window,
+    as System Settings does with other external applications
+    (plasma/systemsettings/externalmodules); translated into ca, de
+    and fr. install.sh and uninstall.sh add and remove it too
+  * The spec gives the cache folder its permissions (rpmlint
+    zero-perms-ghost)
+
+-------------------------------------------------------------------
 Mon Nov 30 22:26:49 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.6.3: the fixes of a review in six areas (security,

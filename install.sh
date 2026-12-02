@@ -55,6 +55,11 @@ sed -e "s|@EXEC@|\"$SRC/zypp-desk\"|" \
     -e "s|^Icon=.*|Icon=$HOME/.local/share/icons/hicolor/scalable/apps/$APP_ID.svg|" \
     "$SRC/data/$APP_ID.desktop.in" > "$HOME/.local/share/applications/$APP_ID.desktop"
 command -v update-desktop-database >/dev/null && update-desktop-database "$HOME/.local/share/applications" || true
+# Plasma's System Settings: System › Software and updates opens the window (an "external module")
+mkdir -p "$HOME/.local/share/plasma/systemsettings/externalmodules"
+sed -e "s|@EXEC@|\"$SRC/zypp-desk\"|" \
+    -e "s|^Icon=.*|Icon=$HOME/.local/share/icons/hicolor/scalable/apps/$APP_ID.svg|" \
+    "$SRC/data/$APP_ID.systemsettings.desktop.in" > "$HOME/.local/share/plasma/systemsettings/externalmodules/$APP_ID.desktop"
 # The .zdesk file type ("Move to another computer"), so the file opens with Zypp Desk
 mkdir -p "$HOME/.local/share/mime/packages"
 cp "$SRC/data/$APP_ID.mime.xml" "$HOME/.local/share/mime/packages/$APP_ID.xml"
