@@ -9,13 +9,15 @@ commands (read-only zypper, the user's own Flatpak installation, fwupdmgr) run a
 """
 
 import codecs
+import hashlib
 import os
 import re
 import shlex
+import tempfile
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 
-from . import HELPER_PATHS
+from . import HELPER_PATHS, host, tasks
 from .i18n import _, user_lang
 
 SUCCESS = {0, 100, 101, 102, 103, 106, 107}
@@ -49,6 +51,54 @@ STOPPABLE_ROOT = {"zypper", "flatpak-system"}
 # helper, -1 here), 2. flatpak ends at once on SIGINT with its own code 1 (its handler shows the cursor and exits).
 STOPPED_CODES = {105, 130, -1, 2}
 FLATPAK_PROGRAMS = {"flatpak", "flatpak-system"}
+# what polkit's own agent (pkexec's, on the terminal of the other computer) says: hidden, the window asks instead
+ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+IDENTITY = re.compile(r"^\s*(\d+)[.:]\s+(.*)$")
+
+
+def ngettext_files(n):
+    from .i18n import ngettext
+    return ngettext("Copying {n} file of this computer to {computer}…", "Copying {n} files of this computer to "
+                    "{computer}…", n).format(n=n, computer=host.name())
+
+
+def local_files(args):
+    """The arguments that are files of this computer under your home or the temporary folder (a key that was
+    downloaded, an .rpm you opened…). A window that looks after another computer copies them there first."""
+    roots = [os.path.realpath(os.path.expanduser("~")), os.path.realpath(tempfile.gettempdir())]
+    out = []
+    for a in args:
+        if isinstance(a, str) and os.path.isabs(a) and os.path.isfile(a):
+            r = os.path.realpath(a)
+            if any(r.startswith(x + os.sep) for x in roots) and a not in out:
+                out.append(a)
+    return out
+
+
+def upload_files(paths):
+    """Copy files of this computer to ~/.cache/zypp-desk/uploads/<their hash>/ on the other one (readable only by
+    you there; root reads them). {path here: path there}."""
+    home = host.run(["sh", "-c", 'printf %s "$HOME"'], capture_output=True, text=True, timeout=60).stdout.strip()
+    if not home.startswith("/"):
+        raise OSError(_("The home folder on {computer} could not be found.").format(computer=host.name()))
+    mapping = {}
+    for p in paths:
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        folder = f"{home}/.cache/zypp-desk/uploads/{h.hexdigest()[:16]}"
+        dest = f"{folder}/{os.path.basename(p)}"
+        with open(p, "rb") as f:
+            r = host.run(["sh", "-c", 'umask 077 && mkdir -p -- "$1" && cat > "$2" && sha256sum -- "$2"', "sh", folder,
+                          dest], stdin=f, capture_output=True, timeout=3600)
+        if r.returncode != 0:
+            raise OSError((r.stderr or b"").decode("utf-8", "replace").strip() or f"exit {r.returncode}")
+        # what arrived is what was read here (a file that changed meanwhile is not installed)
+        if (r.stdout or b"").split()[:1] != [h.hexdigest().encode()]:
+            raise OSError(_("{file} changed while it was copied.").format(file=os.path.basename(p)))
+        mapping[p] = dest
+    return mapping
 
 
 _RPM_MAJOR = None
@@ -60,8 +110,8 @@ def rpm_major():
     if _RPM_MAJOR is None:
         import re
         import subprocess
-        try:
-            out = subprocess.run(["rpm", "--version"], capture_output=True, text=True, timeout=10).stdout
+        try:  # the rpm of the computer this window looks after (host.py)
+            out = host.run(["rpm", "--version"], capture_output=True, text=True, timeout=10).stdout
             m = re.search(r"(\d+)\.", out)
             _RPM_MAJOR = int(m.group(1)) if m else 4
         except (OSError, subprocess.SubprocessError):
@@ -69,8 +119,20 @@ def rpm_major():
     return _RPM_MAJOR
 
 
+_HELPER_THERE = {}  # the helper of the other computer (a window with --remote): looked for once
+
+
 def helper_path():
-    return next((p for p in HELPER_PATHS if os.path.exists(p)), None)
+    """The helper of the computer this window looks after (host.py)."""
+    if not host.is_remote():
+        return next((p for p in HELPER_PATHS if os.path.exists(p)), None)
+    dest = host.target()["dest"]
+    if dest not in _HELPER_THERE:
+        try:
+            _HELPER_THERE[dest] = next((p for p in HELPER_PATHS if host.exists(p)), None)
+        except OSError:
+            return None  # not reachable now: look again next time
+    return _HELPER_THERE[dest]
 
 
 def helper_version(path=None):
@@ -80,8 +142,7 @@ def helper_version(path=None):
     if not path:
         return None
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            text = f.read(256 * 1024)
+        text = host.read_text(path, errors="replace")[:256 * 1024]
     except OSError:
         return None
     m = re.search(r"""^VERSION\s*=\s*["']([^"'\s]+)["']""", text, re.MULTILINE)
@@ -161,6 +222,8 @@ class Runner(QObject):
     output = Signal(str)
     note = Signal(str, str)  # text, kind (info, error, prompt)
     finished = Signal(bool)
+    # a window that looks after another computer: pkexec there asks for the root password (answer_password)
+    password_needed = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -173,6 +236,13 @@ class Runner(QObject):
         self.stopped = False  # after a run: you asked to stop, and some steps did not run
         self.stop_sent = False  # "Stop now" reached the running step
         self._decoder = None
+        self._tty = False  # the running step runs on the other computer, with its terminal (host.ssh_argv)
+        self._pending = ""
+        self._auth = False  # inside what pkexec's agent says there
+        self._auth_lines = []
+        self._auth_failed = False
+        self._auth_cancelled = False
+        self._asking = False
 
     @property
     def busy(self):
@@ -202,6 +272,10 @@ class Runner(QObject):
         st = self.steps[self.index]
         if st.root and st.program in STOPPABLE_ROOT:
             self.proc.write(b"stop\n")
+            self.stop_sent = True
+            return True
+        if not st.root and self._tty:  # on the other computer: Ctrl+C on its terminal
+            self.proc.write(b"\x03")
             self.stop_sent = True
             return True
         if not st.root:
@@ -253,13 +327,25 @@ class Runner(QObject):
         # up ("cannot read input", exit 4): every zypper step that can ask a question must carry -n (the queue
         # and the routines add it). The null device only makes sure nothing waits for ever.
         # A root step keeps a pipe: the helper reads "stop" there ("Stop now") and gives zypper /dev/null itself.
-        if not st.root:
+        # A step on the other computer keeps one too: it is its terminal there (the password, "stop", Ctrl+C).
+        self._tty = False
+        if not st.root and not host.is_remote():
             self.proc.setStandardInputFile(QProcess.nullDevice())
         self.proc.readyReadStandardOutput.connect(self._read)
         self.proc.finished.connect(self._done)
         self.proc.errorOccurred.connect(self._error)
         self.step_started.emit(self.index)
         self.note.emit(("# " if st.root else "$ ") + st.display(), "prompt")
+        if host.is_remote():
+            files = local_files(st.args)
+            if files:
+                self.note.emit(ngettext_files(len(files)), "info")
+                proc = self.proc
+                tasks.run_async(upload_files, files,
+                                on_done=lambda r, e, st=st, proc=proc: self._launch_remote(st, proc, r, e))
+            else:
+                self._launch_remote(st, self.proc, {}, None)
+            return
         if st.root:
             helper = helper_path()
             if not helper:
@@ -282,9 +368,131 @@ class Runner(QObject):
             self.proc.setProcessEnvironment(env)
             self.proc.start(st.program, st.args)
 
+    def _fail_now(self, text):
+        """The step cannot start (on the other computer): it fails, and the run goes on as after a failure."""
+        st = self.steps[self.index]
+        self.note.emit(text, "error")
+        if self.proc is not None:
+            self.proc.deleteLater()
+        self.proc = None
+        st.state, st.code, self.last_ok = "failed", -1, False
+        self.step_finished.emit(self.index, -1)
+        self._next()
+
+    def _launch_remote(self, st, proc, mapping, error):
+        """Start a step on the other computer (a window with --remote): ssh -tt, the helper through pkexec there for
+        a root step. The files of this computer it names were copied there first (mapping)."""
+        if proc is not self.proc or self.proc is None:
+            return  # the run ended meanwhile
+        if error is not None:
+            self._fail_now(_("The files could not be copied to {computer}: {error}").format(
+                computer=host.name(), error=error))
+            return
+        args = [mapping.get(a, a) for a in st.args]
+        self._tty = True
+        self._pending = ""
+        self._auth = self._auth_failed = self._auth_cancelled = self._asking = False
+        self._auth_lines = []
+        if st.root:
+            helper = helper_path()
+            if not helper:
+                self._fail_now(_("Zypp Desk is not installed on {computer}: its administrator commands go through "
+                                 "Zypp Desk's helper there.").format(computer=host.name()))
+                return
+            if st.program != "zypper" and st.program not in ROOT_VERBS:
+                raise ValueError(f"not a helper command: {st.program}")
+            # pkexec in English: the window reads its question ("Password:")
+            argv = host.ssh_argv(["/usr/bin/pkexec", helper, "--lang", st.lang, st.program, *args],
+                                 env={"LC_ALL": "C", "LANG": "C"}, tty=True)
+        else:
+            argv = host.ssh_argv([st.program, *args], env={"LANG": st.lang, "LC_ALL": st.lang, "COLUMNS": "120"},
+                                 tty=True)
+        self.proc.start(argv[0], argv[1:])
+
+    def answer_password(self, password):
+        """The answer to password_needed: it goes to pkexec's question on the other computer's terminal (its echo is
+        off there), and nowhere else."""
+        self._asking = False
+        if self.proc is not None:
+            self.proc.write((password + "\n").encode("utf-8"))
+
+    def cancel_password(self):
+        """No answer: Ctrl+D ends the question there (polkit: not authorized), and the step stops. If it is still
+        waiting a few seconds later, the connection of this step is cut (pkexec there ends with it)."""
+        self._asking = False
+        self._auth_cancelled = True
+        proc = self.proc
+        if proc is None:
+            return
+        proc.write(b"\x04")
+
+        def cut():
+            if proc is self.proc and self._auth and proc.state() != QProcess.ProcessState.NotRunning:
+                proc.kill()
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(3000, self, cut)
+
+    def _polkit_line(self, line):
+        """True for a line of pkexec's agent on the other computer, which is not shown."""
+        s = line.strip()
+        if s.startswith("==== AUTHENTICATING FOR"):
+            self._auth = True
+            self._auth_lines = []
+            return True
+        if s.startswith("==== AUTHENTICATION COMPLETE"):
+            self._auth = False
+            return True
+        if s.startswith("==== AUTHENTICATION FAILED") or s.startswith("==== AUTHENTICATION CANCELED"):
+            self._auth = False
+            self._auth_failed = True
+            return True
+        if self._auth:
+            self._auth_lines.append(s)
+            return True
+        if self.stop_sent and s == "stop":  # the echo of "Stop now" on that terminal
+            return True
+        return False
+
+    def _filter_tty(self, text):
+        """The output of a step on the other computer: without pkexec's question and its lines, which go to
+        password_needed instead."""
+        buf = self._pending + ANSI.sub("", text).replace("\r\n", "\n")
+        self._pending = ""
+        out = []
+        while "\n" in buf:
+            line, buf = buf.split("\n", 1)
+            if not self._polkit_line(line):
+                out.append(line + "\n")
+        if buf:
+            head = buf.lstrip()
+            if self._auth or head.startswith("=") or head.startswith("Password") or not head:
+                tail = buf.rstrip()
+                if self._auth and tail.endswith(":") and not self._asking:
+                    if tail.strip().startswith("Choose identity"):
+                        choice = "1"
+                        for ln in self._auth_lines:
+                            m = IDENTITY.match(ln)
+                            if m and re.search(r"\broot\b", m.group(2)):
+                                choice = m.group(1)
+                                break
+                        if self.proc is not None:
+                            self.proc.write((choice + "\n").encode())
+                    else:
+                        self._asking = True
+                        self.password_needed.emit(tail.strip())
+                else:
+                    self._pending = buf  # wait for the rest of the line
+            else:
+                out.append(buf)
+        return "".join(out)
+
     def _read(self):
         data = bytes(self.proc.readAllStandardOutput())
         text = self._decoder.decode(data)
+        if self._tty:
+            text = self._filter_tty(text)
+            if not text:
+                return
         st = self.steps[self.index]
         st._chunks.append(text)
         if not st.capture:
@@ -306,6 +514,9 @@ class Runner(QObject):
         self._read()
         st = self.steps[self.index]
         tail = self._decoder.decode(b"", final=True)
+        if self._tty:
+            tail = self._filter_tty(tail) + (self._pending if not self._auth else "")
+            self._pending = ""
         if tail:
             st._chunks.append(tail)
             if not st.capture:
@@ -319,10 +530,23 @@ class Runner(QObject):
             ok = code in (0, 2)  # 2: nothing to do (no new firmware); also in a routine, where '&&' wants 0
         else:
             ok = code == 0
-        if st.root and code in PKEXEC_CANCELLED:
+        remote_auth = self._tty and st.root and (self._auth_cancelled or self._auth_failed)
+        if self._tty and code == 255 and not remote_auth:  # ssh's own code: the connection, not the command
+            self.note.emit(_("The connection with {computer} was lost.").format(computer=host.name()), "error")
+            ok = False
+            self.stop_requested = True
+        elif self._tty and self._auth_failed and not self._auth_cancelled:
+            self.note.emit(_("{computer} did not accept the password: nothing was changed by this step.").format(
+                computer=host.name()), "error")
+            ok = False
+            self.stop_requested = True
+            code = st.code = 127
+        elif st.root and (code in PKEXEC_CANCELLED or remote_auth):
             self.note.emit(_("Authentication was cancelled or refused: nothing was changed by this step."), "error")
             ok = False
             self.stop_requested = True  # do not ask for the password again for the next steps
+            code = code if code in PKEXEC_CANCELLED else 126
+            st.code = code
         st.state = "done" if ok else "failed"
         self.last_ok = ok
         stopped_codes = STOPPED_CODES | ({1} if st.program in FLATPAK_PROGRAMS else set())
@@ -334,7 +558,7 @@ class Runner(QObject):
             else:  # "Undo…" only puts back packages (operations.py)
                 self.note.emit(_("Stopped as you asked: what was already done stays done, and nothing more was "
                                  "done."), "info")
-        elif not ok and code not in PKEXEC_CANCELLED:
+        elif not ok and code not in PKEXEC_CANCELLED and not (self._tty and (code == 255 or remote_auth)):
             if st.program == "zypper":
                 self.note.emit(_("Exit code {code}: {meaning}").format(
                     code=code, meaning=exit_meaning(code, zypper_subcommand(st.args))), "error")
@@ -342,6 +566,7 @@ class Runner(QObject):
                 self.note.emit(_("The command ended with exit code {code}.").format(code=code), "error")
         self.proc.deleteLater()
         self.proc = None
+        self._tty = False
         self.step_finished.emit(self.index, code)
         self._next()
 

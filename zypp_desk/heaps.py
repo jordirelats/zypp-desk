@@ -48,7 +48,7 @@ import os
 import re
 import subprocess
 
-from . import diskspace
+from . import backend, diskspace, host
 
 REPOS_D = "/etc/zypp/repos.d"
 MAX_PARTS = 40
@@ -72,9 +72,9 @@ def installed_info(names):
     if not names:
         return {}
     try:
-        p = subprocess.run(["rpm", "-q", "--qf", "%{NAME}\t%{SIZE}\t%{SOURCERPM}\n", "--", *names],
-                           capture_output=True, text=True, timeout=300, env=dict(os.environ, LC_ALL="C"),
-                           stdin=subprocess.DEVNULL)
+        p = host.run(["rpm", "-q", "--qf", "%{NAME}\t%{SIZE}\t%{SOURCERPM}\n", "--", *names],
+                     capture_output=True, text=True, timeout=300, env=dict(os.environ, LC_ALL="C"),
+                     stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return {}
     out = {}
@@ -91,20 +91,20 @@ def installed_info(names):
 
 
 def kept_repos(repos_d=REPOS_D, cache=diskspace.PKG_CACHE):
-    """(every repository keeps its packages, {aliases and names of the ones that do})."""
-    if os.path.exists(os.path.join(cache, ".keep_packages")):
+    """(every repository keeps its packages, {aliases and names of the ones that do}), on the computer this
+    window looks after."""
+    if host.exists(os.path.join(cache, ".keep_packages")):
         return True, set()
     kept = set()
     try:
-        files = [os.path.join(repos_d, f) for f in os.listdir(repos_d) if f.endswith(".repo")]
+        files = [os.path.join(repos_d, f) for f in host.listdir(repos_d) if f.endswith(".repo")]
+        texts = host.read_many(files)  # in one go (on another computer, one call)
     except OSError:
-        files = []
+        files, texts = [], {}
     for path in files:
-        try:
-            with open(path, encoding="utf-8", errors="replace") as fh:
-                text = fh.read()
-        except OSError:
+        if texts.get(path) is None:
             continue
+        text = backend.decoded(texts[path], errors="replace")
         for block in re.split(r"(?m)^\s*\[", text)[1:]:
             alias, _sep, body = block.partition("]")
             if re.search(r"(?mi)^\s*keeppackages\s*=\s*1\s*$", body):

@@ -14,6 +14,7 @@ zypp_desk/firmware.py
 zypp_desk/flatpak.py
 zypp_desk/health.py
 zypp_desk/heaps.py
+zypp_desk/host.py
 zypp_desk/i18n.py
 zypp_desk/keys.py
 zypp_desk/langcheck.py
@@ -43,6 +44,7 @@ zypp_desk/pages/operations.py
 zypp_desk/pages/packages.py
 zypp_desk/pages/pkgdetails.py
 zypp_desk/pages/problems.py
+zypp_desk/pages/remote.py
 zypp_desk/pages/removedlg.py
 zypp_desk/pages/repos.py
 zypp_desk/pages/repotools.py
@@ -53,9 +55,11 @@ zypp_desk/pages/system.py
 zypp_desk/pages/updates.py
 zypp_desk/pages/websources.py
 zypp_desk/pages/zyppconf.py
+zypp_desk/pkagent.py
 zypp_desk/problemgroups.py
 zypp_desk/protect.py
 zypp_desk/question.py
+zypp_desk/remote.py
 zypp_desk/repocheck.py
 zypp_desk/repoprio.py
 zypp_desk/repostate.py

@@ -16,6 +16,8 @@ settings["protected_apps"] as "flatpak:<app id>", "appimage:<path>" or "rpm:<pac
 import os
 import subprocess
 
+from . import host
+
 FLATPAK_REPO = "/var/lib/flatpak/repo"
 FLATHUB_RUNTIMES = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 
@@ -60,9 +62,10 @@ def action_target(action):
 
 
 def masked_flatpaks():
-    """The patterns masked in the system installation (`flatpak mask`), or an empty set."""
+    """The patterns masked in the system installation (`flatpak mask`) of the computer this window looks after, or
+    an empty set."""
     try:
-        p = subprocess.run(["flatpak", "mask", "--system"], capture_output=True, text=True, timeout=20)
+        p = host.run(["flatpak", "mask", "--system"], capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError):
         return set()
     return {line.strip() for line in p.stdout.splitlines()[1:] if line.strip()}

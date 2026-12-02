@@ -3,17 +3,23 @@
 
 Nothing is changed until the queue is applied. The queue turns itself into the exact zypper
 commands it will run, so the window can always show them.
+
+What it reads of the system (the .repo files, which packages are installed) is the computer this window looks
+after (host.py).
 """
 
 import configparser
 import os
 import re
 import shlex
+import subprocess
+import time
 
 from contextlib import contextmanager
 
 from PySide6.QtCore import QLocale, QObject, Signal
 
+from . import backend, host
 from .i18n import _, ngettext, pgettext
 from .runner import Step, rpm_major, zypper_subcommand
 
@@ -83,22 +89,55 @@ def language_name(code):
     return f"{name} ({code})" if name and name != code else code
 
 
-_repo_cache = {"stamp": None, "repos": {}}
+_repo_cache = {"stamp": None, "repos": {}, "looked": None}
+# On another computer each look at repos.d is a call over SSH, and the names are asked from the window's own thread
+# (the queue's words): there it is looked at again at most this often.
+REMOTE_LOOK_SECONDS = 10
+
+
+def _repo_stamp():
+    """(computer, [(file name, modification time)]) of the .repo files of repos.d. Raises OSError when one cannot
+    be read."""
+    out = []
+    for e in host.entries(REPOS_D):
+        if e.name.endswith(".repo"):
+            if e.stat is None:
+                raise OSError(f"cannot read {e.path}")
+            # another computer gives the time in seconds, not in nanoseconds
+            out.append((e.name, e.stat.st_mtime_ns if hasattr(e.stat, "st_mtime_ns") else e.stat.st_mtime))
+    t = host.target()
+    return (t["dest"] if t else None), sorted(out)
 
 
 def repo_info(alias):
     """dict(name, url) of a repository zypper knows, from its .repo file (readable by everyone); {} when there
-    is none. Read again only when a file in repos.d changed."""
+    is none. Read again only when a file in repos.d changed (on another computer, looked at again after
+    REMOTE_LOOK_SECONDS)."""
+    remote = host.is_remote()
+    if remote:
+        looked, now = _repo_cache["looked"], time.monotonic()
+        if looked and looked[0] == host.target()["dest"] and now - looked[1] < REMOTE_LOOK_SECONDS:
+            return _repo_cache["repos"].get(alias, {})
+        _repo_cache["looked"] = (host.target()["dest"], now)
     try:
-        entries = sorted((e.name, e.stat().st_mtime_ns) for e in os.scandir(REPOS_D) if e.name.endswith(".repo"))
+        entries = _repo_stamp()
     except OSError:
+        if remote:
+            _repo_cache.update(stamp=None, repos={})  # nothing until it is looked at again
         return {}
     if entries != _repo_cache["stamp"]:
         repos = {}
-        for name, _mtime in entries:
+        paths = [os.path.join(REPOS_D, name) for name, _mtime in entries[1]]
+        try:
+            texts = host.read_many(paths)  # in one go (on another computer, one call)
+        except OSError:
+            return {}
+        for path in paths:
+            if texts.get(path) is None:
+                continue  # cannot be read: ConfigParser.read() leaves such a file out too
             cp = configparser.ConfigParser(interpolation=None, strict=False)
             try:
-                cp.read(os.path.join(REPOS_D, name), encoding="utf-8")
+                cp.read_string(backend.decoded(texts[path]), source=path)
             except (configparser.Error, OSError, UnicodeDecodeError):
                 continue
             for sec in cp.sections():
@@ -365,10 +404,19 @@ def install_alias(action):
 
 
 def installed_names(names):
-    """The names among these that are installed (rpm's database, read as the user). Empty if it cannot be read."""
+    """The names among these that are installed (rpm's database, read as the user). Empty if it cannot be read.
+    On another computer, its rpm (one call)."""
     names = [n for n in dict.fromkeys(names) if n]
     if not names:
         return set()
+    if host.is_remote():
+        try:
+            p = host.run(["rpm", "-q", "--qf", "%{NAME}\n", "--", *names], capture_output=True, text=True,
+                         errors="replace", env=backend.ENV_C, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            return set()
+        # an installed package prints its name; one that is not prints "package X is not installed"
+        return {line.strip() for line in p.stdout.splitlines()} & set(names)
     try:
         import rpm
     except ImportError:

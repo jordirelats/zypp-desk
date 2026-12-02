@@ -8,7 +8,8 @@ Tumbleweed? After a new Tumbleweed version comes out:
   until then their packages may not fit, so an upgrade shows many problems that go away by themselves.
 
 Every repository's repodata/repomd.xml has a <revision> (a Unix time, set when it was published) and the
-<timestamp> of each part. Nothing here runs zypper or needs root.
+<timestamp> of each part. Nothing here runs zypper or needs root. The cache is that of the computer this window
+looks after (host.py).
 
 Only the repositories that are rebuilt for each Tumbleweed version (rebuilt_for_tumbleweed: OBS projects built for
 Tumbleweed or Factory, Packman, VideoLAN) can be "behind": a company's repository (Brave, Google Chrome,
@@ -19,6 +20,8 @@ away by waiting a day or two.
 import os
 import re
 import time
+
+from . import backend, host
 
 RAW = "/var/cache/zypp/raw"
 HOUR = 3600
@@ -35,14 +38,35 @@ _TW_URL = re.compile(r"download\.opensuse\.org/(tumbleweed/repo/(oss|non-oss)|up
 _TW_ALIAS = re.compile(r"^(openSUSE:)?repo-(oss|non-oss)$|^repo-oss$|tumbleweed-oss$", re.I)
 
 
+HEAD = 256 * 1024  # what is read of a repomd.xml: the revision and the timestamps are near its start
+
+
+def _repomd(alias, raw=RAW):
+    return os.path.join(raw, alias, "repodata", "repomd.xml")
+
+
 def published_at(alias, raw=RAW):
     """When the repository with this alias last published new metadata (Unix time), or None."""
-    path = os.path.join(raw, alias, "repodata", "repomd.xml")
     try:
-        with open(path, "rb") as f:
-            data = f.read(256 * 1024).decode("utf-8", "replace")
+        data = backend.read_head(_repomd(alias, raw), HEAD)
     except OSError:
         return None
+    return _published_in(data)
+
+
+def published_many(aliases, raw=RAW):
+    """{alias: published_at(alias)} for many repositories in one go (on another computer, one call)."""
+    paths = {a: _repomd(a, raw) for a in aliases}
+    try:
+        got = host.read_many(list(paths.values()))
+    except OSError:
+        got = {}
+    return {a: _published_in(got.get(p)[:HEAD]) if got.get(p) is not None else None for a, p in paths.items()}
+
+
+def _published_in(data):
+    """The Unix time a repomd.xml (its first bytes) says it was published, or None."""
+    data = data.decode("utf-8", "replace")
     m = re.search(r"<revision>\s*(\d{9,11})\s*</revision>", data)
     if m:
         return int(m.group(1))
@@ -106,10 +130,10 @@ def tumbleweed_published(repos=None, raw=RAW):
     aliases = [r["alias"] for r in (repos or []) if r.get("enabled", True) and is_tumbleweed(r)]
     if not aliases:
         try:
-            aliases = [e.name for e in os.scandir(raw) if _TW_ALIAS.match(e.name)]
+            aliases = [n for n in host.listdir(raw) if _TW_ALIAS.match(n)]
         except OSError:
             aliases = []
-    times = [t for t in (published_at(a, raw) for a in aliases) if t]
+    times = [t for t in published_many(aliases, raw).values() if t]
     return max(times) if times else None
 
 
@@ -147,12 +171,12 @@ def state(repos=None, raw=RAW, now=None):
     see is_behind()]) for the windows that explain problems and the 'is it worth waiting?' question."""
     tw = tumbleweed_published(repos, raw)
     out = dict(tw_published=tw, tw_hours=hours_since(tw, now), settling=False, behind=[], published={})
-    for r in repos or []:
-        if not r.get("enabled", True) or tumbleweed_family(r):
-            continue
-        t = published_at(r["alias"], raw)
+    mine = [r["alias"] for r in repos or [] if r.get("enabled", True) and not tumbleweed_family(r)]
+    times = published_many(mine, raw)
+    for alias in mine:
+        t = times.get(alias)
         if t:
-            out["published"][r["alias"]] = t
+            out["published"][alias] = t
     if tw is None:
         return out
     out["settling"] = out["tw_hours"] < MIRROR_SETTLE_HOURS

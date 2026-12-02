@@ -6,7 +6,7 @@ import html
 from PySide6.QtCore import QEvent, QLocale, Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
 
-from .. import backend, flatpak, langcheck, websources
+from .. import backend, flatpak, host, langcheck, websources
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
@@ -161,6 +161,12 @@ class HomePage(Page):
         self.t_maint.setToolTip(_("Opens Maintenance: the health check and the maintenance tasks."))
         self.t_maint.set(_("Keep it tidy"), _("Old kernels, cache, broken dependencies…"))
         self.tiles = [self.t_updates, self.t_flatpak, self.t_web, self.t_restart, self.t_repos, self.t_maint]
+        if host.is_remote():
+            # the programs from the web are this computer's (Web sources): a window that looks after another
+            # computer leaves their tile out
+            self.tiles.remove(self.t_web)
+            self.t_web.setParent(self)  # kept (nothing else changes), never shown
+            self.t_web.hide()
         self.grid = grid
         self._cols = 0
         self._place_tiles(3)
@@ -308,6 +314,8 @@ class HomePage(Page):
             run_async(fp, on_done=self._flatpak)
         else:
             self.t_flatpak.set(_("Not installed"), _("Install Flatpak from here"))
+        if host.is_remote():
+            return  # no tile of the programs from the web (see __init__)
         sources = [s for s in websources.load() if s.get("type") != "manual"]
         if sources:
             run_async(lambda: [self._check_one(s) for s in sources], on_done=self._web)

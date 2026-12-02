@@ -21,7 +21,10 @@ what to do.</li>
 <p>Changing the system needs the administrator password. Zypp Desk asks for it when it is needed and the
 computer remembers it for five minutes, so several steps in a row ask only once.</p>
 <p>Start on the <a href="page:home">Home</a> page: a big search field and cards that tell you whether there are
-updates, how your repositories are and what needs a look.</p>
+updates, how your repositories are and what needs a look. In Plasma, System Settings › System › <b>Software and
+updates</b> opens Zypp Desk too.</p>
+<p>At the top of the sidebar is the computer the window looks after: <b>This computer</b>, or another computer of
+your home network (see Another computer at home).</p>
 
 <!-- topic: queue | The queue: review, simulate and apply -->
 <h2>The queue: review, simulate and apply</h2>
@@ -41,11 +44,20 @@ install or remove, how much it would download, and whether there is a problem. I
 solution in plain words.</li>
 <li><b>Apply the queue…</b> shows the changes once more and runs them. If a step fails, Zypp Desk stops there:
 what was done stays done, and the rest stays in the queue to try again.</li>
+<li>While something runs, the red <b>Stop now</b> in the queue bar stops it safely: zypper finishes the package it
+is installing or removing and does no more, and the steps after it do not run. What was already done stays
+done.</li>
 <li><b>Empty the queue</b> takes every change out of the queue. It undoes nothing, because nothing has changed
 yet.</li>
 </ul>
 <p><b>Simulate the queue</b> only tries the package changes: changes to repositories, locks, languages and Flatpak
 apps have no dry run, and they run only when you apply.</p>
+<h3>Undo</h3>
+<p>After a change that installed, removed or updated packages, a band over the page says what it did, with
+<b>Show what it did</b> and <b>Undo…</b>. <b>Undo…</b> puts the opposite changes in the queue and simulates the
+queue, so you see what it would do before anything changes. A version that no repository has any more cannot be put
+back, and the question says which. In <a href="page:history">History</a>, <b>Zypp Desk changes…</b> keeps every
+change made with Zypp Desk, each with its own <b>Undo…</b>.</p>
 
 <!-- topic: update | Keeping the system up to date -->
 <h2>Keeping the system up to date</h2>
@@ -54,12 +66,14 @@ find:</p>
 <ul>
 <li><b>Your routine</b>: the steps you usually run to update, for example refresh the repositories, download
 the updates, then install them. <b>Update everything…</b>, with the number of updates (for example <b>Update
-everything (97)…</b>), runs them one after the other and shows each step. While it runs, <b>Stop after this
+everything (97)…</b>), runs them one after the other and shows each step. What you ticked and the routine does not
+update (Flatpak apps, when the routine has no <code>flatpak update</code>; firmware; programs from the web) is done in
+the same run, after the routine: the band shows those steps in boxes with a dotted border. While it runs, <b>Stop after this
 step</b> lets the current step finish and runs none of the rest: the button then says <b>Will stop after this
 step</b>, and the terminal tells you what will not run. <b>Edit the routine…</b> changes the routine with
 buttons, or as text, as you would type it in a terminal.</li>
 <li><b>What there is to update</b>: packages from the repositories, Flatpak apps, programs from the web and
-firmware, with a box to tick each one. <b>Mark all</b> and <b>Unmark all</b>, under the list, tick or untick them
+firmware, with a box to tick each one. <b>Tick all</b> and <b>Untick all</b>, under the list, tick or untick them
 all at once. The card on the right tells you about the package you choose. The buttons under the list act only on
 what you ticked, and their label says it: for example <b>Simulate only digikam</b> or <b>Put digikam in the
 queue</b>.</li>
@@ -86,11 +100,12 @@ press <b>Save the routine</b>.</p>
 waiting. It tells you how big it is, how new the version is and whether the computer is on battery. You can
 update now (<b>Update everything now</b>), <b>Only download the update</b> (installing it later is much faster),
 or choose <b>Remind me tomorrow</b>: the icon next to the clock will tell you.</p>
-<h3>Little room on the disk</h3>
-<p>If the update does not fit on the disk with room to spare, Zypp Desk offers to free space first (packages kept
-from earlier downloads, old kernels) and to update <b>in parts</b>. Each part is a normal zypper update of some
-packages, downloaded completely before it is installed: if a download fails, nothing of that part is installed,
-and the system stays as the previous part left it. A normal upgrade finishes what is left.
+<h3>Updating in parts</h3>
+<p><b>Update in parts…</b>, next to <b>Update everything…</b>, splits a big update into 2, 3 or 4 parts, whenever
+you want. Each part is a normal zypper update of some packages, downloaded completely before it is installed: if a
+download fails, nothing of that part is installed, and the system stays as the previous part left it. A normal
+upgrade finishes what is left. If the update does not fit on the disk with room to spare, Zypp Desk offers this by
+itself, after offering to free space first (packages kept from earlier downloads, old kernels).
 Before anything is installed, Zypp Desk tries every part with zypper: a package whose update needs a decision
 waits for that normal upgrade at the end, and the question tells you which.</p>
 
@@ -112,7 +127,8 @@ first, so you see what goes.</li>
 <li><b>Lock</b> keeps a package as it is: zypper will not update or remove it until you unlock it in
 <a href="page:locks">Locks</a>.</li>
 <li><a href="page:flatpak">Flatpak</a> has the Flatpak apps, their updates, their remotes and their
-permissions. They go to the same queue.</li>
+permissions. They go to the same queue. Changes to the apps installed for every user (the system installation) ask
+for the administrator password, as zypper does; your own apps (the user installation) do not.</li>
 <li><b>Web apps</b>, in Applications, are the sites your browsers installed as apps (Chrome, Chromium, Edge,
 Brave, Vivaldi, Opera, and Firefox with the PWAsForFirefox extension). The browser installs and updates them;
 Zypp Desk shows those of every browser together and opens them. To remove one, Zypp Desk opens the browser's own
@@ -120,13 +136,20 @@ page of apps, because only the browser can remove it for good. If its browser is
 entry does not work any more, and Zypp Desk can move it to the trash.</li>
 </ul>
 <p>If the program is not in your repositories, <b>Search online…</b> looks for it in the openSUSE Build Service,
-Fedora COPR and Flathub, and explains how much you can trust each source.</p>
+Fedora COPR and Flathub, and explains how much you can trust each source. A card next to the list says what the
+chosen result is, with its description, its version and its web site.</p>
+<p>The tab <b>Authors' web sites</b> reads the program's own web site and looks for the RPM repository its authors
+publish (as Kopia, Brave or Visual Studio Code do). It checks that the repository answers and that its packages are
+signed with the site's key, and one question puts the key, the repository and the program in the queue. A site
+found only because it has the program's name is marked <b>Found by name</b>, in orange: make sure it is the right
+one before you trust it.</p>
 <h3>Protecting an app</h3>
 <p>The buttons of a card in Applications say the program's name when there is room for it, for example
 <b>Protect digikam…</b>; otherwise they say <b>Protect it…</b>, the form used here.</p>
 <p><b>Protect it…</b>, on the card of an application in Applications, is for a program you never want to lose by
-mistake: Zypp Desk asks first, and while the app is protected, the queue refuses to remove it, from any page.
-Nothing else changes, and it still gets its updates. <b>Stop protecting it</b> takes the mark away.</p>
+mistake: Zypp Desk asks first, and while the app is protected, no page of Zypp Desk puts its removal in the
+queue, and a simulation that would remove it stops and says so. Nothing else changes, and it still gets its
+updates. <b>Stop protecting it</b> takes the mark away.</p>
 <p>A Flatpak app can disappear from its remote when nobody maintains or distributes it any more. <b>Save a
 copy…</b> saves the installed app as one <code>.flatpak</code> file (<code>flatpak build-bundle</code>), so that
 you can install it again from that file even when the remote no longer has it. What it needs to run (its runtime)
@@ -183,7 +206,8 @@ no openSUSE equivalent, Zypp Desk says which and makes no bridge.</p>
 <h2>Repositories and signing keys</h2>
 <p>A <b>repository</b> is a place zypper downloads packages from. In <a href="page:repos">Repositories</a> you can
 enable or disable them, change their priority (a smaller number wins when the same package is in several),
-check which ones do not answer, change their address, and ask Zypp Desk to propose an order.</p>
+check which ones do not answer (<b>More</b> → <b>Check the addresses</b>), change their address, and ask Zypp Desk to
+propose an order.</p>
 <p>Some programs made for Fedora leave their repository in <code>/etc/yum.repos.d</code>, where zypper does not
 look, so they would never update. Zypp Desk notices it and offers to add the repository to zypper, with its
 key. If you chose <b>Do not add it</b>, <b>More → Show the hidden repositories for Fedora</b> brings it back.</p>
@@ -265,8 +289,10 @@ install, the locks and languages to add, and how much is here already. <b>Choose
 many changes there are, for example <b>Put the 312 changes in the queue</b>, adds everything to the queue, where
 you review, simulate and apply it like any other change. Until you apply it, nothing changes.</p>
 <ul>
-<li>Your routine, zypper's settings (<code>zypp.conf</code>), the protected apps and the programs from the web
-only change if you say so. Before anything goes to the queue, a question shows each of them as it is now and as
+<li>What could do harm arrives unticked: a repository that does not check signatures, has an unusual address or
+would win over the others with a low priority. Tick it only if you know why it is so.</li>
+<li>Your routine, zypper's settings (<code>zypp.conf</code>), the locks, the protected apps and the programs from
+the web only change if you say so. Before anything goes to the queue, a question shows each of them as it is now and as
 it would be: tick the ones to change. <code>zypp.conf</code> goes to the queue with the rest; the others change as
 soon as you answer.</li>
 <li><b>By hand</b> lists what Zypp Desk cannot do for you, each with what to do: download an AppImage or an
@@ -283,6 +309,43 @@ window warns you: some repositories or programs may not fit.</li>
 <p>Open only a file you made yourself, or one from someone you trust: its repositories and keys let zypper
 install programs from them as administrator. Zypp Desk checks everything in the file, and leaves out what does not
 pass, before it shows you anything.</p>
+
+<!-- topic: remote | Another computer at home -->
+<h2>Another computer at home</h2>
+<p>Zypp Desk can look after another computer of your home network through SSH, without opening anything to the
+internet. Click the computer at the top of the sidebar and choose <b>Another computer…</b>, or one you connected to
+before. The question <b>Look after another computer</b> asks which computer (its name on the home network, for
+example <code>ideapad.local</code>), your user on it, and how you want to work on it:</p>
+<ul>
+<li><b>Open its window</b>: the other computer's own Zypp Desk, in a window here, as if you were sitting at it.
+Everything works. It needs <code>waypipe</code> on both computers; if this one has none, the question offers to put
+it in the queue.</li>
+<li><b>Work on it from this window</b>: a window of this computer that uses the other computer's zypper. It is
+lighter on a slow connection. <b>Programs from the web</b> and <b>Own installers</b> are grey there, because they
+work with files of the computer you are at; AppImages, web apps, <b>Save a copy…</b> and the icon next to the clock
+are only for this computer too.</li>
+</ul>
+<p><b>Test the connection</b> checks, without changing anything, whether the computer answers, whether it lets you
+in with your SSH key, and whether it has Zypp Desk and waypipe.</p>
+<ul>
+<li>The first time, it shows the other computer's key (its fingerprint). Compare it with the one that computer
+shows (on it: <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>) and choose <b>I trust it</b>. From then
+on, ssh checks that it is always the same computer. If one day the key is different, Zypp Desk does not connect:
+either the computer was reinstalled, or someone pretends to be it.</li>
+<li>If the computer lets you in only with a password, <b>Copy your key there…</b> puts your SSH key on it
+(<code>ssh-copy-id</code>). It asks for your password on that computer once, in a window. If you have no key yet,
+Zypp Desk makes one first (<code>~/.ssh/id_ed25519</code>).</li>
+<li>If SSH is not running there, turn it on, on that computer (<code>sudo systemctl enable --now sshd</code>), and
+open the SSH port in the firewall of the home network.</li>
+</ul>
+<p>A window about another computer has a blue band at the top with its name, which the title bar also shows.
+Everything you do there is done on the other computer, and the questions say so, for example <b>Make this change to
+IdeaPad?</b> When a change needs the administrator password, Zypp Desk asks for the other computer's root password
+itself, because nobody else can ask you from there. It travels encrypted over SSH, Zypp Desk does not keep it, and
+for five minutes it is not asked again. A file of this computer that a change needs (a key, an <code>.rpm</code>) is
+copied there first.</p>
+<p><b>Close the connection</b> or <b>Back to this computer</b>, in the blue band, ends it. Closing changes nothing on
+either computer; if the queue holds changes that were not applied, Zypp Desk asks first.</p>
 
 <!-- topic: health | Health check -->
 <h2>Health check</h2>
@@ -384,8 +447,9 @@ removals in the queue; <b>Put it in the queue and simulate</b> also simulates th
 <li>openSUSE installs all the firmware through one package, <code>kernel-firmware-all</code>, which the kernel
 recommends. When it goes, Zypp Desk also locks it: otherwise every new kernel would install it again, and all the
 firmware with it. The lock is in <a href="page:locks">Locks</a>, where you can remove it.</li>
-<li>If one day you plug in a device that needs a package that is gone, this page shows it on the device's card,
-with a button to install it again.</li>
+<li>If one day you plug in a device that needs firmware or microcode that is gone, this page shows it on the
+device's card, with a button to install it again. Printer drivers and the other packages you install again from
+<a href="page:packages">Packages</a>.</li>
 </ul>
 
 <!-- topic: problems | When something goes wrong -->
@@ -398,9 +462,12 @@ has not been rebuilt for the new version yet, and the problems go away by themse
 wait and be reminded, update the rest and leave those as they are, or look at them one by one.</li>
 <li><b>A file is not found while downloading</b>: right after a new Tumbleweed version, the mirrors take a few
 hours to copy it. Try again in an hour.</li>
-<li><b>Something broke after an update</b>: <a href="page:history">History</a> shows what changed in each
-update and, when the system makes snapshots (snapper), lets you undo the changes or go back to the system as it
-was.</li>
+<li><b>Something broke after an update</b>: <b>Undo…</b>, in the band after the change or in
+<a href="page:history">History</a> → <b>Zypp Desk changes…</b>, puts the packages back as they were (see Undo).
+History also shows what changed in each update and, when the system makes snapshots (snapper), lets you undo the
+changes or go back to the system as it was.</li>
+<li><b>It is taking too long, or you started it by mistake</b>: <b>Stop now</b>, in the queue bar, stops it
+safely.</li>
 <li><b>A warning you do not understand</b>: the panel next to the terminal explains it, says how serious it is
 and what to do.</li>
 <li><a href="page:maintenance">Maintenance</a> checks broken dependencies, removes old kernels, cleans the
@@ -411,7 +478,8 @@ cache and tells you which programs still use old files and whether the computer 
 <h2>Notifications and settings</h2>
 <p>A small icon next to the clock tells you when there are updates. It starts when you log in; you can turn it
 off, or change how often it looks, in <a href="page:settings">Settings</a>. Zypp Desk installs a timer that
-refreshes the repositories every six hours, so the count is up to date. It never installs anything by itself.
+refreshes the repositories every six hours, so the count is up to date. <b>Look for new updates</b>, in the icon's
+window, refreshes them at once, without the password. It never installs anything by itself.
 If you turn it on in Settings, it also downloads the next update in advance, only when the computer is plugged in and not on a
 metered connection (a phone hotspot).</p>
 <p>Settings also has the options of <code>zypp.conf</code> (recommended packages, how many kernels to keep,
@@ -453,8 +521,10 @@ a terminal, for example <code>zypper se vlc</code>; you do not need <code>sudo</
 <li>Commands that only read (searches, information, the lists of repositories, packages or locks…) run as you,
 without the password, and show their output in the terminal.</li>
 <li>Commands that change the system ask first, in words, and then ask for the administrator password. They always
-run with <code>-n</code>: nobody can answer zypper here, so it takes its default answers. When a command has a dry
-run, <b>Simulate this command</b> shows what it would do. Installs, removals, locks, languages and repository
+run with <code>-n</code>: nobody can answer zypper here, so it takes its default answers. A removal
+(<code>remove</code>) and <code>verify</code> are simulated before the question, so that it can say what else would
+go or come; that needs the password once. When a command has a dry run, <b>Simulate this command</b> shows what it
+would do. Installs, removals, locks, languages and repository
 changes can also go to the queue, with <b>Put this command in the queue</b>.</li>
 <li>Some lines are refused before anything runs, and the message says why: more than one command at a time
 (<code>;</code>, <code>&amp;&amp;</code>, <code>|</code>, <code>&gt;</code>), anything that is not zypper,

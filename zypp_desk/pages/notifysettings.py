@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Settings → Notifications: the tray icon, how often it looks, firmware, downloading ahead, and the system
-timer that refreshes the repositories (zypp-desk-refresh.timer)."""
+timer that refreshes the repositories (zypp-desk-refresh.timer).
+
+The tray icon belongs to this computer: a window that looks after another one (host.py) leaves this card out
+(pages/system.py). The timer and the flag of the download ahead are read through host all the same."""
 
 import datetime
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -12,7 +14,7 @@ from PySide6.QtCore import QLocale, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPalette
 from PySide6.QtWidgets import QAbstractButton, QComboBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from .. import backend, question, tray
+from .. import backend, host, question, tray
 from ..i18n import _, ngettext
 from ..runner import Step
 from ..style import GREEN, ORANGE, dot
@@ -77,12 +79,12 @@ class _ClickLabel(QLabel):
 def timer_state():
     """The system timer, read as the user (read-only): dict(installed, enabled, active, last), or None when there
     is no systemctl."""
-    if not shutil.which("systemctl"):
+    if not host.which("systemctl"):
         return None
-    p = subprocess.run(["systemctl", "show", "--timestamp=unix",
-                        "--property=LoadState,UnitFileState,ActiveState,LastTriggerUSec", "--", TIMER],
-                       capture_output=True, text=True, timeout=15, env=dict(os.environ, LC_ALL="C"),
-                       stdin=subprocess.DEVNULL)
+    p = host.run(["systemctl", "show", "--timestamp=unix",
+                  "--property=LoadState,UnitFileState,ActiveState,LastTriggerUSec", "--", TIMER],
+                 capture_output=True, text=True, timeout=15, env=dict(os.environ, LC_ALL="C"),
+                 stdin=subprocess.DEVNULL)
     d = dict(line.split("=", 1) for line in p.stdout.splitlines() if "=" in line)
     last = d.get("LastTriggerUSec", "")
     return dict(installed=d.get("LoadState") == "loaded",
@@ -90,6 +92,11 @@ def timer_state():
                 active=d.get("ActiveState") == "active",
                 last=int(last[1:]) if last.startswith("@") and last[1:].isdigit() and int(last[1:]) > 0 else None,
                 refreshed=backend.repos_refreshed_at())
+
+
+def _ahead():
+    """Whether the timer downloads the updates ahead (the flag the helper writes)."""
+    return host.exists(AHEAD_FLAG)
 
 
 def _when(ts):
@@ -161,7 +168,7 @@ class NotifyCard(Card):
         self.lay.addWidget(row)
         self.sw_fw, row = self._switch_row(_("Tell me about firmware too"), s.get("notify_firmware", True))
         self.lay.addWidget(row)
-        self.sw_ahead, row = self._switch_row(_("Download them ahead, without installing"), AHEAD_FLAG.exists(),
+        self.sw_ahead, row = self._switch_row(_("Download them ahead, without installing"), _ahead(),
                                               _("“Update everything” will go faster."))
         self.lay.addWidget(row)
 
@@ -239,7 +246,7 @@ class NotifyCard(Card):
     def reload(self):
         """Read again what lives outside the settings: the autostart file, the flag, the timer."""
         self._quietly(self.sw_tray, tray.autostart_enabled())
-        self._quietly(self.sw_ahead, AHEAD_FLAG.exists())
+        self._quietly(self.sw_ahead, _ahead())
         self._show_commands()
         run_async(timer_state, on_done=self._timer_read)
 
@@ -272,11 +279,11 @@ class NotifyCard(Card):
     def _ahead_toggled(self, on):
         step = Step("download-ahead", ["on" if on else "off"], root=True)
         if not self._ask_ahead(on, step):
-            self._quietly(self.sw_ahead, AHEAD_FLAG.exists())
+            self._quietly(self.sw_ahead, _ahead())
             return
         started = self.ctx.run([step], _("Download updates ahead"), on_done=lambda _ok: self._ahead_done())
         if started is False:
-            self._quietly(self.sw_ahead, AHEAD_FLAG.exists())
+            self._quietly(self.sw_ahead, _ahead())
 
     def _ask_ahead(self, on, step):
         """The question before switching the download ahead on or off (a change as root): what it does in words,
@@ -309,12 +316,12 @@ class NotifyCard(Card):
                                 commands_title=_("The commands it will use, in this order:"), help_topic="tray")
 
     def _ahead_done(self):
-        self._quietly(self.sw_ahead, AHEAD_FLAG.exists())
+        self._quietly(self.sw_ahead, _ahead())
         self._show_commands()
 
     # ------------------------------------------------ the timer
     def _show_commands(self):
-        ahead = AHEAD_FLAG.exists()
+        ahead = _ahead()
         cmds = [TIMER_COMMANDS[0]]
         if ahead:
             cmds.append(TIMER_COMMANDS[1])

@@ -9,7 +9,7 @@
 %define helperdir %{_prefix}/libexec/%{name}
 
 Name:           zypp-desk
-Version:        0.6.4
+Version:        0.7.0
 Release:        0
 Summary:        Every zypper feature in a window
 License:        GPL-3.0-or-later
@@ -39,6 +39,13 @@ Recommends:     xdg-utils
 # reads the name, version and icon inside an AppImage without running it (-cat, -max-depth)
 Recommends:     squashfs >= 4.6
 Suggests:       snapper
+# another computer at home (pages/remote.py): ssh for both ways; waypipe on both computers to open the other one's
+# window; util-linux's setsid for the window's own polkit agent (pkttyagent, in polkit) when it is shown from afar;
+# an askpass for copying your key there
+Recommends:     openssh-clients
+Requires:       util-linux
+Suggests:       waypipe
+Suggests:       ksshaskpass6
 Recommends:     kf6-breeze-icons
 # fills /var/cache/swcatalog: the openSUSE catalogue of "Discover by theme" and the icons of the programs of the
 # repositories (without Discover or PackageKit, nothing else may bring it)

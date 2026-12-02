@@ -4,7 +4,9 @@ for hardware this computer does not have.
 
 Everything here only reads, as the user, and runs in a worker thread (no Qt): lspci, lsusb and sysfs, CUPS (lpstat,
 lpoptions), Secure Boot (mokutil or the EFI variable), /proc, modinfo, the rpm database and one zypper process
-(backend.run_c). A proposal becomes a change only when the page puts it in the queue.
+(backend.run_c). A proposal becomes a change only when the page puts it in the queue. All of it is asked of the
+computer the window looks after (host.py); on another one, the hundreds of small sysfs files are read a few
+questions at a time (fs_many, read_many), not one by one.
 
 The rpm database is read so that the window stays light on an older computer: one 'rpm -qa' read line by line, which
 keeps the name, size and vendor of every package but the capabilities only of the packages that could go and of the
@@ -36,14 +38,18 @@ What openSUSE Tumbleweed does today (checked on 26/11/2026):
 """
 
 import bisect
+import errno
 import fnmatch
+import glob as _glob
+import io
+import json
 import os
 import re
 import shlex
 import subprocess
 import threading
 
-from . import backend
+from . import backend, host
 from .backend import ENV_C
 from .i18n import _, ngettext
 
@@ -199,12 +205,99 @@ GROUP_ORDER = ("firmware", "microcode", "graphics", "wireless", "vm", "later", "
 FIRMWARE_ALL = "kernel-firmware-all"
 
 
+# ============================================================================================== the other computer
+
+# A few lines of Python for the computer this window looks after: one os.path question about many paths in one
+# command. host.py asks about one path at a time, and there every question costs an ssh command and a Python start
+# (some 30 ms), while sysfs has hundreds of small files. The paths go on stdin: a command line is limited.
+_FS_MANY = r"""
+import glob, json, os, sys
+def listdir(p):
+    try:
+        return sorted(os.listdir(p))
+    except OSError:
+        return None
+FNS = {"realpath": os.path.realpath, "exists": os.path.exists, "isfile": os.path.isfile, "isdir": os.path.isdir,
+       "listdir": listdir, "access_x": lambda p: os.access(p, os.X_OK), "glob": lambda p: sorted(glob.glob(p))}
+fn = FNS[sys.argv[1]]
+sys.stdout.write(json.dumps([fn(p) for p in json.load(sys.stdin)]))
+"""
+
+
+def _listdir_or_none(path):
+    try:
+        return sorted(os.listdir(path))
+    except OSError:
+        return None
+
+
+# the same questions on this computer (exactly what _FS_MANY runs there)
+_FS_HERE = {"realpath": os.path.realpath, "exists": os.path.exists, "isfile": os.path.isfile, "isdir": os.path.isdir,
+            "listdir": _listdir_or_none, "access_x": lambda p: os.access(p, os.X_OK),
+            "glob": lambda p: sorted(_glob.glob(p))}
+
+
+def fs_many(op, paths):
+    """[os.path.<op>(p) for p in paths] on the computer this window looks after: here as always, there in one
+    command. op: realpath, exists, isfile, isdir, listdir (the sorted names, None when the folder cannot be read),
+    access_x (os.access with X_OK) or glob (sorted). Raises OSError when the other computer does not answer."""
+    paths = [os.fspath(p) for p in paths]
+    if not paths:
+        return []
+    if not host.is_remote():
+        fn = _FS_HERE[op]
+        return [fn(p) for p in paths]
+    try:
+        p = host.run(["python3", "-I", "-c", _FS_MANY, op], input=json.dumps(paths), capture_output=True, text=True,
+                     errors="replace", timeout=300)
+    except subprocess.SubprocessError as e:
+        raise OSError(errno.ETIMEDOUT, str(e)) from None
+    try:
+        out = json.loads(p.stdout) if p.returncode == 0 else None
+    except ValueError:
+        out = None
+    if not isinstance(out, list) or len(out) != len(paths):
+        raise OSError(errno.EIO, (p.stderr or "").strip()[-300:] or f"no answer from {host.name()}")
+    return out
+
+
+def read_many(paths, budget=60_000):
+    """host.read_many in groups ({path: bytes or None}): host.py puts the paths on ssh's command line, and one word
+    of a command line holds at most 128 KiB (Linux's MAX_ARG_STRLEN)."""
+    out, group, size = {}, [], 0
+    for p in paths:
+        p = os.fspath(p)
+        n = len(json.dumps(p)) + 2
+        if group and size + n > budget:
+            out.update(host.read_many(group))
+            group, size = [], 0
+        group.append(p)
+        size += n
+    if group:
+        out.update(host.read_many(group))
+    return out
+
+
+def _text(data):
+    """A file's bytes as open(…, encoding="utf-8", errors="replace").read() gives them (universal newlines)."""
+    return data.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _read_all(paths):
+    """{path: _read(path)} for many files: one question (or a few) for all of them."""
+    try:
+        got = read_many(paths)
+    except OSError:
+        got = {}
+    return {p: _text(got[p]).strip() if got.get(p) is not None else "" for p in map(os.fspath, paths)}
+
+
 # ============================================================================================== reading
 
 def _run(args, timeout=TIMEOUT):
     """The output of a read-only command, '' when it cannot run (C locale: the output is parsed)."""
     try:
-        p = subprocess.run(args, capture_output=True, text=True, errors="replace", env=ENV_C, timeout=timeout)
+        p = host.run(args, capture_output=True, text=True, errors="replace", env=ENV_C, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
         return ""
     return p.stdout if p.returncode == 0 else ""
@@ -212,27 +305,60 @@ def _run(args, timeout=TIMEOUT):
 
 def _read(path, default=""):
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return f.read().strip()
+        return host.read_text(path, encoding="utf-8", errors="replace").strip()
     except OSError:
         return default
 
 
+WHICH_DIRS = ("/usr/bin", "/usr/sbin", "/bin", "/sbin")
+# the programs collect() looks for (asked of another computer in one question)
+PROGRAMS = ("lspci", "lsusb", "systemd-detect-virt", "mokutil", "modinfo")
+_which_there = {}  # another computer → {program: path or None}, for the life of the window (as host.which)
+
+
 def _which(name):
-    for d in ("/usr/bin", "/usr/sbin", "/bin", "/sbin"):
+    if host.is_remote():
+        return _which_many((name,))[name]
+    for d in WHICH_DIRS:
         p = os.path.join(d, name)
         if os.access(p, os.X_OK):
             return p
     return None
 
 
+def _which_many(names):
+    """{name: _which(name)} on another computer, in one question; kept for the life of the window."""
+    known = _which_there.setdefault(host.target()["dest"], {})
+    ask = [n for n in dict.fromkeys(names) if n not in known]
+    if ask:
+        paths = [os.path.join(d, n) for n in ask for d in WHICH_DIRS]
+        try:
+            ok = fs_many("access_x", paths)
+        except OSError:  # it does not answer: nothing found, and asked again next time
+            return {n: known.get(n) for n in names}
+        for i, n in enumerate(ask):
+            hits = [p for p, x in zip(paths[i * len(WHICH_DIRS):(i + 1) * len(WHICH_DIRS)],
+                                      ok[i * len(WHICH_DIRS):(i + 1) * len(WHICH_DIRS)]) if x]
+            known[n] = hits[0] if hits else None
+    return {n: known.get(n) for n in names}
+
+
+def _uname():
+    """os.uname() of the computer the window looks after (build() reads release and machine)."""
+    if host.is_remote():
+        return host.info()
+    return os.uname()
+
+
 def collect(settings=None):
     """Everything the page shows, read now (a worker thread): the raw facts, turned into hw by build(). The slow
     ones (rpm, zypper, CUPS, modinfo: 2 to 3 s each) run side by side."""
     from concurrent.futures import ThreadPoolExecutor
+    if host.is_remote():
+        _which_many(PROGRAMS)
     lspci = _run([_which("lspci") or "lspci", "-vmmnnk"])
     modules = loaded_modules()
-    uname = os.uname()
+    uname = _uname()
     early = build(dict(lspci=lspci, uname=uname))  # enough to know what to ask zypper about
     with ThreadPoolExecutor(max_workers=4) as pool:
         f_rpm = pool.submit(_rpm_facts)
@@ -269,7 +395,7 @@ def detect_virt():
     if not exe:
         return ""
     try:
-        p = subprocess.run([exe], capture_output=True, text=True, env=ENV_C, timeout=10)
+        p = host.run([exe], capture_output=True, text=True, env=ENV_C, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return ""
     return p.stdout.strip()
@@ -287,55 +413,90 @@ def _protected(settings):
 
 def _cpu_vendor_line():
     try:
-        with open("/proc/cpuinfo", encoding="utf-8", errors="replace") as f:
-            for line in f:
-                if line.startswith("vendor_id"):
-                    return line.strip()
+        text = host.read_text("/proc/cpuinfo", encoding="utf-8", errors="replace")
     except OSError:
-        pass
+        return ""
+    for line in io.StringIO(text):
+        if line.startswith("vendor_id"):
+            return line.strip()
     return ""
+
+
+USB_DEVICE_FILES = ("idVendor", "idProduct", "bDeviceClass", "product", "manufacturer")
+USB_IFACE_FILES = ("bInterfaceClass", "bInterfaceSubClass", "bInterfaceProtocol", "modalias")
 
 
 def usb_devices(root=SYS):
     """The USB devices (sysfs): dict(id, vid, pid, cls, product, manufacturer, ifaces=[dict(cls, sub, proto,
-    driver, alias, net)])."""
+    driver, alias, net)]). The files of every device are read in one go (a few questions on another computer)."""
     base = os.path.join(root, "bus/usb/devices")
     out = []
     try:
-        names = sorted(os.listdir(base))
+        names = sorted(host.listdir(base))
     except OSError:
         return out
-    for n in names:
-        if ":" in n:
-            continue
+    devs = [n for n in names if ":" not in n]
+    ifaces = {n: [i for i in names if i.startswith(n + ":")] for n in devs}
+    files = []
+    for n in devs:
+        files += [os.path.join(base, n, f) for f in USB_DEVICE_FILES]
+        for i in ifaces[n]:
+            files += [os.path.join(base, i, f) for f in USB_IFACE_FILES]
+    text = _read_all(files)
+    idirs = [os.path.join(base, i) for n in devs for i in ifaces[n]]
+    drivers_, nets = _drivers_of(idirs), _nets_of(idirs)
+    for n in devs:
         d = os.path.join(base, n)
-        vid = _read(os.path.join(d, "idVendor")).lower()
+        vid = text[os.path.join(d, "idVendor")].lower()
         if not vid:
             continue
-        dev = dict(id=n, vid=vid, pid=_read(os.path.join(d, "idProduct")).lower(),
-                   cls=_read(os.path.join(d, "bDeviceClass")).lower(), product=_read(os.path.join(d, "product")),
-                   manufacturer=_read(os.path.join(d, "manufacturer")), ifaces=[])
-        for i in names:
-            if not i.startswith(n + ":"):
-                continue
+        dev = dict(id=n, vid=vid, pid=text[os.path.join(d, "idProduct")].lower(),
+                   cls=text[os.path.join(d, "bDeviceClass")].lower(), product=text[os.path.join(d, "product")],
+                   manufacturer=text[os.path.join(d, "manufacturer")], ifaces=[])
+        for i in ifaces[n]:
             idir = os.path.join(base, i)
-            drv = os.path.basename(os.path.realpath(os.path.join(idir, "driver"))) \
-                if os.path.exists(os.path.join(idir, "driver")) else ""
-            nets = []
-            for nd in _listdir(os.path.join(idir, "net")):
-                nets.append(dict(name=nd, wireless=os.path.exists(os.path.join(idir, "net", nd, "wireless"))
-                                 or os.path.exists(os.path.join(idir, "net", nd, "phy80211"))))
-            dev["ifaces"].append(dict(cls=_read(os.path.join(idir, "bInterfaceClass")).lower(),
-                                      sub=_read(os.path.join(idir, "bInterfaceSubClass")).lower(),
-                                      proto=_read(os.path.join(idir, "bInterfaceProtocol")).lower(),
-                                      driver=drv, alias=_read(os.path.join(idir, "modalias")), net=nets))
+            dev["ifaces"].append(dict(cls=text[os.path.join(idir, "bInterfaceClass")].lower(),
+                                      sub=text[os.path.join(idir, "bInterfaceSubClass")].lower(),
+                                      proto=text[os.path.join(idir, "bInterfaceProtocol")].lower(),
+                                      driver=drivers_[idir], alias=text[os.path.join(idir, "modalias")],
+                                      net=nets[idir]))
         out.append(dev)
     return out
 
 
+def _drivers_of(folders):
+    """{device folder: the name of the driver it uses, '' for none} (the folder's 'driver' link)."""
+    links = [os.path.join(d, "driver") for d in folders]
+    try:
+        there = [link for link, ok in zip(links, fs_many("exists", links)) if ok]
+        real = dict(zip(there, fs_many("realpath", there)))
+    except OSError:
+        real = {}
+    return {d: os.path.basename(real[link]) if link in real else "" for d, link in zip(folders, links)}
+
+
+def _nets_of(folders):
+    """{device folder: [dict(name, wireless)]}: the network interfaces each device made (its 'net' folder)."""
+    netdirs = [os.path.join(d, "net") for d in folders]
+    try:
+        listed = fs_many("listdir", netdirs)
+    except OSError:
+        listed = [None] * len(netdirs)
+    checks = [os.path.join(nd, name, leaf) for nd, names in zip(netdirs, listed) for name in names or ()
+              for leaf in ("wireless", "phy80211")]
+    try:
+        there = dict(zip(checks, fs_many("exists", checks)))
+    except OSError:
+        there = {}
+    return {d: [dict(name=name, wireless=bool(there.get(os.path.join(nd, name, "wireless"))
+                                              or there.get(os.path.join(nd, name, "phy80211"))))
+                for name in names or ()]
+            for d, nd, names in zip(folders, netdirs, listed)}
+
+
 def _listdir(path):
     try:
-        return sorted(os.listdir(path))
+        return sorted(host.listdir(path))
     except OSError:
         return []
 
@@ -344,17 +505,19 @@ def pci_from_sysfs(root=SYS):
     """The PCI devices from sysfs, without names, for a computer without lspci (pciutils)."""
     out = []
     base = os.path.join(root, "bus/pci/devices")
-    for full in _listdir(base):
+    fulls = _listdir(base)
+    leaves = ("class", "vendor", "device", "subsystem_vendor", "subsystem_device")
+    text = _read_all([os.path.join(base, full, leaf) for full in fulls for leaf in leaves])
+    drivers_ = _drivers_of([os.path.join(base, full) for full in fulls])
+    for full in fulls:
         d = os.path.join(base, full)
-        cls = _read(os.path.join(d, "class"))[2:]  # 0x030000
-        drv = os.path.basename(os.path.realpath(os.path.join(d, "driver"))) \
-            if os.path.exists(os.path.join(d, "driver")) else ""
+        cls = text[os.path.join(d, "class")][2:]  # 0x030000
         out.append(dict(slot=full.split(":", 1)[1] if full.count(":") == 2 else full, cls="", cc=cls[:4],
-                        prog_if=cls[4:6], vid=_read(os.path.join(d, "vendor"))[2:],
-                        did=_read(os.path.join(d, "device"))[2:],
-                        svid=_read(os.path.join(d, "subsystem_vendor"))[2:],
-                        sdid=_read(os.path.join(d, "subsystem_device"))[2:], vendor="", device="", driver=drv,
-                        modules=[]))
+                        prog_if=cls[4:6], vid=text[os.path.join(d, "vendor")][2:],
+                        did=text[os.path.join(d, "device")][2:],
+                        svid=text[os.path.join(d, "subsystem_vendor")][2:],
+                        sdid=text[os.path.join(d, "subsystem_device")][2:], vendor="", device="",
+                        driver=drivers_[d], modules=[]))
     return out
 
 
@@ -362,14 +525,11 @@ def pci_net(root=SYS):
     """{slot: [dict(name, wireless)]}: the network interfaces each PCI device made ('00:14.3')."""
     out = {}
     base = os.path.join(root, "bus/pci/devices")
-    for full in _listdir(base):
-        nets = []
-        for nd in _listdir(os.path.join(base, full, "net")):
-            p = os.path.join(base, full, "net", nd)
-            nets.append(dict(name=nd, wireless=os.path.exists(os.path.join(p, "wireless"))
-                             or os.path.exists(os.path.join(p, "phy80211"))))
-        if nets:
-            out[full.split(":", 1)[1] if full.count(":") == 2 else full] = nets
+    fulls = _listdir(base)
+    nets = _nets_of([os.path.join(base, full) for full in fulls])
+    for full in fulls:
+        if nets[os.path.join(base, full)]:
+            out[full.split(":", 1)[1] if full.count(":") == 2 else full] = nets[os.path.join(base, full)]
     return out
 
 
@@ -412,41 +572,43 @@ def secure_boot():
             return True
         if "disabled" in text:
             return False
-    if not os.path.isdir("/sys/firmware/efi"):
+    if not host.isdir("/sys/firmware/efi"):
         return False  # BIOS: no Secure Boot
     try:
-        with open(SB_VAR, "rb") as f:
-            data = f.read()
+        data = host.read_bytes(SB_VAR)
         return bool(data[4]) if len(data) >= 5 else None
     except OSError:
         return None
 
 
 def device_aliases(root=SYS):
-    """The modalias of the devices the kernel sees (what zypper matches hardware packages against)."""
-    out = set()
-    for bus in _listdir(os.path.join(root, "bus")):
-        d = os.path.join(root, "bus", bus, "devices")
-        for n in _listdir(d):
-            a = _read(os.path.join(d, n, "modalias"))
-            if a:
-                out.add(a)
-    for extra in ("devices/system/cpu/modalias", "class/dmi/id/modalias"):
-        a = _read(os.path.join(root, extra))
-        if a:
-            out.add(a)
-    return sorted(out)
+    """The modalias of the devices the kernel sees (what zypper matches hardware packages against). Every file in
+    one go (three questions on another computer)."""
+    devdirs = [os.path.join(root, "bus", bus, "devices") for bus in _listdir(os.path.join(root, "bus"))]
+    try:
+        listed = fs_many("listdir", devdirs)
+    except OSError:
+        listed = [None] * len(devdirs)
+    files = [os.path.join(d, n, "modalias") for d, names in zip(devdirs, listed) for n in names or ()]
+    files += [os.path.join(root, extra) for extra in ("devices/system/cpu/modalias", "class/dmi/id/modalias")]
+    return sorted({a for a in _read_all(files).values() if a})
 
 
 def loaded_modules():
     out = set()
     try:
-        with open("/proc/modules", encoding="utf-8", errors="replace") as f:
-            for line in f:
-                out.add(line.split(" ", 1)[0])
+        text = host.read_text("/proc/modules", encoding="utf-8", errors="replace")
     except OSError:
-        pass
+        return out
+    for line in io.StringIO(text):
+        out.add(line.split(" ", 1)[0])
     return out
+
+
+# modinfo of every module on another computer, in one command (one ssh command per module would take seconds):
+# each module, modinfo's exit code and its output, separated by NUL bytes
+_MODINFO_LOOP = ('m=$1; shift; for mod do out=$("$m" -F firmware "$mod" 2>/dev/null); '
+                 'printf "%s\\0%s\\0%s\\0" "$mod" "$?" "$out"; done')
 
 
 def module_firmware(modules):
@@ -455,9 +617,29 @@ def module_firmware(modules):
     out = {}
     if not modinfo:
         return out
+    if host.is_remote():
+        return _module_firmware_there(modinfo, sorted(modules))
     for m in sorted(modules):
         for f in _run([modinfo, "-F", "firmware", m], timeout=10).split():
             out.setdefault(f, m)
+    return out
+
+
+def _module_firmware_there(modinfo, modules):
+    out = {}
+    if not modules:
+        return out
+    try:
+        p = host.run(["sh", "-c", _MODINFO_LOOP, "sh", modinfo, *modules], capture_output=True, text=True,
+                     errors="replace", env=ENV_C, timeout=60 + 2 * len(modules))
+    except (OSError, subprocess.SubprocessError):
+        return out
+    parts = p.stdout.split("\0")
+    for i in range(0, len(parts) - 2, 3):
+        m, code, text = parts[i:i + 3]
+        if code == "0":
+            for f in text.split():
+                out.setdefault(f, m)
     return out
 
 
@@ -477,12 +659,18 @@ def repos():
     """The repositories of /etc/zypp/repos.d (readable by everyone): dict(alias, name, url, enabled)."""
     import configparser
     out = []
-    for n in _listdir(REPOS_D):
-        if not n.endswith(".repo"):
-            continue
+    names = [n for n in _listdir(REPOS_D) if n.endswith(".repo")]
+    try:
+        data = read_many([os.path.join(REPOS_D, n) for n in names])
+    except OSError:
+        data = {}
+    for n in names:
         cp = configparser.ConfigParser(interpolation=None, strict=False)
+        raw = data.get(os.path.join(REPOS_D, n))
         try:
-            cp.read(os.path.join(REPOS_D, n), encoding="utf-8")
+            if raw is not None:  # (cp.read leaves out a file it cannot open)
+                cp.read_string(raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"),
+                               source=os.path.join(REPOS_D, n))
         except (configparser.Error, OSError, UnicodeDecodeError):
             continue
         for sec in cp.sections():
@@ -510,8 +698,8 @@ def _stream(args, on_line, timeout=TIMEOUT):
     """Each line of a read-only command's output to on_line, as it comes (C locale); False when it cannot run, fails
     or takes too long (what _run's '' means). The lines are split as str.splitlines() splits a whole text."""
     try:
-        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                             text=True, errors="replace", env=ENV_C)
+        p = host.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                       text=True, errors="replace", env=ENV_C)
     except OSError:
         return False
     timer = threading.Timer(timeout, p.kill)
@@ -531,15 +719,18 @@ def _query(args, timeout=TIMEOUT):
     """The output of a read-only rpm query whatever its exit code (rpm -q --whatrequires exits 1 when one of the
     capabilities has none); '' when it cannot run."""
     try:
-        p = subprocess.run(args, capture_output=True, text=True, errors="replace", env=ENV_C, timeout=timeout,
-                           stdin=subprocess.DEVNULL)
+        p = host.run(args, capture_output=True, text=True, errors="replace", env=ENV_C, timeout=timeout,
+                     stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return ""
     return p.stdout
 
 
-def _chunks(items, size=2000, chars=100_000):
-    """The items in groups that fit on one command line."""
+def _chunks(items, size=2000, chars=None):
+    """The items in groups that fit on one command line (for another computer, the whole command is one word of
+    ssh's command line, which holds at most 128 KiB)."""
+    if chars is None:
+        chars = 50_000 if host.is_remote() else 100_000
     group, n = [], 0
     for it in items:
         if group and (len(group) >= size or n + len(it) > chars):
@@ -1555,14 +1746,16 @@ def _log_cards(hw, out):
             if m:
                 have.setdefault(m.group(1), name)
     proposed = {n for c in out if c.get("proposal") for n in c["proposal"].get("packages", ())}
-    found, unknown = [], []
+    found, nameless = [], []
     for f in files[:12]:
         pkg = have.get(f)
         if pkg and not avail[pkg]["installed"] and pkg not in hw["installed"]:
             if pkg not in proposed and pkg not in found:
                 found.append(pkg)
-        elif not pkg and not _firmware_exists(f):
-            unknown.append(f)
+        elif not pkg:
+            nameless.append(f)
+    there = _firmware_there(nameless)
+    unknown = [f for f in nameless if f not in there]
     cards_ = []
     if found:
         cards_.append(dict(kind="other", icon="dialog-warning", title=_("Firmware the kernel asked for"),
@@ -1589,11 +1782,18 @@ def _log_cards(hw, out):
 
 
 def _firmware_exists(f):
-    for d in FIRMWARE_DIRS:
-        for ext in ("", ".xz", ".zst"):
-            if os.path.exists(os.path.join(d, f + ext)):
-                return True
-    return False
+    return f in _firmware_there([f])
+
+
+def _firmware_there(names):
+    """The firmware files among these that are in the firmware folders (also compressed): one question for all."""
+    paths = [(f, os.path.join(d, f + ext)) for f in dict.fromkeys(names) for d in FIRMWARE_DIRS
+             for ext in ("", ".xz", ".zst")]
+    try:
+        found = fs_many("exists", [p for _f, p in paths])
+    except OSError:
+        return set()
+    return {f for (f, _p), ok in zip(paths, found) if ok}
 
 
 # ============================================================================================== not needed

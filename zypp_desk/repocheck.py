@@ -9,9 +9,11 @@
 
 Every function returns a dict: state ("ok", "fail" or "skip"), text (a few words for the list) and
 detail (what was asked and what came back, for the tooltip). Nothing here changes anything.
+
+The folders, /etc/os-release and the processor are those of the computer this window looks after (host.py). The
+servers on the web are asked from this computer: at home, both computers reach the same ones.
 """
 
-import platform
 import socket
 import ssl
 import urllib.error
@@ -19,7 +21,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import VERSION
+from . import VERSION, host
 from .i18n import _, ngettext
 
 TIMEOUT = 15
@@ -32,7 +34,7 @@ def _result(state, text, detail=""):
 
 def _releasever():
     try:
-        for line in Path("/etc/os-release").read_text(encoding="utf-8").splitlines():
+        for line in host.read_text("/etc/os-release", encoding="utf-8").splitlines():
             if line.startswith("VERSION_ID="):
                 return line.split("=", 1)[1].strip().strip('"')
     except OSError:
@@ -42,7 +44,10 @@ def _releasever():
 
 def expand(url):
     """zypper already expands $basearch and $releasever in what it lists; this is only a safety net."""
-    arch = platform.machine() or "x86_64"
+    try:
+        arch = host.machine() or "x86_64"
+    except OSError:  # the other computer does not answer
+        arch = "x86_64"
     for var, val in (("${basearch}", arch), ("$basearch", arch), ("${arch}", arch), ("$arch", arch),
                      ("${releasever}", _releasever()), ("$releasever", _releasever())):
         url = url.replace(var, val)
@@ -97,18 +102,28 @@ def probe(url):
     return _result("fail", _("does not answer"), url)
 
 
+def _rpm_files(p):
+    """The .rpm files in a folder and the folders in it (at most 9999)."""
+    n = 0
+    if host.is_remote():  # every name in one call, counted here
+        for _folder, _dirs, files in host.walk(p):
+            n += sum(1 for f in files if f.endswith(".rpm"))
+        return min(n, 9999)
+    for _f in p.rglob("*.rpm"):
+        n += 1
+        if n >= 9999:
+            break
+    return n
+
+
 def _check_folder(path, plain):
     p = Path(path)
-    if not p.is_dir():
+    if not host.isdir(p):
         return _result("fail", _("the folder does not exist"), str(p))
-    if not plain and (p / "repodata" / "repomd.xml").is_file():
+    if not plain and host.isfile(p / "repodata" / "repomd.xml"):
         return _result("ok", _("works"), str(p))
-    n = 0
     try:
-        for _f in p.rglob("*.rpm"):
-            n += 1
-            if n >= 9999:
-                break
+        n = _rpm_files(p)
     except OSError as e:
         return _result("fail", _("the folder cannot be read"), f"{p}\n→ {e}")
     if not n:
@@ -155,9 +170,9 @@ def check_flatpak_remote(remote):
                        .format(scheme="oci"))
     if url.startswith("file://"):
         folder = Path(urllib.parse.unquote(urllib.parse.urlsplit(url).path))
-        if (folder / "config").is_file():
+        if host.isfile(folder / "config"):
             return _result("ok", _("works"), str(folder))
-        return _result("fail", _("the folder does not exist") if not folder.is_dir()
+        return _result("fail", _("the folder does not exist") if not host.isdir(folder)
                        else _("the folder has no Flatpak repository"), str(folder))
     res = probe(_join(url, "config"))
     if res["state"] == "ok":

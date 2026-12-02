@@ -19,9 +19,13 @@ zypper addrepo --gpgcheck-allow-unsigned-package keeps the list checked) or 'off
 
 Nothing here changes the system: it reads the files, asks rpm as the normal user, and reads key files with gpg in a
 throwaway folder (keys.py). Adding a repository and importing its key go through the queue.
+
+The folder, rpm, the key files and the processor are those of the computer this window looks after (host.py); the
+web is asked from this computer.
 """
 
 import configparser
+import fnmatch
 import os
 import re
 import subprocess
@@ -31,6 +35,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import backend, host
 from .backend import ENV_C
 from .i18n import _, user_lang
 
@@ -113,14 +118,34 @@ def _split_list(value):
     return [x for x in re.split(r"[\s,]+", value or "") if x]
 
 
+_uid = {}
+
+
+def _my_uid():
+    """Your user id on the computer this window looks after (on another computer, the one you log in with there;
+    None when it cannot be told: then only root's files count as safe)."""
+    if not host.is_remote():
+        return os.getuid()
+    dest = host.target()["dest"]
+    if dest not in _uid:
+        try:
+            p = host.run(["id", "-u"], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if p.returncode != 0 or not p.stdout.strip().isdigit():
+            return None  # asked again next time
+        _uid[dest] = int(p.stdout.strip())
+    return _uid[dest]
+
+
 def _safe_file(path):
     """Whether a file is only writable by root or by you (a file anybody can change must not decide what root
     installs)."""
     try:
-        st = os.stat(path)
+        st = host.stat(path)
     except OSError:
         return False
-    return st.st_uid in (0, os.getuid()) and not st.st_mode & 0o022
+    return st.st_uid in (0, _my_uid()) and not st.st_mode & 0o022
 
 
 def alias_for(section, used=()):
@@ -256,14 +281,21 @@ def read_folder(folder=None, mach=None):
     folder = Path(folder or YUM_DIR)
     mach = mach or machine()
     try:
-        files = sorted(f for f in folder.glob("*.repo") if f.is_file())
+        files = sorted(folder / e.name for e in host.entries(folder) if fnmatch.fnmatchcase(e.name, "*.repo")
+                       and e.is_file)
+    except OSError:
+        return []  # no such folder (Path.glob finds nothing there)
+    try:
+        texts = host.read_many(files)  # in one go (on another computer, one call)
     except OSError:
         return []
     out = []
     for f in files:
+        if texts.get(str(f)) is None:
+            continue  # cannot be read: ConfigParser.read() leaves such a file out too
         cp = configparser.ConfigParser(interpolation=None, strict=False)
         try:
-            cp.read(f, encoding="utf-8")
+            cp.read_string(backend.decoded(texts[str(f)]), source=str(f))
         except (configparser.Error, OSError, UnicodeDecodeError):
             continue
         for section in cp.sections():
@@ -282,8 +314,8 @@ def _owners(files):
     if not files:
         return {}
     try:
-        p = subprocess.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *files], capture_output=True, text=True,
-                           env=ENV_C, timeout=60)
+        p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *files], capture_output=True, text=True,
+                     env=ENV_C, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return {}
     lines = p.stdout.splitlines()
@@ -303,18 +335,23 @@ def program_of(package):
     """(name, icon) of the program a package installs, from its .desktop file (ChatGPT for chatgpt), or
     (package, '') when it has none."""
     try:
-        p = subprocess.run(["rpm", "-q", "--qf", "[%{FILENAMES}\n]", "--", package], capture_output=True, text=True,
-                           env=ENV_C, timeout=60)
+        p = host.run(["rpm", "-q", "--qf", "[%{FILENAMES}\n]", "--", package], capture_output=True, text=True,
+                     env=ENV_C, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return package, ""
     langs = _lang_keys()
-    for path in p.stdout.splitlines():
-        if not (path.startswith(DESKTOP_DIR) and path.endswith(".desktop")):
-            continue
+    paths = [path for path in p.stdout.splitlines() if path.startswith(DESKTOP_DIR) and path.endswith(".desktop")]
+    try:
+        texts = host.read_many(paths)  # in one go (on another computer, one call)
+    except OSError:
+        texts = {}
+    for path in paths:
+        if texts.get(path) is None:
+            continue  # cannot be read: ConfigParser.read() leaves such a file out too
         cp = configparser.RawConfigParser(strict=False, interpolation=None)
         cp.optionxform = str
         try:
-            cp.read(path, encoding="utf-8")
+            cp.read_string(backend.decoded(texts[path]), source=path)
         except (configparser.Error, OSError, UnicodeDecodeError):
             continue
         if not cp.has_section("Desktop Entry"):
@@ -394,8 +431,7 @@ def prepare_keys(entry, queued=()):
             if src["kind"] == "file":
                 if not _safe_file(src["path"]):
                     raise ValueError(_("Other users can change this file, or it does not exist."))
-                with open(src["path"], "rb") as f:
-                    data = f.read(keyring.MAX_KEY + 1)
+                data = backend.read_head(src["path"], keyring.MAX_KEY + 1)
             elif src["kind"] == "https":
                 data = keyring.fetch_url(src["url"])
             else:

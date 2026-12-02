@@ -235,7 +235,7 @@ class Question(QDialog):
 
     def __init__(self, parent, title, *, window_title=None, icon_name="system-software-update", lead=None,
                  items=(), means=None, warning=None, extra=(), commands_=None, commands_title=None, password=True,
-                 buttons=None, width=660, help_topic=None, queue=False):
+                 buttons=None, width=660, help_topic=None, queue=False, password_text=None):
         super().__init__(parent)
         self.setWindowTitle(window_title or title)
         self.setModal(True)
@@ -290,7 +290,9 @@ class Question(QDialog):
             lock = QLabel()
             lock.setPixmap(theme_icon("dialog-password", "lock", "object-locked").pixmap(18, 18))
             ph.addWidget(lock)
-            ph.addWidget(label(_("It will ask for the administrator password."), small=True, muted=True), 1)
+            # password_text: whose password, when it is another computer's (a window that looks after it)
+            ph.addWidget(label(password_text or _("It will ask for the administrator password."), small=True,
+                               muted=True), 1)
             outer.addLayout(ph)
 
         line = QFrame()

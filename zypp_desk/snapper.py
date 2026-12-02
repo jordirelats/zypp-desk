@@ -14,6 +14,7 @@
 - snapper's zypp plugin takes a 'pre' snapshot when libzypp starts changing packages and a 'post'
   one when it ends. 'snapper --jsonout list' gives them with their date; a transaction is matched to
   the pair whose time window contains it.
+What is read here (snapper, the mounts, rpm) is of the computer the window looks after (host.py).
 """
 
 import calendar
@@ -25,7 +26,8 @@ import subprocess
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+
+from . import host
 
 SNAPPER = "/usr/bin/snapper"
 SLACK = 60          # seconds of tolerance between libzypp's lines and snapper's dates
@@ -684,8 +686,24 @@ def load(history_text, snapper_text=None):
     return txs, info, err
 
 
+_installed_there = {}  # another computer → whether snapper is there (for the life of the window, as host.which)
+
+
 def snapper_installed():
-    return os.path.exists(SNAPPER)
+    """Whether snapper is installed. The History page asks it in the window's own thread, so on another computer
+    the answer is asked once and kept."""
+    if not host.is_remote():
+        return os.path.exists(SNAPPER)
+    dest = host.target()["dest"]
+    if dest not in _installed_there:
+        try:
+            host.stat(SNAPPER)
+            _installed_there[dest] = True
+        except FileNotFoundError:
+            _installed_there[dest] = False
+        except OSError:
+            return False  # it does not answer: asked again next time
+    return _installed_there[dest]
 
 
 # ------------------------------------------------------------------ what a snapshot of / does not hold
@@ -700,7 +718,7 @@ PROGRAM_FOLDERS = ("/opt", "/usr/local", "/srv", "/root")
 def _mount_points(text=None):
     if text is None:
         try:
-            text = Path("/proc/self/mounts").read_text(encoding="utf-8", errors="replace")
+            text = host.read_text("/proc/self/mounts", encoding="utf-8", errors="replace")
         except OSError:
             return None
     out = set()
@@ -729,9 +747,9 @@ def files_outside(names, folders):
     folders = tuple(f.rstrip("/") + "/" for f in folders)
     if not names or not folders:
         return {}
-    p = subprocess.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{FILENAMES}\t%{FILEMODES:perms}\n]", "--", *names],
-                       capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL,
-                       timeout=300)
+    p = host.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{FILENAMES}\t%{FILEMODES:perms}\n]", "--", *names],
+                 capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL,
+                 timeout=300)
     out = {}
     for line in p.stdout.splitlines():
         f = line.split("\t")

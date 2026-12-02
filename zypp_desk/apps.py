@@ -11,21 +11,23 @@ Everything here only reads (files, rpm, zypper and flatpak queries) and is meant
 - Installed Flatpak apps come from 'flatpak list'.
 - The catalogues are the AppStream files that openSUSE keeps for its repositories
   (/var/cache/swcatalog) and that Flatpak keeps for each remote (Flathub).
+
+All of it is read on the computer the window looks after (host.py): its menu, its rpm, its catalogues, and the home
+folder of the user the window logs in as there. The icons are shown here: appicons copies the picture files.
 """
 
 import configparser
-import gzip
+import fnmatch
 import os
 import re
 import shlex
-import shutil
-import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from . import appicons, backend, flatpak, websources
+from . import appicons, backend, flatpak, host, websources
 from .i18n import user_lang
 
+# this computer's (desktop_dirs() gives those of the computer the window looks after)
 DESKTOP_DIRS = (Path.home() / ".local/share/applications", Path("/usr/local/share/applications"),
                 Path("/usr/share/applications"))
 # web apps made by a browser ("install this site"): they belong to the browser package, they are not programs
@@ -36,11 +38,48 @@ MAIN_CATEGORIES = ("AudioVideo", "Development", "Education", "Game", "Graphics",
 # Categories that only say which toolkit or desktop an app uses: not a theme.
 # the desktops the menu shows entries for (KDE on Plasma; GNOME, XFCE… elsewhere)
 CURRENT_DESKTOPS = {d for d in os.environ.get("XDG_CURRENT_DESKTOP", "KDE").split(":") if d} or {"KDE"}
-FLATPAK_ARCH = {"aarch64": "aarch64", "arm64": "aarch64", "i686": "i386", "i386": "i386"}.get(os.uname().machine,
-                                                                                            os.uname().machine)
+FLATPAK_ARCHES = {"aarch64": "aarch64", "arm64": "aarch64", "i686": "i386", "i386": "i386"}
+FLATPAK_ARCH = FLATPAK_ARCHES.get(os.uname().machine, os.uname().machine)  # this computer's: see flatpak_arch()
 NOT_THEMES = {"Qt", "KDE", "GTK", "GNOME", "XFCE", "LXQt", "Java", "Motif", "ConsoleOnly", "Application",
               "X-SuSE-Core-Office", "Core"}
+# this computer's (appicons.flatpak_appstream_dirs() gives those of the computer the window looks after)
 FLATPAK_APPSTREAM_DIRS = (Path("/var/lib/flatpak/appstream"), Path.home() / ".local/share/flatpak/appstream")
+_UNREAD = object()
+
+
+def flatpak_arch():
+    """Flatpak's name for the processor of the computer the window looks after."""
+    m = host.machine()
+    return FLATPAK_ARCHES.get(m, m)
+
+
+def desktop_dirs():
+    """The folders of the menu's .desktop files on the computer the window looks after, the user's own first."""
+    home = appicons.user_home()
+    user = [Path(home) / ".local/share/applications"] if home else []
+    return tuple(user + [Path("/usr/local/share/applications"), Path("/usr/share/applications")])
+
+
+def desktop_files():
+    """{file name: Path} of the menu's .desktop files, the first folder winning (the user's copy hides the system
+    one, as in the menu)."""
+    by_name = {}
+    for d in desktop_dirs():
+        try:
+            names = host.listdir(d)
+        except (FileNotFoundError, NotADirectoryError, PermissionError):
+            continue
+        for n in names:  # (as Path.glob("*.desktop"): hidden names too)
+            if fnmatch.fnmatchcase(n, "*.desktop"):
+                by_name.setdefault(n, d / n)
+    return by_name
+
+
+def read_desktop_files(paths):
+    """{str(path): bytes, or None when it cannot be read} of these files, in one go (a few questions on another
+    computer)."""
+    from .drivers import read_many
+    return read_many([str(p) for p in paths])
 
 
 def lang_keys():
@@ -56,11 +95,19 @@ def lang_keys():
 
 # ------------------------------------------------------------------ installed applications
 
-def _desktop_entry(path, langs):
+def _desktop_entry(path, langs, data=_UNREAD):
+    """The visible entry of a .desktop file, or None. data: its bytes when they were read before (None: it could
+    not be read)."""
     cp = configparser.RawConfigParser(strict=False, interpolation=None)
     cp.optionxform = str  # keep Name[ca] as it is
+    if data is _UNREAD:
+        try:
+            data = host.read_bytes(path)
+        except OSError:
+            data = None  # (cp.read leaves out a file it cannot open)
     try:
-        cp.read(path, encoding="utf-8")
+        if data is not None:
+            cp.read_string(data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"), source=str(path))
     except (configparser.Error, UnicodeDecodeError):
         return None
     if not cp.has_section("Desktop Entry"):
@@ -88,8 +135,8 @@ def _desktop_entry(path, langs):
             "exec": e.get("Exec", "")}
 
 
-def _exec_path(exec_line):
-    """The program a .desktop file starts, as written and with links resolved."""
+def _exec_program(exec_line):
+    """The program a .desktop file starts, as written (a path, or a name looked for in PATH), or None."""
     try:
         words = shlex.split(exec_line)
     except ValueError:
@@ -98,24 +145,40 @@ def _exec_path(exec_line):
         words.pop(0)
     if not words:
         return None
-    prog = words[0] if words[0].startswith("/") else shutil.which(words[0])
-    if not prog:
+    try:
+        return words[0] if words[0].startswith("/") else host.which(words[0])
+    except OSError:
         return None
-    return prog, os.path.realpath(prog)
+
+
+def _exec_path(exec_line):
+    """The program a .desktop file starts, as written and with links resolved."""
+    return _exec_paths({None: exec_line}).get(None)
+
+
+def _exec_paths(lines):
+    """{key: (program, program with links resolved)} for {key: Exec line}: the links resolved in one go."""
+    from .drivers import fs_many
+    progs = {k: p for k, p in ((k, _exec_program(line)) for k, line in lines.items()) if p}
+    try:
+        real = fs_many("realpath", list(progs.values()))
+    except OSError:
+        return {}
+    return {k: (p, r) for (k, p), r in zip(progs.items(), real)}
 
 
 def _owners(files):
     """.desktop file → (package, version-release): two rpm calls that cannot get out of step."""
     if not files:
         return {}
-    p = subprocess.run(["rpm", "-qf", "--qf", "%{NAME}\n", *map(str, files)], capture_output=True, text=True,
-                       env=backend.ENV_C)
+    p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", *map(str, files)], capture_output=True, text=True,
+                 env=backend.ENV_C)
     # one name per line; "file … is not owned by any package" lines have spaces
     names = sorted({n.strip() for n in p.stdout.splitlines() if n.strip() and " " not in n.strip()})
     if not names:
         return {}
-    p = subprocess.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{=VERSION}-%{=RELEASE}\t%{FILENAMES}\n]", *names],
-                       capture_output=True, text=True, env=backend.ENV_C)
+    p = host.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{=VERSION}-%{=RELEASE}\t%{FILENAMES}\n]", *names],
+                 capture_output=True, text=True, env=backend.ENV_C)
     wanted = {str(f) for f in files}
     out = {}
     for line in p.stdout.splitlines():
@@ -156,24 +219,16 @@ def installed():
     (repository name, remote, or the web source), repo_alias, installation, categories.
     """
     langs = lang_keys()
-    by_name = {}
-    for d in DESKTOP_DIRS:  # the first folder wins: the user's copy hides the system one, as in the menu
-        if d.is_dir():
-            for f in sorted(d.glob("*.desktop")):
-                by_name.setdefault(f.name, f)
+    by_name = desktop_files()  # the first folder wins: the user's copy hides the system one, as in the menu
+    data = read_desktop_files(by_name.values())
     entries = {}
     for f in by_name.values():
-        e = _desktop_entry(f, langs)
+        e = _desktop_entry(f, langs, data.get(str(f)))
         if e and not WEB_APP_RE.search(e["exec"]):
             entries[str(f)] = e
     owners = _owners(list(entries))
     # .desktop files copied by an install script (programs from the web) belong to no package: ask for the program
-    execs = {}
-    for path, e in entries.items():
-        if path not in owners:
-            prog = _exec_path(e["exec"])
-            if prog:
-                execs[path] = prog
+    execs = _exec_paths({path: e["exec"] for path, e in entries.items() if path not in owners})
     prog_owners = _owners(sorted({p for pair in execs.values() for p in pair}))
     for path, pair in execs.items():
         owner = prog_owners.get(pair[0]) or prog_owners.get(pair[1])
@@ -207,6 +262,11 @@ def installed():
                             origin="flatpak", origin_name=a["origin"], repo_alias="",
                             installation=a["installation"], categories=[], web_kind="", web_note=""))
         _flatpak_summaries([a for a in out if a["kind"] == "flatpak"], langs)
+        if host.is_remote():  # their catalogue icons, copied here for the window (appicons.flatpak_icon_file)
+            try:
+                appicons.fetch_flatpak_icons([a["package"] for a in out if a["kind"] == "flatpak"])
+            except Exception:  # an icon is never worth a failure
+                pass
     out.sort(key=lambda a: a["name"].lower())
     return out
 
@@ -261,8 +321,7 @@ def web_updates():
 
 def _components(path):
     """AppStream components of a catalogue file, one by one, cleared after use."""
-    opener = gzip.open if str(path).endswith(".gz") else open
-    with opener(path, "rb") as fh:
+    with appicons.open_catalogue(path) as fh:
         origin = None
         for event, el in ET.iterparse(fh, events=("start", "end")):
             if event == "start":
@@ -300,26 +359,33 @@ def _flatpak_id(comp):
 
 def _flatpak_catalogues():
     """(remote, catalogue file, icons folder) for every Flatpak remote with a catalogue on disk."""
+    from .drivers import fs_many
     seen = set()
-    for base in FLATPAK_APPSTREAM_DIRS:
-        if not base.is_dir():
+    arch = flatpak_arch()
+    for base in appicons.flatpak_appstream_dirs():
+        try:
+            remotes = host.listdir(base)
+        except (FileNotFoundError, NotADirectoryError):
             continue
-        for remote_dir in sorted(base.iterdir()):
-            active = remote_dir / FLATPAK_ARCH / "active"
-            for name in ("appstream.xml.gz", "appstream.xml"):
-                f = active / name
-                if f.is_file() and remote_dir.name not in seen:
-                    seen.add(remote_dir.name)
-                    yield remote_dir.name, f, active / "icons"
+        cands = [(name, base / name / arch / "active") for name in remotes]
+        files = [active / f for _name, active in cands for f in ("appstream.xml.gz", "appstream.xml")]
+        isfile = dict(zip(files, fs_many("isfile", files)))  # (one question for all of them)
+        for name, active in cands:
+            for f in ("appstream.xml.gz", "appstream.xml"):
+                if isfile[active / f] and name not in seen:
+                    seen.add(name)
+                    yield name, active / f, active / "icons"
                     break
 
 
-def _flatpak_icon(comp, icons_dir):
+def _flatpak_icon(comp, icons_dir, files=None):
+    if files is None:
+        files = appicons.FileIndex()
     for ic in comp.findall("icon"):
         if ic.get("type") == "cached" and ic.text:
             for size in ("64x64", "128x128"):
                 p = icons_dir / size / ic.text.strip()
-                if p.is_file():
+                if files.is_file(p):
                     return str(p)
     return ""
 
@@ -333,13 +399,10 @@ def catalogue():
     langs = lang_keys()
     out = []
     seen_rpm = set()
+    files = appicons.FileIndex()  # (on another computer: one listing per folder of icons)
+    pictures = set()  # the icons that are files (theme names stay as they are)
     for base in appicons.CATALOG_DIRS:
-        xml_dir = base / "xml"
-        if not xml_dir.is_dir():
-            continue
-        for f in sorted(xml_dir.iterdir()):
-            if not f.name.endswith((".xml", ".xml.gz")):
-                continue
+        for f in appicons.catalogue_files(base / "xml"):
             try:
                 for comp in _components(f):
                     if comp.get("type") not in ("desktop", "desktop-application"):
@@ -348,7 +411,9 @@ def catalogue():
                     if not pkg or pkg in seen_rpm:
                         continue
                     seen_rpm.add(pkg)
-                    ic = appicons._pick_icon(base, comp.get("_origin"), comp)
+                    ic = appicons._pick_icon(base, comp.get("_origin"), comp, files)
+                    if ic and ic[0] == "file":
+                        pictures.add(ic[1])
                     out.append(dict(id=comp.findtext("id") or pkg, kind="rpm", name=_loc_text(comp, "name", langs) or pkg,
                                     summary=_loc_text(comp, "summary", langs),
                                     icon=ic[1] if ic else "", package=pkg, remote="",
@@ -366,20 +431,28 @@ def catalogue():
                 if not app_id or app_id in seen:
                     continue
                 seen.add(app_id)
+                icon = _flatpak_icon(comp, icons_dir, files)
+                if icon:
+                    pictures.add(icon)
                 out.append(dict(id=app_id, kind="flatpak", name=_loc_text(comp, "name", langs) or app_id,
-                                summary=_loc_text(comp, "summary", langs), icon=_flatpak_icon(comp, icons_dir),
+                                summary=_loc_text(comp, "summary", langs), icon=icon,
                                 package=app_id, remote=remote,
                                 categories=[c.text for c in comp.findall("categories/category") if c.text],
                                 origin_name=remote.capitalize() if remote == "flathub" else remote))
         except (OSError, ET.ParseError, EOFError):
             continue
+    if host.is_remote() and pictures:  # the pictures are copied here, where the window shows them
+        copies = appicons.fetch(pictures, {p: files.stat_of(p) for p in pictures if files.stat_of(p)})
+        for a in out:
+            if a["icon"] in pictures:
+                a["icon"] = copies.get(a["icon"]) or appicons.shown(a["icon"])
     out.sort(key=lambda a: (a["name"].lower(), a["kind"] != "rpm"))
     return out
 
 
 def installed_names():
     """Installed RPM package names and installed Flatpak app IDs, to mark the catalogue."""
-    p = subprocess.run(["rpm", "-qa", "--qf", "%{NAME}\n"], capture_output=True, text=True, env=backend.ENV_C)
+    p = host.run(["rpm", "-qa", "--qf", "%{NAME}\n"], capture_output=True, text=True, env=backend.ENV_C)
     rpms = set(p.stdout.split())
     fps = {a["application"] for a in flatpak.installed()} if flatpak.available() else set()
     return rpms, fps

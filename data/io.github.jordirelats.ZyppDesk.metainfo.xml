@@ -60,6 +60,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="0.7.0" date="2026-12-02">
+      <description>
+        <p>Another computer at home: open its own Zypp Desk here, or work on it from this window, over SSH. The
+          help is brought up to date.</p>
+      </description>
+    </release>
     <release version="0.6.4" date="2026-12-02">
       <description>
         <p>Plasma's System Settings has an entry, System › Software and updates, that opens Zypp Desk.</p>

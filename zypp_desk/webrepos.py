@@ -4,6 +4,8 @@
 Many programs are not in openSUSE, the Build Service, COPR or Flathub in the form their authors make: the
 authors keep their own repository (Kopia, Brave, Visual Studio Code, Google Chrome…) and explain on their web
 site how to add it. This module finds that explanation and checks what it finds; nothing is changed here.
+The web is read from this computer; the installed packages, the repositories and the processor are those of the
+computer the window looks after (host.py).
 
 Where the web site comes from, in this order:
 1. a package with this name that zypper already knows (installed, or in an enabled repository): its URL;
@@ -57,13 +59,13 @@ import xml.etree.ElementTree as ET
 import zlib
 from html.parser import HTMLParser
 
-from . import keys, online
+from . import host, keys, online
 from .backend import ENV_C, vercmp
 from .i18n import _
 from .websources import USER_AGENT, https_open
 
 VENDOR = "vendor"
-ARCH = platform.machine() or "x86_64"
+ARCH = platform.machine() or "x86_64"  # this computer's; _arch() is the one of the computer the window looks after
 MAX_PAGE = 2 * 1024 * 1024
 MAX_REPOMD = 1024 * 1024
 MAX_PRIMARY = 24 * 1024 * 1024           # compressed
@@ -175,6 +177,16 @@ def _https(url):
     return url
 
 
+def _arch():
+    """The processor of the computer the window looks after (host.py): the packages must be for it."""
+    if not host.is_remote():
+        return ARCH
+    try:
+        return host.machine() or "x86_64"
+    except OSError:  # the other computer did not answer: the most common one
+        return "x86_64"
+
+
 # ------------------------------------------------------------------ where the web site comes from
 
 def _github_repo(url):
@@ -211,14 +223,23 @@ for alias, path in job["repos"]:
 
 
 def _opensuse_aliases(folder="/etc/zypp/repos.d"):
-    """The aliases of openSUSE's own repositories (the .repo files are readable by everyone)."""
+    """The aliases of openSUSE's own repositories (the .repo files are readable by everyone), on the computer the
+    window looks after (all the files in one go: host.read_many)."""
     from .repoprio import proposal
     out = set()
-    for f in sorted(_repo_files(folder)):
+    files = sorted(_repo_files(folder))
+    try:
+        texts = host.read_many(files)
+    except OSError:
+        return out
+    for f in files:
         cp = configparser.ConfigParser(interpolation=None, strict=False)
+        if texts.get(f) is None:
+            continue  # it could not be read (configparser.read leaves such a file out too)
         try:
-            cp.read(f, encoding="utf-8")
-        except (configparser.Error, OSError, UnicodeDecodeError):
+            text = texts[f].decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")  # as open() reads it
+            cp.read_string(text, source=f)
+        except (configparser.Error, UnicodeDecodeError):
             continue
         for sec in cp.sections():
             url = (cp[sec].get("baseurl") or "").split()
@@ -229,7 +250,7 @@ def _opensuse_aliases(folder="/etc/zypp/repos.d"):
 
 def _repo_files(folder):
     try:
-        return [os.path.join(folder, n) for n in os.listdir(folder) if n.endswith(".repo")]
+        return [os.path.join(folder, n) for n in host.listdir(folder) if n.endswith(".repo")]
     except OSError:
         return []
 
@@ -238,23 +259,26 @@ def _package_url(term):
     """(URL, origin, repository) of a package with this name: installed (rpm; origin INSTALLED), or in a
     repository (zypper's own cache, read with python3-solv like the health review; one such reader at a time).
     openSUSE's repositories are read first, and only they give OPENSUSE; another repository gives REPOSITORY.
-    (None, None, "") when there is none."""
-    p = subprocess.run(["rpm", "-q", "--qf", "%{URL}", "--", term], capture_output=True, text=True, env=ENV_C,
-                       timeout=30)
+    (None, None, "") when there is none. Both are asked of the computer the window looks after (host.py)."""
+    p = host.run(["rpm", "-q", "--qf", "%{URL}", "--", term], capture_output=True, text=True, env=ENV_C, timeout=30)
     if p.returncode == 0 and p.stdout.startswith("http"):
         return p.stdout.strip(), INSTALLED, ""
     from . import health
+    remote = host.is_remote()
     try:
-        if not health._has_solv():
+        # on another computer, its own python3 says whether python3-solv is there (SOLV_URL ends with 3 if not)
+        if not remote and not health._has_solv():
             return None, None, ""
         official = _opensuse_aliases()
-        repos = [[a, os.path.join(health.SOLV_CACHE, a, "solv")] for a in sorted(os.listdir(health.SOLV_CACHE))
-                 if not a.startswith("@") and os.path.isfile(os.path.join(health.SOLV_CACHE, a, "solv"))]
+        # there, SOLV_URL leaves out a repository without a solv file (one question less per repository)
+        repos = [[a, os.path.join(health.SOLV_CACHE, a, "solv")] for a in host.listdir(health.SOLV_CACHE)
+                 if not a.startswith("@") and (remote or os.path.isfile(os.path.join(health.SOLV_CACHE, a, "solv")))]
         repos.sort(key=lambda r: r[0] not in official)
         with health._solv_lock:
             _check_cancel()  # a search stopped while it waited for the reader
-            p = subprocess.run([sys.executable or "python3", "-I", "-c", SOLV_URL], capture_output=True, text=True,
-                               input=json.dumps({"term": term, "repos": repos}), errors="replace", timeout=90)
+            p = host.run(["python3" if remote else (sys.executable or "python3"), "-I", "-c", SOLV_URL],
+                         capture_output=True, text=True, input=json.dumps({"term": term, "repos": repos}),
+                         errors="replace", timeout=90)
     except (OSError, subprocess.SubprocessError):
         return None, None, ""
     alias, _tab, url = (p.stdout.strip() if p.returncode == 0 else "").partition("\t")
@@ -477,10 +501,10 @@ def _repo_file(url):
     return out
 
 
-def _expand(url):
+def _expand(url, arch=None):
     """(address with the processor filled in, None) or (None, why it does not fit this computer)."""
     url = _https(url.replace("\\$", "$"))
-    url = re.sub(r"\$\{?(basearch|arch)\}?", ARCH, url)
+    url = re.sub(r"\$\{?(basearch|arch)\}?", arch or _arch(), url)
     if "$" in url:
         return None, _("it is made for one Fedora or Red Hat version ({var})").format(
             var=re.search(r"\$\{?\w+\}?", url).group(0))
@@ -558,10 +582,11 @@ def read_repo(base):
         raise Error(_("This address is not an RPM repository."))
     data = _get(base + href, MAX_PRIMARY)
     packages, stack, n = {}, [], 0
+    arch = _arch()
     try:
         for _ev, el in ET.iterparse(_primary_stream(data, href, stack)):
             if el.tag == NS_COMMON + "package":
-                _add_package(packages, el)
+                _add_package(packages, el, arch)
                 el.clear()
                 n += 1
                 if not n % 2000:
@@ -578,16 +603,18 @@ def read_repo(base):
     return {"signed_metadata": _exists(base + "repodata/repomd.xml.asc"), "packages": packages}
 
 
-def _add_package(packages, el):
-    """One <package> of the list, kept when it is for this computer and newer than one of the same name.""" 
+def _add_package(packages, el, arch_here=None):
+    """One <package> of the list, kept when it is for the computer the window looks after (arch_here: its processor,
+    _arch()) and newer than one of the same name."""
     name = el.findtext(NS_COMMON + "name") or ""
     arch = el.findtext(NS_COMMON + "arch") or ""
     v = el.find(NS_COMMON + "version")
     loc = el.find(NS_COMMON + "location")
     size = el.find(NS_COMMON + "size")
     href = loc.get("href") if loc is not None else ""
-    if (arch not in (ARCH, "noarch") or v is None or not href or not online.RPM_NAME_RE.fullmatch(name)
-            or not re.fullmatch(r"[A-Za-z0-9_.+~%/-]+\.rpm", href) or ".." in href or href.startswith("/")):
+    if (arch not in (arch_here or _arch(), "noarch") or v is None or not href
+            or not online.RPM_NAME_RE.fullmatch(name) or not re.fullmatch(r"[A-Za-z0-9_.+~%/-]+\.rpm", href)
+            or ".." in href or href.startswith("/")):
         return
     evr = f"{v.get('ver')}-{v.get('rel')}"
     old = packages.get(name)

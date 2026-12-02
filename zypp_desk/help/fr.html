@@ -22,7 +22,10 @@ gravité et ce qu'il faut faire.</li>
 <p>Pour modifier le système, il faut le mot de passe administrateur. Zypp Desk le demande quand il le faut, et
 l'ordinateur s'en souvient pendant cinq minutes : plusieurs étapes à la suite ne le demandent donc qu'une fois.</p>
 <p>Commencez par la page <a href="page:home">Accueil</a> : un grand champ de recherche et des cartes qui vous
-disent s'il y a des mises à jour, dans quel état sont vos dépôts et ce qui mérite un coup d'œil.</p>
+disent s'il y a des mises à jour, dans quel état sont vos dépôts et ce qui mérite un coup d'œil. Dans Plasma,
+Configuration du système › Système › <b>Logiciels et mises à jour</b> ouvre aussi Zypp Desk.</p>
+<p>En haut de la barre latérale se trouve l'ordinateur que gère la fenêtre : <b>Cet ordinateur</b>, ou un autre
+ordinateur de votre réseau domestique (voir « Un autre ordinateur de la maison »).</p>
 
 <!-- topic: queue | La file d'attente : revoir, simuler et appliquer -->
 <h2>La file d'attente : revoir, simuler et appliquer</h2>
@@ -33,7 +36,7 @@ indique combien il y en a et les commandes qu'elles exécuteront.</p>
 une question ; un bouton qui ne fait qu'ajouter à la file d'attente n'est jamais vert, et il est précédé de
 <b>Vers la file d'attente :</b> ou le dit lui-même. Rien de ce qui est dans la file d'attente ne modifie
 l'ordinateur tant que vous n'appuyez pas sur <b>Appliquer la file d'attente…</b>.</p>
-<p>Quand la file d'attente supprime des paquets, <b>Appliquer la file d'attente…</b> la simule d'abord : zypper supprime aussi, sans demander, tout paquet installé qui a besoin d'un de ceux que vous supprimez. S'il supprimerait des paquets que vous n'avez pas choisis, la simulation le dit en rouge, les marque « pas dans la file d'attente » et son bouton demande avant de les supprimer aussi. Dans Paquets, un paquet orphelin dont un paquet installé a encore besoin ne peut pas être coché : il indique qui en a besoin.</p>
+<p>Quand la file d'attente supprime des paquets, <b>Appliquer la file d'attente…</b> la simule d'abord : zypper supprime aussi, sans demander, tout paquet installé qui a besoin d'un de ceux que vous supprimez. S'il doit supprimer des paquets que vous n'avez pas choisis, la simulation le dit en rouge, les marque « pas dans la file d'attente » et son bouton demande avant de les supprimer aussi. Dans Paquets, un paquet orphelin dont un paquet installé a encore besoin ne peut pas être coché : il indique qui en a besoin.</p>
 <ul>
 <li><b>Revoir la file d'attente…</b> liste en clair les modifications, dans l'ordre où elles seront exécutées.
 Chacune a son propre bouton pour la retirer de la file d'attente. Quand une modification en nécessite une autre (un
@@ -45,12 +48,22 @@ pouvez choisir une solution expliquée en termes simples.</li>
 <li><b>Appliquer la file d'attente…</b> vous montre les modifications encore une fois et les exécute. Si une étape
 échoue, Zypp Desk s'arrête là : ce qui a été fait reste fait, et le reste demeure dans la file d'attente pour que
 vous puissiez réessayer.</li>
+<li>Pendant que quelque chose s'exécute, le bouton rouge <b>Arrêter maintenant</b>, dans la barre de la file
+d'attente, l'arrête sans risque : zypper termine le paquet qu'il est en train d'installer ou de supprimer et ne fait
+rien de plus, et les étapes suivantes ne s'exécutent pas. Ce qui a déjà été fait reste fait.</li>
 <li><b>Vider la file d'attente</b> retire toutes les modifications de la file d'attente. Cela n'annule rien,
 car rien n'a encore changé.</li>
 </ul>
 <p><b>Simuler la file d'attente</b> n'essaie que les modifications de paquets : les modifications de dépôts, de
 verrous, de langues et d'applications Flatpak ne peuvent pas être simulées, et elles ne s'exécutent que lorsque
 vous les appliquez.</p>
+<h3>Défaire</h3>
+<p>Après une modification qui a installé, supprimé ou mis à jour des paquets, une bande au-dessus de la page dit ce
+qu'elle a fait, avec <b>Montrer ce qui a été fait</b> et <b>Défaire…</b>. <b>Défaire…</b> met les modifications
+inverses dans la file d'attente et simule la file d'attente : vous voyez ainsi ce qui se passerait avant que quoi
+que ce soit ne change. Une version qu'aucun dépôt ne propose plus ne peut pas être remise, et la question dit
+lesquelles. Dans <a href="page:history">Historique</a>, <b>Modifications de Zypp Desk…</b> garde toutes les
+modifications faites avec Zypp Desk, chacune avec son propre <b>Défaire…</b>.</p>
 
 <!-- topic: update | Garder le système à jour -->
 <h2>Garder le système à jour</h2>
@@ -60,8 +73,11 @@ vous les appliquez.</p>
 <li><b>Votre routine</b> : les étapes que vous suivez d'habitude pour mettre à jour, par exemple actualiser les
 dépôts, télécharger les mises à jour, puis les installer. <b>Tout mettre à jour…</b>, avec le nombre de mises
 à jour (par exemple <b>Tout mettre à jour (97)…</b>), les exécute l'une après l'autre et montre chaque étape.
-Pendant qu'elle tourne, <b>Arrêter après cette étape</b> laisse finir l'étape en cours et n'exécute aucune des
-suivantes : le bouton affiche alors <b>S'arrêtera après cette étape</b>, et le terminal vous dit ce qui ne sera pas
+Ce que vous avez coché et que la routine ne met pas à jour (les applications Flatpak, quand la routine n'a pas de
+<code>flatpak update</code> ; le micrologiciel ; les programmes du web) se fait dans la même exécution, après la
+routine : la bande montre ces étapes dans des cadres à bordure pointillée. Pendant qu'elle tourne, <b>Arrêter après
+cette étape</b> laisse finir l'étape en cours et n'exécute aucune des suivantes : le
+bouton affiche alors <b>S'arrêtera après cette étape</b>, et le terminal vous dit ce qui ne sera pas
 exécuté. <b>Modifier la routine…</b> change la routine avec des boutons, ou sous forme de texte, comme vous la
 taperiez dans un terminal.</li>
 <li><b>Ce qu'il y a à mettre à jour</b> : les paquets des dépôts, les applications Flatpak, les programmes du web
@@ -95,14 +111,15 @@ demande s'il vaut la peine d'attendre. Il vous indique sa taille, à quel point 
 l'ordinateur est sur batterie. Vous pouvez mettre à jour maintenant (<b>Tout mettre à jour maintenant</b>),
 choisir <b>Télécharger seulement la mise à jour</b> (l'installer plus tard est alors beaucoup plus rapide) ou
 <b>Me le rappeler demain</b> : l'icône à côté de l'horloge vous préviendra.</p>
-<h3>Peu de place sur le disque</h3>
-<p>Si la mise à jour ne tient pas sur le disque avec une marge suffisante, Zypp Desk propose de libérer d'abord de
-la place (paquets conservés de téléchargements précédents, anciens noyaux) et de mettre à jour <b>par lots</b>.
-Chaque lot est une mise à jour zypper normale de quelques paquets, entièrement téléchargée avant d'être
-installée : si un téléchargement échoue, rien de ce lot n'est installé, et le système reste tel que le lot
-précédent l'a laissé. Une mise à niveau normale termine ce qui reste. Avant toute installation, Zypp Desk essaie
-chaque lot avec zypper : un paquet dont la mise à jour demande une décision attend la mise à niveau normale de la
-fin, et la question vous dit lesquels.</p>
+<h3>Mise à jour par lots</h3>
+<p><b>Mettre à jour par lots…</b>, à côté de <b>Tout mettre à jour…</b>, divise une grosse mise à jour en 2, 3 ou
+4 lots, quand vous le voulez. Chaque lot est une mise à jour zypper normale de quelques paquets, entièrement
+téléchargée avant d'être installée : si un téléchargement échoue, rien de ce lot n'est installé, et le système
+reste tel que le lot précédent l'a laissé. Une mise à niveau normale termine ce qui reste. Si la mise à jour ne
+tient pas sur le disque avec une marge suffisante, Zypp Desk le propose de lui-même, après avoir proposé de libérer
+d'abord de la place (paquets conservés de téléchargements précédents, anciens noyaux). Avant toute installation,
+Zypp Desk essaie chaque lot avec zypper : un paquet dont la mise à jour demande une décision attend la mise à
+niveau normale de la fin, et la question vous dit lesquels.</p>
 
 <!-- topic: programs | Installer et supprimer des programmes -->
 <h2>Installer et supprimer des programmes</h2>
@@ -123,7 +140,9 @@ d'abord ces paquets, pour que vous voyiez ce qui s'en va.</li>
 <li><b>Verrouiller</b> garde un paquet tel qu'il est : zypper ne le mettra pas à jour et ne le supprimera pas tant
 que vous ne l'aurez pas déverrouillé dans <a href="page:locks">Verrous</a>.</li>
 <li><a href="page:flatpak">Flatpak</a> contient les applications Flatpak, leurs mises à jour, leurs dépôts
-distants et leurs permissions. Elles vont dans la même file d'attente.</li>
+distants et leurs permissions. Elles vont dans la même file d'attente. Les modifications des applications
+installées pour tous les utilisateurs (l'installation système) demandent le mot de passe administrateur, comme
+zypper ; les vôtres (l'installation utilisateur), non.</li>
 <li>Les <b>Applications web</b>, dans Applications, sont les sites que vos navigateurs ont installés comme
 applications (Chrome, Chromium, Edge, Brave, Vivaldi, Opera, et Firefox avec l'extension PWAsForFirefox). Le
 navigateur les installe et les met à jour ; Zypp Desk montre ensemble celles de tous les navigateurs et les ouvre.
@@ -132,14 +151,20 @@ la supprimer pour de bon. Si son navigateur n'est plus installé, son entrée de
 Desk peut la mettre à la corbeille.</li>
 </ul>
 <p>Si le programme n'est pas dans vos dépôts, <b>Rechercher en ligne…</b> le cherche dans l'openSUSE Build
-Service, dans Fedora COPR et sur Flathub, et explique à quel point vous pouvez faire confiance à chaque source.</p>
+Service, dans Fedora COPR et sur Flathub, et explique à quel point vous pouvez faire confiance à chaque source. Une
+carte à côté de la liste dit ce qu'est le résultat choisi, avec sa description, sa version et son site web.</p>
+<p>L'onglet <b>Sites des auteurs</b> lit le site web du programme lui-même et cherche le dépôt RPM que publient ses
+auteurs (comme le font Kopia, Brave ou Visual Studio Code). Il vérifie que le dépôt répond et que ses paquets sont
+signés avec la clé du site, et une seule question met la clé, le dépôt et le programme dans la file d'attente. Un
+site trouvé seulement parce qu'il porte le nom du programme est marqué <b>Trouvé par son nom</b>, en orange :
+assurez-vous que c'est le bon avant de lui faire confiance.</p>
 <h3>Protéger une application</h3>
 <p>Les boutons d'une carte dans Applications affichent le nom du programme quand il y a la place, par exemple
 <b>Protéger digikam…</b> ; sinon, ils disent <b>Protéger…</b>, la forme qu'utilise cette aide.</p>
 <p><b>Protéger…</b>, sur la carte d'une application dans Applications, sert pour un programme que vous ne voulez
-jamais perdre par erreur : Zypp Desk pose d'abord la question, et tant que l'application est protégée, la file
-d'attente refuse de la supprimer, depuis n'importe quelle page. Rien d'autre ne change, et les mises à jour
-continuent d'arriver. <b>Ne plus protéger</b> retire la marque.</p>
+jamais perdre par erreur : Zypp Desk pose d'abord la question, et tant que l'application est protégée, aucune page
+de Zypp Desk ne met sa suppression dans la file d'attente, et une simulation qui la supprimerait s'arrête et le
+dit. Rien d'autre ne change, et les mises à jour continuent d'arriver. <b>Ne plus protéger</b> retire la marque.</p>
 <p>Une application Flatpak peut disparaître de son dépôt distant quand plus personne ne la maintient ni ne la
 distribue. <b>Enregistrer une copie…</b> enregistre l'application installée dans un seul fichier
 <code>.flatpak</code> (<code>flatpak build-bundle</code>), pour que vous puissiez la réinstaller depuis ce fichier
@@ -203,8 +228,8 @@ de quoi il s'agit et ne crée pas de passerelle.</p>
 <h2>Dépôts et clés de signature</h2>
 <p>Un <b>dépôt</b> est un endroit d'où zypper télécharge des paquets. Dans <a href="page:repos">Dépôts</a>, vous
 pouvez les activer ou les désactiver, changer leur priorité (le plus petit nombre l'emporte quand le même paquet
-se trouve dans plusieurs dépôts), vérifier lesquels ne répondent pas, changer leur adresse et demander à Zypp Desk
-de proposer un ordre.</p>
+se trouve dans plusieurs dépôts), vérifier lesquels ne répondent pas (<b>Plus</b> → <b>Vérifier les adresses</b>),
+changer leur adresse et demander à Zypp Desk de proposer un ordre.</p>
 <p>Certains programmes faits pour Fedora laissent leur dépôt dans <code>/etc/yum.repos.d</code>, où zypper ne
 regarde pas : ils ne seraient donc jamais mis à jour. Zypp Desk le remarque et propose d'ajouter le dépôt à
 zypper, avec sa clé. Si vous avez choisi <b>Ne pas l'ajouter</b>, <b>Plus → Afficher les dépôts Fedora
@@ -301,8 +326,12 @@ Le bouton qui indique le nombre de modifications, par exemple <b>Ajouter les 312
 d'attente</b>, y met ensuite le tout : vous le revoyez, le simulez et l'appliquez comme toute autre modification.
 Tant que vous ne l'appliquez pas, rien ne change.</p>
 <ul>
-<li>Votre routine, les réglages de zypper (<code>zypp.conf</code>), les applications protégées et les programmes
-du web ne changent que si vous le dites. Avant que quoi que ce soit n'aille dans la file d'attente, une question
+<li>Ce qui pourrait faire du tort arrive décoché : un dépôt qui ne vérifie pas les signatures, qui a une adresse
+inhabituelle ou qui l'emporterait sur les autres avec une priorité basse. Ne le cochez que si vous savez pourquoi
+il est ainsi.</li>
+<li>Votre routine, les réglages de zypper (<code>zypp.conf</code>), les verrous, les applications protégées et les
+programmes du web ne changent que si vous le dites. Avant que quoi que ce soit n'aille dans la file d'attente, une
+question
 montre chacun d'eux tel qu'il est et tel qu'il serait : cochez ceux qui doivent changer. <code>zypp.conf</code> va
 dans la file d'attente avec le reste ; les autres changent dès que vous répondez.</li>
 <li><b>À la main</b> dit ce que Zypp Desk ne peut pas faire pour vous, et comment le faire :
@@ -322,6 +351,48 @@ fenêtre vous prévient : certains dépôts ou programmes peuvent ne pas conven
 clés permettent à zypper d'en installer des programmes en tant qu'administrateur. Zypp Desk vérifie tout ce que
 contient le fichier, et laisse de côté ce qui ne passe pas, avant de vous montrer quoi que ce soit.</p>
 
+<!-- topic: remote | Un autre ordinateur de la maison -->
+<h2>Un autre ordinateur de la maison</h2>
+<p>Zypp Desk peut gérer un autre ordinateur de votre réseau domestique par SSH, sans rien ouvrir sur Internet.
+Cliquez sur l'ordinateur en haut de la barre latérale et choisissez <b>Un autre ordinateur…</b>, ou un ordinateur
+auquel vous vous êtes déjà connecté. La question <b>Gérer un autre ordinateur</b> demande quel ordinateur (son nom
+sur le réseau domestique, par exemple <code>ideapad.local</code>), votre utilisateur sur l'autre ordinateur, et
+comment vous voulez travailler dessus :</p>
+<ul>
+<li><b>Ouvrir sa fenêtre</b> : le Zypp Desk installé sur l'autre ordinateur, dans une fenêtre ici, comme si vous
+étiez devant. Tout fonctionne. Il faut <code>waypipe</code> sur les deux ordinateurs ; si cet ordinateur ne l'a pas,
+la question propose de l'ajouter à la file d'attente.</li>
+<li><b>Travailler dessus depuis cette fenêtre</b> : une fenêtre de cet ordinateur qui utilise zypper sur l'autre
+ordinateur. C'est plus léger avec une connexion lente. <b>Programmes du web</b> et <b>Installateurs propres</b> y
+sont grisés, car ils travaillent avec des fichiers de l'ordinateur devant lequel vous êtes ; les AppImages, les
+applications web, <b>Enregistrer une copie…</b> et l'icône à côté de l'horloge ne concernent, eux aussi, que cet
+ordinateur.</li>
+</ul>
+<p><b>Tester la connexion</b> vérifie, sans rien modifier, si l'ordinateur répond, s'il vous laisse entrer avec
+votre clé SSH, et s'il a Zypp Desk et waypipe.</p>
+<ul>
+<li>La première fois, la clé de l'autre ordinateur s'affiche (son empreinte). Comparez-la avec celle qu'il affiche
+lui-même (sur l'autre ordinateur : <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>) et choisissez
+<b>Je lui fais confiance</b>. Dès lors, ssh vérifie que c'est toujours le même ordinateur. Si un jour la clé est
+différente,
+Zypp Desk ne se connecte pas : soit l'ordinateur a été réinstallé, soit quelqu'un se fait passer pour lui.</li>
+<li>Si l'ordinateur ne vous laisse entrer qu'avec un mot de passe, <b>Copier votre clé là-bas…</b> y place votre
+clé SSH (<code>ssh-copy-id</code>). Votre mot de passe sur l'autre ordinateur vous est demandé une fois, dans une
+fenêtre. Si vous n'avez pas encore de clé, Zypp Desk en crée d'abord une (<code>~/.ssh/id_ed25519</code>).</li>
+<li>Si SSH ne fonctionne pas sur l'autre ordinateur, activez-le sur celui-ci
+(<code>sudo systemctl enable --now sshd</code>), et ouvrez le port SSH dans le pare-feu du réseau domestique.</li>
+</ul>
+<p>Une fenêtre qui gère un autre ordinateur a en haut une bande bleue avec son nom, que la barre de titre affiche
+aussi. Tout ce que vous y faites se fait sur l'autre ordinateur, et les questions le disent, par exemple
+<b>Apporter cette modification à IdeaPad ?</b> Quand une modification demande le mot de passe administrateur, Zypp
+Desk demande lui-même le mot de passe root sur l'autre ordinateur, car personne d'autre ne peut vous le demander
+depuis là-bas. Il passe chiffré par SSH, Zypp Desk ne le conserve pas, et pendant cinq minutes il n'est pas
+redemandé. Un fichier de cet ordinateur dont une modification a besoin (une clé, un <code>.rpm</code>) y est
+d'abord copié.</p>
+<p><b>Fermer la connexion</b> ou <b>Revenir à cet ordinateur</b>, dans la bande bleue, y met fin. Fermer ne change
+rien sur aucun des deux ordinateurs ; si la file d'attente contient des modifications qui n'ont pas été appliquées,
+Zypp Desk demande d'abord.</p>
+
 <!-- topic: health | Bilan de santé -->
 <h2>Bilan de santé</h2>
 <p>En haut de la page <a href="page:maintenance">Maintenance</a>, Zypp Desk examine les logiciels de cet ordinateur
@@ -332,26 +403,26 @@ pose une question et met les modifications dans la file d'attente, qui vous mont
 quelque chose.</p>
 <p>Ce qu'il peut trouver :</p>
 <ul>
-<li><b>Du micrologiciel pour du matériel que vous n'avez pas.</b> openSUSE installe le micrologiciel de tous les
-appareils possibles, souvent près d'un gigaoctet. Chaque paquet de micrologiciel dit pour quels appareils il est
-fait ; Zypp Desk garde donc ce que cet ordinateur utilise et propose de supprimer le reste, sur la
-<a href="page:drivers">page des pilotes</a>.</li>
-<li><b>Des applications qui ne sont plus maintenues.</b> Une application Flatpak abandonnée par ses développeurs ne
+<li><b>Micrologiciels pour du matériel que vous n'avez pas.</b> openSUSE installe le micrologiciel de tous les
+périphériques possibles, souvent près d'un gigaoctet. Chaque paquet de micrologiciel dit pour quels périphériques
+il est fait ; Zypp Desk garde donc ce que cet ordinateur utilise et propose de supprimer le reste, sur la page
+<a href="page:drivers">Pilotes</a>.</li>
+<li><b>Applications qui ne sont plus maintenues.</b> Une application Flatpak abandonnée par ses développeurs ne
 reçoit plus de mises à jour, et Flathub peut cesser de la proposer. Protégez-la et enregistrez-en une copie dans
 <a href="page:apps">Applications</a>, pour ne pas la perdre.</li>
-<li><b>Des paquets d'un autre fournisseur.</b> Ils viennent d'un dépôt que vous n'avez plus, ou qui ne les a plus,
+<li><b>Paquets d'un autre fournisseur.</b> Ils viennent d'un dépôt que vous n'avez plus, ou qui ne les a plus,
 et zypper ne les met pas à jour de lui-même. Zypp Desk propose de les réinstaller depuis le dépôt que vous avez ;
 s'il n'a que des versions plus anciennes, mieux vaut les laisser tels quels.</li>
-<li><b>Des dépôts aux vérifications faibles.</b> Rien de ce qui en vient n'est vérifié par une signature, ou leur
+<li><b>Dépôts aux vérifications faibles.</b> Rien de ce qui en vient n'est vérifié par une signature, ou leur
 liste de paquets arrive sans signature par http non chiffré. Une signature prouve que ce que vous installez vient
 bien de qui le dit.</li>
-<li><b>Des clés expirées.</b> Une clé avec laquelle un dépôt signe a expiré, ou expire bientôt. En général, le
+<li><b>Clés expirées.</b> Une clé avec laquelle un dépôt signe a expiré, ou expire bientôt. En général, le
 projet la renouvelle, et zypper prend la nouvelle date quand il actualise les dépôts ; si l'actualisation montre
 une erreur de clé, importez la nouvelle clé dans <a href="page:keys">Clés de signature</a>. Les clés expirées
 qu'aucun dépôt n'utilise peuvent y être supprimées.</li>
-<li><b>Des paquets qu'aucun dépôt ne contient.</b> Ils ne reçoivent plus de mises à jour. La plupart sont des
+<li><b>Paquets qu'aucun dépôt ne propose.</b> Ils ne reçoivent plus de mises à jour. La plupart sont des
 restes de programmes que quelque chose d'autre a remplacés : regardez-les avant de les supprimer.</li>
-<li><b>Des applications installées deux fois</b>, comme paquet et comme application Flatpak. Elles prennent deux
+<li><b>Applications installées deux fois</b>, comme paquet et comme application Flatpak. Elles prennent deux
 fois la place et apparaissent deux fois dans le menu : gardez celle que vous utilisez.</li>
 <li><b>Ce qui prend le plus de place</b> : les plus gros paquets, les applications Flatpak, les paquets téléchargés
 et les anciens noyaux. Chaque nom vous mène là où vous pouvez le supprimer.</li>
@@ -361,18 +432,18 @@ maintenance habituelles (voir « Quand quelque chose ne va pas »).</p>
 
 <!-- topic: drivers | Pilotes -->
 <h2>Pilotes</h2>
-<p>La <a href="page:drivers">page des pilotes</a> montre les éléments de cet ordinateur (graphismes, Wi-Fi et
+<p>La page <a href="page:drivers">Pilotes</a> montre les éléments de cet ordinateur (graphismes, Wi-Fi et
 Bluetooth, réseau, son, webcams, imprimantes), chacun sur une carte avec le pilote qu'il utilise et s'il est libre.
-La plupart des pilotes sont libres et font partie du noyau : la carte dit alors en vert que tout va bien, et il n'y
-a rien à faire. Les autres marques indiquent que :</p>
+La plupart des pilotes sont libres et font partie du noyau : la carte dit alors <b>Tout va bien</b>, et il n'y a
+rien à faire. Les autres marques :</p>
 <ul>
-<li>il existe un meilleur pilote : un pilote propriétaire fonctionne bien mieux que le libre, surtout avec les
-cartes NVIDIA ;</li>
-<li>il manque du micrologiciel, ou cela peut aller mieux : le pilote peut utiliser un paquet qui n'est pas installé
-(micrologiciel, microcode du processeur, décodage vidéo par la carte) ;</li>
-<li>il n'y a pas de pilote : aucun pilote n'utilise l'appareil ;</li>
-<li>c'est facultatif : un pilote existe, mais il est ancien, et le libre continue de fonctionner ;</li>
-<li>c'est bon à savoir : une information, sans rien à faire.</li>
+<li><b>Il existe un meilleur pilote</b> : un pilote propriétaire fonctionne bien mieux que le libre, surtout avec
+les cartes NVIDIA.</li>
+<li><b>Micrologiciel manquant</b> ou <b>Peut être amélioré</b> : le pilote peut utiliser un paquet qui n'est pas
+installé (micrologiciel, microcode du processeur, décodage vidéo par la carte).</li>
+<li><b>Aucun pilote</b> : aucun pilote n'utilise le périphérique.</li>
+<li><b>Facultatif</b> : un pilote existe, mais il est ancien, et le libre continue de fonctionner.</li>
+<li><b>Bon à savoir</b> : une information utile, sans rien à faire.</li>
 </ul>
 <p>Le bouton d'une carte ne fait que mettre des modifications dans la file d'attente, après une question qui dit ce
 qu'est chaque paquet, d'où il vient, s'il est propriétaire et ce qui se passe avec Secure Boot, avec les commandes
@@ -406,25 +477,27 @@ suivant.</p>
 wl de Broadcom, du dépôt non libre d'openSUSE (repo-non-oss) : la licence de Broadcom ne permet pas qu'il soit un
 logiciel libre, mais openSUSE le signe, il démarre donc avec Secure Boot activé. Si ce dépôt est désactivé, la file
 d'attente l'active d'abord. wl désactive les pilotes libres de Broadcom ; Zypp Desk ne le propose donc pas quand un
-autre appareil de l'ordinateur en utilise un.</p>
+autre périphérique de l'ordinateur en utilise un.</p>
 <h3>Micrologiciel manquant</h3>
-<p>Beaucoup d'appareils ont besoin d'un micrologiciel : un petit programme que leur pilote charge dans l'appareil
-au démarrage. Quand un appareil peut utiliser un paquet de micrologiciel qui n'est pas installé, sa carte le dit et
+<p>Beaucoup de périphériques ont besoin d'un micrologiciel : un petit programme que leur pilote charge dans le
+périphérique au démarrage. Quand un périphérique peut utiliser un paquet de micrologiciel qui n'est pas installé, sa
+carte le dit et
 a un bouton pour l'installer depuis vos dépôts. Si, au démarrage, un pilote a demandé un micrologiciel qu'il n'a
 pas trouvé, une carte vous dit quel paquet le contient. Si aucun paquet ne le contient, la carte le dit aussi :
 certains pilotes demandent d'abord un fichier plus récent, puis en utilisent un plus ancien ; si tout fonctionne,
 cela n'a pas d'importance.</p>
-<h3>Inutile pour cet ordinateur</h3>
+<h3>Pas nécessaire pour cet ordinateur</h3>
 <p>En bas de la page, Zypp Desk liste ce qui est installé pour du matériel que cet ordinateur n'a pas, par
-groupes : micrologiciel pour des appareils absents, microcode pour l'autre marque de processeur, pilotes graphiques
+groupes : micrologiciel pour des périphériques absents, microcode pour l'autre marque de processeur, pilotes
+graphiques
 et Wi-Fi pour d'autres cartes, outils pour machines virtuelles et pilotes d'imprimante. Il ne liste que ce dont il
-est sûr que rien ici ne l'utilise : rien dont a besoin un appareil de l'ordinateur, un pilote chargé ou un autre
-paquet installé, et rien de verrouillé ni de protégé. Un encadré dit ce qui reste et pourquoi : par exemple le
-micrologiciel qu'utilisent vos appareils et, au cas où, celui d'appareils souvent branchés plus tard (stations
-d'accueil, adaptateurs réseau USB, caméras).</p>
+est sûr que rien ici ne l'utilise : rien dont a besoin un périphérique de l'ordinateur, un pilote chargé ou un autre
+paquet installé, et rien de verrouillé ni de protégé. L'encadré <b>Ce qui reste</b> dit ce qui reste et
+pourquoi : par exemple le micrologiciel qu'utilisent vos périphériques et, au cas où, celui de périphériques
+souvent branchés plus tard (stations d'accueil, adaptateurs réseau USB, caméras).</p>
 <ul>
-<li>Un groupe est coché quand le supprimer est sans risque. Les pilotes d'imprimante, et ceux d'appareils USB qui ne
-sont peut-être simplement pas branchés en ce moment, sont décochés : gardez-les si vous pourriez en utiliser
+<li>Un groupe est coché quand le supprimer est sans risque. Les pilotes d'imprimante, et ceux de périphériques USB qui
+ne sont peut-être simplement pas branchés en ce moment, sont décochés : gardez-les si vous risquez d'en utiliser
 un.</li>
 <li><b>Supprimer les paquets…</b> montre ce qui s'en va et les commandes exactes. <b>Ajouter à la file
 d'attente</b> met les suppressions dans la file d'attente ; <b>Ajouter à la file d'attente et simuler</b> simule
@@ -433,8 +506,9 @@ aussi la file d'attente tout de suite.</li>
 recommande. Quand il est supprimé, Zypp Desk le verrouille aussi : sinon, chaque nouveau noyau le réinstallerait,
 et tout le micrologiciel avec lui. Le verrou se trouve dans <a href="page:locks">Verrous</a>, où vous pouvez le
 retirer.</li>
-<li>Si un jour vous branchez un appareil qui a besoin d'un paquet supprimé, cette page le montre sur la carte de
-l'appareil, avec un bouton pour le réinstaller.</li>
+<li>Si un jour vous branchez un périphérique qui a besoin d'un micrologiciel ou d'un microcode supprimé, cette page
+le montre sur la carte du périphérique, avec un bouton pour le réinstaller. Les pilotes d'imprimante et les autres
+paquets se réinstallent depuis <a href="page:packages">Paquets</a>.</li>
 </ul>
 
 <!-- topic: problems | Quand quelque chose ne va pas -->
@@ -448,9 +522,13 @@ problèmes disparaissent d'eux-mêmes en un jour ou deux. Vous pouvez attendre e
 le reste et laisser ceux-là tels quels, ou les examiner un par un.</li>
 <li><b>Un fichier est introuvable pendant le téléchargement</b> : juste après une nouvelle version de Tumbleweed,
 les miroirs mettent quelques heures à la copier. Réessayez dans une heure.</li>
-<li><b>Quelque chose ne marche plus après une mise à jour</b> : <a href="page:history">Historique</a> montre ce
-qui a changé à chaque mise à jour et, quand le système prend des instantanés (snapper), vous permet d'annuler les
-modifications ou de revenir au système tel qu'il était.</li>
+<li><b>Quelque chose ne marche plus après une mise à jour</b> : <b>Défaire…</b>, dans la bande qui apparaît après
+la modification ou dans <a href="page:history">Historique</a> → <b>Modifications de Zypp Desk…</b>, remet les
+paquets tels qu'ils étaient (voir « Défaire »). Historique montre aussi ce qui a changé à chaque mise à jour et,
+quand le système prend des instantanés (snapper), vous permet d'annuler les modifications ou de revenir au système
+tel qu'il était.</li>
+<li><b>C'est trop long, ou vous l'avez lancé par erreur</b> : <b>Arrêter maintenant</b>, dans la barre de la file
+d'attente, l'arrête sans risque.</li>
 <li><b>Un avertissement que vous ne comprenez pas</b> : le panneau à côté du terminal l'explique, indique sa
 gravité et ce qu'il faut faire.</li>
 <li><a href="page:maintenance">Maintenance</a> vérifie les dépendances cassées, supprime les anciens noyaux, vide
@@ -462,8 +540,10 @@ le cache et vous dit quels programmes utilisent encore d'anciens fichiers et si 
 <p>Une petite icône à côté de l'horloge vous prévient quand il y a des mises à jour. Elle démarre quand vous ouvrez
 votre session ; vous pouvez la désactiver, ou changer la fréquence à laquelle elle vérifie, dans
 <a href="page:settings">Paramètres</a>. Zypp Desk installe un minuteur qui actualise les dépôts toutes les six
-heures, pour que le décompte reste à jour. Il n'installe jamais rien de lui-même. Si vous l'activez dans
-Paramètres, il télécharge aussi la prochaine mise à jour à l'avance, seulement quand l'ordinateur est branché sur
+heures, pour que le décompte reste à jour. <b>Rechercher de nouvelles mises à jour</b>, dans la fenêtre de
+l'icône, les actualise tout de suite, sans mot de passe. Zypp Desk n'installe jamais rien de lui-même. Si vous
+l'activez dans Paramètres, il télécharge aussi la prochaine mise à jour à l'avance, seulement quand l'ordinateur est
+branché sur
 secteur et n'utilise pas une connexion à données limitées (comme le partage de connexion d'un téléphone).</p>
 <p>Paramètres contient aussi les options de <code>zypp.conf</code> (paquets recommandés, nombre de noyaux à
 garder, connexions par téléchargement…), le terminal et le programme qui ouvre les fichiers <code>.rpm</code>. Le
@@ -509,8 +589,10 @@ exemple <code>zypper se vlc</code> ; <code>sudo</code> est inutile.</p>
 s'exécutent avec votre utilisateur, sans mot de passe, et leur sortie apparaît dans le terminal.</li>
 <li>Les commandes qui modifient le système posent d'abord la question, en termes simples, puis demandent le mot de
 passe administrateur. Elles s'exécutent toujours avec <code>-n</code> : ici, personne ne peut répondre à zypper, il
-prend donc ses réponses par défaut. Quand une commande a un essai à blanc, <b>Simuler cette commande</b> montre
-ce qu'elle ferait. Les installations, les suppressions, les verrous, les langues et les modifications de dépôts
+prend donc ses réponses par défaut. Une suppression (<code>remove</code>) et <code>verify</code> sont simulées
+avant la question, pour qu'elle puisse dire ce qui partirait ou arriverait en plus ; il faut pour cela le mot de
+passe une fois. Quand une commande a un essai à blanc, <b>Simuler cette commande</b> montre ce qu'elle ferait. Les
+installations, les suppressions, les verrous, les langues et les modifications de dépôts
 peuvent aussi aller dans la file d'attente, avec <b>Ajouter cette commande à la file d'attente</b>.</li>
 <li>Certaines lignes sont refusées avant que quoi que ce soit ne s'exécute, et le message dit pourquoi : plus d'une
 commande à la fois (<code>;</code>, <code>&amp;&amp;</code>, <code>|</code>, <code>&gt;</code>), tout ce qui n'est

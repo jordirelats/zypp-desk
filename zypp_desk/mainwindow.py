@@ -12,13 +12,14 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFrame, QHBoxLa
                                QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter,
                                QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
-from . import APP_NAME, VERSION, appicons, backend, operations, protect, question, repostate, websources
+from . import APP_NAME, VERSION, appicons, backend, host, operations, pkagent, protect, question, repostate, websources
 from .i18n import _, ngettext, pgettext
 from .pages.apps import AppsPage
 from .pages.flatpak import FlatpakPage
 from .pages.keys import KeysPage
 from .pages.packages import PackagesPage
 from .pages.repos import ReposPage
+from .pages import remote as remotepage
 from .pages.home import HomePage
 from .pages.help import AboutPage, HelpPage
 from .pages.history import HistoryPage
@@ -490,6 +491,12 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{APP_NAME} {VERSION}")  # the version in the title bar, so you always know which one runs
         self.resize(1360, 860)
         self.settings = Settings()
+        # another computer (02/12/2026): None, "window" (this window is shown on another computer: way 1) or "ssh"
+        # (this window looks after another computer: way 2, --remote)
+        self.remote_mode = remotepage.mode_of(self)
+        self.computer = remotepage.computer_name(self) if self.remote_mode else None
+        if self.remote_mode:
+            self.setWindowTitle(f"{APP_NAME} {VERSION} — {self.computer} ({_('from afar')})")
         self.queue = TxQueue(self.settings, self)
         self.queue.refused.connect(lambda text: info_box(self, APP_NAME, text))
         self.runner = Runner(self)
@@ -551,6 +558,13 @@ class MainWindow(QMainWindow):
                 it.setToolTip(p.title)  # a long name (German) is shortened with "…"
                 self.sidebar.addItem(it)
                 self._rows[k] = it
+        # way 2: the pages about files of this computer do not apply to the other one (grey, with the reason)
+        self.unavailable = {"websources", "scripts"} if self.remote_mode == "ssh" else set()
+        for k in self.unavailable:
+            it = self._rows[k]
+            it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsEnabled & ~Qt.ItemFlag.ItemIsSelectable)
+            it.setToolTip(_("Not from afar yet: open the window of {computer} instead (the first way of “Another "
+                            "computer…”).").format(computer=self.computer))
         self.sidebar.currentItemChanged.connect(lambda cur, _p: cur and self.go(cur.data(Qt.ItemDataRole.UserRole)))
         # Help and About: small buttons under the list, always in sight
         foot = QHBoxLayout()
@@ -585,6 +599,10 @@ class MainWindow(QMainWindow):
         sv = QVBoxLayout(side)
         sv.setContentsMargins(6, 8, 6, 8)
         sv.setSpacing(4)
+        # which computer this window looks after, and the way to another one (pages/remote.py)
+        self.switcher = remotepage.Switcher(self, side)
+        sv.addWidget(self.switcher)
+        sv.addSpacing(2)
         sv.addWidget(self.sidebar, 1)
         sv.addWidget(line)
         sv.addLayout(foot)
@@ -686,6 +704,10 @@ class MainWindow(QMainWindow):
         rv = QVBoxLayout(right)
         rv.setContentsMargins(0, 0, 0, 0)
         rv.setSpacing(0)
+        # another computer: which one, always in sight
+        self.remote_band = remotepage.RemoteBand(self, right) if self.remote_mode else None
+        if self.remote_band is not None:
+            rv.addWidget(self.remote_band)
         rv.addWidget(header)
         # after a change that touched packages: what it did, "Show what it did" and "Undo…"
         from .pages.operations import OperationBand
@@ -706,6 +728,9 @@ class MainWindow(QMainWindow):
         self.runner.output.connect(self.terminal.view.feed)
         self.runner.note.connect(self._note)
         self.runner.finished.connect(self._finished)
+        self.runner.password_needed.connect(self._remote_password)
+        if self.remote_mode == "ssh":
+            self.q_title.setText(_("Queue for {computer}").format(computer=self.computer))
         self.queue.changed.connect(self._queue_changed)
         self._queue_changed()
         QShortcut(QKeySequence("Ctrl+F"), self, activated=lambda: self.go("packages"))
@@ -719,13 +744,23 @@ class MainWindow(QMainWindow):
         run_async(websources.clean_downloads, on_done=lambda _r, _e: None)
         self.sidebar.setCurrentItem(self._rows["home"])
         self.terminal.view.note(_("zypper's own output appears here while it works."), "info")
-        if not helper_path():
+        # way 1: from afar nobody else can ask for the administrator password: this window's own agent asks
+        self.pkagent = None
+        if self.remote_mode == "window" and pkagent.available():
+            self.pkagent = pkagent.TtyAgent(self)
+            self.pkagent.asked.connect(self._agent_asked)
+            self.pkagent.start()
+        if self.remote_mode == "ssh":  # its helper is on the other computer: asked in a thread
+            run_async(lambda: (helper_path(), helper_version()), on_done=self._helper_checked)
+        elif not helper_path():
             QTimer.singleShot(400, self._warn_no_helper)
         elif helper_version() != VERSION:
             QTimer.singleShot(400, self._warn_old_helper)
 
     # ------------------------------------------------ navigation
     def go(self, key, run_routine=False):
+        if key in getattr(self, "unavailable", ()):
+            return
         page = self.pages[key]
         row = self._rows.get(key)
         if row is not None:
@@ -1308,6 +1343,25 @@ class MainWindow(QMainWindow):
         if any(a.kind == "firmware" for a in acts):
             warnings.append(_("Keep the computer plugged in and do not turn it off while the firmware is updated."))
         password = any(s.root or (s.program in ("flatpak", "fwupdmgr") and "--user" not in s.args) for s in steps)
+        if self.remote_mode == "ssh":  # another computer: its name in the title, the button and the commands
+            pc = self.computer
+            extra.insert(0, question.box("info", ngettext(
+                "It is done on {computer}, not on this computer: the command goes there over SSH.",
+                "They are done on {computer}, not on this computer: the commands go there over SSH.",
+                len(steps)).format(computer=pc)))
+            return question.confirm(
+                self, ngettext("Make this change to {computer}?", "Make these {n} changes to {computer}?", n).format(
+                    n=n, computer=pc),
+                ngettext("Yes, make the change on {computer}", "Yes, make the {n} changes on {computer}", n).format(
+                    n=n, computer=pc),
+                window_title=_("Apply"),
+                lead=_("Zypp Desk will do this, in this order:") if len(items) > 1 else _("Zypp Desk will do this:"),
+                items=items, extra=extra, means=" ".join(means), warning="\n⚠ ".join(warnings) or None,
+                commands_=[s.display() for s in steps], password=password, help_topic="queue",
+                commands_title=ngettext("The command it will use on {computer}:",
+                                        "The commands it will use on {computer}, in this order:",
+                                        len(steps)).format(computer=pc),
+                password_text=_("It will ask for the root password of {computer}.").format(computer=pc))
         return question.confirm(
             self, ngettext("Make this change to the computer?", "Make these {n} changes to the computer?", n).format(n=n),
             ngettext("Yes, make the change", "Yes, make the {n} changes", n).format(n=n),
@@ -1433,6 +1487,48 @@ class MainWindow(QMainWindow):
                                                   "window can search and show information but cannot change "
                                                   "anything yet. Run install.sh from the source folder."))
 
+    # ------------------------------------------------ another computer (pages/remote.py)
+    def _helper_checked(self, result, error):
+        """Way 2: the helper of the other computer, found (or not) in a thread."""
+        if error is not None or result is None:
+            return
+        path, version = result
+        if not path:
+            QMessageBox.information(self, APP_NAME, _("Zypp Desk is not installed on {computer}, so this window can "
+                                                      "show what it has but cannot change anything: its "
+                                                      "administrator commands go through Zypp Desk's helper "
+                                                      "there.").format(computer=self.computer))
+        elif version != VERSION:
+            QMessageBox.warning(self, APP_NAME, _("{computer} has Zypp Desk {theirs}, and this window is {ours}. "
+                                                  "Some changes may fail until both have the same version: update "
+                                                  "the zypp-desk package on both computers.").format(
+                computer=self.computer, theirs=version or _("older than 0.4.1"), ours=VERSION))
+
+    def _root_commands(self):
+        """The commands of this run that need the password (the one running and the next ones)."""
+        if not self.runner.busy:
+            return []
+        start = max(self.runner.index, 0)
+        return [s.display() for s in self.runner.steps[start:] if s.root and s.state in ("pending", "running")]
+
+    def _agent_asked(self, prompt, _context):
+        """Way 1: pkexec asks this window's agent for the password (pkagent.py)."""
+        pw = remotepage.ask_password(self, prompt, self._root_commands(), self.computer)
+        if self.pkagent is None:
+            return
+        if pw is None:
+            self.pkagent.cancel()
+        else:
+            self.pkagent.answer(pw)
+
+    def _remote_password(self, prompt):
+        """Way 2: pkexec on the other computer asks for its root password."""
+        pw = remotepage.ask_password(self, prompt, self._root_commands(), self.computer)
+        if pw is None:
+            self.runner.cancel_password()
+        else:
+            self.runner.answer_password(pw)
+
     def closeEvent(self, ev):
         if self.working():
             # Stopping zypper half-way through installing could leave the system half updated.
@@ -1446,4 +1542,13 @@ class MainWindow(QMainWindow):
                                   "and nothing is added to the queue.")) != QMessageBox.StandardButton.Yes:
             ev.ignore()
             return
+        if self.remote_mode == "ssh" and self.queue.actions and QMessageBox.question(
+                self, APP_NAME, _("The queue holds changes for {computer} that were not applied. Close anyway? They "
+                                  "are not made.").format(computer=self.computer)) != QMessageBox.StandardButton.Yes:
+            ev.ignore()
+            return
+        if self.pkagent is not None:
+            self.pkagent.stop()
+        if self.remote_mode == "ssh":
+            remotepage.end_shared_connection()
         super().closeEvent(ev)

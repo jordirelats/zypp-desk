@@ -74,13 +74,13 @@ def socket_path(kind="window"):
 _window_lock = None
 
 
-def _take_window_lock():
+def _take_window_lock(kind="window"):
     """True if this is the first window (it holds the lock until it ends), False if another window holds it,
     None if there is no lock file (then there is no single instance). Two windows started at the same moment
-    cannot both win: only one gets the lock."""
+    cannot both win: only one gets the lock. kind: one window per computer it looks after (--remote)."""
     global _window_lock
     try:
-        fd = os.open(socket_path() + ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        fd = os.open(socket_path(kind) + ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     except OSError:
         return None
     try:
@@ -95,7 +95,7 @@ def _take_window_lock():
 MAX_REQUEST = 4 * 1024 * 1024  # a request is one line of JSON (paths of the files to open, and a few words)
 
 
-def _send_to_running(request, wait=0.0):
+def _send_to_running(request, wait=0.0, kind="window"):
     """Hand the request to a window that is already open. True if one took it (it answers "ok").
 
     wait: seconds to keep trying while that window is still starting (it holds the lock but does not
@@ -105,7 +105,7 @@ def _send_to_running(request, wait=0.0):
     data = json.dumps(request).encode("utf-8") + b"\n"
     while True:
         sock = QLocalSocket()
-        sock.connectToServer(socket_path())
+        sock.connectToServer(socket_path(kind))
         if sock.waitForConnected(400):
             break
         if time.monotonic() >= deadline:
@@ -126,13 +126,13 @@ def _send_to_running(request, wait=0.0):
     return answer.startswith(b"ok")
 
 
-def _listen(win):
+def _listen(win, kind="window"):
     """Answer later starts (a second click on the launcher, a file opened from Dolphin, the tray icon). Only
     the window that holds the lock listens, so a socket left behind can be removed: nobody else uses it."""
     from PySide6.QtNetwork import QLocalServer
     server = QLocalServer(win)
     server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
-    path = socket_path()
+    path = socket_path(kind)
     QLocalServer.removeServer(path)  # left behind by a window that crashed
     if not server.listen(path):
         print(f"zypp-desk: cannot listen on {path}: {server.errorString()}", file=sys.stderr)
@@ -211,6 +211,35 @@ def _clean_opened(max_age=3 * 24 * 3600):
         pass
 
 
+def _connect_remote(args):
+    """--remote: check that the other computer lets this window in (with your key), and set it as the computer this
+    window looks after (host.py). False, after saying why, when it does not."""
+    from PySide6.QtWidgets import QMessageBox
+    from . import host, remote
+    from .i18n import _
+    dest = args.remote
+    user, _sep, address = dest.rpartition("@")
+    if not remote.valid_dest(user, address):
+        QMessageBox.critical(None, APP_NAME, _("“{dest}” is not an address of a computer.").format(dest=dest))
+        return False
+    try:
+        host.set_target(dest, args.remote_name, args.remote_port)
+        p = host.run(["sh", "-c", "cat /proc/sys/kernel/hostname"], capture_output=True, text=True, timeout=40)
+    except Exception as e:  # noqa: BLE001 (any reason: it is said, and the window does not open)
+        p, err = None, str(e)
+    else:
+        err = (p.stderr or "").strip().splitlines()[-1:] if p.returncode != 0 else None
+    if p is None or p.returncode != 0:
+        why = err if isinstance(err, str) else " ".join(err or []) or _("it does not answer")
+        QMessageBox.critical(None, APP_NAME, _("This window cannot work on {computer}: {why}\n\nTest the connection "
+                                               "in “Another computer…” of a window of this computer.").format(
+            computer=args.remote_name or address, why=why))
+        host.clear_target()
+        return False
+    host.set_name(args.remote_name or p.stdout.strip() or address)
+    return True
+
+
 def main(argv=None):
     argv = list(sys.argv if argv is None else argv)
     parser = argparse.ArgumentParser(prog="zypp-desk", description=f"{APP_NAME}: every zypper feature in a window")
@@ -220,6 +249,10 @@ def main(argv=None):
     parser.add_argument("--run-routine", action="store_true", help="open Updates and run the update routine")
     parser.add_argument("--tray", action="store_true", help="only the icon in the system tray, which tells you "
                                                             "about updates")
+    parser.add_argument("--remote", metavar="USER@HOST", help="look after another computer at home over SSH (it "
+                        "must let you in with your SSH key)")
+    parser.add_argument("--remote-name", metavar="NAME", help="how the window calls that computer")
+    parser.add_argument("--remote-port", metavar="PORT", type=int, help="its SSH port, when it is not 22")
     parser.add_argument("files", nargs="*", help="downloaded .rpm files to look at and install, or a "
                         "software list (.zdesk) to import")
     parser.add_argument("--screenshot", metavar="PNG", help=argparse.SUPPRESS)  # used to build the docs
@@ -249,31 +282,45 @@ def main(argv=None):
         tasks.shutting_down()
         os._exit(rc)
 
+    # another computer at home: this window looks after it (--remote, way 2), or this window is shown on another
+    # computer (way 1: started there with waypipe ssh … zypp-desk, which sets SSH_CONNECTION)
+    from . import remote
+    kind = "window"
+    if args.remote:
+        if not _connect_remote(args):
+            os._exit(1)
+        import hashlib
+        kind = "remote-" + hashlib.sha256(args.remote.encode()).hexdigest()[:12]
+    seen_elsewhere = remote.seen_from() is not None and not args.remote
+
     request = {"page": args.page, "search": args.search, "run_routine": args.run_routine,
                "files": [_stable_path(f) for f in args.files],
                # from the tray's notification: lets the window that is already open come to the front (Wayland)
                "token": os.environ.get("XDG_ACTIVATION_TOKEN")}
     listen = False
-    if not args.screenshot:  # one window per user: a later start hands its request to the first one
-        first = _take_window_lock()
+    # one window per user (and one per other computer): a later start hands its request to the first one. Not
+    # for a window shown on another computer: the one open on this computer's own screen is another matter
+    if not args.screenshot and not seen_elsewhere:
+        first = _take_window_lock(kind)
         if first is False:
             # another window holds the lock: it may still be starting, so keep trying for a while
-            if _send_to_running(request, wait=20):
+            if _send_to_running(request, wait=20, kind=kind):
                 os._exit(0)
             print("zypp-desk: the window that is already open does not answer: opening another one",
                   file=sys.stderr)
         elif first:
-            if _send_to_running(request):  # a window of an earlier version, which has no lock
+            if _send_to_running(request, kind=kind):  # a window of an earlier version, which has no lock
                 os._exit(0)
             listen = True
             _clean_opened()
 
     from .mainwindow import MainWindow  # after QApplication exists
     win = MainWindow()
-    server = _listen(win) if listen else None  # noqa: F841 (kept alive by its parent, the window)
+    server = _listen(win, kind) if listen else None  # noqa: F841 (kept alive by its parent, the window)
     win.show()
     win.handle_request(request)
-    if not args.screenshot:  # the tray icon that tells about updates (see pages/notifysettings.py)
+    # the tray icon that tells about updates (see pages/notifysettings.py): only for this computer, on its screen
+    if not args.screenshot and not args.remote and not seen_elsewhere:
         from .pages.notifysettings import ensure_tray
         QTimer.singleShot(3000, lambda: ensure_tray(win.settings))
     if args.screenshot:

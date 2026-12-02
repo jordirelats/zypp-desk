@@ -7,12 +7,15 @@ for the administrator password for them, and with --noninteractive flatpak canno
 operation Deploy not allowed for user"). Those of the user's own installation run as the user: they need none.
 As root, flatpak still sees the user's own installation when it works out what nothing uses (the helper sets
 FLATPAK_USER_DIR): an app installed only for the user may run on a runtime of the system installation.
+
+flatpak runs on the computer the window looks after (host.py): there, the user's own installation is the one of the
+user the window logs in as.
 """
 
 import os
 import re
-import shutil
-import subprocess
+
+from . import host
 
 # Names and descriptions in the user's language, but numbers with a dot, so sizes can be read.
 ENV = dict(os.environ, LC_NUMERIC="C")
@@ -22,11 +25,11 @@ APP_ID_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}")
 
 
 def available():
-    return shutil.which("flatpak") is not None
+    return host.which("flatpak") is not None
 
 
 def _run(args, timeout=120, env=None):
-    return subprocess.run(["flatpak", *args], capture_output=True, text=True, env=env or ENV, timeout=timeout)
+    return host.run(["flatpak", *args], capture_output=True, text=True, env=env or ENV, timeout=timeout)
 
 
 def _table(args, cols, timeout=120, names=()):
@@ -81,7 +84,19 @@ def updates():
         for r in _table(["remote-ls", "--updates", f"--{inst}"], ["application", "version", "branch", "origin"],
                         timeout=180):
             out.append(dict(r, installation=inst))
+    if host.is_remote() and out:
+        _copy_icons(r["application"] for r in out)
     return out
+
+
+def _copy_icons(app_ids):
+    """On another computer, the catalogue icons of these apps are copied here, where the window shows them
+    (appicons.flatpak_icon_file finds them then). An icon that cannot be copied is only left out."""
+    try:
+        from . import appicons
+        appicons.fetch_flatpak_icons(list(app_ids))
+    except Exception:  # an icon is never worth a failure
+        pass
 
 
 def search(term):

@@ -2,7 +2,9 @@
 """Search for software on line: the openSUSE Build Service, Fedora COPR and Flathub.
 
 Only public services are asked, over https, with the program name typed by the user and nothing
-else. Each search returns plain dicts; the window decides what to do with them.
+else. Each search returns plain dicts; the window decides what to do with them. The services are asked from this
+computer; which packages are installed is asked of the computer the window looks after (host.py), and keys and icons
+are kept in this user's cache.
 
 - openSUSE Build Service (OBS): which projects publish a binary of that name built for Tumbleweed.
   The OBS search API needs an account, so the request goes through the public proxy that the
@@ -29,7 +31,7 @@ import xml.etree.ElementTree as ET
 from functools import cmp_to_key
 from pathlib import Path
 
-from . import keys
+from . import host, keys
 from .backend import ENV_C, vercmp
 from .i18n import _
 from .websources import USER_AGENT, https_open
@@ -134,12 +136,11 @@ APP_ID_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}")
 
 
 def _installed(names):
-    """Which of these RPM names are installed."""
+    """Which of these RPM names are installed (on the computer the window looks after: host.py)."""
     names = sorted(n for n in set(names) if RPM_NAME_RE.fullmatch(n))
     if not names:
         return set()
-    p = subprocess.run(["rpm", "-q", "--qf", "%{NAME}\n", "--", *names], capture_output=True, text=True,
-                       env=ENV_C)
+    p = host.run(["rpm", "-q", "--qf", "%{NAME}\n", "--", *names], capture_output=True, text=True, env=ENV_C)
     return {ln.strip() for ln in p.stdout.splitlines() if ln.strip() in names}
 
 

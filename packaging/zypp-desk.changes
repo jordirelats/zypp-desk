@@ -1,4 +1,31 @@
 -------------------------------------------------------------------
+Wed Dec 02 12:14:03 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.7.0: another computer at home
+  * The top of the sidebar says which computer the window looks
+    after; its menu opens "Look after another computer": which
+    computer, your user there, and one of two ways
+  * "Open its window": the other computer's own Zypp Desk, shown
+    here with waypipe. That window says so in a blue band, and asks
+    for the root password itself (pkttyagent, for that window only)
+  * "Work on it from this window" (zypp-desk --remote user@host): the
+    lists, the queue and the changes are the other computer's, over
+    one shared SSH connection; pkexec's question there is answered by
+    the window, and files of this computer a change needs are copied
+    there and checked first. Programs from the web and own installers
+    stay with this computer
+  * The test of the connection: whether it answers, lets you in with
+    your key and has Zypp Desk and waypipe; the other computer's host
+    key is shown the first time and checked from then on; your key is
+    copied there with ssh-copy-id
+  * polkit: the password is remembered for five minutes also over
+    SSH (allow_any auth_admin_keep)
+  * Help: a new topic, and every topic brought up to date (Stop now,
+    Undo, Update in parts, Authors' web sites, the system Flatpak
+    installation…); corrections from the language review
+  * 0.6.4's entry in System Settings is part of this version
+
+-------------------------------------------------------------------
 Wed Dec 02 09:05:44 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.6.4: an entry in Plasma's System Settings

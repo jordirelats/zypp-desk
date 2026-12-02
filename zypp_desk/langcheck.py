@@ -4,11 +4,14 @@
 zypper installs the translations of the programs (the -lang packages, dictionaries) only for the languages it was
 asked for (/var/lib/zypp/RequestedLocales). A computer set up in a language that zypper was never asked for
 shows parts of its programs in English, and nothing says why. Zypp Desk proposes to add it (Home), for whatever
-language the computer uses. No Qt; files only.
+language the computer uses. No Qt; files only, of the computer this window looks after (host.py).
 """
 
+import io
 import os
 import re
+
+from . import host
 
 REQUESTED = "/var/lib/zypp/RequestedLocales"
 LOCALE_CONF = "/etc/locale.conf"
@@ -23,26 +26,28 @@ def _code(value):
 
 
 def system_language(conf=LOCALE_CONF):
-    """The language of the computer: LANG of /etc/locale.conf, else of this session."""
+    """The language of the computer: LANG of /etc/locale.conf, else of this session (not for another computer:
+    this window's session says nothing about it, so None)."""
     try:
-        with open(conf, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                if line.startswith("LANG="):
-                    code = _code(line.split("=", 1)[1])
-                    if code:
-                        return code
+        for line in io.StringIO(host.read_text(conf, errors="replace")):
+            if line.startswith("LANG="):
+                code = _code(line.split("=", 1)[1])
+                if code:
+                    return code
     except OSError:
         pass
+    if host.is_remote():
+        return None
     return _code(os.environ.get("LANG"))
 
 
 def requested(path=REQUESTED):
     """The languages zypper was asked for, or None if the file cannot be read."""
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return {line.strip() for line in f if line.strip() and not line.startswith("#")}
+        text = host.read_text(path, errors="replace")
     except OSError:
         return None
+    return {line.strip() for line in io.StringIO(text) if line.strip() and not line.startswith("#")}
 
 
 def missing_system_language(conf=LOCALE_CONF, path=REQUESTED):

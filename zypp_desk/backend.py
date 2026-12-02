@@ -4,16 +4,24 @@
 Everything here runs zypper with LC_ALL=C so the output can be parsed, and with --xmlout
 whenever the command supports it. Nothing here changes the system: changes go through the
 privileged helper (see runner.py and helper/zypp-desk-helper).
+
+Every command and every file of the system goes through host.py: on the computer this window looks after, which
+is this one or another one at home (--remote). A few helpers for the other modules are here too: reading many
+files of the system in one go (repo_files, read_head, decoded, stat_many).
 """
 
 import configparser
+import errno
+import fnmatch
+import json
 import os
 import re
 import subprocess
 import threading
 import xml.etree.ElementTree as ET
-from pathlib import Path
+from types import SimpleNamespace
 
+from . import host
 from .i18n import _
 
 ENV_C = dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE="C")
@@ -33,9 +41,24 @@ class ZypperError(Exception):
 ZYPPER_SLOTS = threading.BoundedSemaphore(2)
 
 
+def unanswered(p):
+    """True when a command for another computer got no answer at all: ssh could not reach it (exit code 255 and
+    nothing on the standard output; rpm and zypper always print something when they run). Never for a command of
+    this computer. Then "nothing installed" or "no packages" would be wrong, not empty."""
+    return host.is_remote() and p.returncode == 255 and not p.stdout
+
+
+def check_answered(p):
+    """Raise host.Unreachable (an OSError) when the other computer did not answer the command (unanswered)."""
+    if unanswered(p):
+        err = p.stderr.decode("utf-8", "replace") if isinstance(p.stderr, bytes) else (p.stderr or "")
+        raise host.Unreachable(errno.EHOSTUNREACH, (err.strip().splitlines() or ["ssh"])[-1])
+    return p
+
+
 def run_c(args, timeout=600, check=False):
     with ZYPPER_SLOTS:
-        p = subprocess.run(["zypper", *args], capture_output=True, text=True, env=ENV_C, timeout=timeout)
+        p = host.run(["zypper", *args], capture_output=True, text=True, env=ENV_C, timeout=timeout)
     if check and p.returncode not in OK_CODES:
         raise ZypperError((p.stderr or p.stdout).strip() or _("zypper exited with code {code}.").format(code=p.returncode))
     return p
@@ -62,6 +85,85 @@ def xml(args, allow=(EXIT_NO_MATCH,)):
         errs = [t for k, t in msgs if k == "error"] or [p.stderr.strip()]
         raise ZypperError("\n".join(e for e in errs if e) or _("zypper exited with code {code}.").format(code=p.returncode))
     return root, p.returncode
+
+
+# ------------------------------------------------------------------ files of the system, many at once
+# host.py reads one file (or asks about one) per call; on another computer each call is a few hundredths of a
+# second, so what reads many files does it in one go with these.
+
+REPOS_D = "/etc/zypp/repos.d"
+
+
+def decoded(data, encoding="utf-8", errors="strict"):
+    """The text of a file's bytes as open(path, encoding=…, errors=…).read() gives it (universal newlines). Raises
+    UnicodeDecodeError as reading it does."""
+    return data.decode(encoding, errors).replace("\r\n", "\n").replace("\r", "\n")
+
+
+def repo_files(folder=REPOS_D):
+    """The paths of the *.repo files of a folder of the system, sorted (hidden ones and folders too, as
+    Path(folder).glob("*.repo") finds them); [] when the folder cannot be read."""
+    folder = os.fspath(folder)
+    try:
+        names = host.listdir(folder)
+    except OSError:
+        return []
+    return [os.path.join(folder, n) for n in names if fnmatch.fnmatchcase(n, "*.repo")]
+
+
+def read_head(path, limit):
+    """The first `limit` bytes of a file of the system (on another computer the whole file comes and is cut)."""
+    if not host.is_remote():
+        with open(path, "rb") as f:
+            return f.read(limit)
+    return host.read_bytes(path)[:limit]
+
+
+def remote_python(code, data, timeout=120):
+    """Run a few lines of Python that only read on the computer this window looks after (python3 -I -c: python3 is
+    always there, the root helper is Python), with `data` as JSON on its standard input; returns what it writes
+    as JSON. Raises OSError when it does not answer or the lines fail. For what host.py does one file per call
+    and would take seconds file by file (stat_many, the rpm database of problemgroups)."""
+    p = host.run(["python3", "-I", "-c", code], input=json.dumps(data), capture_output=True, text=True,
+                 errors="replace", timeout=timeout)
+    if p.returncode != 0:
+        raise OSError(errno.EIO, (p.stderr.strip().splitlines() or [f"python3: exit code {p.returncode}"])[-1])
+    try:
+        return json.loads(p.stdout)
+    except ValueError:
+        raise OSError(errno.EIO, "python3: no answer") from None
+
+
+_STAT_MANY = r"""
+import json, os, sys
+paths, follow = json.load(sys.stdin)
+out = {}
+for p in paths:
+    try:
+        s = os.stat(p, follow_symlinks=follow)
+        out[p] = [s.st_mode, s.st_size, s.st_mtime, s.st_mtime_ns]
+    except (OSError, ValueError):
+        out[p] = None
+sys.stdout.write(json.dumps(out))
+"""
+
+
+def stat_many(paths, follow_symlinks=True):
+    """{path: os.stat result (st_mode, st_size, st_mtime, st_mtime_ns), or None when it cannot be read} of these
+    files of the system: here os.stat each; on another computer, all of them in one call. Raises OSError only
+    when the other computer does not answer."""
+    paths = [os.fspath(p) for p in paths]
+    if not host.is_remote():
+        out = {}
+        for p in paths:
+            try:
+                out[p] = os.stat(p, follow_symlinks=follow_symlinks)
+            except OSError:
+                out[p] = None
+        return out
+    got = remote_python(_STAT_MANY, [paths, follow_symlinks]) if paths else {}
+    return {p: (SimpleNamespace(st_mode=v[0], st_size=v[1], st_mtime=v[2], st_mtime_ns=v[3]) if v else None)
+            for p, v in got.items()}
 
 
 # ------------------------------------------------------------------ versions
@@ -233,7 +335,7 @@ def _parse_info(text):
 
 def rpm_query(args):
     # a package's text may not be UTF-8 (some packages use Latin-1): never fail on it
-    p = subprocess.run(["rpm", *args], capture_output=True, text=True, errors="replace", env=ENV_C)
+    p = host.run(["rpm", *args], capture_output=True, text=True, errors="replace", env=ENV_C)
     return p.stdout if p.returncode == 0 else ""
 
 
@@ -255,8 +357,8 @@ def needed_by(names, limit=None):
     for i in range(0, len(names), 200):  # a long list in a few rpm calls, not one huge command line
         chunk = names[i:i + 200]
         try:
-            p = subprocess.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{PROVIDENAME}\n]", "--", *chunk],
-                               capture_output=True, text=True, errors="replace", env=ENV_C, timeout=120)
+            p = host.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{PROVIDENAME}\n]", "--", *chunk],
+                         capture_output=True, text=True, errors="replace", env=ENV_C, timeout=120)
         except (OSError, subprocess.SubprocessError):
             continue
         for line in p.stdout.splitlines():
@@ -266,8 +368,8 @@ def needed_by(names, limit=None):
     out = {}
     for name, caps in provides.items():
         try:
-            q = subprocess.run(["rpm", "-q", "--whatrequires", "--qf", "%{NAME}\n", "--", *sorted(caps)],
-                               capture_output=True, text=True, errors="replace", env=ENV_C, timeout=120)
+            q = host.run(["rpm", "-q", "--whatrequires", "--qf", "%{NAME}\n", "--", *sorted(caps)],
+                         capture_output=True, text=True, errors="replace", env=ENV_C, timeout=120)
         except (OSError, subprocess.SubprocessError):
             continue
         # "no package requires X" lines have spaces; package names do not
@@ -284,10 +386,12 @@ def installed_among(names):
     if not names:
         return set()
     try:
-        p = subprocess.run(["rpm", "-q", "--qf", "%{NAME}\n", "--", *names], capture_output=True, text=True,
-                           errors="replace", env=ENV_C, timeout=60)
+        p = host.run(["rpm", "-q", "--qf", "%{NAME}\n", "--", *names], capture_output=True, text=True,
+                     errors="replace", env=ENV_C, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return set(names)  # it cannot be told: as if they were all there
+    if unanswered(p):
+        return set(names)  # the other computer does not answer: the same
     # an installed package prints its name; one that is not prints "package X is not installed"
     return {line.strip() for line in p.stdout.splitlines()} & set(names)
 
@@ -299,10 +403,12 @@ def installed_versions(names):
     if not names:
         return {}
     try:
-        p = subprocess.run(["rpm", "-q", "--qf", "%{NAME}\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\n", "--", *names],
-                           capture_output=True, text=True, errors="replace", env=ENV_C, timeout=60)
+        p = host.run(["rpm", "-q", "--qf", "%{NAME}\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\n", "--", *names],
+                     capture_output=True, text=True, errors="replace", env=ENV_C, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return None
+    if unanswered(p):
+        return None  # the other computer does not answer: rpm cannot be asked
     want, out = set(names), {}
     for line in p.stdout.splitlines():  # "package X is not installed" has no tab
         name, sep, evr = line.strip().partition("\t")
@@ -348,10 +454,17 @@ def _add_repo_file_fields(repo_list):
     # The file name does not have to match the alias (vendor.repo can hold [VendorApp]): read every file
     # and find each repository by its section name.
     sections = {}
-    for f in sorted(Path("/etc/zypp/repos.d").glob("*.repo")):
+    files = repo_files()
+    try:
+        texts = host.read_many(files)  # all of them in one go (on another computer, one call)
+    except OSError:
+        texts = {}
+    for f in files:
+        if texts.get(f) is None:
+            continue  # cannot be read: ConfigParser.read() leaves such a file out too
         cp = configparser.ConfigParser(interpolation=None, strict=False)
         try:
-            cp.read(f, encoding="utf-8")
+            cp.read_string(decoded(texts[f]), source=f)
         except (configparser.Error, OSError):
             continue
         for name in cp.sections():
@@ -468,7 +581,7 @@ def _cmd_names(pid):
     """The program names of a process, from its command line (readable for every process; 'comm' is not
     useful: libzypp names its thread 'Zypp-main' in zypper, PackageKit and Myrlyn alike)."""
     try:
-        args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+        args = host.read_bytes(f"/proc/{pid}/cmdline").split(b"\0")
     except OSError:
         return []
     names = [os.path.basename(a.decode(errors="replace")) for a in args[:3] if a and not a.startswith(b"-")]
@@ -480,14 +593,14 @@ def _cmd_names(pid):
 
 def _cmd_args(pid):
     try:
-        return [a.decode(errors="replace") for a in Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0") if a]
+        return [a.decode(errors="replace") for a in host.read_bytes(f"/proc/{pid}/cmdline").split(b"\0") if a]
     except OSError:
         return []
 
 
 def _parent(pid):
     try:
-        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+        for line in host.read_text(f"/proc/{pid}/status").splitlines():
             if line.startswith("PPid:"):
                 return int(line.split()[1])
     except (OSError, ValueError, IndexError):
@@ -501,7 +614,7 @@ REFRESH_UNIT = "zypp-desk-refresh.service"
 def _in_refresh_timer(pid):
     """True if the process runs inside Zypp Desk's own refresh service (its cgroup, readable by everyone)."""
     try:
-        text = Path(f"/proc/{pid}/cgroup").read_text(errors="replace")
+        text = host.read_text(f"/proc/{pid}/cgroup", errors="replace")
     except OSError:
         return False
     return any(line.rstrip().endswith("/" + REFRESH_UNIT) for line in text.splitlines())
@@ -510,14 +623,16 @@ def _in_refresh_timer(pid):
 def zypp_lock():
     """Which program holds the zypp lock, if any (another zypper, PackageKit…), in words for people."""
     try:
-        pid = Path("/run/zypp.pid").read_text().strip()
-    except OSError:
+        pid = host.read_text("/run/zypp.pid").strip()
+    except OSError:  # no lock (or the other computer does not answer)
         return None
-    if not pid.isdigit() or not Path(f"/proc/{pid}").exists():
+    if not pid.isdigit() or not host.exists(f"/proc/{pid}"):
         return None
-    # zypper started by this window (helper → pkexec → us) is not "another program"
+    # zypper started by this window (helper → pkexec → us) is not "another program". On another computer no
+    # process is this window (a number there may only look like ours); while this window runs something there, it
+    # does not ask (MainWindow.update_status)
     p = int(pid)
-    for _i in range(4):
+    for _i in range(0 if host.is_remote() else 4):
         p = _parent(p)
         if p == os.getpid():
             return _("Zypp Desk itself")
@@ -547,17 +662,19 @@ def repos_refreshed_at(raw=ZYPP_RAW_CACHE):
     old). The solv folder is no good for this: it changes only when a repository has something new."""
     newest = None
     try:
-        entries = list(os.scandir(raw))
+        entries = host.entries(raw)
     except OSError:
         return None
-    for e in entries:
-        if not e.is_dir(follow_symlinks=False):
-            continue
-        for rel in ("repodata/repomd.xml", "cookie", "content"):
-            try:
-                t = os.stat(os.path.join(e.path, rel)).st_mtime
-            except OSError:
-                continue
+    paths = [os.path.join(e.path, rel) for e in entries if e.is_dir and not e.is_symlink  # not following links
+             for rel in ("repodata/repomd.xml", "cookie", "content")]
+    try:
+        stats = stat_many(paths)  # on another computer, one call for all of them
+    except OSError:
+        return None
+    for path in paths:
+        st = stats.get(path)
+        if st is not None:
+            t = st.st_mtime
             newest = t if newest is None or t > newest else newest
     return newest
 

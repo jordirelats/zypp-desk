@@ -4,6 +4,8 @@
 No widgets here, and nothing changes: every check only reads (rpm as the user, sysfs, the .repo files, flatpak,
 zypper through backend.run_c) and is meant to run in a thread. The page turns each finding into a row with a
 button; a button opens the right place, or puts changes in the queue, which shows the exact commands first.
+Everything is read on the computer the window looks after (host.py); on another one, the short Python process that
+reads zypper's cache runs there too, and only what it prints comes back.
 
 A finding is a dict:
 - severity: "high", "medium", "low" or "ok" (the list goes in this order);
@@ -33,6 +35,7 @@ import configparser
 import datetime
 import fnmatch
 import glob
+import io
 import json
 import os
 import re
@@ -44,7 +47,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
-from . import backend, diskspace, flatpak, keys
+from . import backend, diskspace, flatpak, host, keys
 from .i18n import _, ngettext
 
 HIGH, MEDIUM, LOW, OK = "high", "medium", "low", "ok"
@@ -100,8 +103,8 @@ def _cached(key, fn, refresh=False):
 def _run(args, timeout=120):
     """A read-only command as the user, in English; '' when it cannot run."""
     try:
-        p = subprocess.run(args, capture_output=True, text=True, errors="replace", env=backend.ENV_C,
-                           timeout=timeout, stdin=subprocess.DEVNULL)
+        p = host.run(args, capture_output=True, text=True, errors="replace", env=backend.ENV_C,
+                     timeout=timeout, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return ""
     return p.stdout
@@ -226,8 +229,9 @@ sys.stdout.write(json.dumps({"solvables": count}) + "\n")
 
 
 def _index_solv(enabled, wanted=None):
-    """repo_index() from zypper's own cache of each repository (python3-solv), read by SOLV_READER."""
-    if not _has_solv():
+    """repo_index() from zypper's own cache of each repository (python3-solv), read by SOLV_READER (on another
+    computer, by its own python3: the cache and python3-solv are there)."""
+    if not has_solv_there():
         raise ImportError("solv")
     if callable(wanted):
         wanted = wanted()
@@ -238,9 +242,10 @@ def _index_solv(enabled, wanted=None):
             raise ValueError(alias)
         repos.append([alias, os.path.join(SOLV_CACHE, alias, "solv")])
     job = json.dumps(dict(repos=repos, wanted=None if wanted is None else sorted(wanted)))
+    exe = "python3" if host.is_remote() else (sys.executable or "python3")
     with _solv_lock:
-        p = subprocess.run([sys.executable or "python3", "-I", "-c", SOLV_READER], input=job, capture_output=True,
-                           text=True, errors="replace", timeout=300)
+        p = host.run([exe, "-I", "-c", SOLV_READER], input=job, capture_output=True, text=True, errors="replace",
+                     timeout=300)
     if p.returncode != 0:  # no python3-solv (3), a cache zypper would build again (4), one that cannot be read (5)
         raise RuntimeError(f"libsolv: {p.returncode} {p.stderr.strip()[-300:]}")
     by_name, count = {}, None
@@ -303,8 +308,8 @@ def _zypper_solvables(args, timeout=600):
     keeps. Raises what backend.xml raises when zypper fails; ET.ParseError when the output is not only XML."""
     import tempfile
     with backend.ZYPPER_SLOTS, tempfile.TemporaryFile() as err:
-        p = subprocess.Popen(["zypper", "--xmlout", "--non-interactive", "--no-refresh", *args],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err, env=backend.ENV_C)
+        p = host.Popen(["zypper", "--xmlout", "--non-interactive", "--no-refresh", *args],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err, env=backend.ENV_C)
         killed = []
         timer = threading.Timer(timeout, lambda: (killed.append(True), p.kill()))
         timer.start()
@@ -368,13 +373,36 @@ def _has_solv():
     return _solv_found[0]
 
 
+_solv_there = {}  # another computer → whether its python3 has python3-solv (for the life of the window)
+_HAS_SOLV = ("import importlib.util, sys\n"
+             "try:\n    ok = importlib.util.find_spec('solv') is not None\n"
+             "except Exception:\n    ok = False\n"
+             "sys.exit(0 if ok else 3)")
+
+
+def has_solv_there():
+    """_has_solv() of the computer the window looks after: this one, or asked of the other one's python3."""
+    if not host.is_remote():
+        return _has_solv()
+    dest = host.target()["dest"]
+    if dest not in _solv_there:
+        try:
+            p = host.run(["python3", "-I", "-c", _HAS_SOLV], capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if p.returncode not in (0, 3):
+            return False  # it did not answer: asked again next time
+        _solv_there[dest] = p.returncode == 0
+    return _solv_there[dest]
+
+
 def index_of(names):
     """An index with these names: the session's index when it has been read, or is being read through zypper (a
     second zypper would cost more than waiting), else a small one of these names only, not kept (the firmware plan
     only asks about kernel-firmware-all: no need to wait for a whole 'rpm -qa')."""
     with _cache_lock:
         entry = _cache.get("index")
-    if entry is not None and (entry["done"] or not _has_solv()):
+    if entry is not None and (entry["done"] or not has_solv_there()):
         return cached_index()
     return repo_index(cached_repos(), set(names))
 
@@ -388,17 +416,18 @@ def cached_installed(refresh=False):
 def vendor_groups(dirs=VENDORS_DIRS):
     """The vendors zypper treats as one (vendors.d), lower case; openSUSE and SUSE always go together."""
     groups = [["suse", "opensuse"]]
-    for d in dirs:
-        for f in sorted(glob.glob(os.path.join(d, "*"))):
-            cp = configparser.ConfigParser(interpolation=None, strict=False)
-            try:
-                cp.read(f, encoding="utf-8")
-            except (configparser.Error, OSError, UnicodeDecodeError):
-                continue
-            if cp.has_option("main", "vendors"):
-                g = [v.strip().lower() for v in cp.get("main", "vendors").split(",") if v.strip()]
-                if g:
-                    groups.append(g)
+    files = [f for d in dirs for f in host.glob(os.path.join(d, "*"))]
+    data = host.read_many(files) if files else {}
+    for f in files:
+        cp = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            _read_config(cp, f, data.get(f))
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            continue
+        if cp.has_option("main", "vendors"):
+            g = [v.strip().lower() for v in cp.get("main", "vendors").split(",") if v.strip()]
+            if g:
+                groups.append(g)
     return groups
 
 
@@ -572,12 +601,21 @@ def gpg_checks(sec, defaults=None):
     return repo, pkg
 
 
+def _read_config(cp, path, data):
+    """cp.read(path, encoding="utf-8") of a file read before (data: its bytes, None when it could not be opened,
+    which cp.read leaves out too)."""
+    if data is not None:
+        cp.read_string(data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"), source=path)
+
+
 def _repo_sections(folder=REPOS_D):
     out = {}
-    for f in sorted(glob.glob(os.path.join(folder, "*.repo"))):
+    files = host.glob(os.path.join(folder, "*.repo"))
+    data = host.read_many(files) if files else {}
+    for f in files:
         cp = configparser.ConfigParser(interpolation=None, strict=False)
         try:
-            cp.read(f, encoding="utf-8")
+            _read_config(cp, f, data.get(f))
         except (configparser.Error, OSError, UnicodeDecodeError):
             continue
         for s in cp.sections():
@@ -684,18 +722,9 @@ def _lasts(k):
 
 def repo_key_ids(repos):
     """{alias: key IDs that signed its metadata} for the enabled repositories (zypper keeps the signature)."""
-    out = {}
-    for r in repos:
-        alias = r["alias"]
-        if not r.get("enabled") or not alias or "/" in alias or alias in (".", ".."):
-            continue
-        ids = set()
-        for rel in ("repodata/repomd.xml.asc", "content.asc"):
-            p = keys.RAW_CACHE / alias / rel
-            if p.is_file():
-                ids |= keys._signature_of_metadata(p)
-        out[alias] = ids
-    return out
+    aliases = [r["alias"] for r in repos
+               if r.get("enabled") and r["alias"] and "/" not in r["alias"] and r["alias"] not in (".", "..")]
+    return keys.metadata_signers(aliases)
 
 
 def key_problems(all_keys, repos, repo_ids, shipped, now=None, soon_days=KEY_SOON_DAYS):
@@ -776,7 +805,8 @@ def check_keys(facts):
 # ====================================================================== Flatpak apps no longer maintained
 
 def documents_dir(home=None):
-    """The user's Documents folder (xdg-user-dirs), else ~/Documents."""
+    """The user's Documents folder (xdg-user-dirs), else ~/Documents. This computer's, also in a window that looks
+    after another one: "Save a copy" asks for a folder here."""
     home = home or os.path.expanduser("~")
     cfg = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"), "user-dirs.dirs")
     try:
@@ -847,16 +877,13 @@ def desktop_apps():
     the package that owns each one)."""
     from . import apps
     langs = apps.lang_keys()
-    by_file = {}
-    for d in apps.DESKTOP_DIRS:
-        if d.is_dir():
-            for f in sorted(d.glob("*.desktop")):
-                by_file.setdefault(f.name, f)
+    by_file = apps.desktop_files()
+    data = apps.read_desktop_files(by_file.values())
     entries = {}
     for f in by_file.values():
-        e = apps._desktop_entry(f, langs)
+        e = apps._desktop_entry(f, langs, data.get(str(f)))
         if e and not apps.WEB_APP_RE.search(e["exec"]):
-            plain = apps._desktop_entry(f, []) or e
+            plain = apps._desktop_entry(f, [], data.get(str(f))) or e
             e["names"] = sorted({e["name"], plain["name"]} - {""})
             entries[str(f)] = e
     owners = apps._owners(list(entries))
@@ -965,43 +992,45 @@ def firmware_for():
 
 
 def device_aliases(root=None):
-    """The modalias of every device the kernel sees (what zypper matches firmware packages against)."""
+    """The modalias of every device the kernel sees (what zypper matches firmware packages against). The folders and
+    the files are read in two goes (a few questions on another computer)."""
+    from .drivers import read_many
     root = root or os.path.join(SYS, "devices")
+    files = [os.path.join(base, "modalias") for base, _dirs, names in host.walk(root) if "modalias" in names]
     out = set()
-    for base, _dirs, files in os.walk(root, onerror=lambda e: None):
-        if "modalias" in files:
-            try:
-                with open(os.path.join(base, "modalias"), encoding="ascii", errors="replace") as f:
-                    a = f.read().strip()
-            except OSError:
-                continue
-            if a:
-                out.add(a)
+    for data in read_many(files).values():
+        if data is None:
+            continue
+        a = data.decode("ascii", "replace").replace("\r\n", "\n").replace("\r", "\n").strip()
+        if a:
+            out.add(a)
     return out
 
 
-def _listdir(path):
-    try:
-        return os.listdir(path)
-    except OSError:
-        return []
+HW_FOLDERS = ("bus/acpi/devices", "class/typec", "bus/thunderbolt/devices", "class/bluetooth", "class/sound")
 
 
 def hardware(aliases, sysroot=None):
     """dict(arch, usb_c, bluetooth, sound): what the firmware rules need besides the devices' aliases."""
+    from .drivers import fs_many
     sysroot = sysroot or SYS
     usb = [m.groups() for m in map(_USB_RE.match, aliases) if m]
     pci = [m.groups() for m in map(_PCI_RE.match, aliases) if m]
-    acpi = {n.split(":")[0].upper() for n in _listdir(os.path.join(sysroot, "bus/acpi/devices"))}
-    usb_c = bool(_listdir(os.path.join(sysroot, "class/typec"))
-                 or _listdir(os.path.join(sysroot, "bus/thunderbolt/devices"))
+    try:  # the folders, in one question (os.listdir; [] when one cannot be read)
+        listed = [x or [] for x in fs_many("listdir", [os.path.join(sysroot, f) for f in HW_FOLDERS])]
+    except OSError:
+        listed = [[] for _f in HW_FOLDERS]
+    folder = dict(zip(HW_FOLDERS, listed))
+    acpi = {n.split(":")[0].upper() for n in folder["bus/acpi/devices"]}
+    usb_c = bool(folder["class/typec"]
+                 or folder["bus/thunderbolt/devices"]
                  or acpi & {"USBC000", "PNP0CA0"}  # the USB-C connector manager (UCSI)
                  or any(a.startswith("pci:") and "bc0Csc03i40" in a for a in aliases))  # a USB4 host
-    bluetooth = bool(_listdir(os.path.join(sysroot, "class/bluetooth"))) or any(
+    bluetooth = bool(folder["class/bluetooth"]) or any(
         ic == "E0" and isc == "01" for _v, _p, _dc, _dsc, ic, isc in usb)
-    sound = any(n.startswith("card") for n in _listdir(os.path.join(sysroot, "class/sound"))) or any(
+    sound = any(n.startswith("card") for n in folder["class/sound"]) or any(
         c == "04" and s in ("01", "03") for _v, _d, c, s in pci)
-    return dict(arch=os.uname().machine, usb_c=usb_c, bluetooth=bluetooth, sound=sound)
+    return dict(arch=host.machine(), usb_c=usb_c, bluetooth=bluetooth, sound=sound)
 
 
 def _unescape(p):
@@ -1109,10 +1138,15 @@ def decide(packages, aliases, hw):
 
 def firmware_packages(dirs=FIRMWARE_DIRS):
     """The installed kernel-firmware-* packages: the owners of the firmware folder (one quick rpm query)."""
+    from .drivers import fs_many
     folders = []
-    for d in dirs:
-        real = os.path.realpath(d)
-        if os.path.isdir(real) and real not in folders:
+    try:  # (one question each on another computer)
+        reals = fs_many("realpath", list(dirs))
+        isdir = fs_many("isdir", reals)
+    except OSError:
+        reals, isdir = [], []
+    for real, ok in zip(reals, isdir):
+        if ok and real not in folders:
             folders.append(real)
     if not folders:
         return []
@@ -1147,13 +1181,13 @@ def locked_names(path=LOCKS_FILE):
     """The names locked in /etc/zypp/locks (readable by everyone)."""
     out = set()
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                m = re.match(r"^\s*solvable_name\s*:\s*(\S+)", line)
-                if m:
-                    out.add(m.group(1))
+        text = host.read_text(path, encoding="utf-8", errors="replace")
     except OSError:
-        pass
+        return out
+    for line in io.StringIO(text):
+        m = re.match(r"^\s*solvable_name\s*:\s*(\S+)", line)
+        if m:
+            out.add(m.group(1))
     return out
 
 

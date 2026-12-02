@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, Q
                                QListWidget, QListWidgetItem, QScrollArea, QSizePolicy, QStackedWidget, QStyle,
                                QStyledItemDelegate, QToolButton, QVBoxLayout, QWidget)
 
-from .. import apps, appicons, appimages, webapps
+from .. import apps, appicons, appimages, host, webapps
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
@@ -413,6 +413,9 @@ class AppsPage(Page):
 
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
+        # False in a window that looks after another computer (host.py): the web apps of the browsers, the AppImages
+        # and Web sources are this user's files on this computer, so they are left out there
+        self.local = not host.is_remote()
         self.installed = []
         self.webapps = []  # the web apps (PWA) of the browsers (webapps.py)
         self.appimages = []  # the AppImages and the menu entries of AppImages that are gone (appimages.py)
@@ -503,6 +506,8 @@ class AppsPage(Page):
                 "appimage": _("Show only the AppImages"),
                 "updates": _("Show only the programs with a new version waiting")}
         for key in ("all", "repo", "flatpak", "web", "webapp", "appimage", "updates"):
+            if key in ("webapp", "appimage") and not self.local:
+                continue  # the browsers' web apps and the AppImages are this computer's (see reload)
             c = Chip("", key == "all", w)
             c.setToolTip(tips[key])
             self.filter_group.addButton(c)
@@ -647,10 +652,12 @@ class AppsPage(Page):
             wait.setFlags(Qt.ItemFlag.NoItemFlags)
             self.mine_list.addItem(wait)
         run_async(apps.installed, on_done=self._installed_loaded)
-        run_async(webapps.scan, on_done=self._webapps_loaded)
-        self._scan_appimages()
+        if self.local:
+            run_async(webapps.scan, on_done=self._webapps_loaded)
+            self._scan_appimages()
         run_async(apps.updates, on_done=self._updates_loaded)
-        run_async(apps.web_updates, on_done=self._web_updates_loaded)
+        if self.local:
+            run_async(apps.web_updates, on_done=self._web_updates_loaded)
         if self.catalogue:
             run_async(apps.installed_names, on_done=self._names_loaded)
 
@@ -785,6 +792,8 @@ class AppsPage(Page):
         if a["kind"] == "flatpak":
             return self.updates["flatpak"].get(a["package"]) or None
         if a["origin"] == "web":
+            if not self.local:
+                return None  # Web sources looks for new versions on this computer only
             f = getattr(self.ctx.pages.get("websources"), "found", {}).get(a["package"]) or {}
             if f.get("newer"):
                 return f.get("version")
@@ -956,6 +965,8 @@ class AppsPage(Page):
 
     # ------------------------------------------------------------ AppImages (appimages.py)
     def header_actions(self):
+        if not self.local:
+            return []  # AppImages are this computer's files (see __init__)
         b = button(_("Add an AppImage…"), "list-add", self.add_appimage)
         b.setToolTip(_("Choose an AppImage file: Zypp Desk asks, then puts it in your AppImage folder and in the menu "
                        "at once. AppImages are your own files: this does not go through the queue."))
@@ -1620,7 +1631,7 @@ class AppsPage(Page):
             rows = [(_("Origin"), html.escape(_("not from any repository you have now: a downloaded file, a local "
                                                 "folder, or a repository that is gone"))),
                     (_("Package"), html.escape(a["package"]))]
-            if a["web_kind"] in ("github", "url", "page") and a["origin_name"]:
+            if a["web_kind"] in ("github", "url", "page") and a["origin_name"] and self.local:
                 rows.append((_("New versions from"), breakable(a["origin_name"])))
         else:
             rows = [(_("Origin"), html.escape(_("the repository {name}").format(name=a["origin_name"]))),
@@ -1629,7 +1640,9 @@ class AppsPage(Page):
         if new:
             rows.append((_("New version"), f"<b style='color:{GREEN}'>{html.escape(new)}</b>"))
         note = ""
-        if a["origin"] == "web" and a["web_kind"] == "manual":
+        if not self.local:
+            pass  # Web sources (what the notes below talk about) is this computer's
+        elif a["origin"] == "web" and a["web_kind"] == "manual":
             note = a["web_note"] or _("Not followed in Web sources.")
         elif a["origin"] == "web" and not a["web_kind"]:
             note = _("Nobody looks for new versions of this program. In Web sources you can say where it is "
@@ -1678,13 +1691,13 @@ class AppsPage(Page):
                 rm.setToolTip(_("It is protected: stop protecting it first."))
             queued.append(rm)
         rest.append(self._protect_btn(a, guarded))
-        if a["kind"] == "flatpak":
+        if a["kind"] == "flatpak" and self.local:  # from afar flatpak would write the file on the other computer
             rest.append(self._btn("app_save_copy", self._named(_("Save a copy of {name}…"), _("Save a copy…"), name),
                                   "document-save", lambda: self.save_bundle(a),
                                   _("Asks where, then writes the whole app to one .flatpak file at once (flatpak "
                                     "build-bundle), so that it can be installed again even if its remote drops it. "
                                     "It does not go through the queue.")))
-        if a["origin"] == "web":
+        if a["origin"] == "web" and self.local:
             rest.append(self._btn("app_websources", _("Open Web sources"), "internet-web-browser",
                                   lambda: self.ctx.go("websources"),
                                   _("Go to Web sources, where Zypp Desk looks for new versions of the programs from "

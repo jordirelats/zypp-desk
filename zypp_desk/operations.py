@@ -18,6 +18,10 @@ kernel is removed (the others stay) and a removed one is installed again. What c
 version no repository has any more, often on Tumbleweed) is said before. Only packages are undone: not
 repositories, keys, locks, Flatpak apps or firmware. On a computer with Btrfs and snapper, the History page can
 also go back to the snapshot taken before, which undoes everything. No Qt; nothing here needs root.
+
+The packages are those of the computer this window looks after (host.py), and the operations stay with this window,
+in this user's folder: for another computer (--remote), in a folder of its own (folder()), so that an operation
+done there is never offered to be undone here, nor the other way round.
 """
 
 import json
@@ -27,7 +31,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import backend
+from . import backend, host
 
 KEEP = 50  # operations kept; the oldest go
 # zypper subcommands that install, remove or update packages: a run with one of them is recorded. "verify" may
@@ -39,8 +43,15 @@ CHANGING = {"install", "in", "remove", "rm", "update", "up", "dist-upgrade", "du
 
 
 def folder():
+    """Where the operations are kept: ~/.local/share/zypp-desk/operations, and for another computer a folder of its
+    own inside it, named after its SSH destination (hosts/user@laptop.local)."""
     base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-    return Path(base) / "zypp-desk" / "operations"
+    out = Path(base) / "zypp-desk" / "operations"
+    t = host.target()
+    if t:
+        dest = t["dest"] + (f"-{t['port']}" if t.get("port") else "")
+        out = out / "hosts" / (re.sub(r"[^A-Za-z0-9_.@+-]", "_", dest).lstrip(".") or "_")
+    return out
 
 
 def changes_packages(steps):
@@ -62,10 +73,12 @@ def snapshot():
     (gpg-pubkey left out): one entry per installed version, so that the kernels and their modules, of which
     several versions are installed at once, are all there. Only the values count (see versions())."""
     try:
-        p = subprocess.run(["rpm", "-qa", "--qf", "%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{ARCH}\\n"],
-                           capture_output=True, text=True, errors="replace", env=backend.ENV_C, timeout=120)
+        p = host.run(["rpm", "-qa", "--qf", "%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{ARCH}\\n"],
+                     capture_output=True, text=True, errors="replace", env=backend.ENV_C, timeout=120)
     except (OSError, subprocess.SubprocessError):
         return None
+    if backend.unanswered(p):
+        return None  # the other computer does not answer: not "nothing is installed"
     out = {}
     for line in p.stdout.splitlines():
         parts = line.split("\t")
@@ -89,12 +102,15 @@ RPMDB_FILES = ("/usr/lib/sysimage/rpm/rpmdb.sqlite", "/usr/lib/sysimage/rpm/Pack
 
 
 def rpmdb_stamp():
-    """When the rpm database last changed (its file's time), or None: a snapshot taken after it is still true."""
+    """When the rpm database last changed (its file's time), or None: a snapshot taken after it is still true.
+    On another computer, its database (one call for the four places it may be)."""
+    try:
+        stats = backend.stat_many(RPMDB_FILES)
+    except OSError:
+        return None
     for f in RPMDB_FILES:
-        try:
-            return os.stat(f).st_mtime_ns
-        except OSError:
-            continue
+        if stats.get(f) is not None:
+            return stats[f].st_mtime_ns
     return None
 
 
@@ -199,8 +215,8 @@ def multiversion_names():
     'multiversion(kernel)' (the kernels, their -devel and the kernel modules, as zypp.conf's "multiversion" says by
     default). Installing an older version of one of them adds it next to the others instead of replacing one."""
     try:
-        p = subprocess.run(["rpm", "-q", "--whatprovides", "multiversion(kernel)", "--qf", "%{NAME}\\n"],
-                           capture_output=True, text=True, errors="replace", env=backend.ENV_C, timeout=60)
+        p = host.run(["rpm", "-q", "--whatprovides", "multiversion(kernel)", "--qf", "%{NAME}\\n"],
+                     capture_output=True, text=True, errors="replace", env=backend.ENV_C, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return set()
     return {ln.strip() for ln in p.stdout.splitlines() if ln.strip() and " " not in ln.strip()}

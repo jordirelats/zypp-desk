@@ -21,11 +21,18 @@ is "garbage": zypper stops with an error, so it is reported as a problem. Only t
 
 Zypp Desk writes only its own drop-in, /etc/zypp/zypp.conf.d/50-zypp-desk.conf, through the root helper
 (verb 'zypp-conf'), and only with the keys and values validate() accepts. openSUSE's file is never touched.
+
+The files are those of the computer this window looks after (host.py). When the other computer does not answer,
+reading them raises host.Unreachable (an OSError) instead of seeing no file at all: a drop-in worked out from
+"nothing is set" would be wrong.
 """
 
 import os
 import re
+import stat
 from dataclasses import dataclass
+
+from . import backend, host
 
 ETC = "/etc/zypp"
 USR = "/usr/etc/zypp"
@@ -130,17 +137,51 @@ def parse(text):
 
 def _present(path):
     """The name exists (a file, an empty file, a link to /dev/null, even a broken link): it hides the vendor one."""
-    return os.path.lexists(path) and not os.path.isdir(path)
+    if not host.is_remote():
+        return os.path.lexists(path) and not os.path.isdir(path)
+    try:
+        st = host.stat(path, follow_symlinks=False)
+    except host.Unreachable:
+        raise
+    except OSError:
+        return False
+    if stat.S_ISLNK(st.st_mode):
+        try:
+            return not stat.S_ISDIR(host.stat(path).st_mode)
+        except host.Unreachable:
+            raise
+        except OSError:
+            return True  # a broken link
+    return not stat.S_ISDIR(st.st_mode)
 
 
 def _read(path):
     """(dict, problems) for one file; a file that cannot be read counts as empty and is a problem."""
     try:
-        with open(path, "rb") as f:
-            text = f.read(1 << 20).decode("utf-8", errors="replace")
+        text = backend.read_head(path, 1 << 20).decode("utf-8", errors="replace")
+    except host.Unreachable:
+        raise
     except OSError as exc:
         return {}, [(None, exc.strerror or str(exc))]
     return parse(text)
+
+
+def _dropins_in(folder):
+    """The names of the drop-ins in a folder that count: '*.conf' and _present(). Raises OSError when the folder
+    cannot be read (host.Unreachable when the other computer does not answer)."""
+    if not host.is_remote():
+        return [n for n in os.listdir(folder) if n.endswith(".conf") and _present(os.path.join(folder, n))]
+    # one call for the whole folder: a broken link cannot be followed (is_dir False), so it counts, as in _present
+    return [e.name for e in host.entries(folder) if e.name.endswith(".conf") and not e.is_dir]
+
+
+def _read_all(paths):
+    """{path: _read(path)} (on another computer, every file in one call)."""
+    if not host.is_remote():
+        return {p: _read(p) for p in paths}
+    got = host.read_many(paths)
+    return {p: (parse(got[p][:1 << 20].decode("utf-8", errors="replace")) if got.get(p) is not None else _read(p))
+            for p in paths}  # one that cannot be read: _read says why
 
 
 # ------------------------------------------------------------------ every file, merged
@@ -165,18 +206,17 @@ class Snapshot:
         for base in (usr, etc):
             folder = os.path.join(base, STEM + ".d")
             try:
-                names = os.listdir(folder)
+                names = _dropins_in(folder)
+            except host.Unreachable:
+                raise
             except OSError:
                 continue
             for name in names:
                 path = os.path.join(folder, name)
-                if name.endswith(".conf") and _present(path):
-                    self.dropins[name] = path
-                    if base == usr:
-                        self.vendor_dropins[name] = path
-        for path in [self.main, *self.dropins.values()]:
-            if path:
-                self.parsed[path] = _read(path)
+                self.dropins[name] = path
+                if base == usr:
+                    self.vendor_dropins[name] = path
+        self.parsed.update(_read_all([p for p in [self.main, *self.dropins.values()] if p]))
         self.ours_raw = dict(self.parsed[self.dropin][0]) if self.dropins.get(DROPIN_NAME) == self.dropin else {}
         self.ours_exists = self.dropins.get(DROPIN_NAME) == self.dropin
 

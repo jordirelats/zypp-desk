@@ -8,17 +8,21 @@ zypper's simulation gives the exact list.
 
 Packages that leave together count as one: a program and its bridge package (bridge.py) do not keep each
 other's dependencies.
+
+rpm and AutoInstalled are those of the computer this window looks after (host.py).
 """
 
+import io
 import os
-import subprocess
+
+from . import host
 
 ENV = dict(os.environ, LC_ALL="C")
 AUTO_INSTALLED = "/var/lib/zypp/AutoInstalled"
 
 
 def _rpm(*args):
-    p = subprocess.run(["rpm", *args], capture_output=True, text=True, env=ENV, timeout=120)
+    p = host.run(["rpm", *args], capture_output=True, text=True, env=ENV, timeout=120)
     return [line.strip() for line in p.stdout.splitlines() if line.strip()]
 
 
@@ -34,10 +38,10 @@ def size_of(name):
 def auto_installed(path=AUTO_INSTALLED):
     """The packages that zypper installed as dependencies (not asked for by you). Missing file: none."""
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return {x.strip() for x in f if x.strip() and not x.lstrip().startswith("#")}
+        text = host.read_text(path, errors="replace")
     except OSError:
         return set()
+    return {x.strip() for x in io.StringIO(text) if x.strip() and not x.lstrip().startswith("#")}
 
 
 def only_needed_by(name, auto=None, also=()):

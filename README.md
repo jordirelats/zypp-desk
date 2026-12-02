@@ -72,6 +72,11 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
   Visual Studio Code…), checks that its packages are signed with the site's key, and queues the
   key, the repository and the package after one question.
 - **Where you look for it.** In Plasma, System Settings › System › Software and updates opens it.
+- **Another computer at home.** The top of the sidebar says which computer the window looks after.
+  Over SSH, with your key, it can open the other computer's own Zypp Desk here (with `waypipe`), or
+  work on it from this window: the lists, the queue and the changes are then the other computer's.
+  It finds the computers of the home network, checks the connection and the other computer's key,
+  and can put your key there. From afar, Zypp Desk itself asks for the other computer's root password.
 - **Told when there is something new.** Without Discover nobody tells you about updates: a tray
   icon counts them (repositories, Flatpak, the web, firmware) and a notification says so once a
   day. A system timer refreshes the repositories as root every six hours, and “Look for new updates” in the
@@ -118,7 +123,10 @@ directory. Besides zypper it only does a few fixed things: snapper's list, statu
 rollback; importing a signing key (after checking its fingerprint again, from a clean copy) and
 removing one; writing `/etc/zypp/zypp.conf.d/50-zypp-desk.conf`; and switching the
 `/etc/zypp-desk/download-ahead` flag. The polkit action uses `auth_admin_keep`, so the password
-is asked once and remembered for a few minutes.
+is asked once and remembered for a few minutes, also from another computer over SSH. There nobody
+else can ask for it: a window shown on another computer registers polkit's own text agent
+(`pkttyagent --process`) for itself only and asks in a window of its own, and a window that works on
+another computer answers `pkexec`'s question on that computer's terminal.
 
 ## Requirements
 
@@ -128,6 +136,8 @@ is asked once and remembered for a few minutes.
 - `gettext-tools` to build the translations
 - Optional: `flatpak`, `fwupd`, `snapper`, `squashfs` (to read the name and icon inside an AppImage)
   and `python3-solv` (a faster health check)
+- For another computer: `openssh-clients`, and `waypipe` on both computers to open the other one's
+  window
 
 ## Running from the source tree
 

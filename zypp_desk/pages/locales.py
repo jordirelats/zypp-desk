@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, Q
                                QListWidgetItem, QSizePolicy, QStyle, QStyledItemDelegate, QToolButton, QToolTip,
                                QVBoxLayout, QWidget)
 
-from .. import backend
+from .. import backend, host
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..style import GREEN, ORANGE, RED
@@ -91,16 +91,17 @@ def installed_names():
 
 def system_language():
     """The language of the computer: LANG of /etc/locale.conf (else of the environment) without the encoding,
-    'ca_ES' for 'ca_ES.UTF-8'. '' for C and POSIX."""
+    'ca_ES' for 'ca_ES.UTF-8'. '' for C and POSIX. On another computer (host.py), only its /etc/locale.conf counts:
+    this window's environment is this computer's."""
     lang = ""
     try:
-        for line in LOCALE_CONF.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in host.read_text(LOCALE_CONF, encoding="utf-8", errors="replace").splitlines():
             key, sep, value = line.strip().partition("=")
             if sep and key.strip() == "LANG":
                 lang = value.strip().strip("\"'")
     except OSError:
         pass
-    lang = (lang or os.environ.get("LANG", "")).split(".")[0].split("@")[0]
+    lang = (lang or ("" if host.is_remote() else os.environ.get("LANG", ""))).split(".")[0].split("@")[0]
     return "" if lang in ("", "C", "POSIX") else lang
 
 
@@ -510,10 +511,12 @@ class LocalesPage(Page):
         self.details.clear()
         self._asking.clear()
         self.installed = None
-        run_async(all_locales, on_done=lambda res, err, g=gen: self._loaded(res, err, g))
+        # the language of the computer with them, in the thread (on another computer it is a file there)
+        run_async(lambda: (all_locales(), system_language()),
+                  on_done=lambda res, err, g=gen: self._loaded(*(res or (None, None)), err, g))
         run_async(installed_names, on_done=lambda res, err, g=gen: self._installed_loaded(res, err, g))
 
-    def _loaded(self, items, err, gen):
+    def _loaded(self, items, system, err, gen):
         if gen != self._gen:
             return
         if err:
@@ -527,7 +530,6 @@ class LocalesPage(Page):
         self.entries = {}
         for d in items:
             self._add_entry(d["code"], d["name"], d["requested"])
-        system = system_language()
         if system and system not in self.entries:
             system = base_of(system) if base_of(system) in self.entries else system
         self.system = system

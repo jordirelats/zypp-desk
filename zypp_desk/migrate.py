@@ -34,9 +34,16 @@ What goes in the file (and what never does):
 - a list of what cannot be installed by itself: programs with their own installer, AppImages, web apps of the
   browsers, packages installed from a file.
 No passwords, tokens or documents, and nothing of the home folder except folder names.
+
+"This computer" is the one the window looks after (host.py): in a window for another computer, collect() reads that
+one (its name, its repositories, packages and Flatpak apps) and look_here() compares a file with it. The file itself
+is read and written here, and what is this window's own (Zypp Desk's settings, the programs from the web) stays
+this computer's; the list by hand (installers, AppImages, web apps in this user's folders) is left out there.
 """
 
 import configparser
+import fnmatch
+import io
 import json
 import os
 import re
@@ -48,7 +55,7 @@ import urllib.parse
 from collections import Counter
 from pathlib import Path
 
-from . import VERSION, backend, cleandeps, flatpak, keys, websources, yumrepos, zyppconf
+from . import VERSION, appicons, backend, cleandeps, flatpak, host, keys, websources, yumrepos, zyppconf
 from .i18n import _, ngettext, pgettext
 
 FORMAT = "zypp-desk-migration"
@@ -161,13 +168,14 @@ def has_secret(url):
     return False
 
 
-def home_relative(path, home=None):
+def home_relative(path, home=None, realpath=os.path.realpath):
     """'Folder/Sub' for a folder under the home folder, its last name alone for one elsewhere (the other computer
-    looks for the same folder name under its home), '' when there is none."""
+    looks for the same folder name under its home), '' when there is none. realpath: host.realpath for a folder of
+    another computer the window looks after."""
     if not path:
         return ""
-    home = os.path.realpath(str(home or Path.home()))
-    p = os.path.realpath(os.path.expanduser(str(path)))
+    home = realpath(str(home or Path.home()))
+    p = realpath(os.path.expanduser(str(path)) if realpath is os.path.realpath else str(path))
     if p.startswith(home + os.sep):
         return os.path.relpath(p, home)
     return os.path.basename(p.rstrip(os.sep))
@@ -187,10 +195,14 @@ def check_relative(value):
 
 
 def under_home(rel, home=None):
-    """The folder 'rel' under this home folder, when it exists and really is inside it (no link out); else None."""
-    home = os.path.realpath(str(home or Path.home()))
-    p = os.path.realpath(os.path.join(home, rel))
-    if not p.startswith(home + os.sep) or not os.path.isdir(p):
+    """The folder 'rel' under this home folder, when it exists and really is inside it (no link out); else None.
+    On the computer the window looks after (host.py)."""
+    try:
+        home = host.realpath(str(home or appicons.user_home() or Path.home()))
+        p = host.realpath(os.path.join(home, rel))
+    except OSError:
+        return None
+    if not p.startswith(home + os.sep) or not host.isdir(p):
         return None
     return p
 
@@ -263,9 +275,10 @@ def norm_url(url):
 
 
 def computer_name():
-    """This computer's name (its host name), or '' when it has none of its own ('localhost')."""
+    """The name (its host name) of the computer the window looks after, or '' when it has none of its own
+    ('localhost')."""
     try:
-        name = socket.gethostname()
+        name = host.hostname() if host.is_remote() else socket.gethostname()
     except OSError:
         return ""
     return "" if name.lower().split(".")[0] in ("", "localhost", "localhost6") else name
@@ -283,28 +296,28 @@ def os_release(path="/etc/os-release"):
     """dict(id, version) of this system ('opensuse-tumbleweed', '20260101')."""
     out = {"id": "", "version": ""}
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                k, sep, v = line.strip().partition("=")
-                if sep and k in ("ID", "VERSION_ID"):
-                    out["id" if k == "ID" else "version"] = v.strip().strip('"\'')
+        text = host.read_text(path, encoding="utf-8", errors="replace")
     except OSError:
-        pass
+        return out
+    for line in io.StringIO(text):
+        k, sep, v = line.strip().partition("=")
+        if sep and k in ("ID", "VERSION_ID"):
+            out["id" if k == "ID" else "version"] = v.strip().strip('"\'')
     return out
 
 
 def requested_locales(path=REQUESTED_LOCALES):
     """The languages zypper installs translations for (the file is readable by everyone)."""
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return [x.strip() for x in f if x.strip() and not x.lstrip().startswith("#")]
+        text = host.read_text(path, encoding="utf-8", errors="replace")
     except OSError:
         return []
+    return [x.strip() for x in io.StringIO(text) if x.strip() and not x.lstrip().startswith("#")]
 
 
 def _rpm_names(*args):
     try:
-        p = subprocess.run(["rpm", *args], capture_output=True, text=True, env=backend.ENV_C, timeout=300)
+        p = host.run(["rpm", *args], capture_output=True, text=True, env=backend.ENV_C, timeout=300)
     except (OSError, subprocess.SubprocessError):
         return set()
     return {x.strip() for x in p.stdout.splitlines() if x.strip() and " " not in x.strip()}
@@ -322,17 +335,37 @@ def _system_packages():
     return out
 
 
+def _read_config(cp, path, data):
+    """cp.read(path, encoding="utf-8") of a file read before (data: its bytes, or None when it could not be opened,
+    which cp.read leaves out too)."""
+    if data is not None:
+        cp.read_string(data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"), source=str(path))
+
+
+def _glob_names(folder, pattern):
+    """Path(folder).glob(pattern) on the computer the window looks after, sorted (hidden names too, as pathlib)."""
+    try:
+        names = host.listdir(folder)
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    return [os.path.join(folder, n) for n in names if fnmatch.fnmatchcase(n, pattern)]
+
+
 def _repo_files():
     """alias → the section of its .repo file (the raw settings: what zypper writes, not what it computes)."""
     out = {}
     try:
-        files = sorted(Path(REPOS_D).glob("*.repo"))
+        files = _glob_names(REPOS_D, "*.repo")
+    except OSError:
+        return out
+    try:
+        data = host.read_many(files) if files else {}
     except OSError:
         return out
     for f in files:
         cp = configparser.ConfigParser(interpolation=None, strict=False)
         try:
-            cp.read(f, encoding="utf-8")
+            _read_config(cp, f, data.get(f))
         except (configparser.Error, OSError, UnicodeDecodeError):
             continue
         for sec in cp.sections():
@@ -377,17 +410,24 @@ def _solvables(enabled_names):
 
 def _app_titles(names):
     """{package: the name of its application} for the packages among `names` that put one in the menu."""
-    folder = Path("/usr/share/applications")
-    files = sorted(folder.glob("*.desktop")) if folder.is_dir() else []
+    try:
+        files = _glob_names("/usr/share/applications", "*.desktop")
+    except OSError:
+        return {}
     if not files:
         return {}
     try:
-        p = subprocess.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *map(str, files)], capture_output=True,
-                           text=True, env=backend.ENV_C, timeout=120)
+        p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *files], capture_output=True,
+                     text=True, env=backend.ENV_C, timeout=120)
     except (OSError, subprocess.SubprocessError):
         return {}
     owners = p.stdout.splitlines()
     if len(owners) != len(files):
+        return {}
+    from .drivers import read_many
+    try:  # the files that may give a name, in one go
+        data = read_many([f for f, o in zip(files, owners) if o.strip() in names])
+    except OSError:
         return {}
     out = {}
     for f, owner in zip(files, owners):
@@ -397,7 +437,7 @@ def _app_titles(names):
         cp = configparser.ConfigParser(interpolation=None, strict=False)
         cp.optionxform = str
         try:
-            cp.read(f, encoding="utf-8")
+            _read_config(cp, f, data.get(f))
             e = cp["Desktop Entry"]
         except (configparser.Error, OSError, UnicodeDecodeError, KeyError):
             continue
@@ -419,8 +459,8 @@ def _package_signers(exported, inst_repo, by_name):
     if not names:
         return {}
     try:
-        p = subprocess.run(["rpm", "-q", "--qf", "%{NAME}|%{RSAHEADER:pgpsig}|%{DSAHEADER:pgpsig}\n", "--",
-                            *sorted(names)], capture_output=True, text=True, env=backend.ENV_C, timeout=300)
+        p = host.run(["rpm", "-q", "--qf", "%{NAME}|%{RSAHEADER:pgpsig}|%{DSAHEADER:pgpsig}\n", "--",
+                      *sorted(names)], capture_output=True, text=True, env=backend.ENV_C, timeout=300)
     except (OSError, subprocess.SubprocessError):
         return {}
     out = {}
@@ -455,10 +495,14 @@ def collect(settings=None, home=None):
     """Everything this computer would put in the file: a dict with every section of PARTS, a header, and
     'counts' (for the export window; not written). Only reads. Slow: call it in a thread."""
     settings = settings or {}
-    home = str(home or Path.home())
+    remote = host.is_remote()
+    home = str(home or appicons.user_home() or Path.home())
+    # the programs from the web are this window's own (its settings and folders): this user's home here
+    own_home = str(Path.home()) if remote else home
+    realpath = host.realpath if remote else os.path.realpath
     data = {"format": FORMAT, "version": FORMAT_VERSION, "app_version": VERSION,
             "computer": computer_name(), "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-            "system": dict(os_release(), arch=os.uname().machine)}
+            "system": dict(os_release(), arch=host.machine())}
     todo, counts = [], {}
     all_repos = backend.repos()
     raw = _repo_files()
@@ -476,7 +520,11 @@ def collect(settings=None, home=None):
         if r.get("type") == "plaindir" or url.startswith(("dir:", "file:")):
             local_aliases.add(r["alias"])
             path = urllib.parse.unquote(url.split(":", 1)[1]) if ":" in url else url
-            entry.update(url="", home_folder=home_relative(path, home))
+            try:
+                folder = home_relative(path, home, realpath)
+            except OSError:
+                folder = ""
+            entry.update(url="", home_folder=folder)
             repos.append(entry)
             continue
         scheme = urllib.parse.urlsplit(url).scheme.lower()
@@ -590,10 +638,11 @@ def collect(settings=None, home=None):
                 entry["flatpakrepo"] = repo_file
             else:
                 base = FLATPAK_SYSTEM_REPO if inst == "system" else os.path.join(
-                    os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local/share"), "flatpak/repo")
-                try:
-                    with open(os.path.join(base, f"{name}.trustedkeys.gpg"), "rb") as f:
-                        armor = _armored_keys(f.read(keys.MAX_KEY + 1))
+                    (None if remote else os.environ.get("XDG_DATA_HOME")) or os.path.join(home, ".local/share"),
+                    "flatpak/repo")
+                try:  # (read there, read with gpg here)
+                    armor = _armored_keys(host.read_bytes(os.path.join(base, f"{name}.trustedkeys.gpg"))
+                                          [:keys.MAX_KEY + 1])
                 except OSError:
                     armor = ""
                 if armor:
@@ -610,7 +659,7 @@ def collect(settings=None, home=None):
         out = {k: s[k] for k in ("package", "type", "repo", "pattern", "url", "page", "note", "signer")
                if isinstance(s.get(k), str) and s.get(k)}
         if s.get("folder"):
-            out["home_folder"] = home_relative(s["folder"], home)
+            out["home_folder"] = home_relative(s["folder"], own_home)
         web.append(out)
     data["web_sources"] = web
     counts["web"] = len(web)
@@ -634,10 +683,11 @@ def collect(settings=None, home=None):
     counts["zypp_conf"] = len(data["zypp_conf"])
     counts["protected"] = len(data["protected_apps"])
 
-    # ---- by hand: own installers, AppImages, web apps
-    todo += _own_installers(home)
-    todo += _appimages(settings, home)
-    todo += _webapps()
+    # ---- by hand: own installers, AppImages, web apps (this user's files here: not for another computer)
+    if not remote:
+        todo += _own_installers(home)
+        todo += _appimages(settings, home)
+        todo += _webapps()
     data["todo"] = todo
     counts["todo"] = len(todo)
     data["counts"] = counts
@@ -1044,7 +1094,7 @@ def clean(data):
 def look_here(clean_data, settings=None):
     """What plan() needs to know about this computer. Only reads; slow (zypper, rpm, gpg, flatpak): in a thread."""
     settings = settings or {}
-    here = {"home": str(Path.home()), "system": dict(os_release(), arch=os.uname().machine)}
+    here = {"home": appicons.user_home() or str(Path.home()), "system": dict(os_release(), arch=host.machine())}
     here["repos"] = backend.repos()
     enabled_names = {r["name"] for r in here["repos"] if r["enabled"]}
     try:
@@ -1116,6 +1166,14 @@ def prepare(clean_data, settings=None, queued=None, remote_add=False):
     return plan(clean_data, look_here(clean_data, settings), queued, remote_add=remote_add)
 
 
+def _realpath_there(path):
+    """os.path.realpath on the computer the window looks after ('' when it does not answer)."""
+    try:
+        return host.realpath(path)
+    except OSError:
+        return ""
+
+
 def _fnmatch_any(name, patterns):
     import fnmatch
     return any(fnmatch.fnmatchcase(name, p) for p in patterns)
@@ -1177,7 +1235,7 @@ def plan(data, here, queued=None, remote_add=False):
                 continue
             key = norm_url(url)
             same = next((x for x in here_repos if (x.get("url") or "").startswith(("dir:", "file:"))
-                         and os.path.realpath(urllib.parse.unquote(x["url"].split(":", 1)[1])) == folder), None)
+                         and _realpath_there(urllib.parse.unquote(x["url"].split(":", 1)[1])) == folder), None)
         else:
             url, key = r["url"], norm_url(r["url"])
             if url.lower().startswith("http://") and (here.get("https") or {}).get(url):

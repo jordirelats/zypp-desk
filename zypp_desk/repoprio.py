@@ -4,6 +4,9 @@
 Nothing here changes the system: it classifies repositories, reads public web pages and checks addresses. The
 only thing it writes is the .repo file of a repository at its new address, in Zypp Desk's own cache folder, for
 the queue (new_address_file).
+
+The system (/etc/os-release, /etc/zypp/repos.d) is the computer this window looks after (host.py); the cache
+folder is this window's.
 """
 
 import configparser
@@ -13,7 +16,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import VERSION
+from . import VERSION, backend, host
 from .i18n import _
 from .style import BLUE, GREEN, ORANGE, PURPLE, RED
 
@@ -71,7 +74,7 @@ def system_dist():
     """The OBS folder name for this system: openSUSE_Tumbleweed, openSUSE_Slowroll, or 16.0 / 15.6 for Leap."""
     info = {}
     try:
-        for line in Path("/etc/os-release").read_text(encoding="utf-8").splitlines():
+        for line in host.read_text("/etc/os-release", encoding="utf-8").splitlines():
             k, _s, v = line.partition("=")
             info[k] = v.strip().strip('"')
     except OSError:
@@ -172,10 +175,17 @@ def url_problem(url):
 
 def repo_section(alias, folder=REPOS_D):
     """{key: value} of a repository as its .repo file writes it (the file name need not match the alias), or None."""
-    for f in sorted(Path(folder).glob("*.repo")):
+    files = backend.repo_files(folder)
+    try:
+        texts = host.read_many(files)  # in one go (on another computer, one call)
+    except OSError:
+        texts = {}
+    for f in files:
+        if texts.get(f) is None:
+            continue  # cannot be read: ConfigParser.read() leaves such a file out too
         cp = configparser.ConfigParser(interpolation=None, strict=False)
         try:
-            cp.read(f, encoding="utf-8")
+            cp.read_string(backend.decoded(texts[f]), source=f)
         except (configparser.Error, OSError, ValueError):
             continue
         if cp.has_section(alias):

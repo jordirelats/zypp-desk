@@ -3,7 +3,9 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later
      Zypp Desk: lets an administrator run zypp-desk-helper (zypper with a checked list of commands).
-     auth_admin_keep: the password is asked once and remembered for a few minutes. -->
+     auth_admin_keep: the password is asked once and remembered for a few minutes, also over SSH (allow_any: a
+     window of this computer shown on another one, or a window of another computer that looks after this one;
+     without it, every step of a routine would ask again). -->
 <policyconfig>
   <vendor>Zypp Desk</vendor>
   <action id="io.github.jordirelats.ZyppDesk.run">
@@ -18,7 +20,7 @@
     <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour modifier le système ou pour lire ses journaux</message>
     <icon_name>io.github.jordirelats.ZyppDesk</icon_name>
     <defaults>
-      <allow_any>auth_admin</allow_any>
+      <allow_any>auth_admin_keep</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
     </defaults>

@@ -31,10 +31,9 @@ repository has published again and they can go.
 
 import fnmatch
 import re
-import subprocess
 import time
 
-from . import repostate
+from . import backend, host, repostate
 from .i18n import _, ngettext
 from .style import BLUE, ORANGE, PURPLE
 from .txqueue import Action
@@ -149,15 +148,19 @@ def parse_problem(item):
 
 
 # ------------------------------------------------------------------ looking the packages up (slow: in a thread)
-
-def _hdr_edition(h):
+# The rpm database is read with python3-rpm (the package requires it). These lookups are kept as text: they run in
+# this process for this computer, and for another one (host.is_remote) the same lines run there, with its python3
+# and its database (one call). Each returns None when python3-rpm is missing.
+_RPMDB = r"""
+def hdr_edition(h):
     epoch = h["epoch"]
     return (f"{epoch}:" if epoch not in (None, 0, "0", "") else "") + f"{h['version']}-{h['release']}"
 
 
-def _rpm_lookup(names, caps):
-    """installed {name: dict(edition, vendor, provides, files_program)}, providers {cap: [names]}: the rpm
-    database, read as the normal user (python3-rpm, which the package requires; rpm itself if it is missing)."""
+def lookup(names, caps, program_files):
+    '''[installed {name: dict(edition, vendor, provides, program)}, providers {cap: [names]}]; caps: [[capability,
+    its name]].'''
+    program_files = tuple(program_files)
     installed, providers = {}, {}
 
     def add(h):
@@ -165,16 +168,15 @@ def _rpm_lookup(names, caps):
         if n in installed:
             return
         files = h["filenames"] or []
-        installed[n] = dict(edition=_hdr_edition(h), vendor=h["vendor"] or "", provides=list(h["providename"] or []),
-                            program=any(f.startswith(_PROGRAM_FILES) for f in files))
+        installed[n] = dict(edition=hdr_edition(h), vendor=h["vendor"] or "", provides=list(h["providename"] or []),
+                            program=any(f.startswith(program_files) for f in files))
     try:
         import rpm
         ts = rpm.TransactionSet()
         for n in names:
             for h in ts.dbMatch("name", n):
                 add(h)
-        for c in caps:
-            cname = _cap_name(c)
+        for c, cname in caps:
             if not cname or cname.startswith("("):  # a rich dependency ('(a or b)'): not one package
                 continue
             found = []
@@ -182,62 +184,51 @@ def _rpm_lookup(names, caps):
                 add(h)
                 found.append(h["name"])
             providers[c] = sorted(set(found))
-        return installed, providers
+        return [installed, providers]
     except ImportError:
-        pass
-    if names:  # no python3-rpm: name, edition and vendor only
-        p = subprocess.run(["rpm", "-q", "--qf", "%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{VENDOR}\\n",
-                            "--", *names], capture_output=True, text=True, errors="replace", timeout=60)
-        for line in p.stdout.splitlines():
-            parts = line.split("\t")
-            if len(parts) == 3 and parts[0] not in installed:
-                installed[parts[0]] = dict(edition=parts[1], vendor="" if parts[2] == "(none)" else parts[2],
-                                           provides=[], program=True)  # program: unknown, so it is never removed
-    return installed, providers
+        return None
 
 
-def _rpm_users(names):
-    """{name: [installed packages that need something it provides]} (python3-rpm; {} without it)."""
+def users(names):
+    '''{name: [installed packages that need something it provides]}.'''
     out = {}
     try:
         import rpm
     except ImportError:
-        return out
+        return None
     ts = rpm.TransactionSet()
     for n in names:
-        users = set()
+        found = set()
         for h in ts.dbMatch("name", n):
             for prov in h["providename"] or []:
-                users.update(x["name"] for x in ts.dbMatch("requirename", prov))
-        users.discard(n)
-        out[n] = sorted(users)
+                found.update(x["name"] for x in ts.dbMatch("requirename", prov))
+        found.discard(n)
+        out[n] = sorted(found)
     return out
 
 
-def _exact(flags, rpm):
-    """True for an rpm dependency with '=' alone (not <=, >=): an exact version."""
+def exact(flags, rpm):
+    '''True for an rpm dependency with '=' alone (not <=, >=): an exact version.'''
     sense = rpm.RPMSENSE_LESS | rpm.RPMSENSE_GREATER | rpm.RPMSENSE_EQUAL
     return (flags & sense) == rpm.RPMSENSE_EQUAL
 
 
-def _exact_family(seeds, limit=MAX_HOLD):
-    """({seed: [installed packages tied to it by exact-version dependencies ('vlc-noX = 3.0.21'), both ways and
-    one after the other, the seed first]}, {name: dict(edition, vendor, provides, program)} of those packages).
-    A family that grows past `limit` stops there (it has limit + 1 names: too big to keep). Without python3-rpm,
-    each seed alone."""
+def family(seeds, limit, program_files):
+    '''[{seed: [family]}, {name: dict(edition, vendor, provides, program)}]: see _exact_family.'''
+    program_files = tuple(program_files)
     out, info = {}, {}
     try:
         import rpm
     except ImportError:
-        return {n: [n] for n in seeds}, info
+        return None
     ts = rpm.TransactionSet()
 
     def note(h):
         n = h["name"]
         if n not in info:
             files = h["filenames"] or []
-            info[n] = dict(edition=_hdr_edition(h), vendor=h["vendor"] or "", provides=list(h["providename"] or []),
-                           program=any(f.startswith(_PROGRAM_FILES) for f in files))
+            info[n] = dict(edition=hdr_edition(h), vendor=h["vendor"] or "", provides=list(h["providename"] or []),
+                           program=any(f.startswith(program_files) for f in files))
         return n
     for seed in seeds:
         seen, todo = [seed], [seed]
@@ -249,7 +240,7 @@ def _exact_family(seeds, limit=MAX_HOLD):
                 # what it needs at an exact version (not config(…), files or rpmlib(…))
                 for rn, fl, rv in zip(h[rpm.RPMTAG_REQUIRENAME], h[rpm.RPMTAG_REQUIREFLAGS],
                                       h[rpm.RPMTAG_REQUIREVERSION]):
-                    if rv and _exact(fl, rpm) and not rn.startswith(("rpmlib(", "config(", "/")):
+                    if rv and exact(fl, rpm) and not rn.startswith(("rpmlib(", "config(", "/")):
                         found += [note(p) for p in ts.dbMatch("providename", rn)]
                 # what needs it at an exact version
                 for prov in dict.fromkeys(h["providename"] or []):
@@ -257,7 +248,7 @@ def _exact_family(seeds, limit=MAX_HOLD):
                         continue
                     for u in ts.dbMatch("requirename", prov):
                         if u["name"] not in seen and any(
-                                rn == prov and _exact(fl, rpm)
+                                rn == prov and exact(fl, rpm)
                                 for rn, fl in zip(u[rpm.RPMTAG_REQUIRENAME], u[rpm.RPMTAG_REQUIREFLAGS])):
                             found.append(note(u))
                 for f in found:
@@ -265,7 +256,59 @@ def _exact_family(seeds, limit=MAX_HOLD):
                         seen.append(f)
                         todo.append(f)
         out[seed] = seen
-    return out, info
+    return [out, info]
+"""
+# on another computer: which lookup and its arguments come on the standard input, the answer goes out as JSON
+_RPMDB_THERE = _RPMDB + """
+import json, sys
+_op, _args = json.load(sys.stdin)
+sys.stdout.write(json.dumps({"lookup": lookup, "users": users, "family": family}[_op](*_args)))
+"""
+_rpmdb_here = {}
+
+
+def _rpmdb(op, *args):
+    """One of the lookups of _RPMDB on the computer this window looks after."""
+    if host.is_remote():
+        return backend.remote_python(_RPMDB_THERE, [op, list(args)], timeout=300)
+    if not _rpmdb_here:
+        exec(compile(_RPMDB, "<problemgroups: the rpm database>", "exec"), _rpmdb_here)  # noqa: S102 (our own lines)
+    return _rpmdb_here[op](*args)
+
+
+def _rpm_lookup(names, caps):
+    """installed {name: dict(edition, vendor, provides, files_program)}, providers {cap: [names]}: the rpm
+    database, read as the normal user (python3-rpm, which the package requires; rpm itself if it is missing)."""
+    got = _rpmdb("lookup", list(names), [[c, _cap_name(c)] for c in caps], list(_PROGRAM_FILES))
+    if got is not None:
+        return got[0], got[1]
+    installed, providers = {}, {}
+    if names:  # no python3-rpm: name, edition and vendor only
+        p = host.run(["rpm", "-q", "--qf", "%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\t%{VENDOR}\\n",
+                      "--", *names], capture_output=True, text=True, errors="replace", timeout=60)
+        for line in p.stdout.splitlines():
+            parts = line.split("\t")
+            if len(parts) == 3 and parts[0] not in installed:
+                installed[parts[0]] = dict(edition=parts[1], vendor="" if parts[2] == "(none)" else parts[2],
+                                           provides=[], program=True)  # program: unknown, so it is never removed
+    return installed, providers
+
+
+def _rpm_users(names):
+    """{name: [installed packages that need something it provides]} (python3-rpm; {} without it)."""
+    got = _rpmdb("users", list(names))
+    return {} if got is None else got
+
+
+def _exact_family(seeds, limit=MAX_HOLD):
+    """({seed: [installed packages tied to it by exact-version dependencies ('vlc-noX = 3.0.21'), both ways and
+    one after the other, the seed first]}, {name: dict(edition, vendor, provides, program)} of those packages).
+    A family that grows past `limit` stops there (it has limit + 1 names: too big to keep). Without python3-rpm,
+    each seed alone."""
+    got = _rpmdb("family", list(seeds), limit, list(_PROGRAM_FILES))
+    if got is None:
+        return {n: [n] for n in seeds}, {}
+    return got[0], got[1]
 
 
 def _exact_cap(cap):

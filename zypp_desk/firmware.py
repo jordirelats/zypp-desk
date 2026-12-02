@@ -1,29 +1,30 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Firmware updates through fwupd: the BIOS, a dock, an SSD, a mouse… (Discover did this before).
 
-Everything here only reads, as the user (`fwupdmgr … --json`). Installing goes through the queue
-(`fwupdmgr update DEVICE`), and fwupd itself asks for the password through polkit. The list of what is new
-comes from LVFS (fwupd.org); the system timer zypp-desk-refresh keeps it fresh.
+Everything here only reads, as the user (`fwupdmgr … --json`), on the computer the window looks after (host.py).
+Installing goes through the queue (`fwupdmgr update DEVICE`), and fwupd itself asks for the password through polkit.
+The list of what is new comes from LVFS (fwupd.org); the system timer zypp-desk-refresh keeps it fresh.
 """
 
 import html
 import json
 import os
 import re
-import shutil
 import subprocess
+
+from . import host
 
 FWUPDMGR = "fwupdmgr"
 
 
 def available():
-    return shutil.which(FWUPDMGR) is not None
+    return host.which(FWUPDMGR) is not None
 
 
 def _json(args, timeout=90):
     env = dict(os.environ, LC_ALL="C.UTF-8", LANG="C.UTF-8")
-    p = subprocess.run([FWUPDMGR, *args, "--json", "--no-unreported-check"], capture_output=True, text=True,
-                       timeout=timeout, env=env, stdin=subprocess.DEVNULL)
+    p = host.run([FWUPDMGR, *args, "--json", "--no-unreported-check"], capture_output=True, text=True,
+                 timeout=timeout, env=env, stdin=subprocess.DEVNULL)
     text = p.stdout.strip()
     if not text:
         if p.returncode not in (0, 2):  # 2: nothing to do

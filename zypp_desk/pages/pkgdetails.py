@@ -12,7 +12,6 @@ Information and the host's own tabs, without the RPM ones.
 
 import html
 import re
-import subprocess
 from functools import cmp_to_key
 
 from PySide6.QtCore import QLocale, Qt, QTimer
@@ -21,6 +20,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPlainTextEdit, QStackedWidg
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import backend
+from .. import host as system  # the computer the window looks after ('host' is the page here)
 from ..i18n import _
 from ..style import GREEN, ORANGE
 from ..tasks import run_async
@@ -78,10 +78,10 @@ def paragraphs(text):
 
 def signature_state(name):
     """(state, key ID) of an installed package; state is 'checked' (signed with a key in rpm's keyring, so rpm
-    checked it when it was installed), 'unsigned', 'unknown-key' or '' (unknown). Runs rpm: call it in a thread."""
+    checked it when it was installed), 'unsigned', 'unknown-key' or '' (unknown). Runs rpm (on the computer the
+    window looks after): call it in a thread."""
     # rpm -qi as text that may not be UTF-8 (some packages use Latin-1): only the Signature line matters
-    p = subprocess.run(["rpm", "-qi", "--", name], capture_output=True, text=True, errors="replace",
-                       env=backend.ENV_C)
+    p = system.run(["rpm", "-qi", "--", name], capture_output=True, text=True, errors="replace", env=backend.ENV_C)
     line = next((x.split(":", 1)[1].strip() for x in p.stdout.splitlines() if x.startswith("Signature")), "")
     if not line:
         return "", ""

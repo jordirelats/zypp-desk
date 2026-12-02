@@ -24,8 +24,8 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFra
                                QLabel, QLayout, QListWidget, QListWidgetItem, QPushButton, QStyle,
                                QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import (appicons, backend, diskspace, firmware, flatpak, heaps, question, repostate, routine, websources,
-               zyppconf)
+from .. import (appicons, backend, diskspace, firmware, flatpak, heaps, host, question, repostate, routine,
+               websources, zyppconf)
 from ..i18n import _, ngettext
 from ..txqueue import Action
 from ..runner import Step
@@ -79,21 +79,22 @@ def _n(n):
     return QLocale().toString(int(n))
 
 
-def _read(path):
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return f.read().strip()
-    except OSError:
-        return ""
+POWER_FILES = ("type", "online", "scope", "capacity", "status")
 
 
 def power_state(base=POWER_SUPPLY):
     """('mains', battery %), ('battery', battery %) or (None, None) when there is no battery (a desktop) or it
-    cannot be read. The batteries of a mouse or a keyboard (scope Device) do not count."""
+    cannot be read. The batteries of a mouse or a keyboard (scope Device) do not count. Of the computer the window
+    looks after (host.py): its files are read in one go."""
     try:
-        names = sorted(os.listdir(base))
+        names = host.listdir(base)
+        files = host.read_many([os.path.join(base, n, f) for n in names for f in POWER_FILES])
     except OSError:
         return None, None
+
+    def _read(path):  # the text without the line end, '' when it cannot be read
+        data = files.get(path)
+        return "" if data is None else data.decode("utf-8", "replace").strip()
     mains, battery, pct = False, False, None
     for name in names:
         d = os.path.join(base, name)
@@ -112,6 +113,12 @@ def power_state(base=POWER_SUPPLY):
     if battery:
         return "battery", pct
     return None, None
+
+
+def can_remind():
+    """Whether "Remind me tomorrow" can be offered: the tray icon of this computer reminds, so not in a window that
+    looks after another one (host.py)."""
+    return not host.is_remote()
 
 
 def tomorrow_morning(now=None):
@@ -519,7 +526,8 @@ def dup_question(parent, res, steps, facts):
         if feasible:
             if big or fresh:
                 extra.append(wait_reasons(res, facts, big, tip=False))
-                buttons.append(("remind", _("Remind me tomorrow"), False))
+                if can_remind():
+                    buttons.append(("remind", _("Remind me tomorrow"), False))
             buttons.append(("parts", _("Yes, update in parts"), True))
             title = _("Update in parts?")
         else:
@@ -551,6 +559,8 @@ def dup_question(parent, res, steps, facts):
                     (_("Update everything now:"), [steps["now"].display()] + after)]
             buttons = [("no", _("Not yet"), False), ("remind", _("Remind me tomorrow"), False),
                        ("download", _("Only download the update"), False), ("now", _("Update everything now"), True)]
+        if not can_remind():
+            buttons = [b for b in buttons if b[0] != "remind"]
         title = _("A big update: shall we do it now?") if big else _("A brand-new Tumbleweed: update now?")
         dlg = question.Question(parent, title, items=items, extra=[wait_reasons(res, facts, big, tip=not downloaded)],
                                 commands_=cmds, buttons=buttons, width=760, help_topic="update")
@@ -1941,6 +1951,11 @@ class UpdatesPage(Page):
         else:
             self.up_found["firmware"] = []
             self.up_pending.discard("firmware")
+        if host.is_remote():
+            # the programs from the web are this computer's (Web sources, its own folder): not the other one's
+            self.up_found["web"] = []
+            self.up_pending.discard("web")
+            return
         sources = [x for x in websources.load() if x.get("type") != "manual"]
 
         def web():
@@ -2648,8 +2663,9 @@ class UpdatesPage(Page):
         chosen = dlg.chosen()
         wait = getattr(dlg, "wait_requested", False)
         dlg.deleteLater()
-        if wait:
-            say(_("Zypp Desk will remind you tomorrow morning. Nothing has been changed."))
+        if wait:  # on another computer nothing reminds (problems.remind_tomorrow)
+            say(_("Zypp Desk will remind you tomorrow morning. Nothing has been changed.") if can_remind() else
+                _("Nothing has been changed."))
             if job is not None:
                 job["end"]()
             return

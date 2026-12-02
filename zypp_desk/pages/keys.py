@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QButtonGroup, QDialog, QFileDialog, QFrame, QGrid
                                QLineEdit, QListWidget, QListWidgetItem, QPushButton, QStackedWidget, QStyle,
                                QStyledItemDelegate, QVBoxLayout, QWidget)
 
+from .. import host
 from .. import keys as keyring
 from ..i18n import _, ngettext, pgettext
 from ..question import confirm
@@ -944,7 +945,9 @@ class ImportKeyDialog(QDialog):
         k = found[0]
         res["installed"] = keyring.installed_keys().get(k["fpr"])
         try:
-            res["files"] = keyring.local_files_signed_by(k["ids"] | k["fprs"], keyring.web_folders(settings))
+            # the files of the programs from the web are this computer's: not counted for another one (host.py)
+            res["files"] = [] if host.is_remote() else \
+                keyring.local_files_signed_by(k["ids"] | k["fprs"], keyring.web_folders(settings))
         except OSError:
             res["files"] = []
         return res

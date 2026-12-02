@@ -17,9 +17,9 @@ the previous one ('always' = ';', 'success' = '&&'; ignored for the first) and '
 written. A command that is not one of the known kinds is kept as it is, as kind "custom".
 """
 
-import os
 import shlex
 
+from . import host
 from .i18n import _
 from .runner import Step
 
@@ -491,19 +491,19 @@ LOW_SPACE = 10 * 1024 ** 3  # less free space than this on / : the proposal also
 
 
 def machine_facts():
-    """What the proposal for this computer depends on (in a thread: it runs flatpak and statvfs)."""
-    import shutil
+    """What the proposal for this computer depends on (in a thread: it runs flatpak and statvfs). The computer is
+    the one this window looks after (host.py)."""
     import subprocess
-    facts = dict(flatpak_apps=[], firmware=bool(shutil.which("fwupdmgr")), free=None)
-    if shutil.which("flatpak"):
+    facts = dict(flatpak_apps=[], firmware=bool(host.which("fwupdmgr")), free=None)
+    if host.which("flatpak"):
         try:
-            p = subprocess.run(["flatpak", "list", "--app", "--columns=name"], capture_output=True, text=True,
-                               timeout=30)
+            p = host.run(["flatpak", "list", "--app", "--columns=name"], capture_output=True, text=True,
+                         timeout=30)
             facts["flatpak_apps"] = [x.strip() for x in p.stdout.splitlines() if x.strip()]
         except (OSError, subprocess.SubprocessError):
             pass
     try:
-        st = os.statvfs("/")
+        st = host.statvfs("/")
         facts["free"] = st.f_bavail * st.f_frsize
     except OSError:
         pass

@@ -23,13 +23,17 @@ release N. Each Fedora name is provided with the version of the openSUSE package
 filesystem = 84.87"), never without one: an unversioned provide would also meet "fontpackages-filesystem >= 99" of
 a later program, and zypper would never pull the real package or say that what is here is too old. Its description says which program it is for and which names it translates, so nothing else has to
 be stored: installed_bridges() and check_bridges() read it back from rpm.
+
+"This computer" is the one this window looks after (host.py): rpm, zypper, its folders and its processor. The .rpm
+file and the bridge package written for it are on this one (file_list, build_bridge, the folder of programs from
+the web).
 """
 
 import os
 import re
 import subprocess
 
-from . import rpmwrite
+from . import backend, host, rpmwrite
 from .backend import ENV_C, ZYPPER_SLOTS
 from .i18n import _, ngettext
 from .localrpm import SENSE_EQUAL, SENSE_GREATER, SENSE_LESS, SENSE_RPMLIB, op_text, satisfies
@@ -90,8 +94,8 @@ _PROGRAM_LINE_RE = re.compile(r"^Program: (\S+)\s*$")
 # ------------------------------------------------------------------ small helpers
 
 def _rpm(args, timeout=TIMEOUT):
-    return subprocess.run(["rpm", *args], capture_output=True, text=True, env=ENV_C, errors="replace",
-                          timeout=timeout)
+    """rpm about the installed packages, on the computer this window looks after."""
+    return host.run(["rpm", *args], capture_output=True, text=True, env=ENV_C, errors="replace", timeout=timeout)
 
 
 def req_text(name, flags, ver):
@@ -128,7 +132,7 @@ def system_of(info):
 
 
 def file_list(path):
-    """Every path the .rpm file installs (folders too)."""
+    """Every path the .rpm file installs (folders too). The file is read here, where it is."""
     p = subprocess.run(["rpm", "-qp", "--nosignature", "--nodigest", "--qf", "[%{FILENAMES}\n]", "--", path],
                        capture_output=True, env=ENV_C, timeout=TIMEOUT)
     if p.returncode != 0:
@@ -178,9 +182,9 @@ def zypper_providers(caps):
     try:
         # at most two zypper of the window at once (backend.ZYPPER_SLOTS): each one loads every repository
         with ZYPPER_SLOTS:
-            p = subprocess.run(["zypper", "-n", "--no-refresh", "search", "--provides", "--match-exact", "--verbose",
-                                "--", *caps], capture_output=True, text=True, env=ENV_C, errors="replace",
-                               timeout=TIMEOUT)
+            p = host.run(["zypper", "-n", "--no-refresh", "search", "--provides", "--match-exact", "--verbose",
+                          "--", *caps], capture_output=True, text=True, env=ENV_C, errors="replace",
+                         timeout=TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return {}
     want, out, row = set(caps), {}, None
@@ -235,9 +239,10 @@ def _parse_description(desc):
 
 def installed_bridges():
     """The bridge packages installed now: [dict(name, version, release, evr, program, provides [(name, flags,
-    version)], requires [(name, flags, version)], maps {Fedora name: [openSUSE names]})]. Read from rpm."""
+    version)], requires [(name, flags, version)], maps {Fedora name: [openSUSE names]})]. Read from rpm. Raises
+    OSError when the other computer does not answer (not "there are none")."""
     import json
-    p = _rpm(["-qa", "--qf", _QF_BRIDGE, PREFIX + "*"])
+    p = backend.check_answered(_rpm(["-qa", "--qf", _QF_BRIDGE, PREFIX + "*"]))
     out, cur = [], None
     for line in p.stdout.splitlines():
         f = line.split("\t")
@@ -315,7 +320,7 @@ def _dir_owners(files):
     tells nothing."""
     owners = {}
     for d in _anchor_dirs(files):
-        if not os.path.isdir(d):
+        if not host.isdir(d):
             continue
         who = path_owners(d)
         if not who:
@@ -339,17 +344,31 @@ def _same_place(path):
     /usr/sbin is a link to /usr/bin. [] when it is the same."""
     out = []
     try:
-        real_dir = os.path.realpath(os.path.dirname(path))
+        real_dir = host.realpath(os.path.dirname(path))
         cand = os.path.join(real_dir, os.path.basename(path))
         if cand != path:
             out.append(cand)
-        if os.path.lexists(path):
-            real = os.path.realpath(path)
+        if _lexists(path):
+            real = host.realpath(path)
             if real != path and real not in out:
                 out.append(real)
     except OSError:
         pass
     return out
+
+
+def _lexists(path):
+    """os.path.lexists on the computer this window looks after (a broken link exists too). Raises OSError only when
+    the other computer does not answer."""
+    if not host.is_remote():
+        return os.path.lexists(path)
+    try:
+        host.stat(path, follow_symlinks=False)
+    except host.Unreachable:
+        raise
+    except OSError:
+        return False
+    return True
 
 
 def _provide_version(flags, ver, target_ver):
@@ -438,7 +457,10 @@ def analyse(info, folder=""):
         return plan
     plain = [r for r in reqs if not r[0].startswith("/")]
     paths = [r for r in reqs if r[0].startswith("/")]
-    arch = os.uname().machine
+    try:
+        arch = host.machine()
+    except OSError:  # the other computer does not answer: no name with a processor in it is understood
+        arch = ""
     qual = ARCH_QUALIFIER.get(arch)
 
     def candidates(name):
@@ -704,8 +726,9 @@ def check_bridges(bridges=None):
     if not bridges:
         return []
     programs = sorted({b["program"] for b in bridges})
-    p = _rpm(["-q", "--qf", "@@\t%{NAME}\n[%{=NAME}\t%{REQUIRENAME}\t%{REQUIREFLAGS}\t%{REQUIREVERSION}\n]", "--",
-              *programs])
+    # the other computer does not answer: an error, not "every program is gone" (that offers to remove the bridges)
+    p = backend.check_answered(_rpm(["-q", "--qf", "@@\t%{NAME}\n[%{=NAME}\t%{REQUIRENAME}\t%{REQUIREFLAGS}\t"
+                                     "%{REQUIREVERSION}\n]", "--", *programs]))
     asks, installed = {}, set()
     for line in p.stdout.splitlines():
         f = line.split("\t")

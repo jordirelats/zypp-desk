@@ -17,7 +17,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
                                QRadioButton, QScrollArea, QSizePolicy, QStyle, QToolButton, QVBoxLayout, QWidget)
 
-from .. import problemgroups
+from .. import host, problemgroups
 from .. import question as qmod
 from ..i18n import _, ngettext
 from ..question import label as qlabel
@@ -280,8 +280,12 @@ def remind_tomorrow(widget=None, now=None, reason="problems"):
     """Set settings["update_reminder_at"] to tomorrow morning and save it, with settings["update_reminder_reason"]
     ("problems": an update with problems; "big": a big update you postponed), which words the reminder; the tray
     icon (tray.py) reminds then. The tray is started if it is not running, or nobody would remind. Returns the
-    time set. An OSError (the settings cannot be saved) goes to the caller: nothing would remind then."""
+    time set. An OSError (the settings cannot be saved) goes to the caller: nothing would remind then.
+    In a window that looks after another computer (host.py) nothing is set: the tray icon looks after this one, and
+    would remind about an update that is not its own (reminder_promise says so)."""
     at = reminder_time(now)
+    if host.is_remote():
+        return at
     settings = _find_settings(widget)
     if settings is None:
         from ..settings import Settings
@@ -300,7 +304,11 @@ def remind_tomorrow(widget=None, now=None, reason="problems"):
 
 def reminder_promise():
     """What "Wait and try again tomorrow" promises, honestly: with the tray icon off at login, the reminder only
-    comes if the session is still open tomorrow morning."""
+    comes if the session is still open tomorrow morning; in a window that looks after another computer, it does not
+    come at all (remind_tomorrow)."""
+    if host.is_remote():
+        return _("Nothing changes. Zypp Desk does not remind you: the tray icon only looks after the computer it runs "
+                 "on.")
     try:
         from .. import tray
         on = tray.autostart_enabled()
@@ -937,7 +945,9 @@ class ProblemDialog(QDialog):
         if self.mode == "summary":
             key = self._choice_key()
             if key == "wait":
-                self._set_apply(_("Remind me tomorrow"), True, tip=reminder_promise())
+                # on another computer nothing reminds (remind_tomorrow): the button only closes the window
+                self._set_apply(_("Remind me tomorrow") if not host.is_remote() else _("Not yet"), True,
+                                tip=reminder_promise())
             elif key == "keep":
                 keeps = self._keeps()
                 self._set_apply(self.apply_label or (self._plan_label(keeps) if keeps else

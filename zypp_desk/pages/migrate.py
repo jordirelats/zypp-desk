@@ -11,7 +11,13 @@ web are settings of Zypp Desk, not changes in the queue: they change only after 
 also asks about the locks and zypper's settings (those two go to the queue). What could do harm when the file is
 not yours starts unticked: a repository that is not encrypted (http) or that comes before openSUSE's (priority
 under 99), and in the question the locks, the routine, zypper's settings and the programs from the web.
+
+In a window that looks after another computer (host.py), the programs from the web, the AppImages, the web apps and
+the programs with their own installer are left out: they are this computer's files and settings, not the other's.
 """
+
+# keys of the export that are this computer's own files (LOCAL_PARTS) and are left out for another computer
+LOCAL_PARTS = ("web", "todo")
 
 import os
 
@@ -21,6 +27,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout, QLineEdit,
                                QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget)
 
+from .. import host
 from .. import keys as keyring
 from .. import migrate, question, txqueue, ui
 from ..i18n import _, ngettext, pgettext
@@ -90,6 +97,8 @@ class ExportDialog(question.Question):
                  _("And the apps you protected.")),
                 ("todo", _("A list of what to do by hand"), _("AppImages, web apps, programs with their own "
                                                               "installer: they cannot be installed by themselves."))):
+            if key in LOCAL_PARTS and host.is_remote():
+                continue
             line = QWidget()
             v = QVBoxLayout(line)
             v.setContentsMargins(0, 0, 0, 0)
@@ -147,7 +156,8 @@ class ExportDialog(question.Question):
             n=_num(c.get("repos", 0))) + " · " + ngettext("{n} key", "{n} keys", c.get("keys", 0)).format(
             n=_num(c.get("keys", 0))))
         for key in ("packages", "flatpak", "web", "todo"):
-            self.counts[key].setText(_num(c.get(key, 0)))
+            if key in self.counts:  # not the parts of this computer in a window for another one (LOCAL_PARTS)
+                self.counts[key].setText(_num(c.get(key, 0)))
         parts = []
         if c.get("locks"):
             parts.append(ngettext("{n} lock", "{n} locks", c["locks"]).format(n=_num(c["locks"])))
@@ -535,8 +545,8 @@ class ImportDialog(question.Question):
                             "queue.") if p["locales"] else _("Zypp Desk asks before it changes any of these."))
             lay.addWidget(question.item("object-locked|preferences-system", _cap(", ".join(parts)), detail, more))
 
-        # programs from the web
-        if p["web_sources"]:
+        # programs from the web (this computer's Web sources: not in a window for another computer)
+        if p["web_sources"] and not host.is_remote():
             n = len(p["web_sources"])
             followed = [s for s in p["web_sources"] if s["type"] != "manual"]
             folders = sorted({s["folder"] for s in followed if s.get("folder")})
@@ -791,7 +801,7 @@ class ImportDialog(question.Question):
             rows.append(("protected", ngettext("Protect {n} app", "Protect {n} apps", n).format(n=_num(n)),
                          _("Zypp Desk never removes a protected app until you stop protecting it."),
                          [x.partition(":")[2] for x in p["protected"]], True))
-        if p["web_sources"]:
+        if p["web_sources"] and not host.is_remote():  # this computer's Web sources (see _fill)
             n = len(p["web_sources"])
             folders = sorted({s["folder"] for s in p["web_sources"] if s.get("folder")})
             rows.append(("web", ngettext("Follow {n} program from the web", "Follow {n} programs from the web",
@@ -884,7 +894,7 @@ class ImportDialog(question.Question):
         pages = getattr(ctx, "pages", {}) or {}
         if "routine" in change and p["routine"] and hasattr(pages.get("updates"), "show_routine"):
             pages["updates"].show_routine()
-        if "web" in change and p["web_sources"]:
+        if "web" in change and p["web_sources"] and not host.is_remote():
             from .. import websources
             now = websources.load()
             have = {s.get("package") for s in now}

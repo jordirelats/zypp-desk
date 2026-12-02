@@ -21,8 +21,12 @@ Where the facts come from:
   /etc/pki/rpm-gpg/*, and which installed package owns each file;
 - a vendor's next key: a key nothing uses yet, with the same owner (name or e-mail) as a key in use and newer
   than it. Vendors publish their next key before they switch to it (Vivaldi KEY12 while KEY11 signs).
+
+rpm and those files are the ones of the computer the window looks after (host.py); gpg always runs here, on bytes
+already read (a key file, a signature), and the downloads and the keys kept for the helper are this computer's.
 """
 
+import fnmatch
 import os
 import re
 import subprocess
@@ -36,7 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import backend, websources
+from . import backend, host, websources
 from .backend import ENV_C
 from .i18n import _
 
@@ -247,8 +251,8 @@ def matches_id(key, kid):
 def _rpm_keys():
     """[(nvr, version, release, installtime, packager, armored text)] from rpm's keyring."""
     fmt = _SEP + r"%{NAME}-%{VERSION}-%{RELEASE}\t%{VERSION}\t%{RELEASE}\t%{INSTALLTIME}\t%{PACKAGER}\n%{DESCRIPTION}\n"
-    p = subprocess.run(["rpm", "-qa", "gpg-pubkey", "--qf", fmt], capture_output=True, text=True, env=ENV_C,
-                       timeout=120)
+    p = host.run(["rpm", "-qa", "gpg-pubkey", "--qf", fmt], capture_output=True, text=True, env=ENV_C,
+                 timeout=120)
     out = []
     for chunk in p.stdout.split(_SEP)[1:]:
         head, _nl, body = chunk.partition("\n")
@@ -261,7 +265,7 @@ def _rpm_keys():
         return out
     # rpm 6 can keep its keys in files instead of the database: 'rpmkeys --export' gives them all
     try:
-        p = subprocess.run(["rpmkeys", "--export"], capture_output=True, text=True, env=ENV_C, timeout=120)
+        p = host.run(["rpmkeys", "--export"], capture_output=True, text=True, env=ENV_C, timeout=120)
     except OSError:
         return []
     if p.returncode != 0:
@@ -285,15 +289,25 @@ def _match_rpm_entry(entry, parsed):
     return None
 
 
+def _names_like(folder, pattern):
+    """The paths of Path(folder).glob(pattern) on the computer the window looks after, sorted (a missing folder:
+    none; hidden names count, as in pathlib)."""
+    try:
+        names = host.listdir(folder)
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    return [os.path.join(folder, n) for n in names if fnmatch.fnmatchcase(n, pattern)]
+
+
 def shipped_fingerprints():
     """Fingerprints of the keys openSUSE ships with the system (they can never be deleted)."""
-    files = sorted(SHIPPED_DIR.glob("*.asc")) if SHIPPED_DIR.is_dir() else []
+    files = _names_like(str(SHIPPED_DIR), "*.asc")
+    got = host.read_many(files) if files else {}
     data = b""
     for f in files:
-        try:
-            data += f.read_bytes()[:MAX_KEY] + b"\n"
-        except OSError:
+        if got.get(f) is None:
             continue
+        data += got[f][:MAX_KEY] + b"\n"
     if not data:
         return set()
     _code, out = _gpg(["--with-colons", "--fixed-list-mode", "--show-keys"], data)
@@ -308,8 +322,8 @@ def _signature_ids(text):
 def package_signers():
     """Counter {key ID: number of installed packages it signed}, or None when rpm cannot tell."""
     try:
-        tags = set(subprocess.run(["rpm", "--querytags"], capture_output=True, text=True, env=ENV_C,
-                                  timeout=60).stdout.split())
+        tags = set(host.run(["rpm", "--querytags"], capture_output=True, text=True, env=ENV_C,
+                            timeout=60).stdout.split())
     except (OSError, subprocess.SubprocessError):
         tags = set()
     parts = [f"%{{{t}:pgpsig}}|" for t in ("RSAHEADER", "DSAHEADER") if t in tags or not tags]
@@ -319,7 +333,7 @@ def package_signers():
     formats.append("".join(parts) + r"\n")
     for fmt in formats:
         try:
-            p = subprocess.run(["rpm", "-qa", "--qf", fmt], capture_output=True, text=True, env=ENV_C, timeout=300)
+            p = host.run(["rpm", "-qa", "--qf", fmt], capture_output=True, text=True, env=ENV_C, timeout=300)
         except (OSError, subprocess.SubprocessError):
             return None
         if p.returncode != 0 or "incorrect format" in p.stderr or not p.stdout.strip():
@@ -338,9 +352,14 @@ def package_signers():
 def _signature_of_metadata(path):
     """Key IDs and fingerprints that signed a repository's metadata (repomd.xml.asc)."""
     try:
-        data = path.read_bytes()[:MAX_KEY]
+        data = host.read_bytes(path)[:MAX_KEY]
     except OSError:
         return set()
+    return _metadata_ids(data)
+
+
+def _metadata_ids(data):
+    """The key IDs and fingerprints in a signature (read with gpg, here)."""
     _code, out = _gpg(["--list-packets"], data)
     text = out.decode("utf-8", "replace")
     ids = {m.upper() for m in re.findall(r"keyid ([0-9A-Fa-f]{16})", text)}
@@ -348,40 +367,53 @@ def _signature_of_metadata(path):
     return ids
 
 
+METADATA_SIGNATURES = ("repodata/repomd.xml.asc", "content.asc")
+
+
+def metadata_signers(aliases):
+    """{alias: key IDs that signed its metadata} for these repositories (aliases already checked to be plain
+    names): the signatures zypper keeps, read in one go."""
+    from .drivers import read_many
+    paths = {a: [str(RAW_CACHE / a / rel) for rel in METADATA_SIGNATURES] for a in aliases}
+    got = read_many([p for ps in paths.values() for p in ps])
+    out = {}
+    for a, ps in paths.items():
+        ids = set()
+        for p in ps:
+            if got.get(p) is not None:  # (a file that is not there, or not a file)
+                ids |= _metadata_ids(got[p][:MAX_KEY])
+        out[a] = ids
+    return out
+
+
 def repo_signers():
     """[(alias, name, enabled, {key IDs that signed its metadata})] for every repository."""
-    out = []
-    for r in backend.repos():
-        alias = r["alias"]
-        if not alias or "/" in alias or alias in (".", ".."):
-            continue
-        ids = set()
-        for rel in ("repodata/repomd.xml.asc", "content.asc"):
-            p = RAW_CACHE / alias / rel
-            if p.is_file():
-                ids |= _signature_of_metadata(p)
-        out.append((alias, r["name"], r["enabled"], ids))
-    return out
+    repos = [r for r in backend.repos() if r["alias"] and "/" not in r["alias"] and r["alias"] not in (".", "..")]
+    signed = metadata_signers([r["alias"] for r in repos])
+    return [(r["alias"], r["name"], r["enabled"], signed[r["alias"]]) for r in repos]
 
 
 def vendor_keyring():
     """{fingerprint: package} of the keys that installed packages keep in /etc/pki/rpm-gpg (a vendor's keyring
     package can import them again by itself, like brave-keyring)."""
-    files = sorted(f for f in VENDOR_DIR.iterdir() if f.is_file()) if VENDOR_DIR.is_dir() else []
+    try:
+        files = sorted(e.path for e in host.entries(str(VENDOR_DIR)) if e.is_file)
+    except (FileNotFoundError, NotADirectoryError):
+        files = []
     if not files:
         return {}
-    p = subprocess.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *map(str, files)], capture_output=True, text=True,
-                       env=ENV_C, timeout=60)
+    p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *files], capture_output=True, text=True,
+                 env=ENV_C, timeout=60)
     owners = p.stdout.splitlines()
+    got = host.read_many(files)
     out = {}
     for i, f in enumerate(files):
         owner = owners[i].strip() if len(owners) == len(files) else ""
         if not owner or " " in owner:  # "file … is not owned by any package"
             continue
-        try:
-            data = f.read_bytes()[:MAX_KEY]
-        except OSError:
+        if got.get(f) is None:
             continue
+        data = got[f][:MAX_KEY]
         for k in parse_colons(_gpg(["--with-colons", "--fixed-list-mode", "--show-keys"], data)[1]):
             out.setdefault(k["fpr"], owner)
     return out
@@ -515,14 +547,15 @@ def fetch_fingerprint(fpr):
 
 def web_folders(settings=None, sources=None):
     """The folders where programs downloaded from the web are kept: the one chosen in Zypp Desk, those of the
-    web sources and the local folder repositories (plaindir). Only folders that exist."""
+    web sources and the local folder repositories (plaindir). Only folders that exist, on this computer: in a window
+    that looks after another one (host.py), the repositories are that one's, so they are left out."""
     found = []
     if settings is not None:
         found.append(settings.get("web_folder") or "")
     for s in (websources.load() if sources is None else sources):
         found.append(s.get("folder") or "")
     try:
-        for r in backend.repos():
+        for r in ([] if host.is_remote() else backend.repos()):
             if r.get("type") == "plaindir" and r.get("url", "").startswith("dir:"):
                 found.append(urllib.parse.unquote(r["url"][4:]))
     except (backend.ZypperError, OSError, subprocess.SubprocessError):
@@ -538,7 +571,8 @@ def web_folders(settings=None, sources=None):
 
 
 def _file_signers(path):
-    """Key IDs in an RPM file's header signature (only the header is read: fast even for big files)."""
+    """Key IDs in an RPM file's header signature (only the header is read: fast even for big files). A file of this
+    computer, read by this computer's rpm."""
     p = subprocess.run(["rpm", "-qp", "--nosignature", "--nodigest", "--qf",
                         "%{RSAHEADER:pgpsig}|%{DSAHEADER:pgpsig}", "--", str(path)],
                        capture_output=True, text=True, env=ENV_C, timeout=60)
@@ -546,7 +580,8 @@ def _file_signers(path):
 
 
 def local_files_signed_by(ids, folders):
-    """The .rpm files in these folders signed by one of these key IDs (16 hex digits, or fingerprints)."""
+    """The .rpm files in these folders of this computer (web_folders) signed by one of these key IDs (16 hex
+    digits, or fingerprints)."""
     key = {"ids": {i.upper() for i in ids if len(i) <= 16}, "fprs": {i.upper() for i in ids if len(i) >= 40}}
     files, seen = [], set()
     for folder in folders:
@@ -609,7 +644,7 @@ def installed_keys():
 
 
 def rpm_major():
-    p = subprocess.run(["rpm", "--version"], capture_output=True, text=True, env=ENV_C, timeout=30)
+    p = host.run(["rpm", "--version"], capture_output=True, text=True, env=ENV_C, timeout=30)
     m = re.search(r"(\d+)\.", p.stdout)
     return int(m.group(1)) if m else 4
 

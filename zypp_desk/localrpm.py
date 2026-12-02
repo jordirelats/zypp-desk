@@ -10,6 +10,10 @@ a signature that does not verify, unreadable.
 obs_repo(info) says which repository of the openSUSE Build Service the file comes from, when it does;
 check_obs(obs, keyid) asks that repository (network, https) whether it exists for Tumbleweed and whether the
 key it publishes is the one that signed the file.
+
+The file is on this computer, and what is read from it stays here (rpm -qp, rpm -K, its owner and permissions,
+the private copy). What it is compared with is the computer this window looks after (host.py): the processor, the
+installed versions, what provides its requirements, the names of the keys rpm trusts.
 """
 
 import hashlib
@@ -22,7 +26,7 @@ import tempfile
 import urllib.error
 import urllib.request
 
-from . import online, websources
+from . import host, online, websources
 from .backend import ENV_C, vercmp
 from .i18n import _
 
@@ -58,7 +62,9 @@ _QF_SIG = "%{RSAHEADER:pgpsig}\n%{DSAHEADER:pgpsig}\n%{SIGPGP:pgpsig}\n%{SIGGPG:
 
 
 def machine_arch():
-    return os.uname().machine
+    """The processor of the computer this window looks after (uname -m there). Raises OSError when the other
+    computer does not answer."""
+    return host.machine()
 
 
 def evr(info):
@@ -76,6 +82,12 @@ def _json(value):
 
 
 def _rpm(args):
+    """rpm about the installed packages, on the computer this window looks after."""
+    return host.run(["rpm", *args], capture_output=True, text=True, env=ENV_C, errors="replace")
+
+
+def _rpm_file(args):
+    """rpm about the file itself, here (where the file is)."""
     return subprocess.run(["rpm", *args], capture_output=True, text=True, env=ENV_C, errors="replace")
 
 
@@ -118,7 +130,7 @@ def _header(path):
             h[key] = v if isinstance(v, str) else ""
         else:
             break
-    p = _rpm(["-qp", "--nosignature", "--nodigest", "--qf", _QF_SIG, "--", path])
+    p = _rpm_file(["-qp", "--nosignature", "--nodigest", "--qf", _QF_SIG, "--", path])
     if p.returncode == 0:
         h["sigs"] = [ln for ln in p.stdout.splitlines() if ln.strip() and ln.strip() != "(none)"]
     return h
@@ -448,7 +460,7 @@ def read_rpm(path):
     info["keyid"] = _long_keyid(head["sigs"]) or (signer or (sig[6:] if sig.startswith("nokey:") else "")).upper()
     if sig == "verified":
         info["signer_name"] = key_name(signer or info["keyid"])
-    info["digests_ok"] = _rpm(["-K", "--nosignature", "--", path]).returncode == 0
+    info["digests_ok"] = _rpm_file(["-K", "--nosignature", "--", path]).returncode == 0
 
     inst = installed_versions(info["name"]) if info["name"] else []
     info["installed"] = inst

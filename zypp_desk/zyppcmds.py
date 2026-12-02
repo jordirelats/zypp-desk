@@ -17,6 +17,9 @@ What is Zypp Desk's own is the policy on top of it:
   repositories, keys trusted on their own. The helper refuses them too; here they are refused with a clear message
   before anything runs.
 The sets that mirror the helper must be kept equal to it (a test compares them).
+
+zypper is the one of the computer this window looks after (host.py); the cache stays with this window (it is per
+zypper version, so another computer with the same version uses the same file).
 """
 
 import json
@@ -26,6 +29,7 @@ import shlex
 import subprocess
 import tempfile
 
+from . import host
 from .i18n import _, user_lang
 
 ZYPPER = "/usr/bin/zypper"
@@ -133,8 +137,8 @@ def _zypper(args, timeout=30, localized=False):
     else:
         env.update(LC_ALL="C", LANG="C")
     with ZYPPER_SLOTS:
-        p = subprocess.run([ZYPPER, *args], capture_output=True, text=True, errors="replace", timeout=timeout,
-                           env=env, stdin=subprocess.DEVNULL)
+        p = host.run([ZYPPER, *args], capture_output=True, text=True, errors="replace", timeout=timeout,
+                     env=env, stdin=subprocess.DEVNULL)
     return p.returncode, p.stdout
 
 

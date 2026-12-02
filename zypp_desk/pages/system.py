@@ -13,7 +13,7 @@ from PySide6.QtCore import QLocale, QPoint, Qt
 from PySide6.QtWidgets import (QCheckBox, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import APP_ID, backend, diskspace, question, repostate, zyppconf
+from .. import APP_ID, backend, diskspace, host, question, repostate, zyppconf
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
@@ -252,9 +252,9 @@ def kernel_plan():
     remove are None when the rule cannot be read. Only kernel-default is counted: the parts that belong to a
     kernel (devel, modules) go with it and are not in the size."""
     rule = (zyppconf.read_effective().get("multiversion.kernels") or {}).get("value") or ""
-    p = subprocess.run(["rpm", "-q", "--qf", "%{VERSION}-%{RELEASE} %{SIZE}[ %{PROVIDENAME}=%{PROVIDEVERSION}]\n",
-                        "kernel-default"], capture_output=True, text=True, timeout=60, env=backend.ENV_C,
-                       stdin=subprocess.DEVNULL)
+    p = host.run(["rpm", "-q", "--qf", "%{VERSION}-%{RELEASE} %{SIZE}[ %{PROVIDENAME}=%{PROVIDEVERSION}]\n",
+                  "kernel-default"], capture_output=True, text=True, timeout=60, env=backend.ENV_C,
+                 stdin=subprocess.DEVNULL)
     if p.returncode != 0:
         return None
     kernels = []
@@ -268,7 +268,7 @@ def kernel_plan():
         return None
     kernels.sort(key=cmp_to_key(lambda a, b: backend.vercmp(a[0], b[0])))
     editions = [k[0] for k in kernels]
-    release = os.uname().release
+    release = host.info()["release"]  # the kernel running on the computer the window looks after
     running = next((k[0] for k in kernels if release in k[2]), None)
     keep = keep_by_rule(rule, editions, running)
     remove = None if keep is None else [e for e in editions if e not in keep]
@@ -277,8 +277,11 @@ def kernel_plan():
 
 
 def zypp_cache_sizes(root="/var/cache/zypp"):
-    """dict(packages, metadata) in bytes: what 'zypper clean --all' frees (the folders are readable by everyone)."""
+    """dict(packages, metadata) in bytes: what 'zypper clean --all' frees (the folders are readable by everyone), on
+    the computer the window looks after."""
     def du(path):
+        if host.is_remote():
+            return _du_there(path)
         total = 0
         for base, _dirs, files in os.walk(path, onerror=lambda e: None):
             for f in files:
@@ -289,6 +292,18 @@ def zypp_cache_sizes(root="/var/cache/zypp"):
         return total
     return dict(packages=du(os.path.join(root, "packages")),
                 metadata=du(os.path.join(root, "raw")) + du(os.path.join(root, "solv")))
+
+
+def _du_there(path):
+    """What du() of zypp_cache_sizes counts, on the other computer, in one command: the blocks of each entry that is
+    not a folder nor a link to one, as os.walk lists them in files (find does not follow links either, and leaves
+    out what it cannot read, as os.walk's onerror)."""
+    try:
+        p = host.run(["find", path, "!", "-type", "d", "!", "-xtype", "d", "-printf", "%b\n"], capture_output=True,
+                     text=True, timeout=120, env=backend.ENV_C)
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    return sum(int(x) * 512 for x in p.stdout.split() if x.isdigit())
 
 
 def nice_bytes(n):
@@ -985,6 +1000,9 @@ class SettingsPage(Page):
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
         s = ctx.settings
+        # a window that looks after another computer (host.py): the tray icon, its notifications and the program
+        # that opens .rpm files belong to this computer's desktop, so their cards are left out
+        here = not host.is_remote()
         column = QWidget(self)
         column.setMaximumWidth(self.COLUMN)
         col = QVBoxLayout(column)
@@ -1022,7 +1040,8 @@ class SettingsPage(Page):
         jump = QLabel(band)  # links to the other cards, which are further down ("Terminal · Notifications ▸")
         jump.setTextFormat(Qt.TextFormat.RichText)
         jump.setText(" · ".join(f'<a href="{key}">{html.escape(text)}</a>' for key, text in
-                                (("notify", _("Notifications")), ("terminal", _("Terminal")))) + " ▸")
+                                (("notify", _("Notifications")), ("terminal", _("Terminal")))
+                                if here or key != "notify") + " ▸")
         jump.linkActivated.connect(self._jump)
         bottom.addWidget(jump, 0, Qt.AlignmentFlag.AlignBottom)
         band.lay.addLayout(bottom)
@@ -1032,9 +1051,11 @@ class SettingsPage(Page):
         from .zyppconf import ZyppConfCard
         self.zconf = ZyppConfCard(ctx, column)
         col.addWidget(self.zconf)
-        from .notifysettings import NotifyCard
-        self.notify = NotifyCard(ctx, column)
-        col.addWidget(self.notify)
+        self.notify = None
+        if here:
+            from .notifysettings import NotifyCard
+            self.notify = NotifyCard(ctx, column)
+            col.addWidget(self.notify)
         self.terminal_card = c2 = Card(_("Terminal"), column)
         self.fold = QCheckBox(_("Fold a line repeated many times in a row into one"), c2)
         self.fold.setChecked(s["fold_repeated_lines"])
@@ -1043,8 +1064,10 @@ class SettingsPage(Page):
         c2.lay.addWidget(self.fold)
         c2.lay.addWidget(self.after)
         col.addWidget(c2)
-        self.rpm = RpmFilesCard(column)
-        col.addWidget(self.rpm)
+        self.rpm = None
+        if here:
+            self.rpm = RpmFilesCard(column)
+            col.addWidget(self.rpm)
         col.addWidget(self._move_card(column))
         col.addStretch(1)
 
@@ -1081,9 +1104,11 @@ class SettingsPage(Page):
         return card
 
     def reload(self):
-        self.notify.reload()
+        if self.notify is not None:
+            self.notify.reload()
         self.zconf.reload()
-        self.rpm.reload()
+        if self.rpm is not None:
+            self.rpm.reload()
 
     def _show_band_cmd(self):
         opts = (["--no-recommends"] if self.no_rec.isChecked() else []) + \

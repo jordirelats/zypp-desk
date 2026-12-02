@@ -21,6 +21,9 @@ What can be freed:
 - old kernels ('zypper purge-kernels', as zypp.conf multiversion.kernels says). With snapper the old kernels
   stay in the older snapshots, so removing them frees nothing until those snapshots are deleted: they are not
   offered then.
+
+The disk, the cache and rpm are those of the computer this window looks after (host.py): for another computer
+(--remote), its free space, not this one's.
 """
 
 import functools
@@ -28,7 +31,7 @@ import os
 import re
 import subprocess
 
-from . import snapper, zyppconf
+from . import backend, host, snapper, zyppconf
 
 KiB = 1024
 MiB = 1024 * KiB
@@ -68,8 +71,7 @@ def _mounts(text=None):
     """[(source, mount point, type)] from /proc/self/mounts (or a text with its format)."""
     if text is None:
         try:
-            with open("/proc/self/mounts", encoding="utf-8", errors="replace") as f:
-                text = f.read()
+            text = host.read_text("/proc/self/mounts", errors="replace")
         except OSError:
             return []
     out = []
@@ -83,7 +85,10 @@ def _mounts(text=None):
 def mount_of(path, mounts=None):
     """(source, mount point, type) of the filesystem that holds path: the longest mount point above it."""
     mounts = _mounts() if mounts is None else mounts
-    real = os.path.realpath(path)
+    try:
+        real = host.realpath(path)
+    except OSError:  # the other computer does not answer (os.path.realpath itself does not fail)
+        real = path
     best = None
     for src, mp, typ in mounts:
         if real == mp or mp == "/" or real.startswith(mp.rstrip("/") + "/"):
@@ -96,10 +101,12 @@ def fs_info(path, mounts=None):
     """dict(path, mount, source, fstype, total, free, used) in bytes, or None. free is what a normal user may
     use (statvfs f_bavail); used is what 'df' shows as used."""
     p = path
-    while p and not os.path.exists(p):  # /var/cache/zypp may not exist yet: its parent's filesystem
+    # /var/cache/zypp may not exist yet: its parent's filesystem ("/" always exists; on another computer that does
+    # not answer, nothing does: statvfs says so)
+    while p and p != "/" and not host.exists(p):
         p = os.path.dirname(p.rstrip("/")) or "/"
     try:
-        st = os.statvfs(p or "/")
+        st = host.statvfs(p or "/")
     except OSError:
         return None
     src, mp, typ = mount_of(p, mounts)
@@ -126,16 +133,16 @@ def snapshots_in_use(root_fs=None):
     fs = root_fs or fs_info(ROOT)
     if not fs or fs["fstype"] != "btrfs":
         return False
-    configured = os.path.exists(SNAPPER_ROOT_CONFIG)
+    configured = host.exists(SNAPPER_ROOT_CONFIG)
     if not configured:
         try:
-            with open(SNAPPER_SYSCONFIG, encoding="utf-8", errors="replace") as f:
-                m = re.search(r'^\s*SNAPPER_CONFIGS\s*=\s*"?([^"\n]*)"?', f.read(), re.M)
+            text = host.read_text(SNAPPER_SYSCONFIG, errors="replace")
+            m = re.search(r'^\s*SNAPPER_CONFIGS\s*=\s*"?([^"\n]*)"?', text, re.M)
             configured = bool(m) and "root" in m.group(1).split()
         except OSError:
             configured = False
     try:
-        plugin = any("snapper" in n for n in os.listdir(ZYPP_COMMIT_PLUGINS))
+        plugin = any("snapper" in n for n in host.listdir(ZYPP_COMMIT_PLUGINS))
     except OSError:
         plugin = False
     return configured and plugin
@@ -156,32 +163,67 @@ def planned_files(result):
             if it.get("kind", "package") == "package"}
 
 
+# The same walk as _walk_sizes, for another computer: these lines run there (one call, not one per file).
+_WALK_SIZES = r"""
+import json, os, sys
+root = json.load(sys.stdin)
+files, readable = [], [True]
+
+
+def err(_e):
+    readable[0] = False
+
+
+for folder, _dirs, names in os.walk(root, onerror=err):
+    for name in names:
+        try:
+            files.append([name, os.lstat(os.path.join(folder, name)).st_size])
+        except OSError:
+            readable[0] = False
+sys.stdout.write(json.dumps({"files": files, "readable": readable[0]}))
+"""
+
+
+def _walk_sizes(root):
+    """([[file name, size]], readable) of every file under root (lstat: a link counts as itself) on the computer
+    this window looks after; readable is False when some of it could not be read."""
+    if host.is_remote():
+        try:
+            out = backend.remote_python(_WALK_SIZES, root)
+        except OSError:
+            return [], False
+        return out["files"], out["readable"]
+    files, readable = [], [True]
+
+    def err(_e):
+        readable[0] = False
+    for folder, _dirs, names in os.walk(root, onerror=err):
+        for name in names:
+            try:
+                files.append([name, os.lstat(os.path.join(folder, name)).st_size])
+            except OSError:
+                readable[0] = False
+    return files, readable[0]
+
+
 def package_cache(planned=(), root=PKG_CACHE):
     """dict(bytes, files, planned_bytes, readable): what /var/cache/zypp/packages holds; planned_bytes is the
     part that the planned upgrade would use (cleaning throws it away too, and it is downloaded again)."""
     out = dict(bytes=0, files=0, planned_bytes=0, readable=True)
     planned = set(planned)
-
-    def err(_e):
-        out["readable"] = False
-    for folder, _dirs, files in os.walk(root, onerror=err):
-        for name in files:
-            try:
-                st = os.lstat(os.path.join(folder, name))
-            except OSError:
-                out["readable"] = False
-                continue
-            out["bytes"] += st.st_size
-            out["files"] += 1
-            if name in planned:
-                out["planned_bytes"] += st.st_size
+    files, out["readable"] = _walk_sizes(root)
+    for name, size in files:
+        out["bytes"] += size
+        out["files"] += 1
+        if name in planned:
+            out["planned_bytes"] += size
     return out
 
 
 def _rpm(args, timeout=60):
     try:
-        p = subprocess.run(["rpm", *args], capture_output=True, text=True, timeout=timeout,
-                           env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL)
+        p = host.run(["rpm", *args], capture_output=True, text=True, timeout=timeout,
+                     env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return ""
     return p.stdout
@@ -219,7 +261,10 @@ def old_kernels(spec=None, running=None, lines=None):
     if not spec.strip():
         return empty  # libzypp's own default: keep every kernel
     if running is None:
-        running = os.uname().release
+        try:
+            running = host.info()["release"]  # the kernel running on the computer this window looks after
+        except OSError:
+            return empty  # it cannot be told which one runs: none is counted
     running_base = running.rsplit("-", 1)[0] if "-" in running else running
     if lines is None:
         lines = _rpm(["-q", "--whatprovides", "multiversion(kernel)", "--qf",
