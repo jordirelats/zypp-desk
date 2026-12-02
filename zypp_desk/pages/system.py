@@ -1064,6 +1064,9 @@ class SettingsPage(Page):
         c2.lay.addWidget(self.fold)
         c2.lay.addWidget(self.after)
         col.addWidget(c2)
+        from .appinfo import media_card
+        self.media_card = media_card(ctx, column)
+        col.addWidget(self.media_card)
         self.rpm = None
         if here:
             self.rpm = RpmFilesCard(column)

@@ -60,6 +60,11 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="0.7.1" date="2026-12-02">
+      <description>
+        <p>The card of a program shows its rating and its screenshots, and the reviews other people wrote.</p>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-12-02">
       <description>
         <p>Another computer at home: open its own Zypp Desk here, or work on it from this window, over SSH. The

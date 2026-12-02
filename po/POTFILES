@@ -3,6 +3,7 @@ zypp_desk/__main__.py
 zypp_desk/app.py
 zypp_desk/appicons.py
 zypp_desk/appimages.py
+zypp_desk/appinfo.py
 zypp_desk/apps.py
 zypp_desk/backend.py
 zypp_desk/bridge.py
@@ -24,6 +25,7 @@ zypp_desk/migrate.py
 zypp_desk/online.py
 zypp_desk/operations.py
 zypp_desk/pages/__init__.py
+zypp_desk/pages/appinfo.py
 zypp_desk/pages/apps.py
 zypp_desk/pages/bridges.py
 zypp_desk/pages/drivers.py

@@ -1,4 +1,19 @@
 -------------------------------------------------------------------
+Wed Dec 02 13:22:06 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.7.1: screenshots and ratings
+  * The card of a program in Applications shows its rating (the
+    stars, the average, how many) and its screenshots, one at a
+    time; a click shows one big. The screenshots come from the
+    AppStream catalogues (the program's own site, or Flathub), the
+    ratings and reviews from ODRS (odrs.gnome.org), read only
+  * "Read the reviews…": the average with a bar for each number of
+    stars, and the reviews in your language first
+  * Settings › Screenshots and ratings turns it off, and says what is
+    asked of whom; pictures and ratings are kept in the cache
+  * Help and translations (ca, de, fr)
+
+-------------------------------------------------------------------
 Wed Dec 02 12:14:03 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.7.0: another computer at home

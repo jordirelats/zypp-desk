@@ -311,7 +311,7 @@ def app_list(page):
 class Details(QFrame):
     """The card on the right: the selected program and what can be done with it."""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, ctx=None):
         super().__init__(parent)
         self.setObjectName("card")
         self.setFixedWidth(330)
@@ -341,6 +341,12 @@ class Details(QFrame):
         lay.addWidget(self.icon)
         lay.addWidget(self.name)
         lay.addWidget(self.summary)
+        # the rating and the screenshots of the program (pages/appinfo.py): shown only when there are some
+        self.media = None
+        if ctx is not None:
+            from .appinfo import AppMedia
+            self.media = AppMedia(ctx, self)
+            lay.addWidget(self.media)
         lay.addSpacing(4)
         lay.addWidget(self.info)
         lay.addWidget(self.note)
@@ -350,6 +356,8 @@ class Details(QFrame):
         self.clear(_("Choose a program from the list."))
 
     def clear(self, text=""):
+        if self.media is not None:
+            self.media.show_for(None)
         self.icon.clear()
         self.name.setText("")
         self.summary.setText("")
@@ -374,8 +382,12 @@ class Details(QFrame):
         for b in buttons:
             self.buttons.addWidget(b)
 
-    def show_app(self, ic, name, summary, rows, note=""):
+    def show_app(self, ic, name, summary, rows, note="", app=None):
+        """app: the program's entry, for its rating and screenshots (a package or a Flatpak app; None for the
+        others)."""
         self._showing(True)
+        if self.media is not None:
+            self.media.show_for(app)
         self.icon.setPixmap(ic.pixmap(64, 64))
         self.name.setText(name)
         self.summary.setText(summary)
@@ -522,7 +534,7 @@ class AppsPage(Page):
         body.setSpacing(12)
         self.mine_list = app_list(self)
         self.mine_list.currentItemChanged.connect(lambda cur, _p: self._mine_current(cur))
-        self.mine_details = Details(w)
+        self.mine_details = Details(w, self.ctx)
         body.addWidget(self.mine_list, 1)
         body.addWidget(scrolled(self.mine_details, w))
         v.addLayout(body, 1)
@@ -613,7 +625,7 @@ class AppsPage(Page):
         body.setSpacing(12)
         self.disc_list = app_list(self)
         self.disc_list.currentItemChanged.connect(lambda cur, _p: self._show_catalogue(cur))
-        self.disc_details = Details(list_page)
+        self.disc_details = Details(list_page, self.ctx)
         # mark several programs and install them at once; the marks survive a new filter
         self.disc_marked = {}  # (kind, package) -> the catalogue entry
         self.disc_markbar = MarkBar(self._disc_mark_action, self._disc_unmark_all, list_page, to_queue=True)
@@ -1654,7 +1666,7 @@ class AppsPage(Page):
                                                        "queue until you stop protecting it.")
         if state:
             note = (note + "\n\n" if note else "") + _("In the queue: {change}.").format(change=self._state_text(state))
-        self.mine_details.show_app(self.app_icon(a), a["name"], a["summary"] or "", rows, note)
+        self.mine_details.show_app(self.app_icon(a), a["name"], a["summary"] or "", rows, note, app=a)
 
         # Updating and removing only add to the queue: "To the queue:" says so in front of them, and none is green
         # (nothing on this card changes the system at once)
@@ -1983,7 +1995,7 @@ class AppsPage(Page):
                      "space and are updated apart from zypper.")
         if state:
             note = (note + "\n\n" if note else "") + _("In the queue: {change}.").format(change=self._state_text(state))
-        self.disc_details.show_app(self.app_icon(a), a["name"], a["summary"] or "", rows, note)
+        self.disc_details.show_app(self.app_icon(a), a["name"], a["summary"] or "", rows, note, app=a)
         # installing and removing only add to the queue: "To the queue:" in front, never green
         name = a["name"]
         nothing_yet = _("Nothing changes until you apply the queue.")

@@ -59,6 +59,9 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
   repositories, from Flatpak, from files downloaded from the web, AppImages and the web apps of
   Chromium-based browsers, with what can be updated; protect an app so that it is never removed by
   mistake; and the openSUSE and Flathub catalogues to discover programs by theme.
+- **Screenshots and ratings.** The card of a program shows its screenshots (from the AppStream
+  catalogues: the program's own site, or Flathub) and its rating and reviews from ODRS, the service
+  Discover and GNOME Software use. Settings can turn it off.
 - **Flatpak too.** Installed apps, search, updates and remotes, through the same queue.
 - **Programs from the web.** Follow programs you install from RPM files: from GitHub releases, a
   fixed download address or a download page (a .zip with the RPM inside works too). Zypp Desk

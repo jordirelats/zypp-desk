@@ -47,6 +47,10 @@ DEFAULTS = {
     "appimage_sources": {},
     # the folder where "Move to another computer" last saved or opened a software list (.zdesk)
     "migrate_folder": "",
+    # the screenshots and ratings on a program's card in Applications (pages/appinfo.py)
+    "app_media": True,
+    # the computers you connected to (remote.py)
+    "remote_computers": [],
 }
 
 
