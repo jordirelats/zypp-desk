@@ -108,6 +108,25 @@ Zypp Desk, ob es sich lohnt zu warten. Es sagt dir, wie groß sie ist, wie neu d
 mit Akku läuft. Du kannst jetzt aktualisieren (<b>Jetzt alles aktualisieren</b>), <b>Nur die Aktualisierung
 herunterladen</b> wählen (später geht das Installieren viel schneller) oder <b>Morgen erinnern</b>: Das Symbol
 neben der Uhr sagt dir dann Bescheid.</p>
+<h3>Was das neue Tumbleweed bringt</h3>
+<p>Unter Tumbleweed zeigt ein Streifen unter deiner Routine, sobald deine Paketquellen eine neuere Version haben als
+deine: welche Version es ist, wie alt sie ist, was sie bringt und wie es mit ihr läuft. <b>Was es bringt …</b> listet
+jedes Paket auf, das sich zwischen deiner Version und der neuen ändert, mit der Version vorher und nachher, die
+wichtigsten zuerst (Kernel, Plasma, Qt, Mesa, Firefox …): Das stammt aus der Liste der Änderungen, die openSUSE mit
+jeder Version veröffentlicht. Der Punkt zeigt die Tumbleweed-Fehler, die seit dem Erscheinen dieser Version in
+Bugzilla gemeldet wurden: grün, wenn keiner schwerwiegend ist, orange, wenn einige schwerwiegend sind, rot, wenn
+einige kritisch sind. <b>Neue Fehler …</b> listet sie auf, die schwerwiegenden zuerst. Ein gemeldeter Fehler heißt
+nicht, dass er bei dir auftritt; er hilft dir nur zu entscheiden, ob du jetzt aktualisierst oder einen Tag wartest.
+Nichts davon ändert deinen Computer.</p>
+<h3>Leap und Slowroll</h3>
+<p>Zypp Desk liest, welches openSUSE auf deinem Computer läuft, und verwendet, was dieses System braucht. Tumbleweed
+und Slowroll werden mit <code>zypper dup</code> aktualisiert; Slowroll ist wie Tumbleweed, aber mit etwa einer neuen
+Version im Monat. Leap wird nie mit dup aktualisiert: openSUSE veröffentlicht seine Korrekturen als Patches, deshalb
+installiert deine Routine zuerst die Patches (<code>zypper patch</code>) und aktualisiert dann den Rest
+(<code>zypper update</code>), und genauso machen es <b>Vollständige Aktualisierung simulieren …</b> und <b>In Etappen
+aktualisieren …</b>. Wenn ein neueres Leap erscheint, sagt es dir ein Streifen, und seine Schaltfläche erklärt, was
+der Umstieg bedeutet, und fragt, bevor sich etwas ändert. Mach vorher eine Kopie deiner Dateien. Nur Paketquellen,
+deren Adresse <code>$releasever</code> verwendet, ziehen mit um, und die Frage sagt dir, welche das nicht tun.</p>
 <h3>In Etappen aktualisieren</h3>
 <p><b>In Etappen aktualisieren …</b> neben <b>Alles aktualisieren …</b> teilt eine große Aktualisierung in 2, 3
 oder 4 Etappen auf, wann immer du willst. Jede Etappe ist eine normale zypper-Aktualisierung einiger Pakete, die
@@ -158,6 +177,25 @@ Paketquelle antwortet und ob ihre Pakete mit dem Schlüssel der Website signiert
 den Schlüssel, die Paketquelle und das Programm in die Warteschlange. Eine Website, die nur gefunden wurde, weil sie
 den Namen des Programms trägt, ist in Orange als <b>Über den Namen gefunden</b> markiert: Vergewissere dich, dass es
 die richtige ist, bevor du ihr vertraust.</p>
+<h3>openSUSE oder Flathub</h3>
+<p>Manche Programme gibt es sowohl in den openSUSE-Paketquellen als auch in einer Flatpak-Quelle wie Flathub. Unter
+<b>Nach Themen entdecken</b> erscheinen sie als eine Zeile, und die Karte fragt <b>Woher installierst du es?</b>, mit
+der Version, die jede Quelle hat; bei der neuesten steht <b>neuer</b>. Gewählt ist openSUSE, außer du wählst eine
+andere Quelle. Ein Programm aus openSUSE wird mit deiner Routine aktualisiert, zusammen mit dem Rest des Systems, und
+verwendet die Bibliotheken des Computers, deshalb belegt es weniger Platz. Eine Flatpak-App läuft abgeschottet und
+bringt alles mit, was sie braucht, deshalb belegt sie mehr Platz und wird getrennt aktualisiert. Die Schaltfläche
+unter der Auswahl sagt, woher es kommen wird, und stellt es nur in die Warteschlange. Wenn du es schon aus einer
+Quelle hast, sagt die Karte, dass es auch in der anderen erhältlich ist.</p>
+<h3>Für Entwickler: -devel, -debuginfo, zurückgezogen, herunterladen</h3>
+<p>Unter <a href="page:packages">Pakete</a> zeigt die Liste <b>Zurückgezogen</b> die installierten Pakete, deren
+Anbieter die Version zurückgezogen hat, die du hast, weil sich die Aktualisierung als fehlerhaft erwiesen hat; unter
+Tumbleweed ist sie fast immer leer. <b>Mehr</b> oben auf der Seite stellt die -devel-Pakete (die Dateien, um
+Programme zu bauen, die eine Bibliothek verwenden) oder die -debuginfo-Pakete (was ein Debugger braucht) zu deinen
+Paketen in die Warteschlange, nach einer Frage, die sagt, wie viele es sind. Die -debuginfo-Pakete liegen meist in
+einer eigenen Paketquelle (repo-debug), die du zuerst aktivierst. <b>Herunterladen …</b> auf der Karte eines Pakets
+speichert das Paket (.rpm) oder sein Quellcode-Paket (.src.rpm) in einem Ordner deiner Wahl, ohne etwas zu
+installieren und ohne Passwort; für das Quellcode-Paket braucht es eine Paketquelle mit Quellcode-Paketen
+(repo-source).</p>
 <h3>Eine App schützen</h3>
 <p>Die Schaltflächen einer Karte unter Anwendungen nennen den Namen des Programms, wenn er hineinpasst, zum
 Beispiel <b>digikam schützen …</b>; sonst steht dort <b>Schützen …</b>, die Form, die diese Hilfe verwendet.</p>
@@ -531,6 +569,16 @@ ist und was zu tun ist.</li>
 Zwischenspeicher und sagt dir, welche Programme noch alte Dateien benutzen und ob der Computer neu gestartet werden
 muss.</li>
 </ul>
+
+<h3>Snapshots von Hand</h3>
+<p>Wenn der Computer mit snapper Snapshots erstellt (openSUSE auf Btrfs tut das), hat der
+<a href="page:history">Verlauf</a> zwei weitere Schaltflächen. <b>Snapshot erstellen …</b> hält das System so fest,
+wie es jetzt ist, zum Beispiel bevor du einen neuen Treiber ausprobierst: Schreib ein paar Worte dazu, damit du ihn
+später wiedererkennst. Dein persönlicher Ordner gehört nicht dazu, und von Hand erstellte Snapshots werden nie von
+selbst gelöscht. Wenn später etwas schiefgeht, kannst du den Computer im Bootmenü von diesem Snapshot aus starten.
+<b>Wie viele behalten …</b> zeigt, wie viele Snapshots snapper von jeder Paketänderung und von den wichtigen
+Änderungen behält und wie viele es jetzt gibt, und lässt dich das ändern; weniger Snapshots bewahren weniger
+Verlauf, belegen aber weniger Platz auf der Festplatte. Beide fragen nach dem Administratorpasswort.</p>
 
 <!-- topic: tray | Benachrichtigungen und Einstellungen -->
 <h2>Benachrichtigungen und Einstellungen</h2>

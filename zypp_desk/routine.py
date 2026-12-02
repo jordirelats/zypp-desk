@@ -15,16 +15,41 @@ The routine editor works on "items", one per command (to_items / from_items):
 'kind' is one of KINDS, 'opts' the ticked options of that kind (KIND_OPTIONS), 'cond' how the step joins
 the previous one ('always' = ';', 'success' = '&&'; ignored for the first) and 'raw' the command as it was
 written. A command that is not one of the known kinds is kept as it is, as kind "custom".
+
+What a routine is made of depends on the openSUSE (distro.py): Tumbleweed and Slowroll are updated with
+'zypper dup' (DEFAULT_ROUTINE, KINDS), Leap with its patches and 'zypper update', never with dup (LEAP_ROUTINE,
+LEAP_KINDS). The functions that depend on it take system= (distro.TUMBLEWEED, distro.LEAP…); None asks
+distro.kind(). Any other system, or one not known yet, gets what Tumbleweed gets.
 """
 
 import shlex
 
-from . import host
+from . import distro, host
 from .i18n import _
 from .runner import Step
 
 ALLOWED_PROGRAMS = ("zypper", "flatpak", "fwupdmgr")
 DEFAULT_ROUTINE = "zypper -v ref ; zypper -v dup -d -l && zypper -v dup"
+# Leap is never updated with dup: its patches (downloaded first, then installed), then the rest with update
+# (downloaded first too). A patch that updates zypper itself ends with exit code 103: the routine runs it once more.
+LEAP_ROUTINE = "zypper -v ref ; zypper -v patch -d -l && zypper -v patch ; zypper -v up -d -l && zypper -v up"
+
+
+def _system(system=None):
+    return distro.kind() if system is None else system
+
+
+def default_routine(system=None):
+    """The usual routine of this openSUSE: Leap's on Leap, else the one with dup."""
+    return LEAP_ROUTINE if _system(system) == distro.LEAP else DEFAULT_ROUTINE
+
+
+def effective(text, system=None):
+    """The routine to run and show: the saved one, except that the usual routine Zypp Desk starts with (with dup)
+    is Leap's on Leap. A routine you changed is never touched."""
+    if _system(system) == distro.LEAP and (text or "").strip() == DEFAULT_ROUTINE:
+        return LEAP_ROUTINE
+    return text
 
 
 class RoutineError(ValueError):
@@ -153,6 +178,9 @@ def kind_title(kind):
         "download": _("Download the updates without installing"),
         "dup": _("Update the system (dup)"),
         "update": _("Update the packages (update)"),
+        "patch": _("Install patches"),
+        "download-patch": _("Download the patches without installing"),
+        "download-update": _("Download the updates without installing"),
         "flatpak": _("Update the Flatpak apps"),
         "firmware": _("Update the firmware"),
         "restart-check": _("Check what must be restarted"),
@@ -182,9 +210,13 @@ def describe(step):
             return _("Download the updates")
         return kind_title("dup")
     if sub in ("up", "update"):
+        if is_download_only(step):
+            return _("Download the updates")
         return kind_title("update")
     if sub == "patch":
-        return _("Install patches")
+        if is_download_only(step):
+            return _("Download the patches")
+        return kind_title("patch")
     if sub == "ps":
         return kind_title("restart-check")
     if sub == "purge-kernels":
@@ -221,27 +253,36 @@ def is_download_only(step):
     return False
 
 
-def split_for_parts(steps):
+def final_subcommands(system=None):
+    """The zypper subcommands of the update that finishes an update in parts: dup, or update on Leap."""
+    return ("up", "update") if _system(system) == distro.LEAP else ("dup", "dist-upgrade")
+
+
+def split_for_parts(steps, system=None):
     """The routine cut around its system update, for a run in parts (little disk space): dict(pre, dup, post,
     join). pre: the steps before the first one that downloads or updates (the refresh); dup: its last 'zypper
-    dup' that installs; post: the steps after that one (they keep their own ';' or '&&'); join: how the update
-    joined pre ('always' for ';', 'success' for '&&'). The download-only steps and other updates between them are
-    left out: the update in parts does their work. In the run, the dup comes after the parts and only if they
-    all worked, whatever joined it in the routine: after a failed part, a dup would download everything at once,
-    which is what did not fit (pages/updates.final_step). None when the routine has no 'zypper dup' that
-    installs. The saved routine does not change."""
+    dup' that installs (on Leap its last 'zypper update': final_subcommands); post: the steps after that one (they
+    keep their own ';' or '&&'); join: how the update joined pre ('always' for ';', 'success' for '&&'). The
+    download-only steps and other updates between them (on Leap, the patches) are left out: the update in parts
+    does their work. In the run, the dup comes after the parts and only if they all worked, whatever joined it in
+    the routine: after a failed part, a dup would download everything at once, which is what did not fit
+    (pages/updates.final_step). None when the routine has no such step that installs. The saved routine does not
+    change."""
+    final = final_subcommands(system)
     first = next((i for i, st in enumerate(steps) if _sub_args(st)[0] in _DOWNLOADING), None)
     last = next((i for i in range(len(steps) - 1, -1, -1)
-                 if _sub_args(steps[i])[0] in ("dup", "dist-upgrade") and not is_download_only(steps[i])), None)
+                 if _sub_args(steps[i])[0] in final and not is_download_only(steps[i])), None)
     if first is None or last is None:
         return None
     return dict(pre=list(steps[:first]), dup=steps[last], post=list(steps[last + 1:]), join=steps[first].cond)
 
 
 def dup_arguments(step):
-    """(the dup's simulation arguments, licenses): a routine's dup step as 'dist-upgrade' with its own options,
-    without -n, -v, -l, -y and the download options (the simulation adds --xmlout -n … --dry-run)."""
+    """(the dup's simulation arguments, licenses): a routine's dup step as 'dist-upgrade' with its own options (an
+    'up' step, Leap's, as 'update'), without -n, -v, -l, -y and the download options (the simulation adds
+    --xmlout -n … --dry-run)."""
     glob, sub_rest, seen_sub = [], [], False
+    sub_name = "dist-upgrade"
     licenses = False
     skip = False
     for x in step.args:
@@ -251,6 +292,8 @@ def dup_arguments(step):
         if not seen_sub:
             if not x.startswith("-"):
                 seen_sub = True
+                if x in ("up", "update"):
+                    sub_name = "update"
                 continue
             if x in ("-n", "--non-interactive", "-v", "--verbose", "-q", "--quiet") or (
                     not x.startswith("--") and set(x[1:]) <= set("nvq")):
@@ -267,7 +310,7 @@ def dup_arguments(step):
             licenses = licenses or "l" in x
         else:
             sub_rest.append(x)
-    return [*glob, "dist-upgrade", *sub_rest], licenses
+    return [*glob, sub_name, *sub_rest], licenses
 
 
 def steps_text(steps):
@@ -283,6 +326,16 @@ def steps_text(steps):
 # ------------------------------------------------------------------ items (the graphical editor)
 
 KINDS = ("refresh", "download", "dup", "update", "flatpak", "firmware", "restart-check", "purge-kernels", "custom")
+# Leap: the patches and update, no dup (distro.py)
+LEAP_KINDS = ("refresh", "download-patch", "patch", "download-update", "update", "flatpak", "firmware",
+              "restart-check", "purge-kernels", "custom")
+ALL_KINDS = KINDS + ("patch", "download-patch", "download-update")
+
+
+def kinds(system=None):
+    """The kinds of step the editor offers (and to_items knows) on this openSUSE: on Tumbleweed, Slowroll and any
+    other system KINDS; on Leap LEAP_KINDS. A command of a kind that is not offered stays as it is, "custom"."""
+    return LEAP_KINDS if _system(system) == distro.LEAP else KINDS
 
 # option id → (how it is written, True if it is a global zypper option: it goes before the subcommand)
 OPTIONS = {
@@ -300,6 +353,9 @@ KIND_OPTIONS = {
     "download": ("verbose", "licenses", "no-recommends", "vendor-change"),
     "dup": ("verbose", "licenses", "no-recommends", "vendor-change", "no-refresh"),
     "update": ("verbose", "licenses", "no-recommends"),
+    "patch": ("verbose", "licenses"),
+    "download-patch": ("verbose", "licenses"),
+    "download-update": ("verbose", "licenses", "no-recommends"),
     "flatpak": (),
     "firmware": (),
     "restart-check": (),
@@ -313,10 +369,13 @@ DEFAULT_OPTIONS = {
     "download": ("verbose", "licenses"),
     "dup": ("verbose",),
     "update": ("verbose",),
+    "patch": ("verbose",),
+    "download-patch": ("verbose", "licenses"),
+    "download-update": ("verbose", "licenses"),
 }
 
 _SUBCOMMANDS = {"ref": "refresh", "refresh": "refresh", "dup": "dup", "dist-upgrade": "dup", "up": "update",
-                "update": "update", "ps": "ps", "purge-kernels": "purge-kernels"}
+                "update": "update", "patch": "patch", "ps": "ps", "purge-kernels": "purge-kernels"}
 
 # Spellings → option id. None: -n and its aliases, which every zypper step gets anyway. Each entry is
 # (long or single spellings, letters that can be joined like -dl).
@@ -331,12 +390,22 @@ _COMMAND_FLAGS = {
              "--no-recommends": "no-recommends", "--allow-vendor-change": "vendor-change",
              **_LICENSES, **_NO_CONFIRM},
             {"d": "download-only", "l": "licenses", "y": None}),
-    "update": ({"--no-recommends": "no-recommends", **_LICENSES, **_NO_CONFIRM}, {"l": "licenses", "y": None}),
+    # -d: on Leap, "download-update" (on any other system the editor keeps 'up -d' as it is: kinds())
+    "update": ({"-d": "download-only", "--download-only": "download-only", "--download=only": "download-only",
+                "--no-recommends": "no-recommends", **_LICENSES, **_NO_CONFIRM},
+               {"d": "download-only", "l": "licenses", "y": None}),
+    "patch": ({"-d": "download-only", "--download-only": "download-only", "--download=only": "download-only",
+               **_LICENSES, **_NO_CONFIRM}, {"d": "download-only", "l": "licenses", "y": None}),
     "ps": ({"-s": "short", "--short": "short"}, {"s": "short"}),
     "purge-kernels": ({}, {}),
 }
 _GLOBAL_OPTIONS = {"refresh": {"verbose"}, "download": {"verbose"}, "dup": {"verbose", "no-refresh"},
-                   "update": {"verbose"}, "ps": set(), "purge-kernels": set()}
+                   "update": {"verbose"}, "patch": {"verbose"}, "download-patch": {"verbose"},
+                   "download-update": {"verbose"}, "ps": set(), "purge-kernels": set()}
+# a step that only downloads, by the subcommand it downloads for
+_DOWNLOAD_KIND = {"dup": "download", "update": "download-update", "patch": "download-patch"}
+_KIND_SUB = {"refresh": "ref", "download": "dup", "dup": "dup", "update": "up", "patch": "patch",
+             "download-patch": "patch", "download-update": "up"}
 
 
 def _flag_ids(arg, flags):
@@ -365,7 +434,7 @@ def _zypper_kind(args):
     j = 0
     while j < len(rest):
         a = rest[j]
-        if sub == "dup" and a == "--download" and j + 1 < len(rest) and rest[j + 1] == "only":
+        if sub in _DOWNLOAD_KIND and a == "--download" and j + 1 < len(rest) and rest[j + 1] == "only":
             cmd.append("download-only")
             j += 2
             continue
@@ -384,18 +453,19 @@ def _zypper_kind(args):
     if sub == "purge-kernels":
         return ("purge-kernels", set()) if not opts else None
     kind = sub
-    if sub == "dup" and "download-only" in opts:
-        kind = "download"
+    if sub in _DOWNLOAD_KIND and "download-only" in opts:
+        kind = _DOWNLOAD_KIND[sub]
         opts.discard("download-only")
     if not set(glob) <= _GLOBAL_OPTIONS[kind] or not opts <= set(KIND_OPTIONS[kind]):
         return None
     return kind, opts
 
 
-def _known_kind(words):
+def _known_kind(words, offered=KINDS):
     prog, args = words[0], words[1:]
     if prog == "zypper":
-        return _zypper_kind(args)
+        found = _zypper_kind(args)
+        return found if found and found[0] in offered else None
     if prog in ("flatpak", "fwupdmgr"):
         allowed = ({"-y", "--assumeyes"} if prog == "flatpak" else
                    {"-y", "--assume-yes", "--no-reboot-check", "--no-unreported-check"})
@@ -406,20 +476,22 @@ def _known_kind(words):
     return None
 
 
-def _item(words, cond):
+def _item(words, cond, offered=KINDS):
     raw = shlex.join(words)
     cmd = words[1:] if words[0] == "sudo" else words
-    found = _known_kind(cmd) if cmd else None
+    found = _known_kind(cmd, offered) if cmd else None
     if found is None:
         return {"kind": "custom", "opts": set(), "cond": cond, "raw": raw}
     return {"kind": found[0], "opts": found[1], "cond": cond, "raw": raw}
 
 
-def to_items(text):
+def to_items(text, system=None):
     """The steps of a routine, for the editor. Raises RoutineError only when the text cannot be split into
     commands (an open quotation mark, a single '&'…); a command that is not allowed becomes a "custom" item,
-    and item_error() says what is wrong with it. An empty text gives []."""
-    items = [_item(words, cond) for words, cond in _split(text)]
+    and item_error() says what is wrong with it; so does a command of a kind this openSUSE does not offer
+    (kinds()). An empty text gives []."""
+    offered = kinds(system)
+    items = [_item(words, cond, offered) for words, cond in _split(text)]
     if items:
         items[0]["cond"] = "always"
     return items
@@ -435,7 +507,7 @@ def new_item(kind, cond="success"):
 def item_command(item):
     """One step as it is written in a terminal (without the -n that every zypper step gets)."""
     kind = item.get("kind")
-    if kind not in KINDS or kind == "custom":
+    if kind not in ALL_KINDS or kind == "custom":
         return (item.get("raw") or "").strip()
     if kind == "flatpak":
         return "flatpak update -y"
@@ -447,8 +519,8 @@ def item_command(item):
         return "zypper purge-kernels"
     opts = [o for o in KIND_OPTIONS[kind] if o in (item.get("opts") or ())]
     words = ["zypper"] + [OPTIONS[o][0] for o in opts if OPTIONS[o][1]]
-    words.append({"refresh": "ref", "download": "dup", "dup": "dup", "update": "up"}[kind])
-    if kind == "download":
+    words.append(_KIND_SUB[kind])
+    if kind in ("download", "download-patch", "download-update"):
         words.append("-d")
     words += [OPTIONS[o][0] for o in opts if not OPTIONS[o][1]]
     return " ".join(words)
@@ -484,6 +556,23 @@ def item_error(item):
     return None
 
 
+def item_warning(item, system=None):
+    """A word of caution about a step that is allowed, or None: on Leap, a dup (it is only for moving to a new Leap
+    version)."""
+    if _system(system) != distro.LEAP:
+        return None
+    try:
+        commands = _split(item_command(item))
+    except RoutineError:
+        return None
+    for words, _cond in commands:
+        words = words[1:] if words[:1] == ["sudo"] else words
+        if words[:1] == ["zypper"] and _subcommand(words[1:]) in ("dup", "dist-upgrade"):
+            return _("On Leap, dup is only for moving to a new Leap version (Updates tells you when there is one). "
+                     "To update, use the patches and update.")
+    return None
+
+
 # ------------------------------------------------------------------ proposed routines
 # A few ready routines to start from. The first one is made for this computer from what it has (machine_facts);
 # the others are fixed.
@@ -494,7 +583,7 @@ def machine_facts():
     """What the proposal for this computer depends on (in a thread: it runs flatpak and statvfs). The computer is
     the one this window looks after (host.py)."""
     import subprocess
-    facts = dict(flatpak_apps=[], firmware=bool(host.which("fwupdmgr")), free=None)
+    facts = dict(flatpak_apps=[], firmware=bool(host.which("fwupdmgr")), free=None, system=distro.kind())
     if host.which("flatpak"):
         try:
             p = host.run(["flatpak", "list", "--app", "--columns=name"], capture_output=True, text=True,
@@ -512,9 +601,13 @@ def machine_facts():
 
 def proposals(current, facts):
     """[dict(key, title, what, why: [str], text, tag)] — the routine for this computer first, then yours, then the
-    fixed ones. 'tag' is "suggested", "yours" or ""."""
+    fixed ones. 'tag' is "suggested", "yours" or "". facts["system"]: the openSUSE (distro.kind()); on Leap they
+    update with the patches and update, never with dup."""
     from .i18n import ngettext
-    usual = "zypper -v ref ; zypper -v dup -d -l && zypper -v dup"
+    system = _system(facts.get("system") or None)
+    leap = system == distro.LEAP
+    current = effective(current, system)  # on Leap the usual routine with dup is Leap's
+    usual = LEAP_ROUTINE if leap else "zypper -v ref ; zypper -v dup -d -l && zypper -v dup"
     steps, why = [usual], []
     apps = facts.get("flatpak_apps") or []
     if apps:
@@ -552,18 +645,34 @@ def proposals(current, facts):
                         text=current.strip(), tag="yours"))
     elif (current or "").strip() == full:
         out[0]["tag"] = "suggested-yours"
-    out.append(dict(key="usual", title=_("The usual one"),
-                    what=_("Refreshes, downloads everything and installs it only if everything was downloaded."),
-                    why=[_("If a download fails, nothing is installed")], text=usual, tag=""))
-    out.append(dict(key="download", title=_("Only download it"),
-                    what=_("Leaves everything downloaded without installing anything. When you want, the routine or "
-                           "the dup only install, much faster."),
-                    why=[_("Good before you stop working, to update the next day")],
-                    text="zypper -v ref ; zypper -v dup -d -l", tag=""))
-    out.append(dict(key="quick", title=_("Quick"),
-                    what=_("Refreshes and updates the system in one go, without downloading first."),
-                    why=[_("Fewer steps; if the connection fails halfway, the update stops halfway")],
-                    text="zypper -v ref && zypper -v dup", tag=""))
+    if leap:
+        out.append(dict(key="usual", title=_("The usual one"),
+                        what=_("Refreshes, installs the patches and then updates the rest; each of them only once "
+                               "everything it needs was downloaded."),
+                        why=[_("If a download fails, nothing of that step is installed")], text=usual, tag=""))
+        out.append(dict(key="download", title=_("Only download it"),
+                        what=_("Leaves the patches and the updates downloaded without installing anything. When you "
+                               "want, the routine only installs them, much faster."),
+                        why=[_("Good before you stop working, to update the next day")],
+                        text="zypper -v ref ; zypper -v patch -d -l ; zypper -v up -d -l", tag=""))
+        out.append(dict(key="quick", title=_("Quick"),
+                        what=_("Refreshes, installs the patches and updates the rest in one go, without downloading "
+                               "first."),
+                        why=[_("Fewer steps; if the connection fails halfway, the update stops halfway")],
+                        text="zypper -v ref && zypper -v patch && zypper -v up", tag=""))
+    else:
+        out.append(dict(key="usual", title=_("The usual one"),
+                        what=_("Refreshes, downloads everything and installs it only if everything was downloaded."),
+                        why=[_("If a download fails, nothing is installed")], text=usual, tag=""))
+        out.append(dict(key="download", title=_("Only download it"),
+                        what=_("Leaves everything downloaded without installing anything. When you want, the routine "
+                               "or the dup only install, much faster."),
+                        why=[_("Good before you stop working, to update the next day")],
+                        text="zypper -v ref ; zypper -v dup -d -l", tag=""))
+        out.append(dict(key="quick", title=_("Quick"),
+                        what=_("Refreshes and updates the system in one go, without downloading first."),
+                        why=[_("Fewer steps; if the connection fails halfway, the update stops halfway")],
+                        text="zypper -v ref && zypper -v dup", tag=""))
     # no two cards with the same routine
     seen, uniq = set(), []
     for p in out:

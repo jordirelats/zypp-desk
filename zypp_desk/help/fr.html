@@ -111,6 +111,26 @@ demande s'il vaut la peine d'attendre. Il vous indique sa taille, à quel point 
 l'ordinateur est sur batterie. Vous pouvez mettre à jour maintenant (<b>Tout mettre à jour maintenant</b>),
 choisir <b>Télécharger seulement la mise à jour</b> (l'installer plus tard est alors beaucoup plus rapide) ou
 <b>Me le rappeler demain</b> : l'icône à côté de l'horloge vous préviendra.</p>
+<h3>Ce qu'apporte le nouveau Tumbleweed</h3>
+<p>Sur Tumbleweed, quand vos dépôts ont une version plus récente que la vôtre, une bande sous votre routine indique
+de quelle version il s'agit, depuis combien de temps elle est sortie, ce qu'elle apporte et comment elle se porte.
+<b>Ce qu'il apporte…</b> liste tous les paquets qui changent entre votre version et la nouvelle, avec la version
+d'avant et celle d'après, les plus importants d'abord (le noyau, Plasma, Qt, Mesa, Firefox…) : cela vient de la
+liste des changements qu'openSUSE publie avec chaque version. Le point montre les bogues de Tumbleweed signalés dans
+Bugzilla depuis la sortie de cette version : vert quand aucun n'est grave, orange quand certains sont graves, rouge
+quand certains sont critiques. <b>Nouveaux bogues…</b> les liste, les graves d'abord. Un bogue signalé ne veut pas
+dire qu'il vous arrivera ; cela vous aide seulement à décider s'il vaut mieux mettre à jour maintenant ou attendre
+un jour. Rien ici ne modifie votre ordinateur.</p>
+<h3>Leap et Slowroll</h3>
+<p>Zypp Desk lit quel openSUSE tourne sur votre ordinateur et utilise ce dont ce système a besoin. Tumbleweed et
+Slowroll se mettent à jour avec <code>zypper dup</code> ; Slowroll est comme Tumbleweed, avec une nouvelle version
+environ une fois par mois. Leap ne se met jamais à jour avec dup : openSUSE publie ses corrections sous forme de
+correctifs, si bien que votre routine installe d'abord les correctifs (<code>zypper patch</code>), puis met à jour
+le reste (<code>zypper update</code>), et <b>Simuler la mise à jour complète…</b> et <b>Mettre à jour par lots…</b>
+font de même. Quand une version plus récente de Leap sort, une bande le signale, et son bouton explique ce que
+signifie le passage et demande avant que quoi que ce soit ne change. Faites d'abord une copie de vos fichiers. Seuls
+les dépôts dont l'adresse utilise <code>$releasever</code> suivent le passage, et la question vous dit lesquels ne
+le font pas.</p>
 <h3>Mise à jour par lots</h3>
 <p><b>Mettre à jour par lots…</b>, à côté de <b>Tout mettre à jour…</b>, divise une grosse mise à jour en 2, 3 ou
 4 lots, quand vous le voulez. Chaque lot est une mise à jour zypper normale de quelques paquets, entièrement
@@ -159,6 +179,24 @@ auteurs (comme le font Kopia, Brave ou Visual Studio Code). Il vérifie que le d
 signés avec la clé du site, et une seule question met la clé, le dépôt et le programme dans la file d'attente. Un
 site trouvé seulement parce qu'il porte le nom du programme est marqué <b>Trouvé par son nom</b>, en orange :
 assurez-vous que c'est le bon avant de lui faire confiance.</p>
+<h3>openSUSE ou Flathub</h3>
+<p>Certains programmes sont à la fois dans les dépôts openSUSE et sur un dépôt distant Flatpak comme Flathub. Dans
+<b>Découvrir par thème</b>, ils apparaissent sur une seule ligne, et la carte demande <b>D'où l'installer ?</b>,
+avec la version que propose chaque endroit ; la plus récente porte la mention <b>plus récente</b>. openSUSE est
+choisi, sauf si vous choisissez un autre endroit. Un programme d'openSUSE se met à jour avec votre routine, en même
+temps que le reste du système, et utilise les bibliothèques de l'ordinateur : il prend donc moins de place. Une
+application Flatpak s'exécute isolée et apporte tout ce dont elle a besoin : elle prend donc plus de place et se met
+à jour à part. Le bouton sous le choix dit d'où le programme viendra, et ne fait que l'ajouter à la file d'attente.
+Si vous l'avez déjà depuis un endroit, la carte dit qu'il est aussi proposé par l'autre.</p>
+<h3>Pour les développeurs : -devel, -debuginfo, retirés, téléchargement</h3>
+<p>Dans <a href="page:packages">Paquets</a>, la liste <b>Retirés</b> montre les paquets installés dont le
+fournisseur a retiré la version que vous avez, parce que la mise à jour s'est révélée mauvaise ; sur Tumbleweed,
+elle est presque toujours vide. <b>Plus</b>, en haut de la page, ajoute à la file d'attente les paquets -devel (les
+fichiers qui servent à construire des programmes utilisant une bibliothèque) ou les paquets -debuginfo (ce dont un
+débogueur a besoin) des paquets que vous avez, après une question qui dit combien il y en a. Les paquets -debuginfo
+se trouvent en général dans un dépôt à part (repo-debug), que vous activez d'abord. <b>Télécharger…</b>, sur la
+carte d'un paquet, enregistre le paquet (.rpm) ou ses sources (.src.rpm) dans un dossier de votre choix, sans rien
+installer et sans mot de passe ; les sources demandent un dépôt de sources (repo-source).</p>
 <h3>Protéger une application</h3>
 <p>Les boutons d'une carte dans Applications affichent le nom du programme quand il y a la place, par exemple
 <b>Protéger digikam…</b> ; sinon, ils disent <b>Protéger…</b>, la forme qu'utilise cette aide.</p>
@@ -535,6 +573,17 @@ gravité et ce qu'il faut faire.</li>
 <li><a href="page:maintenance">Maintenance</a> vérifie les dépendances cassées, supprime les anciens noyaux, vide
 le cache et vous dit quels programmes utilisent encore d'anciens fichiers et si l'ordinateur doit redémarrer.</li>
 </ul>
+
+<h3>Instantanés pris à la main</h3>
+<p>Quand l'ordinateur prend des instantanés avec snapper (c'est le cas d'openSUSE sur Btrfs),
+<a href="page:history">Historique</a> a deux boutons de plus. <b>Prendre un instantané…</b> enregistre le système
+tel qu'il est maintenant, par exemple avant d'essayer un nouveau pilote : écrivez quelques mots pour le reconnaître
+plus tard. Votre dossier personnel n'en fait pas partie, et les instantanés que vous prenez à la main ne sont jamais
+supprimés d'eux-mêmes. Si quelque chose tourne mal plus tard, vous pouvez démarrer l'ordinateur depuis cet
+instantané dans le menu de démarrage. <b>Combien en garder…</b> montre combien d'instantanés snapper garde pour
+chaque modification de paquets et pour les modifications importantes, combien il y en a maintenant, et vous permet
+de le modifier ; moins d'instantanés gardent moins d'historique, mais utilisent moins de disque. Les deux demandent
+le mot de passe administrateur.</p>
 
 <!-- topic: tray | Notifications et paramètres -->
 <h2>Notifications et paramètres</h2>

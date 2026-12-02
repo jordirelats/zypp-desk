@@ -97,6 +97,24 @@ Tumbleweed, Zypp Desk et
 pregunta si val la pena esperar. Et diu com és de gran, de quan és la versió i si l'ordinador va amb bateria.
 Pots actualitzar ara (<b>Actualitza-ho tot ara</b>), triar <b>Només baixa l'actualització</b> (després
 s'instal·la molt més de pressa) o <b>Recorda-m'ho demà</b>: t'avisarà la icona del costat del rellotge.</p>
+<h3>Què porta el Tumbleweed nou</h3>
+<p>A Tumbleweed, quan els teus repositoris tenen una versió més nova que la que tens, una franja a sota de la teva
+rutina et diu quina versió és, quant fa que ha sortit, què porta i com va. <b>Què porta…</b> fa la llista de tots
+els paquets que canvien entre la teva versió i la nova, amb la versió d'abans i la de després, primer els més
+importants (el nucli, Plasma, Qt, Mesa, Firefox…): surt de la llista de canvis que openSUSE publica amb cada
+versió. El punt ensenya els errors de Tumbleweed notificats a Bugzilla des que va sortir aquella versió: verd quan
+cap no és greu, taronja quan n'hi ha de greus, vermell quan n'hi ha de crítics. <b>Errors nous…</b> en fa la
+llista, primer els greus. Que s'hagi notificat un error no vol dir que et passi a tu; només t'ajuda a decidir si
+actualitzes ara o esperes un dia. Res d'això no canvia l'ordinador.</p>
+<h3>Leap i Slowroll</h3>
+<p>Zypp Desk mira quin openSUSE té l'ordinador i fa servir el que necessita aquell sistema. Tumbleweed i Slowroll
+s'actualitzen amb <code>zypper dup</code>; Slowroll és com Tumbleweed, amb una versió nova més o menys cada mes.
+Leap no s'actualitza mai amb el dup: openSUSE en publica les correccions com a pedaços, i per això la teva rutina
+primer instal·la els pedaços (<code>zypper patch</code>) i després actualitza la resta
+(<code>zypper update</code>), i el mateix fan <b>Simula actualitzar-ho tot…</b> i <b>Actualitza a trossos…</b>.
+Quan surt un Leap més nou, una franja t'ho diu, i el seu botó t'explica què vol dir el pas i et pregunta abans de
+canviar res. Primer fes una còpia dels teus fitxers. Només canvien de versió els repositoris amb una adreça que fa
+servir <code>$releasever</code>, i la pregunta et diu quins no ho fan.</p>
 <h3>Actualitzar a trossos</h3>
 <p><b>Actualitza a trossos…</b>, al costat d'<b>Actualitza-ho tot…</b>, parteix una actualització gran en 2, 3 o 4
 trossos, sempre que vulguis. Cada tros és una actualització normal de zypper d'uns quants paquets, i es baixa
@@ -143,6 +161,23 @@ publiquen els seus autors (com fan Kopia, Brave o Visual Studio Code). Comprova 
 paquets estan signats amb la clau del web, i una sola pregunta posa a la cua la clau, el repositori i el
 programa. Un web que s'ha trobat només perquè té el nom del programa surt marcat amb <b>Trobat pel nom</b>, en
 taronja: assegura't que és el bo abans de refiar-te'n.</p>
+<h3>openSUSE o Flathub</h3>
+<p>Alguns programes són alhora als repositoris d'openSUSE i en un remot de Flatpak com Flathub. A
+<b>Descobreix per temes</b> surten en una sola fila, i la fitxa et pregunta <b>D'on l'instal·les?</b>, amb la
+versió que té cada lloc; la més nova porta l'etiqueta <b>més nova</b>. Si no tries un altre lloc, queda triat
+openSUSE. Un programa d'openSUSE s'actualitza amb la teva rutina, juntament amb la resta del sistema, i fa servir
+les biblioteques de l'ordinador, i per això ocupa menys espai. Una aplicació Flatpak funciona aïllada i porta tot
+el que necessita, i per això ocupa més espai i s'actualitza a part. El botó de sota la tria diu d'on vindrà, i
+només el posa a la cua. Si ja el tens d'un lloc, la fitxa et diu que també el pots trobar a l'altre.</p>
+<h3>Per a qui programa: -devel, -debuginfo, retirats, baixar</h3>
+<p>A <a href="page:packages">Paquets</a>, la llista <b>Retirats</b> ensenya els paquets instal·lats dels quals el
+proveïdor ha retirat la versió que tens, perquè l'actualització va resultar dolenta; a Tumbleweed gairebé sempre és
+buida. <b>Més</b>, a dalt de la pàgina, posa a la cua els paquets -devel (els fitxers per compilar programes que fan
+servir una biblioteca) o els paquets -debuginfo (el que necessita un depurador) dels paquets que tens, després d'una
+pregunta que et diu quants són. Els paquets -debuginfo solen ser en un repositori propi (repo-debug) que primer has
+d'activar. <b>Baixa…</b>, a la fitxa d'un paquet, desa el paquet (.rpm) o el seu codi font (.src.rpm) a la carpeta
+que triïs, sense instal·lar res i sense contrasenya; per al codi font cal un repositori de codi font
+(repo-source).</p>
 <h3>Protegir una aplicació</h3>
 <p>Els botons d'una fitxa d'Aplicacions diuen el nom del programa quan hi cap, per exemple <b>Protegeix
 digikam…</b>; si no, diuen <b>Protegeix-la…</b>, que és la forma que fa servir aquesta ajuda.</p>
@@ -487,6 +522,16 @@ fer.</li>
 neteja la memòria cau i et diu quins programes encara fan servir fitxers antics i si cal reiniciar
 l'ordinador.</li>
 </ul>
+
+<h3>Instantànies a mà</h3>
+<p>Quan l'ordinador fa instantànies amb snapper (openSUSE amb Btrfs en fa), l'<a href="page:history">Historial</a>
+té dos botons més. <b>Fes una instantània…</b> desa el sistema tal com és ara, per exemple abans de provar un
+controlador nou: escriu-hi unes quantes paraules per reconèixer-la després. La teva carpeta personal no hi entra, i
+les instantànies que fas a mà no s'esborren mai soles. Si més endavant alguna cosa va malament, pots engegar
+l'ordinador des d'aquella instantània al menú d'arrencada. <b>Quantes se'n guarden…</b> ensenya quantes
+instantànies guarda snapper de cada canvi de paquets i dels canvis importants, quantes n'hi ha ara, i et deixa
+canviar-ho; amb menys instantànies es guarda menys historial, però s'ocupa menys disc. Tots dos botons demanen la
+contrasenya d'administrador.</p>
 
 <!-- topic: tray | Avisos i configuració -->
 <h2>Avisos i configuració</h2>

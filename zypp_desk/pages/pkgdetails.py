@@ -11,21 +11,23 @@ Information and the host's own tabs, without the RPM ones.
 """
 
 import html
+import os
 import re
 from functools import cmp_to_key
 
-from PySide6.QtCore import QLocale, Qt, QTimer
-from PySide6.QtGui import QTextOption
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPlainTextEdit, QStackedWidget, QTabWidget, QTextBrowser,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtCore import QLocale, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QTextOption
+from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox, QPlainTextEdit,
+                               QStackedWidget, QTabWidget, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+                               QWidget)
 
-from .. import backend
+from .. import backend, question
 from .. import host as system  # the computer the window looks after ('host' is the page here)
 from ..i18n import _
 from ..style import GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
-from ..ui import FlowLayout, button, heading, mono, muted
+from ..ui import FlowLayout, button, error_box, heading, icon, info_box, mono, muted, plain
 
 DEP_LABELS = {"Provides": _("Provides"), "Requires": _("Requires"), "Recommends": _("Recommends"),
               "Suggests": _("Suggests"), "Conflicts": _("Conflicts"), "Obsoletes": _("Obsoletes"),
@@ -97,6 +99,53 @@ def signature_state(name):
     return ("checked" if known else "unknown-key"), keyid
 
 
+def plan_download(name, kind, source, info=None, best=None):
+    """What "Download…" of the package card fetches (runs zypper: call it in a thread). source: the source package
+    (.src.rpm) instead of the package. info: what zypper info said of it, when the card has it already; best: the
+    newest edition in a repository (for a source package listed by the search, kind "srcpackage").
+
+    Returns dict(target, what, repo) — target is what 'zypper download' takes, what is "name version" for people;
+    or dict(other=True, …) when only another version of the source is there (with "wanted", the one that is not);
+    or dict(problem=text) when there is nothing to download (no repository has it; no source repository)."""
+    if kind == "srcpackage":
+        if not source:
+            return dict(problem=_("{name} is a source package: choose “The source (.src.rpm)…”.").format(name=name))
+        edition = best or ""
+        return dict(target=f"srcpackage:{name}={edition}" if edition else f"srcpackage:{name}",
+                    what=f"{name} {backend.without_epoch(edition)}".strip(), repo="")
+    info = info if isinstance(info, dict) and info.get("Version") else backend.info(name, kind)
+    if not source:
+        target = backend.binary_target(name, info)
+        if not target:
+            return dict(problem=_("No enabled repository has {name}: there is nothing to download.").format(
+                name=name))
+        return dict(target=target, what=f"{name} {info.get('Version', '')}".strip(), repo=info.get("Repository", ""))
+    src = backend.source_package(info)
+    if not src:
+        return dict(problem=_("zypper does not say which source package {name} was built from.").format(name=name))
+    sname, sedition = src
+    editions = backend.source_editions(sname)
+    exact = [e for e in editions if backend.without_epoch(e["edition"]) == sedition]
+    if exact:
+        return dict(target=f"srcpackage:{sname}={exact[0]['edition']}", what=f"{sname} {sedition}",
+                    repo=exact[0]["repo"])
+    if editions:
+        e = editions[0]
+        version = backend.without_epoch(e["edition"])
+        return dict(target=f"srcpackage:{sname}={e['edition']}", what=f"{sname} {version}", repo=e["repo"],
+                    other=True, wanted=f"{sname} {sedition}", version=version)
+    off = backend.disabled_repos_like("source", "src")
+    text = _("None of your enabled repositories has the source of {name} ({source}).").format(
+        name=name, source=f"{sname} {sedition}")
+    if off:
+        text += " " + _("The sources are in a repository of their own, which is disabled: {names}. Enable it in "
+                        "Repositories, refresh it, and try again.").format(names=", ".join(off))
+    else:
+        text += " " + _("The sources are usually in a repository of their own (for openSUSE, repo-source): add or "
+                        "enable it in Repositories, refresh it, and try again.")
+    return dict(problem=text)
+
+
 def link_or_text(url):
     """A web address as a link only when it is http or https (never smb:, file: or a program's own scheme)."""
     e = html.escape(url or "", quote=True)
@@ -110,6 +159,32 @@ def table(rows):
     return "<table cellspacing='0'>" + "".join(
         f"<tr><td style='{LABEL_CSS}'>{html.escape(k)}</td><td style='padding-bottom:3px'>{v}</td></tr>"
         for k, v in rows if v) + "</table>"
+
+
+class _Apart(QWidget):
+    """A button that is not one of the "To the queue:" ones (Download…), with a line before it that sets it apart.
+    The line shows only when something is before it on the same line: when the row of buttons wraps (a narrow card)
+    it starts the next line, and a line there would point at nothing. Its room stays the same either way, so the
+    row is never laid out again because of it."""
+
+    def __init__(self, widget, parent=None):
+        super().__init__(parent)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(6)
+        self.line = QFrame(self)
+        self.line.setFrameShadow(QFrame.Shadow.Sunken)
+        self.line.setFixedSize(3, max(12, widget.sizeHint().height() - 8))
+        h.addWidget(self.line, 0, Qt.AlignmentFlag.AlignVCenter)
+        h.addWidget(widget)
+        self._draw()
+
+    def _draw(self):
+        self.line.setFrameShape(QFrame.Shape.VLine if self.x() > 0 else QFrame.Shape.NoFrame)
+
+    def moveEvent(self, ev):
+        super().moveEvent(ev)
+        self._draw()
 
 
 def _browser(parent):
@@ -196,8 +271,20 @@ class PackageDetails(QWidget):
         self.b_keep = button(_("Leave as it is"), "edit-undo", self.unqueue_current)
         self.b_lock = button(_("Lock"), "object-locked", self.lock_current)
         self.to_queue.setMinimumHeight(self.b_update.sizeHint().height())  # in line with the buttons
+        # "Download…" acts at once and not on the queue: after a line that ends the "To the queue:" buttons
+        self.b_download = button(_("Download…"), "download")
+        dl_menu = QMenu(self.b_download)
+        dl_menu.setToolTipsVisible(True)
+        self.a_dl_rpm = dl_menu.addAction(icon("download"), _("The package (.rpm)…"),
+                                          lambda: self.download_current(False))
+        self.a_dl_src = dl_menu.addAction(icon("text-x-script", "text-x-source"), _("The source (.src.rpm)…"),
+                                          lambda: self.download_current(True))
+        self.b_download.setMenu(dl_menu)
+        self.dl_box = _Apart(self.b_download, self)
+        self.dl_sep = self.dl_box.line
+        self._dl_busy = ""  # "Looking…" or "Downloading…" while a download is under way
         for b in (self.b_custom, self.to_queue, self.b_qcustom, self.b_install, self.b_update, self.b_remove,
-                  self.b_keep, self.b_lock):
+                  self.b_keep, self.b_lock, self.dl_box):
             btns.addWidget(b)
         self._queue_btns = (self.b_qcustom, self.b_install, self.b_update, self.b_remove, self.b_keep, self.b_lock)
         v.addWidget(btn_box)
@@ -324,6 +411,136 @@ class PackageDetails(QWidget):
             self._tips(d)
         # "To the queue:" only in front of buttons that are there
         self.to_queue.setVisible(any(not b.isHidden() for b in self._queue_btns))
+        # Download: a package of the repositories (not a host's own item, like a program from the web)
+        can_dl = bool(d) and d["kind"] in ("package", "srcpackage") and not custom
+        self.dl_box.setVisible(can_dl)
+        if can_dl:
+            self._download_state(d)
+
+    # ------------------------------------------------------------ download (no queue, no password)
+    def _download_state(self, d):
+        """Download…: what it does, and whether it can (busy, another computer, nothing in a repository)."""
+        name = d["name"]
+        if system.is_remote():
+            # zypper would download on the other computer: the file would not be here. Not offered there.
+            self.b_download.setText(_("Download…"))
+            self.b_download.setEnabled(False)
+            self.b_download.setToolTip(_("Not in a window that looks after another computer: zypper would download "
+                                         "the file there, not on this one. Open Zypp Desk on {name} to download it "
+                                         "there.").format(name=system.name() or ""))
+            return
+        if self._dl_busy:
+            self.b_download.setText(self._dl_busy)
+            self.b_download.setEnabled(False)
+            return
+        self.b_download.setText(_("Download…"))
+        self.b_download.setEnabled(True)
+        self.b_download.setToolTip(_("Downloads {name} or its source to a folder you choose, without installing "
+                                     "anything and without a password (zypper download, as you). It does not go "
+                                     "through the queue.").format(name=name))
+        in_repo = bool(d.get("best")) or not d.get("versions")  # not known yet (Updates): zypper info will tell
+        self.a_dl_rpm.setEnabled(d["kind"] == "package" and in_repo)
+        self.a_dl_rpm.setToolTip(_("The .rpm file of {name}, the version shown in Information, from its repository, "
+                                   "to a folder you choose. Nothing is installed.").format(name=name)
+                                 if d["kind"] == "package" and in_repo else
+                                 _("No enabled repository has {name}.").format(name=name))
+        self.a_dl_src.setToolTip(_("The source package (.src.rpm) of {name}: the code and the recipe it was built "
+                                   "from. It needs a repository with sources (for openSUSE, repo-source), "
+                                   "enabled.").format(name=name))
+
+    def _set_dl_busy(self, text):
+        self._dl_busy = text
+        if self.current and not self.dl_box.isHidden():
+            self._download_state(self.current)
+
+    def download_current(self, source):
+        """Download the package (or its source) shown: find what to fetch, ask where, then 'zypper download' as
+        the user and move the file there. Nothing is installed, nothing goes to the queue."""
+        d = self.current
+        if not d or self._dl_busy or system.is_remote():
+            return
+        name, kind = d["name"], d["kind"]
+        info = self._info if isinstance(self._info, dict) else None
+        best = (d.get("best") or {}).get("edition")
+        self._set_dl_busy(_("Looking…"))
+        run_async(plan_download, name, kind, source, info, best,
+                  on_done=lambda res, err: self._download_planned(name, source, res, err))
+
+    def _download_planned(self, name, source, plan, err):
+        title = _("Download the source") if source else _("Download the package")
+        if err or not plan:
+            self._set_dl_busy("")
+            self._tell("error", title, _("It could not be looked up: {error}").format(error=str(err)[:400]))
+            return
+        if plan.get("problem"):
+            self._set_dl_busy("")
+            self._tell("info", title, plan["problem"])
+            return
+        if plan.get("other") and not self._ask_other_source(name, plan):
+            self._set_dl_busy("")
+            return
+        folder = self._ask_folder(plan["what"])
+        if not folder:
+            self._set_dl_busy("")
+            return
+        self._set_dl_busy(_("Downloading…"))
+        run_async(backend.download, [plan["target"]], folder,
+                  on_done=lambda res, err: self._downloaded(title, plan, folder, res, err))
+
+    def _ask_other_source(self, name, plan):
+        """Only another version of the source is in the repositories: download that one?"""
+        return question.confirm(
+            self, _("Download the source of another version?"), _("Download version {version}").format(
+                version=plan["version"]),
+            window_title=_("Download the source"), icon_name="text-x-script|download",
+            lead=_("The source of the version shown ({wanted}) is not in your enabled repositories. {repo} has "
+                   "version {version}.").format(wanted=plan["wanted"], repo=plan["repo"], version=plan["version"]),
+            means=_("It may differ from the code of the {name} you see here.").format(name=name),
+            commands_=[f"zypper download {plan['target']}"], password=False, width=560,
+            buttons=[("no", _("Not yet"), False),
+                     ("yes", _("Download version {version}").format(version=plan["version"]), False,
+                      _("Downloads {what} to a folder you choose. Nothing is installed.").format(what=plan["what"]))])
+
+    def _ask_folder(self, what):
+        """Where to save it: the folder chosen last time, else the user's Downloads folder. "" when cancelled."""
+        settings = getattr(self.ctx, "settings", None)
+        start = (settings or {}).get("download_folder") or ""
+        if not start or not os.path.isdir(start):
+            start = (QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
+                     or os.path.expanduser("~"))
+        folder = QFileDialog.getExistingDirectory(self, _("Where to save {what}?").format(what=what), start)
+        if folder and settings is not None:
+            settings["download_folder"] = folder
+            try:
+                settings.save()
+            except (OSError, AttributeError):
+                pass
+        return folder
+
+    def _downloaded(self, title, plan, folder, paths, err):
+        self._set_dl_busy("")
+        if err or not paths:
+            self._tell("error", title, _("{what} could not be downloaded: {error}").format(
+                what=plan["what"], error=str(err or _("zypper gave no file."))[:600]))
+            return
+        names = "\n".join(os.path.basename(p) for p in paths)
+        self._tell("ok", title, _("Downloaded to {folder}:\n{files}").format(folder=folder, files=names), folder)
+
+    def _tell(self, kind, title, text, folder=None):
+        """The end of a download in a message (plain text); with "Open the folder" when it worked."""
+        if kind == "error":
+            error_box(self, title, text)
+            return
+        if kind == "info" or not folder:
+            info_box(self, title, text)
+            return
+        box = QMessageBox(QMessageBox.Icon.Information, title, text, QMessageBox.StandardButton.Ok, self)
+        opener = box.addButton(_("Open the folder"), QMessageBox.ButtonRole.ActionRole)
+        opener.setToolTip(_("Opens {folder} in the file manager.").format(folder=folder))
+        plain(box).exec()
+        if box.clickedButton() is opener:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+        box.deleteLater()
 
     def show_state(self, d):
         """One short word under the name (the versions and where they come from are in the table)."""

@@ -38,6 +38,10 @@ ROOT_VERBS = {
     "snapper-status": "snapper status",
     "snapper-undo": "snapper undochange",
     "snapper-rollback": "snapper rollback",
+    # History: a snapshot made by hand, and how many snapshots snapper keeps (the "root" configuration)
+    "snapper-create": "snapper create",
+    "snapper-get-config": "snapper get-config",
+    "snapper-set-config": "snapper set-config",
     "zypp-conf": "zypp.conf",
     "download-ahead": "download-ahead",
     # the system installation of Flatpak, as root: the same password as zypper (txqueue.flatpak_steps)
@@ -205,6 +209,10 @@ class Step:
         a = self.args
         if self.program in ("snapper-status", "snapper-undo") and len(a) == 2:
             return f"{ROOT_VERBS[self.program]} {a[0]}..{a[1]}"
+        if self.program == "snapper-list":  # with or without the used space: the same list
+            return ROOT_VERBS[self.program]
+        if self.program == "snapper-create" and len(a) == 1:  # no cleanup algorithm: kept until deleted
+            return f"{ROOT_VERBS[self.program]} --type single --description {shlex.quote(a[0])}"
         if self.program == "zypp-conf":
             if a == ["--reset"]:
                 return "rm /etc/zypp/zypp.conf.d/50-zypp-desk.conf"

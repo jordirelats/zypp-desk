@@ -1332,8 +1332,11 @@ class MainWindow(QMainWindow):
         for a in acts:
             if a.kind == "repo-remove" or (a.kind == "repo-modify" and a.opts.get("enabled") is False):
                 if repostate.is_tumbleweed({"alias": a.target, "url": repo_info(a.target).get("url", "")}):
-                    warnings.append(_("Without the repository “{name}”, Tumbleweed is not updated.").format(
-                        name=repo_name(a.target)))
+                    from . import distro  # the system's own name: Leap and Slowroll too (distro.py)
+                    which = {distro.LEAP: _("Without the repository “{name}”, Leap is not updated."),
+                             distro.SLOWROLL: _("Without the repository “{name}”, Slowroll is not updated.")}.get(
+                        distro.kind(), _("Without the repository “{name}”, Tumbleweed is not updated."))
+                    warnings.append(which.format(name=repo_name(a.target)))
         # --allow-unsigned-rpm: say which files go in without a signature (a bridge says it under its own title)
         loose = [a for a in self.queue.unsigned_files() if not a.opts.get("bridge_for")]
         if loose:

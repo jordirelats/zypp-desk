@@ -100,6 +100,23 @@ press <b>Save the routine</b>.</p>
 waiting. It tells you how big it is, how new the version is and whether the computer is on battery. You can
 update now (<b>Update everything now</b>), <b>Only download the update</b> (installing it later is much faster),
 or choose <b>Remind me tomorrow</b>: the icon next to the clock will tell you.</p>
+<h3>What the new Tumbleweed brings</h3>
+<p>On Tumbleweed, when your repositories have a newer version than the one you have, a band under your routine says
+which version it is, how old it is, what it brings and how it is going. <b>What it brings…</b> lists every package
+that changes between your version and the new one, with the version before and after, the most important first (the
+kernel, Plasma, Qt, Mesa, Firefox…): it comes from the list of changes openSUSE publishes with each version. The dot
+shows the Tumbleweed bugs reported in Bugzilla since that version came out: green when none is serious, orange when
+some are serious, red when some are critical. <b>New bugs…</b> lists them, the serious ones first. A reported bug
+does not mean it will happen to you; it only helps you decide whether to update now or wait a day. Nothing here
+changes your computer.</p>
+<h3>Leap and Slowroll</h3>
+<p>Zypp Desk reads which openSUSE your computer runs and uses what that system needs. Tumbleweed and Slowroll are
+updated with <code>zypper dup</code>; Slowroll is like Tumbleweed, with a new version about once a month. Leap is
+never updated with dup: openSUSE publishes its fixes as patches, so your routine first installs the patches
+(<code>zypper patch</code>) and then updates the rest (<code>zypper update</code>), and so do <b>Simulate updating
+everything…</b> and <b>Update in parts…</b>. When a newer Leap comes out, a band says so, and its button explains
+what the move means and asks before anything changes. Make a copy of your files first. Only repositories whose
+address uses <code>$releasever</code> move with it, and the question tells you which ones do not.</p>
 <h3>Updating in parts</h3>
 <p><b>Update in parts…</b>, next to <b>Update everything…</b>, splits a big update into 2, 3 or 4 parts, whenever
 you want. Each part is a normal zypper update of some packages, downloaded completely before it is installed: if a
@@ -144,6 +161,22 @@ publish (as Kopia, Brave or Visual Studio Code do). It checks that the repositor
 signed with the site's key, and one question puts the key, the repository and the program in the queue. A site
 found only because it has the program's name is marked <b>Found by name</b>, in orange: make sure it is the right
 one before you trust it.</p>
+<h3>openSUSE or Flathub</h3>
+<p>Some programs are both in the openSUSE repositories and on a Flatpak remote such as Flathub. In <b>Discover by
+theme</b> they show as one row, and the card asks <b>Where do you install it from?</b>, with the version each place
+has; the newest one says <b>newer</b>. openSUSE is chosen unless you choose another place. A program from openSUSE is
+updated with your routine, together with the rest of the system, and uses the computer's libraries, so it takes less
+space. A Flatpak app runs isolated and brings everything it needs, so it takes more space and is updated apart. The
+button under the choice says where it will come from, and only puts it in the queue. If you already have it from one
+place, the card says it is also available from the other.</p>
+<h3>For developers: -devel, -debuginfo, retracted, download</h3>
+<p>In <a href="page:packages">Packages</a>, the list <b>Retracted</b> shows the installed packages whose vendor
+withdrew the version you have, because the update turned out to be bad; on Tumbleweed it is almost always empty.
+<b>More</b>, at the top of the page, puts in the queue the -devel packages (the files to build programs that use a
+library) or the -debuginfo packages (what a debugger needs) of the packages you have, after a question that says how
+many. The -debuginfo packages are usually in a repository of their own (repo-debug) that you enable first.
+<b>Download…</b>, on a package's card, saves the package (.rpm) or its source (.src.rpm) to a folder you choose,
+without installing anything and without a password; the source needs a repository with sources (repo-source).</p>
 <h3>Protecting an app</h3>
 <p>The buttons of a card in Applications say the program's name when there is room for it, for example
 <b>Protect digikam…</b>; otherwise they say <b>Protect it…</b>, the form used here.</p>
@@ -474,6 +507,15 @@ and what to do.</li>
 <li><a href="page:maintenance">Maintenance</a> checks broken dependencies, removes old kernels, cleans the
 cache and tells you which programs still use old files and whether the computer needs a restart.</li>
 </ul>
+
+<h3>Snapshots by hand</h3>
+<p>When the computer takes snapshots with snapper (openSUSE on Btrfs does), <a href="page:history">History</a> has two
+more buttons. <b>Take a snapshot…</b> saves the system as it is now, for example before you try a new driver: write a
+few words to recognise it later. Your home folder is not part of it, and snapshots you take by hand are never deleted
+on their own. If something goes wrong later, you can start the computer from that snapshot in the boot menu.
+<b>How many are kept…</b> shows how many snapshots snapper keeps of each change of packages and of the important
+ones, how many there are now, and lets you change it; fewer snapshots keep less history but use less disk. Both ask
+for the administrator password.</p>
 
 <!-- topic: tray | Notifications and settings -->
 <h2>Notifications and settings</h2>

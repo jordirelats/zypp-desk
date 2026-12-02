@@ -35,6 +35,8 @@ transaction that downloads everything it needs first and only then installs:
   'dup --repo X' sees only X, and so do its parts ('update --repo X').
 - After the parts, a normal 'zypper dist-upgrade' finishes what is left (new packages, removals, vendor
   changes, downgrades, the packages that need a decision); it only downloads that.
+- On Leap (distro.py), which is never updated with dup, the whole update is 'zypper update': it is simulated as
+  'update' and a normal 'zypper update' finishes. The parts are the same.
 
 The plan: the packages of the simulation that are only updated go into parts. Related packages stay together:
 they are grouped by the source package they were built from (SOURCERPM of the installed package). The size of
@@ -127,17 +129,21 @@ def _option_values(a, long, short=None):
     return out
 
 
+_WHOLE = ("dist-upgrade", "dup", "update", "up")  # the subcommand of the whole update: dup, or update on Leap
+
+
 def update_options(dup_args, licenses):
     """What a part takes from the dup it stands for: dict(licenses, no_recommends, repos, from_repos, globals).
-    dup_args: the dup's arguments, global options first ('--no-refresh', 'dist-upgrade', '--from', 'X'…).
-    repos: the dup's --repo (the parts see only those too); from_repos: its --from, only to say it (the parts
-    get no repository option, see above); globals: the global options before the subcommand."""
+    dup_args: the dup's arguments, global options first ('--no-refresh', 'dist-upgrade', '--from', 'X'…; on Leap
+    'update'). repos: the dup's --repo (the parts see only those too); from_repos: its --from, only to say it (the
+    parts get no repository option, see above); globals: the global options before the subcommand."""
     a = list(dup_args)
-    sub = next((i for i, x in enumerate(a) if x in ("dist-upgrade", "dup")), 0)
-    rest = a[sub + 1:] if a[sub:sub + 1] in (["dist-upgrade"], ["dup"]) else a
+    sub = next((i for i, x in enumerate(a) if x in _WHOLE), 0)
+    found = a[sub:sub + 1] and a[sub] in _WHOLE
+    rest = a[sub + 1:] if found else a
     return dict(licenses=bool(licenses), no_recommends="--no-recommends" in rest,
                 repos=_option_values(rest, "--repo", "-r"), from_repos=_option_values(rest, "--from"),
-                globals=list(a[:sub]) if a[sub:sub + 1] in (["dist-upgrade"], ["dup"]) else [])
+                globals=list(a[:sub]) if found else [])
 
 
 def part_args(names, opts):

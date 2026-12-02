@@ -349,12 +349,24 @@ def _loc_text(comp, tag, langs):
     return default
 
 
+def _strip_desktop(cid):
+    """An AppStream id without the ".desktop" older catalogues put at its end: 'org.kde.kdenlive.desktop' →
+    'org.kde.kdenlive'."""
+    cid = (cid or "").strip()
+    return cid[:-8] if cid.endswith(".desktop") else cid
+
+
+def _release(comp):
+    """The version of the first <release> of a component in a catalogue (the newest one), or ''."""
+    r = comp.find("releases/release")
+    return (r.get("version") or "").strip() if r is not None else ""
+
+
 def _flatpak_id(comp):
     b = comp.find("bundle[@type='flatpak']")
     if b is not None and b.text and b.text.startswith("app/"):
         return b.text.split("/")[1]
-    cid = comp.findtext("id") or ""
-    return cid[:-8] if cid.endswith(".desktop") else cid
+    return _strip_desktop(comp.findtext("id"))
 
 
 def _flatpak_catalogues():
@@ -390,11 +402,36 @@ def _flatpak_icon(comp, icons_dir, files=None):
     return ""
 
 
+def pair_sources(entries):
+    """One row for a program that is both in the openSUSE repositories and on a Flatpak remote (OBS Studio in
+    repo-oss and on Flathub): the openSUSE entry keeps its place and the Flatpak ones go into its "alts". They are
+    the same program when they have the same AppStream id (without the ".desktop" at its end), never only the same
+    name. The row gets the themes of both (it shows under either), and the Flatpak summary when openSUSE has none.
+    Returns the list without the Flatpak entries that went into a row."""
+    by_id = {}
+    for a in entries:
+        if a["kind"] == "rpm" and a.get("appstream"):
+            by_id.setdefault(a["appstream"], a)
+    out = []
+    for a in entries:
+        rpm = by_id.get(a.get("appstream") or "") if a["kind"] == "flatpak" else None
+        if rpm is None:
+            out.append(a)
+            continue
+        rpm.setdefault("alts", []).append(a)
+        rpm["categories"] = list(dict.fromkeys(rpm["categories"] + a["categories"]))
+        if not rpm["summary"]:
+            rpm["summary"] = a["summary"]
+    return out
+
+
 def catalogue():
     """Programs to discover: openSUSE repositories and Flatpak remotes.
 
     Returns a list of dicts: id, kind ('rpm'|'flatpak'), name, summary, icon (path or theme name),
-    package (rpm name or app ID), remote, categories, origin_name.
+    package (rpm name or app ID), remote, categories, origin_name, appstream (the AppStream id without ".desktop",
+    '' when the catalogue gives none), release (the version of its first <release>, or ''). A program in both
+    places is one openSUSE entry with "alts": its Flatpak entries (pair_sources). Each catalogue is read once.
     """
     langs = lang_keys()
     out = []
@@ -418,7 +455,8 @@ def catalogue():
                                     summary=_loc_text(comp, "summary", langs),
                                     icon=ic[1] if ic else "", package=pkg, remote="",
                                     categories=[c.text for c in comp.findall("categories/category") if c.text],
-                                    origin_name="openSUSE"))
+                                    origin_name="openSUSE", appstream=_strip_desktop(comp.findtext("id")),
+                                    release=_release(comp)))
             except (OSError, ET.ParseError, EOFError):
                 continue
     for remote, f, icons_dir in _flatpak_catalogues():
@@ -438,7 +476,8 @@ def catalogue():
                                 summary=_loc_text(comp, "summary", langs), icon=icon,
                                 package=app_id, remote=remote,
                                 categories=[c.text for c in comp.findall("categories/category") if c.text],
-                                origin_name=remote.capitalize() if remote == "flathub" else remote))
+                                origin_name=remote.capitalize() if remote == "flathub" else remote,
+                                appstream=_strip_desktop(comp.findtext("id")) or app_id, release=_release(comp)))
         except (OSError, ET.ParseError, EOFError):
             continue
     if host.is_remote() and pictures:  # the pictures are copied here, where the window shows them
@@ -446,6 +485,7 @@ def catalogue():
         for a in out:
             if a["icon"] in pictures:
                 a["icon"] = copies.get(a["icon"]) or appicons.shown(a["icon"])
+    out = pair_sources(out)  # (after the copies: the Flatpak entries of a row have theirs too)
     out.sort(key=lambda a: (a["name"].lower(), a["kind"] != "rpm"))
     return out
 

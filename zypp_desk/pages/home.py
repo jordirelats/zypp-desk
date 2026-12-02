@@ -6,7 +6,7 @@ import html
 from PySide6.QtCore import QEvent, QLocale, Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
 
-from .. import backend, flatpak, host, langcheck, websources
+from .. import backend, flatpak, host, langcheck, routine, websources
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
@@ -254,7 +254,9 @@ class HomePage(Page):
                              else _("Update everything…"))
         self.run_btn.setToolTip(_("Runs your update routine on the Updates page: it updates every package, also the "
                                   "unticked ones, and the Flatpak apps, firmware and programs from the web that are "
-                                  "ticked there.") + "\n" + str(self.ctx.settings.get("routine") or ""))
+                                  "ticked there.") + "\n"
+                               # the routine that runs: on Leap the usual one is Leap's (routine.effective)
+                               + str(routine.effective(self.ctx.settings.get("routine") or "") or ""))
 
     def _update_everything(self):
         """The same as Updates' "Update everything…": its question when rows are unticked there, then the

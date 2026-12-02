@@ -7,7 +7,9 @@ Usage:
     zypp-desk-helper [--lang LANG] rpm-import KEYFILE FINGERPRINT
     zypp-desk-helper history
     zypp-desk-helper [--lang LANG] key-remove FINGERPRINT
-    zypp-desk-helper [--lang LANG] snapper-list | snapper-status PRE POST | snapper-undo PRE POST | snapper-rollback
+    zypp-desk-helper [--lang LANG] snapper-list [--used-space] | snapper-status PRE POST | snapper-undo PRE POST
+    zypp-desk-helper [--lang LANG] snapper-rollback | snapper-create DESCRIPTION | snapper-get-config
+    zypp-desk-helper [--lang LANG] snapper-set-config KEY=VALUE...
     zypp-desk-helper zypp-conf KEY=VALUE... | zypp-conf --reset
     zypp-desk-helper download-ahead on|off
     zypp-desk-helper [--lang LANG] flatpak-system install|update|uninstall --system --noninteractive -y [...] [-- NAMES]
@@ -29,10 +31,11 @@ import stat
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 ZYPPER = "/usr/bin/zypper"
 # The window compares this with its own version and asks to reinstall the helper when they differ.
-VERSION = "0.7.1"
+VERSION = "0.8.0"
 RPM = "/usr/bin/rpm"
 HISTORY = "/var/log/zypp/history"
 
@@ -46,8 +49,8 @@ ALLOWED_SUBCOMMANDS = {
     "purge-kernels", "ps", "needs-rebooting", "download", "source-download", "licenses",
 }
 # Global options (before the subcommand) that are allowed. Values follow the ones in WITH_VALUE.
-# Only what Zypp Desk uses: no extra repositories (-p, --plus-repo, --plus-content), no automatic trust of
-# keys (--gpg-auto-import-keys) and no other release version (--releasever).
+# Only what Zypp Desk uses: no extra repositories (-p, --plus-repo, --plus-content) and no automatic trust of
+# keys (--gpg-auto-import-keys). --releasever only to move a Leap to a newer Leap (check_releasever).
 GLOBAL_FLAGS = {
     "-v", "--verbose", "-q", "--quiet", "-n", "--non-interactive", "-x", "--xmlout", "-t", "--terse",
     "-A", "--no-abbrev", "--color", "--no-color", "--no-refresh", "-i", "--ignore-unknown", "--no-cd",
@@ -59,9 +62,26 @@ SHORT_COMBINABLE = set("vqnxtAi")
 FORBIDDEN = {
     "-R", "--root", "--installroot", "-c", "--config", "-D", "--reposd-dir", "--servicesd-dir",
     "-C", "--cache-dir", "--raw-cache-dir", "--solv-cache-dir", "--pkg-cache-dir",
-    "--disable-system-resolvables", "--plus-repo", "--plus-content", "--gpg-auto-import-keys", "--releasever",
+    "--disable-system-resolvables", "--plus-repo", "--plus-content", "--gpg-auto-import-keys",
 }
+# --releasever: only to move a Leap to a newer Leap ('zypper --releasever=16.1 refresh', then '… dup'): written
+# --releasever=X.Y, before refresh or dup, and only when X.Y is newer than the Leap installed (/etc/os-release).
+RELEASEVER_RE = re.compile(r"[1-9][0-9]{0,2}\.[0-9]{1,2}")
+RELEASEVER_SUBCOMMANDS = {"refresh", "ref", "dist-upgrade", "dup"}
+OS_RELEASE = "/etc/os-release"
 SNAPPER = "/usr/bin/snapper"
+SNAPPER_VERBS = {"snapper-list", "snapper-status", "snapper-undo", "snapper-rollback", "snapper-create",
+                 "snapper-get-config", "snapper-set-config"}
+# snapper-create: the description of a snapshot made by hand (short; the window checks the same)
+SNAPSHOT_DESCRIPTION_MAX = 100
+# characters never taken in a description: control characters, invisible format characters (a right-to-left
+# override would show another text than the one stored), lone surrogates (bytes that are not UTF-8), line breaks
+BAD_CHAR_CATEGORIES = {"Cc", "Cf", "Cs", "Zl", "Zp"}
+# snapper-set-config: the only settings of the "root" configuration Zypp Desk may write. A limit is N or N-M (keep
+# up to M; down to N when the disk is short of room), with small numbers; TIMELINE_CREATE is yes or no.
+LIMIT_RE = re.compile(r"(?P<lo>0|[1-9][0-9]{0,2})(-(?P<hi>0|[1-9][0-9]{0,2}))?")
+SNAPPER_LIMITS = {"NUMBER_LIMIT", "NUMBER_LIMIT_IMPORTANT"}
+SNAPPER_YES_NO = {"TIMELINE_CREATE"}
 RPMKEYS = "/usr/bin/rpmkeys"
 SHIPPED_KEYS = "/usr/lib/rpm/gnupg/keys"  # the keys openSUSE ships (openSUSE-build-key): never deleted from here
 ZYPP_DROPIN = "/etc/zypp/zypp.conf.d/50-zypp-desk.conf"
@@ -142,6 +162,37 @@ def flatpak_env(lang):
     return env
 
 
+def installed_leap():
+    """VERSION_ID of this openSUSE Leap ('16.0'), or None when it is not Leap."""
+    fields = {}
+    try:
+        with open(OS_RELEASE, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                k, sep, v = line.strip().partition("=")
+                if sep and not k.startswith("#"):
+                    fields[k] = v.strip().strip("\"'")
+    except OSError:
+        return None
+    if fields.get("ID") != "opensuse-leap" or not RELEASEVER_RE.fullmatch(fields.get("VERSION_ID", "")):
+        return None
+    return fields["VERSION_ID"]
+
+
+def leap_key(v):
+    major, minor = (int(x) for x in v.split("."))
+    return (14 if major == 42 else major, minor)  # 42.x came before 15.0
+
+
+def check_releasever(value):
+    if not RELEASEVER_RE.fullmatch(value):
+        die("release version not allowed")
+    mine = installed_leap()
+    if mine is None:
+        die("--releasever is only allowed on openSUSE Leap")
+    if leap_key(value) <= leap_key(mine):
+        die("--releasever must be newer than the installed Leap")
+
+
 def check_zypper_args(args):
     if not args:
         die("no zypper arguments")
@@ -154,12 +205,20 @@ def check_zypper_args(args):
         name = a.split("=", 1)[0]
         if name.startswith("--") and name in FORBIDDEN:
             die(f"option not allowed: {name}")
+    releasever = None
     i = 0
     while i < len(args):
         a = args[i]
         if not a.startswith("-"):
             break
         name = a.split("=", 1)[0]
+        if name == "--releasever":
+            if releasever is not None or "=" not in a:
+                die("--releasever is only allowed once, as --releasever=X.Y")
+            releasever = a.split("=", 1)[1]
+            check_releasever(releasever)
+            i += 1
+            continue
         if name in GLOBAL_WITH_VALUE:
             i += 1 if "=" in a else 2
             continue
@@ -172,6 +231,10 @@ def check_zypper_args(args):
         die("no zypper subcommand")
     if args[i] not in ALLOWED_SUBCOMMANDS:
         die(f"zypper subcommand not allowed: {args[i]}")
+    if releasever is not None and args[i] not in RELEASEVER_SUBCOMMANDS:
+        die("--releasever is only allowed with refresh and dup")
+    if any(x.split("=", 1)[0] == "--releasever" for x in args[i + 1:]):
+        die("option not allowed: --releasever")
 
 
 def run_zypper(args, lang):
@@ -364,20 +427,71 @@ def key_remove(fpr, lang):
     os.execve(cmd[0], cmd, clean_env(lang))
 
 
-def snapper(verb, args, lang):
-    if not os.path.exists(SNAPPER):
-        die("snapper is not installed", 1)
-    if verb == "snapper-list" and not args:
-        cmd = ["--jsonout", "-c", "root", "list", "--disable-used-space"]
-    elif verb in ("snapper-status", "snapper-undo") and len(args) == 2:
+def check_snapshot_description(text):
+    """snapper-create: one line of plain text, 1 to SNAPSHOT_DESCRIPTION_MAX characters, that does not start with
+    '-'. It goes to snapper as one argument (never through a shell)."""
+    if not text.strip():
+        die("the description is empty")
+    if len(text) > SNAPSHOT_DESCRIPTION_MAX:
+        die("the description is too long")
+    if text.startswith("-"):
+        die("the description must not start with '-'")
+    if any(unicodedata.category(ch) in BAD_CHAR_CATEGORIES for ch in text):
+        die("invalid character in the description")
+    return text
+
+
+def check_snapper_settings(args):
+    """snapper-set-config: KEY=VALUE, each key once, only NUMBER_LIMIT, NUMBER_LIMIT_IMPORTANT (N or N-M, N <= M,
+    0-999) and TIMELINE_CREATE (yes or no)."""
+    if not args:
+        die("nothing to set")
+    seen = set()
+    for a in args:
+        key, sep, value = a.partition("=")
+        if not sep or key in seen:
+            die(f"setting not allowed: {a}")
+        if key in SNAPPER_LIMITS:
+            m = LIMIT_RE.fullmatch(value)
+            if not m or (m.group("hi") is not None and int(m.group("lo")) > int(m.group("hi"))):
+                die(f"setting not allowed: {a}")
+        elif key in SNAPPER_YES_NO:
+            if value not in ("yes", "no"):
+                die(f"setting not allowed: {a}")
+        else:
+            die(f"setting not allowed: {a}")
+        seen.add(key)
+    return list(args)
+
+
+def check_snapper_args(verb, args):
+    """The arguments of snapper (always the "root" configuration) for a snapper-* command of the helper."""
+    if verb == "snapper-list" and args in ([], ["--used-space"]):
+        # the used space needs Btrfs quotas and takes a moment: only when asked (How many are kept…)
+        return ["--jsonout", "-c", "root", "list", *([] if args else ["--disable-used-space"])]
+    if verb in ("snapper-status", "snapper-undo") and len(args) == 2:
         pre, post = args
         if not (NUM_RE.fullmatch(pre) and NUM_RE.fullmatch(post) and int(pre) < int(post)):
             die("invalid snapshot numbers")
-        cmd = ["-c", "root", "status" if verb == "snapper-status" else "undochange", f"{pre}..{post}"]
-    elif verb == "snapper-rollback" and not args:
-        cmd = ["-c", "root", "rollback"]
-    else:
-        die(f"invalid arguments for {verb}")
+        return ["-c", "root", "status" if verb == "snapper-status" else "undochange", f"{pre}..{post}"]
+    if verb == "snapper-rollback" and not args:
+        return ["-c", "root", "rollback"]
+    if verb == "snapper-create" and len(args) == 1:
+        # no --cleanup-algorithm: snapper's cleanup (number, timeline, empty-pre-post) only deletes the snapshots
+        # that carry one, so a snapshot made by hand stays until someone deletes it
+        return ["-c", "root", "create", "--type", "single", "--print-number", "--description",
+                check_snapshot_description(args[0])]
+    if verb == "snapper-get-config" and not args:
+        return ["--jsonout", "-c", "root", "get-config"]
+    if verb == "snapper-set-config":
+        return ["-c", "root", "set-config", *check_snapper_settings(args)]
+    die(f"invalid arguments for {verb}")
+
+
+def snapper(verb, args, lang):
+    if not os.path.exists(SNAPPER):
+        die("snapper is not installed", 1)
+    cmd = check_snapper_args(verb, args)
     os.execve(SNAPPER, ["snapper", *cmd], clean_env(lang))
 
 
@@ -468,7 +582,7 @@ def main(argv):
         history()
     elif verb == "key-remove" and len(rest) == 1:
         key_remove(rest[0], lang)
-    elif verb in ("snapper-list", "snapper-status", "snapper-undo", "snapper-rollback"):
+    elif verb in SNAPPER_VERBS:
         snapper(verb, rest, lang)
     elif verb == "zypp-conf":
         zypp_conf(rest)

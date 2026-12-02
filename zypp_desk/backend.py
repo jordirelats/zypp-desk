@@ -689,3 +689,232 @@ def processes_using_deleted_files():
             procs.append(dict(pid=cols[0], user=cols[3], command=cols[4], service=cols[5] if len(cols) > 5 else ""))
     core = "No core libraries or services have been updated" not in p.stdout
     return dict(processes=procs, core_updated=core, text=p.stdout)
+
+
+# ------------------------------------------------------------------ retracted packages (Packages › Lists)
+
+def table_rows(text):
+    """The rows of one of zypper's plain tables (LC_ALL=C: the columns are split by '|'), each a list of its
+    columns, stripped; without the heading row and the rule under it."""
+    rows = []
+    heading = False
+    for line in (text or "").splitlines():
+        if "|" not in line:
+            continue
+        cols = [c.strip() for c in line.split("|")]
+        if set(line.strip()) <= {"-", "+", "|", " "}:
+            continue
+        if not heading:
+            heading = True  # the first row with columns is the heading (S | Name | …)
+            continue
+        rows.append(cols)
+    return rows
+
+
+def search_exact(names, kind="package"):
+    """search() for these exact names, all of them in one go (a few hundred per zypper call): the same dicts."""
+    names = [n for n in dict.fromkeys(names) if n and not n.startswith("-")]
+    found = {}
+    for i in range(0, len(names), 200):
+        chunk = names[i:i + 200]
+        root, code = xml(["search", "-t", kind, "--match-exact", "--", *chunk])
+        if code == EXIT_NO_MATCH:
+            continue
+        for s in root.iter("solvable"):
+            key = (s.get("name"), s.get("kind"))
+            found[key] = dict(name=key[0], kind=key[1], summary=s.get("summary", ""), status=s.get("status", ""),
+                              versions=[], installed=None)
+        root, _code = xml(["search", "-t", kind, "--match-exact", "--details", "--", *chunk])
+        for s in root.iter("solvable"):
+            key = (s.get("name"), s.get("kind"))
+            d = found.setdefault(key, dict(name=key[0], kind=key[1], summary="", status=s.get("status", ""),
+                                           versions=[], installed=None))
+            v = dict(edition=s.get("edition", ""), arch=s.get("arch", ""), repo=s.get("repository", ""),
+                     status=s.get("status", ""))
+            d["versions"].append(v)
+            if v["status"] == "installed":
+                d["installed"] = v
+    for d in found.values():
+        d["best"] = best_version(d["versions"])
+        d["updatable"] = False
+    return sorted(found.values(), key=lambda d: (d["name"], d["kind"]))
+
+
+def retracted(repo=None):
+    """The installed packages whose vendor retracted the version you have (an update that turned out to be bad:
+    zypper then never picks it by itself). zypper marks them with an R as the second character of the status column
+    of 'zypper search' ("man zypper", search); its XML output does not say it, so the plain table is read. The same
+    dicts as search(), each with "retracted": the editions of it that are retracted. A locked one shows an l there
+    instead (zypper gives the lock first), so it is not found. On Tumbleweed this list is almost always empty."""
+    p = run_c(["--no-refresh", "search", "--installed-only", "--details", "-t", "package",
+               *(["--repo", repo] if repo else [])])
+    if p.returncode == EXIT_NO_MATCH:
+        return []
+    if p.returncode not in OK_CODES:
+        raise ZypperError((p.stderr or p.stdout).strip()[-2000:] or
+                          _("zypper exited with code {code}.").format(code=p.returncode))
+    editions = {}
+    for cols in table_rows(p.stdout):
+        if len(cols) < 6:
+            continue
+        status, name, kind, edition = cols[:4]
+        if "R" in status and kind == "package" and name:
+            editions.setdefault(name, set()).add(edition)
+    if not editions:
+        return []
+    out = [d for d in search_exact(sorted(editions)) if d["name"] in editions]
+    for d in out:
+        d["retracted"] = sorted(editions[d["name"]])
+    return out
+
+
+# ------------------------------------------------------------------ downloading a package (the package card)
+# 'zypper download' runs as the normal user: it needs no password and installs nothing. It writes into a private
+# folder of this user (--pkg-cache-dir), and the files are then moved to the folder the user chose.
+
+NO_REPO_NAMES = ("(System Packages)", "@System", "")
+_SOURCE_RE = re.compile(r"^(?P<name>.+)-(?P<version>[^-]+)-(?P<release>[^-]+)\.(?:no)?src(?:\.rpm)?$")
+
+
+def without_epoch(edition):
+    """'1:2.3-4' → '2.3-4' (zypper writes the epoch only when it is not 0; rpm's file names never have it)."""
+    head, sep, rest = (edition or "").partition(":")
+    return rest if sep and head.isdigit() else (edition or "")
+
+
+def binary_target(name, info_dict):
+    """What 'zypper download' should fetch for the package card: the version zypper info describes (the one the
+    card shows, from the repository it comes from), as 'name.arch=version'. None when no enabled repository has it
+    (zypper info then says @System)."""
+    info_dict = info_dict or {}
+    version = (info_dict.get("Version") or "").strip()
+    repo = (info_dict.get("Repository") or "").strip()
+    if not version or repo in NO_REPO_NAMES:
+        return None
+    arch = (info_dict.get("Arch") or "").strip()
+    return f"{name}.{arch}={version}" if arch and arch not in ("src", "nosrc") else f"{name}={version}"
+
+
+def source_package(info_dict):
+    """(name, 'version-release') of the source package that zypper info names ('Source package : aha-0.5.1-1.23.src'),
+    or None when it does not say."""
+    text = ((info_dict or {}).get("Source package") or "").strip()
+    m = _SOURCE_RE.match(text)
+    if not m:
+        return None
+    return m.group("name"), f"{m.group('version')}-{m.group('release')}"
+
+
+def source_editions(name):
+    """[dict(edition, repo)] of the source packages with exactly this name in the enabled repositories, the newest
+    first. Empty when none has it (usually: the repository with the sources, like repo-source, is disabled)."""
+    from functools import cmp_to_key
+    root, code = xml(["search", "-t", "srcpackage", "--details", "--match-exact", "--", name])
+    if code == EXIT_NO_MATCH:
+        return []
+    out = [dict(edition=s.get("edition", ""), repo=s.get("repository", "")) for s in root.iter("solvable")
+           if s.get("name") == name and s.get("kind") == "srcpackage" and s.get("edition")]
+    return sorted(out, key=cmp_to_key(lambda a, b: vercmp(a["edition"], b["edition"])), reverse=True)
+
+
+def disabled_repos_like(*words):
+    """The names of the disabled repositories that look like one of these kinds ('debug', 'source'): the word in
+    their alias or name, or as a folder of their address (…/debug/…, …/source/…). [] when they cannot be read."""
+    try:
+        rs = repos()
+    except (ZypperError, OSError, ET.ParseError):
+        return []
+    out = []
+    for r in rs:
+        if r["enabled"]:
+            continue
+        text = f"{r['alias']} {r['name']}".lower()
+        url = (r.get("url") or "").lower()
+        if any(w in text or f"/{w}/" in url for w in words):
+            out.append(r["name"])
+    return out
+
+
+def package_download_dir():
+    """This user's private folder for the downloads of 'zypper download' (mode 0700); what an earlier run left
+    there (a closed window) more than a day ago is removed."""
+    import shutil
+    import time
+    base = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"),
+                        "zypp-desk", "package-downloads")
+    os.makedirs(base, mode=0o700, exist_ok=True)
+    now = time.time()
+    try:
+        old = [e for e in os.scandir(base) if e.name.startswith("download-") and e.is_dir(follow_symlinks=False)
+               and now - e.stat(follow_symlinks=False).st_mtime > 86400]
+    except OSError:
+        old = []
+    for e in old:
+        shutil.rmtree(e.path, ignore_errors=True)
+    return base
+
+
+def _free_name(folder, name):
+    """A name for `name` in `folder` that is not taken: 'x.rpm', then 'x (2).rpm', 'x (3).rpm'…"""
+    stem, ext = (name[:-len(".src.rpm")], ".src.rpm") if name.endswith(".src.rpm") else os.path.splitext(name)
+    candidate, i = name, 2
+    while os.path.lexists(os.path.join(folder, candidate)):
+        candidate = f"{stem} ({i}){ext}"
+        i += 1
+    return os.path.join(folder, candidate)
+
+
+def download(targets, folder, timeout=3600):
+    """Download packages without installing anything: 'zypper download' as this user (no password), into a
+    private folder of this user (--pkg-cache-dir, see package_download_dir), and then moved into `folder`. targets:
+    what zypper download takes ('aha.x86_64=0.5.1-1.23', 'srcpackage:aha=0.5.1-1.23'). Returns the paths of the
+    files in `folder`; a file that is already there with the same content stays as it is, one with another content
+    is never overwritten (the new one gets ' (2)'). Raises ZypperError with zypper's own words when nothing came.
+
+    Only for this computer: in a window that looks after another one, zypper would download there (the window
+    does not offer it)."""
+    import filecmp
+    import shutil
+    import tempfile
+    if host.is_remote():
+        raise ZypperError(_("Downloading a package is only possible in a window that looks after this computer."))
+    targets = [t for t in targets if t and not t.startswith("-")]
+    if not targets:
+        return []
+    if not os.path.isdir(folder):
+        raise ZypperError(_("The folder {folder} does not exist.").format(folder=folder))
+    tmp = tempfile.mkdtemp(prefix="download-", dir=package_download_dir())
+    try:
+        with ZYPPER_SLOTS:
+            p = host.run(["zypper", "--xmlout", "--non-interactive", "--no-refresh", "--pkg-cache-dir", tmp,
+                          "download", "--", *targets], capture_output=True, text=True, errors="replace", env=ENV_C,
+                         timeout=timeout)
+        try:
+            root, msgs = xml_of(p.stdout)
+        except (ZypperError, ET.ParseError):
+            root, msgs = None, []
+        inside = os.path.realpath(tmp) + os.sep
+        files = []
+        if root is not None:
+            for res in root.iter("download-result"):
+                for el in res.iter():
+                    path = el.get("path") if el.tag in ("localfile", "localpath") else None
+                    if path and os.path.realpath(path).startswith(inside) and os.path.isfile(path):
+                        files.append(os.path.realpath(path))
+        if not files:
+            errs = [t for k, t in msgs if k == "error" and t]
+            raise ZypperError("\n".join(errs) or (p.stderr or "").strip()[-2000:] or
+                              _("zypper exited with code {code}.").format(code=p.returncode))
+        out = []
+        for src in dict.fromkeys(files):
+            dest = os.path.join(folder, os.path.basename(src))
+            if os.path.isfile(dest) and not os.path.islink(dest) and filecmp.cmp(src, dest, shallow=False):
+                out.append(dest)  # already there, the same file
+                continue
+            if os.path.lexists(dest):
+                dest = _free_name(folder, os.path.basename(src))
+            shutil.move(src, dest)
+            out.append(dest)
+        return out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

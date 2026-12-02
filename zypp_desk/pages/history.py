@@ -2,24 +2,26 @@
 """History: what zypper changed, one transaction per row grouped by day, with the snapshots snapper took
 around each one. On the right, the card of the chosen change: what changed, the exact command, and
 (with snapper) comparing the files or undoing it. If the computer was started from an older snapshot, a
-band on top offers to keep it (snapper rollback).
+band on top offers to keep it (snapper rollback). With snapper's "root" configuration, the header also offers
+a snapshot made by hand (snapper create, kept until someone deletes it) and how many snapshots are kept
+(snapper get-config / set-config).
 
 zypper's history and snapper's list can only be read by root, so nothing is loaded until asked for.
 """
 
 from datetime import date, datetime, timedelta
 
-from PySide6.QtCore import QDate, QEvent, QLocale, QRect, QSize, Qt
+from PySide6.QtCore import QDate, QEvent, QLocale, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
-                               QSizePolicy, QSplitter, QStackedWidget, QStyle, QStyledItemDelegate, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QStyle, QStyledItemDelegate,
+                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import snapper
-from ..i18n import _, ngettext
+from .. import host, snapper
+from ..i18n import _, ngettext, pgettext
 from ..runner import PKEXEC_CANCELLED, Step
-from ..style import BLUE, ORANGE
+from ..style import BLUE, ORANGE, RED
 from ..tasks import run_async
 from ..ui import Card, Page, button, error_box, heading, icon, info_box, mono, muted
 
@@ -423,6 +425,206 @@ class FilesDialog(QDialog):
         self.text.setPlainText("\n".join(lines) if self.rows else _("snapper found no changed files."))
 
 
+# ------------------------------------------------------------------ snapshots by hand, and how many are kept
+class _Field(QLineEdit):
+    """A line of a question: Enter only ends the typing (the question's default button, "Not yet", would close it and
+    lose what was typed; and Enter never starts a change)."""
+
+    def keyPressEvent(self, ev):
+        super().keyPressEvent(ev)
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            ev.accept()
+
+
+class _Spin(QSpinBox):
+    """A number of a question: Enter only ends the typing, as _Field."""
+
+    def keyPressEvent(self, ev):
+        super().keyPressEvent(ev)
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            ev.accept()
+
+
+def _password_text():
+    """Whose password the question asks for, when the window looks after another computer (None: this one's)."""
+    if host.is_remote():
+        return _("It will ask for the root password of {computer}.").format(computer=host.name())
+    return None
+
+
+def description_problem_text(problem):
+    """Why the description is not taken, in words ('' when it is, or when nothing is written yet)."""
+    return {"long": _("At most {n} characters.").format(n=snapper.DESCRIPTION_MAX),
+            "dash": _("It cannot start with “-”."),
+            "character": _("It cannot have line breaks or invisible characters.")}.get(problem, "")
+
+
+class SnapshotDialog:
+    """"Take a snapshot now?": what to write on it, and the command that takes it (snapper create, without a cleanup
+    algorithm: snapper never deletes it by itself). exec() gives the description, or None."""
+
+    def __init__(self, parent):
+        from .. import question
+        self.question = question
+        field = QWidget()
+        fv = QVBoxLayout(field)
+        fv.setContentsMargins(0, 0, 0, 0)
+        fv.setSpacing(6)
+        lbl = question.label(_("What to write on it, to recognise it later:"))
+        fv.addWidget(lbl)
+        self.edit = _Field(field)
+        self.edit.setMaxLength(snapper.DESCRIPTION_MAX)
+        self.edit.setPlaceholderText(_("For example: Before trying a new driver"))
+        self.edit.setToolTip(_("A short text: snapper shows it next to the snapshot."))
+        lbl.setBuddy(self.edit)
+        fv.addWidget(self.edit)
+        self.problem = question.label("", small=True, color=RED)
+        self.problem.hide()
+        fv.addWidget(self.problem)
+        self.dlg = question.Question(
+            parent, _("Take a snapshot now?"), window_title=_("Snapshot"), icon_name="camera-photo",
+            lead=_("A snapshot keeps the system as it is now (not your home folder). If something goes wrong later, "
+                   "the system can go back to how it was."),
+            extra=[field, question.box("info", _("It is kept until you delete it: snapshots made by hand are not "
+                                                 "deleted on their own."))],
+            commands_=[self.command()], width=620, password_text=_password_text(),
+            buttons=[("no", _("Not yet"), False), ("yes", _("Yes, take it"), True)])
+        self.yes = self.dlg.buttons["yes"]
+        self.edit.textChanged.connect(self._changed)
+        self._changed()
+        QTimer.singleShot(0, self.edit, self.edit.setFocus)
+
+    def description(self):
+        return self.edit.text().strip()
+
+    def command(self):
+        return Step("snapper-create", [self.description()]).display()
+
+    def _changed(self, _text=None):
+        problem = snapper.description_problem(self.description())
+        why = description_problem_text(problem)
+        self.problem.setText(why)
+        self.problem.setVisible(bool(why))
+        self.yes.setEnabled(not problem)
+        self.yes.setToolTip(self.question.default_tip(False, [self.command()]) if not problem
+                            else why or _("Write first what it is for."))
+        self.dlg.set_commands([self.command()])
+
+    def exec(self):
+        key = self.dlg.exec()
+        desc = self.description()
+        self.dlg.deleteLater()
+        return desc if key == "yes" and not snapper.description_problem(desc) else None
+
+
+class LimitsDialog:
+    """"How many snapshots are kept?": snapper's limits of the "root" configuration (NUMBER_LIMIT,
+    NUMBER_LIMIT_IMPORTANT: from N to M) and the hourly snapshots (TIMELINE_CREATE), with how many there are now.
+    exec() gives the settings to write (only what changed: ['KEY=VALUE']), or None."""
+
+    def __init__(self, parent, conf, count=None, used=None):
+        from .. import question
+        self.question = question
+        self.current = snapper.current_settings(conf)
+        self.shown = {}  # what the question showed first (a value snapper had that could not be read: its default)
+        grid = QWidget()
+        g = QGridLayout(grid)
+        g.setContentsMargins(0, 0, 0, 0)
+        g.setHorizontalSpacing(12)
+        g.setVerticalSpacing(8)
+        g.setColumnStretch(2, 1)  # the numbers right after the words, as in the other questions
+        self.spins = {}
+        rows = [("NUMBER_LIMIT", _("Of each change of packages (before and after)"),
+                 _("Each change of packages takes two snapshots: one before it and one after it.")),
+                ("NUMBER_LIMIT_IMPORTANT", _("Of the important changes (the kernel, glibc…)"),
+                 _("The changes that touch the kernel, glibc, systemd and other packages the system needs to "
+                   "start: snapper keeps these apart."))]
+        for i, (key, text, tip) in enumerate(rows):
+            name = question.label(text)
+            # one line when it fits (a wrapped label in a grid is given the least room); longer words wrap
+            name.setMinimumWidth(min(name.fontMetrics().horizontalAdvance(text) + 4, 360))
+            name.setToolTip(tip)
+            g.addWidget(name, i, 0)
+            lo_v, hi_v = self.current[key] or snapper.DEFAULTS[key]
+            lo, hi = _Spin(grid), _Spin(grid)
+            floor = min(1, hi_v)  # "to" is at least 1 (0 would delete them all), unless snapper already has 0
+            hi.setRange(max(floor, lo_v), min(snapper.LIMIT_MAX, max(100, hi_v)))
+            hi.setValue(hi_v)
+            lo.setRange(0, hi_v)
+            lo.setValue(lo_v)
+            lo.setToolTip(_("When the disk is short of room, snapper deletes the oldest ones down to this many."))
+            hi.setToolTip(_("snapper keeps at most this many, and deletes the oldest ones."))
+            lo.valueChanged.connect(lambda v, h=hi, f=floor: (h.setMinimum(max(f, v)), self._changed()))
+            hi.valueChanged.connect(lambda v, low=lo: (low.setMaximum(v), self._changed()))
+            hb = QHBoxLayout()
+            hb.setSpacing(6)
+            hb.addWidget(question.label(pgettext("from N to M snapshots", "from"), small=True, muted=True,
+                                        wrap=False))
+            hb.addWidget(lo)
+            hb.addWidget(question.label(pgettext("from N to M snapshots", "to"), small=True, muted=True, wrap=False))
+            hb.addWidget(hi)
+            g.addLayout(hb, i, 1)
+            self.spins[key] = (lo, hi)
+            self.shown[key] = (lo_v, hi_v)
+        self.timeline = QCheckBox(_("Also take one every hour (timeline)"), grid)
+        self.timeline.setChecked(bool(self.current[snapper.TIMELINE_KEY]))
+        self.shown[snapper.TIMELINE_KEY] = self.timeline.isChecked()
+        self.timeline.setToolTip(_("snapper takes a snapshot every hour and keeps only some of them (by hour, day, "
+                                   "month and year). They take room on the disk too."))
+        self.timeline.toggled.connect(lambda _on: self._changed())
+        g.addWidget(self.timeline, len(rows), 0, 1, 2)
+        less = _("With fewer snapshots less history is kept, but less disk is used.")
+        if count is None:
+            usage = less
+        elif used is not None:
+            usage = ngettext("There is {n} now, which takes up at least {size}.",
+                             "There are {n} now, which take up at least {size}.", count).format(
+                n=count, size=QLocale().formattedDataSize(int(used), 1)) + " " + less
+        else:
+            usage = ngettext("There is {n} now.", "There are {n} now.", count).format(n=count) + " " + less
+        self.dlg = question.Question(
+            parent, _("How many snapshots are kept?"), window_title=_("Snapshots"), icon_name="camera-photo",
+            lead=_("snapper deletes the oldest ones when it has more than you say here. It does not touch the ones "
+                   "you make by hand."),
+            extra=[grid, question.box("info", usage)], commands_=[self.command()], width=640,
+            password_text=_password_text(),
+            buttons=[("no", _("Not yet"), False), ("yes", _("Save"), True)])
+        self.yes = self.dlg.buttons["yes"]
+        self._changed()
+
+    def values(self):
+        out = {key: (lo.value(), hi.value()) for key, (lo, hi) in self.spins.items()}
+        out[snapper.TIMELINE_KEY] = self.timeline.isChecked()
+        return out
+
+    def changes(self):
+        """What to write: what differs from snapper's settings; a setting that could not be read, only when it was
+        changed from what the question showed (Enter in a number, or a change undone, is not a change)."""
+        values = self.values()
+        touched = {k for k, v in values.items() if v != self.shown[k]}
+        return snapper.settings_to_write(self.current, values, touched)
+
+    def command(self):
+        """snapper set-config with what changed; with every value while nothing has (the button is off then)."""
+        settings = self.changes() or [f"{k}={snapper.setting_text(k, v)}" for k, v in self.values().items()]
+        return Step("snapper-set-config", settings).display()
+
+    def _changed(self):
+        if not hasattr(self, "dlg"):
+            return
+        changed = bool(self.changes())
+        self.yes.setEnabled(changed)
+        self.yes.setToolTip(self.question.default_tip(False, [self.command()]) if changed
+                            else _("Change a number or the box first: nothing has changed yet."))
+        self.dlg.set_commands([self.command()])
+
+    def exec(self):
+        key = self.dlg.exec()
+        settings = self.changes()
+        self.dlg.deleteLater()
+        return settings if key == "yes" and settings else None
+
+
 # ------------------------------------------------------------------ the card
 class TxCard(QWidget):
     def __init__(self, page, parent=None):
@@ -680,6 +882,15 @@ class HistoryPage(Page):
         self.stack = QStackedWidget(self)
         lay.addWidget(self.stack, 1)
 
+        # with snapper's "root" configuration (header_actions): both open a question first
+        self.b_take = button(_("Take a snapshot…"), "camera-photo", self.take_snapshot)
+        self.b_take.setToolTip(_("Asks first, then saves the system as it is now in a snapshot, which snapper keeps "
+                                 "until you delete it. It asks for the administrator password."))
+        self.b_limits = button(_("How many are kept…"), "configure", self.snapshot_limits)
+        self.b_limits.setToolTip(_("Shows how many snapshots snapper keeps before it deletes the oldest ones, and "
+                                   "lets you change it. Reading them asks for the administrator password; nothing "
+                                   "changes until you save."))
+
         # ------------------------------------------------ before loading
         empty = Card(None, self)
         column = QWidget(empty)
@@ -772,7 +983,8 @@ class HistoryPage(Page):
         ops.setToolTip(_("Every change made with Zypp Desk that installed, removed or updated packages, with what "
                          "it did and “Undo…”"))
         self.b_load.setVisible(self.stack.currentIndex() != 0)
-        return [ops, self.b_load]
+        snaps = [self.b_take, self.b_limits] if snapper.has_root_config() else []
+        return [ops, *snaps, self.b_load]
 
     @staticmethod
     def _load_tip():
@@ -1093,3 +1305,58 @@ class HistoryPage(Page):
             return
         info_box(self, _("Keep this snapshot"), _("Done. Restart the computer to start from it."))
         self.load()  # the band now says a restart is still to come
+
+    # ------------------------------------------------ a snapshot by hand
+    def take_snapshot(self):
+        desc = SnapshotDialog(self).exec()
+        if not desc:
+            return
+        st = Step("snapper-create", [desc])
+        self.ctx.run([st], _("Take a snapshot"), on_done=lambda ok: self._snapshot_taken(st))
+
+    def _snapshot_taken(self, st):
+        if st.code != 0:
+            return  # the terminal says why (or the password was not given)
+        n = snapper.created_number(st.output)
+        done = (_("Snapshot #{n} has been taken.").format(n=n) if n is not None
+                else _("The snapshot has been taken."))
+        info_box(self, _("Take a snapshot"), done + " " + _("snapper will not delete it by itself."))
+        if self.stack.currentIndex() == 1:
+            self.load()  # the list of snapshots again (the password is still remembered)
+
+    # ------------------------------------------------ how many snapshots are kept
+    def snapshot_limits(self):
+        cfg = Step("snapper-get-config", [], capture=True, lang="C")
+        lst = Step("snapper-list", ["--used-space"], capture=True, lang="C")
+        self.ctx.run([cfg, lst], _("Read how many snapshots are kept"),
+                     on_done=lambda ok: self._limits_read(cfg, lst))
+
+    def _limits_read(self, cfg, lst):
+        title = _("How many snapshots are kept")
+        if cfg.code != 0:
+            if cfg.code not in PKEXEC_CANCELLED and cfg.state != "skipped":
+                tail = "\n".join(cfg.output.strip().splitlines()[-6:])
+                error_box(self, title, _("snapper could not read its settings (exit code {code}).").format(
+                    code=cfg.code) + ("\n\n" + tail if tail else ""))
+            return
+        try:
+            conf = snapper.parse_config(cfg.output)
+        except ValueError:
+            error_box(self, title, _("snapper's settings could not be read."))
+            return
+        count = used = None
+        if lst.code == 0:  # without the list the question only leaves out how many there are
+            try:
+                count, used = snapper.tally(snapper.parse_snapper_list(lst.output))
+            except (ValueError, TypeError, AttributeError):
+                count = used = None
+        settings = LimitsDialog(self, conf, count, used).exec()
+        if not settings:
+            return
+        st = Step("snapper-set-config", settings)
+        self.ctx.run([st], _("Change how many snapshots are kept"), on_done=lambda ok: self._limits_saved(st))
+
+    def _limits_saved(self, st):
+        if st.code == 0:
+            info_box(self, _("How many snapshots are kept"),
+                     _("Saved. snapper applies the new numbers at its next cleanup, once a day."))

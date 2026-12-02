@@ -60,6 +60,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="0.8.0" date="2026-12-02">
+      <description>
+        <p>Choose whether a program comes from openSUSE or Flathub, see what a new Tumbleweed brings and how it is
+          going, take snapshots by hand, find the -devel and -debuginfo packages of what you have, download a package
+          without installing it, and use Zypp Desk on Leap and Slowroll.</p>
+      </description>
+    </release>
     <release version="0.7.1" date="2026-12-02">
       <description>
         <p>The card of a program shows its rating and its screenshots, and the reviews other people wrote.</p>

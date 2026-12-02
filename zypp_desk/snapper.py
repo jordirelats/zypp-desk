@@ -14,6 +14,9 @@
 - snapper's zypp plugin takes a 'pre' snapshot when libzypp starts changing packages and a 'post'
   one when it ends. 'snapper --jsonout list' gives them with their date; a transaction is matched to
   the pair whose time window contains it.
+- A snapshot made by hand ('snapper create' without a cleanup algorithm: snapper's cleanup never deletes it), and
+  how many snapshots snapper keeps ('snapper get-config' / 'set-config' of the "root" configuration): the rules the
+  window checks before asking the helper, which checks them again as root.
 What is read here (snapper, the mounts, rpm) is of the computer the window looks after (host.py).
 """
 
@@ -24,6 +27,7 @@ import re
 import shlex
 import subprocess
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -233,6 +237,7 @@ class Snapshot:
     userdata: dict = field(default_factory=dict)
     default: bool = False
     active: bool = False
+    used_space: int = None     # bytes only this snapshot uses (snapper knows it with Btrfs quotas), or None
 
 
 @dataclass
@@ -504,6 +509,23 @@ def _key(row, *names):
     return None
 
 
+_SIZE_RE = re.compile(r"([0-9]+(?:[.,][0-9]+)?)\s*([KMGTPE]i?B|B)?", re.IGNORECASE)
+_UNIT = {"B": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30, "T": 1 << 40, "P": 1 << 50, "E": 1 << 60}
+
+
+def _bytes(value):
+    """A size of snapper's list in bytes: a number of bytes (--jsonout), or a text like '1.25 GiB'; None when it
+    says nothing (no Btrfs quotas: snapper does not know it)."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value) if value >= 0 else None
+    m = _SIZE_RE.fullmatch(str(value).strip())
+    if not m:
+        return None
+    return int(float(m.group(1).replace(",", ".")) * _UNIT[(m.group(2) or "B")[0].upper()])
+
+
 def parse_snapshot_date(text):
     """(epoch or None, naive datetime or None). With a time zone the moment is exact; without one it is
     kept naive and read later as local time or as UTC (see match_snapshots)."""
@@ -558,7 +580,8 @@ def parse_snapper_list(text):
             date_text=str(_key(r, "date", "time") or ""), when=when, naive=naive,
             user=str(_key(r, "user") or ""), cleanup=str(_key(r, "cleanup", "cleanup-algorithm") or ""),
             description=str(_key(r, "description") or ""), userdata=ud if isinstance(ud, dict) else {},
-            default=_bool(_key(r, "default", "is-default")), active=_bool(_key(r, "active", "is-active"))))
+            default=_bool(_key(r, "default", "is-default")), active=_bool(_key(r, "active", "is-active")),
+            used_space=_bytes(_key(r, "used-space", "used_space", "used space"))))
     posts = {s.pre_number: s for s in info.snapshots if s.type == "post" and s.pre_number is not None}
     for s in sorted(info.snapshots, key=lambda x: x.number):
         if s.type == "pre" and s.number != 0:
@@ -704,6 +727,176 @@ def snapper_installed():
         except OSError:
             return False  # it does not answer: asked again next time
     return _installed_there[dest]
+
+
+# ------------------------------------------------------------------ snapshots by hand, and how many are kept
+CONFIG_ROOT = "/etc/snapper/configs/root"  # snapper's configuration of / (on openSUSE with Btrfs, made at install)
+DESCRIPTION_MAX = 100  # the helper takes the same (SNAPSHOT_DESCRIPTION_MAX)
+# control characters, invisible format characters (a right-to-left override shows another text than the one
+# stored), lone surrogates (bytes that are not UTF-8) and line breaks: the helper refuses them too
+_BAD_CATEGORIES = {"Cc", "Cf", "Cs", "Zl", "Zp"}
+LIMIT_KEYS = ("NUMBER_LIMIT", "NUMBER_LIMIT_IMPORTANT")
+TIMELINE_KEY = "TIMELINE_CREATE"
+LIMIT_MAX = 999  # the helper takes numbers of up to three digits
+# what snapper uses when its configuration does not say (snapper-configs(5))
+DEFAULTS = {"NUMBER_LIMIT": (50, 50), "NUMBER_LIMIT_IMPORTANT": (10, 10), TIMELINE_KEY: False}
+_LIMIT_RE = re.compile(r"(0|[1-9][0-9]{0,2})(?:-(0|[1-9][0-9]{0,2}))?")
+_CONF_KEY_RE = re.compile(r"[A-Z][A-Z0-9_]*")
+_CONF_ROW_RE = re.compile(r"^\s*([A-Z][A-Z0-9_]*)\s*[|│]\s*(.*?)\s*$")
+_root_config_there = {}  # another computer → whether it has the "root" configuration (as _installed_there)
+
+
+def _root_config_present():
+    try:
+        host.stat(CONFIG_ROOT)
+        return True
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except PermissionError:
+        return True  # the folder cannot be looked into as the user: reading it as root will tell
+
+
+def has_root_config():
+    """Whether snapper is installed and has the configuration "root" (the snapshots of /): then History offers
+    "Take a snapshot…" and "How many are kept…". Asked in the window's own thread, so on another computer the answer
+    is asked once and kept."""
+    if not snapper_installed():
+        return False
+    if not host.is_remote():
+        return _root_config_present()
+    dest = host.target()["dest"]
+    if dest not in _root_config_there:
+        try:
+            _root_config_there[dest] = _root_config_present()
+        except OSError:
+            return False  # it does not answer: asked again next time
+    return _root_config_there[dest]
+
+
+def description_problem(text):
+    """Why a description of a snapshot made by hand is not taken: 'empty', 'long', 'dash' (it starts with '-'),
+    'character' (a control or invisible character, a line break); '' when it is taken. The same rules as the
+    helper's check_snapshot_description."""
+    if not text.strip():
+        return "empty"
+    if len(text) > DESCRIPTION_MAX:
+        return "long"
+    if text.startswith("-"):
+        return "dash"
+    if any(unicodedata.category(ch) in _BAD_CATEGORIES for ch in text):
+        return "character"
+    return ""
+
+
+def created_number(output):
+    """The number of the snapshot 'snapper create --print-number' made (its last line), or None."""
+    for line in reversed((output or "").splitlines()):
+        line = line.strip()
+        if line:
+            return int(line) if re.fullmatch(r"[0-9]{1,9}", line) else None
+    return None
+
+
+def _conf_text(v):
+    if v is True:
+        return "yes"
+    if v is False:
+        return "no"
+    return str(v)
+
+
+def _config_from(data, depth=0):
+    """{KEY: value} out of snapper's JSON: one object of strings, a list of {key, value}, or either of them one or
+    two levels down (inside the name of the configuration)."""
+    if isinstance(data, dict):
+        flat = {k: _conf_text(v) for k, v in data.items()
+                if isinstance(k, str) and _CONF_KEY_RE.fullmatch(k) and isinstance(v, (str, int, bool))}
+        if flat:
+            return flat
+        if depth < 2:
+            for v in data.values():
+                found = _config_from(v, depth + 1)
+                if found:
+                    return found
+    elif isinstance(data, list):
+        out = {}
+        for row in data:
+            if isinstance(row, dict):
+                k, v = _key(row, "key", "Key", "name"), _key(row, "value", "Value")
+                if isinstance(k, str) and _CONF_KEY_RE.fullmatch(k) and v is not None:
+                    out[k] = _conf_text(v)
+        return out
+    return {}
+
+
+def parse_config(text):
+    """snapper get-config: {KEY: value}. With --jsonout, a JSON object; the table ('KEY | value') is read too.
+    ValueError when there is neither."""
+    out = {}
+    try:
+        out = _config_from(_first_json(text or ""))
+    except ValueError:
+        pass
+    if not out:
+        for line in (text or "").splitlines():
+            m = _CONF_ROW_RE.match(line)
+            if m:
+                out[m.group(1)] = m.group(2)
+    if not out:
+        raise ValueError("no settings in snapper's output")
+    return out
+
+
+def parse_limit(text):
+    """'2-10' → (2, 10), '10' → (10, 10); None when it is not a limit Zypp Desk can write back."""
+    m = _LIMIT_RE.fullmatch((text or "").strip())
+    if not m:
+        return None
+    lo = int(m.group(1))
+    hi = int(m.group(2)) if m.group(2) is not None else lo
+    return (lo, hi) if lo <= hi else None
+
+
+def current_settings(conf):
+    """{NUMBER_LIMIT: (lo, hi), NUMBER_LIMIT_IMPORTANT: (lo, hi), TIMELINE_CREATE: bool} as snapper uses them now:
+    snapper's default when the configuration does not have the key, None when its value cannot be read (then the
+    window shows the default, and writes it only if you change it)."""
+    out = {}
+    for key in LIMIT_KEYS:
+        out[key] = parse_limit(conf[key]) if key in conf else DEFAULTS[key]
+    value = conf.get(TIMELINE_KEY)
+    out[TIMELINE_KEY] = DEFAULTS[TIMELINE_KEY] if value is None else {"yes": True, "no": False}.get(value.strip())
+    return out
+
+
+def setting_text(key, value):
+    """The value as snapper writes it: 'yes'/'no' for TIMELINE_CREATE; 'N' or 'N-M' for a limit."""
+    if key == TIMELINE_KEY:
+        return "yes" if value else "no"
+    lo, hi = value
+    return str(hi) if lo == hi else f"{lo}-{hi}"
+
+
+def settings_to_write(current, wanted, touched=()):
+    """['KEY=VALUE'] of what differs from the current settings (current_settings), in a fixed order. A setting that
+    could not be read (None) is only written when it was touched."""
+    out = []
+    for key in (*LIMIT_KEYS, TIMELINE_KEY):
+        if key not in wanted:
+            continue
+        new, old = wanted[key], current.get(key)
+        if (old is None and key in touched) or (old is not None and new != old):
+            out.append(f"{key}={setting_text(key, new)}")
+    return out
+
+
+def tally(info):
+    """(how many snapshots there are, the bytes they use or None): not counting #0 (the system as it is now). The
+    bytes are what each one uses on its own, added up (snapper knows it only with Btrfs quotas): together they use
+    at least that much."""
+    snaps = [s for s in info.snapshots if s.number != 0]
+    sizes = [s.used_space for s in snaps if s.used_space is not None]
+    return len(snaps), (sum(sizes) if sizes else None)
 
 
 # ------------------------------------------------------------------ what a snapshot of / does not hold

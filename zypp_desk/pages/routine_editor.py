@@ -13,9 +13,9 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QLabel, QLayout, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
                                QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
-from .. import routine
+from .. import distro, routine
 from ..i18n import _
-from ..style import BLUE, GREEN, RED
+from ..style import BLUE, GREEN, ORANGE, RED
 from ..ui import button, heading, hline, icon, mono, muted, plain, tool
 
 MIME = "application/x-zypp-desk-routine-step"
@@ -26,17 +26,34 @@ kind_title = routine.kind_title  # one name per kind of step, also in the routin
 
 def add_title(kind):
     """The shorter name on the "+ Add a step" buttons."""
-    if kind == "download":
+    if kind in ("download", "download-update"):
         return _("Download the updates")
+    if kind == "download-patch":
+        return _("Download the patches")
     if kind == "custom":
         return _("Own command…")
     return kind_title(kind)
 
 
-def kind_help(kind):
+def kind_help(kind, system=None):
+    """What a kind of step does, in words. Tumbleweed and Slowroll are updated with dup, Leap with the patches and
+    update (distro.py)."""
+    system = distro.kind() if system is None else system
+    if kind == "dup" and system == distro.LEAP:
+        return _("Bring every package to the newest version the repositories have. On Leap it is only for moving "
+                 "to a new Leap version: to update, use the patches and update.")
+    if kind == "dup" and system == distro.SLOWROLL:
+        return _("Bring the whole system to the newest version. This is how Slowroll is updated.")
+    if kind == "update" and system == distro.LEAP:
+        return _("Update the installed packages to their newest versions. With the patches, this is how Leap is "
+                 "updated.")
     return {
         "refresh": _("Get the newest package lists from your repositories."),
         "download": _("Fetch everything the update needs. A later step installs it quickly."),
+        "download-update": _("Fetch everything the update needs. A later step installs it quickly."),
+        "download-patch": _("Fetch the packages of the patches. A later step installs them quickly."),
+        "patch": _("Install the fixes (security and bug fixes) that openSUSE publishes for your Leap. If one of "
+                   "them updates zypper itself, the step runs once more."),
         "dup": _("Bring the whole system to the newest version. This is how Tumbleweed is updated."),
         "update": _("Update the installed packages, without the bigger changes that dup makes."),
         "flatpak": _("Update the apps you installed with Flatpak."),
@@ -199,15 +216,15 @@ class StepCard(QWidget):
         body = QVBoxLayout()
         body.setSpacing(8)
         self.combo = QComboBox(self.frame)
-        for k in routine.KINDS:
+        kinds = routine.kinds()  # this openSUSE's: on Leap the patches and update, no dup
+        for k in kinds:
             self.combo.addItem(kind_title(k), k)
             self.combo.setItemData(self.combo.count() - 1, kind_help(k), Qt.ItemDataRole.ToolTipRole)
         self.combo.setMinimumWidth(330)
         f = self.combo.font()
         f.setBold(True)
         self.combo.setFont(f)
-        self.combo.setCurrentIndex(routine.KINDS.index(item["kind"]) if item["kind"] in routine.KINDS
-                                   else routine.KINDS.index("custom"))
+        self.combo.setCurrentIndex(kinds.index(item["kind"]) if item["kind"] in kinds else kinds.index("custom"))
         self.combo.currentIndexChanged.connect(self._kind_changed)
         body.addWidget(self.combo, 0, Qt.AlignmentFlag.AlignLeft)
 
@@ -310,8 +327,11 @@ class StepCard(QWidget):
     def _check(self):
         item = self.editor.items[self.index]
         err = routine.item_error(item) if item["kind"] == "custom" else None
-        self.custom_err.setText(err or "")
-        self.custom_err.setVisible(bool(err))
+        # a step that is allowed but not meant for this openSUSE (a dup on Leap): said in orange, it can be saved
+        warn = None if err else routine.item_warning(item)
+        self.custom_err.setText(err or warn or "")
+        self.custom_err.setStyleSheet(f"color: {RED if err else ORANGE};")
+        self.custom_err.setVisible(bool(err or warn))
 
     def _set_opt(self, opt, on):
         opts = self.editor.items[self.index]["opts"]
@@ -463,7 +483,7 @@ class RoutineEditorDialog(QDialog):
         sv.addWidget(add_lbl)
         add_box = QWidget(steps_page)
         add_flow = FlowLayout(add_box, hspacing=6, vspacing=6)
-        for kind in routine.KINDS:
+        for kind in routine.kinds():
             b = QPushButton(add_title(kind), add_box)
             b.setToolTip(_("Adds this step at the end of the routine. Nothing runs now.") + "\n" + kind_help(kind))
             b.setAutoDefault(False)
@@ -534,7 +554,7 @@ class RoutineEditorDialog(QDialog):
         foot.addStretch(1)
         usual = button(_("Back to the usual routine…"), None, self.back_to_usual)
         usual.setToolTip(_("Asks first, then replaces these steps with the usual routine (nothing is saved until "
-                           "you save the routine):") + "\n" + routine.DEFAULT_ROUTINE)
+                           "you save the routine):") + "\n" + routine.default_routine())
         cancel = button(_("Cancel"), None, self.reject)
         cancel.setToolTip(_("Close without saving: your routine stays as it was."))
         # it saves the routine only: nothing runs (that is "Update everything" on the Updates page)
@@ -656,9 +676,9 @@ class RoutineEditorDialog(QDialog):
         if not ask_usual(self):
             return
         if self.in_hand_mode():
-            self.text_edit.setPlainText(routine.DEFAULT_ROUTINE)
+            self.text_edit.setPlainText(routine.default_routine())
         else:
-            self.items = routine.to_items(routine.DEFAULT_ROUTINE)
+            self.items = routine.to_items(routine.default_routine())
             self.rebuild()
 
     def open_proposals(self):
@@ -711,7 +731,7 @@ def ask_usual(parent):
     """"Replace these steps with the usual routine?": buttons that say what they do, and Enter keeps the steps."""
     box = QMessageBox(QMessageBox.Icon.Question, _("Back to the usual routine"),
                       _("Replace these steps with the usual routine? Nothing is saved until you save the routine.")
-                      + "\n\n" + routine.DEFAULT_ROUTINE, QMessageBox.StandardButton.NoButton, parent)
+                      + "\n\n" + routine.default_routine(), QMessageBox.StandardButton.NoButton, parent)
     keep = box.addButton(_("Keep these steps"), QMessageBox.ButtonRole.RejectRole)
     use = box.addButton(_("Use the usual routine"), QMessageBox.ButtonRole.AcceptRole)
     box.setDefaultButton(keep)

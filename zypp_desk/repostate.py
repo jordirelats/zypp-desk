@@ -15,13 +15,18 @@ Only the repositories that are rebuilt for each Tumbleweed version (rebuilt_for_
 Tumbleweed or Factory, Packman, VideoLAN) can be "behind": a company's repository (Brave, Google Chrome,
 Visual Studio Code…) publishes when the company releases something, so a problem it causes does not go
 away by waiting a day or two.
+
+Slowroll (distro.py) is Tumbleweed published about once a month: everything here applies to it, with its own
+addresses (…/slowroll/repo/oss). Leap has no "Tumbleweed version": its fixes come as patches, every day, and its
+new versions years apart (distro.check_new_leap). On Leap tumbleweed_published() is None, so nothing is "behind"
+and the mirrors are never "settling".
 """
 
 import os
 import re
 import time
 
-from . import backend, host
+from . import backend, distro, host
 
 RAW = "/var/cache/zypp/raw"
 HOUR = 3600
@@ -74,24 +79,34 @@ def _published_in(data):
     return max(stamps) if stamps else None
 
 
+def _slowroll():
+    return distro.kind() == distro.SLOWROLL
+
+
 def is_tumbleweed(repo):
-    """repo: a dict from backend.repos() (alias, url…). True for Tumbleweed's main repository (oss)."""
+    """repo: a dict from backend.repos() (alias, url…). True for Tumbleweed's main repository (oss); on Slowroll,
+    for Slowroll's."""
     url = repo.get("url") or ""
     alias = repo.get("alias") or ""
     if "non-oss" in url or "non-oss" in alias:
         return False
-    return bool(re.search(r"tumbleweed/repo/oss", url, re.I) or _TW_ALIAS.match(alias))
+    return bool(re.search(r"tumbleweed/repo/oss", url, re.I) or _TW_ALIAS.match(alias)
+                or (_slowroll() and re.search(r"slowroll/repo/oss", url, re.I)))
 
 
 def tumbleweed_family(repo):
-    """True for any repository of Tumbleweed itself (oss, non-oss, update, openh264…): they are never 'behind'."""
+    """True for any repository of Tumbleweed itself (oss, non-oss, update, openh264…): they are never 'behind'.
+    On Slowroll, Slowroll's own."""
     url = repo.get("url") or ""
     return bool(re.search(r"download\.opensuse\.org/(tumbleweed|update/tumbleweed)|codecs\.opensuse\.org", url, re.I)
-                or (repo.get("alias") or "").startswith("openSUSE:") or is_tumbleweed(repo))
+                or (repo.get("alias") or "").startswith("openSUSE:") or is_tumbleweed(repo)
+                or (_slowroll() and re.search(r"(download|cdn)\.opensuse\.org/(update/)?slowroll", url, re.I)))
 
 
-# OBS projects built for Tumbleweed or Factory ('…/repositories/home:/x/openSUSE_Tumbleweed/', also on a mirror)
+# OBS projects built for Tumbleweed or Factory ('…/repositories/home:/x/openSUSE_Tumbleweed/', also on a mirror);
+# on Slowroll also the ones built for it (openSUSE_Slowroll)
 _OBS_TW = re.compile(r"/repositories/.+(tumbleweed|factory)", re.I)
+_OBS_SR = re.compile(r"/repositories/.+slowroll", re.I)
 
 
 def rebuilt_for_tumbleweed(repo):
@@ -103,7 +118,7 @@ def rebuilt_for_tumbleweed(repo):
     name = (repo.get("name") or "").lower()
     if tumbleweed_family(repo):
         return False
-    if _OBS_TW.search(url):
+    if _OBS_TW.search(url) or (_slowroll() and _OBS_SR.search(url)):
         return True
     return any(word in text for word in ("packman", "videolan") for text in (url, alias, name))
 
@@ -112,13 +127,14 @@ _URL = re.compile(r"(?:https?|ftp)://[^\s'\"<>]+", re.I)
 # the path of Tumbleweed's own repositories on any mirror; not '…/openSUSE_Tumbleweed/' (OBS) nor
 # '…/SuSE/Tumbleweed/' (VideoLAN)
 _TW_PATH = re.compile(r"/tumbleweed/repo/(oss|non-oss)(/|$)|/update/tumbleweed(/|$)", re.I)
+_SR_PATH = re.compile(r"/slowroll/repo/(oss|non-oss)(/|$)|/update/slowroll(/|$)", re.I)
 
 
 def names_tumbleweed(text):
     """True when a line of zypper's output names a file or a repository of Tumbleweed itself (its address on any
     mirror, or the alias of its repositories in quotes), not an OBS project or VideoLAN built for Tumbleweed."""
     text = text or ""
-    if any(_TW_PATH.search(url) for url in _URL.findall(text)):
+    if any(_TW_PATH.search(url) or (_slowroll() and _SR_PATH.search(url)) for url in _URL.findall(text)):
         return True
     return any(_TW_ALIAS.match(a) or re.fullmatch(r"(openSUSE:)?update-tumbleweed", a, re.I)
                for a in re.findall(r"'([^'\s]+)'", text))
@@ -126,7 +142,10 @@ def names_tumbleweed(text):
 
 def tumbleweed_published(repos=None, raw=RAW):
     """When the Tumbleweed version you get now was published (Unix time), or None. repos: backend.repos(), or
-    None to look at the cache folder names only."""
+    None to look at the cache folder names only. On Slowroll, the Slowroll version; on Leap always None: its main
+    repository (also 'repo-oss') is the version it came out with, and its updates come as patches."""
+    if distro.kind() == distro.LEAP:
+        return None
     aliases = [r["alias"] for r in (repos or []) if r.get("enabled", True) and is_tumbleweed(r)]
     if not aliases:
         try:

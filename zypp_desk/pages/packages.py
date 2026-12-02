@@ -4,15 +4,15 @@
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QIcon
-from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLineEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLineEdit, QMenu, QToolButton, QTreeWidget,
+                               QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import appicons, backend
+from .. import appicons, backend, devel, question
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, RED, dot
 from ..tasks import run_async
-from ..txqueue import Action
-from ..ui import Card, Chip, FlowLayout, Page, RoomSplitter, button, icon, muted, rich_tip, tool
+from ..txqueue import Action, TxQueue
+from ..ui import Card, Chip, FlowLayout, Page, RoomSplitter, button, error_box, icon, info_box, muted, rich_tip, tool
 from .markbar import MarkBar, amp, is_checked
 from .pkgdetails import PackageDetails
 
@@ -105,10 +105,13 @@ class PackagesPage(Page):
                 "recommended": _("Show the recommended packages that are not installed (zypper packages "
                                  "--recommended). It only shows them."),
                 "suggested": _("Show the suggested packages that are not installed (zypper packages --suggested). "
-                               "It only shows them.")}
+                               "It only shows them."),
+                "retracted": _("Show the installed packages that their vendor retracted: an update that turned out "
+                               "to be bad (zypper search marks them with an R). It only shows them.")}
         self.list_chips = {}
         for key, label in (("orphaned", _("Orphaned")), ("unneeded", _("Unneeded")),
-                           ("recommended", _("Recommended")), ("suggested", _("Suggested"))):
+                           ("recommended", _("Recommended")), ("suggested", _("Suggested")),
+                           ("retracted", _("Retracted"))):
             b = Chip(label)
             b.setToolTip(tips[key])
             b.clicked.connect(lambda _c=False, k=key: self.search(special=k))
@@ -185,6 +188,171 @@ class PackagesPage(Page):
         self._details_timer.timeout.connect(lambda: self._load_details(self.tree.currentItem()))
         self._statuses_stale = False
         self._dots = {}
+        self._make_more()
+
+    # ------------------------------------------------------------ the header: More ▾
+    def _make_more(self):
+        """"More ▾" in the header: the -devel or the -debuginfo packages of what you have, to the queue (a question
+        first). Made once, without a parent: the window takes it away and puts it back with the page (as
+        Repositories does with its own). Never show() or hide() it while it has no parent."""
+        more = QToolButton()
+        more.setText(_("More"))
+        more.setIcon(icon("application-menu", "overflow-menu", "open-menu-symbolic"))
+        more.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._more_tip = _("Less common actions on packages: the -devel or the -debuginfo packages of what you have")
+        more.setToolTip(self._more_tip)
+        menu = QMenu(more)
+        menu.setToolTipsVisible(True)
+        self.a_devel = menu.addAction(icon("list-add"), _("Put the -devel packages of what you have in the queue…"),
+                                      lambda: self.queue_extras("devel"))
+        self.a_devel.setToolTip(_("Looks in your repositories for the -devel package of every package you have (for "
+                                  "example glibc-devel for glibc): the files to build programs that use it. A "
+                                  "question says how many first; then they go to the queue (zypper install). "
+                                  "Nothing is installed until you apply the queue."))
+        self.a_debuginfo = menu.addAction(icon("list-add"),
+                                          _("Put the -debuginfo packages of what you have in the queue…"),
+                                          lambda: self.queue_extras("debuginfo"))
+        self.a_debuginfo.setToolTip(_("Looks in your repositories for the -debuginfo package of the same version of "
+                                      "every package you have: what a debugger (gdb) or a crash report needs. A "
+                                      "question says how many first; then they go to the queue (zypper install). "
+                                      "They are usually in a repository of their own (repo-debug), disabled until "
+                                      "you enable it."))
+        more.setMenu(menu)
+        self.b_more = more
+        self._extras_busy = False
+        self._more_flash = QTimer(self)  # "In the queue ✓" for a moment after the question's yes
+        self._more_flash.setSingleShot(True)
+        self._more_flash.setInterval(1600)
+        self._more_flash.timeout.connect(lambda: self.b_more.setText(_("More")))
+
+    def header_actions(self):
+        return [self.b_more]
+
+    @staticmethod
+    def _extras_title(kind):
+        return {"devel": _("-devel packages"), "debuginfo": _("-debuginfo packages")}[kind]
+
+    def queue_extras(self, kind):
+        """Look for the -devel (or -debuginfo) packages of what you have; a question; with its yes, to the queue."""
+        if self._extras_busy:
+            return
+        self._extras_busy = True
+        self.b_more.setEnabled(False)
+        self.b_more.setText(_("Looking…"))
+        self.b_more.setToolTip(_("Looking in your repositories for the {kind} packages of what you have…").format(
+            kind="-" + kind))
+        run_async(devel.find, kind, on_done=lambda res, err, k=kind: self._extras_found(k, res, err))
+
+    def _extras_done(self):
+        self._extras_busy = False
+        self.b_more.setEnabled(True)
+        self.b_more.setText(_("More"))
+        self.b_more.setToolTip(self._more_tip)
+
+    def _extras_found(self, kind, res, err):
+        self._extras_done()
+        title = self._extras_title(kind)
+        if err:
+            error_box(self, title, _("The search failed: {error}").format(error=str(err)[:300]))
+            return
+        if not res["targets"]:
+            info_box(self, title, self._extras_none_text(res))
+            return
+        if self._ask_extras(res):
+            with self.ctx.queue.batch():
+                for target, name in zip(res["targets"], res["missing"]):
+                    self.ctx.queue.add(Action("install", target, package=name))
+            self.b_more.setText(_("In the queue ✓"))  # the press shows (the buttons' rules)
+            self._more_flash.start()
+
+    @staticmethod
+    def _extras_none_text(res):
+        """Why nothing goes to the queue, in words."""
+        kind, matching, other, off = res["kind"], res["matching"], res["other"], res["off"]
+        if kind == "debuginfo" and other:
+            return ngettext("None of the same version as the package you have: {n} package you have has a "
+                            "-debuginfo package only for another version. Update it first, and look again.",
+                            "None of the same version as the packages you have: {n} packages you have have a "
+                            "-debuginfo package only for another version. Update them first, and look again.",
+                            len(other)).format(n=len(other))
+        if matching:
+            return ngettext("Nothing to add: the package you have with a {kind} package in your repositories "
+                            "already has it.",
+                            "Nothing to add: the {n} packages you have with a {kind} package in your repositories "
+                            "already have it.", matching).format(n=matching, kind="-" + kind)
+        if kind == "debuginfo":
+            text = (_("Your enabled repositories have no -debuginfo packages.") if not res["available"] else
+                    _("No package you have has a -debuginfo package in your enabled repositories."))
+            if off:
+                return text + " " + _("They are usually in a repository of their own, which is disabled: {names}. "
+                                      "Enable it in Repositories, refresh it, and look again.").format(
+                    names=", ".join(off))
+            return text + " " + _("They are usually in a repository of their own (for openSUSE, repo-debug): add "
+                                  "or enable it in Repositories, refresh it, and look again.")
+        if not res["available"]:
+            return _("Your enabled repositories have no -devel packages.")
+        return _("No package you have has a -devel package in your enabled repositories.")
+
+    def _extras_command(self, targets):
+        """The command the queue will run for them (the queue's own code and settings), shortened: the names after
+        the third are only "…"."""
+        try:
+            q = TxQueue(getattr(self.ctx.queue, "settings", None) or {})
+            for t in targets[:3]:
+                q.add(Action("install", t, package=t))
+            cmd = "\n".join(st.display() for st in q.steps())
+        except Exception:  # only information
+            cmd = "zypper -n install -- " + " ".join(targets[:3])
+        return cmd + (" …" if len(targets) > 3 else "")
+
+    def _ask_extras(self, res):
+        """The question of maqueta G: how many, their names folded, a warning (they can take a lot), the command.
+        True with its yes. It only puts them in the queue: not green."""
+        kind, n, matching = res["kind"], len(res["targets"]), res["matching"]
+        if kind == "devel":
+            title = ngettext("Put the -devel package of {n} package in the queue?",
+                             "Put the -devel packages of {n} packages in the queue?", n).format(n=n)
+            lead = " ".join([
+                ngettext("Of the packages you have, {n} has a -devel package in your repositories.",
+                         "Of the packages you have, {n} have a -devel package in your repositories.",
+                         matching).format(n=matching),
+                ngettext("{n} of them is missing.", "{n} of them are missing.", n).format(n=n),
+                _("They are the files to build programs that use their libraries.")])
+            what = ngettext("{n} -devel package", "{n} -devel packages", n).format(n=n)
+            detail = _("Only the ones that belong to a package you have.")
+            warning = (_("It is a lot: it may take several GiB. If you only need a few, look for them in Packages.")
+                       if n >= 20 else
+                       _("With what they need, they may take a lot of room. If you only need a few, look for them "
+                         "in Packages."))
+            ic = "applications-development"
+        else:
+            title = ngettext("Put the -debuginfo package of {n} package in the queue?",
+                             "Put the -debuginfo packages of {n} packages in the queue?", n).format(n=n)
+            parts = [
+                ngettext("Of the packages you have, {n} has a -debuginfo package in your repositories.",
+                         "Of the packages you have, {n} have a -debuginfo package in your repositories.",
+                         matching).format(n=matching),
+                ngettext("{n} of them, of the same version as yours, is missing.",
+                         "{n} of them, of the same version as yours, are missing.", n).format(n=n)]
+            if res["other"]:
+                k = len(res["other"])
+                parts.append(ngettext("{n} more only has one for another version: update it first.",
+                                      "{n} more only have one for another version: update them first.", k).format(n=k))
+            parts.append(_("They let a debugger (gdb) or a crash report show where a program failed."))
+            lead = " ".join(parts)
+            what = ngettext("{n} -debuginfo package", "{n} -debuginfo packages", n).format(n=n)
+            detail = _("Only the ones of the same version as the package you have.")
+            warning = (_("It is a lot: -debuginfo packages are big, and these may take several GiB. If you only "
+                         "need a few, look for them in Packages.") if n >= 20 else
+                       _("-debuginfo packages are big: they may take a lot of room. If you only need a few, look "
+                         "for them in Packages."))
+            ic = "text-vnd.kde.kcrash-report|applications-development"
+        yes = ngettext("To the queue: {n} package", "To the queue: {n} packages", n).format(n=n)
+        return question.confirm(
+            self, title, yes, window_title=self._extras_title(kind), icon_name=ic, lead=lead,
+            items=[question.item(ic, what, detail, more=list(res["missing"]))], warning=warning,
+            commands_=[self._extras_command(res["targets"])], queue=True, width=640)
 
     @staticmethod
     def _flow_label(text):
@@ -258,6 +426,10 @@ class PackagesPage(Page):
         self.tree.clear()
         self.mark_all_btn.setVisible(False)
         self._update_markbar()
+        if special == "retracted":  # not a 'zypper packages' list: zypper search marks them (backend.retracted)
+            run_async(backend.retracted, repo=self.repo.currentData() or None,
+                      on_done=lambda res, err: self._searched(sid, res, err, special))
+            return
         run_async(backend.search, term, kind=self.kind.currentData(), status=self.status.currentData(),
                   repo=self.repo.currentData() or None, special=special, **opts,
                   on_done=lambda res, err: self._searched(sid, res, err, special))
@@ -281,7 +453,8 @@ class PackagesPage(Page):
         what = {"orphaned": _("Orphaned packages (installed, but in no repository)"),
                 "unneeded": _("Unneeded packages (nothing requires them any more)"),
                 "recommended": _("Recommended packages that are not installed"),
-                "suggested": _("Suggested packages that are not installed")}.get(special)
+                "suggested": _("Suggested packages that are not installed"),
+                "retracted": _("Retracted packages (their vendor withdrew the version you have)")}.get(special)
         n = len(results)
         self.info.setText((what + " · " if what else "") + ngettext("{n} found", "{n} found", n).format(n=n))
         term = self.term.text().strip().lower()
@@ -291,6 +464,9 @@ class PackagesPage(Page):
         if missing:
             self.info.setText(_("Not found in your repositories. “Search online…” looks for it in the openSUSE Build "
                                 "Service, in Fedora COPR and on Flathub."))
+        if special == "retracted" and n == 0:
+            self.info.setText(_("No retracted packages: the vendor of every package you have still stands by the "
+                                "version you have."))
         self.online_btn.setProperty("primary", missing)
         self.online_btn.style().unpolish(self.online_btn)
         self.online_btn.style().polish(self.online_btn)
@@ -307,7 +483,11 @@ class PackagesPage(Page):
                 it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
             it.setCheckState(0, Qt.CheckState.Unchecked)
             it.setIcon(1, self.pkg_icon(d))
-            tip = rich_tip(d["name"], d["summary"] or "")  # the summary column is often cut short
+            # the summary column is often cut short; a retracted one says what to do
+            tip = rich_tip(d["name"], d["summary"] or "", notes=[
+                _("Its vendor retracted the version you have ({versions}): the card's Versions tab shows the "
+                  "others, and a double-click on one puts it in the queue.").format(
+                    versions=", ".join(d["retracted"]))] if d.get("retracted") else ())
             it.setToolTip(1, tip)
             it.setToolTip(2, tip)
             if len(d["versions"]) > 1:
@@ -330,6 +510,10 @@ class PackagesPage(Page):
                 first = next((self.tree.topLevelItem(i) for i in range(n)
                               if self.tree.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole)["name"] == again), first)
             self.tree.setCurrentItem(first)
+        elif special == "retracted":
+            self.details.clear(_("When a vendor finds that an update was bad, it can retract it: zypper then marks "
+                                 "it with an R and does not install it by itself. None of yours is. On Tumbleweed "
+                                 "this almost never happens; on Leap, a retracted update would show here."))
         else:
             self.details.clear(_("Nothing was found."))
         names = [d["name"] for d in results if d["installed"] and d["name"] not in self.desktop][:400]

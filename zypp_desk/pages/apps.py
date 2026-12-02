@@ -18,10 +18,10 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QRect, QSize, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontMetrics, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QScrollArea, QSizePolicy, QStackedWidget, QStyle,
-                               QStyledItemDelegate, QToolButton, QVBoxLayout, QWidget)
+                               QListWidget, QListWidgetItem, QRadioButton, QScrollArea, QSizePolicy, QStackedWidget,
+                               QStyle, QStyledItemDelegate, QToolButton, QVBoxLayout, QWidget)
 
-from .. import apps, appicons, appimages, host, webapps
+from .. import apps, appicons, appimages, backend, host, webapps
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
@@ -121,10 +121,13 @@ def sub_label(token):
 
 
 def matches(a, term):
-    """A program matches a search: anywhere in its name or package, at the start of a word in its summary."""
+    """A program matches a search: anywhere in its name or package (or the app ID of its Flatpak, when it is in
+    both places), at the start of a word in its summary."""
     if not term:
         return True
     if term in a["name"].lower() or term in a["package"].lower():
+        return True
+    if any(term in alt["package"].lower() for alt in a.get("alts") or ()):
         return True
     return re.search(r"\b" + re.escape(term), (a.get("summary") or "").lower()) is not None
 
@@ -347,6 +350,11 @@ class Details(QFrame):
             from .appinfo import AppMedia
             self.media = AppMedia(ctx, self)
             lay.addWidget(self.media)
+        # "Where do you install it from?" of a program in two places (Discover): empty for the others
+        self.choice = QVBoxLayout()
+        self.choice.setContentsMargins(0, 6, 0, 0)
+        self.choice.setSpacing(6)
+        lay.addLayout(self.choice)
         lay.addSpacing(4)
         lay.addWidget(self.info)
         lay.addWidget(self.note)
@@ -365,7 +373,18 @@ class Details(QFrame):
         self.note.setText("")
         self.hint.setText(text)
         self._showing(False)
+        self.set_choice([])
         self.set_buttons([])
+
+    def set_choice(self, widgets):
+        """The widgets of "Where do you install it from?", between the screenshots and the rows ([]: none)."""
+        while self.choice.count():
+            w = self.choice.takeAt(0).widget()
+            if w:
+                w.setParent(None)
+                w.deleteLater()
+        for w in widgets:
+            self.choice.addWidget(w)
 
     def _showing(self, on):
         """The program's card (on), or only the grey hint in the middle."""
@@ -391,11 +410,74 @@ class Details(QFrame):
         self.icon.setPixmap(ic.pixmap(64, 64))
         self.name.setText(name)
         self.summary.setText(summary)
+        self.set_choice([])
+        self.set_info(rows, note)
+
+    def set_info(self, rows, note=""):
+        """The rows and the note only (a choice of where to install from changes them, not the screenshots)."""
         grey = self.palette().color(QPalette.ColorRole.PlaceholderText).name()  # light and dark
         self.info.setText("<table width='100%' cellspacing='0' cellpadding='2'>" + "".join(
             f"<tr><td style='color:{grey}; padding-right:10px' valign='top'>{html.escape(k)}</td><td>{v}</td></tr>"
             for k, v in rows if v) + "</table>")
         self.note.setText(note)
+
+
+class SourceCard(QFrame):
+    """One answer to "Where do you install it from?" on the card of a program in two places: a radio button with the
+    place and its version, a green "newer" on the place with the newest version, and what installing from there
+    means. A click anywhere on it chooses it."""
+
+    def __init__(self, title, detail, newer, tip, group, parent=None):
+        super().__init__(parent)
+        self.setObjectName("srccard")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(tip)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(10, 7, 10, 8)
+        v.setSpacing(2)
+        h = QHBoxLayout()
+        h.setSpacing(6)
+        self.radio = QRadioButton(title, self)
+        f = self.radio.font()
+        f.setBold(True)
+        self.radio.setFont(f)
+        self.radio.setToolTip(tip)
+        group.addButton(self.radio)
+        h.addWidget(self.radio, 1)
+        self.newer = None
+        if newer:
+            self.newer = QLabel(_("newer"), self)
+            self.newer.setStyleSheet(f"color: white; background: {GREEN}; border-radius: 8px; padding: 1px 7px;")
+            nf = self.newer.font()
+            nf.setPointSizeF(nf.pointSizeF() * 0.85)
+            self.newer.setFont(nf)
+            self.newer.setToolTip(_("Its version here is newer than in the other place."))
+            h.addWidget(self.newer, 0, Qt.AlignmentFlag.AlignVCenter)
+        v.addLayout(h)
+        self.detail = QLabel(detail, self)
+        self.detail.setTextFormat(Qt.TextFormat.PlainText)
+        self.detail.setWordWrap(True)
+        df = self.detail.font()
+        df.setPointSizeF(df.pointSizeF() * 0.92)
+        self.detail.setFont(df)
+        self.detail.setStyleSheet("color: palette(placeholder-text);")
+        self.detail.setContentsMargins(24, 0, 0, 0)
+        v.addWidget(self.detail)
+        self.radio.toggled.connect(self._paint)
+        self._paint(False)
+
+    def _paint(self, on):
+        border = "palette(highlight)" if on else "rgba(127, 140, 141, 0.40)"
+        bg = "rgba(61, 174, 233, 0.08)" if on else "transparent"
+        self.setStyleSheet(f"QFrame#srccard {{ border: 1px solid {border}; border-radius: 10px; background: {bg}; }}")
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton and self.radio.isEnabled():
+            self.radio.setChecked(True)
+            self.radio.setFocus(Qt.FocusReason.MouseFocusReason)
+            ev.accept()
+            return
+        super().mousePressEvent(ev)
 
 
 def scrolled(card, parent=None):
@@ -443,6 +525,9 @@ class AppsPage(Page):
         self.catalogue = []
         self.rpm_names, self.flatpak_ids = set(), set()
         self.catalogue_loading = False
+        # a program in two places: where you chose to install it from (its package → "rpm" or "flatpak:<remote>");
+        # openSUSE until you choose another
+        self._disc_choice = {}
         self.stale = False
         self._icons = {}
         self.category = None
@@ -590,6 +675,11 @@ class AppsPage(Page):
         head.addSpacing(8)
         head.addWidget(self.cat_icon)
         head.addWidget(self.cat_title, 1)
+        # the source chips and the filter keep to the right, and go on to a second line when the window is narrow
+        # (in one row they made the page 745 px wide, and it has 700 in a 940 px window; 823 of 780 in French at
+        # 1,020 px, with Plasma's font)
+        tools = QWidget(list_page)
+        flow = FlowLayout(tools, right=True)
         self.src_group = QButtonGroup(self)
         self.src_chips = {}
         src_tips = {"all": _("Show programs from every source"),
@@ -601,7 +691,7 @@ class AppsPage(Page):
             self.src_group.addButton(c)
             c.toggled.connect(lambda on: on and self._fill_discover())
             self.src_chips[key] = c
-            head.addWidget(c)
+            flow.addWidget(c)
         self.cat_search = QLineEdit(list_page)
         self.cat_search.setPlaceholderText(_("Filter by name…"))
         self.cat_search.setClearButtonEnabled(True)
@@ -613,7 +703,8 @@ class AppsPage(Page):
         self._cat_timer.setInterval(250)
         self._cat_timer.timeout.connect(self._fill_discover)
         self.cat_search.textChanged.connect(lambda _t: self._cat_timer.start())
-        head.addWidget(self.cat_search)
+        flow.addWidget(self.cat_search)
+        head.addWidget(tools, 1)
         lv.addLayout(head)
         self.sub_box = QWidget(list_page)
         self.sub_row = FlowLayout(self.sub_box)
@@ -723,13 +814,18 @@ class AppsPage(Page):
             self.disc_hint.setText(_("Could not read the catalogues: {error}").format(error=err))
             return
         self.catalogue = res or []
+        self._disc_choice = {}
         for a in self.catalogue:
             a["catalogue"] = True
+            for alt in a.get("alts") or ():
+                alt["catalogue"] = True
         n_rpm = sum(1 for a in self.catalogue if a["kind"] == "rpm")
+        n_both = sum(1 for a in self.catalogue if a.get("alts"))  # one row, in both counts
+        n_fp = len(self.catalogue) - n_rpm + n_both
+        where = (_("{rpm} from the openSUSE repositories, {fp} from your Flatpak remotes ({both} in both)")
+                 if n_both else _("{rpm} from the openSUSE repositories, {fp} from your Flatpak remotes"))
         self.disc_hint.setText(ngettext("{n} program to discover", "{n} programs to discover", len(self.catalogue))
-                               .format(n=len(self.catalogue)) + " · " +
-                               _("{rpm} from the openSUSE repositories, {fp} from your Flatpak remotes").format(
-                                   rpm=n_rpm, fp=len(self.catalogue) - n_rpm))
+                               .format(n=len(self.catalogue)) + " · " + where.format(rpm=n_rpm, fp=n_fp, both=n_both))
         self._fill_tiles()
         if self.discover.currentIndex() == 1:
             self._fill_discover()
@@ -764,6 +860,9 @@ class AppsPage(Page):
             f = appicons.flatpak_icon_file(a["package"])
             if f:
                 ic = QIcon(f)
+        for alt in a.get("alts") or ():  # in two places: the Flatpak catalogue's picture when openSUSE has none
+            if ic.isNull() and (alt.get("icon") or "").startswith("/") and Path(alt["icon"]).is_file():
+                ic = QIcon(alt["icon"])
         if ic.isNull() and a["kind"] == "webapp" and name:
             # the browser writes the icon of each web app into the user's icon folder
             base = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
@@ -813,6 +912,12 @@ class AppsPage(Page):
         return self.updates["rpm"].get(a["package"])
 
     def queue_state(self, a):
+        if a.get("alts"):  # in two places: the change queued for either
+            states = self._source_states(a)
+            return states[0][1] if states else None
+        return self._one_state(a)
+
+    def _one_state(self, a):
         if a["kind"] == "appimage":
             return None  # AppImages never go through the queue: they are the user's files
         if a["kind"] == "flatpak":
@@ -822,7 +927,61 @@ class AppsPage(Page):
         return self.ctx.queue.state_of(a["package"])
 
     def is_installed(self, a):
+        """Installed (a program in two places: from either)."""
+        return any(self._one_installed(s) for s in self.sources(a))
+
+    def _one_installed(self, a):
         return a["package"] in (self.flatpak_ids if a["kind"] == "flatpak" else self.rpm_names)
+
+    # ------------------------------------------------------------ a program in two places (Discover)
+    @staticmethod
+    def sources(a):
+        """The places a program can be installed from: itself, then its Flatpak entries when the same program
+        (the same AppStream id) is also on a Flatpak remote (apps.pair_sources)."""
+        return [a] + list(a.get("alts") or ())
+
+    @staticmethod
+    def source_name(s):
+        """'openSUSE', or the Flatpak remote ('Flathub')."""
+        return "openSUSE" if s["kind"] == "rpm" else s["origin_name"]
+
+    @staticmethod
+    def _source_key(s):
+        return "rpm" if s["kind"] == "rpm" else "flatpak:" + s["remote"]
+
+    def _source_states(self, a):
+        """[(place, its change in the queue)] of the places of a program that have one."""
+        out = []
+        for s in self.sources(a):
+            st = self._one_state(s)
+            if st == "flatpak-update" and not self._one_installed(s):
+                st = None  # "update every Flatpak app" does not install it from there
+            if st:
+                out.append((s, st))
+        return out
+
+    def _chosen_source(self, a):
+        """Where to install a program in two places from: the place you chose on its card, else openSUSE."""
+        key = self._disc_choice.get(a["package"])
+        return next((s for s in self.sources(a) if self._source_key(s) == key), a)
+
+    @staticmethod
+    def _newest(srcs):
+        """The place whose version (the first <release> of its catalogue) is newer than every other's, or None (a
+        version is missing, or they are the same)."""
+        known = [s for s in srcs if s.get("release")]
+        if len(known) < 2:
+            return None
+        try:
+            best = known[0]
+            for s in known[1:]:
+                if backend.vercmp(s["release"], best["release"]) > 0:
+                    best = s
+            if all(s is best or backend.vercmp(best["release"], s["release"]) > 0 for s in known):
+                return best
+        except Exception:  # noqa: BLE001 (a version rpm cannot compare: no "newer" at all)
+            return None
+        return None
 
     def origin_badge(self, a):
         if a["kind"] == "webapp":
@@ -830,6 +989,8 @@ class AppsPage(Page):
         if a["kind"] == "appimage":
             return (_("orphan"), ORANGE) if a["orphan"] else ("AppImage", INDIGO)
         if a.get("catalogue"):
+            if a.get("alts"):  # one row for both places: 'openSUSE · Flathub'
+                return (" · ".join(self.source_name(s) for s in self.sources(a)), BLUE)
             return ("openSUSE", GREEN) if a["kind"] == "rpm" else (a["origin_name"], PURPLE)
         if a["origin"] == "flatpak":
             return (_("Flatpak · {remote}").format(remote=a["origin_name"].capitalize()
@@ -1894,13 +2055,13 @@ class AppsPage(Page):
                 continue
             if sub and sub not in a["categories"]:
                 continue
-            if src != "all" and a["kind"] != src:
-                continue
+            if src != "all" and a["kind"] != src and not (src == "flatpak" and a.get("alts")):
+                continue  # (a program in both places shows with either source)
             if not matches(a, term):
                 continue
             it = QListWidgetItem(self.disc_list)
             it.setData(Qt.ItemDataRole.UserRole, a)
-            it.setToolTip(rich_tip(a["name"], a.get("summary") or "", "", [a["package"]]))
+            it.setToolTip(rich_tip(a["name"], a.get("summary") or "", "", [s["package"] for s in self.sources(a)]))
             if not self.is_installed(a):  # only what you can install can be marked
                 it.setData(MARK_ROLE, True)
                 it.setCheckState(Qt.CheckState.Checked if (a["kind"], a["package"]) in self.disc_marked
@@ -1964,7 +2125,7 @@ class AppsPage(Page):
             for a in self.disc_marked.values():
                 if self.is_installed(a) or self.queue_state(a):
                     continue
-                if a["kind"] == "rpm":
+                if a["kind"] == "rpm":  # (a program in two places: from openSUSE, whatever its card says)
                     self.ctx.queue.add(Action("install", a["package"]))
                 else:
                     self.ctx.queue.add(Action("flatpak-install", a["package"], remote=a["remote"],
@@ -1976,19 +2137,12 @@ class AppsPage(Page):
         a = item.data(Qt.ItemDataRole.UserRole) if item else None
         if not a:
             return
+        if a.get("alts"):
+            self._show_two_sources(a)
+            return
         installed = self.is_installed(a)
         state = self.queue_state(a)
-        cats = [CATEGORIES[m][0] for m in apps.main_categories(a)] + \
-            [sub_label(s) for s in apps.sub_categories(a)][:4]
-        if a["kind"] == "rpm":
-            rows = [(_("Comes from"), html.escape(_("the openSUSE repositories"))),
-                    (_("Package"), html.escape(a["package"]))]
-        else:
-            rows = [(_("Comes from"), html.escape(_("Flatpak, from the remote {remote}").format(remote=a["remote"]))),
-                    (_("App ID"), breakable(a["package"]))]
-        rows.append((_("Themes"), html.escape(", ".join(dict.fromkeys(cats)))))
-        rows.append((_("Status"), f"<b style='color:{GREEN}'>{html.escape(_('installed'))}</b>" if installed
-                     else html.escape(_("not installed"))))
+        rows = self._catalogue_rows(a, a, installed)
         note = ""
         if a["kind"] == "flatpak":
             note = _("Flatpak apps run isolated from the system and bring what they need with them; they take more "
@@ -2027,9 +2181,146 @@ class AppsPage(Page):
                 _("Puts {name} in the queue to be installed ({command}).").format(
                     name=name, command=self._queue_cmd(a, "install")) + " " + nothing_yet)]
         if a["kind"] == "rpm":
-            btns.append(self._btn("disc_show_packages", self._named(_("Show {name} in Packages"),
-                                                                    _("Show it in Packages"), name),
-                                  "package-x-generic", lambda: self._show_in_packages(a),
-                                  _("Go to Packages and search for {package}: its versions, dependencies and "
-                                    "files.").format(package=a["package"])))
+            btns.append(self._show_packages_btn(a))
         self.disc_details.set_buttons(btns)
+
+    def _show_packages_btn(self, a):
+        return self._btn("disc_show_packages", self._named(_("Show {name} in Packages"), _("Show it in Packages"),
+                                                           a["name"]),
+                         "package-x-generic", lambda: self._show_in_packages(a),
+                         _("Go to Packages and search for {package}: its versions, dependencies and files.").format(
+                             package=a["package"]))
+
+    def _catalogue_rows(self, a, s, installed):
+        """The rows of a program's card in Discover. s: the place they talk about (a itself, or one of its places
+        when it is in two)."""
+        cats = [CATEGORIES[m][0] for m in apps.main_categories(a)] + \
+            [sub_label(c) for c in apps.sub_categories(a)][:4]
+        if s["kind"] == "rpm":
+            rows = [(_("Comes from"), html.escape(_("the openSUSE repositories"))),
+                    (_("Package"), html.escape(s["package"]))]
+        else:
+            rows = [(_("Comes from"), html.escape(_("Flatpak, from the remote {remote}").format(remote=s["remote"]))),
+                    (_("App ID"), breakable(s["package"]))]
+        rows.append((_("Themes"), html.escape(", ".join(dict.fromkeys(cats)))))
+        rows.append((_("Status"), f"<b style='color:{GREEN}'>{html.escape(_('installed'))}</b>" if installed
+                     else html.escape(_("not installed"))))
+        return rows
+
+    @staticmethod
+    def _with_version(s):
+        """'Flathub (33.0.3)', or 'Flathub' when its catalogue gives no version."""
+        name = AppsPage.source_name(s)
+        return f"{name} ({s['release']})" if s.get("release") else name
+
+    def _show_two_sources(self, a):
+        """The card of a program both in the openSUSE repositories and on a Flatpak remote (the same AppStream id).
+
+        Not installed: "Where do you install it from?", one choice per place with its version (the newest one says
+        "newer") and what installing from there means; openSUSE is chosen unless you choose another, and the queue
+        button says where from. Installed from one place: the card says it is also in the other, and proposes no
+        change of place. With a change in the queue: what and from where, and the button to drop it."""
+        srcs = self.sources(a)
+        have = [s for s in srcs if self._one_installed(s)]
+        states = self._source_states(a)
+        name = a["name"]
+        nothing_yet = _("Nothing changes until you apply the queue.")
+        notes = []
+        if len(have) > 1:
+            notes.append(_("You have it from more than one place: {places}.").format(
+                places=", ".join(self.source_name(s) for s in have)))
+        elif have:
+            notes.append(_("You have it from {place}. It is also available from {others}.").format(
+                place=self.source_name(have[0]),
+                others=", ".join(self._with_version(s) for s in srcs if s is not have[0])))
+        if states:
+            s, st = states[0]
+            notes.append(_("In the queue: {change}.").format(change=_("{change}, from {place}").format(
+                change=self._state_text(st), place=self.source_name(s))))
+        shown = states[0][0] if states else have[0] if have else self._chosen_source(a)
+        self.disc_details.show_app(self.app_icon(a), name, a["summary"] or "",
+                                   self._catalogue_rows(a, shown, bool(have)), "\n\n".join(notes), app=a)
+        if states:
+            s, st = states[0]
+            btns = [self._btn("disc_drop", self._named(_("Drop {name} from the queue"), _("Drop it from the queue"),
+                                                       name),
+                              "edit-undo", lambda: self._drop_sources(a), self._drop_tip(s, st))]
+        elif have:
+            # installing and removing only add to the queue: "To the queue:" in front, never green
+            btns = [queue_label()]
+            for i, s in enumerate(have):
+                inst = next((x for x in self.installed if x["package"] == s["package"] and x["kind"] == s["kind"]),
+                            None)
+                target = inst or dict(s, installation="system")
+                place = amp(self.source_name(s))
+                btns.append(self._btn(
+                    "disc_remove" if i == 0 else f"disc_remove_{i + 1}",
+                    self._named(_("Remove {name} ({place})") if s["kind"] == "rpm" else _("Uninstall {name} ({place})"),
+                                _("Remove it ({place})") if s["kind"] == "rpm" else _("Uninstall it ({place})"),
+                                name, place=place),
+                    "edit-delete", lambda _c=False, t=target: self._queue_remove(t),
+                    _("Puts the removal of {name} in the queue ({command}).").format(
+                        name=name, command=self._queue_cmd(target, "remove")) + " " + nothing_yet))
+        else:
+            chosen = self._chosen_source(a)
+            newest = self._newest(srcs)
+            box = QWidget(self.disc_details)
+            v = QVBoxLayout(box)
+            v.setContentsMargins(0, 0, 0, 0)
+            v.setSpacing(6)
+            title = QLabel(_("Where do you install it from?"), box)
+            f = title.font()
+            f.setBold(True)
+            title.setFont(f)
+            v.addWidget(title)
+            group = QButtonGroup(box)
+            means = {"rpm": _("Updated with the routine, together with the rest of the system. It uses the "
+                              "computer's libraries: it takes less space."),
+                     "flatpak": _("Isolated from the system, with everything it needs. Updated apart, with Flatpak. "
+                                  "It takes more space.")}
+            for s in srcs:
+                version = s.get("release") or ""
+                if len(version) > 20:
+                    version = version[:19] + "…"
+                card = SourceCard(f"{self.source_name(s)} · {version}" if version else self.source_name(s),
+                                  means["rpm" if s["kind"] == "rpm" else "flatpak"], s is newest,
+                                  _("The queue button below then installs it from here ({command}).").format(
+                                      command=self._queue_cmd(s, "install")), group, box)
+                card.setProperty("source", self._source_key(s))
+                card.radio.setChecked(s is chosen)
+                card.radio.toggled.connect(lambda on, s=s: on and self._choose_source(a, s))
+                v.addWidget(card)
+            self.disc_details.set_choice([box])
+            btns = self._install_from_btns(a, chosen)
+        btns.append(self._show_packages_btn(a))
+        self.disc_details.set_buttons(btns)
+
+    def _install_from_btns(self, a, s):
+        """'To the queue:' and the button that installs a program in two places from the place chosen."""
+        name, place = a["name"], self.source_name(s)
+        if s["kind"] == "rpm":
+            def add():
+                self.ctx.queue.add(Action("install", s["package"]))
+        else:
+            def add():
+                self.ctx.queue.add(Action("flatpak-install", s["package"], remote=s["remote"], installation="system"))
+        return [queue_label(), self._btn(
+            "disc_install", self._named(_("Install {name} ({place})"), _("Install it ({place})"), name,
+                                        place=amp(place)),
+            "list-add", add,
+            _("Puts {name} in the queue to be installed from {place} ({command}).").format(
+                name=name, place=place, command=self._queue_cmd(s, "install")) + " "
+            + _("Nothing changes until you apply the queue."))]
+
+    def _choose_source(self, a, s):
+        """Another place chosen on the card: its rows and the queue button change; the screenshots stay."""
+        self._disc_choice[a["package"]] = self._source_key(s)
+        d = self.disc_details
+        d.set_info(self._catalogue_rows(a, s, False), "")
+        d.set_buttons(self._install_from_btns(a, s) + [self._show_packages_btn(a)])
+
+    def _drop_sources(self, a):
+        """Take the change of a program in two places out of the queue, whichever place it was from."""
+        with self.ctx.queue.batch():
+            for s, _st in self._source_states(a):
+                self._drop(s)

@@ -62,7 +62,12 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
 - **Screenshots and ratings.** The card of a program shows its screenshots (from the AppStream
   catalogues: the program's own site, or Flathub) and its rating and reviews from ODRS, the service
   Discover and GNOME Software use. Settings can turn it off.
-- **Flatpak too.** Installed apps, search, updates and remotes, through the same queue.
+- **Flatpak too.** Installed apps, search, updates and remotes, through the same queue. A program
+  that is both in openSUSE and on Flathub shows once, and you choose where it comes from.
+- **What a new Tumbleweed brings.** Before you update: the packages that change, the most important
+  first, and the bugs reported since it came out.
+- **Leap and Slowroll.** Leap is updated with patches and `zypper update`, never `dup`, and the move
+  to a newer Leap is offered when it comes out.
 - **Programs from the web.** Follow programs you install from RPM files: from GitHub releases, a
   fixed download address or a download page (a .zip with the RPM inside works too). Zypp Desk
   finds new versions, downloads them over https only, checks the SHA-256 when it is published,
@@ -85,7 +90,7 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
   day. A system timer refreshes the repositories as root every six hours, and “Look for new updates” in the
   tray does it at once, without a password; neither ever installs anything.
 - **Undo, with snapper.** The history shows the snapshots before and after each change, compares
-  their files and undoes a change.
+  their files and undoes a change; take a snapshot by hand, and choose how many are kept.
 - **Questions in plain words.** Every question that changes the system says what will be done,
   what it means for you and, underneath, the exact commands. Enter never starts a change.
 - **Problems in plain words.** When a simulation finds a dependency problem, zypper's solutions

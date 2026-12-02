@@ -144,7 +144,14 @@ class ShotBox(QWidget):
         v.addWidget(self.caption)
 
     def width_for_picture(self):
-        return max(160, self.width() or 276)
+        """As wide as the card's text, never wider: the card (pages/apps.Details, 330 px less its scroll bar) keeps
+        18 px of margin on each side. Before the box is laid out its own width means nothing (Qt's default)."""
+        card = self.parentWidget()
+        while card is not None and card.objectName() != "card":
+            card = card.parentWidget()
+        # its minimum: the card's width once its scroll bar shows (Breeze's is 21 px), known from the start
+        room = ((card.minimumWidth() or card.width()) - 38) if card is not None else 276
+        return max(160, min(room, 276))
 
     def set_shots(self, shots):
         self.shots = shots

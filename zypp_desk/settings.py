@@ -51,6 +51,8 @@ DEFAULTS = {
     "app_media": True,
     # the computers you connected to (remote.py)
     "remote_computers": [],
+    # the folder where "Download…" of a package card last saved a file
+    "download_folder": "",
 }
 
 

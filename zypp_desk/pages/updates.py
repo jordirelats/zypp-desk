@@ -7,7 +7,12 @@ the usual question; "a big update: shall we do it now?" when it is big or Tumble
 today; and "update in parts?" when it does not fit on the disk with room to spare (diskspace.py). Before that
 question every part is simulated (heaps.review): what needs a decision goes to the full update at the end, and
 the parts are made again with their real sizes. The routine asks too, before it runs, when the disk is clearly
-too full for a big update downloaded at once."""
+too full for a big update downloaded at once.
+
+On Leap (distro.py) there is no dup: the routine installs the patches and updates the rest ('zypper update'), the
+window simulates 'zypper update' and its run installs the patches first, and an update in parts ends with 'zypper
+update'. When a newer Leap is out, a band under the routine says so, and its button explains the move and asks
+(move_question). Slowroll is updated as Tumbleweed; only the words change."""
 
 import datetime as dt
 import html
@@ -24,16 +29,17 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFra
                                QLabel, QLayout, QListWidget, QListWidgetItem, QPushButton, QStyle,
                                QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import (appicons, backend, diskspace, firmware, flatpak, heaps, host, question, repostate, routine,
+from .. import (appicons, backend, diskspace, distro, firmware, flatpak, heaps, host, question, repostate, routine,
                websources, zyppconf)
 from ..i18n import _, ngettext
 from ..txqueue import Action
-from ..runner import Step
+from ..runner import Step, helper_version
 from ..simulation import CATEGORIES, disk_text, human_size, parse_dry_run, summary_lines
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..ui import Card, Chip, ElidedLabel, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted, tool
 from .pkgdetails import PackageDetails, table
+from .twnews import TumbleweedBand
 
 FIRMWARE_COLOR = "#16a085"
 ORIGIN_COLORS = {"repo": BLUE, "flatpak": PURPLE, "web": ORANGE, "firmware": FIRMWARE_COLOR}
@@ -77,6 +83,55 @@ KERNEL_RE = re.compile(r"^kernel-(default|longterm|rt|kvmsmall|vanilla|preempt|6
 def _n(n):
     """A number as the user writes it (2.143 in Catalan)."""
     return QLocale().toString(int(n))
+
+
+def flow_texts(system=None):
+    """The words of the whole update that change with the openSUSE (distro.py): Tumbleweed and Slowroll are updated
+    with 'zypper dup', Leap with its patches and 'zypper update' (never dup). On any other system, Tumbleweed's."""
+    system = distro.kind() if system is None else system
+    if system == distro.LEAP:
+        return dict(
+            source="zypper update",
+            sim=_("Simulation of zypper update"), now=_("zypper patch and zypper update"),
+            download=_("zypper update, only download"),
+            parts=lambda n: ngettext("zypper update, in {n} part", "zypper update, in {n} parts", n).format(n=n),
+            finish=_("Finish: update the rest (update)"), at_end=_("At the end: a normal update (update)"),
+            finished=_("zypper update finished."),
+            failed=_("zypper update stopped with errors: look at the terminal."),
+            heading=_("What would 'zypper update' do?"),
+            no_final=_("Your routine has no “zypper update” that installs, so there is nothing to split into parts. "
+                       "Edit the routine to add one."),
+            resolve_note=_("The update is only simulated: what you choose here runs at once (with the password), and "
+                           "then the update is simulated again."),
+            sim_tip=_("Opens a window that simulates updating the whole system (zypper update --dry-run): what would "
+                      "be installed, updated or removed. Nothing changes."),
+            again_tip=_("Look again for updates, as of the last refresh of the repositories. On Leap your routine "
+                        "(zypper patch and zypper update) updates everything at once; here you can pick only some."),
+            vendor_tip=_("Let a package move to another vendor, for example from openSUSE to Packman. It starts as "
+                         "zypp.conf says (solver.allowVendorChange): the command gets an option only when you choose "
+                         "otherwise."))
+    texts = dict(
+        source="zypper dup",
+        sim=_("Simulation of zypper dup"), now=_("zypper dup"), download=_("zypper dup, only download"),
+        parts=lambda n: ngettext("zypper dup, in {n} part", "zypper dup, in {n} parts", n).format(n=n),
+        finish=_("Finish: update the rest (dup)"), at_end=_("At the end: a normal update (dup)"),
+        finished=_("zypper dup finished."), failed=_("zypper dup stopped with errors: look at the terminal."),
+        heading=_("What would 'zypper dup' do?"),
+        no_final=_("Your routine has no “zypper dup” that installs, so there is nothing to split into parts. Edit "
+                   "the routine to add one."),
+        resolve_note=_("The dup is only simulated: what you choose here runs at once (with the password), and then "
+                       "the dup is simulated again."),
+        sim_tip=_("Opens a window that simulates updating the whole system (zypper dup --dry-run): what would be "
+                  "installed, updated or removed. Nothing changes."),
+        again_tip=_("Look again for updates, as of the last refresh of the repositories. On Tumbleweed your routine "
+                    "(zypper dup) updates everything at once; here you can pick only some."),
+        vendor_tip=_("Let a package move to another vendor, for example from openSUSE to Packman. It starts as "
+                     "zypp.conf says (solver.dupAllowVendorChange): the command gets an option only when you choose "
+                     "otherwise."))
+    if system == distro.SLOWROLL:
+        texts["again_tip"] = _("Look again for updates, as of the last refresh of the repositories. On Slowroll your "
+                               "routine (zypper dup) updates everything at once; here you can pick only some.")
+    return texts
 
 
 POWER_FILES = ("type", "online", "scope", "capacity", "status")
@@ -130,9 +185,9 @@ def tomorrow_morning(now=None):
 def dup_facts(res, repos=None):
     """What the question needs besides the simulation (in a thread: rpm, statvfs, files): dict(space
     (diskspace.assess, or None), plan (heaps.plan when it does not fit, else None), power (power_state()),
-    tw_hours (how old the Tumbleweed version is, or None), snapshots (snapper takes a snapshot before the
-    update))."""
-    facts = dict(space=None, plan=None, power=(None, None), tw_hours=None, snapshots=False)
+    tw_hours (how old the Tumbleweed version is, or None; on Slowroll the Slowroll version, on Leap always None),
+    snapshots (snapper takes a snapshot before the update), system (distro.kind()))."""
+    facts = dict(space=None, plan=None, power=(None, None), tw_hours=None, snapshots=False, system=distro.kind())
     try:
         facts["space"] = diskspace.assess(res)
         facts["snapshots"] = facts["space"]["snapshots"]
@@ -330,12 +385,12 @@ def part_steps(plan, opts):
     return out
 
 
-def final_step(now):
+def final_step(now, system=None):
     """The full update after the parts: only if every part worked (a routine's ';' before
-    its dup must not run the whole download-at-once update after a part failed)."""
+    its dup must not run the whole download-at-once update after a part failed). On Leap it is 'zypper update'."""
     st = _copy(now)
     st.cond = "success"
-    st.band_title = _("Finish: update the rest (dup)")
+    st.band_title = flow_texts(system)["finish"]
     return st
 
 
@@ -403,7 +458,8 @@ def wait_reasons(res, facts, big, tip=True):
         rows.append((ORANGE, _("It is a big update"), took + " " + restart_text(res)))
     else:
         rows.append((GREEN, _("It is not a big update"), took + " " + restart_text(res)))
-    tw = facts.get("tw_hours")
+    tw = facts.get("tw_hours")  # how old the Tumbleweed (or Slowroll) version is; None on Leap (repostate)
+    slowroll = (facts.get("system") or distro.kind()) == distro.SLOWROLL
     if tw is not None:
         if tw < FRESH_TW_HOURS:
             h = max(1, int(tw))
@@ -413,11 +469,14 @@ def wait_reasons(res, facts, big, tip=True):
                             "within a day or two.", h).format(n=h)
             if tw < repostate.MIRROR_SETTLE_HOURS:
                 text += " " + _("The mirrors may still be copying it, so some downloads can fail for a few hours.")
-            rows.append((ORANGE, _("This Tumbleweed version is less than a day old"), text))
+            rows.append((ORANGE, _("This Slowroll version is less than a day old") if slowroll else
+                         _("This Tumbleweed version is less than a day old"), text))
         else:
             d = int(tw // 24)
-            rows.append((GREEN, ngettext("This Tumbleweed version came out {n} day ago",
-                                         "This Tumbleweed version came out {n} days ago", d).format(n=d),
+            rows.append((GREEN, ngettext("This Slowroll version came out {n} day ago",
+                                         "This Slowroll version came out {n} days ago", d).format(n=d) if slowroll else
+                         ngettext("This Tumbleweed version came out {n} day ago",
+                                  "This Tumbleweed version came out {n} days ago", d).format(n=d),
                          _("If it had a serious problem, it would usually be known by now.")))
     kind, pct = facts.get("power") or (None, None)
     if kind == "mains":
@@ -437,13 +496,15 @@ def wait_reasons(res, facts, big, tip=True):
 def dup_question(parent, res, steps, facts):
     """The question before a real 'zypper dup'. steps: dict(now, download, parts=[Step…] (the parts and the final
     dup), free=[Step…], after=[Step…] (what runs after the update when it is the routine's: the rest of the
-    routine and what is ticked that it does not update), what=[str] (those ticked ones in words)): the commands
-    each answer runs; facts: dup_facts() (with the plan that heaps.review() checked). Returns a question.Question
+    routine and what is ticked that it does not update), what=[str] (those ticked ones in words), before=[Step…]
+    (what "now" runs first: on Leap the patches)): the commands each answer runs; facts: dup_facts() (with the plan
+    that heaps.review() checked). Returns a question.Question
     whose exec() gives 'now', 'download', 'parts', 'free', 'remind', 'history', 'no' or None; its .kind is 'D' (the usual one), 'G' (big, or a brand-new Tumbleweed) or 'H' (it
     does not fit on the disk with room to spare: in parts, or not at all)."""
     space = facts.get("space")
     download = _download(res)
     after = [st.display() for st in steps.get("after") or []]
+    now = [st.display() for st in steps.get("before") or []] + [steps["now"].display()]  # "Update everything now"
     then = [extras_item(steps["what"])] if steps.get("what") else []
     big = _changes(res) >= BIG_CHANGES or download >= BIG_DOWNLOAD
     tw = facts.get("tw_hours")
@@ -514,7 +575,7 @@ def dup_question(parent, res, steps, facts):
         if feasible:
             cmds.append((_("Yes, update in parts:"), [st.display() for st in steps["parts"]] + after))
         if tight:
-            cmds.append((_("Update everything anyway:"), [steps["now"].display()] + after))
+            cmds.append((_("Update everything anyway:"), now + after))
         if steps.get("free"):
             card, free_btn = free_card(space["free"], _("After that it should fit all at once. The update is "
                                                          "simulated again and you are asked again.")
@@ -551,17 +612,19 @@ def dup_question(parent, res, steps, facts):
         downloaded = download < diskspace.MiB
         # always a plain way out that changes nothing, and Enter takes it
         if downloaded:
-            cmds = [steps["now"].display()] + after
+            cmds = now + after
             buttons = [("no", _("Not yet"), False), ("remind", _("Remind me tomorrow"), False),
                        ("now", _("Update everything now"), True)]
         else:
             cmds = [(_("Only download the update:"), [steps["download"].display()]),
-                    (_("Update everything now:"), [steps["now"].display()] + after)]
+                    (_("Update everything now:"), now + after)]
             buttons = [("no", _("Not yet"), False), ("remind", _("Remind me tomorrow"), False),
                        ("download", _("Only download the update"), False), ("now", _("Update everything now"), True)]
         if not can_remind():
             buttons = [b for b in buttons if b[0] != "remind"]
-        title = _("A big update: shall we do it now?") if big else _("A brand-new Tumbleweed: update now?")
+        title = (_("A big update: shall we do it now?") if big else _("A brand-new Slowroll: update now?")
+                 if (facts.get("system") or distro.kind()) == distro.SLOWROLL else
+                 _("A brand-new Tumbleweed: update now?"))
         dlg = question.Question(parent, title, items=items, extra=[wait_reasons(res, facts, big, tip=not downloaded)],
                                 commands_=cmds, buttons=buttons, width=760, help_topic="update")
     else:
@@ -574,7 +637,7 @@ def dup_question(parent, res, steps, facts):
             warning += " " + _("It is on battery: plug in the charger first.")
         dlg = question.Question(parent, _("Update the whole system now?"),
                                 items=change_items(res, short=True) + [download_item(res)] + then,
-                                means=" ".join(means), warning=warning, commands_=[steps["now"].display()] + after,
+                                means=" ".join(means), warning=warning, commands_=now + after,
                                 buttons=[("no", _("Not yet"), False), ("now", _("Yes, update everything"), True)],
                                 width=680, help_topic="update")
     if free_btn is not None:
@@ -614,7 +677,7 @@ def _part_names(res, names):
     return ", ".join(hl) + "."
 
 
-def parts_question(parent, res, facts, choices, opts, now, after=(), what=()):
+def parts_question(parent, res, facts, choices, opts, now, after=(), what=(), system=None):
     """"Update in parts?" from "Update in parts…": the changes, whether it would fit at once, in how many parts
     (choices: {number of parts: heaps.plan_in() plan}, 2 when it can), what goes in each one, how to do it in two
     goes, and the commands. after: the steps that run after the full update (the rest of the routine, then what is
@@ -687,11 +750,11 @@ def parts_question(parent, res, facts, choices, opts, now, after=(), what=()):
                     i=_n(i), count=_n(len(names)), size=hs(part["download"])),
                 _part_names(res, names), more=sorted(names)))
         pv.addWidget(question.item(
-            "system-software-update", _("At the end: a normal update (dup)"),
+            "system-software-update", flow_texts(system)["at_end"],
             _("It finishes what is left: what cannot be updated on its own, and what changed in the meantime.")))
         if what:
             pv.addWidget(extras_item(what))
-        steps = part_steps(plan, opts) + [final_step(now)] + list(after)
+        steps = part_steps(plan, opts) + [final_step(now, system)] + list(after)
         dlg.set_commands([st.display() for st in steps])
         yes = dlg.buttons["parts"]
         yes.setText(ngettext("Yes, in {n} part", "Yes, in {n} parts", n).format(n=_n(n)))
@@ -704,7 +767,7 @@ def parts_question(parent, res, facts, choices, opts, now, after=(), what=()):
     return dlg
 
 
-def routine_question(parent, info, usual, parts, cleaning):
+def routine_question(parent, info, usual, parts, cleaning, system=None):
     """Before the routine, when the disk is clearly too full for a big update downloaded at once (there is no
     simulation, so the threshold is a conservative guess and the question says so). info: diskspace.
     routine_space(); usual: the steps as saved; parts: the commands that run first when it goes in parts (the
@@ -715,10 +778,18 @@ def routine_question(parent, info, usual, parts, cleaning):
     if not info["same"]:
         caption += "\n" + _("The downloads go to {folder}, on another disk: {free} free there.").format(
             folder=info["cache"]["mount"], free=hs(info["cache"]["free"]))
+    system = distro.kind() if system is None else system
+    if system == distro.LEAP:
+        size_text = _("Without a simulation it is not known how big this update is, but a big update can need "
+                      "{size} or more at once, and there are {free} free.")
+    elif system == distro.SLOWROLL:
+        size_text = _("Without a simulation it is not known how big this update is, but a big Slowroll update can "
+                      "need {size} or more at once, and there are {free} free.")
+    else:
+        size_text = _("Without a simulation it is not known how big this update is, but a big Tumbleweed update can "
+                      "need {size} or more at once, and there are {free} free.")
     rows = [(ORANGE, _("Your routine downloads the whole update first"),
-             _("Without a simulation it is not known how big this update is, but a big Tumbleweed update can need "
-               "{size} or more at once, and there are {free} free.").format(size=hs(info["threshold"]),
-                                                                            free=hs(info["free_now"]))),
+             size_text.format(size=hs(info["threshold"]), free=hs(info["free_now"]))),
             (GREEN, _("This time it can go in parts"),
              _("First the repositories are refreshed. Then the update is simulated and split into parts that fit, "
                "and you are asked before anything is installed. Your saved routine does not change."))]
@@ -736,6 +807,92 @@ def routine_question(parent, info, usual, parts, cleaning):
                                      ("parts", _("Yes, update in parts"), True)], width=740, help_topic="update")
     if free_btn is not None:
         free_btn.clicked.connect(lambda: dlg.press("free"))
+    return dlg
+
+
+# ------------------------------------------------------------------ a new Leap version
+def move_facts(found):
+    """What the question about moving to a new Leap needs (in a thread: files, rpm, statvfs): dict(fixed
+    (distro.repos_fixed_to: repositories that would stay on the old version), helper (the installed helper's
+    version), power (power_state()), snapshots (snapper takes one before))."""
+    facts = dict(fixed=[], helper=None, power=(None, None), snapshots=False)
+    for key, fn in (("fixed", lambda: distro.repos_fixed_to(found["current"])), ("helper", helper_version),
+                    ("power", power_state), ("snapshots", diskspace.snapshots_in_use)):
+        try:
+            facts[key] = fn()
+        except Exception:  # the question still comes, without that line
+            pass
+    return facts
+
+
+def move_question(parent, found, facts):
+    """"Move to Leap 16.1?": what it is, a copy of your files first, how it is done (zypper --releasever), and the
+    repositories whose address does not follow the version. found: distro.check_new_leap(); facts: move_facts().
+    exec() gives 'move' or 'no' (Enter) or None. The yes button stays disabled while the installed helper does not
+    let zypper run with --releasever (distro.helper_takes_releasever)."""
+    new, old = found["version"], found["current"]
+    steps = distro.move_steps(new)
+    items = [
+        question.item("distributor-logo-opensuse|system-software-update",
+                      _("openSUSE Leap {version}, a new version of Leap").format(version=new),
+                      _("New versions of the programs, of the kernel and of the desktop. Almost every package is "
+                        "replaced, so it is a big update: it takes a while, and the computer must be restarted at "
+                        "the end.")),
+        question.item("document-save|drive-harddisk",
+                      _("Make a copy of your files first"),
+                      _("If something goes wrong halfway, the system can be left half updated. Copy your documents "
+                        "to another disk before you start.")
+                      + (" " + _("A snapshot of the system is also taken before, and you can go back to it from "
+                                 "History.") if facts.get("snapshots") else "")),
+        question.item("utilities-terminal|system-run",
+                      _("How it is done"),
+                      _("First zypper reads the repositories of Leap {new} (refresh with --releasever={new}); then "
+                        "it moves every package to them (dup with --releasever={new}). It downloads everything "
+                        "before it installs anything. Your Leap {old} does not change until then.").format(
+                          new=new, old=old)),
+    ]
+    fixed = facts.get("fixed") or []
+    if fixed:
+        names = [f"{name} ({url})" for _alias, name, url in fixed]
+        items.append(question.item(
+            "dialog-warning",
+            ngettext("{n} repository has {old} written in its address", "{n} repositories have {old} written in "
+                     "their address", len(fixed)).format(n=_n(len(fixed)), old=old),
+            ngettext("zypper only changes $releasever in an address, so it would stay on Leap {old}. Change its "
+                     "address to use $releasever, or disable it, before you move.",
+                     "zypper only changes $releasever in an address, so they would stay on Leap {old}. Change "
+                     "their addresses to use $releasever, or disable them, before you move.", len(fixed)).format(
+                old=old), more=names))
+    else:
+        items.append(question.item(
+            "dialog-ok|checkbox", _("Your repositories follow the version"),
+            _("Their addresses use $releasever (or no version at all), so zypper moves them to Leap {new} "
+              "too.").format(new=new)))
+    extra = []
+    if found.get("major"):
+        extra.append(question.box("warn", _("From Leap {old} to Leap {new} a lot changes. Read openSUSE's release "
+                                            "notes first. openSUSE also has its own tool for this move, "
+                                            "opensuse-migration-tool.").format(old=old, new=new)))
+    ready = distro.helper_takes_releasever(facts.get("helper"))
+    if not ready:
+        extra.append(question.box("info", _("Zypp Desk cannot do the move yet: the part of Zypp Desk that runs as "
+                                            "administrator (version {version}) does not let zypper use "
+                                            "--releasever. Update Zypp Desk, or run these two commands as "
+                                            "administrator in a terminal.").format(
+            version=facts.get("helper") or "?")))
+    warning = _("Do not turn the computer off while it updates.")
+    if (facts.get("power") or (None,))[0] == "battery":
+        warning += " " + _("It is on battery: plug in the charger first.")
+    cmds = [st.display() for st in steps]
+    yes_tip = (_("Moves this computer to Leap {version} now, with the administrator password:").format(version=new)
+               + "\n" + "\n".join(cmds)) if ready else _("Not yet possible: look at the blue note above.")
+    dlg = question.Question(parent, _("Move to Leap {version}?").format(version=new),
+                            icon_name="distributor-logo-opensuse|system-software-update", items=items, extra=extra,
+                            warning=warning, commands_=cmds,
+                            buttons=[("no", _("Not now"), False),
+                                     ("move", _("Yes, move to Leap {version}").format(version=new), True, yes_tip)],
+                            width=720, help_topic="update", password=ready)
+    dlg.buttons["move"].setEnabled(ready)
     return dlg
 
 
@@ -1183,8 +1340,7 @@ class UpdatesPage(Page):
         self.edit_btn = button(_("Edit the routine…"), "document-edit", self.edit_routine)
         self.edit_btn.setToolTip(_("Change the steps of your routine, in a window. Nothing runs."))
         self.dup_btn = button(_("Simulate updating everything…"), "system-run", self.open_dup)
-        self.dup_btn.setToolTip(_("Opens a window that simulates updating the whole system (zypper dup --dry-run): "
-                                  "what would be installed, updated or removed. Nothing changes."))
+        self.dup_btn.setToolTip(flow_texts()["sim_tip"])  # zypper dup --dry-run (zypper update on Leap)
         # always there, whatever the free space: the routine's update split into the parts you choose (it asks
         # first, so it is not green)
         self.parts_btn = button(_("Update in parts…"), "object-columns", self.update_in_parts)
@@ -1217,6 +1373,43 @@ class UpdatesPage(Page):
         rc.lay.addWidget(self.result_lbl)
         lay.addWidget(rc)
 
+        # ------------------------------------------------ Tumbleweed only: what the new version brings, how it goes
+        self.tw_band = TumbleweedBand(ctx, self)
+        lay.addWidget(self.tw_band)
+
+        # ------------------------------------------------ Leap only: a newer Leap is out (distro.check_new_leap)
+        self.leap_band = QFrame(self)
+        self.leap_band.setObjectName("leapband")
+        g = QColor(GREEN)
+        self.leap_band.setStyleSheet(f"QFrame#leapband {{ background: rgba({g.red()}, {g.green()}, {g.blue()}, 0.08); "
+                                     f"border: 1px solid rgba({g.red()}, {g.green()}, {g.blue()}, 0.40); "
+                                     "border-radius: 10px; }")
+        lb = QHBoxLayout(self.leap_band)
+        lb.setContentsMargins(14, 10, 14, 10)
+        lb.setSpacing(12)
+        pic = QLabel(self.leap_band)
+        pic.setPixmap(icon("distributor-logo-opensuse", "system-software-update").pixmap(32, 32))
+        lb.addWidget(pic, 0, Qt.AlignmentFlag.AlignTop)
+        lt = QVBoxLayout()
+        lt.setSpacing(2)
+        self.leap_title = QLabel("", self.leap_band)
+        self.leap_title.setTextFormat(Qt.TextFormat.PlainText)
+        self.leap_title.setWordWrap(True)
+        f = self.leap_title.font()
+        f.setBold(True)
+        self.leap_title.setFont(f)
+        self.leap_text = muted("", self.leap_band)
+        self.leap_text.setTextFormat(Qt.TextFormat.PlainText)
+        lt.addWidget(self.leap_title)
+        lt.addWidget(self.leap_text)
+        lb.addLayout(lt, 1)
+        # it asks first (move_question): not the green one
+        self.leap_btn = button("", "system-software-update", self.ask_move_leap)
+        lb.addWidget(self.leap_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.leap_band.hide()
+        self._new_leap_found = None
+        lay.addWidget(self.leap_band)
+
         # ------------------------------------------------ below: the list | the package card
         lc = Card(None, self)
         lc.lay.setContentsMargins(12, 10, 12, 10)
@@ -1239,8 +1432,8 @@ class UpdatesPage(Page):
         self.unmark_all_btn.setToolTip(_("Untick every row of the list, to tick only the ones you want. Nothing is "
                                          "queued or run."))
         again = button(_("Look again"), "view-refresh", lambda: self.load_updates())
-        again.setToolTip(_("Look again for updates, as of the last refresh of the repositories. On Tumbleweed your "
-                           "routine (zypper dup) updates everything at once; here you can pick only some."))
+        again.setToolTip(flow_texts()["again_tip"])  # what the routine does on this openSUSE
+        self.again_btn = again
         # "Look again" only reads what the computer already knows; this asks the repositories for what is new
         # (a version just published does not show until the repositories are refreshed)
         fresh = button(_("Refresh the repositories"), "download", self.refresh_and_look)
@@ -1319,14 +1512,121 @@ class UpdatesPage(Page):
 
         self.boxes = []
         self.steps = []
+        self._system_shown = distro.kind()  # what the words and the dup window say now ('' until known)
         self.show_routine()
         ctx.runner.step_started.connect(self._step_started)
         ctx.runner.step_finished.connect(self._step_finished)
         ctx.runner.finished.connect(self._any_run_finished)
+        # which openSUSE: on another computer it is read over ssh, in a thread; then the words, the routine and,
+        # on Leap, whether a newer Leap is out
+        run_async(distro.current, on_done=self._distro_read)
+
+    # ------------------------------------------------ the openSUSE (distro.py)
+    def routine_text(self):
+        """The routine as it runs: the saved one; on Leap the usual one is Leap's (routine.effective)."""
+        return routine.effective(self.ctx.settings["routine"])
+
+    def _distro_read(self, info, err):
+        if err or not info:
+            return
+        if distro.kind() != self._system_shown:
+            self._apply_system()
+        if distro.kind() == distro.LEAP:
+            self._check_new_leap()
+
+    def _apply_system(self):
+        """The words and the dup window again for the openSUSE now known (another computer: read after the page
+        was made)."""
+        self._system_shown = distro.kind()
+        t = flow_texts()
+        self.dup_btn.setToolTip(t["sim_tip"])
+        self.again_btn.setToolTip(t["again_tip"])
+        self.dup_heading.setText(t["heading"])
+        self.o_vendor.setToolTip(t["vendor_tip"])
+        self.o_from_row.setVisible(self._system_shown != distro.LEAP)
+        if not self.dup_dialog.isVisible():
+            self._vendor_conf = self._read_vendor_conf()
+            self.o_vendor.setChecked(self._vendor_conf)
+            self.o_down.blockSignals(True)  # not saved: only what it starts with on this openSUSE
+            self.o_down.setChecked(self.ctx.settings["dup_allow_downgrade"] and self._system_shown != distro.LEAP)
+            self.o_down.blockSignals(False)
+        self._last_sim = None
+        self._show_dup_cmd()
+        if not getattr(self, "_running", False) and not self._flow_busy():
+            self.show_routine()
+
+    def _check_new_leap(self):
+        """Once per window (distro.check_new_leap keeps the answer some hours): is a newer Leap out?"""
+        if getattr(self, "_leap_asked", False):
+            return
+        self._leap_asked = True
+        run_async(distro.check_new_leap, on_done=self._new_leap)
+
+    def _new_leap(self, found, err):
+        """The band: "openSUSE Leap 16.1 is out", and "Move to 16.1…". Nothing when there is none, or the network
+        did not answer."""
+        if err or not found or distro.kind() != distro.LEAP:
+            self._new_leap_found = None
+            self.leap_band.hide()
+            return
+        self._new_leap_found = found
+        new, old = found["version"], found["current"]
+        self.leap_title.setText(_("openSUSE Leap {version} is out").format(version=new))
+        text = _("You have Leap {old}. Moving to the new version is a big update: Zypp Desk explains it and asks "
+                 "before anything changes.").format(old=old)
+        if found.get("eol"):
+            text = _("Leap {old} no longer gets updates.").format(old=old) + " " + text
+        self.leap_text.setText(text)
+        self.leap_btn.setText(_("Move to {version}…").format(version=new))
+        self.leap_btn.setToolTip(_("Explains what moving to Leap {version} means and asks first. Nothing changes "
+                                   "until you say yes.").format(version=new))
+        self.leap_band.show()
+
+    def ask_move_leap(self):
+        """The band's button: what the move needs (in a thread), then move_question."""
+        found = self._new_leap_found
+        if not found:
+            return
+        if self.ctx.runner.busy or self._flow_busy():
+            self._routine_say(_("Wait until the current command finishes."))
+            return
+        self.leap_btn.setEnabled(False)  # one question at a time
+        run_async(move_facts, found, on_done=lambda facts, err: self._move_asked(found, facts or {}))
+
+    def _move_asked(self, found, facts):
+        self.leap_btn.setEnabled(True)
+        dlg = move_question(self, found, facts)
+        key = dlg.exec()
+        dlg.deleteLater()
+        if key != "move" or not distro.helper_takes_releasever(facts.get("helper")):
+            self._routine_say(_("Nothing has been changed."))
+            return
+        if self.ctx.runner.busy:
+            self._routine_say(_("Wait until the current command finishes."))
+            return
+        new = found["version"]
+        self._routine_say("")
+        self.ctx.run(distro.move_steps(new), _("Move to Leap {version}").format(version=new),
+                     on_done=lambda ok: self._moved(new, ok))
+
+    def _moved(self, new, ok):
+        if ok:
+            self._routine_say(_("The move to Leap {version} finished. Restart the computer to start it.").format(
+                version=new))
+        else:
+            self._routine_say(_("The move to Leap {version} stopped: look at the terminal. If it stopped after the "
+                                "first command, refresh the repositories before you update as usual.").format(
+                version=new))
+        distro.reset()  # /etc/os-release says the new version now
+        self._leap_asked = False
+        self._new_leap_found = None
+        self.leap_band.hide()
+        self._after_change()
+        run_async(distro.current, on_done=self._distro_read)
 
     # ------------------------------------------------ routine
     def show_routine(self):
-        text = self.ctx.settings["routine"]
+        text = self.routine_text()
         self.routine_lbl.setToolTip(text)
         self.run_btn.setToolTip(_("Runs your routine, which updates the whole system, not only the ticked rows. "
                                   "It asks first when you unticked some of them.") + "\n" + text)
@@ -1450,7 +1750,7 @@ class UpdatesPage(Page):
             what.append(ngettext("{n} program from the web", "{n} programs from the web", len(web)).format(
                 n=len(web)))
         self._extra_what = what
-        text = self.ctx.settings["routine"]
+        text = self.routine_text()
         if what:
             self.run_btn.setToolTip(
                 _("Runs your routine and then, in the same run, what you ticked that the routine does not update: "
@@ -1486,7 +1786,7 @@ class UpdatesPage(Page):
 
     def edit_routine(self):
         from .routine_editor import RoutineEditorDialog
-        dlg = RoutineEditorDialog(self.ctx.settings["routine"], self)
+        dlg = RoutineEditorDialog(self.routine_text(), self)
         if dlg.exec():
             self.ctx.settings["routine"] = dlg.text()
             self.ctx.settings.save()
@@ -1608,8 +1908,7 @@ class UpdatesPage(Page):
         self.show_routine()
         split = routine.split_for_parts(self.steps) if self.steps else None
         if split is None:
-            self.result_lbl.setText(_("Your routine has no “zypper dup” that installs, so there is nothing to split "
-                                      "into parts. Edit the routine to add one."))
+            self.result_lbl.setText(flow_texts()["no_final"])  # (on Leap, “zypper update”)
             self.result_lbl.show()
             return
         ticked, beyond = self.tick_scope()
@@ -1673,7 +1972,7 @@ class UpdatesPage(Page):
         # before ctx.run: the routine may end inside it (no helper, no password) and _routine_done
         # must find the buttons as they are while it runs
         self._set_running(True)
-        if not self.ctx.run(self.run_steps, _("Routine: {text}").format(text=self.ctx.settings["routine"]),
+        if not self.ctx.run(self.run_steps, _("Routine: {text}").format(text=self.routine_text()),
                             on_done=self._routine_done):
             self._run_web = []
             self._set_running(False)
@@ -1696,7 +1995,7 @@ class UpdatesPage(Page):
         cleaning = free_steps(info["free"])
         # as usual: the routine, then what is ticked that it does not update (_start_routine)
         dlg = routine_question(self, info, list(self.steps) + list(getattr(self, "_extra_steps", [])), first,
-                               cleaning)
+                               cleaning, distro.kind())
         key = dlg.exec()
         dlg.deleteLater()
         if key == "usual":
@@ -1766,7 +2065,7 @@ class UpdatesPage(Page):
             return
         sim = Step("zypper", ["--xmlout", "-n", *job["args"], "--dry-run"], lang="C", capture=True)
         self._sim_step = sim
-        if self.ctx.run([sim], _("Simulation of zypper dup"), on_done=lambda ok: self._routine_simulated(job, sim)):
+        if self.ctx.run([sim], flow_texts()["sim"], on_done=lambda ok: self._routine_simulated(job, sim)):
             self._routine_say(_("Simulating…"))
 
     def _routine_simulated(self, job, sim):
@@ -1776,7 +2075,7 @@ class UpdatesPage(Page):
         if sim.code in (126, 127):
             self._job_end(job, _("Not simulated: the administrator password was not given."))
             return
-        res = parse_dry_run(sim.output, source="zypper dup")
+        res = parse_dry_run(sim.output, source=flow_texts()["source"])
         for line in summary_lines(res):
             self.ctx.terminal.view.note(line, "ok")
         if res["problems"]:
@@ -1932,6 +2231,7 @@ class UpdatesPage(Page):
         super().activated()
 
     def load_updates(self):
+        self.tw_band.look_again()  # the new Tumbleweed: zypper only when something changed; the network kept a while
         self._say(_("Looking…"))
         # the last answers stay on screen until the new ones arrive
         if not hasattr(self, "up_found"):
@@ -2396,14 +2696,14 @@ class UpdatesPage(Page):
         dlg.setWindowTitle(_("Simulate updating everything"))  # as the button that opens it
         dlg.resize(820, 560)
         dl = QVBoxLayout(dlg)
-        dl.addWidget(heading(_("What would 'zypper dup' do?"), 1.3, dlg))
+        t = flow_texts()  # on Leap the window simulates 'zypper update' (_apply_system when known later)
+        self.dup_heading = heading(t["heading"], 1.3, dlg)
+        dl.addWidget(self.dup_heading)
         s = self.ctx.settings
         # the same names as the options of the routine editor
         self._vendor_conf = self._read_vendor_conf()
         self.o_vendor = QCheckBox(_("Allow a change of vendor (--allow-vendor-change)"), dlg)
-        self.o_vendor.setToolTip(_("Let a package move to another vendor, for example from openSUSE to Packman. "
-                                   "It starts as zypp.conf says (solver.dupAllowVendorChange): the command gets an "
-                                   "option only when you choose otherwise."))
+        self.o_vendor.setToolTip(t["vendor_tip"])
         self.o_vendor.setChecked(self._vendor_conf)
         self.o_norec = QCheckBox(_("Without recommended packages (--no-recommends)"), dlg)
         self.o_norec.setToolTip(_("Install only what the packages need, not what they suggest (--no-recommends)."))
@@ -2411,7 +2711,8 @@ class UpdatesPage(Page):
         self.o_down = QCheckBox(_("Allow downgrades (--allow-downgrade)"), dlg)
         self.o_down.setToolTip(_("Let zypper install an older version when a repository only has that one "
                                  "(--allow-downgrade)."))
-        self.o_down.setChecked(s["dup_allow_downgrade"])
+        # dup allows downgrades unless told otherwise; 'zypper update' (Leap) does not: it starts unticked there
+        self.o_down.setChecked(s["dup_allow_downgrade"] and distro.kind() != distro.LEAP)
         self.o_from = QComboBox(dlg)
         self.o_from.addItem(_("From every enabled repository"), "")
         self.o_from.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
@@ -2421,10 +2722,14 @@ class UpdatesPage(Page):
         opts.addWidget(self.o_vendor, 0, 0)
         opts.addWidget(self.o_norec, 0, 1)
         opts.addWidget(self.o_down, 1, 0)
-        fr = QHBoxLayout()
-        fr.addWidget(QLabel(_("Only from:"), dlg))
+        # "Only from:" is dup's --from: not on Leap ('zypper update' has no such option)
+        self.o_from_row = QWidget(dlg)
+        fr = QHBoxLayout(self.o_from_row)
+        fr.setContentsMargins(0, 0, 0, 0)
+        fr.addWidget(QLabel(_("Only from:"), self.o_from_row))
         fr.addWidget(self.o_from, 1)
-        opts.addLayout(fr, 1, 1)
+        self.o_from_row.setVisible(distro.kind() != distro.LEAP)
+        opts.addWidget(self.o_from_row, 1, 1)
         for cb in (self.o_norec, self.o_down):
             cb.toggled.connect(self._save_options)
         for cb in (self.o_vendor, self.o_norec, self.o_down):
@@ -2471,9 +2776,16 @@ class UpdatesPage(Page):
 
     @staticmethod
     def _read_vendor_conf():
-        """solver.dupAllowVendorChange as libzypp reads it now (zypp.conf and its drop-ins)."""
+        """solver.dupAllowVendorChange as libzypp reads it now (zypp.conf and its drop-ins). On Leap, whose window
+        runs 'zypper update', solver.allowVendorChange (Zypp Desk does not write it: read as it is)."""
         try:
-            return zyppconf.read_effective()["solver.dupAllowVendorChange"]["value"] == "true"
+            if distro.kind() != distro.LEAP:
+                return zyppconf.read_effective()["solver.dupAllowVendorChange"]["value"] == "true"
+            value = None
+            for _path, values in zyppconf.Snapshot().files():
+                if "solver.allowVendorChange" in values:
+                    value = values["solver.allowVendorChange"]
+            return str(value).strip().lower() in ("true", "yes", "1", "on")
         except Exception:  # an unreadable file: libzypp's own default
             return False
 
@@ -2521,14 +2833,18 @@ class UpdatesPage(Page):
         s.save()
 
     def dup_args(self):
-        args = ["dist-upgrade"]
+        leap = distro.kind() == distro.LEAP
+        args = ["update" if leap else "dist-upgrade"]  # Leap is never updated with dup
         vendor = self.o_vendor.isChecked()
         if vendor != self._vendor_conf:  # the same as zypp.conf: no option, as in the routine
             args.append("--allow-vendor-change" if vendor else "--no-allow-vendor-change")
         if self.o_norec.isChecked():
             args.append("--no-recommends")
-        args.append("--allow-downgrade" if self.o_down.isChecked() else "--no-allow-downgrade")
-        if self.o_from.currentData():
+        if not leap:
+            args.append("--allow-downgrade" if self.o_down.isChecked() else "--no-allow-downgrade")
+        elif self.o_down.isChecked():  # update's own default is no downgrades: an option only when ticked
+            args.append("--allow-downgrade")
+        if self.o_from.currentData() and not leap:
             args += ["--from", self.o_from.currentData()]
         return args
 
@@ -2540,21 +2856,29 @@ class UpdatesPage(Page):
         return sim, self._choice_steps(args)["now"]
 
     def _choice_steps(self, args):
-        """The command of each answer of the question before the dup: update now, only download."""
+        """The command of each answer of the question before the dup: update now, only download. On Leap "now" is
+        the patches first (before), then 'zypper update' even if a patch could not be installed (as in the
+        routine's ';')."""
         lic = ["--auto-agree-with-licenses"] if self.ctx.settings["apply_accept_licenses"] else []
-        return dict(now=Step("zypper", ["-n", "-v", *args, *lic]),
-                    download=Step("zypper", ["-n", "-v", *args, "--download-only", *lic]))
+        out = dict(now=Step("zypper", ["-n", "-v", *args, *lic]),
+                   download=Step("zypper", ["-n", "-v", *args, "--download-only", *lic]), before=[])
+        if args and args[0] == "update":
+            out["before"] = [Step("zypper", ["-n", "-v", "patch", *lic], cond="always")]
+            out["now"].cond = "always"
+        return out
 
     def _show_dup_cmd(self, *_args):
         sim, run = self._dup_steps()
+        before = self._choice_steps(list(self.dup_args()))["before"]  # on Leap, the patches first
+        shown = " ; ".join(st.display() for st in before + [run])
         self.dup_cmd.setText(_("Simulate: {command}").format(command=sim.display()) + "\n"
-                             + _("Run: {command}").format(command=run.display()))
+                             + _("Run: {command}").format(command=shown))
         # the buttons' tooltips carry the exact commands, as the options change
         if hasattr(self, "dup_run_btn"):
             self.dup_run_btn.setToolTip(_("Updates the whole system with the options above. First it simulates the "
                                           "update (unless it was just simulated with these options), then it asks "
                                           "you with the numbers: how big it is and whether it fits on the disk.")
-                                        + "\n" + run.display())
+                                        + "\n" + shown)
             self.dup_sim_btn.setToolTip(_("Shows what updating the whole system with the options above would "
                                           "install, update or remove. Nothing changes.") + "\n" + sim.display())
 
@@ -2579,7 +2903,7 @@ class UpdatesPage(Page):
         args = tuple(self.dup_args() if args is None else args)
         st, _run = self._dup_steps(args)
         self._sim_step = st
-        if self.ctx.run([st], _("Simulation of zypper dup"), on_done=lambda ok: self._simulated(st, args, then)):
+        if self.ctx.run([st], flow_texts()["sim"], on_done=lambda ok: self._simulated(st, args, then)):
             self.sim_lbl.setText(_("Simulating…"))
 
     @staticmethod
@@ -2604,7 +2928,7 @@ class UpdatesPage(Page):
             self.sim_lbl.setText(_("Not simulated: the administrator password was not given."))
             return
         self.sim_tree.clear()
-        res = parse_dry_run(st.output, source="zypper dup")
+        res = parse_dry_run(st.output, source=flow_texts()["source"])
         # kept for the question only when there is something to do ("up to date" may change with a refresh)
         self._last_sim = ((tuple(args), time.monotonic(), res) if args is not None and res["ok"] and _changes(res)
                           else None)
@@ -2657,8 +2981,7 @@ class UpdatesPage(Page):
         else:
             parent, say, again = self, job["say"], job["resimulate"]
         dlg = ProblemDialog(items, parent, apply_label=_("Do it now and simulate again"),
-                            note=_("The dup is only simulated: what you choose here runs at once (with the "
-                                   "password), and then the dup is simulated again."), now=True)
+                            note=flow_texts()["resolve_note"], now=True)
         accepted = dlg.exec()
         chosen = dlg.chosen()
         wait = getattr(dlg, "wait_requested", False)
@@ -2701,7 +3024,7 @@ class UpdatesPage(Page):
             return  # the question is on its way
         args = tuple(self.dup_args())
         steps = self._choice_steps(list(args))
-        job = dict(args=args, now=steps["now"], download=steps["download"],
+        job = dict(args=args, now=steps["now"], download=steps["download"], before=steps["before"],
                    opts=heaps.update_options(args, self.ctx.settings["apply_accept_licenses"]), parent=self.dup_dialog,
                    say=self.sim_lbl.setText, post=[], done=self._dup_done, resimulate=self.run_dup, end=lambda: None,
                    cancel=lambda: self.sim_lbl.setText(_("Nothing has been changed.")), routine=False)
@@ -2745,17 +3068,20 @@ class UpdatesPage(Page):
             parts = part_steps(plan, job["opts"]) + [final_step(job["now"])] if plan and plan["feasible"] else []
             dlg = dup_question(job["parent"], res, dict(now=job["now"], download=job["download"], parts=parts,
                                                         free=cleaning, after=self._job_after(job),
-                                                        what=job.get("what") or []), facts)
+                                                        what=job.get("what") or [], before=job.get("before") or []),
+                               facts)
             key = dlg.exec()
             dlg.deleteLater()
         finally:
             self._dup_asking = False
+        t = flow_texts()
         if key == "now":
-            self._run_job(job, [job["now"]], _("zypper dup"))
+            before = list(job.get("before") or [])  # on Leap, the patches first
+            self._run_job(job, before + [job["now"]], t["now"] if before else _("zypper dup"))
         elif key == "parts":
             self._run_parts(job, plan)
         elif key == "download":
-            self.ctx.run([_copy(job["download"])], _("zypper dup, only download"),
+            self.ctx.run([_copy(job["download"])], t["download"],
                          on_done=lambda ok: self._downloaded(job, ok))
         elif key == "remind":
             self._remind_tomorrow(job)
@@ -2872,7 +3198,8 @@ class UpdatesPage(Page):
         self._dup_asking = True
         try:
             dlg = parts_question(job["parent"], res, facts, choices, job["opts"], job["now"],
-                                 after=self._job_after(job) if job["routine"] else [], what=job.get("what") or [])
+                                 after=self._job_after(job) if job["routine"] else [], what=job.get("what") or [],
+                                 system=distro.kind())
             key = dlg.exec()
             n = dlg.chosen
             dlg.deleteLater()
@@ -2964,8 +3291,7 @@ class UpdatesPage(Page):
         only if they all worked), then the rest of the routine."""
         steps = part_steps(plan, job["opts"]) + [final_step(job["now"])]
         n = len(plan["parts"])
-        self._run_job(job, steps, ngettext("zypper dup, in {n} part", "zypper dup, in {n} parts", n).format(n=n),
-                      parts=n)
+        self._run_job(job, steps, flow_texts()["parts"](n), parts=n)
 
     # ------------------------------------------------ the other answers
     def _remind_tomorrow(self, job):
@@ -3013,6 +3339,6 @@ class UpdatesPage(Page):
         # the simulation shown is old now
         self._last_sim = None
         self.sim_tree.clear()
-        self.sim_lbl.setText(_("zypper dup finished.") if ok else _("zypper dup stopped with errors: look at the "
-                                                                    "terminal."))
+        t = flow_texts()
+        self.sim_lbl.setText(t["finished"] if ok else t["failed"])
         self._after_change()

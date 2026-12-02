@@ -1,4 +1,25 @@
 -------------------------------------------------------------------
+Wed Dec 02 14:49:35 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.8.0: the functions that were missing
+  * openSUSE or Flathub: a program that is in both is one row in
+    "Discover by theme", and its card asks where to install it from,
+    with the version each place has
+  * What the new Tumbleweed brings: a band on Updates with the
+    packages that change (the list of changes openSUSE publishes)
+    and the Tumbleweed bugs reported in Bugzilla since it came out
+  * Snapshots by hand: History can take a snapshot with a
+    description, and change how many snapper keeps (new helper
+    commands snapper-create, snapper-get-config, snapper-set-config)
+  * Packages: the retracted packages, the -devel and -debuginfo
+    packages of what you have to the queue, and "Download…" of a
+    package or its source without installing it
+  * Leap and Slowroll: Leap is updated with patch and update, never
+    dup; a band offers the move to a newer Leap (the helper takes
+    --releasever only for that); Slowroll is named as such
+  * Help and translations (ca, de, fr)
+
+-------------------------------------------------------------------
 Wed Dec 02 13:22:06 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.7.1: screenshots and ratings
