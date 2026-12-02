@@ -674,7 +674,7 @@ class AppsPage(Page):
         self.cat_title = ShortHeading(1.25, list_page)
         head.addSpacing(8)
         head.addWidget(self.cat_icon)
-        head.addWidget(self.cat_title, 1)
+        head.addWidget(self.cat_title)  # (no stretch: the chips and the filter take the room, in one line when it fits)
         # the source chips and the filter keep to the right, and go on to a second line when the window is narrow
         # (in one row they made the page 745 px wide, and it has 700 in a 940 px window; 823 of 780 in French at
         # 1,020 px, with Plasma's font)
