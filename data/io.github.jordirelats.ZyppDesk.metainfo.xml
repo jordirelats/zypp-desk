@@ -32,15 +32,23 @@
   <screenshots>
     <screenshot type="default">
       <caption>The home page: updates, Flatpak apps, programs from the web and repositories at a glance</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/v0.5.1/docs/screenshots/home.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/bcfd473f85eb2e6e1dabe5281ee71ae712a3e32e/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
-      <caption>Updates: your routine, what there is to update and the package card</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/v0.5.1/docs/screenshots/updates.png</image>
+      <caption>Updates: your routine, what the new Tumbleweed brings and the package card</caption>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/bcfd473f85eb2e6e1dabe5281ee71ae712a3e32e/docs/screenshots/updates.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Discover programs by theme, with ratings, screenshots and where to install them from</caption>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/bcfd473f85eb2e6e1dabe5281ee71ae712a3e32e/docs/screenshots/discover.png</image>
     </screenshot>
     <screenshot>
       <caption>Packages: search with every zypper option</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/v0.5.1/docs/screenshots/packages.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/bcfd473f85eb2e6e1dabe5281ee71ae712a3e32e/docs/screenshots/packages.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Look after another computer at home through SSH</caption>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/bcfd473f85eb2e6e1dabe5281ee71ae712a3e32e/docs/screenshots/remote.png</image>
     </screenshot>
   </screenshots>
   <launchable type="desktop-id">io.github.jordirelats.ZyppDesk.desktop</launchable>
