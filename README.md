@@ -6,7 +6,9 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 0.6, early development.** Drivers and what the hardware does not need, a health check,
+> **Status: 0.8, early development.** Looking after another computer at home over SSH, screenshots
+> and ratings of programs, installing a program from openSUSE or Flathub, what a new Tumbleweed brings
+> and its new bugs, Leap and Slowroll, drivers and what the hardware does not need, a health check,
 > moving to another computer, AppImages, searching, package details, the change queue with
 > simulation and solutions to dependency problems (grouped by cause when there are many), questions
 > in plain words with the exact commands underneath, routines (written or built step by step), big
@@ -21,9 +23,13 @@ maintenance — and always see the exact zypper command and its real output.
 
 ![The home page](docs/screenshots/home.png)
 
-| Updates, with your routine and the package card | Packages |
+| Updates, with your routine and what the new Tumbleweed brings | Packages |
 | --- | --- |
 | ![Updates](docs/screenshots/updates.png) | ![Packages](docs/screenshots/packages.png) |
+
+| Discover programs by theme, with ratings and where to install them from | Look after another computer at home |
+| --- | --- |
+| ![Discover by theme](docs/screenshots/discover.png) | ![Look after another computer](docs/screenshots/remote.png) |
 
 ## Install
 
