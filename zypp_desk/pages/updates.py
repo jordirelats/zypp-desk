@@ -29,17 +29,19 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFra
                                QLabel, QLayout, QListWidget, QListWidgetItem, QPushButton, QStyle,
                                QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import (appicons, backend, diskspace, distro, firmware, flatpak, heaps, host, question, repostate, routine,
-               websources, zyppconf)
+from .. import (appicons, backend, diskspace, distro, firmware, flatpak, heaps, host, problemgroups, question,
+               repostate, routine, websources, zyppconf)
 from ..i18n import _, ngettext
 from ..txqueue import Action
 from ..runner import Step, helper_version
 from ..simulation import CATEGORIES, disk_text, human_size, parse_dry_run, summary_lines
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
-from ..ui import Card, Chip, ElidedLabel, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted, tool
+from ..ui import Card, Chip, ElidedLabel, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted
+from .markbar import paint_check
 from .pkgdetails import PackageDetails, table
 from .twnews import TumbleweedBand
+from . import workstrip
 
 FIRMWARE_COLOR = "#16a085"
 ORIGIN_COLORS = {"repo": BLUE, "flatpak": PURPLE, "web": ORANGE, "firmware": FIRMWARE_COLOR}
@@ -338,10 +340,10 @@ def download_item(res, detail=None):
 def _copy(st):
     """A new Step with the same command (a Step keeps its state and output: each run gets its own). The title and
     the short command of the routine band (band_title, band_cmd) go with it, and whether it is done after the
-    routine because it is ticked (extra: a dashed box)."""
+    routine because it is ticked (extra: a dashed box), and its piece of the bar of the "working" band (phase)."""
     new = Step(st.program, list(st.args), cond=st.cond, root=st.root, lang=st.lang, capture=st.capture,
                strict=st.strict, shown=st.shown)
-    for attr in ("band_title", "band_cmd", "extra"):
+    for attr in ("band_title", "band_cmd", "extra", "phase"):
         if hasattr(st, attr):
             setattr(new, attr, getattr(st, attr))
     return new
@@ -381,6 +383,7 @@ def part_steps(plan, opts):
         st.band_title = ngettext("Part {i} of {n} · {count} package", "Part {i} of {n} · {count} packages",
                                  count).format(i=i, n=n, count=_n(count))
         st.band_cmd = " ".join(["zypper", *head, "…"])
+        st.phase = workstrip.part_phase(i)
         out.append(st)
     return out
 
@@ -391,6 +394,7 @@ def final_step(now, system=None):
     st = _copy(now)
     st.cond = "success"
     st.band_title = flow_texts(system)["finish"]
+    st.phase = workstrip.final_phase(st)
     return st
 
 
@@ -1094,6 +1098,8 @@ STATE_STYLE = {
     "skipped": ("–", "palette(mid)", ""),
     # "Stop after this step" was pressed: this step will not run
     "stopping": ("–", ORANGE, "rgba(246,116,0,0.10)"),
+    # zypper stopped on a dependency problem: the problem window is open (_routine_problem)
+    "problem": ("!", ORANGE, "rgba(246,116,0,0.10)"),
 }
 # "Will stop after this step": the pressed Stop button keeps saying what it set, in orange, until the run ends
 STOPPING_CSS = (f"QPushButton:disabled {{ color: {ORANGE}; border: 1px solid {ORANGE}; border-radius: 7px; "
@@ -1167,6 +1173,49 @@ class ExtraStepBox(StepBox):
             self.setStyleSheet("#step { border: 1px dashed palette(highlight); border-radius: 5px; background: none; }")
 
 
+class NoteBand(QFrame):
+    """A note in a thin coloured frame: an icon, the text and a button, at its right; under the text, at the right,
+    when the frame is narrow (a narrow window), so that the text keeps enough room to read."""
+
+    NARROW = 620  # below this width the button goes under the text
+
+    def __init__(self, ic, btn, color, parent=None):
+        super().__init__(parent)
+        self.setObjectName("noteband")
+        c = QColor(color)
+        self.setStyleSheet(f"QFrame#noteband {{ border: 1px solid {color}; border-radius: 6px; "
+                           f"background: rgba({c.red()}, {c.green()}, {c.blue()}, 0.08); }}")
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(10, 7, 10, 7)
+        self.grid.setHorizontalSpacing(8)
+        self.grid.setVerticalSpacing(6)
+        pic = QLabel(self)
+        pic.setPixmap(ic.pixmap(16, 16))
+        self.grid.addWidget(pic, 0, 0, Qt.AlignmentFlag.AlignTop)
+        self.text = QLabel("", self)
+        self.text.setWordWrap(True)
+        self.text.setTextFormat(Qt.TextFormat.PlainText)
+        self.grid.addWidget(self.text, 0, 1)
+        self.grid.setColumnStretch(1, 1)
+        self.btn = btn
+        self._narrow = None
+        self._place(False)
+
+    def _place(self, narrow):
+        if narrow == self._narrow:
+            return
+        self._narrow = narrow
+        self.grid.removeWidget(self.btn)
+        if narrow:
+            self.grid.addWidget(self.btn, 1, 1, Qt.AlignmentFlag.AlignRight)
+        else:
+            self.grid.addWidget(self.btn, 0, 2, Qt.AlignmentFlag.AlignVCenter)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._place(ev.size().width() < self.NARROW)
+
+
 class _LaterNote:
     """A box of the band that is not a command: the programs from the web, downloaded and checked after the
     routine, which then go through the usual Apply question."""
@@ -1179,20 +1228,70 @@ class _LaterNote:
         return self.band_cmd
 
 
-class LineFlowLayout(FlowLayout):
-    """A FlowLayout that keeps to the left and would rather be one line: its size hint is the whole line, so that
-    a row gives it that room when there is some, and it only wraps when there is not."""
+class AllTicksBox(QCheckBox):
+    """Over the list of updates, in the column of the rows' boxes: "All (3 of 4 ticked)". A click ticks every
+    row, or none when they all are; a dash when only some are. It draws the rows' own green box, not the style's
+    check box, and takes the whole line to be clicked. The page sets its state and text (_update_tick_buttons)."""
 
-    def __init__(self, parent=None, spacing=6):
-        super().__init__(parent, spacing=spacing)
-        self._gap = spacing
+    # UpdateDelegate: a row is drawn 4 px in from the edge of the list, and its box 10 px further in
+    BOX_X = 14
+
+    def __init__(self, list_widget, parent=None):
+        super().__init__(parent)
+        self.list = list_widget
+        self.setTristate(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def nextCheckState(self):
+        # a click goes to every row, or to none when they all are ticked: never to "some"
+        self.setCheckState(Qt.CheckState.Unchecked if self.checkState() == Qt.CheckState.Checked
+                           else Qt.CheckState.Checked)
+
+    def hitButton(self, pos):
+        return self.rect().contains(pos)
+
+    def _box_x(self):
+        """The column of the rows' boxes, wherever the list sits next to this line."""
+        vp = self.list.viewport()
+        return self.mapFromGlobal(vp.mapToGlobal(QPoint(0, 0))).x() + self.BOX_X
 
     def sizeHint(self):
-        shown = [self.itemAt(i) for i in range(self.count()) if not self.itemAt(i).isEmpty()]
-        if not shown:
-            return QSize(0, 0)
-        return QSize(sum(it.sizeHint().width() for it in shown) + self._gap * (len(shown) - 1),
-                     max(it.sizeHint().height() for it in shown))
+        fm = self.fontMetrics()
+        return QSize(self.BOX_X + 26 + fm.horizontalAdvance(self.text()) + 8, max(30, fm.height() + 12))
+
+    def minimumSizeHint(self):
+        # a narrow card cuts the text ("All (3 of…"), never the box
+        return QSize(self.BOX_X + 26 + self.fontMetrics().horizontalAdvance("…") + 8, self.sizeHint().height())
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = self.palette()
+        if self.isEnabled() and self.underMouse():  # as a row of the list under the mouse
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(39, 174, 96, 22))
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(self._box_x() - 10, 1, -4, -2), 8, 8)
+        x = self._box_x()
+        box = QRect(x, self.height() // 2 - 8, 16, 16)
+        state = self.checkState()
+        if not self.isEnabled():
+            p.setOpacity(0.45)
+        paint_check(p, box, state == Qt.CheckState.Checked, pal, some=state == Qt.CheckState.PartiallyChecked)
+        if self.hasFocus():  # the keyboard is here (Space ticks or unticks them all)
+            p.setPen(QPen(pal.highlight().color(), 1.5))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(QRectF(box).adjusted(-3, -3, 3, 3), 6, 6)
+        fm = self.fontMetrics()
+        text_rect = QRect(x + 26, 0, max(0, self.width() - x - 26), self.height())
+        p.setPen(pal.text().color())
+        p.drawText(text_rect, int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft),
+                   fm.elidedText(self.text(), Qt.TextElideMode.ElideRight, text_rect.width()))
+        p.setOpacity(1.0)
+        # a thin line under it, as under the title of a list
+        p.setPen(QPen(QColor(127, 140, 141, 60), 1))
+        p.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
+        p.end()
 
 
 class BandLayout(QLayout):
@@ -1425,12 +1524,6 @@ class UpdatesPage(Page):
         self.up_count.hide()
         th.addWidget(self.up_count)
         lh.addWidget(title, 0, Qt.AlignmentFlag.AlignTop)
-        # tick or untick every row at once: updating only one package meant unticking every other row by hand
-        self.mark_all_btn = tool(_("Tick all"), "edit-select-all", lambda: self.set_all_ticked(True))
-        self.mark_all_btn.setToolTip(_("Tick every row of the list. Nothing is queued or run."))
-        self.unmark_all_btn = tool(_("Untick all"), "edit-select-none", lambda: self.set_all_ticked(False))
-        self.unmark_all_btn.setToolTip(_("Untick every row of the list, to tick only the ones you want. Nothing is "
-                                         "queued or run."))
         again = button(_("Look again"), "view-refresh", lambda: self.load_updates())
         again.setToolTip(flow_texts()["again_tip"])  # what the routine does on this openSUSE
         self.again_btn = again
@@ -1449,7 +1542,24 @@ class UpdatesPage(Page):
         lc.lay.addLayout(lh)
         self.up_lbl = muted(_("Looking…"), self)
         lc.lay.addWidget(self.up_lbl)
+        # the packages that stay at their versions because of locks Zypp Desk made to leave a problem as it was
+        # (problemgroups.held_back_note): such a lock is easy to forget. Locks made by hand are not in it.
+        self.held_btn = button(_("See them in Locks"), "object-locked", lambda: self.ctx.go("locks"))
+        self.held_btn.setToolTip(_("Opens Locks, where each lock says why it is there and can be unlocked. Nothing "
+                                   "changes."))
+        self.held_band = NoteBand(icon("object-locked", "lock"), self.held_btn, ORANGE, self)
+        self.held_text = self.held_band.text
+        self.held_band.hide()
+        lc.lay.addWidget(self.held_band)
         self.up_list = QListWidget(self)
+        # tick or untick every row at once (updating only one package meant unticking every other row by hand):
+        # one box over the list, in the column of the rows' boxes, as in a mail program
+        self.all_box = AllTicksBox(self.up_list, self)
+        self.all_box.setToolTip(_("Tick every row of the list, or untick them all when they all are. Nothing is "
+                                  "queued or run."))
+        self.all_box.clicked.connect(lambda: self.set_all_ticked(self.all_box.checkState() == Qt.CheckState.Checked))
+        self.all_box.hide()  # until there is something to tick
+        lc.lay.addWidget(self.all_box)
         self.up_list.setFrameShape(QFrame.Shape.NoFrame)
         self.up_list.setItemDelegate(UpdateDelegate(self))
         self.up_list.setMouseTracking(True)
@@ -1465,13 +1575,6 @@ class UpdatesPage(Page):
         # the two buttons under the list name what they act on, as the ticks change
         self.up_list.itemChanged.connect(lambda _it: self._update_tick_buttons())
         lc.lay.addWidget(self.up_list, 1)
-        ub = QHBoxLayout()
-        # under the list, next to what is done with the ticked ones; one above the other when the card is narrow
-        marks = QWidget(self)
-        mf = LineFlowLayout(marks, spacing=6)
-        mf.addWidget(self.mark_all_btn)
-        mf.addWidget(self.unmark_all_btn)
-        ub.addWidget(marks, 0, Qt.AlignmentFlag.AlignTop)
         self.up_sim_btn = button(_("Simulate the ticked ones"), "media-playback-start",
                                  lambda: self.queue_ticked(simulate=True))
         # only to the queue: never the green one (the green one changes the system now)
@@ -1481,13 +1584,13 @@ class UpdatesPage(Page):
         self._flash.setSingleShot(True)
         self._flash.setInterval(1600)
         self._flash.timeout.connect(self._update_tick_buttons)
-        # they name how many are ticked ("the 241 ticked"): in a narrow window they go on to a second line
+        # under the list, side by side at the right; they name how many are ticked ("the 241 ticked"), and only
+        # a card too narrow for both (a big font) puts the second one under the first
         acts = QWidget(self)
         af = FlowLayout(acts, spacing=6, right=True)
         af.addWidget(self.up_sim_btn)
         af.addWidget(self.up_queue_btn)
-        ub.addWidget(acts, 1)
-        lc.lay.addLayout(ub)
+        lc.lay.addWidget(acts)
         self._total = 0
 
         dc = Card(None, self)
@@ -1801,6 +1904,7 @@ class UpdatesPage(Page):
         if running:
             self._stop_asked = False
             self._reboot_needed = False
+            self.result_lbl.setStyleSheet("")  # orange only after a routine stopped on a problem
         self.run_btn.setVisible(not running)
         self.stop_btn.setText(_("Stop after this step"))
         self.stop_btn.setStyleSheet("")
@@ -2188,9 +2292,15 @@ class UpdatesPage(Page):
 
     def _routine_done(self, ok):
         self._set_running(False)
+        self._drop_phases()
         web, self._run_web = getattr(self, "_run_web", []), []
         reboot, self._reboot_needed = getattr(self, "_reboot_needed", False), False
         stopped = getattr(self.ctx.runner, "stopped", False) or getattr(self, "_stop_asked", False)
+        at = None if ok or stopped else self._problem_step()
+        if at is not None:
+            # a dependency problem zypper does not solve alone with -n: the problem window, then the routine goes on
+            QTimer.singleShot(0, lambda: self._routine_problem(at, web, reboot))
+            return
         if web and not stopped:
             # the ticked programs from the web: downloaded and checked now, then the usual Apply question
             note = getattr(self, "_extra_note", None)
@@ -2210,6 +2320,153 @@ class UpdatesPage(Page):
         if ok and self.ctx.settings["after_routine_check_restart"]:
             run_async(backend.processes_using_deleted_files, on_done=self._ps_done)
         self._after_change()  # what it updated is not waiting any more: the list (and the tray) look again
+
+    # ------------------------------------------------ a step of the routine stopped on a dependency problem
+    # The routine runs its update with -n, and zypper stops (exit code 4) on a problem it cannot solve alone: a
+    # locked package that a new version needs, for example. Instead of "look at the terminal", the step is
+    # simulated to read the problem, and the problem window opens, as in "Update in parts…": what you choose runs
+    # at once, the step is simulated again, and the routine goes on from that step with the steps that were left
+    # (and what is ticked). Closing the window stops the routine: nothing was installed.
+    def _problem_step(self):
+        """The index of the routine's step that stopped on what may be a dependency problem: a zypper dup or
+        update that ended with exit code 4. None otherwise."""
+        steps = list(getattr(self, "run_steps", None) or [])
+        for i, st in enumerate(steps):  # a refresh that failed before it (one repository down) does not matter
+            if getattr(st, "state", "") == "failed" and st.program == "zypper" \
+                    and routine._sub_args(st)[0] in ("dup", "dist-upgrade", "up", "update") \
+                    and st.code == routine.PROBLEM_EXIT and i < len(self.boxes):
+                return i
+        return None
+
+    def _routine_problem(self, i, web, reboot):
+        st = self.run_steps[i]
+        args, _lic = routine.dup_arguments(st)
+        rest = [_copy(x) for x in self.run_steps[i:]]
+        rest[0].cond = "always"  # the first step of the run that goes on
+        job = dict(args=tuple(args), say=self._routine_say, rest=rest, boxes=list(self.boxes[i:]), web=web,
+                   reboot=reboot, resolved=False,
+                   apply_label=_("Do it now and carry on with the routine"),
+                   note=_("The routine stopped before installing anything. What you choose here is done at once "
+                          "(with the administrator password); then Zypp Desk simulates again and the routine goes "
+                          "on with the steps that were left."),
+                   cancel=lambda: self._routine_say(_("The routine was stopped: nothing has been installed.")))
+        job["end"] = lambda: self._routine_problem_end(job)
+        self._keep_phases(self.run_steps, i, rest)
+
+        def again():
+            self._routine_problem_sim(job, again=True)
+        # the chosen solution did not run (no password): the routine ends here (MainWindow._solutions_done)
+        again.on_fail = lambda: self._job_end(job, _("The chosen solution did not run: nothing has been installed."))
+        job["resimulate"] = again
+        self._dup_asking = True  # nothing else may start meanwhile (_flow_busy)
+        self.boxes[i].set_state("problem", _("found a dependency problem: choose a solution"))
+        for box in self.boxes[i + 1:]:
+            box.set_state("pending", _("waits for your choice"))
+        self.result_lbl.setStyleSheet(f"color: {ORANGE};")
+        self._routine_say(_("zypper found a problem it cannot solve on its own. Zypp Desk is reading it: choose a "
+                            "solution in the window, it is done at once and the routine goes on. Nothing has been "
+                            "installed."))
+        self._routine_problem_sim(job)
+
+    def _routine_problem_sim(self, job, again=False):
+        """Simulate the step that stopped (with the same options), to read the problem; again: after the chosen
+        solutions."""
+        job["resolved"] = job["resolved"] or again
+        if self.ctx.runner.busy:
+            self._job_end(job, _("Wait until the current command finishes."))
+            return
+        sim = Step("zypper", ["--xmlout", "-n", *job["args"], "--dry-run"], lang="C", capture=True)
+        self._sim_step = sim
+        if not self.ctx.run([sim], flow_texts()["sim"], on_done=lambda ok: self._routine_problem_simulated(job, sim)):
+            self._job_end(job, _("The routine stopped with errors: look at the terminal."))
+
+    def _routine_problem_simulated(self, job, sim):
+        if getattr(self.ctx.runner, "stopped", False):
+            self._job_end(job, _("Stopped as you asked: nothing more was simulated, and nothing was installed."))
+            return
+        if sim.code in (126, 127):
+            self._job_end(job, _("Not simulated: the administrator password was not given. Nothing was installed."))
+            return
+        res = parse_dry_run(sim.output, source=flow_texts()["source"])
+        for line in summary_lines(res):
+            self.ctx.terminal.view.note(line, "ok")
+        items = self._solvable(res) if res["problems"] else []
+        if items:
+            QTimer.singleShot(0, lambda: self._resolve(items, job=job))
+            return
+        if res["problems"]:
+            self._job_end(job, _("zypper found a problem:") + "\n" + "\n".join(res["problems"][:3]))
+            return
+        if not job["resolved"]:
+            # the step did not stop on a dependency problem (the network, a full disk…): as before
+            job["other"] = True
+            self._job_end(job, _("The routine stopped with errors: look at the terminal."))
+            return
+        self._routine_resume(job)
+
+    def _routine_resume(self, job):
+        """After the chosen solutions, the simulation has no problem: the routine goes on from the step that
+        stopped, in a new run; the band's boxes from that step on follow it."""
+        self._dup_asking = False
+        self.result_lbl.setStyleSheet("")
+        self._routine_say("")
+        self.boxes = list(job["boxes"])
+        self.run_steps = list(job["rest"])
+        self._run_web = list(job["web"])
+        self._set_running(True)
+        self._reboot_needed = job["reboot"]
+        if not self.ctx.run(self.run_steps, _("Routine: {text}").format(text=routine.steps_text(self.run_steps)),
+                            on_done=self._routine_done):
+            self._run_web = []
+            self._set_running(False)
+            self._drop_phases()
+            self._routine_say(_("The routine stopped with errors: look at the terminal."))
+            self._restore_band()
+
+    def _routine_problem_end(self, job):
+        """The routine does not go on (the window was closed, the problem has no solution here, no password)."""
+        self._dup_asking = False
+        boxes = [b for b in job["boxes"] if shiboken6.isValid(b)]  # the band may have been made again meanwhile
+        if job.get("other"):
+            self.result_lbl.setStyleSheet("")
+            if boxes:
+                boxes[0].set_state("failed", _("failed (exit code {code})").format(code=routine.PROBLEM_EXIT))
+        else:
+            self.result_lbl.setStyleSheet(f"color: {ORANGE};")
+            if boxes:
+                boxes[0].set_state("problem", _("stopped on a dependency problem"))
+        for box in boxes[1:]:
+            box.set_state("skipped", _("did not run"))
+        self._drop_phases()
+        self._after_change()  # the refresh before it, and maybe a chosen solution, changed what there is
+
+    def _keep_phases(self, steps, i, rest):
+        """While the routine is stopped on a problem and goes on (several runs: a simulation, the solutions, a
+        simulation again, the steps that were left), the bar of the "working" band keeps the routine's phases: what
+        runs before it goes on counts in the phase of the step that stopped."""
+        strip = getattr(self.ctx, "workstrip", None)
+        if strip is None:
+            return
+        names, of_step = [], []
+        for st in steps:
+            name = workstrip.phase_name(st)
+            if name is None and names:  # it goes with the step before it
+                of_step.append(names[-1])
+                continue
+            name = name or workstrip.program_of(st)
+            if not names or names[-1] != name:
+                names.append(name)
+            of_step.append(name)
+        if len(set(names)) != len(names) or i >= len(of_step):
+            return  # the same phase twice: each run shows its own phases
+        for st, name in zip(rest, of_step[i:]):
+            st.phase = name
+        strip.set_plan(names, current=names.index(of_step[i]))
+
+    def _drop_phases(self):
+        strip = getattr(self.ctx, "workstrip", None)
+        if strip is not None:
+            strip.clear_plan()
 
     def _ps_done(self, ps, err):
         if err or not ps:
@@ -2437,9 +2694,15 @@ class UpdatesPage(Page):
         if not getattr(self, "_band_custom", False) and hasattr(self, "boxes"):
             self._show_extras()
         tickable = self._tick_rows()
-        self.mark_all_btn.setEnabled(bool(tickable))  # nothing to tick when everything is up to date
-        self.unmark_all_btn.setEnabled(bool(tickable))
         rows = [row for row, on in tickable if on]
+        # the box over the list: hidden when there is nothing to tick (everything is up to date)
+        total = len(tickable)
+        self.all_box.setVisible(bool(total))
+        self.all_box.setCheckState(Qt.CheckState.Checked if total and len(rows) == total else
+                                   Qt.CheckState.PartiallyChecked if rows else Qt.CheckState.Unchecked)
+        self.all_box.setText(ngettext("All ({n} of {total} ticked)", "All ({n} of {total} ticked)", total)
+                             .format(n=_n(len(rows)), total=_n(total)))
+        self.all_box.updateGeometry()
         sim, queue, _only = tick_labels(rows)
         n = len(rows)
         self.up_sim_btn.setText(sim)
@@ -2802,7 +3065,23 @@ class UpdatesPage(Page):
     def reload(self):
         run_async(backend.repos, on_done=self._repos_loaded)
         run_async(backend.locks, on_done=self._locks_loaded)
+        run_async(self._held_back, self.ctx.settings, on_done=self._held_back_ready)
         self.load_updates()
+
+    @staticmethod
+    def _held_back(settings):
+        """In a thread: the locks Zypp Desk made to leave a problem as it was that still exist
+        (problemgroups.temp_locks); none, without asking zypper, when no such lock was ever made."""
+        if not settings.get("temp_locks"):
+            return []
+        return problemgroups.temp_locks(settings, backend.locks(), backend.repos())
+
+    def _held_back_ready(self, records, err):
+        records = [] if err else list(records or [])
+        text = problemgroups.held_back_note(records)
+        self.held_text.setText(text)
+        self.held_btn.setText(ngettext("See it in Locks", "See them in Locks", len(records)))
+        self.held_band.setVisible(bool(text))
 
     def _locks_loaded(self, locks, err):
         if not err:
@@ -2980,8 +3259,10 @@ class UpdatesPage(Page):
             parent, say, again = self.dup_dialog, self.sim_lbl.setText, (lambda: self.simulate_dup(args, then))
         else:
             parent, say, again = self, job["say"], job["resimulate"]
-        dlg = ProblemDialog(items, parent, apply_label=_("Do it now and simulate again"),
-                            note=flow_texts()["resolve_note"], now=True)
+        # the routine that stopped on a problem says that it carries on (_routine_problem)
+        dlg = ProblemDialog(items, parent, apply_label=(job or {}).get("apply_label") or _("Do it now and simulate "
+                                                                                          "again"),
+                            note=(job or {}).get("note") or flow_texts()["resolve_note"], now=True)
         accepted = dlg.exec()
         chosen = dlg.chosen()
         wait = getattr(dlg, "wait_requested", False)

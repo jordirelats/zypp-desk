@@ -68,6 +68,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="0.9.0" date="2026-12-03">
+      <description>
+        <p>While Zypp Desk works, a band says what it is doing, with a bar cut in the phases of the job, and says so
+          when zypper is quiet. A routine that stops on a dependency problem opens the problem window and goes on.
+          The locks the problem window makes say why they are there.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-02">
       <description>
         <p>Choose whether a program comes from openSUSE or Flathub, see what a new Tumbleweed brings and how it is

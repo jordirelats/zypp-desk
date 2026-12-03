@@ -503,9 +503,16 @@ def _solution(number, head, more, raw):
     possible = all(s["possible"] for s in subs)
     if len(subs) == 1:
         text, detail, detail_now = subs[0]["text"], subs[0]["detail"], subs[0]["detail_now"]
+    elif possible and len(actions) == 1 and not isinstance(actions[0], dict) and actions[0].kind == "unlock":
+        # "remove lock to allow removal of X" and "… installation of X": one unlock, said once (removing the old
+        # version and installing the new one is an update)
+        text = subs[0]["text"]
+        detail = detail_now = _("{name} is locked. Without the lock, zypper can update it.").format(
+            name=actions[0].target)
     elif possible and len(actions) == 1:  # several lines for one change (a downgrade that also changes vendor)
         text = subs[0]["text"]
-        detail, detail_now = " ".join(s["detail"] for s in subs), " ".join(s["detail_now"] for s in subs)
+        detail = " ".join(dict.fromkeys(s["detail"] for s in subs))
+        detail_now = " ".join(dict.fromkeys(s["detail_now"] for s in subs))
     else:
         kinds = {(a["kind"] if isinstance(a, dict) else a.kind) for a in actions}
         if possible and kinds == {"lock"}:

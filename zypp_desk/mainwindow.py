@@ -31,6 +31,7 @@ from .pages.locks import LocksPage
 from .pages.system import MaintenancePage, ServicesPage, SettingsPage
 from .pages.updates import UpdatesPage
 from .pages.websources import WebSourcesPage
+from .pages.workstrip import WorkStrip
 from .runner import Runner, helper_path, helper_version
 from .settings import Settings
 from .simulation import SimulationDialog, merge_results, parse_dry_run, summary_lines, why_not_simulated
@@ -510,6 +511,7 @@ class MainWindow(QMainWindow):
         self._told_version = None  # the newer version on disk the window has already told about
         self._q_cmd_hint = None  # the queue bar shows the hint of an empty queue (True) or commands (False)
         self._terminal_used = False
+        self._idle_title = None  # the window's title before a run: it says the progress while the run works
         self.icon_catalog = {}
 
         # ------------------------------------------------ pages
@@ -714,6 +716,10 @@ class MainWindow(QMainWindow):
         self.op_band = OperationBand(self, right)
         rv.addWidget(self.op_band)
         rv.addWidget(self.split, 1)
+        # while something runs: what it does, its phases and how long, also with the terminal hidden
+        self.workstrip = WorkStrip(self.runner, right)
+        self.workstrip.progress.connect(self._work_progress)
+        rv.addWidget(self.workstrip)
         rv.addWidget(qbar)
 
         central = QWidget(self)
@@ -880,6 +886,7 @@ class MainWindow(QMainWindow):
         self._on_done = on_done
         self._op = None
         self._set_busy(True)
+        self.workstrip.begin(steps)
         if operations.changes_packages(steps):
             # what is installed before it, to know afterwards what it did (and to undo it): the list taken at
             # start or after the last run, unless something changed the packages since. Then it is read again
@@ -892,6 +899,7 @@ class MainWindow(QMainWindow):
                 self._before = dict(steps=list(steps), meta=meta, stopped=False)
                 self.runner.stop_requested = False  # "Stop after this step" from now on is about this run
                 self.terminal.view.note(_("Reading the list of installed packages before the change…"), "info")
+                self.workstrip.set_waiting(_("Reading the list of installed packages before the change…"))
                 stamp = operations.rpmdb_stamp()
                 run_async(operations.snapshot, on_done=lambda snap, err, st=stamp: self._before_read(snap, st))
                 return True
@@ -1021,16 +1029,40 @@ class MainWindow(QMainWindow):
         box.show()
 
     def _set_busy(self, busy):
+        # "Stop now" takes room in the bar: while it shows, the command of the queue may shrink to nothing, so that
+        # the window does not get wider during a run (the work strip above says what runs). Showing a button lays
+        # the window out at once, so the command gives way before the button shows, and takes its room back after
+        # the button hides.
+        if busy:
+            self.q_cmd.setMinimumWidth(0)
         self.b_stop.setVisible(busy)
         if busy:
             self.b_stop.setEnabled(True)
             self.b_stop.setText(_("Stop now"))
+        else:
+            self.q_cmd.setMinimumWidth(110)
+        self._fit_qbar()
         for b in (self.b_sim, self.b_apply, self.b_clear):
             b.setEnabled(not busy and len(self.queue) > 0)
         self._paint_apply()
         self.status_lbl.setText(_("Working…") if busy else self.status_lbl.text())
         if not busy:
+            self.workstrip.end()
+            if self._idle_title is not None:  # the title it had before the run
+                self.setWindowTitle(self._idle_title)
+                self._idle_title = None
             self._queue_changed()  # the queue may have changed while it ran
+
+    def _work_progress(self, what, status, _fraction):
+        """The work strip, once a second: the progress in the window's title (seen from the task bar and from
+        other windows) and the time under the sidebar."""
+        if not self.working():
+            return
+        if self._idle_title is None:
+            self._idle_title = self.windowTitle()
+        parts = [APP_NAME, self.computer if self.remote_mode == "ssh" else None, what]
+        self.setWindowTitle(" — ".join(p for p in parts if p))
+        self.status_lbl.setText(status)
 
     # ------------------------------------------------ queue
     def _queue_changed(self):
@@ -1086,7 +1118,8 @@ class MainWindow(QMainWindow):
             return
         m = lay.contentsMargins()
         need = (m.left() + m.right() + lay.spacing() * max(0, lay.count() - 1) + self.q_title.sizeHint().width()
-                + self.q_summary.minimumSizeHint().width() + self.q_cmd.minimumWidth() + sum(self._qbar_full.values()))
+                + self.q_summary.minimumSizeHint().width() + self.q_cmd.minimumWidth() + sum(self._qbar_full.values())
+                + (self.b_stop.sizeHint().width() if self.b_stop.isVisibleTo(self.qbar) else 0))
         full = self.qbar.width() >= need
         for b, long_text, short in self._qbar_labels:
             want = long_text if full else short
@@ -1274,6 +1307,8 @@ class MainWindow(QMainWindow):
         self.after_change()  # locks, installs or removals may have changed: the pages look again
         if ok and then:
             then()
+        elif not ok and then is not None and callable(getattr(then, "on_fail", None)):
+            then.on_fail()  # the one who waits for the solution (a routine stopped on a problem) is told it did not run
 
     def apply_queue(self, confirm=True, expected=None, why=None):
         """Apply the queue, after the Apply question (confirm=False: the simulation window already asked, for the

@@ -59,6 +59,7 @@ zypp_desk/pages/system.py
 zypp_desk/pages/twnews.py
 zypp_desk/pages/updates.py
 zypp_desk/pages/websources.py
+zypp_desk/pages/workstrip.py
 zypp_desk/pages/zyppconf.py
 zypp_desk/pkagent.py
 zypp_desk/problemgroups.py

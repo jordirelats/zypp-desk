@@ -1034,3 +1034,133 @@ def temp_locks_note(records):
     else:
         text += " " + ngettext("You can unlock it in Locks.", "You can unlock them in Locks.", n)
     return text
+
+
+# ------------------------------------------------------------------ every lock the problem window makes
+# A lock made to leave a problem as it was is easy to forget: one made on 30/11 kept two packages back for days,
+# and nothing said so. So every lock the problem window makes, one by one too, is remembered as the "leave these
+# as they are" ones are, carries a comment in /etc/zypp/locks, and the problem window recommends taking it away
+# when a later problem comes from it.
+
+LOCK_KINDS = ("package", "pattern", "product", "patch", "srcpackage", "application")
+
+
+def lock_comment(now=None):
+    """The comment of a lock the problem window makes (zypper addlock -m): /etc/zypp/locks then says who made it
+    and when, for zypper and for any other program."""
+    return _("Zypp Desk, {date}: to leave a problem as it was").format(date=_date(int(now or time.time())))
+
+
+def _lock_target(target):
+    """'pattern:kde' → ('pattern', 'kde'); 'vlc' → ('package', 'vlc')."""
+    kind, colon, name = target.partition(":")
+    return (kind, name) if colon and kind in LOCK_KINDS and name else ("package", target)
+
+
+def chosen_lock_records(items, chosen, now=False, analysis=None, when=None):
+    """The locks that solutions chosen one by one add ("keep X"; for an upgrade also "do not install X"), as
+    records for settings["temp_locks"] like temp_lock_records() makes, each with 'why' (the problem in plain
+    words). items: the problems; chosen: the chosen solutions (ProblemDialog.chosen()); analysis: analyse(), when
+    it ran, for the repository of each problem ('' when it is not known: candidate_repos() finds it later)."""
+    when = int(when or time.time())
+    groups = (analysis or {}).get("groups") or []
+    out = {}
+    for sol in chosen or []:
+        i = next((k for k, it in enumerate(items or []) if any(s is sol for s in it.get("solutions") or [])), None)
+        repo = next((g.get("repo") or "" for g in groups if i is not None and i in g.get("items", ())), "")
+        why = re.sub(r"\s+", " ", (items[i].get("text") or "") if i is not None else "").strip()
+        for a in sol.get("actions") or []:
+            if isinstance(a, dict):
+                if not now or a.get("kind") != "discard":
+                    continue
+                typ, name = _lock_target(a.get("target") or "")
+            elif a.kind == "lock":
+                typ, name = a.opts.get("type", "package"), a.target
+            else:
+                continue
+            if name:
+                out.setdefault((name, typ), dict(spec=name, type=typ, repo=repo, added=when, tw=False,
+                                                 why=why[:400]))
+    return list(out.values())
+
+
+def candidate_repos(names):
+    """{name: alias}: the repository with the newest version of each package (zypper search; run it in a
+    thread). For the locks made one by one, whose repository the problem window does not know."""
+    alias_of = {}
+    for r in backend.repos():
+        alias_of.setdefault(r.get("name") or "", r["alias"])
+        alias_of[r["alias"]] = r["alias"]
+    out = {}
+    for name in dict.fromkeys(names):
+        found = next((d for d in backend.search(name, exact=True) if d["name"] == name), None)
+        best = (found or {}).get("best")
+        if best and alias_of.get(best.get("repo") or ""):
+            out[name] = alias_of[best["repo"]]
+    return out
+
+
+def set_lock_repos(settings, repos):
+    """Fill in the repository of the remembered locks that have none (candidate_repos()), and save."""
+    if not repos:
+        return
+    changed = False
+    for r in settings.get("temp_locks") or []:
+        if isinstance(r, dict) and not r.get("repo") and repos.get(r.get("spec")):
+            r["repo"] = repos[r["spec"]]
+            changed = True
+    if changed:
+        settings["temp_locks"] = list(settings.get("temp_locks") or [])
+        settings.save()
+
+
+def prefer_own_unlocks(items, settings):
+    """A problem that comes from a lock Zypp Desk made to leave an earlier problem as it was: unlocking it is the
+    recommended solution (a lock you made yourself is respected: the recommendation stays as zypper's). The
+    items are changed in place; returns how many were."""
+    own = {(r.get("spec"), r.get("type", "package")): r for r in (settings or {}).get("temp_locks") or []
+           if isinstance(r, dict)}
+    if not own:
+        return 0
+    n = 0
+    for it in items or []:
+        for sol in it.get("solutions") or []:
+            acts = sol.get("actions") or []
+            if not sol.get("possible") or not acts or any(isinstance(a, dict) or a.kind != "unlock" for a in acts):
+                continue
+            recs = [own.get((a.target, a.opts.get("type", "package"))) for a in acts]
+            if not all(recs):
+                continue
+            for other in it["solutions"]:
+                other["recommended"] = False
+            sol["recommended"] = True
+            names = _who(a.target for a in acts)
+            date = _date(min(int(r.get("added") or 0) for r in recs))
+            sol["detail"] = sol["detail_now"] = ngettext(
+                "Zypp Desk locked {names} on {date} to leave an earlier problem as it was. Without the lock, "
+                "zypper can update it to the version that is needed now.",
+                "Zypp Desk locked {names} on {date} to leave an earlier problem as it was. Without the locks, "
+                "zypper can update them to the versions that are needed now.", len(acts)).format(
+                names=names, date=date)
+            n += 1
+            break
+    return n
+
+
+def held_back_note(records):
+    """Updates: one sentence about the packages that stay at their versions because of locks Zypp Desk made to
+    leave a problem as it was (temp_locks()), or ''. Locks made by hand are not in it."""
+    if not records:
+        return ""
+    names = [r["spec"] for r in records]
+    n = len(names)
+    date = _date(min(int(r.get("added") or 0) for r in records))
+    text = ngettext("{n} package stays at its version because of a lock Zypp Desk made on {date}: {names}.",
+                    "{n} packages stay at their versions because of locks Zypp Desk made on {date}: {names}.",
+                    n).format(n=n, date=date, names=_join(names) if n <= NAMES_IN_TEXT + 1 else _who(names))
+    caught = list(dict.fromkeys(r["repo_name"] for r in records if r.get("caught_up") and r.get("repo_name")))
+    if caught:
+        text += " " + ngettext("{repo} has published new versions since then: you can probably unlock it.",
+                               "{repo} has published new versions since then: you can probably unlock them.",
+                               n).format(repo=_join(caught))
+    return text

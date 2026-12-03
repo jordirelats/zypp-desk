@@ -9,6 +9,7 @@ bugs, the serious first, each one opening in Bugzilla. Everything is read in thr
 the band says what it knows, and with nothing new it is not there. Nothing here changes the computer.
 """
 
+import shiboken6
 from PySide6.QtCore import QDate, QEvent, QLocale, QObject, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
@@ -267,6 +268,8 @@ class TumbleweedBand(QFrame):
         run_async(twnews.find_new, self.info, on_done=lambda res, err: self._found(gen, res, err))
 
     def _found(self, gen, res, err):
+        if not shiboken6.isValid(self):
+            return  # the answer came after the band was deleted (its page was made again)
         if gen != self._gen:
             return  # a later look is on its way
         if err is not None or not res or not res.get("new"):
@@ -296,6 +299,8 @@ class TumbleweedBand(QFrame):
         run_async(fn, arg, on_done=lambda res, err: self._got(what, key, res, err))
 
     def _got(self, what, key, res, err):
+        if not shiboken6.isValid(self):
+            return  # the answer came after the band was deleted
         self._busy.discard(what)
         if key != self._shown:
             return  # about a version the band no longer speaks about

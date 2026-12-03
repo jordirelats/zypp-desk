@@ -1,4 +1,32 @@
 -------------------------------------------------------------------
+Thu Dec 03 17:18:14 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.9.0: seeing that it works, and a routine that does not
+  stop on a problem it can solve
+  * A band over the queue bar while Zypp Desk works, also with the
+    terminal hidden: what it does in words ("Downloading the
+    packages: 494 of 500"), a bar cut in as many phases as the job
+    has (the routine's steps; the parts of "Update in parts…" and
+    the full update; packages and Flatpak), the step and the time.
+    When zypper writes nothing for a while it says so, whether it is
+    still using the processor, and the last line it wrote; after a
+    long while without the processor too, it points at "Stop now".
+    The window's title and the task bar show the progress
+  * When the routine's update stops on a dependency problem (exit
+    code 4), the problem window opens instead of "look at the
+    terminal"; what you choose is done at once, and the routine goes
+    on with the steps that were left
+  * The locks the problem window makes carry a comment (addlock -m)
+    and are remembered with the problem they left as it was: Locks
+    says why each one is there, Updates says which packages stay
+    behind because of them, and the problem window recommends taking
+    away a lock Zypp Desk made
+  * Updates: a box over the list ticks or unticks every row, and the
+    two buttons under the list are side by side
+  * "Stop now" no longer makes the window wider
+  * Translations (ca, de, fr)
+
+-------------------------------------------------------------------
 Wed Dec 02 14:49:35 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.8.0: the functions that were missing

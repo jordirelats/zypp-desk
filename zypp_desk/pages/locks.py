@@ -733,6 +733,10 @@ class LocksPage(Page):
         text = _("locked by Zypp Desk on {date}").format(date=_date(rec.get("added") or 0))
         if rec.get("repo_name"):
             text += f" ({rec['repo_name']})"
+        # why: the problem it left as it was, in plain words (the problem window keeps it with the lock)
+        if rec.get("why"):
+            text += "\n" + _("to leave a problem as it was, so that the rest could go ahead: {problem}").format(
+                problem=rec["why"])
         if rec.get("caught_up") and rec.get("repo_name"):
             text += "\n" + _("{repo} has published since then: you can probably unlock it.").format(
                 repo=rec["repo_name"])

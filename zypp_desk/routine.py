@@ -152,6 +152,9 @@ def _make_step(words, cond):
 # run the same command once more to install the rest.
 REBOOT_NEEDED = 102
 RUN_AGAIN = 103
+# zypper stopped on a problem the library reported (ZYPPER_EXIT_ERR_ZYPP): with -n, a dependency problem it
+# cannot solve alone ends a dup this way (pages/updates: the problem window opens, and the routine goes on)
+PROBLEM_EXIT = 4
 
 
 def info_exit(step, code):

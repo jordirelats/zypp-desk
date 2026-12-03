@@ -176,7 +176,7 @@ class Step:
     """One command. 'cond' is 'always' (like ';') or 'success' (like '&&')."""
 
     def __init__(self, program, args, *, cond="success", root=None, lang=None, capture=False, label=None,
-                 strict=False, shown=None):
+                 strict=False, shown=None, phase=None):
         self.program = program  # "zypper", a USER_PROGRAMS entry or a ROOT_VERBS entry
         self.args = list(args)
         self.cond = cond
@@ -190,6 +190,9 @@ class Step:
         self.lang = lang or user_lang()
         self.capture = capture
         self.shown = shown  # what the command looks like, when the helper turns the arguments into another one
+        # the name of its piece in the bar of the "working" band (pages/workstrip.py): a page that runs a job in
+        # parts names them ("Part 2"); None: the band names it by what it does
+        self.phase = phase
         self.label = label or self.display()
         self.state = "pending"  # pending, running, done, failed, skipped
         self.code = None
@@ -228,6 +231,9 @@ class Runner(QObject):
     step_started = Signal(int)
     step_finished = Signal(int, int)
     output = Signal(str)
+    # every piece of output of the running step, also of a step whose output is kept for the window (capture): the
+    # "working" band reads zypper's counts from it, and knows the command is alive
+    activity = Signal(str)
     note = Signal(str, str)  # text, kind (info, error, prompt)
     finished = Signal(bool)
     # a window that looks after another computer: pkexec there asks for the root password (answer_password)
@@ -255,6 +261,11 @@ class Runner(QObject):
     @property
     def busy(self):
         return self.proc is not None
+
+    @property
+    def waiting_password(self):
+        """On the other computer: pkexec there is asking for the root password (the window asks it)."""
+        return bool(self._tty and (self._auth or self._asking))
 
     def run(self, steps):
         if self.busy:
@@ -505,6 +516,7 @@ class Runner(QObject):
         st._chunks.append(text)
         if not st.capture:
             self.output.emit(text)
+        self.activity.emit(text)
 
     def _error(self, err):
         if err == QProcess.ProcessError.FailedToStart:
@@ -529,6 +541,7 @@ class Runner(QObject):
             st._chunks.append(tail)
             if not st.capture:
                 self.output.emit(tail)
+            self.activity.emit(tail)
         if status == QProcess.ExitStatus.CrashExit:
             code = -1
         st.code = code

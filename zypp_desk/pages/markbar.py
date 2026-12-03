@@ -61,12 +61,13 @@ def check_rect(r, left=10):
     return QRect(r.left() + left, r.center().y() - 8, 16, 16)
 
 
-def paint_check(p, rect, on, palette):
-    """A green box with a tick, or an empty one (as in Updates)."""
+def paint_check(p, rect, on, palette, some=False):
+    """A green box with a tick, or an empty one (as in Updates). some: a green box with a dash, for a box that
+    stands for several rows when only some of them are ticked."""
     cr = QRectF(rect)
     p.save()
     p.setRenderHint(p.RenderHint.Antialiasing)
-    if on:
+    if on or some:
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(GREEN))
         p.drawRoundedRect(cr, 4, 4)
@@ -74,8 +75,11 @@ def paint_check(p, rect, on, palette):
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         p.setPen(pen)
-        p.drawPolyline([QPointF(cr.left() + 4, cr.center().y()), QPointF(cr.left() + 7, cr.bottom() - 4),
-                        QPointF(cr.right() - 3.5, cr.top() + 4.5)])
+        if on:
+            p.drawPolyline([QPointF(cr.left() + 4, cr.center().y()), QPointF(cr.left() + 7, cr.bottom() - 4),
+                            QPointF(cr.right() - 3.5, cr.top() + 4.5)])
+        else:
+            p.drawLine(QPointF(cr.left() + 4, cr.center().y()), QPointF(cr.right() - 4, cr.center().y()))
     else:
         p.setPen(QPen(palette.placeholderText().color(), 1.4))
         p.setBrush(Qt.BrushStyle.NoBrush)

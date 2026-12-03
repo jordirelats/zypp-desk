@@ -90,7 +90,8 @@ def solution_plan(solutions, now=False, existing_locks=None):
     - discard: with now=False, the {kind: 'discard', target, of} dicts whose queued install or removal leaves
       the queue.
     Locks and unlocks always run at once: a simulation only knows the locks that exist. With now=True (the dup)
-    there is no queue: "do not install X" and "keep X" become a lock, so that zypper leaves X as it is.
+    there is no queue: "do not install X" and "keep X" become a lock, so that zypper leaves X as it is. Every
+    lock carries a comment (problemgroups.lock_comment): /etc/zypp/locks says that Zypp Desk made it, and when.
     existing_locks: backend.locks(), when the caller has already read them (the problem window reads them once);
     None reads them here when something is unlocked."""
     locks, unlocks, pkgs, add, discard = {}, {}, [], [], []
@@ -124,9 +125,10 @@ def solution_plan(solutions, now=False, existing_locks=None):
     for (typ, repo), specs in by_place.items():
         steps.append(Step("zypper", ["-n", "removelock", *([] if typ == "package" else ["-t", typ]),
                                      *(["-r", repo] if repo else []), "--", *dict.fromkeys(specs)]))
+    comment = problemgroups.lock_comment() if locks else ""
     for typ, names in locks.items():
-        steps.append(Step("zypper", ["-n", "addlock", *([] if typ == "package" else ["-t", typ]), "--",
-                                     *dict.fromkeys(names)]))
+        steps.append(Step("zypper", ["-n", "addlock", *([] if typ == "package" else ["-t", typ]), "-m", comment,
+                                     "--", *dict.fromkeys(names)]))
     if pkgs:
         args = ["-n", "install", *(["--oldpackage"] if any(a.opts.get("oldpackage") for a in pkgs) else []), "--"]
         steps.append(Step("zypper", args + list(dict.fromkeys(
@@ -455,6 +457,11 @@ class ProblemDialog(QDialog):
         super().__init__(parent)
         self.items = list(items)
         self.now = now
+        # a problem that comes from a lock Zypp Desk made earlier: taking that lock away is the recommended answer
+        try:
+            problemgroups.prefer_own_unlocks(self.items, self._settings())
+        except (OSError, KeyError, TypeError, AttributeError):
+            pass
         self.queue = None if now else _find_queue(parent)
         self.apply_label = apply_label
         self.wait_requested = False
@@ -986,6 +993,7 @@ class ProblemDialog(QDialog):
                 self.set_mode("pages")
             return
         self._keep = None
+        self._remember_chosen_locks()
         self.accept()
 
     def _remember_locks(self):
@@ -995,6 +1003,23 @@ class ProblemDialog(QDialog):
             settings = self._settings()
             if settings is not None and hasattr(settings, "save"):
                 problemgroups.remember_temp_locks(settings, records)
+        except (OSError, KeyError, TypeError):
+            pass
+
+    def _remember_chosen_locks(self):
+        """settings["temp_locks"]: the locks the solutions chosen one by one add ("keep X"), with the problem they
+        leave as it was, so that Locks and Updates can say why they are there and the next problem window can
+        recommend taking them away. The repository of each is looked up afterwards, in a thread."""
+        try:
+            records = problemgroups.chosen_lock_records(self.items, self._page_choices(), self.now, self.analysis)
+            settings = self._settings()
+            if not records or settings is None or not hasattr(settings, "save"):
+                return
+            problemgroups.remember_temp_locks(settings, records)
+            missing = [r["spec"] for r in records if not r["repo"] and r["type"] == "package"]
+            if missing:
+                run_async(problemgroups.candidate_repos, missing,
+                          on_done=lambda res, err: None if err else problemgroups.set_lock_repos(settings, res))
         except (OSError, KeyError, TypeError):
             pass
 

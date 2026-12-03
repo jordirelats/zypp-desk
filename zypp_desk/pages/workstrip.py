@@ -1,0 +1,1090 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The band of "working": over the queue bar while Zypp Desk runs commands, also when the terminal is hidden.
+
+What it does in plain words ("Downloading the packages: 494 of 500"), a bar cut in as many phases as the run has (the
+queue: packages | Flatpak; the routine: its steps; an update in parts: its parts and the full update), the step and
+how long it has been working. The counts come from zypper's own lines, in whatever language zypper speaks: only the
+shape of the line is read, never its words ("…(494/500), 14.2 MiB" downloads; "(120/500) …" installs). When zypper
+gives no count, the phase in progress keeps moving, so that it never looks stuck.
+
+When the command writes nothing for a while, the band says so, whether it is still using the processor (read from
+/proc for the process and everything under it: no new process), and the last thing it wrote. When it has not used
+the processor for a long while either, it says so in orange and points at "Stop now". On another computer (host.py)
+the processor cannot be read: then only the time and the last line.
+
+The window's title and the task bar of Plasma show the progress too (com.canonical.Unity.LauncherEntry, as Dolphin
+does when it copies files).
+
+A page that runs a job of several runs (or one run whose steps are parts of a bigger job) gives its own phases:
+set_plan(names), plan_at(index), clear_plan(); a step whose .phase is one of the names fills that phase.
+"""
+
+import os
+import re
+import time
+
+from PySide6.QtCore import QLocale, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette
+from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+
+from .. import APP_ID, host, routine
+from ..i18n import _, pgettext
+from ..runner import Step, zypper_subcommand
+from ..style import GREEN, ORANGE, RED
+from ..ui import icon
+
+STYLE = "#workstrip { background: rgba(61,174,233,0.12); border-top: 1px solid #3daee9; }"
+TRACK = QColor(127, 140, 141, 64)  # rgba(127,140,141,0.25)
+SHOW_AFTER_MS = 500  # a run that ends sooner never shows the band (no flicker for quick reads)
+CLOCK_MS = 1000  # the time, the processor and the window's title: once a second, never more
+ANIM_MS = 50  # the turning icon and the moving bar
+QUIET_S = 15  # after this long without output, the band says so
+SAMPLE_FROM_S = 10  # the processor is read only when the command has been quiet this long (and once a second)
+CPU_WINDOW_S = 5  # "it is using the processor": at least CPU_MIN_TICKS in the last CPU_WINDOW_S seconds
+CPU_MIN_TICKS = 3
+IDLE_WARN_S = 30  # quiet, and no processor for this long: orange, and "Stop now"
+LINE_CAP = 160  # the last line is quoted at most this long
+
+# The shape of zypper's lines (any language): a package being downloaded ends with "(n/N), size" ("Retrieving:
+# x (repo) (3/500),  14.2 MiB", "In cache x.rpm (3/500), 380.8 KiB", "Obtenint …"); a package being installed or
+# removed starts with "(n/N) " ("( 3/500) Installing: x [..done]"); a phase with no count is a line whose
+# progress bracket is still open ("Checking for file conflicts: [....."), or one that ends with "..." ("Loading
+# repository data...").
+DOWNLOAD_RE = re.compile(r"\(\s*(\d+)/(\d+)\),\s+\d[\d.,]*\s?[^\s\d]{0,4}B\b")
+INSTALL_RE = re.compile(r"^\s*\(\s*(\d+)/(\d+)\)\s")
+OPEN_RE = re.compile(r"^(\S.*?)[\s:]*\[[.\s]*$")
+ELLIPSIS_RE = re.compile(r"^(\S.*?)\s*(?:\.\.\.|…)\s*$")
+BRACKET_RE = re.compile(r"\s*\[[^\]]*\]?\s*$")  # a progress bracket at the end, open or closed
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+
+_REFRESH = {"refresh", "ref", "refresh-services", "refs"}
+_REPOS = {"addrepo", "ar", "removerepo", "rr", "renamerepo", "nr", "modifyrepo", "mr", "addservice", "as",
+          "modifyservice", "ms", "removeservice", "rs"}
+_LOCKS = {"addlock", "al", "removelock", "rl", "cleanlocks", "cl"}
+_LOCALES = {"addlocale", "aloc", "removelocale", "rloc"}
+_INSTALL = {"install", "in", "source-install", "si", "install-new-recommends", "inr"}
+_REMOVE = {"remove", "rm"}
+
+
+def _remote():
+    """True when the commands run on another computer (host.py): its processor cannot be read from here."""
+    return host.is_remote()
+
+
+def program_of(step):
+    """The program a step runs, by name ("zypper", "flatpak"…): the system Flatpak goes through the helper."""
+    prog = os.path.basename(step.program or "")
+    return "flatpak" if prog == "flatpak-system" else prog
+
+
+def _sub(step):
+    return zypper_subcommand(step.args) if program_of(step) == "zypper" else ""
+
+
+def _dry(step):
+    return "--dry-run" in step.args
+
+
+def _download_only(step):
+    """'zypper dup -d' and the like (routine.is_download_only, by the program's name)."""
+    if program_of(step) != "zypper":
+        return False
+    probe = Step("zypper", list(step.args), root=False)
+    return routine.is_download_only(probe)
+
+
+def phase_name(step):
+    """The short name of the phase a step belongs to: its .phase when the page gave one, else what it does
+    ("Refresh", "Download", "Update (dup)", "Packages", "Flatpak"…). None: it goes with the step before it (the
+    data folder deleted after a Flatpak app)."""
+    given = getattr(step, "phase", None)
+    if given:
+        return given
+    prog = program_of(step)
+    if prog == "zypper":
+        sub = _sub(step)
+        if _dry(step):
+            return pgettext("phase", "Simulation")
+        if sub in _REFRESH:
+            return pgettext("phase", "Refresh")
+        if _download_only(step):
+            return pgettext("phase", "Download")
+        if sub in ("dup", "dist-upgrade"):
+            return pgettext("phase", "Update (dup)")
+        if sub in ("up", "update"):
+            return pgettext("phase", "Update")
+        if sub == "patch":
+            return pgettext("phase", "Patches")
+        if sub in _INSTALL | _REMOVE:
+            return pgettext("phase", "Packages")
+        if sub in _REPOS:
+            return pgettext("phase", "Repositories")
+        if sub in _LOCKS:
+            return pgettext("phase", "Locks")
+        if sub in _LOCALES:
+            return pgettext("phase", "Languages")
+        return f"zypper {sub}".strip()
+    if prog == "flatpak":
+        return pgettext("phase", "Flatpak")
+    if prog == "rm":
+        return None
+    if prog == "fwupdmgr":
+        return pgettext("phase", "Firmware")
+    if prog in ("rpm-import", "key-remove"):
+        return pgettext("phase", "Keys")
+    if prog.startswith("snapper-"):
+        return pgettext("phase", "Snapshots")
+    if prog in ("zypp-conf", "download-ahead"):
+        return pgettext("phase", "Settings")
+    return prog
+
+
+def part_phase(i):
+    """The phase of part i of an update in parts (set it as the step's .phase)."""
+    return pgettext("phase", "Part {i}").format(i=i)
+
+
+def final_phase(step):
+    """The phase of the full update after the parts (set it as the step's .phase)."""
+    sub = _sub(step)
+    if sub in ("dup", "dist-upgrade"):
+        return pgettext("phase", "Final (dup)")
+    if sub in ("up", "update"):
+        return pgettext("phase", "Final (update)")
+    return pgettext("phase", "Final")
+
+
+def activity(step):
+    """What a step does, in plain words, when zypper gives nothing more precise."""
+    prog = program_of(step)
+    a = step.args
+    if prog == "zypper":
+        sub = _sub(step)
+        if _dry(step):
+            return _("Simulating the changes")
+        if sub in _REFRESH:
+            return _("Refreshing the repositories")
+        if _download_only(step):
+            return _("Downloading the updates")
+        if sub in ("dup", "dist-upgrade"):
+            return _("Updating the system")
+        if sub in ("up", "update"):
+            return _("Updating the packages")
+        if sub == "patch":
+            return _("Installing the patches")
+        if sub in _INSTALL:
+            return _("Installing the packages")
+        if sub in _REMOVE:
+            return _("Removing the packages")
+        if sub in _REPOS:
+            return _("Changing the repositories")
+        if sub in _LOCKS:
+            return _("Changing the locks")
+        if sub in _LOCALES:
+            return _("Changing the languages")
+        return _("Running {command}").format(command=f"zypper {sub}".strip())
+    if prog == "flatpak":
+        if "install" in a:
+            return _("Installing Flatpak apps")
+        if "uninstall" in a:
+            return _("Removing Flatpak apps")
+        if "update" in a:
+            return _("Updating Flatpak")
+        return _("Running {command}").format(command="flatpak")
+    if prog == "fwupdmgr":
+        return _("Updating the firmware") if "update" in a else _("Looking for new firmware")
+    if prog == "rpm-import":
+        return _("Importing a signing key")
+    if prog == "key-remove":
+        return _("Removing a signing key")
+    if prog.startswith("snapper-"):
+        return _("Working with the snapshots")
+    if prog == "zypp-conf":
+        return _("Changing zypper's settings")
+    if prog == "history":
+        return _("Reading the history")
+    return _("Running {command}").format(command=prog)
+
+
+def duration(seconds):
+    """'45 s', '4 min 05 s', '1 h 02 min'."""
+    s = max(0, int(seconds))
+    if s < 60:
+        return _("{sec} s").format(sec=s)
+    m, s = divmod(s, 60)
+    if m < 60:
+        return _("{min} min {sec} s").format(min=m, sec=f"{s:02d}")
+    h, m = divmod(m, 60)
+    return _("{hours} h {min} min").format(hours=h, min=f"{m:02d}")
+
+
+def number(n):
+    return QLocale().toString(int(n))
+
+
+def clean_line(line):
+    """A line of zypper as it is quoted: without its progress bracket, colours and extra spaces, and not too long."""
+    s = ANSI_RE.sub("", line)
+    s = BRACKET_RE.sub("", s).rstrip(" :")
+    s = " ".join(s.split())
+    if len(s) > LINE_CAP:
+        s = s[:LINE_CAP - 1].rstrip() + "…"
+    return s
+
+
+def _shown_part(line):
+    """What a line shows after carriage returns: the last piece that is not empty (a "\r" at the end only moves
+    back to the start of the line)."""
+    pieces = [p for p in line.split("\r") if p.strip()]
+    return pieces[-1] if pieces else ""
+
+
+def _words(text):
+    return any(c.isalpha() for c in text or "")
+
+
+# ------------------------------------------------------------------ the output of one step
+class Meter:
+    """Reads the output of one step, line by line, and keeps what it is doing: the count of the packages it
+    downloads or installs, or the phase zypper names without a count, and its last line."""
+
+    def __init__(self, step=None):
+        self.step = step
+        self.kind = None  # "download", "install" or None
+        self.n = self.total = 0
+        self.downloaded = False  # this step downloaded packages (then installing is the second half)
+        self.phase_text = ""  # zypper's own words for a phase without a count
+        self.last_line = ""
+        self._partial = ""
+
+    def feed(self, text):
+        text = (self._partial + text).replace("\r\n", "\n")
+        lines = text.split("\n")
+        self._partial = lines.pop()
+        for line in lines:
+            self._line(_shown_part(line), complete=True)
+        if self._partial:
+            self._line(_shown_part(self._partial), complete=False)
+
+    def _line(self, line, complete):
+        line = ANSI_RE.sub("", line)
+        if not line.strip():
+            return
+        shown = clean_line(line)
+        if _words(shown):
+            self.last_line = shown
+        m = DOWNLOAD_RE.search(line)
+        if m and int(m.group(2)) > 0:
+            self.kind, self.n, self.total = "download", int(m.group(1)), int(m.group(2))
+            self.downloaded = True
+            self.phase_text = ""
+            return
+        m = INSTALL_RE.match(line)
+        if m and int(m.group(2)) > 0:
+            self.kind, self.n, self.total = "install", int(m.group(1)), int(m.group(2))
+            self.phase_text = ""
+            return
+        if line[:1].isspace():
+            return  # details under a line (signatures, a package's own messages)
+        m = OPEN_RE.match(line) or ELLIPSIS_RE.match(line)
+        if m:
+            text = clean_line(m.group(1))
+            # words, not the dots of a progress bar that goes on on its own line, nor a question ("Continue? [y/n…")
+            if _words(text) and not text.endswith(("?", ")")):
+                self.kind, self.phase_text = None, text
+
+    @property
+    def removing(self):
+        return self.step is not None and _sub(self.step) in _REMOVE
+
+    def shown_fraction(self):
+        """How far the count goes now (0–1), as the bar shows it next to "494 of 500": the download, then the
+        installation, each from the start. None when zypper gives no count now."""
+        if not self.kind or not self.total:
+            return None
+        return min(1.0, self.n / self.total)
+
+    def fraction(self):
+        """How far this step is (0–1) by zypper's counts, or None when it has none now: downloading is the first
+        half of a step that also installs (the task bar never goes back)."""
+        if not self.kind or not self.total:
+            return None
+        part = min(1.0, self.n / self.total)
+        installs = (self.step is not None and program_of(self.step) == "zypper" and not _download_only(self.step)
+                    and not _dry(self.step))
+        if self.kind == "download":
+            return part / 2 if installs else part
+        return 0.5 + part / 2 if self.downloaded else part
+
+    def title(self, with_count=True):
+        """What it does now, in words: 'Downloading the packages: 494 of 500', zypper's own phase, or the step's."""
+        if self.kind == "download":
+            if with_count:
+                return _("Downloading the packages: {n} of {total}").format(n=number(self.n),
+                                                                            total=number(self.total))
+            return _("Downloading the packages")
+        if self.kind == "install":
+            if self.removing:
+                if with_count:
+                    return _("Removing the packages: {n} of {total}").format(n=number(self.n),
+                                                                             total=number(self.total))
+                return _("Removing the packages")
+            if with_count:
+                return _("Installing the packages: {n} of {total}").format(n=number(self.n), total=number(self.total))
+            return _("Installing the packages")
+        if self.phase_text:
+            return self.phase_text + "…"
+        return activity(self.step) if self.step is not None else ""
+
+    def short(self):
+        """The same for the window's title, short: 'downloading 494 of 500'."""
+        if self.kind == "download":
+            return _("downloading {n} of {total}").format(n=number(self.n), total=number(self.total))
+        if self.kind == "install":
+            if self.removing:
+                return _("removing {n} of {total}").format(n=number(self.n), total=number(self.total))
+            return _("installing {n} of {total}").format(n=number(self.n), total=number(self.total))
+        return self.title()
+
+    def count(self):
+        """'494 of 500' while zypper counts, else ''."""
+        if self.kind and self.total:
+            return _("{n} of {total}").format(n=number(self.n), total=number(self.total))
+        return ""
+
+
+# ------------------------------------------------------------------ the processor, from /proc (no new process)
+def _stat(pid):
+    """(name, CPU ticks of the process and of its children that ended) from /proc/<pid>/stat, or None."""
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as f:
+            data = f.read()
+    except OSError:
+        return None
+    try:
+        name = data[data.index(b"(") + 1:data.rindex(b")")].decode("utf-8", "replace")
+        rest = data[data.rindex(b")") + 2:].split()
+        return name, sum(int(x) for x in rest[11:15])  # utime, stime, cutime, cstime
+    except (ValueError, IndexError):
+        return None
+
+
+def _children(pid):
+    """The processes started by pid (every thread of it), from /proc/<pid>/task/*/children; None when the
+    kernel does not keep that list."""
+    out = []
+    try:
+        tasks = os.listdir(f"/proc/{pid}/task")
+    except OSError:
+        return []
+    found = False
+    for t in tasks:
+        try:
+            with open(f"/proc/{pid}/task/{t}/children") as f:
+                out += [int(x) for x in f.read().split()]
+            found = True
+        except (OSError, ValueError):
+            continue
+    return out if found else None
+
+
+def _parents():
+    """{pid: its parent} of every process, read once (for a kernel without the children lists)."""
+    out = {}
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return out
+    for n in names:
+        if not n.isdigit():
+            continue
+        try:
+            with open(f"/proc/{n}/stat", "rb") as f:
+                data = f.read()
+            out[int(n)] = int(data[data.rindex(b")") + 2:].split()[1])
+        except (OSError, ValueError, IndexError):
+            continue
+    return out
+
+
+def tree_cpu(pid):
+    """The CPU ticks used by a process and every process under it (zypper under the helper under pkexec, rpm and
+    its scripts under zypper), or None when it cannot be read."""
+    top = _stat(pid)
+    if top is None:
+        return None
+    total, todo, seen, parents = 0, [pid], set(), None
+    while todo and len(seen) < 512:
+        p = todo.pop()
+        if p in seen:
+            continue
+        seen.add(p)
+        st = top if p == pid else _stat(p)
+        if st is None:
+            continue
+        total += st[1]
+        kids = _children(p)
+        if kids is None:
+            if parents is None:
+                parents = _parents()
+            kids = [c for c, parent in parents.items() if parent == p]
+        todo += kids
+    return total
+
+
+def process_name(pid):
+    st = _stat(pid)
+    return st[0] if st else ""
+
+
+# ------------------------------------------------------------------ the task bar of Plasma
+class TaskbarProgress:
+    """The progress on Zypp Desk's button in the task bar (Plasma, and docks that read the same signal). Says
+    nothing when there is no session bus, or when the window is not on a real screen (offscreen tests)."""
+
+    PATH = "/io/github/jordirelats/ZyppDesk/progress"
+
+    def __init__(self, app_id=APP_ID):
+        self.uri = f"application://{app_id}.desktop"
+        self.enabled = QApplication.platformName() not in ("offscreen", "minimal")
+        self._last = None
+
+    def set(self, fraction, visible=True):
+        key = (round(max(0.0, min(1.0, fraction)), 3), bool(visible))
+        if not self.enabled or key == self._last:
+            return
+        self._last = key
+        try:
+            from PySide6.QtDBus import QDBusConnection, QDBusMessage
+            bus = QDBusConnection.sessionBus()
+            if not bus.isConnected():
+                return
+            msg = QDBusMessage.createSignal(self.PATH, "com.canonical.Unity.LauncherEntry", "Update")
+            msg.setArguments([self.uri, {"progress": float(key[0]), "progress-visible": key[1]}])
+            bus.send(msg)
+        except Exception:  # no D-Bus here: the band and the title still say it
+            pass
+
+    def hide(self):
+        if self._last is not None and self._last[1]:
+            self.set(self._last[0], False)
+        self._last = None
+
+
+# ------------------------------------------------------------------ the pieces of the band
+class _Elided(QLabel):
+    """One line that asks for its whole text but gives way with "…" (a long text never widens the window)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._full = ""
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+
+    def set_full_text(self, text):
+        text = text or ""
+        if text == self._full:
+            return
+        self._full = text
+        self.setToolTip(text)
+        self.updateGeometry()
+        self._elide()
+
+    def full_text(self):
+        return self._full
+
+    def sizeHint(self):
+        w = self.fontMetrics().horizontalAdvance(self._full) + 4
+        return QSize(w, super().sizeHint().height())
+
+    def minimumSizeHint(self):
+        return QSize(self.fontMetrics().horizontalAdvance("……"), super().minimumSizeHint().height())
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._elide()
+
+    def _elide(self):
+        shown = self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideRight, max(0, self.width() - 2))
+        if shown != self.text():
+            super().setText(shown)
+
+
+class Spinner(QWidget):
+    """The view-refresh icon, turning while the band shows."""
+
+    SIZE = 20
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(self.SIZE + 2, self.SIZE + 2)
+        self.icon = icon("view-refresh", "process-working")
+        self.angle = 0.0
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.translate(self.width() / 2, self.height() / 2)
+        p.rotate(self.angle)
+        s = self.SIZE
+        if not self.icon.isNull():
+            pm = self.icon.pixmap(QSize(s, s), self.devicePixelRatioF())
+            p.drawPixmap(QRectF(-s / 2, -s / 2, s, s), pm, QRectF(pm.rect()))
+        else:
+            pen = p.pen()
+            pen.setWidthF(2.2)
+            pen.setColor(self.palette().color(QPalette.ColorRole.WindowText))
+            p.setPen(pen)
+            p.drawArc(QRectF(-s / 2 + 2, -s / 2 + 2, s - 4, s - 4), 30 * 16, 300 * 16)
+        p.end()
+
+
+class Phase:
+    """One piece of the bar: its name, its state (pending, running, done, failed) and, while it runs, how far the
+    bar goes (frac, with the count; None: it moves), how far the whole phase is (overall, for the task bar) and
+    zypper's count ('494 of 500')."""
+
+    def __init__(self, name):
+        self.name = name
+        self.state = "pending"
+        self.frac = None
+        self.overall = None
+        self.count = ""
+
+
+class PhaseBar(QWidget):
+    """The bar cut in phases, each with its name under it (labels=False: the bar alone, for a run of one phase).
+    Done: green and full, with ✓; in progress: its name in bold, green as far as the count goes, or a piece that
+    keeps moving; still to come: grey. Painted, and every name shortened with "…" to its piece: it never widens
+    the window."""
+
+    BAR_H = 8
+    GAP = 6
+
+    def __init__(self, parent=None, labels=True):
+        super().__init__(parent)
+        self.labels = labels
+        self.phases = []
+        self.t = 0.0  # the time of the moving piece
+        f = QFont(self.font())
+        f.setPointSizeF(f.pointSizeF() * 0.9)
+        self.small = f
+        self.bold = QFont(f)
+        self.bold.setBold(True)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def _height(self):
+        if not self.labels:
+            return self.BAR_H + 2
+        return self.BAR_H + 3 + QFontMetrics(self.bold).height() + 1
+
+    def sizeHint(self):
+        return QSize(200, self._height())
+
+    def minimumSizeHint(self):
+        return QSize(40, self._height())
+
+    def moving(self):
+        return any(p.state == "running" and p.frac is None for p in self.phases)
+
+    def paintEvent(self, ev):
+        n = len(self.phases)
+        if not n:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        W = self.width()
+        gap = self.GAP if n > 1 else 0
+        seg = (W - gap * (n - 1)) / n
+        y = 1 if not self.labels else 0
+        r = self.BAR_H / 2
+        pal = self.palette()
+        grey = pal.color(QPalette.ColorRole.PlaceholderText)
+        text = pal.color(QPalette.ColorRole.WindowText)
+        for i, ph in enumerate(self.phases):
+            x = i * (seg + gap)
+            rect = QRectF(x, y, seg, self.BAR_H)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(TRACK)
+            p.drawRoundedRect(rect, r, r)
+            fill = None
+            if ph.state == "done":
+                fill = (rect, QColor(GREEN))
+            elif ph.state == "failed":
+                fill = (rect, QColor(RED))
+            elif ph.state == "running" and ph.frac is not None:
+                fill = (QRectF(x, y, max(self.BAR_H, seg * ph.frac), self.BAR_H), QColor(GREEN))
+            elif ph.state == "running":
+                # no count: a piece that goes back and forth, so that it never looks stuck
+                w = max(self.BAR_H * 2, seg * 0.3)
+                k = (self.t % 1.6) / 0.8
+                k = k if k <= 1 else 2 - k
+                fill = (QRectF(x + (seg - w) * k, y, w, self.BAR_H), QColor(GREEN))
+            if fill is not None:
+                path = QPainterPath()
+                path.addRoundedRect(rect, r, r)
+                p.save()
+                p.setClipPath(path)
+                p.setBrush(fill[1])
+                p.drawRoundedRect(fill[0], r, r)
+                p.restore()
+            if not self.labels:
+                continue
+            if ph.state == "done":
+                label, color, font = "✓ " + ph.name, QColor(GREEN), self.small
+            elif ph.state == "failed":
+                label, color, font = "✗ " + ph.name, QColor(RED), self.small
+            elif ph.state == "running":
+                label = ph.name + (" · " + ph.count if ph.count else "")
+                color, font = text, self.bold
+            else:
+                label, color, font = ph.name, grey, self.small
+            p.setFont(font)
+            p.setPen(color)
+            fm = QFontMetrics(font)
+            shown = fm.elidedText(label, Qt.TextElideMode.ElideRight, int(seg))
+            p.drawText(QRectF(x, self.BAR_H + 3, seg, fm.height() + 1),
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), shown)
+        p.end()
+
+
+# ------------------------------------------------------------------ the band
+class WorkStrip(QFrame):
+    """The band. MainWindow calls begin(steps) when a run starts and end() when it ends; the runner's signals do
+    the rest. progress(window_text, status_text, fraction) is sent at most once a second (and when the phase
+    changes): the window's title, the line under the sidebar and the task bar."""
+
+    progress = Signal(str, str, float)
+
+    def __init__(self, runner, parent=None):
+        super().__init__(parent)
+        self.runner = runner
+        self.setObjectName("workstrip")
+        self.setStyleSheet(STYLE)
+        self.taskbar = TaskbarProgress()
+        self.active = False
+        self.steps = []
+        self.meter = Meter()
+        self.phases = []
+        self.waiting = ""  # before the first step: what it waits for (the list of installed packages)
+        self._plan = None  # [names] given by a page (set_plan)
+        self._plan_at = 0
+        self._plan_t0 = None
+        self._map = []  # the phase of each step of the run (None: the plan's phase in progress when it starts)
+        self._t0 = 0.0
+        self._last_out = 0.0
+        self._step_t0 = 0.0
+        self._out_in_step = False
+        self._samples = []  # (time, ticks) while quiet
+        self._cpu_active_at = None
+        self._cpu_known = False
+        self._last_frac = {}
+        self._phase_key = None
+        self._shown = False  # the band has shown for this run: from then on, the title and the task bar follow it
+        self._warn = False  # the line about the silence is orange
+
+        v = QVBoxLayout(self)
+        v.setContentsMargins(12, 7, 12, 7)
+        v.setSpacing(5)
+        top = QHBoxLayout()
+        top.setSpacing(10)
+        self.spinner = Spinner(self)
+        top.addWidget(self.spinner)
+        self.title = _Elided(self)
+        f = self.title.font()
+        f.setBold(True)
+        self.title.setFont(f)
+        top.addWidget(self.title, 1)
+        self.inline_bar = PhaseBar(self, labels=False)  # one phase: the bar on the same line (rutina-v1-D)
+        top.addWidget(self.inline_bar, 1)
+        self.right = QLabel(self)
+        self.right.setTextFormat(Qt.TextFormat.PlainText)
+        self.right.setStyleSheet("color: palette(placeholder-text);")
+        top.addWidget(self.right)
+        self._top = top
+        v.addLayout(top)
+        self.bar = PhaseBar(self)  # several phases: under it, with their names (treballant-v2-G)
+        v.addWidget(self.bar)
+        self.quiet = QLabel(self)
+        self.quiet.setTextFormat(Qt.TextFormat.PlainText)
+        self.quiet.setWordWrap(True)
+        pol = QSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        pol.setHeightForWidth(True)
+        self.quiet.setSizePolicy(pol)  # a long line of zypper wraps or is cut: it never widens the window
+        v.addWidget(self.quiet)
+        self.quiet.hide()
+        self.hide()
+
+        self._clock = QTimer(self)
+        self._clock.setInterval(CLOCK_MS)
+        self._clock.timeout.connect(self._tick)
+        self._anim = QTimer(self)
+        self._anim.setInterval(ANIM_MS)
+        self._anim.timeout.connect(self._animate)
+        self._show_timer = QTimer(self)
+        self._show_timer.setSingleShot(True)
+        self._show_timer.timeout.connect(self._show_now)
+        self._dirty = QTimer(self)  # texts change with every line of zypper: drawn at most every 150 ms
+        self._dirty.setSingleShot(True)
+        self._dirty.setInterval(150)
+        self._dirty.timeout.connect(self._refresh)
+
+        runner.step_started.connect(self._step_started)
+        runner.step_finished.connect(lambda _i, _c: self._changed(now=True))
+        if hasattr(runner, "activity"):
+            runner.activity.connect(self._output)
+
+    # ------------------------------------------------ the API for pages: a job of several runs
+    def set_plan(self, names, current=0):
+        """The phases of a job, by name, in order: they show in every run until clear_plan(). A step whose .phase is
+        one of the names fills that phase and makes it the one in progress; any other step counts in the phase in
+        progress (plan_at)."""
+        self._plan = [str(n) for n in names] or None
+        self._plan_at = max(0, min(int(current), len(names) - 1)) if names else 0
+        self._plan_t0 = time.monotonic()
+        self._last_frac = {}
+        if self.active:
+            self._remap()
+            self._changed(now=True)
+
+    def plan_at(self, index):
+        """The phase of the plan in progress now (the next run counts in it)."""
+        if self._plan:
+            self._plan_at = max(0, min(int(index), len(self._plan) - 1))
+            if self.active:
+                self._changed(now=True)
+
+    def clear_plan(self):
+        """The job is over: the next runs show their own phases."""
+        self._plan = None
+        self._plan_at = 0
+        self._plan_t0 = None
+        if self.active:
+            self._remap()
+            self._changed(now=True)
+
+    # ------------------------------------------------ MainWindow
+    def begin(self, steps):
+        """A run starts (it shows after SHOW_AFTER_MS, if it is still running)."""
+        self.active = True
+        self.steps = list(steps)
+        self.meter = Meter()
+        self.waiting = ""
+        self._t0 = self._last_out = self._step_t0 = time.monotonic()
+        self._out_in_step = False
+        self._samples, self._cpu_active_at, self._cpu_known = [], None, False
+        self._last_frac = {} if self._plan is None else self._last_frac
+        self._phase_key = None
+        self._shown = False
+        self._remap()
+        self._refresh()
+        self._clock.start()
+        self._show_timer.start(SHOW_AFTER_MS)
+
+    def set_waiting(self, text):
+        """Before the first step starts: what it waits for, in words."""
+        self.waiting = text or ""
+        self._changed(now=True)
+
+    def end(self):
+        self.active = False
+        self._shown = False
+        self.waiting = ""
+        for t in (self._clock, self._anim, self._show_timer, self._dirty):
+            t.stop()
+        self.hide()
+        self._set_quiet("")
+        self.taskbar.hide()
+
+    def _show_now(self):
+        if self.active:
+            self._shown = True
+            self._refresh(emit=True)
+            self.show()
+            self._anim.start()
+
+    # ------------------------------------------------ what the run is doing
+    def _run_steps(self):
+        return list(self.runner.steps) if self.runner.busy and self.runner.steps else self.steps
+
+    def _remap(self):
+        steps = self._run_steps()
+        if self._plan:
+            self._map = [self._plan.index(getattr(st, "phase", None)) if getattr(st, "phase", None) in self._plan
+                         else None for st in steps]
+            self.phases = [Phase(n) for n in self._plan]
+            return
+        self._map, self.phases, last = [], [], None
+        for st in steps:
+            name = phase_name(st)
+            if name is None and self.phases:
+                self._map.append(len(self.phases) - 1)
+                continue
+            name = name or program_of(st)
+            if name != last:
+                self.phases.append(Phase(name))
+                last = name
+            self._map.append(len(self.phases) - 1)
+
+    def _current_index(self):
+        i = self.runner.index if self.runner.busy else -1
+        steps = self._run_steps()
+        return i if 0 <= i < len(steps) else -1
+
+    def _step_started(self, i):
+        if not self.active:
+            return
+        steps = self._run_steps()
+        if len(steps) != len(self._map):
+            self._remap()
+        st = steps[i] if 0 <= i < len(steps) else None
+        self.meter = Meter(st)
+        self.waiting = ""
+        now = time.monotonic()
+        self._last_out = self._step_t0 = now
+        self._out_in_step = False
+        self._samples, self._cpu_active_at = [], None
+        if self._plan and 0 <= i < len(self._map):
+            if self._map[i] is None:
+                self._map[i] = self._plan_at
+            else:
+                self._plan_at = self._map[i]
+        self._changed(now=True)
+
+    def _output(self, text):
+        if not self.active:
+            return
+        self._last_out = time.monotonic()
+        self._out_in_step = True
+        self._samples, self._cpu_active_at = [], None
+        if self.quiet.text():  # it writes again: the line about the silence goes at once
+            self._set_quiet("")
+        i = self._current_index()
+        steps = self._run_steps()
+        if i >= 0 and not steps[i].capture:  # kept for the window (XML): it only says the command is alive
+            self.meter.feed(text)
+        if not self._dirty.isActive():
+            self._dirty.start()
+
+    def _changed(self, now=False):
+        if now:
+            self._dirty.stop()
+            self._refresh()
+        elif not self._dirty.isActive():
+            self._dirty.start()
+
+    def _phase_states(self):
+        """Each phase's state, how far the one in progress is, and its index."""
+        steps = self._run_steps()
+        if len(steps) != len(self._map):
+            self._remap()
+        cur = self._current_index()
+        by_phase = {}
+        for k, st in enumerate(steps):
+            ph = self._map[k] if k < len(self._map) else None
+            if ph is None and self._plan:
+                ph = self._plan_at if st.state != "pending" else None
+            if ph is not None:
+                by_phase.setdefault(ph, []).append(k)
+        running = None
+        for j, ph in enumerate(self.phases):
+            ks = by_phase.get(j, [])
+            states = [steps[k].state for k in ks]
+            ph.count, ph.frac, ph.overall = "", None, None
+            if "running" in states or (any(s in ("done", "failed") for s in states) and "pending" in states):
+                ph.state = "running"
+            elif "failed" in states:
+                ph.state = "failed"
+            elif states and all(s in ("done", "skipped") for s in states) and "done" in states:
+                ph.state = "done"
+            elif self._plan and not any(s != "pending" for s in states):
+                ph.state = "done" if j < self._plan_at else "running" if j == self._plan_at else "pending"
+            else:
+                ph.state = "pending"
+            if ph.state == "running" and running is None:
+                running = j
+                if ks and cur in ks:
+                    pos = ks.index(cur)
+                    f, shown = self.meter.fraction(), self.meter.shown_fraction()
+                    if shown is not None:
+                        ph.frac = (pos + shown) / len(ks)
+                    if f is not None:
+                        ph.overall = (pos + f) / len(ks)
+                        self._last_frac[j] = max(ph.overall, self._last_frac.get(j, 0.0))
+                    ph.count = self.meter.count()
+            elif ph.state == "running":  # only one piece is "in progress": the first
+                ph.state = "pending"
+        if running is None and self.active:
+            # between steps, or before the first one: the first phase that is not over
+            running = next((j for j, ph in enumerate(self.phases) if ph.state == "pending"), None)
+            if running is not None:
+                self.phases[running].state = "running"
+        return running
+
+    def _activity_text(self, with_count):
+        if self.waiting:
+            return self.waiting
+        cur = self._current_index()
+        if cur < 0:
+            return _("Getting ready…")
+        if self._waits_for_password(cur):
+            return _("Waiting for the administrator password…")
+        return self.meter.title(with_count=with_count)
+
+    def _waits_for_password(self, cur):
+        st = self._run_steps()[cur]
+        if not st.root or self._out_in_step:
+            return False
+        if getattr(self.runner, "waiting_password", False):
+            return True
+        if _remote():
+            return False
+        pid = self._pid()
+        return bool(pid) and process_name(pid) == "pkexec"
+
+    def _pid(self):
+        proc = getattr(self.runner, "proc", None)
+        try:
+            return int(proc.processId()) if proc is not None else 0
+        except (RuntimeError, AttributeError):
+            return 0
+
+    def _elapsed(self):
+        t0 = self._plan_t0 if self._plan and self._plan_t0 else self._t0
+        return time.monotonic() - t0
+
+    def _refresh(self, emit=False):
+        """The texts and the bar, from what is known now. emit: also the window's title and the task bar (they
+        change at most once a second, or when the phase or the step changes)."""
+        if not self.active:
+            return
+        running = self._phase_states()
+        n = len(self.phases)
+        multi = n > 1
+        self.inline_bar.setVisible(not multi)
+        self.bar.setVisible(multi)
+        self.inline_bar.phases = self.phases
+        self.bar.phases = self.phases
+        self._top.setStretchFactor(self.title, 1 if multi else 0)
+        self.title.set_full_text(self._activity_text(with_count=not multi))
+        took = duration(self._elapsed())
+        if multi and running is not None:
+            self.right.setText(_("step {i} of {n} · {time}").format(i=running + 1, n=n, time=took))
+        else:  # (a language may say "for 4 min 05 s")
+            self.right.setText(pgettext("working for", "{time}").format(time=took))
+        self.inline_bar.update()
+        self.bar.update()
+        key = (running, tuple(ph.state for ph in self.phases), self._current_index(), bool(self.waiting))
+        if emit or key != self._phase_key:  # a new phase or step: the title and the task bar at once
+            self._phase_key = key
+            self._emit(running)
+
+    def _emit(self, running):
+        if not self._shown:  # a run that ends at once changes neither the title nor the task bar
+            return
+        n = len(self.phases)
+        done = sum(1 for ph in self.phases if ph.state in ("done", "failed"))
+        frac = 0.0
+        if running is not None:
+            ph = self.phases[running]
+            frac = self._last_frac.get(running, 0.0)
+        overall = (done + frac) / n if n else 0.0
+        if self.waiting:
+            what = self.waiting
+        elif self._current_index() < 0:
+            what = _("Getting ready…")
+        elif self._waits_for_password(self._current_index()):
+            what = _("Waiting for the administrator password…")
+        else:
+            what = self.meter.short()
+        if n > 1 and running is not None:
+            what = _("step {i} of {n}: {what}").format(i=running + 1, n=n, what=what)
+        status = _("Working · {time}").format(time=duration(self._elapsed()))
+        self.taskbar.set(overall, True)
+        self.progress.emit(what, status, overall)
+
+    # ------------------------------------------------ once a second: the time, the silence, the processor
+    def _tick(self):
+        if not self.active:
+            return
+        now = time.monotonic()
+        quiet_for = now - self._last_out
+        cur = self._current_index()
+        self._quiet_text(quiet_for, cur, now)
+        self._refresh(emit=True)
+
+    def _quiet_text(self, quiet_for, cur, now):
+        if cur < 0 or quiet_for < SAMPLE_FROM_S or self._waits_for_password(cur):
+            self._samples, self._cpu_active_at = [], None
+            self._set_quiet("")
+            return
+        st = self._run_steps()[cur]
+        local = not _remote()
+        ticks = tree_cpu(self._pid()) if local and self._pid() else None
+        if ticks is not None:
+            if not self._samples:
+                self._cpu_active_at = now  # nothing known before: counted from here
+            self._samples.append((now, ticks))
+            self._samples = [s for s in self._samples if now - s[0] <= 60]
+            old = [s for s in self._samples if now - s[0] >= CPU_WINDOW_S]
+            if old and ticks - old[-1][1] >= CPU_MIN_TICKS:
+                self._cpu_active_at = now
+        if quiet_for < QUIET_S:
+            self._set_quiet("")
+            return
+        prog = program_of(st)
+        who = prog if prog in ("zypper", "flatpak", "fwupdmgr") else _("The command")
+        warn = False
+        enough = ticks is not None and any(now - s[0] >= CPU_WINDOW_S for s in self._samples)
+        idle_for = now - self._cpu_active_at if self._cpu_active_at is not None else 0
+        if enough and idle_for < 2:
+            first = _("{program} has written nothing for {time}, but it is still working: it is using the "
+                      "processor.").format(program=who, time=duration(quiet_for))
+        elif enough and idle_for >= IDLE_WARN_S:
+            warn = True
+            first = _("{program} has written nothing for {time} and has not used the processor for {idle}: it may be "
+                      "waiting for something, such as a server that does not answer.").format(
+                program=who, time=duration(quiet_for), idle=duration(idle_for))
+        else:
+            first = _("{program} has written nothing for {time}.").format(program=who, time=duration(quiet_for))
+        parts = [first]
+        if self.meter.last_line and not st.capture:
+            parts.append(_("The last thing it wrote: “{line}”.").format(line=self.meter.last_line))
+        if warn and not getattr(self.runner, "stop_requested", False):
+            parts.append(_("If it stays like this, “Stop now” stops it safely."))
+        self._set_quiet(" ".join(parts), warn)
+
+    def _set_quiet(self, text, warn=False):
+        if not text:
+            if self.quiet.isVisible():
+                self.quiet.hide()
+            self.quiet.setText("")
+            self._warn = False
+            return
+        self._warn = warn
+        css = f"color: {ORANGE};" if warn else "color: palette(window-text);"
+        if self.quiet.styleSheet() != css:
+            self.quiet.setStyleSheet(css)
+        if self.quiet.text() != text:
+            self.quiet.setText(text)
+        if not self.quiet.isVisible() and self.isVisible():
+            self.quiet.show()
+
+    def _animate(self):
+        if not self.isVisible() or self.window().isMinimized():
+            return
+        t = time.monotonic()
+        self.spinner.angle = (t * 300) % 360
+        self.spinner.update()
+        bar = self.bar if self.bar.isVisible() else self.inline_bar
+        if bar.moving():
+            bar.t = t
+            bar.update()
+
+    # ------------------------------------------------ for tests and pictures
+    def state(self):
+        """What the band says now: title, right, quiet, the phases (name, state, count) and whether it shows."""
+        return dict(title=self.title.full_text(), right=self.right.text(), quiet=self.quiet.text(),
+                    phases=[(ph.name, ph.state, ph.count) for ph in self.phases], shown=self.isVisible(),
+                    warn=bool(self.quiet.text()) and ORANGE in self.quiet.styleSheet())
