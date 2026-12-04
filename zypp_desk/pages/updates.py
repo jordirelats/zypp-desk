@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFra
                                QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import (appicons, backend, diskspace, distro, firmware, flatpak, heaps, host, problemgroups, question,
-               repostate, routine, websources, zyppconf)
+               repostate, routine, unneeded, websources, zyppconf)
 from ..i18n import _, ngettext
 from ..txqueue import Action
 from ..runner import Step, helper_version
@@ -1135,6 +1135,7 @@ class StepBox(QFrame):
         cmd.setFont(mono())
         cmd.setStyleSheet("color: palette(link);")
         cmd.setToolTip(step.display())
+        self.cmd_lbl = cmd
         if elide:
             cmd.set_full_text(cmd.full_text())  # the tooltip stays the whole command
             cmd.setToolTip(step.display())
@@ -1151,6 +1152,7 @@ class StepBox(QFrame):
         self.set_state("pending")
 
     def set_state(self, state, text=None):
+        self.state = state
         mark, border, bg = STATE_STYLE.get(state, STATE_STYLE["pending"])
         self.setStyleSheet(f"#step {{ border: 1px solid {border}; border-radius: 5px; background: {bg or 'none'}; }}")
         color = border if state != "pending" else "palette(highlight)"
@@ -1765,6 +1767,8 @@ class UpdatesPage(Page):
             self.strip.addWidget(box)
         self.extra_boxes = []
         self._extra_note = None
+        self._clean_box = None
+        self._clean_last = None  # the band is new: the removal's box waits again
         if not custom:
             self._show_extras()
 
@@ -1811,10 +1815,13 @@ class UpdatesPage(Page):
         change. A run's band (and one made for a run in parts) keeps its boxes: they follow its steps."""
         if getattr(self, "_running", False) or getattr(self, "_band_custom", False):
             return
-        for b in getattr(self, "extra_boxes", []):
+        for b in getattr(self, "extra_boxes", []) + [getattr(self, "_clean_box", None)]:
+            if b is None or not shiboken6.isValid(b):
+                continue
             self.strip.removeWidget(b)
             b.hide()
             b.deleteLater()
+        self._clean_box = None
         self.boxes = [b for b in getattr(self, "boxes", []) if not isinstance(b, ExtraStepBox)]
         self.extra_boxes, self._extra_steps, self._extra_web, self._extra_what = [], [], [], []
         self._extra_note = None
@@ -1853,16 +1860,199 @@ class UpdatesPage(Page):
             what.append(ngettext("{n} program from the web", "{n} programs from the web", len(web)).format(
                 n=len(web)))
         self._extra_what = what
+        if self._clean_due_at_end():
+            n += 1
+            self._clean_box = self._make_clean_box(n)
+            if getattr(self, "_clean_last", None):  # how the last removal went, as the routine's boxes keep theirs
+                self._clean_box.set_state(*self._clean_last)
         text = self.routine_text()
+        clean = (" " + _("At the end it removes what is no longer needed (Edit the routine… turns it off).")
+                 if self._clean_wanted() else "")
         if what:
             self.run_btn.setToolTip(
                 _("Runs your routine and then, in the same run, what you ticked that the routine does not update: "
                   "{what}. It asks first when you unticked some rows.").format(what=join_list(what))
-                + "\n" + text + "\n" + "\n".join(st.display() for st in steps))
+                + clean + "\n" + text + "\n" + "\n".join(st.display() for st in steps))
         else:
             self.run_btn.setToolTip(_("Runs your routine, which updates the whole system, not only the ticked rows. "
-                                      "It asks first when you unticked some of them.") + "\n" + text)
+                                      "It asks first when you unticked some of them.") + clean + "\n" + text)
         self._run_label()
+
+    # ------------------------------------------------ at the end, remove what is no longer needed (unneeded.py)
+    def _clean_wanted(self):
+        return bool(self.ctx.settings.get("clean_unneeded", True))
+
+    def _clean_due_at_end(self):
+        """The band shows the box of the removal: it is on, or a package waits to be removed (it was kept during
+        an update that did not end)."""
+        return self._clean_wanted() or bool(unneeded.promised(self.ctx.settings))
+
+    def _clean_cmd(self):
+        names = [r["name"] for r in (getattr(self, "_clean_plan", None) or {}).get("remove") or []]
+        if not names:
+            return "zypper packages --unneeded"
+        return "zypper -n install -- !" + names[0] + (" " + _more(len(names) - 1) if len(names) > 1 else "")
+
+    def _make_clean_box(self, number):
+        """The dashed box after the others: what is no longer needed, looked at again when the update ends."""
+        note = _LaterNote(unneeded.box_title(), self._clean_cmd())
+        box = ExtraStepBox(number, note, self)
+        self._fill_clean_box(box)
+        self.strip.addWidget(box)
+        return box
+
+    def _fill_clean_box(self, box):
+        p = getattr(self, "_clean_plan", None)
+        tip = _("When the update has gone well, it removes the packages that came in as a dependency of another one "
+                "and that nothing needs any more (zypper packages --unneeded). Never what you installed yourself. "
+                "It checks first that they take nothing else with them.")
+        if p is None:
+            line = (_("looking at what is no longer needed…") if getattr(self, "_clean_looking", False)
+                    else _("looked at when the update ends"))
+        else:
+            line = unneeded.summary(p, human_size)
+            names = [f"  {r['name']} {r['edition']}".rstrip() for r in p.get("remove") or []]
+            if names:
+                tip += "\n" + _("Now:") + "\n" + "\n".join(names)
+        if getattr(box, "state", "pending") != "pending":
+            return  # it says how the last removal went
+        box.state_lbl.setText(line)
+        box.setToolTip(tip)
+        cmd = self._clean_cmd()
+        box.cmd_lbl.set_full_text(cmd) if isinstance(box.cmd_lbl, ElidedLabel) else box.cmd_lbl.setText(cmd)
+        box.cmd_lbl.setToolTip(cmd)
+
+    def _clean_mark(self, state, text):
+        """How the removal ended: on its box, and kept for the box made again when the list changes."""
+        self._clean_last = (state, text)
+        box = self._live_clean_box()
+        if box is not None:
+            box.set_state(state, text)
+
+    def _live_clean_box(self):
+        box = getattr(self, "_clean_box", None)
+        return box if box is not None and shiboken6.isValid(box) else None
+
+    def _look_unneeded(self):
+        """What is no longer needed now (a thread: zypper, then libsolv), for the box; again only when the
+        installed packages changed."""
+        if not self._clean_due_at_end() or getattr(self, "_clean_looking", False):
+            return
+        try:
+            from .. import operations
+            stamp = operations.rpmdb_stamp()
+        except Exception:
+            stamp = None
+        if stamp is not None and stamp == getattr(self, "_clean_stamp", None) and \
+                getattr(self, "_clean_plan", None) is not None:
+            return
+        self._clean_looking = True
+        box = self._live_clean_box()
+        if box is not None and not getattr(self, "_running", False):
+            self._fill_clean_box(box)
+        run_async(unneeded.plan, dict(self.ctx.settings), not self._clean_wanted(),
+                  on_done=lambda p, err, st=stamp: self._unneeded_seen(p, err, st))
+
+    def _unneeded_seen(self, p, err, stamp):
+        self._clean_looking = False
+        self._clean_plan = None if err else p
+        self._clean_stamp = None if err else stamp
+        box = self._live_clean_box()
+        if box is not None and not getattr(self, "_running", False):
+            self._fill_clean_box(box)
+
+    def _clean_start(self, ok, stopped=False):
+        """The routine ended (its last step, or "Update in parts"): what is no longer needed now, then its removal,
+        then the rest of the end of the routine (_routine_done with cleaned). After an update that failed or was
+        stopped, only the packages kept for it are unlocked: what needs them may not have been updated."""
+        self._cleaning = True
+        self._clean_said = ""
+        self._clean_why_not = (_("did not run: you stopped the routine") if stopped else
+                               _("did not run: the update did not end well")) if not ok else ""
+        box = self._live_clean_box()
+        if not ok:
+            p = dict(remove=[], kept=[], unlock=list(dict.fromkeys(unneeded.promised(self.ctx.settings))),
+                     how="together")
+            QTimer.singleShot(0, lambda: self._clean_planned(ok, p, None))
+            return
+        if box is not None:
+            box.set_state("running", _("looking at what is no longer needed…"))
+        self._routine_say(_("Looking at what is no longer needed…"))
+        run_async(unneeded.plan, dict(self.ctx.settings), not self._clean_wanted(),
+                  on_done=lambda p, err: self._clean_planned(ok, p, err))
+
+    def _clean_planned(self, ok, p, err):
+        view = self.ctx.terminal.view
+        if err is not None or p is None:
+            text = _("Zypp Desk could not look at what is no longer needed: {error}").format(error=err)
+            view.note(text, "error")
+            self._clean_mark("failed", _("could not look: nothing was removed"))
+            self._clean_said = text
+            self._clean_finish(ok)
+            return
+        for k in p.get("kept") or []:
+            if k["name"] in set(unneeded.promised(self.ctx.settings)) | set(self.ctx.settings.get("auto_deps") or []):
+                view.note(_("{name} stays: {why}.").format(name=k["name"], why=k["why"]), "info")
+        steps = unneeded.steps(p)
+        if not steps:
+            why_not = getattr(self, "_clean_why_not", "")
+            self._clean_mark(*(("skipped", why_not) if why_not else ("done", _("nothing was left over"))))
+            self._clean_finish(ok)
+            return
+        if not ok and p.get("unlock"):
+            view.note(_("The update did not end, so nothing is removed. Zypp Desk only takes away the lock it had "
+                        "put on {names} for it: the next update looks at it again.").format(
+                names=join_list(p["unlock"])), "info")
+        names = [r["name"] for r in p.get("remove") or []]
+        if names:
+            text = ngettext("No longer needed: {names}.", "No longer needed, {n} packages: {names}.", len(names)).format(
+                n=len(names), names=", ".join(names))
+            if p.get("how") == "together":
+                text += " " + _("Zypp Desk checked that removing them takes nothing else with them; with “!”, zypper "
+                                "refuses to remove any of them if a package still needs it.")
+            else:
+                text += " " + _("Each one has its own command: with “!”, zypper refuses to remove one that a package "
+                                "still needs, and only that one stays.")
+            view.note(text, "info")
+        if not self.ctx.run(steps, unneeded.box_title(), on_done=lambda ok2: self._clean_ran(ok, p, steps)):
+            self._clean_mark("failed", _("did not run"))
+            self._clean_finish(ok)
+
+    def _clean_ran(self, ok, p, steps):
+        removed, unlocked = [], []
+        for st in steps:
+            if st.state != "done":
+                continue
+            if "removelock" in st.args:
+                unlocked += list(p.get("unlock") or [])
+            else:
+                removed += unneeded.removed_by(st)
+        unneeded.forget(self.ctx.settings, removed, unlocked)
+        self._clean_plan = None
+        n = len(removed)
+        size = sum(r.get("size") or 0 for r in p.get("remove") or [] if r["name"] in set(removed))
+        if n:
+            words = (ngettext("removed {n} package that was no longer needed ({size})",
+                              "removed {n} packages that were no longer needed ({size})", n) if size else
+                     ngettext("removed {n} package that was no longer needed",
+                              "removed {n} packages that were no longer needed", n)).format(n=n, size=human_size(size))
+            self._clean_mark("done", _("done: {what}").format(what=words))
+            self._clean_said = (ngettext("Removed {n} package that was no longer needed ({size}).",
+                                         "Removed {n} packages that were no longer needed ({size}).", n) if size else
+                                ngettext("Removed {n} package that was no longer needed.",
+                                         "Removed {n} packages that were no longer needed.", n)).format(
+                n=n, size=human_size(size))
+        elif p.get("remove"):
+            self._clean_mark("failed", _("zypper did not remove them: look at the terminal"))
+            self._clean_said = _("What was no longer needed was not removed: look at the terminal.")
+        else:
+            why_not = getattr(self, "_clean_why_not", "")
+            self._clean_mark(*(("skipped", why_not) if why_not else ("done", _("nothing was left over"))))
+        self._clean_finish(ok)
+
+    def _clean_finish(self, ok):
+        self._cleaning = False
+        self._routine_done(ok, cleaned=True)
 
     def _run_label(self, emit=True):
         """"Update everything (4)…": how many rows of the list it updates. The routine updates every row of the
@@ -1889,9 +2079,10 @@ class UpdatesPage(Page):
 
     def edit_routine(self):
         from .routine_editor import RoutineEditorDialog
-        dlg = RoutineEditorDialog(self.routine_text(), self)
+        dlg = RoutineEditorDialog(self.routine_text(), self, clean=self._clean_wanted())
         if dlg.exec():
             self.ctx.settings["routine"] = dlg.text()
+            self.ctx.settings["clean_unneeded"] = dlg.clean_checked()
             self.ctx.settings.save()
             self.show_routine()
         dlg.deleteLater()
@@ -2073,6 +2264,8 @@ class UpdatesPage(Page):
         self.run_steps = list(steps) + extra
         self.result_lbl.setText("")
         self.result_lbl.hide()
+        if self._clean_due_at_end():  # the bar of the "working" band also has the removal at the end
+            self._keep_phases(self.run_steps, 0, self.run_steps)
         # before ctx.run: the routine may end inside it (no helper, no password) and _routine_done
         # must find the buttons as they are while it runs
         self._set_running(True)
@@ -2080,6 +2273,7 @@ class UpdatesPage(Page):
                             on_done=self._routine_done):
             self._run_web = []
             self._set_running(False)
+            self._drop_phases()
             self._restore_band()  # the routine may have changed meanwhile
 
     def _routine_space(self, info, err):
@@ -2220,6 +2414,11 @@ class UpdatesPage(Page):
 
     def _step_started(self, i):
         self._cur_step = i
+        if getattr(self, "_cleaning", False):
+            box = self._live_clean_box()
+            if box is not None:
+                box.set_state("running", _("removing…"))
+            return
         if getattr(self, "_running", False) and i < len(self.boxes):
             self.boxes[i].set_state("running", _("running…"))
 
@@ -2268,13 +2467,16 @@ class UpdatesPage(Page):
         note = getattr(self, "_extra_note", None)
         if note is not None and shiboken6.isValid(note) and note not in boxes:
             boxes.append(note)
+        clean = self._live_clean_box()
+        if clean is not None and clean not in boxes:
+            boxes.append(clean)
         for k, box in enumerate(boxes, 1):
             box.number = k
             if box.badge.text().isdigit():
                 box.badge.setText(str(k))
 
     def _step_finished(self, i, code):
-        if not getattr(self, "_running", False) or i >= len(self.boxes):
+        if not getattr(self, "_running", False) or i >= len(self.boxes) or getattr(self, "_cleaning", False):
             return
         st = self.run_steps[i]
         if code == routine.REBOOT_NEEDED and st.program == "zypper":
@@ -2290,13 +2492,27 @@ class UpdatesPage(Page):
         else:
             self.boxes[i].set_state("failed", _("failed (exit code {code})").format(code=code))
 
-    def _routine_done(self, ok):
+    def _routine_done(self, ok, cleaned=False):
+        """cleaned: the removal of what is no longer needed has run after the routine (_clean_start), or there
+        was nothing for it to do."""
+        if cleaned:  # as the routine itself ended (the removal's run has its own runner state)
+            stopped, runner_stopped = getattr(self, "_clean_stopped", (False, False))
+        else:
+            runner_stopped = getattr(self.ctx.runner, "stopped", False)
+            stopped = runner_stopped or getattr(self, "_stop_asked", False)
+            # after an update that went well, the removal; after one that failed or was stopped, only the packages
+            # kept for it are unlocked (a lock must not stay forgotten). A dependency problem goes to the problem
+            # window first (_routine_problem).
+            if (ok or stopped or self._problem_step() is None) and \
+                    (ok and not stopped and self._clean_wanted() or unneeded.promised(self.ctx.settings)):
+                self._clean_stopped = (stopped, runner_stopped)
+                self._clean_start(ok and not stopped, stopped)
+                return
         self._set_running(False)
         self._drop_phases()
         web, self._run_web = getattr(self, "_run_web", []), []
         reboot, self._reboot_needed = getattr(self, "_reboot_needed", False), False
-        stopped = getattr(self.ctx.runner, "stopped", False) or getattr(self, "_stop_asked", False)
-        at = None if ok or stopped else self._problem_step()
+        at = None if ok or stopped or cleaned else self._problem_step()
         if at is not None:
             # a dependency problem zypper does not solve alone with -n: the problem window, then the routine goes on
             QTimer.singleShot(0, lambda: self._routine_problem(at, web, reboot))
@@ -2307,16 +2523,22 @@ class UpdatesPage(Page):
             if note is not None and shiboken6.isValid(note):  # the band may have been made again meanwhile
                 note.set_state("running", _("being downloaded and checked: look at the terminal"))
             self.ctx.pages["websources"].get_new_versions(web, on_finished=self._apply_queue)
-        if not ok and getattr(self.ctx.runner, "stopped", False):
+        if not ok and stopped and runner_stopped:
             self.result_lbl.setText(_("The routine was stopped: the steps after it did not run."))
         else:
             self.result_lbl.setText(_("Routine finished.") if ok else _("The routine stopped with errors: look "
                                                                          "at the terminal."))
+        said, self._clean_said = getattr(self, "_clean_said", ""), ""
+        if said:
+            self.result_lbl.setText(self.result_lbl.text() + " " + said)
         if reboot:
             self.result_lbl.setText(self.result_lbl.text() + " " + _("zypper says that the computer must be "
                                                                      "restarted."))
         self.result_lbl.show()
         self._restore_band()
+        after, self._after_clean = getattr(self, "_after_clean", None), None
+        if after is not None:
+            after()
         if ok and self.ctx.settings["after_routine_check_restart"]:
             run_async(backend.processes_using_deleted_files, on_done=self._ps_done)
         self._after_change()  # what it updated is not waiting any more: the list (and the tray) look again
@@ -2409,7 +2631,7 @@ class UpdatesPage(Page):
         stopped, in a new run; the band's boxes from that step on follow it."""
         self._dup_asking = False
         self.result_lbl.setStyleSheet("")
-        self._routine_say("")
+        self._routine_say(job.get("auto_note") or "")
         self.boxes = list(job["boxes"])
         self.run_steps = list(job["rest"])
         self._run_web = list(job["web"])
@@ -2461,6 +2683,8 @@ class UpdatesPage(Page):
             return  # the same phase twice: each run shows its own phases
         for st, name in zip(rest, of_step[i:]):
             st.phase = name
+        if self._clean_due_at_end() and unneeded.phase() not in names:
+            names.append(unneeded.phase())  # the removal of what is no longer needed, in a run of its own
         strip.set_plan(names, current=names.index(of_step[i]))
 
     def _drop_phases(self):
@@ -2488,6 +2712,7 @@ class UpdatesPage(Page):
         super().activated()
 
     def load_updates(self):
+        self._look_unneeded()
         self.tw_band.look_again()  # the new Tumbleweed: zypper only when something changed; the network kept a while
         self._say(_("Looking…"))
         # the last answers stay on screen until the new ones arrive
@@ -3257,6 +3482,17 @@ class UpdatesPage(Page):
             from .problems import ProblemDialog
         except ImportError:
             return
+        if job is not None and (job.get("routine") or "rest" in job) and not job.get("auto_tried") \
+                and self._clean_wanted():
+            names = unneeded.replaceable(items)
+            if names:
+                job["auto_tried"] = True  # once: if it comes back, the problem window decides
+                job["say"](_("Looking whether anything will need {names} after the update…").format(
+                    names=join_list(names)))
+                run_async(unneeded.unused_after_update, names, dict(self.ctx.settings), job["args"],
+                          self._read_vendor_conf(),
+                          on_done=lambda res, err: self._auto_keep(items, job, names, res, err))
+                return
         # The same problems again after a solution that ran: the solution changed nothing (zypper may do nothing
         # and end well). Asking again would go round for ever: stop here.
         key = problems_key(items)
@@ -3296,6 +3532,73 @@ class UpdatesPage(Page):
         elif job is not None:
             job["cancel"]()
             job["end"]()
+
+    def _auto_keep(self, items, job, names, res, err):
+        """unneeded.unused_after_update() answered: nothing will need these packages after the update, so they
+        are kept as they are during it (a lock with a comment, remembered with remove_after) and removed at the end
+        with what is no longer needed; otherwise the problem window, as always."""
+        view = self.ctx.terminal.view
+        if err is not None or not res or not res.get("ok"):
+            why = str(err) if err is not None else (res or {}).get("why") or ""
+            view.note(_("Zypp Desk does not solve it on its own ({why}): choose a solution.").format(why=why), "info")
+            self._resolve(items, job=job)
+            return
+        n = len(names)
+        view.note(ngettext("{names} is in no repository any more, and after the update nothing will need it. No "
+                           "need to ask you: it stays as it is while the update runs, and it is removed at the end, "
+                           "with what is no longer needed.",
+                           "{names} are in no repository any more, and after the update nothing will need them. No "
+                           "need to ask you: they stay as they are while the update runs, and they are removed at "
+                           "the end, with what is no longer needed.", n).format(names=join_list(names)), "info")
+        why = re.sub(r"\s+", " ", (items[0].get("text") if items else "") or "").strip()[:400]
+        now = int(time.time())
+        problemgroups.remember_temp_locks(self.ctx.settings, [
+            dict(spec=x, type="package", repo="", added=now, tw=False, why=why, remove_after=True) for x in names])
+        job["auto_note"] = ngettext(
+            "The routine goes on. {names} will not be needed after the update: Zypp Desk removes it at the end, "
+            "without asking you.", "The routine goes on. {names} will not be needed after the update: Zypp Desk "
+            "removes them at the end, without asking you.", n).format(names=join_list(names))
+        box = next((b for b in job.get("boxes") or [] if shiboken6.isValid(b)), None)
+        if box is not None:
+            box.set_state("running", ngettext("{names}: nothing will need it; it stays until the end and is then "
+                                              "removed", "{names}: nothing will need them; they stay until the end "
+                                              "and are then removed", n).format(names=join_list(names)))
+        job["say"](job["auto_note"])
+        end = job["end"]
+
+        def end_unlocking():  # the update will not run (the window closed, no password…): the lock goes now
+            end()
+            QTimer.singleShot(0, lambda: self._unlock_kept(names))
+        job["end"] = end_unlocking
+        step = Step("zypper", ["-n", "addlock", "-m", unneeded.lock_comment(now), "--", *names])
+
+        def done(ok):
+            if ok:
+                job["resimulate"]()
+                return
+            problemgroups.forget_temp_locks(self.ctx.settings, names)
+            self._job_end(job, _("The chosen solution did not run: nothing has been installed."))
+        if not self.ctx.run([step], _("Keep it until the update ends"), on_done=done):
+            problemgroups.forget_temp_locks(self.ctx.settings, names)
+            self._job_end(job, _("Wait until the current command finishes."))
+
+    def _unlock_kept(self, names):
+        """The routine ended without its update after _auto_keep locked these packages: the lock goes (it must not
+        stay forgotten); they stay installed, and the next update looks at them again. If it cannot run now, the
+        band's box shows them and the next routine unlocks them."""
+        names = [n for n in names if n in set(unneeded.promised(self.ctx.settings))]
+        if not names:
+            return
+        self.ctx.terminal.view.note(_("The update did not end, so nothing is removed. Zypp Desk only takes away the "
+                                      "lock it had put on {names} for it: the next update looks at it again.").format(
+            names=join_list(names)), "info")
+
+        def done(ok):
+            if ok:
+                unneeded.forget(self.ctx.settings, unlocked=names)
+            self._show_extras()
+        self.ctx.run([Step("zypper", ["-n", "removelock", "--", *names])], _("Take away the lock kept for the update"),
+                     on_done=done)
 
     def _apply_solutions(self, chosen, then):
         """MainWindow.apply_solutions for a dup: the problem window was the question, so it does not ask again
@@ -3420,6 +3723,9 @@ class UpdatesPage(Page):
             self._show_steps(chain, custom=True)  # the band shows what runs
             if web:  # and, last, the programs from the web it downloads when it ends
                 self._extra_note = self._web_box(len(chain) + 1, web)
+            if self._clean_due_at_end():  # and the removal of what is no longer needed
+                self._clean_box = self._make_clean_box(len(chain) + (2 if web else 1))
+                self._keep_phases(chain, 0, chain)
             self._run_web = web  # before ctx.run: the run may end inside it
             self._set_running(True)
             if not chain:  # nothing to run, only the programs from the web to download
@@ -3429,7 +3735,10 @@ class UpdatesPage(Page):
         def done(ok):
             job["done"](ok)
             if parts and not ok:
-                self._parts_stopped(job, chain[:parts])
+                if getattr(self, "_cleaning", False):  # the end waits for the unlock of what was kept: said after it
+                    self._after_clean = lambda: self._parts_stopped(job, chain[:parts])
+                else:
+                    self._parts_stopped(job, chain[:parts])
 
         if not self.ctx.run(chain, title, on_done=done) and job["routine"]:
             self._run_web = []

@@ -32,6 +32,12 @@ DEFAULTS = {
     "update_reminder_reason": "",
     # the locks a "leave these as they are" made in the problem window ({spec, type, repo, added, tw}): Locks says so
     "temp_locks": [],
+    # at the end of an update (the routine, "Update in parts"), remove the packages that came in as a dependency
+    # and that nothing needs any more (unneeded.py; Edit the routine…)
+    "clean_unneeded": True,
+    # packages that came in as a dependency and that a chosen solution installed at another version or vendor,
+    # which makes zypper count them as installed by you: they go too when nothing needs them (unneeded.py)
+    "auto_deps": [],
     # 2 once the tray's autostart entry was moved to the package's /etc/xdg/autostart one (tray.migrate_autostart)
     "autostart_scheme": 0,
     # apps never removed through Zypp Desk until unprotected: "flatpak:<app id>", "appimage:<path>" or "rpm:<package>"

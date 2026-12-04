@@ -427,7 +427,8 @@ class StepList(QWidget):
 
 
 class RoutineEditorDialog(QDialog):
-    def __init__(self, text, parent=None):
+    def __init__(self, text, parent=None, clean=None):
+        """clean: whether "At the end, remove what is no longer needed" is on (unneeded.py); None: no switch."""
         super().__init__(parent)
         self.setWindowTitle(_("Edit the routine"))
         self._text = (text or "").strip()
@@ -532,6 +533,35 @@ class RoutineEditorDialog(QDialog):
         hv.addStretch(1)
         self.stack.addWidget(hand_page)
 
+        # ------------------------------------------------ at the end, remove what is no longer needed
+        # not a zypper command (zypper has none for it): apart from the steps, as what "Update everything" does
+        # after the routine
+        self.clean_box = None
+        if clean is not None:
+            self.clean_box = QFrame(self)
+            self.clean_box.setObjectName("cleanbox")
+            self.clean_box.setStyleSheet("QFrame#cleanbox { border: 1px solid rgba(127, 140, 141, 0.45); "
+                                         "border-radius: 8px; }")
+            cv = QVBoxLayout(self.clean_box)
+            cv.setContentsMargins(12, 8, 12, 8)
+            cv.setSpacing(2)
+            from .. import unneeded
+            self.clean_check = QCheckBox(unneeded.box_title(), self.clean_box)
+            self.clean_check.setChecked(bool(clean))
+            f = self.clean_check.font()
+            f.setBold(True)
+            self.clean_check.setFont(f)
+            tip = _("When the update has gone well, it removes the packages that came in as a dependency of another "
+                    "one and that nothing needs any more. Never what you installed yourself. It checks first that "
+                    "they take nothing else with them.")
+            self.clean_check.setToolTip(tip + " " + _("It is saved with the routine."))
+            cv.addWidget(self.clean_check)
+            expl = muted(tip, self.clean_box)
+            expl.setWordWrap(True)
+            expl.setContentsMargins(24, 0, 0, 0)
+            cv.addWidget(expl)
+            lay.addWidget(self.clean_box)
+
         # ------------------------------------------------ errors on saving, and the buttons
         self.error = QLabel("", self)
         self.error.setTextFormat(Qt.TextFormat.PlainText)
@@ -589,6 +619,10 @@ class RoutineEditorDialog(QDialog):
     def text(self):
         """The routine: the new one after Save, the one given otherwise."""
         return self._text
+
+    def clean_checked(self):
+        """Whether "At the end, remove what is no longer needed" is ticked (False without the switch)."""
+        return self.clean_box is not None and self.clean_check.isChecked()
 
     # ------------------------------------------------ steps
     def rebuild(self, focus=None):

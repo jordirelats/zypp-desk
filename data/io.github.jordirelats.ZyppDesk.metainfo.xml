@@ -68,6 +68,14 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="0.9.2" date="2026-12-04">
+      <description>
+        <p>At the end of the routine, Zypp Desk removes the packages that came in as a dependency and that nothing
+          needs any more, after checking that they take nothing else with them; it can be turned off in the routine
+          editor. A package that is in no repository any more and that nothing will need after the update no
+          longer stops the update.</p>
+      </description>
+    </release>
     <release version="0.9.1" date="2026-12-04">
       <description>
         <p>A dependency solution that changes the vendor of a package to an older build now works, and a solution

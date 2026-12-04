@@ -83,6 +83,7 @@ zypp_desk/tray.py
 zypp_desk/twnews.py
 zypp_desk/txqueue.py
 zypp_desk/ui.py
+zypp_desk/unneeded.py
 zypp_desk/webapps.py
 zypp_desk/webrepos.py
 zypp_desk/websources.py

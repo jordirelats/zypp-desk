@@ -1279,7 +1279,18 @@ class MainWindow(QMainWindow):
             return
         if not confirmed and not self._ask_solutions(steps, then, now, queued=bool(add or discard)):
             return
-        self.run(steps, _("Choose a solution"), on_done=lambda ok: self._solutions_done(ok, then))
+        # libzypp's list of what came in as a dependency, read before the solutions run: 'zypper install X=version'
+        # takes X out of it (unneeded.remember_solution_deps)
+        auto = None
+        if now:
+            try:
+                from . import unneeded
+                if unneeded.solution_targets(solutions):
+                    auto = unneeded.autoinstalled()
+            except Exception:
+                auto = None
+        self.run(steps, _("Choose a solution"),
+                 on_done=lambda ok: self._solutions_done(ok, then, solutions if now else None, auto))
 
     def _ask_solutions(self, steps, then, now, queued=False):
         """The question before the solutions that run at once (locks, unlocks and, for an upgrade, installs and
@@ -1303,7 +1314,15 @@ class MainWindow(QMainWindow):
                                 items=items, means=" ".join(means), commands_=[s.display() for s in steps],
                                 help_topic="problems")
 
-    def _solutions_done(self, ok, then):
+    def _solutions_done(self, ok, then, solutions=None, auto=None):
+        if ok and solutions and auto:
+            # a package that came in as a dependency, installed now at another version or vendor, counts for
+            # zypper as installed by you: remembered, so that it can go when nothing needs it (unneeded.py)
+            try:
+                from . import unneeded
+                unneeded.remember_solution_deps(self.settings, solutions, auto=auto)
+            except OSError:
+                pass
         self.after_change()  # locks, installs or removals may have changed: the pages look again
         if ok and then:
             then()
