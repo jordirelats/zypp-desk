@@ -436,11 +436,14 @@ def _part(desc):
         else:
             new_vendor, old_vendor = m[2].strip(), m[4].strip()
         if sv["edition"]:
+            # often an older release (a project on OBS counts its builds higher than openSUSE): without
+            # --oldpackage zypper install leaves the newer one, does nothing and ends well, and the same problem
+            # comes back
             return ok(_("Switch {name} to the package from {vendor}").format(name=_target(sv), vendor=new_vendor),
                       _("{pkg} from {vendor} replaces the one from {old_vendor}. This changes the vendor: from now "
                         "on {name} is updated from {vendor}.").format(pkg=_who(m[1]), vendor=new_vendor,
                                                                      old_vendor=old_vendor, name=_target(sv)),
-                      Action("install", f"{_target(sv)}={sv['edition']}"))
+                      Action("install", f"{_target(sv)}={sv['edition']}", oldpackage=True, vendor=new_vendor))
     if (m := re.match(r"^replacement of (\S+) with (\S+)$", d)):
         new = split_solvable(m[2])
         if new["edition"]:
@@ -576,6 +579,12 @@ def _problem_blocks(text, strict=False):
         while p["raw"] and not p["raw"][-1]:
             p["raw"].pop()
     return out
+
+
+def problems_key(items):
+    """The problems of problem_items() as one value to compare: the same problems give the same key (to see that a
+    chosen solution changed nothing)."""
+    return frozenset(re.sub(r"\s+", " ", it.get("raw") or it.get("text") or "").strip() for it in items)
 
 
 def problem_items(texts, message_text="", source=""):

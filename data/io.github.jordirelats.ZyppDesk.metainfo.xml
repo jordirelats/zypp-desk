@@ -68,6 +68,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="0.9.1" date="2026-12-04">
+      <description>
+        <p>A dependency solution that changes the vendor of a package to an older build now works, and a solution
+          that changes nothing no longer opens the problem window again and again.</p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-03">
       <description>
         <p>While Zypp Desk works, a band says what it is doing, with a bar cut in the phases of the job, and says so

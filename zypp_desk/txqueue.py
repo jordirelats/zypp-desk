@@ -313,8 +313,11 @@ class Action:
         parts = []
         if version:
             title = pgettext("change", "Install {name} {version}").format(name=name, version=version)
-            parts.append(_("This exact version, older than the one you have.") if o.get("oldpackage") else
-                         _("This exact version."))
+            if o.get("vendor"):  # a solution that changes the vendor: the version may be older or newer
+                parts.append(_("This exact version, from {vendor}.").format(vendor=o["vendor"]))
+            else:
+                parts.append(_("This exact version, older than the one you have.") if o.get("oldpackage") else
+                             _("This exact version."))
         elif installed is not None and name in installed and not repo:
             # zypper's install (and update) never changes the vendor of a package: a newer
             # version from another vendor (Packman instead of openSUSE…) is left out

@@ -1,4 +1,19 @@
 -------------------------------------------------------------------
+Fri Dec 04 13:42:13 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.9.1: a problem window that did not stop coming back
+  * The solution "Switch X to the package from <vendor>" installs
+    that version with --oldpackage: an OBS project counts its builds
+    higher than openSUSE, so the package to switch to is often an
+    older build, and without it zypper did nothing, ended well and
+    the same problem came back for ever
+  * If the same problems come back after a solution that ran, the
+    routine (and the dup window) stops and says so instead of asking
+    the same thing again
+  * In the queue, an install that changes the vendor says the vendor
+  * Translations (ca, de, fr)
+
+-------------------------------------------------------------------
 Thu Dec 03 17:18:14 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.9.0: seeing that it works, and a routine that does not

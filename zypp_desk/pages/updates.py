@@ -34,7 +34,7 @@ from .. import (appicons, backend, diskspace, distro, firmware, flatpak, heaps, 
 from ..i18n import _, ngettext
 from ..txqueue import Action
 from ..runner import Step, helper_version
-from ..simulation import CATEGORIES, disk_text, human_size, parse_dry_run, summary_lines
+from ..simulation import CATEGORIES, disk_text, human_size, parse_dry_run, problems_key, summary_lines
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..ui import Card, Chip, ElidedLabel, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted
@@ -3174,15 +3174,16 @@ class UpdatesPage(Page):
         if not any(s is sim for s in self.ctx.runner.steps):
             self._last_sim = None
 
-    def simulate_dup(self, args=None, then=None):
-        """Simulate the dup. then(result): called after a simulation that can go ahead (the question)."""
+    def simulate_dup(self, args=None, then=None, seen=frozenset()):
+        """Simulate the dup. then(result): called after a simulation that can go ahead (the question). seen: the
+        problems this flow has already shown in the problem window (_resolve)."""
         if self.ctx.runner.busy or (then is None and self._flow_busy()):
             self.sim_lbl.setText(_("Wait until the current command finishes."))
             return
         args = tuple(self.dup_args() if args is None else args)
         st, _run = self._dup_steps(args)
         self._sim_step = st
-        if self.ctx.run([st], flow_texts()["sim"], on_done=lambda ok: self._simulated(st, args, then)):
+        if self.ctx.run([st], flow_texts()["sim"], on_done=lambda ok: self._simulated(st, args, then, seen)):
             self.sim_lbl.setText(_("Simulating…"))
 
     @staticmethod
@@ -3199,7 +3200,7 @@ class UpdatesPage(Page):
             return all_items
         return [p for p in all_items if any(x.get("possible") for x in p.get("solutions") or [])]
 
-    def _simulated(self, st, args=None, then=None):
+    def _simulated(self, st, args=None, then=None, seen=frozenset()):
         if getattr(self.ctx.runner, "stopped", False):  # "Stop now": zypper's output is cut, not a problem
             self.sim_lbl.setText(_("Stopped as you asked: nothing more was simulated, and nothing was changed."))
             return
@@ -3237,7 +3238,7 @@ class UpdatesPage(Page):
         items = self._solvable(res)
         if items:
             self.sim_lbl.setText(_("zypper found a problem:") + "\n" + "\n".join(res["problems"][:3]))
-            QTimer.singleShot(0, lambda: self._resolve(items, args, then))
+            QTimer.singleShot(0, lambda: self._resolve(items, args, then, seen=seen))
         elif res["problems"]:
             self.sim_lbl.setText(_("zypper found a problem:") + "\n" + "\n".join(res["problems"][:5]))
         elif not counts:
@@ -3247,16 +3248,33 @@ class UpdatesPage(Page):
             if then is not None:
                 QTimer.singleShot(0, lambda: then(res))
 
-    def _resolve(self, items, args=None, then=None, job=None):
+    def _resolve(self, items, args=None, then=None, job=None, seen=frozenset()):
         """The dup cannot go on: choose a solution; it runs at once (a lock, a removal), then simulate again.
         job: the routine's job when the routine runs in parts (the window opens over the page, and after the
-        solutions the routine's dup is simulated again and goes on)."""
+        solutions the routine's dup is simulated again and goes on). seen: without a job, the problems this flow
+        has already shown (a job keeps them itself)."""
         try:
             from .problems import ProblemDialog
         except ImportError:
             return
+        # The same problems again after a solution that ran: the solution changed nothing (zypper may do nothing
+        # and end well). Asking again would go round for ever: stop here.
+        key = problems_key(items)
+        shown = job.setdefault("seen", set()) if job is not None else set(seen)
+        if key in shown:
+            text = _("The solution you chose did not solve it: zypper still finds the same problem. Zypp Desk "
+                     "stops here so as not to ask the same thing again, and the update has not been done. The "
+                     "terminal shows what the solution did.")
+            self.ctx.terminal.view.note(text, "error")
+            if job is None:
+                self.sim_lbl.setText(text)
+            else:
+                self._job_end(job, text)
+            return
+        shown.add(key)
         if job is None:
-            parent, say, again = self.dup_dialog, self.sim_lbl.setText, (lambda: self.simulate_dup(args, then))
+            seen = frozenset(shown)
+            parent, say, again = self.dup_dialog, self.sim_lbl.setText, (lambda: self.simulate_dup(args, then, seen))
         else:
             parent, say, again = self, job["say"], job["resimulate"]
         # the routine that stopped on a problem says that it carries on (_routine_problem)
