@@ -15,7 +15,12 @@ the 13 asked for). So, with libsolv (python3-solv), the same solver as zypper, a
 - each candidate is removed alone, allowing removals, to see what would go with it: a package that needs it and
   only came in as a dependency too goes along (pesign-systemd with pesign: zypper lists pesign, not
   pesign-systemd, which pesign's presence keeps); one you installed, or a locked or protected one, keeps it;
-- then all of them together, without allowing removals: libsolv must remove exactly those and nothing else.
+- then all of them together, without allowing removals: libsolv must remove exactly those and nothing else;
+- then what only they needed, as 'zypper remove --clean-deps' finds it (libsolv's cleandeps, with what you
+  installed marked so): a library that only a removed program used would show up as unneeded only after the
+  removal, one layer at each update (libcogl-pango20 and libcogl20 after libclutter-1_0-0); each of them came in as
+  a dependency too, none is locked or protected, and together with the others libsolv must again remove exactly
+  them and nothing else.
 The command names each package with '!' ('zypper install -- !a !b'): zypper refuses, and removes nothing, if
 something installed still needs one of them, instead of removing that too. Without libsolv (not installed, or
 another computer), each candidate gets its own command, so that one that is still needed only stops itself.
@@ -148,6 +153,39 @@ def _erase(solv, pool, sols, allow_uninstall):
     return (erased, other), []
 
 
+def _closure(solv, pool, system, final, auto, blocked):
+    """What only the packages in final needed and nothing else needs (libsolv's cleandeps, as 'zypper remove
+    --clean-deps'; what did not come in as a dependency is marked as installed by you). The names to add: each one
+    came in as a dependency and none is blocked (a blocked one is kept, and so is what it needs); [] when it does
+    not work out."""
+    have = _by_name(system)
+    user = [s for s in system.solvables if s.name not in auto]
+    held = set()
+    for _round in range(5):
+        jobs = [pool.Job(solv.Job.SOLVER_SOLVABLE | solv.Job.SOLVER_USERINSTALLED, s.id) for s in user]
+        jobs += [pool.Job(solv.Job.SOLVER_SOLVABLE | solv.Job.SOLVER_LOCK, s.id)
+                 for x in sorted(held) for s in have.get(x, [])]
+        jobs += [pool.Job(solv.Job.SOLVER_SOLVABLE | solv.Job.SOLVER_ERASE | solv.Job.SOLVER_CLEANDEPS, s.id)
+                 for x in sorted(final) for s in have.get(x, [])]
+        solver = pool.Solver()
+        solver.set_flag(solv.Solver.SOLVER_FLAG_ALLOW_UNINSTALL, 0)
+        if solver.solve(jobs):
+            return []
+        erased, other = [], []
+        tr = solver.transaction()  # kept: its classes read from it
+        for c in tr.classify():
+            for s in c.solvables():
+                (erased if c.type == solv.Transaction.SOLVER_TRANSACTION_ERASE else other).append(s)
+        extra = {s.name for s in erased} - set(final)
+        if other or any(x not in auto for x in extra):
+            return []
+        bad = {x for x in extra if blocked(x)}
+        if not bad:
+            return sorted(extra)
+        held |= bad
+    return []
+
+
 def _size(sols, solv):
     return sum(s.lookup_num(solv.SOLVABLE_INSTALLSIZE) or 0 for s in sols)
 
@@ -178,7 +216,7 @@ def plan(settings, only_promised=False, unneeded=None, auto=None, locks=None, so
     def blocked(name):
         if _never(name):
             return _("Zypp Desk does not remove it on its own")
-        if name in shielded:
+        if name in shielded or protect.protected_rpms(settings, [name]):
             return _("protected")
         if _user_locked(name, locks, settings):
             return _("locked")
@@ -225,6 +263,14 @@ def plan(settings, only_promised=False, unneeded=None, auto=None, locks=None, so
             final = trial
         else:
             kept.append(dict(name=n, why=_("it cannot go together with the others")))
+    if final and not only_promised:  # and what only they needed, all the layers at once
+        deps = set(auto) | set(settings.get("auto_deps") or []) | set(unlock)
+        extra = _closure(solv, pool, system, final, deps, blocked)
+        if extra:
+            trial = final | set(extra)
+            res, _p = _erase(solv, pool, [s for x in sorted(trial) for s in have[x]], allow_uninstall=False)
+            if res is not None and not res[1] and {s.name for s in res[0]} == trial:
+                final = trial
     remove = [dict(name=x, edition=have[x][0].evr, size=_size(have[x], solv)) for x in sorted(final)]
     return dict(remove=remove, kept=kept, unlock=unlock, how="together")
 
