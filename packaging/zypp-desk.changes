@@ -1,4 +1,14 @@
 -------------------------------------------------------------------
+Mon Dec 07 09:54:31 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.9.4: Repositories counts again after a change
+  * After Apply (or Refresh) read the list again, Repositories still
+    counted the removed repositories as working or failing, with the
+    button for the failing ones: now what was found about the ones
+    that are gone, or that have another address, no longer counts,
+    and the new and changed ones are checked
+
+-------------------------------------------------------------------
 Fri Dec 04 18:57:47 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.9.3: what is no longer needed, every layer at once

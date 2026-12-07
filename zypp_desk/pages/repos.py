@@ -40,6 +40,21 @@ MAX_CHECKS = 8
 CARD_MIN = 290
 
 
+def checked_as(r):
+    """What a check of this repository or remote depends on: its address (and the kind of repository)."""
+    return (r.get("url") or "", r.get("type") or "")
+
+
+def check_with_address(fn, arg):
+    """Runs a check and returns it with what it checked: the list may be read again meanwhile (after Apply),
+    and a result for an address that is no longer there must not count."""
+    try:
+        res = fn(arg)
+    except Exception as e:  # a check must never take the window down
+        res = {"state": "fail", "text": _("could not check"), "detail": str(e)}
+    return checked_as(arg), res
+
+
 def health_text(res):
     return res["text"] if res else _("not checked yet")
 
@@ -377,6 +392,8 @@ class ReposPage(Page):
         self.repos = []
         self.remotes = []
         self.health = {}  # "zypper:alias" / "flatpak:installation:name" -> result
+        self._health_as = {}  # the same keys -> what was checked (checked_as)
+        self._in_flight = set()  # (key, checked_as) of the checks still running
         self._filling = False
         self._current = None  # alias of the repository selected in the cards view
         self.items = {}
@@ -636,7 +653,11 @@ class ReposPage(Page):
         if check:
             self.check_all()  # it fills the list too
         else:
+            # read again (after Apply, Refresh…): what was found about repositories that are gone, or whose
+            # address changed, no longer counts; the new ones and the changed ones are checked
+            again = self._forget_stale("zypper:", repocheck.check_repo)
             self._fill()
+            self._check_more(again)
         self._scan_yum()
 
     def _remotes_loaded(self, remotes, err):
@@ -644,9 +665,12 @@ class ReposPage(Page):
             return
         first = not self.remotes
         self.remotes = remotes
+        again = [] if first else self._forget_stale("flatpak:", repocheck.check_flatpak_remote)
         self._fill_flatpak()
         if first:
             self.checker_extra([(self._fkey(r), repocheck.check_flatpak_remote, r) for r in remotes])
+        else:
+            self._check_more(again)
 
     @staticmethod
     def _fkey(r):
@@ -657,26 +681,65 @@ class ReposPage(Page):
         jobs = [(f"zypper:{r['alias']}", repocheck.check_repo, r) for r in self.repos]
         jobs += [(self._fkey(r), repocheck.check_flatpak_remote, r) for r in self.remotes]
         self.health = {}
+        self._health_as = {}
         self._fill()
         self._fill_flatpak()
         self._total, self._done = len(jobs), 0
-        self.checker.start(jobs)
+        self._in_flight = set()
+        self._start(jobs, new=True)
         self._progress()
+
+    def _start(self, jobs, new):
+        for key, _fn, arg in jobs:
+            self._in_flight.add((key, checked_as(arg)))
+        self.checker.start([(key, lambda a, fn=fn: check_with_address(fn, a), arg) for key, fn, arg in jobs],
+                           new=new)
+
+    def _now(self):
+        """The repositories and remotes as they are now, by key."""
+        now = {f"zypper:{r['alias']}": r for r in self.repos}
+        now.update((self._fkey(r), r) for r in self.remotes)
+        return now
+
+    def _forget_stale(self, prefix, fn):
+        """After the list was read again: drops the results of what is gone or has another address, and
+        returns the checks to run for what has no result (new, or changed) and is not being checked."""
+        now = {k: r for k, r in self._now().items() if k.startswith(prefix)}
+        for key in [k for k in self.health if k.startswith(prefix)]:
+            if key not in now or self._health_as.get(key) != checked_as(now[key]):
+                self.health.pop(key, None)
+                self._health_as.pop(key, None)
+        return [(k, fn, r) for k, r in now.items()
+                if k not in self.health and (k, checked_as(r)) not in self._in_flight]
+
+    def _check_more(self, jobs):
+        """Checks the new and changed ones, or, when there are none, just counts again: the line with what
+        works, the button for the ones that fail and the tab titles."""
+        if jobs:
+            self.checker_extra(jobs)
+        else:
+            self._progress()
 
     def checker_extra(self, jobs):
         """Remotes that arrive after the repositories: check them too, in the same run while it goes on."""
         busy = self._done < self._total
         if not busy:
             self._total = self._done = 0
+            self._in_flight = set()
         self._total += len(jobs)
-        self.checker.start(jobs, new=not busy)
+        self._start(jobs, new=not busy)
         self._progress()
 
-    def _checked(self, gen, key, res):
+    def _checked(self, gen, key, out):
         if gen != self.checker.generation:
             return
-        self.health[key] = res
+        what, res = out
+        self._in_flight.discard((key, what))
         self._done += 1
+        r = self._now().get(key)
+        if r is not None and checked_as(r) == what:  # still there, with the address that was checked
+            self.health[key] = res
+            self._health_as[key] = what
         if key.startswith("zypper:"):
             self._show_health(key[7:])
         else:
