@@ -1,7 +1,18 @@
 -------------------------------------------------------------------
 Thu Dec 10 21:13:26 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
-- Update to 1.1.0: RPM files and Flatpak apps on the authors' web sites
+- Update to 1.1.0: RPM files on the authors' web sites, and a notice
+  when a job ends
+  * When an installation, an update or a removal ends (the whole job:
+    the routine with its removal at the end, “Update in parts” with
+    all its parts), a big notice says so: green when it went well,
+    orange when you stopped it, red when it failed, with the step
+    that failed and what to do. It counts what changed, says when the
+    computer needs a restart (a new kernel, or zypper's exit code
+    102) and can open Plasma's restart window, which asks first; it
+    can open a program that has just been installed. It is not modal,
+    and Plasma also says it when the window is not in front.
+    Refreshes, simulations and downloads alone show nothing
   * The authors' web sites also find the RPM file a program's
     authors offer to download: .rpm links and download buttons that
     lead to one for this processor. Only the first 128 KB are read,

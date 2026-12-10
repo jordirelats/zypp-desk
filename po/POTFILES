@@ -13,6 +13,7 @@ zypp_desk/diskspace.py
 zypp_desk/distro.py
 zypp_desk/drivers.py
 zypp_desk/explain.py
+zypp_desk/finished.py
 zypp_desk/firmware.py
 zypp_desk/flatpak.py
 zypp_desk/health.py

@@ -2087,6 +2087,12 @@ class UpdatesPage(Page):
             self.show_routine()
         dlg.deleteLater()
 
+    def job_busy(self):
+        """The routine (or "Update in parts") is in the middle of its job: between its steps, looking at what is no
+        longer needed, asking. The window waits for it before it says the job has ended."""
+        return bool(getattr(self, "_running", False) or getattr(self, "_cleaning", False)
+                    or getattr(self, "_routine_asking", False))
+
     def _set_running(self, running):
         """The buttons of the routine band while it runs (Stop takes the place of Run) and after. "Will stop after
         this step" goes back to "Stop after this step" when a run starts or ends; _stop_asked (pressed during this

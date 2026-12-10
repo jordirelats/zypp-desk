@@ -4,6 +4,9 @@
 import os
 import re
 import shutil
+import time
+
+import shiboken6
 from pathlib import Path
 
 from PySide6.QtCore import QLocale, QSize, Qt, QTimer
@@ -12,7 +15,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFrame, QHBoxLa
                                QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter,
                                QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
-from . import APP_NAME, VERSION, appicons, backend, host, operations, pkagent, protect, question, repostate, websources
+from . import (APP_NAME, VERSION, appicons, backend, finished, host, operations, pkagent, protect, question,
+               repostate, websources)
 from .i18n import _, ngettext, pgettext
 from .pages.apps import AppsPage
 from .pages.flatpak import FlatpakPage
@@ -509,6 +513,13 @@ class MainWindow(QMainWindow):
         # the installed packages as they are now: a run that changes packages compares with it afterwards
         self._pkgs, self._pkgs_stamp, self._op, self._pkgs_loading = None, None, None, False
         self._told_version = None  # the newer version on disk the window has already told about
+        # the job running now (finished.Job): its runs and changes, for the big notice when it ends; it ends when
+        # nothing runs nor is about to run for a moment (_job_check)
+        self._job, self._notice, self._notifier = None, None, None
+        self._job_timer = QTimer(self)
+        self._job_timer.setSingleShot(True)
+        self._job_timer.setInterval(finished.QUIET_MS)
+        self._job_timer.timeout.connect(self._job_check)
         self._q_cmd_hint = None  # the queue bar shows the hint of an empty queue (True) or commands (False)
         self._terminal_used = False
         self._idle_title = None  # the window's title before a run: it says the progress while the run works
@@ -876,6 +887,7 @@ class MainWindow(QMainWindow):
         if self.working():
             QMessageBox.information(self, APP_NAME, _("Wait until the current command finishes."))
             return False
+        self._job_add(steps, title)
         self._terminal_used = True
         if not any(s.capture for s in steps):
             self.term_toggle.setChecked(True)
@@ -968,6 +980,8 @@ class MainWindow(QMainWindow):
         else:
             self.terminal.view.note(_("Finished with errors."), "error")
         self._explain_run()
+        if self._job is not None:
+            self._job.run_ended(ok, bool(self.runner.stopped))
         if self._op is not None:
             op, self._op = self._op, None
             outcome = "done" if ok else ("stopped" if self.runner.stopped else "failed")
@@ -980,6 +994,7 @@ class MainWindow(QMainWindow):
         if cb:
             cb(ok)
         self.update_status()
+        self._job_kick()
 
     def _refresh_pkgs(self):
         """Read the installed packages again, in a thread (one reading at a time)."""
@@ -1004,12 +1019,87 @@ class MainWindow(QMainWindow):
         if operations.empty(d):
             return
         saved = operations.save(op["title"], op["commands"], outcome, d)
+        if self._job is not None:
+            self._job.add_op(saved)
+            self._job_kick()
         if hasattr(self, "op_band"):
             self.op_band.show_operation(saved)
 
     def _finished_later(self, ok):
         self._finish_pending = False
         self._finished(ok)
+
+    # ------------------------------------------------ the end of a job: the big notice
+    def _job_add(self, steps, title):
+        """A run starts: it belongs to the job running now, or starts one."""
+        if self._job is None:
+            self._job = finished.Job()
+        self._job.add_run(steps, title)
+        self._job_timer.stop()
+
+    def _job_kick(self):
+        if self._job is not None:
+            self._job_timer.start()
+
+    def _job_busy(self):
+        """Something runs, or is about to: a run, the list of packages after it, a question, a page in the middle
+        of its job (the routine between its steps, a program from the web being downloaded)."""
+        if self.working() or self._pkgs_loading or QApplication.activeModalWidget() is not None:
+            return True
+        return any(p.job_busy() for p in self.pages.values() if hasattr(p, "job_busy"))
+
+    def _job_check(self):
+        if self._job is None:
+            return
+        if self._job_busy():
+            self._job_timer.start()
+            return
+        job, self._job = self._job, None
+        if not job.changed() or not self.settings.get("finished_notice", True):
+            return
+        info = finished.summary(job)
+        pkgs, apps = job.installed_requests() if info["kind"] == "ok" else ([], [])
+        if pkgs or apps:
+            run_async(finished.openable, pkgs, apps,
+                      on_done=lambda found, err, j=job, i=info: self._show_notice(j, i, found or []))
+        else:
+            self._show_notice(job, info, [])
+
+    def _show_notice(self, job, info, apps):
+        from .pages.operations import OperationsDialog
+        buttons = []
+        last = job.ops[-1] if job.ops else None
+        if last is not None:
+            buttons.append(("show", _("Show what it did"), _("Opens the list of Zypp Desk's changes, with “Undo…”."),
+                            lambda: OperationsDialog.open(self, self, select=last["id"])))
+        if info["kind"] == "error":
+            buttons.append(("terminal", _("Show the terminal"), _("Shows the terminal, with everything that was "
+                                                                  "said while it ran."), self._show_terminal_end))
+        if info["reboot"] and finished.reboot_prompt_available():
+            buttons.append(("reboot", _("Restart now…"), _("Opens the restart window of Plasma, which asks first. "
+                                                          "Nothing restarts from here."), finished.reboot_prompt))
+        buttons.append(("ok", _("OK"), _("Closes this notice."), None))
+        if info["kind"] == "ok" and info["what"] == "install" and info["single"] and len(apps) == 1:
+            info["title"] = _("{name} has been installed").format(name=apps[0]["name"])  # its name in the menu
+        old = self._notice
+        if old is not None and shiboken6.isValid(old):
+            old.close()
+        dlg = finished.FinishedDialog(self, info, buttons, apps)
+        self._notice = dlg
+        dlg.show()
+        dlg.raise_()
+        if not self.isActiveWindow():  # it worked in the background: Plasma says it too
+            from .tray import DBusNotifier, notify_icon_name
+            if self._notifier is None:
+                self._notifier = DBusNotifier(self)
+            self._notifier.send(info["title"], info["when"], [], notify_icon_name())
+        dlg.activateWindow()
+
+    def _show_terminal_end(self):
+        self.term_toggle.setChecked(True)
+        self.terminal.setVisible(True)
+        bar = self.terminal.view.verticalScrollBar()
+        bar.setValue(bar.maximum())
 
     def _check_self_update(self):
         """After a run that updated Zypp Desk itself: this window still runs the old version, and a part of it

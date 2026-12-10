@@ -1103,6 +1103,10 @@ class WebSourcesPage(Page):
         if s:
             self.get_new_versions([s["package"]])
 
+    def job_busy(self):
+        """A program from the web is being downloaded and checked, or waits for it (then it goes to the queue)."""
+        return bool(self.downloading or self._dl_queue)
+
     def get_new_versions(self, names, on_finished=None):
         """Download, check and queue the new version of these programs, one after the other.
 

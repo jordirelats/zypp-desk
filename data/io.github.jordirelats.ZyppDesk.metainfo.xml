@@ -73,6 +73,8 @@
         <p>The authors' web sites also show the RPM file a program's authors offer to download, and “Programs from the
           web” can follow it from there (from GitHub when the file is a release there). A Flatpak app is shown only
           when the authors offer it from their own server; it is installed for you only, after a question.</p>
+        <p>When an installation or an update ends, a big notice says whether it went well, what changed, and whether
+          the computer needs a restart.</p>
       </description>
     </release>
     <release version="1.0.1" date="2026-12-10">
