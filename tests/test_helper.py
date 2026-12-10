@@ -1,0 +1,339 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The checks of the root helper (helper/zypp-desk-helper), without root and without running zypper: its functions
+are loaded from the file and its commands are replaced. The RPM's %check runs it.
+
+- the mode comes first (run or trust: polkit's action, exec.argv1); nothing else is accepted;
+- run takes the usual changes and refuses everything else, among it the ways to reach root through zypper's
+  arguments (plugin:, iso:, nfs: and other addresses, paths, .rpm files, options that lower the signature checks,
+  joined short options, new repositories and services, keys, undoing snapshots);
+- trust takes those, but never what the helper refuses anywhere (--root, --config, --plus-repo…);
+- the window's copy of the rule (zypp_desk/trust.py) has the same tables and the same answers;
+- files (--file SHA256:PATH, only through trust, only files the command names) are copied by root and checked; a
+  changed file, a FIFO, a link, a folder or a file that was not named this way are refused, unless only root can
+  change it (zypper rm /usr/bin/x);
+- the helper works with umask 022, from '/', and says it started when it is on a terminal;
+- a window from before 1.0.0 is told to open again; zypp-desk-check-now counts the time the computer slept;
+- Flatpak names that flatpak would read as files are refused; zypp-desk-check-now takes no arguments.
+
+Run: python3 -I tests/test_helper.py"""
+import contextlib
+import hashlib
+import importlib.machinery
+import io
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+TOP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOP)
+from zypp_desk import trust  # noqa: E402  (no Qt: only gettext)
+
+
+def load(name, path):
+    loader = importlib.machinery.SourceFileLoader(name, path)
+    spec = importlib.util.spec_from_loader(name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+H = load("zypp_desk_helper", os.path.join(TOP, "helper", "zypp-desk-helper"))
+
+USUAL = [
+    ["-n", "install", "--", "vlc"],
+    ["-v", "ref"],
+    ["-v", "dup", "-d", "-l"],
+    ["-v", "dup", "-dl"],
+    ["-v", "--no-refresh", "dup"],
+    ["--xmlout", "-n", "install", "--dry-run", "--", "vlc"],
+    ["-n", "install", "--oldpackage", "--", "libfoo1=9.1.0-1.7", "!bar"],
+    ["-n", "install", "--", "perl(Foo::Bar)", "pattern:kde_plasma", "patch:openSUSE-2026-1"],
+    ["-n", "remove", "--no-clean-deps", "--", "vlc"],
+    ["-n", "update", "--download-in-advance", "--", "a", "b"],
+    ["-n", "install", "--from", "packman", "--", "vlc"],
+    ["-n", "addlock", "-m", "kept for now", "--", "kernel-firmware-all"],
+    ["-n", "removerepo", "x"],
+    ["-n", "modifyrepo", "-e", "-p", "90", "packman"],
+    ["-n", "addlocale", "ca_ES"],
+    ["-n", "purge-kernels"],
+    ["ps", "-s"],
+    ["-n", "modifyservice", "--disable", "--", "openSUSE"],
+    ["-n", "modifyrepo", "-d", "x"],
+    ["-n", "renamerepo", "--", "x-zdnew", "x"],
+]
+TRUST_ONLY = [
+    ["-n", "addrepo", "https://download.opensuse.org/repositories/X/", "x"],
+    ["-n", "addrepo", "https://example.org/home:x.repo"],
+    ["-n", "addrepo", "-G", "dir:///home/u/repo", "evil"],
+    ["-n", "addrepo", "--repo", "/etc/shadow"],
+    ["-n", "addservice", "https://example.org/ris", "s"],
+    ["-n", "modifyservice", "--ar-to-enable", "x", "s"],
+    ["-n", "modifyservice", "-e", "-a"],
+    ["-n", "modifyrepo", "-g", "x"],
+    ["-n", "modifyrepo", "--gpgcheck-strict", "x"],
+    ["-n", "modifyrepo", "-a", "-e"],
+    ["-n", "removerepo", "-a"],
+    ["-n", "renamerepo", "x", ".x"],
+    ["-n", "renamerepo", "x", ".."],
+    ["-n", "install", "vlc", "-D"],
+    ["-n", "addlock", "x", "-m", "a/b"],
+    ["-n", "install", "--allow-unsigned-rpm", "--", "/home/u/evil.rpm"],
+    ["-n", "install", "/home/u/x.rpm"],
+    ["-n", "install", "x.rpm"],
+    ["-n", "install", "--", "../x"],
+    ["-n", "install", "plugin:../../../../../home/u/evil/x.rpm"],
+    ["-n", "install", "iso:/x.rpm?iso=/home/u/e.img&filesystem=ext4&z=.rpm"],
+    ["-n", "install", "nfs://attacker/export/x.rpm"],
+    ["-n", "install", "SMB://server/share/x"],
+    ["-n", "install", "--from", "plugin:x", "vlc"],
+    ["-n", "install", "--from=dir:/home/u", "vlc"],
+    ["-n", "install", "-r", "/tmp", "vlc"],
+    ["-n", "install", "--from", "--", "--allow-unsigned-rpm", "/tmp/x.rpm"],
+    ["-n", "install", "--allow-unsigned", "--", "vlc"],
+    ["-n", "modifyrepo", "-p", "1", "--no-gpgcheck", "repo-oss"],
+    ["-n", "modifyrepo", "-eG", "x"],
+    ["-n", "modifyrepo", "-p1", "x"],
+    ["-n", "install", "--details=1", "vlc"],
+    ["-n", "dup", "--debug-solver"],
+    ["-n", "source-download", "-d", "/etc/cron.d"],
+    ["-n", "source-install", "vlc"],
+]
+NEVER = [
+    ["--root", "/x", "-n", "install", "--", "vlc"],
+    ["-n", "--config", "/tmp/zypp.conf", "install", "--", "vlc"],
+    ["--plus-repo", "plugin:x", "-n", "search", "x"],
+    ["--gpg-auto-import-keys", "-n", "refresh"],
+    ["-n", "install", "--plus-content", "x", "vlc"],
+    ["-n", "shell"],
+]
+
+
+class Helper(unittest.TestCase):
+    def setUp(self):
+        self.ran = []
+        self.saved = (H.run_child, H.rpm_import, H.os.geteuid, H.copies_folder)
+        H.run_child = lambda cmd, env: self.ran.append(list(cmd))
+        H.rpm_import = lambda path, fpr, lang: self.ran.append(["rpm-import", path, fpr])
+        H.os.geteuid = lambda: 0  # main()'s checks as if root: every command is replaced above
+        self.tmp = tempfile.mkdtemp(prefix="zypp-desk-test-")
+        self.copies = os.path.join(self.tmp, "copies")
+        os.mkdir(self.copies, 0o700)
+        H.copies_folder = lambda: self.copies
+
+        self.cwd = os.getcwd()
+
+    def tearDown(self):
+        H.run_child, H.rpm_import, H.os.geteuid, H.copies_folder = self.saved
+        os.chdir(self.cwd)  # main() works from '/'
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def main(self, argv):
+        self.ran.clear()
+        try:
+            H.main(argv)
+            return 0
+        except SystemExit as e:
+            return e.code
+
+    def refused(self, argv):
+        self.assertNotEqual(self.main(argv), 0, argv)
+        self.assertEqual(self.ran, [], argv)
+
+    def test_mode_first(self):
+        self.refused(["zypper", "-n", "install", "--", "vlc"])
+        self.refused(["root", "zypper", "-n", "install", "--", "vlc"])
+        self.refused(["--lang", "C", "run", "zypper", "-n", "install", "--", "vlc"])
+        self.refused([])
+
+    def test_run_takes_the_usual_changes(self):
+        for args in USUAL:
+            self.assertEqual(self.main(["run", "--lang", "C", "zypper", *args]), 0, args)
+            self.assertEqual(self.ran[0][1:], args)
+        for argv in (["history"], ["key-remove", "A" * 40], ["download-ahead", "on"], ["snapper-create", "x"]):
+            self.assertIsNone(H.quick_reason(argv[0], argv[1:]), argv)
+
+    def test_run_refuses_the_rest(self):
+        for args in TRUST_ONLY:
+            self.refused(["run", "zypper", *args])
+        self.refused(["run", "rpm-import", "/tmp/key.asc", "A" * 40])
+        self.refused(["run", "snapper-undo", "1", "2"])
+        self.refused(["run", "snapper-rollback"])
+
+    def test_trust_takes_them(self):
+        for args in TRUST_ONLY:
+            if any(a.startswith("/") for a in args) and any(os.path.isfile(a) for a in args):
+                continue  # a file of this computer: only with --file (test_files)
+            self.assertEqual(self.main(["trust", "zypper", *args]), 0, args)
+        self.assertEqual(self.main(["trust", "rpm-import", "/tmp/key.asc", "A" * 40]), 0)
+
+    def test_never(self):
+        for mode in ("run", "trust"):
+            for args in NEVER:
+                self.refused([mode, "zypper", *args])
+
+    def test_window_rule_is_the_same(self):
+        for name in ("QUICK", "SUBCOMMAND_NAMES", "URL_SCHEMES", "LOWER_CHECKS"):
+            self.assertEqual(getattr(H, name), getattr(trust, name), name)
+        for args in USUAL:
+            self.assertIsNone(trust.kind("zypper", args), args)
+        for args in TRUST_ONLY:
+            self.assertIsNotNone(trust.kind("zypper", args), args)
+
+    def test_files(self):
+        data = b"not a real package\n" * 50
+        pkg = os.path.join(self.tmp, "a package.rpm")
+        with open(pkg, "wb") as f:
+            f.write(data)
+        good = hashlib.sha256(data).hexdigest()
+        seen = []
+
+        def run_child(cmd, env):
+            seen.append(list(cmd))
+            with open(cmd[-1], "rb") as f:
+                seen.append(f.read() == data)
+        H.run_child = run_child
+        self.assertEqual(self.main(["trust", "--file", f"{good}:{pkg}", "zypper", "-n", "install", "--", pkg]), 0)
+        self.assertTrue(seen[0][-1].startswith(self.copies + os.sep) and seen[0][-1].endswith(".rpm"), seen)
+        self.assertNotIn(pkg, seen[0])
+        self.assertTrue(seen[1])
+        self.assertEqual(os.listdir(self.copies), [])
+        seen.clear()
+        fifo = os.path.join(self.tmp, "fifo.rpm")
+        os.mkfifo(fifo)
+        link = os.path.join(self.tmp, "link.rpm")
+        os.symlink(pkg, link)
+        for argv in (["trust", "--file", f"{'0' * 64}:{pkg}", "zypper", "-n", "install", "--", pkg],
+                     ["trust", "zypper", "-n", "install", "--", pkg],
+                     ["trust", "zypper", "-n", "install", f"--from={pkg}", "vlc"],
+                     ["trust", "--file", f"{good}:{link}", "zypper", "-n", "install", "--", link],
+                     ["trust", "--file", f"{good}:{self.tmp}", "zypper", "-n", "install", "--", self.tmp],
+                     ["trust", "--file", f"{good}:a.rpm", "zypper", "-n", "install", "--", "a.rpm"],
+                     ["trust", "--file", f"{good}:{pkg}", "rpm-import", pkg, "A" * 40]):
+            self.assertNotEqual(self.main(argv), 0, argv)
+            self.assertEqual(seen, [], argv)
+        start = time.monotonic()
+        self.assertNotEqual(self.main(["trust", "--file", f"{good}:{fifo}", "zypper", "-n", "install", "--", fifo]), 0)
+        self.assertLess(time.monotonic() - start, 5)
+        self.assertEqual(os.listdir(self.copies), [])
+
+    def test_flatpak_names(self):
+        base = ["run", "flatpak-system", "install", "--system", "--noninteractive", "-y", "--", "flathub"]
+        for name in ("x.flatpakref", "org.example.App.flatpak", "r.flatpakrepo"):
+            self.refused([*base, name])
+        self.assertEqual(self.main([*base, "org.kde.kate"]), 0)
+
+    def test_more_files(self):
+        data = b"x" * 100
+        pkg = os.path.join(self.tmp, "b.rpm")
+        with open(pkg, "wb") as f:
+            f.write(data)
+        good = hashlib.sha256(data).hexdigest()
+        other = os.path.join(self.tmp, "c.rpm")
+        shutil.copy(pkg, other)
+        for argv in (["run", "--file", f"{good}:{pkg}", "zypper", "-n", "install", "--", pkg],  # never through run
+                     ["trust", "--file", f"{good}:{other}", "zypper", "-n", "install", "--", pkg],  # not its file
+                     ["trust", "--file", f"{good}:{pkg}", "--file", f"{good}:{pkg}", "zypper", "-n", "install",
+                      "--", pkg],  # twice
+                     ["trust", "zypper", "-n", "install", "--", os.path.relpath(pkg, "/")]):  # relative, from '/'
+            self.refused(argv)
+        many = []
+        for n in range(H.MAX_FILES + 1):
+            many += ["--file", f"{good}:{self.tmp}/{n}.rpm"]
+        self.refused(["trust", *many, "zypper", "-n", "install", "--", *[f"{self.tmp}/{n}.rpm" for n in range(33)]])
+        # a file only root can change is taken as it is (its realpath), without a copy: 'zypper rm /usr/bin/x'
+        exe = os.path.realpath(sys.executable)
+        if not H.root_safe(exe):
+            self.skipTest(f"{exe} is not a file only root can change here")
+        self.assertEqual(self.main(["trust", "zypper", "-n", "remove", "--", exe]), 0)
+        self.assertEqual(self.ran[0][-1], exe)
+        self.assertFalse(H.root_safe(pkg))
+        self.assertTrue(trust.root_safe(exe))
+        self.assertFalse(trust.root_safe(pkg))
+
+    def test_releasever_only_through_trust(self):
+        saved = H.check_releasever
+        H.check_releasever = lambda value: None  # as on Leap, with a newer release
+        try:
+            args = ["--releasever=16.1", "-n", "-v", "refresh"]
+            self.assertIsNotNone(H.quick_reason("zypper", args))
+            self.assertEqual(trust.kind("zypper", args), "release")
+            self.refused(["run", "zypper", *args])
+            self.assertEqual(self.main(["trust", "zypper", *args]), 0)
+        finally:
+            H.check_releasever = saved
+
+    def test_umask_folder_mark(self):
+        old = os.umask(0o077)
+        try:
+            self.assertEqual(self.main(["run", "zypper", "-n", "refresh"]), 0)
+            self.assertEqual(os.umask(0o077), 0o022)
+            self.assertEqual(os.getcwd(), "/")
+        finally:
+            os.umask(old)
+        out = io.StringIO()
+        saved = H.os.isatty
+        H.os.isatty = lambda fd: fd == 0  # ssh -tt: the input is a terminal, the output a pipe
+        try:
+            with contextlib.redirect_stdout(out):
+                self.main(["run", "zypper", "-n", "refresh"])
+        finally:
+            H.os.isatty = saved
+        self.assertIn(H.HELPER_MARK, out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.main(["run", "zypper", "-n", "refresh"])
+        self.assertNotIn(H.HELPER_MARK, out.getvalue())
+
+    def test_old_window(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.refused(["--lang", "ca_ES.UTF-8", "zypper", "-n", "refresh"])
+        self.assertIn("open it again", err.getvalue())
+
+    def test_batch_arguments(self):
+        mark = "ab" * 8
+        one = ["--step", "4", "zypper", "-n", "refresh", "--force"]
+        two = ["--step", "6", "--lang", "C", "zypper", "-n", "install", "vlc"]
+        got_mark, steps = H.parse_batch([mark, *one, *two])
+        self.assertEqual(got_mark, mark)
+        self.assertEqual(steps, [one[2:], two[2:]])
+        self.assertEqual([H.step_verb(s) for s in steps], ["zypper", "zypper"])
+        self.assertEqual(H.step_verb(["--lang", "C", "--file", "x:y", "rpm-import", "k", "f"]), "rpm-import")
+        for bad in ([mark, *one],  # one step: not a batch
+                    ["AB" * 8, *one, *two], ["ab" * 4, *one, *two], [mark],  # the mark
+                    [mark, *one, "--step", "9", "zypper"], [mark, *one, "--step", "0"],  # counts
+                    [mark, *one, "--step", "²", "zypper"], [mark, *one, "--stepx", "1", "history"],
+                    [mark, *one, "--step", "4", "trust", "zypper", "-n", "refresh"],  # a mode inside
+                    [mark, *one, "--step", "3", "--batch", mark, "x"],
+                    [mark] + one * (H.MAX_STEPS + 1)):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.refused(["trust", "--batch", *bad])
+        os.environ[H.IN_BATCH] = "1"
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.refused(["trust", "--batch", mark, *one, *two])  # a step of a batch is one command
+        finally:
+            del os.environ[H.IN_BATCH]
+
+    def test_check_now_counts_sleep(self):
+        prog = os.path.join(TOP, "helper", "zypp-desk-check-now")
+        c = load("zypp_desk_check_now", prog)
+        self.assertTrue(c.fresh(1000, 1000 + 300))
+        self.assertFalse(c.fresh(1000, 1000 + 9 * 3600))  # the computer slept since
+        self.assertFalse(c.fresh(2000, 1000))  # the clock was set back
+        self.assertFalse(c.fresh(None, 1000))
+
+    def test_check_now_takes_no_arguments(self):
+        prog = os.path.join(TOP, "helper", "zypp-desk-check-now")
+        p = subprocess.run([sys.executable, "-I", prog, "--now"], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

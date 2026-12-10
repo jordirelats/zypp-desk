@@ -1400,8 +1400,21 @@ class MainWindow(QMainWindow):
         if any(a.kind == "firmware" for a in acts):
             warnings.append(_("Keep the computer plugged in and do not turn it off while the firmware is updated."))
         password = any(s.root or (s.program in ("flatpak", "fwupdmgr") and "--user" not in s.args) for s in steps)
+        # how many times: each call of the helper that asks every time (trust.py; root steps next to each other go
+        # together, runner.batch_end), and once for the usual changes, which polkit then remembers a few minutes. On
+        # another computer, every call of the helper asks.
+        from .runner import password_asks
+        asks = password_asks(steps, False)
+        password_text = None
+        if asks > 1:
+            password_text = ngettext(
+                "It will ask for the administrator password up to {n} time: some of these changes need it every "
+                "time.",
+                "It will ask for the administrator password up to {n} times: some of these changes need it every "
+                "time.", asks).format(n=asks)
         if self.remote_mode == "ssh":  # another computer: its name in the title, the button and the commands
             pc = self.computer
+            roots = password_asks(steps, True)
             extra.insert(0, question.box("info", ngettext(
                 "It is done on {computer}, not on this computer: the command goes there over SSH.",
                 "They are done on {computer}, not on this computer: the commands go there over SSH.",
@@ -1418,14 +1431,17 @@ class MainWindow(QMainWindow):
                 commands_title=ngettext("The command it will use on {computer}:",
                                         "The commands it will use on {computer}, in this order:",
                                         len(steps)).format(computer=pc),
-                password_text=_("It will ask for the root password of {computer}.").format(computer=pc))
+                password_text=_("It will ask for the root password of {computer}.").format(computer=pc) if roots < 2
+                else ngettext("It will ask for the root password of {computer} up to {n} time.",
+                              "It will ask for the root password of {computer} up to {n} times.",
+                              roots).format(computer=pc, n=roots))
         return question.confirm(
             self, ngettext("Make this change to the computer?", "Make these {n} changes to the computer?", n).format(n=n),
             ngettext("Yes, make the change", "Yes, make the {n} changes", n).format(n=n),
             window_title=_("Apply"),
             lead=_("Zypp Desk will do this, in this order:") if len(items) > 1 else _("Zypp Desk will do this:"),
             items=items, extra=extra, means=" ".join(means), warning="\n⚠ ".join(warnings) or None,
-            commands_=[s.display() for s in steps], password=password, help_topic="queue")
+            commands_=[s.display() for s in steps], password=password, help_topic="queue", password_text=password_text)
 
     def _files_unchanged(self, actions):
         """Downloaded files must still be exactly the ones that were checked and accepted."""

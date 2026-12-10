@@ -68,6 +68,23 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="1.0.0" date="2026-12-10">
+      <description>
+        <p>Ready for openSUSE Factory, and safer:</p>
+        <ul>
+          <li>Only the usual changes have the administrator password remembered for a few minutes, and only for the
+            user at the computer. Everything else asks every time: a signing key, a new repository or service, an RPM
+            file, lower signature checks, undoing a snapshot, or a command written by hand in Expert.</li>
+          <li>From another computer or an inactive session, the password is asked every time.</li>
+          <li>The files a change uses (an RPM, a .repo file) are copied and checked by the administrator helper
+            before zypper reads them.</li>
+          <li>“Look for new updates” no longer needs a polkit rule, and refreshes at most once every ten
+            minutes.</li>
+          <li>The package no longer turns the refresh timer on by itself: a switch in Settings › Notifications turns
+            it on or off.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.9.5" date="2026-12-10">
       <description>
         <p>Programs from the web can follow a GitHub project that publishes several programs, each with tags of its

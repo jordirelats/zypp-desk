@@ -23,8 +23,17 @@ CacheDirectory=zypp-desk-refresh
 ProtectSystem=strict
 ReadWritePaths=/var/cache/zypp /var/lib/zypp /var/log/zypp /run /etc/zypp
 ReadWritePaths=-/var/log/zypper.log -/usr/lib/sysimage/rpm -/var/lib/rpm
+# read-only, not hidden: a repository in a folder of a user's (dir:, plaindir) is refreshed too
 ProtectHome=read-only
 PrivateTmp=yes
+PrivateIPC=yes
+UMask=0022
+ProtectProc=invisible
+# only programs of the system run (no plugin: path or file of a user's folder can start anything here)
+NoExecPaths=/
+ExecPaths=/usr /etc/alternatives
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
 PrivateDevices=yes
 NoNewPrivileges=yes
 ProtectKernelTunables=yes

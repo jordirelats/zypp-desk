@@ -2,28 +2,72 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later
-     Zypp Desk: lets an administrator run zypp-desk-helper (zypper with a checked list of commands).
-     auth_admin_keep: the password is asked once and remembered for a few minutes, also over SSH (allow_any: a
-     window of this computer shown on another one, or a window of another computer that looks after this one;
-     without it, every step of a routine would ask again). -->
+     Zypp Desk: three actions. pkexec picks one by the program's path and its first argument (exec.argv1), so the
+     two actions of the helper both carry argv1: with one of them only, the order polkit lists them in would decide.
+     - run: zypp-desk-helper run …, the usual changes only (the helper checks each zypper subcommand against a
+       strict list of options, and refuses files, addresses, keys, new repositories and services, lowered signature
+       checks and undoing snapshots). The password is remembered for a few minutes only for the user at the
+       computer (as PackageKit's package-install and Flatpak's installs in openSUSE's profiles); from afar
+       (allow_any: SSH, another computer) or from an inactive session, it is asked every time.
+     - trust: zypp-desk-helper trust …, everything else the helper accepts. The password is asked every time, as
+       PackageKit's system-trust-signing-key and package-install-untrusted.
+     - check: zypp-desk-check-now (no arguments), which only starts zypp-desk-check.service (refresh the lists,
+       never install). No password for the user at the computer, nobody else, as PackageKit's
+       system-sources-refresh. -->
 <policyconfig>
   <vendor>Zypp Desk</vendor>
+  <vendor_url>https://github.com/jordirelats/zypp-desk</vendor_url>
   <action id="io.github.jordirelats.ZyppDesk.run">
     <description>Manage software with zypper</description>
     <description xml:lang="ca">Gestionar el programari amb zypper</description>
     <description xml:lang="de">Software mit zypper verwalten</description>
     <description xml:lang="fr">Gérer les logiciels avec zypper</description>
-    <!-- one action for every verb of the helper: software, repositories, keys, zypp.conf, the history, snapshots -->
     <message>Zypp Desk needs the administrator password to change the system or to read its logs</message>
     <message xml:lang="ca">Zypp Desk necessita la contrasenya d'administrador per canviar el sistema o per llegir-ne els registres</message>
     <message xml:lang="de">Zypp Desk benötigt das Administratorpasswort, um das System zu ändern oder seine Protokolle zu lesen</message>
     <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour modifier le système ou pour lire ses journaux</message>
     <icon_name>io.github.jordirelats.ZyppDesk</icon_name>
     <defaults>
-      <allow_any>auth_admin_keep</allow_any>
+      <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">@HELPER@</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">run</annotate>
+  </action>
+  <action id="io.github.jordirelats.ZyppDesk.trust">
+    <description>Trust new software or run other zypper commands</description>
+    <description xml:lang="ca">Confiar en programari nou o executar altres ordres de zypper</description>
+    <description xml:lang="de">Neuer Software vertrauen oder andere zypper-Befehle ausführen</description>
+    <description xml:lang="fr">Faire confiance à de nouveaux logiciels ou exécuter d'autres commandes zypper</description>
+    <message>Zypp Desk needs the administrator password for this change: it trusts something new (a signing key, a repository, a package file or one without a signature) or goes beyond the usual changes</message>
+    <message xml:lang="ca">Zypp Desk necessita la contrasenya d'administrador per a aquest canvi: confia en una cosa nova (una clau de signatura, un repositori, un fitxer de paquet o un paquet sense signatura) o va més enllà dels canvis habituals</message>
+    <message xml:lang="de">Zypp Desk benötigt das Administratorpasswort für diese Änderung: Sie vertraut etwas Neuem (einem Signaturschlüssel, einer Paketquelle, einer Paketdatei oder einem Paket ohne Signatur) oder geht über die üblichen Änderungen hinaus</message>
+    <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour cette modification : elle fait confiance à quelque chose de nouveau (une clé de signature, un dépôt, un fichier de paquet ou un paquet sans signature) ou va au-delà des modifications habituelles</message>
+    <icon_name>io.github.jordirelats.ZyppDesk</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@HELPER@</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">trust</annotate>
+  </action>
+  <action id="io.github.jordirelats.ZyppDesk.check">
+    <description>Look for new updates</description>
+    <description xml:lang="ca">Buscar actualitzacions noves</description>
+    <description xml:lang="de">Nach neuen Aktualisierungen suchen</description>
+    <description xml:lang="fr">Rechercher de nouvelles mises à jour</description>
+    <message>Zypp Desk needs the administrator password to refresh the lists of updates</message>
+    <message xml:lang="ca">Zypp Desk necessita la contrasenya d'administrador per refrescar les llistes d'actualitzacions</message>
+    <message xml:lang="de">Zypp Desk benötigt das Administratorpasswort, um die Listen der Aktualisierungen aufzufrischen</message>
+    <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour actualiser les listes de mises à jour</message>
+    <icon_name>io.github.jordirelats.ZyppDesk</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@CHECK@</annotate>
   </action>
 </policyconfig>

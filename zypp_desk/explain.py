@@ -135,7 +135,7 @@ def _rules():
         (r"(System management is locked|gestió del sistema està (blocada|bloquejada))", WARN,
          _("Another program is using the package manager"),
          _("Only one program at a time can use zypper. It may be Zypp Desk's own refresh in the background "
-           "(a timer refreshes the repositories every six hours), or zypper in a terminal."),
+           "(its timer, when it is on, refreshes the repositories every six hours), or zypper in a terminal."),
          _("Wait a moment and try again. At the bottom left, Zypp Desk says which program is using it.")),
         (_MISSING_RX, WARN, _missing_title(),
          _("The server of a repository (one of its mirrors) does not have a file that the repository's list on "

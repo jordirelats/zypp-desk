@@ -11,15 +11,16 @@ echo "Removing the helper, the polkit action and the refresh timer (root passwor
 # The polkit files go only if no package owns them (the zypp-desk package has its own).
 # The timer's units in /etc/systemd/system are install.sh's (the package puts its own in /usr/lib/systemd/system).
 # Units in /etc hide the package's units with the same name, and its "enabled" link is the same one: with the
-# package installed, the package's timer is turned on again the way the package does it (its preset) and started.
+# package installed, the package's timer is left as it was (on, if it was on here).
 sudo sh -c 'if [ -e /etc/systemd/system/zypp-desk-refresh.timer ]; then
               if [ "$3" = 1 ]; then
-                # the "enabled" link points to the unit in /etc: it goes first, the preset makes a new one
+                # the "enabled" link points to the unit in /etc: it goes first, then a new one to the unit of the package
+                if systemctl -q is-enabled zypp-desk-refresh.timer 2>/dev/null; then was_on=1; else was_on=0; fi
                 systemctl disable zypp-desk-refresh.timer 2>/dev/null
                 rm -f /etc/systemd/system/zypp-desk-refresh.timer /etc/systemd/system/zypp-desk-refresh.service
                 systemctl daemon-reload
-                systemctl preset zypp-desk-refresh.timer 2>/dev/null
-                if systemctl -q is-enabled zypp-desk-refresh.timer 2>/dev/null; then
+                if [ "$was_on" = 1 ]; then
+                  systemctl enable zypp-desk-refresh.timer 2>/dev/null
                   systemctl restart zypp-desk-refresh.timer 2>/dev/null
                 fi
               else
@@ -29,11 +30,14 @@ sudo sh -c 'if [ -e /etc/systemd/system/zypp-desk-refresh.timer ]; then
                 systemctl daemon-reload
               fi
             fi
-            # "Look for new updates": the unit and the polkit rule of install.sh (the package keeps its own)
+            # "Look for new updates": the unit of install.sh (the package keeps its own), and the polkit rule
+            # that install.sh wrote up to 0.9.5
             rm -f /etc/systemd/system/zypp-desk-check.service
             rm -f /etc/polkit-1/rules.d/50-io.github.jordirelats.ZyppDesk.rules
             systemctl daemon-reload
             rm -f /usr/local/libexec/zypp-desk/zypp-desk-helper /usr/local/libexec/zypp-desk/zypp-desk-refresh
+            rm -f /usr/local/libexec/zypp-desk/zypp-desk-check-now
+            rmdir /var/cache/zypp-desk 2>/dev/null  # where the helper copies files (empty after each step)
             rmdir --ignore-fail-on-non-empty /usr/local/libexec/zypp-desk 2>/dev/null
             for f in "$1" "$2"; do
               if [ -e "$f" ] && ! rpm -qf "$f" >/dev/null 2>&1; then rm -f "$f"; fi

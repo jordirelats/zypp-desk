@@ -6,7 +6,7 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 0.9, early development.** Looking after another computer at home over SSH, screenshots
+> **Status: 1.0.** Looking after another computer at home over SSH, screenshots
 > and ratings of programs, installing a program from openSUSE or Flathub, what a new Tumbleweed brings
 > and its new bugs, Leap and Slowroll, drivers and what the hardware does not need, a health check,
 > moving to another computer, AppImages, searching, package details, the change queue with
@@ -19,7 +19,6 @@ maintenance — and always see the exact zypper command and its real output.
 > does not look), signing keys, `zypp.conf`, a tray icon that tells you about updates, searching the
 > openSUSE Build Service, Fedora COPR, Flathub and the programs' own web sites, locks, services,
 > languages, the history with snapper snapshots and maintenance work, and warnings are explained.
-> Expect rough edges.
 
 ![The home page](docs/screenshots/home.png)
 
@@ -94,8 +93,9 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
   and can put your key there. From afar, Zypp Desk itself asks for the other computer's root password.
 - **Told when there is something new.** Without Discover nobody tells you about updates: a tray
   icon counts them (repositories, Flatpak, the web, firmware) and a notification says so once a
-  day. A system timer refreshes the repositories as root every six hours, and “Look for new updates” in the
-  tray does it at once, without a password; neither ever installs anything.
+  day. A system timer can refresh the repositories as root every six hours (turn it on in Settings ›
+  Notifications), and “Look for new updates” in the tray does it at once, without a password; neither
+  ever installs anything.
 - **Undo, with snapper.** The history shows the snapshots before and after each change, compares
   their files and undoes a change; take a snapshot by hand, and choose how many are kept.
 - **Questions in plain words.** Every question that changes the system says what will be done,
@@ -137,11 +137,30 @@ of subcommands and refuses options that point zypper at another root, configurat
 directory. Besides zypper it only does a few fixed things: snapper's list, status, undo and
 rollback; importing a signing key (after checking its fingerprint again, from a clean copy) and
 removing one; writing `/etc/zypp/zypp.conf.d/50-zypp-desk.conf`; and switching the
-`/etc/zypp-desk/download-ahead` flag. The polkit action uses `auth_admin_keep`, so the password
-is asked once and remembered for a few minutes, also from another computer over SSH. There nobody
-else can ask for it: a window shown on another computer registers polkit's own text agent
-(`pkttyagent --process`) for itself only and asks in a window of its own, and a window that works on
-another computer answers `pkexec`'s question on that computer's terminal.
+`/etc/zypp-desk/download-ahead` flag, and turning the refresh timer on or off. There are three
+polkit actions. pkexec picks one by the program and its first argument
+(`org.freedesktop.policykit.exec.argv1`):
+
+| Action | Command | Password |
+| --- | --- | --- |
+| `io.github.jordirelats.ZyppDesk.run` | `zypp-desk-helper run …` | remembered a few minutes for the user at the computer (`auth_admin_keep`); every time from afar or from an inactive session. Only the usual changes: for each zypper subcommand a strict list of options, and package names that zypper cannot read as a file or an address |
+| `io.github.jordirelats.ZyppDesk.trust` | `zypp-desk-helper trust …` | every time: everything else, such as importing a signing key, adding a repository or a service, installing an RPM file, lowering signature checks, moving Leap to a newer release, undoing a snapshot, or a command written by hand in Expert |
+| `io.github.jordirelats.ZyppDesk.check` | `zypp-desk-check-now` | none for the user at the computer, nobody else: it only starts `zypp-desk-check.service`, which refreshes the lists (at most once every ten minutes) |
+
+zypper never reads a file where you can still change it: the window names each file a step uses
+(an `.rpm`, a `.repo` file) with the SHA-256 it checked, and the helper copies it into a folder
+of root's (`/var/cache/zypp-desk`), checks the copy and gives zypper the copy. The exception is a
+repository in a folder of yours (a "local folder"): zypper reads its packages there, as it does with
+`sudo zypper`, and only their signature protects them.
+
+Root changes made one after the other go to the helper together, with one password, when one of
+them would ask every time (or on another computer, where every call asks): adding a signing key, a
+repository and a package asks once.
+
+From another computer nobody else can ask for the password: a window shown on another computer
+registers polkit's own text agent (`pkttyagent --process`) for itself only and asks in a window of
+its own, and a window that works on another computer answers `pkexec`'s question on that computer's
+terminal.
 
 ## Requirements
 
@@ -157,7 +176,7 @@ another computer answers `pkexec`'s question on that computer's terminal.
 ## Running from the source tree
 
 ```bash
-./install.sh      # installs the helper, the polkit action and the refresh timer (asks for the root password once)
+./install.sh      # installs the helper, the polkit actions and the refresh timer (asks for the root password once)
 ./zypp-desk
 ```
 

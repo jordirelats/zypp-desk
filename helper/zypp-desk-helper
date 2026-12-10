@@ -2,31 +2,52 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """zypp-desk-helper: the only part of Zypp Desk that runs as root (through pkexec).
 
-Usage:
-    zypp-desk-helper [--lang LANG] zypper ARGS...
-    zypp-desk-helper [--lang LANG] rpm-import KEYFILE FINGERPRINT
-    zypp-desk-helper history
-    zypp-desk-helper [--lang LANG] key-remove FINGERPRINT
-    zypp-desk-helper [--lang LANG] snapper-list [--used-space] | snapper-status PRE POST | snapper-undo PRE POST
-    zypp-desk-helper [--lang LANG] snapper-rollback | snapper-create DESCRIPTION | snapper-get-config
-    zypp-desk-helper [--lang LANG] snapper-set-config KEY=VALUE...
-    zypp-desk-helper zypp-conf KEY=VALUE... | zypp-conf --reset
-    zypp-desk-helper download-ahead on|off
-    zypp-desk-helper [--lang LANG] flatpak-system install|update|uninstall --system --noninteractive -y [...] [-- NAMES]
+Usage (MODE is run or trust, always first: polkit picks the action by it, see below):
+    zypp-desk-helper MODE [--lang LANG] [--file SHA256:PATH]... zypper ARGS...
+    zypp-desk-helper MODE [--lang LANG] rpm-import KEYFILE FINGERPRINT
+    zypp-desk-helper MODE history
+    zypp-desk-helper MODE [--lang LANG] key-remove FINGERPRINT
+    zypp-desk-helper MODE [--lang LANG] snapper-list [--used-space] | snapper-status PRE POST | snapper-undo PRE POST
+    zypp-desk-helper MODE [--lang LANG] snapper-rollback | snapper-create DESCRIPTION | snapper-get-config
+    zypp-desk-helper MODE [--lang LANG] snapper-set-config KEY=VALUE...
+    zypp-desk-helper MODE zypp-conf KEY=VALUE... | zypp-conf --reset
+    zypp-desk-helper MODE download-ahead on|off
+    zypp-desk-helper MODE [--lang LANG] flatpak-system install|update|uninstall --system --noninteractive -y [...] [-- NAMES]
+    zypp-desk-helper MODE refresh-timer on|off
+    zypp-desk-helper MODE --batch MARK --step COUNT ARGS... --step COUNT ARGS...   (several of the above, one
+        password: see batch())
 
 It runs zypper with a fixed list of subcommands, and only with global options from a short
 list: nothing that points zypper at another root, configuration or cache directory. Flatpak
 changes of the system installation go through it too (openSUSE asks for the administrator
 password for them, and flatpak run without a terminal cannot ask it): only install, update and
 uninstall, only with --system, with checked names, never --delete-data (that is the data in a
-home folder: the window deletes the user's as the user). The polkit
-action (data/*.policy) names this file, so pkexec asks for the administrator password before
-it runs. Keep it small and easy to review.
+home folder: the window deletes the user's as the user). Keep it small and easy to review.
+
+Two polkit actions name this file (data/*.policy), told apart by the first argument
+(org.freedesktop.policykit.exec.argv1; pkexec matches it exactly, after resolving the path):
+- run (io.github.jordirelats.ZyppDesk.run): the administrator password, remembered for a few minutes for the user
+  at the computer (auth_admin_keep), never from afar or from an inactive session. Only what cannot make the computer
+  trust something new: a strict list per zypper subcommand of the options it may carry, and names, versions,
+  patterns and aliases that zypper cannot read as a file or an address (QUICK, quick_reason). No signing keys, no
+  repositories or services added, no RPM files, no URLs, no lowered signature checks, no snapshot undone.
+- trust (io.github.jordirelats.ZyppDesk.trust): the password every time. Everything this helper accepts at all.
+  That is openSUSE's precedent for PackageKit (system-trust-signing-key and package-install-untrusted ask every
+  time) and for org.freedesktop.policykit.exec.
+Any other first argument matches neither action (pkexec falls back to org.freedesktop.policykit.exec) and is
+refused here.
+
+Files of the user (an .rpm, a .repo file) are never read by zypper where the user can change them: the window
+names each one with the SHA-256 it checked (--file), and this helper copies it, byte by byte, into a new folder of
+its own under /var/cache/zypp-desk, checks the SHA-256 of the copy and gives zypper the copy (take_files). A
+zypper argument that is a file and was not named so is refused.
 """
 
+import hashlib
 import os
 import pwd
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -35,7 +56,7 @@ import unicodedata
 
 ZYPPER = "/usr/bin/zypper"
 # The window compares this with its own version and asks to reinstall the helper when they differ.
-VERSION = "0.9.5"
+VERSION = "1.0.0"
 RPM = "/usr/bin/rpm"
 HISTORY = "/var/log/zypp/history"
 
@@ -116,6 +137,105 @@ FLATPAK_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+(//[A-Za
 FLATPAK_REF_RE = re.compile(r"(app|runtime)/[A-Za-z][A-Za-z0-9_.-]*/[A-Za-z0-9_]+/[A-Za-z0-9_.-]+")
 FLATPAK_REMOTE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")
 GPG = "/usr/bin/gpg"
+SYSTEMCTL = "/usr/bin/systemctl"
+TIMER = "zypp-desk-refresh.timer"  # refreshes the lists every few hours (zypp-desk-refresh); never installs
+MODES = ("run", "trust")  # the first argument: polkit's action (see the docstring)
+# The first line on a terminal (a step run on another computer through ssh -tt): from here on the window takes
+# nothing it reads as polkit's question for the password (zypp_desk/runner.py, HELPER_MARK).
+HELPER_MARK = "==== ZYPP DESK HELPER STARTED ===="
+# Files of the user that zypper gets: copied here by root first (take_files). The package owns the folder (0700).
+COPIES = "/var/cache/zypp-desk"
+MAX_FILE = 8 << 30  # 8 GiB: bigger than any RPM one installs by hand
+MAX_FILES = 32  # --file arguments in one command
+MAX_STEPS = 64  # steps in one batch
+BATCH_MARK_RE = re.compile(r"[0-9a-f]{16,64}")  # the window's own mark for the lines of a batch
+COUNT_RE = re.compile(r"[1-9][0-9]{0,3}")
+# set by a batch for its steps (each one is this helper again, as a child): they do not write the start mark again.
+# pkexec passes on only a short list of variables, so nobody else can set it (and it only hides that line).
+IN_BATCH = "ZYPP_DESK_HELPER_IN_BATCH"
+STOPPABLE = {"zypper", "flatpak-system"}  # what "stop" reaches in a batch: run_child's gentle stop (SIGINT)
+
+
+def _table(spec):
+    """'-d|--download-only -r|--repo=V -m|--comment=T' -> {option: kind}. FLAG takes no value; VALUE takes one,
+    checked like a name (plain); TEXT takes free text (one line); OPTIONAL is a flag or '--option=value'."""
+    out = {}
+    for item in spec.split():
+        names, _eq, kind = item.partition("=")
+        for n in names.split("|"):
+            out[n] = {"": FLAG, "V": VALUE, "T": TEXT, "O": OPTIONAL}[kind]
+    return out
+
+
+FLAG, VALUE, TEXT, OPTIONAL = "flag", "value", "text", "optional"
+# The quick path (run): for each zypper subcommand, exactly the options it may carry there (from 'zypper help
+# SUBCOMMAND', zypper 1.14), none that lowers the signature checks, takes a file or an address, or writes
+# anywhere else. Short options may be joined (-dl) only when each one is a flag here. Anything else goes through
+# trust.
+_SOLVER = ("--details --force-resolution -R|--no-force-resolution --solver-focus=V --recommends --no-recommends "
+           "--allow-downgrade --no-allow-downgrade --allow-name-change --no-allow-name-change --allow-arch-change "
+           "--no-allow-arch-change --allow-vendor-change --no-allow-vendor-change")
+_DOWNLOAD = "-d|--download-only --download=V --download-in-advance --download-in-heaps --download-as-needed"
+_COMMIT = "-D|--dry-run -y|--no-confirm -l|--auto-agree-with-licenses --auto-agree-with-product-licenses --replacefiles"
+_INSTALL = (f"{_SOLVER} {_DOWNLOAD} {_COMMIT} -t|--type=V -n|--name -C|--capability -f|--force --oldpackage "
+            "-r|--repo=V --from=V")
+QUICK = {
+    "install": _table(_INSTALL),
+    "removeptf": _table(_INSTALL),
+    "remove": _table("--details --force-resolution -R|--no-force-resolution --solver-focus=V -D|--dry-run "
+                     "-y|--no-confirm -t|--type=V -n|--name -C|--capability -r|--repo=V -u|--clean-deps "
+                     "-U|--no-clean-deps"),
+    "dist-upgrade": _table(f"{_SOLVER} {_DOWNLOAD} {_COMMIT} -r|--repo=V --from=V --remove-orphaned"),
+    "update": _table(f"{_SOLVER} {_DOWNLOAD} {_COMMIT} -t|--type=V -r|--repo=V --best-effort --with-interactive "
+                     "--skip-interactive"),
+    "patch": _table(f"{_SOLVER} {_DOWNLOAD} {_COMMIT} -r|--repo=V -g|--category=V --severity=V --date=V "
+                    "-b|--bugzilla=V --cve=V --updatestack-only --skip-not-applicable-patches --with-update "
+                    "--with-optional --without-optional --with-interactive --skip-interactive"),
+    "list-patches": _table("-a|--all -r|--repo=V -g|--category=V --severity=V --date=V -b|--bugzilla=O --cve=O "
+                           "--issue=O --with-optional --without-optional"),
+    "list-updates": _table("-t|--type=V -a|--all -r|--repo=V --best-effort --allow-downgrade --no-allow-downgrade "
+                           "--allow-name-change --no-allow-name-change --allow-arch-change --no-allow-arch-change "
+                           "--allow-vendor-change --no-allow-vendor-change"),
+    "patch-check": _table("-r|--repo=V --updatestack-only --with-optional --without-optional"),
+    "verify": _table(f"{_SOLVER} {_DOWNLOAD} -D|--dry-run -y|--no-confirm -r|--repo=V"),
+    "install-new-recommends": _table(f"{_SOLVER} {_DOWNLOAD} -D|--dry-run -r|--repo=V"),
+    "refresh": _table("-f|--force -b|--force-build -d|--force-download -B|--build-only -D|--download-only "
+                      "--include-all-archs -r|--repo=V -s|--services"),
+    "refresh-services": _table("-f|--force -r|--with-repos -R|--restore-status"),
+    "addlock": _table("-t|--type=V -r|--repo=V -m|--comment=T"),
+    "removelock": _table("-t|--type=V -r|--repo=V"),
+    "cleanlocks": _table("-d|--only-duplicates -e|--only-empty"),
+    "addlocale": _table("-n|--no-packages"),
+    "removelocale": _table("-n|--no-packages"),
+    "clean": _table("-r|--repo=V -m|--metadata -M|--raw-metadata -a|--all"),
+    "purge-kernels": _table("--details -D|--dry-run"),
+    "ps": _table("-s|--short -ss -sss --print=T"),
+    "needs-rebooting": {},
+    "download": _table("--all-matches --from=V -D|--dry-run -r|--repo=V"),
+    "licenses": {},
+    "removerepo": _table("--loose-auth --loose-query"),
+    "renamerepo": {},
+    # never -g or --gpgcheck-strict (they change the signature checks), nor -a/-l/-t/-m (every repository at once)
+    "modifyrepo": _table("-n|--name=T -e|--enable -d|--disable -f|--refresh -F|--no-refresh -r -R -p|--priority=V "
+                         "-k|--keep-packages -K|--no-keep-packages"),
+    "removeservice": _table("--loose-auth --loose-query"),
+    # switching a service off or on again: its address was trusted when it was added (addservice: trust)
+    "modifyservice": _table("-e|--enable -d|--disable"),
+}
+SUBCOMMAND_NAMES = {
+    "in": "install", "rm": "remove", "dup": "dist-upgrade", "up": "update", "lp": "list-patches",
+    "lu": "list-updates", "pchk": "patch-check", "ve": "verify", "inr": "install-new-recommends", "rmptf": "removeptf",
+    "ref": "refresh", "refs": "refresh-services", "al": "addlock", "rl": "removelock", "cl": "cleanlocks",
+    "aloc": "addlocale", "rloc": "removelocale", "cc": "clean", "rr": "removerepo", "nr": "renamerepo",
+    "mr": "modifyrepo", "rs": "removeservice", "ar": "addrepo", "as": "addservice", "ms": "modifyservice",
+    "si": "source-install",
+}
+# What libzypp takes as an address before ':' (zypp::Url's registered schemes, and zypper's own 'obs').
+URL_SCHEMES = {"hd", "cd", "dvd", "dir", "iso", "plugin", "file", "nfs", "nfs4", "smb", "cifs", "http", "https",
+               "ftp", "sftp", "tftp", "obs", "ssh", "rsync"}
+# Options that lower the signature checks, only to say why a command goes through trust.
+LOWER_CHECKS = {"--no-gpgcheck", "-G", "--gpgcheck-allow-unsigned", "--gpgcheck-allow-unsigned-repo",
+                "--gpgcheck-allow-unsigned-package", "--allow-unsigned-rpm", "--no-gpg-checks", "--default-gpgcheck"}
 GPGCONF = "/usr/bin/gpgconf"
 
 
@@ -235,6 +355,203 @@ def check_zypper_args(args):
         die("--releasever is only allowed with refresh and dup")
     if any(x.split("=", 1)[0] == "--releasever" for x in args[i + 1:]):
         die("option not allowed: --releasever")
+    return i
+
+
+def plain(arg):
+    """A package name, version, pattern, alias or number: nothing zypper would read as a file or an address (a '/',
+    an argument ending in .rpm, 'scheme:' of an address). Not an option either, and it does not start with a dot (an
+    alias like that breaks the repository)."""
+    if not arg or arg[0] in "-." or "/" in arg or arg.lower().endswith(".rpm"):
+        return False
+    m = re.match(r"([A-Za-z][A-Za-z0-9+.-]*):", arg)
+    return not (m and m.group(1).lower() in URL_SCHEMES)
+
+
+def quick_reason(verb, args):
+    """None when this command may go through the quick path (run); else why it goes through trust (the password
+    every time). The window has the same rule (zypp_desk/trust.py)."""
+    if verb == "rpm-import":
+        return "it imports a signing key"
+    if verb in ("snapper-undo", "snapper-rollback"):
+        return "it puts files back as they were in a snapshot"
+    if verb != "zypper":
+        return None
+    i = check_zypper_args(args)
+    if any(a.split("=", 1)[0] == "--releasever" for a in args[:i]):
+        return "it moves the system to another release of the distribution"
+    sub = SUBCOMMAND_NAMES.get(args[i], args[i])
+    if sub == "addrepo":
+        return "it adds a repository"
+    if sub == "addservice":
+        return "it adds or changes a service, which brings repositories of its own"
+    table = QUICK.get(sub)
+    if table is None:
+        return f"'zypper {args[i]}' is not one of the usual changes"
+    rest, j, names = args[i + 1:], 0, False
+    while j < len(rest):
+        a = rest[j]
+        j += 1
+        if names or not a.startswith("-"):
+            names = True  # zypper reads no option after the first name: the rest are names too
+            if not plain(a):
+                return "it names a file or an address, not a package of your repositories"
+            continue
+        if a == "--":
+            names = True
+            continue
+        if not a.startswith("--") and len(a) > 2 and all(table.get(f"-{c}") == FLAG for c in a[1:]):
+            continue  # short options joined (-dl), each one a flag of the list
+        name, eq, value = a.partition("=")
+        kind = table.get(name)
+        if kind is None:
+            if name in LOWER_CHECKS:
+                return "it lowers the signature checks"
+            return f"the option {name} is not one of the usual ones"
+        if kind == FLAG:
+            if eq:
+                return f"the option {name} takes no value"
+            continue
+        if not eq:
+            if kind == OPTIONAL:
+                continue
+            if j >= len(rest):
+                return f"the option {name} has no value"
+            value = rest[j]
+            j += 1
+        if kind in (VALUE, OPTIONAL) and not plain(value):
+            return "it names a file or an address, not a package of your repositories"
+    return None
+
+
+def caller_uid():
+    """The user pkexec runs this for (PKEXEC_UID), or None when root started it some other way."""
+    v = os.environ.get("PKEXEC_UID", "")
+    return int(v) if ASCII_NUM.fullmatch(v) else None
+
+
+def open_regular(path, limit):
+    """A file the window named, opened for reading only when it is what it should be: looked at first through an
+    O_PATH descriptor (nothing is opened: a FIFO cannot block and a device is not opened), it must be a regular file
+    (a link at the end of the path is refused), of the user pkexec runs this for or of root, and no bigger than
+    limit. It is then opened through that same descriptor. Returns a binary file object."""
+    if not os.path.isabs(path) or "\0" in path:
+        die("a file must be named with an absolute path")
+    try:
+        pfd = os.open(path, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as e:
+        die(f"cannot open {path}: {e.strerror}")
+    try:
+        st = os.fstat(pfd)
+        if not stat.S_ISREG(st.st_mode):
+            die(f"not a regular file: {path}")
+        uid = caller_uid()
+        if uid is not None and st.st_uid not in (0, uid):
+            die(f"the file belongs to another user: {path}")
+        if st.st_size > limit:
+            die(f"the file is too big: {path}")
+        try:
+            fd = os.open(f"/proc/self/fd/{pfd}", os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+        except OSError as e:
+            die(f"cannot open {path}: {e.strerror}")
+    finally:
+        os.close(pfd)
+    f = os.fdopen(fd, "rb")
+    if os.fstat(f.fileno()).st_ino != st.st_ino:
+        die(f"{path} changed while it was opened")
+    return f
+
+
+def copies_folder():
+    """COPIES, a folder of root's that only root can open (the package makes it; made here when missing)."""
+    try:
+        os.mkdir(COPIES, 0o700)
+    except FileExistsError:
+        pass
+    st = os.lstat(COPIES)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o077:
+        die(f"{COPIES} must be a folder of root's that only root can open")
+    return COPIES
+
+
+def take_files(decls):
+    """--file SHA256:PATH: copy each file, byte by byte (never a hard link), into a new folder of root's under
+    COPIES, and check the SHA-256 of the copy: the user can no longer change what zypper reads after the window
+    checked it. Returns ({path: copy}, the folder to remove afterwards)."""
+    if not decls:
+        return {}, None
+    folder = tempfile.mkdtemp(prefix="files-", dir=copies_folder())
+    copies = {}
+    try:
+        for n, (sha, path) in enumerate(decls):
+            name = re.sub(r"[^A-Za-z0-9._+-]", "_", os.path.basename(path))[-200:] or "file"
+            dest = os.path.join(folder, f"{n}-{name}")  # the name keeps its .rpm or .repo
+            h, total = hashlib.sha256(), 0
+            with open_regular(path, MAX_FILE) as src:
+                fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+                with os.fdopen(fd, "wb") as dst:
+                    for chunk in iter(lambda: src.read(1 << 20), b""):
+                        total += len(chunk)
+                        if total > MAX_FILE:
+                            die(f"the file is too big: {path}")
+                        h.update(chunk)
+                        dst.write(chunk)
+            if h.hexdigest() != sha:
+                die(f"{path} is not the file that was checked (its SHA-256 changed)")
+            copies[path] = dest
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return copies, folder
+
+
+def root_safe(path):
+    """True when path (a realpath: no link in it) and every folder above it belong to root and only root can write
+    them (or root's group: some systems have '/' at 0775): nobody else can change what it names."""
+    cur = path
+    while True:
+        try:
+            st = os.lstat(cur)
+        except OSError:
+            return False
+        if st.st_uid != 0 or st.st_mode & 0o002 or (st.st_mode & 0o020 and st.st_gid != 0) \
+                or stat.S_ISLNK(st.st_mode):
+            return False
+        if cur == "/":
+            return True
+        cur = os.path.dirname(cur)
+
+
+def _not_theirs(part):
+    """A name zypper might read as a file (absolute, or relative to '/': main() works there): a folder or a name
+    that is not there is left as it is; a file that only root can change, too (an absolute one as its realpath:
+    'zypper rm /usr/bin/x'); any other file is refused, as the user could still change it after the password."""
+    p = part if os.path.isabs(part) else os.path.join("/", part)
+    if not os.path.lexists(p) or os.path.isdir(p):
+        return part
+    real = os.path.realpath(p)
+    if os.path.isfile(real) and root_safe(real):
+        return real if os.path.isabs(part) else part
+    die(f"a file must be named with its SHA-256 first (--file): {part}")
+
+
+def use_copies(args, copies):
+    """zypper's arguments with each file named by --file (an argument, or the value after '=') replaced by root's
+    copy. Any other file is refused unless only root can change it (_not_theirs). Folders and addresses (dir:,
+    file:) are read where they are: only trust takes them (plain)."""
+    out = []
+    for a in args:
+        name, eq, value = a.partition("=")
+        if a in copies:
+            a = copies[a]
+        elif eq and value in copies:
+            a = name + eq + copies[value]
+        elif not a.startswith("-"):
+            a = _not_theirs(a)
+        elif eq and value:
+            a = name + eq + _not_theirs(value)
+        out.append(a)
+    return out
 
 
 def run_zypper(args, lang):
@@ -263,6 +580,9 @@ def check_flatpak_args(args):
             die(f"flatpak option not allowed: {o}")
     if not {"--system", "--noninteractive", "-y"} <= set(opts):
         die("flatpak must run with --system, --noninteractive and -y")
+    for n in names:  # flatpak reads a name with these endings as a file of the current folder (or a URL)
+        if n.lower().endswith((".flatpakref", ".flatpakrepo", ".flatpak")):
+            die(f"not a Flatpak name: {n}")
     refs = names
     if sub == "install":
         if len(names) < 2 or not FLATPAK_REMOTE_RE.fullmatch(names[0]):
@@ -310,6 +630,109 @@ def run_child(cmd, env):
     sys.exit(code if code >= 0 else 128 - code)
 
 
+def parse_batch(argv):
+    """--batch MARK (--step COUNT ARGS...)...: the window's mark and the arguments of each step."""
+    if not argv or not BATCH_MARK_RE.fullmatch(argv[0]):
+        die("--batch takes a mark of 16 to 64 hexadecimal digits")
+    mark, argv, steps = argv[0], argv[1:], []
+    while argv:
+        if len(argv) < 3 or argv[0] != "--step" or not COUNT_RE.fullmatch(argv[1]) \
+                or int(argv[1]) > len(argv) - 2:
+            die("--batch takes --step COUNT and COUNT arguments for each step")
+        n = int(argv[1])
+        steps.append(argv[2:2 + n])
+        argv = argv[2 + n:]
+    if not 2 <= len(steps) <= MAX_STEPS:
+        die(f"a batch has 2 to {MAX_STEPS} steps")
+    for step in steps:
+        if step[0] in MODES or step[0] == "--batch":
+            die("a step of a batch is one command")
+    return mark, steps
+
+
+def step_verb(step):
+    """The command of a step of a batch, after its --lang and --file options."""
+    i = 0
+    while i + 1 < len(step) and step[i] in ("--lang", "--file"):
+        i += 2
+    return step[i] if i < len(step) else ""
+
+
+def quiet_input():
+    """From afar our input is that computer's terminal (ssh -tt): what the window writes there ("go", "stop") is
+    not shown back as output."""
+    try:
+        import termios
+        if os.isatty(0):
+            attrs = termios.tcgetattr(0)
+            attrs[3] &= ~termios.ECHO
+            termios.tcsetattr(0, termios.TCSANOW, attrs)
+    except Exception:  # noqa: BLE001 - only the echo: the window also drops these lines
+        pass
+
+
+def batch(mode, argv):
+    """Several steps with one password (one polkit authorization). Each step is this helper again, as a child, with
+    the same mode and its own arguments: the same checks as alone, nothing more. The window decides each step, as
+    it does for steps one by one: before each step it writes a line on our input, "go" (run it), "skip" (do not)
+    or "end" (no more steps); "stop" while a step runs is "Stop now" (its gentle stop). We write the line READY
+    before the first step and DONE with the exit code after each one, both after the window's mark, which the
+    output of a step cannot know."""
+    import queue
+    import signal
+    import threading
+    mark, steps = parse_batch(argv)
+    if os.geteuid() != 0:
+        die("must run as root (through pkexec)")
+    if any(os.isatty(fd) for fd in (0, 1, 2)):  # see main
+        print(HELPER_MARK, flush=True)
+    quiet_input()
+    orders = queue.Queue()
+    running = []  # [the child, its command]
+
+    def stop():
+        if running and running[0].poll() is None and running[1] in STOPPABLE:
+            running[0].send_signal(signal.SIGINT)
+
+    def watch():
+        try:
+            for line in sys.stdin:
+                word = line.strip()
+                if word == "stop":
+                    stop()
+                elif word:
+                    orders.put(word)
+        except (OSError, ValueError):
+            pass
+        orders.put("end")  # the window is gone
+
+    threading.Thread(target=watch, daemon=True).start()
+    for sig in (signal.SIGINT, signal.SIGTERM):  # as in run_child: the running step stops gently, and no more
+        signal.signal(sig, lambda _s, _f: (orders.put("end"), stop()))
+    me = os.path.realpath(__file__)
+    env = dict(os.environ, **{IN_BATCH: "1"})
+    head = f"==== ZYPP DESK {mark}"
+    print(f"{head} READY ====", flush=True)
+    for step in steps:
+        word = orders.get()
+        if word == "skip":
+            continue
+        if word != "go":
+            break
+        child = subprocess.Popen([sys.executable, "-I", me, mode, *step], stdin=subprocess.DEVNULL, env=env)
+        running[:] = [child, step_verb(step)]
+        while True:
+            try:
+                code = child.wait()
+                break
+            except InterruptedError:
+                continue
+        running.clear()
+        code = code if code >= 0 else 128 - code
+        print(f"{head} DONE {code} ====", flush=True)
+    sys.exit(0)
+
+
 def key_fingerprints(path):
     """Fingerprints of the primary keys in a key file, read by gpg as root in an empty keyring."""
     with tempfile.TemporaryDirectory(prefix="zypp-desk-gpg-", dir="/run") as home:
@@ -337,15 +760,7 @@ def _gpg(home, *args, data=None):
 
 
 def rpm_import(path, expected, lang):
-    if not os.path.isabs(path):
-        die("the key file must be an absolute path")
-    try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-    except OSError as e:
-        die(f"cannot open the key file: {e.strerror}")
-    with os.fdopen(fd, "rb") as f:
-        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-            die("the key file is not a regular file")
+    with open_regular(path, 1024 * 1024) as f:
         data = f.read(1024 * 1024 + 1)
     if len(data) > 1024 * 1024:
         die("the key file is too big")
@@ -552,6 +967,18 @@ def download_ahead(state):
     print(f"# download-ahead {state}")
 
 
+def refresh_timer(state):
+    """Turn the timer that refreshes the lists on or off (the package does not turn it on by itself)."""
+    if state == "on":
+        cmd = [SYSTEMCTL, "enable", "--now", TIMER]
+    elif state == "off":
+        cmd = [SYSTEMCTL, "disable", "--now", TIMER]
+    else:
+        die("refresh-timer takes on or off")
+    print("# systemctl " + " ".join(cmd[1:]), flush=True)
+    sys.exit(subprocess.run(cmd, env=clean_env("C"), stdin=subprocess.DEVNULL).returncode)
+
+
 def history():
     try:
         with open(HISTORY, "rb") as f:
@@ -561,19 +988,65 @@ def history():
 
 
 def main(argv):
+    # pkexec keeps the caller's umask, and zypper only sets its own under sudo: what zypper, libzypp and this helper
+    # make as root (caches, /etc/zypp/locks, new folders) must be readable by everybody and writable by root only
+    os.umask(0o022)
+    os.chdir("/")  # a relative name never means a folder of the caller's
+    if argv and argv[0] == "--lang":  # a window from before 1.0.0, still open after the update
+        die("Zypp Desk was updated while its window was open: close the window and open it again")
+    if not argv or argv[0] not in MODES:
+        die("the first argument must be run or trust (it chooses the polkit action)")
+    mode, argv = argv[0], argv[1:]
+    if argv and argv[0] == "--batch":
+        if os.environ.get(IN_BATCH):
+            die("a step of a batch is one command")
+        batch(mode, argv[1:])
     lang = "C"
     if len(argv) >= 2 and argv[0] == "--lang":
         lang = argv[1]
         argv = argv[2:]
         if not LANG_RE.fullmatch(lang):
             die("invalid language")
+    decls = []
+    while len(argv) >= 2 and argv[0] == "--file":
+        sha, sep, path = argv[1].partition(":")
+        if not sep or not re.fullmatch(r"[0-9a-f]{64}", sha) or not os.path.isabs(path) or "\0" in path \
+                or "\n" in path:
+            die("--file takes SHA256:/absolute/path")
+        if any(path == p for _s, p in decls):
+            die(f"a file is named twice: {path}")
+        decls.append((sha, path))
+        argv = argv[2:]
     if not argv:
         die("missing command")
     if os.geteuid() != 0:
         die("must run as root (through pkexec)")
+    # on a terminal (the window that looks after another computer: ssh -tt gives the helper its input there, while
+    # its output goes through a pipe), the window stops looking for polkit's question at this line
+    if any(os.isatty(fd) for fd in (0, 1, 2)) and not os.environ.get(IN_BATCH):
+        print(HELPER_MARK, flush=True)
     verb, rest = argv[0], argv[1:]
+    if decls and verb != "zypper":
+        die("--file only goes with zypper")
+    if decls and mode != "trust":
+        die("--file only goes with trust")  # files are never a usual change
+    if len(decls) > MAX_FILES:
+        die(f"more than {MAX_FILES} files in one command")
+    named = set(rest) | {a.partition("=")[2] for a in rest}
+    for _sha, path in decls:
+        if path not in named:
+            die(f"--file names a file the command does not use: {path}")
+    reason = quick_reason(verb, rest)
+    if reason and mode == "run":
+        die(f"refused through the quick path: {reason}. It only runs as 'trust', which asks for the password "
+            "every time")
     if verb == "zypper":
-        run_zypper(rest, lang)
+        copies, folder = take_files(decls)
+        try:
+            run_zypper(use_copies(rest, copies), lang)
+        finally:
+            if folder:
+                shutil.rmtree(folder, ignore_errors=True)
     elif verb == "flatpak-system":
         run_child(check_flatpak_args(rest), flatpak_env(lang))
     elif verb == "rpm-import" and len(rest) == 2:
@@ -588,6 +1061,8 @@ def main(argv):
         zypp_conf(rest)
     elif verb == "download-ahead" and len(rest) == 1:
         download_ahead(rest[0])
+    elif verb == "refresh-timer" and len(rest) == 1:
+        refresh_timer(rest[0])
     else:
         die(f"unknown command: {verb}")
 

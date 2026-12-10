@@ -773,8 +773,9 @@ def ask_password(win, prompt, commands, computer):
     row.addStretch(1)
     pv.addLayout(row)
     lbl.setBuddy(le)
-    info = question.box("info", _("It travels encrypted over SSH, and Zypp Desk does not keep it anywhere. For 5 "
-                                  "minutes it will not ask again, as when you are at the computer."))
+    info = question.box("info", _("It travels encrypted over SSH, and Zypp Desk does not keep it anywhere. From "
+                                  "another computer it is asked each time Zypp Desk makes changes there, and not "
+                                  "remembered: polkit only remembers it for the person sitting at the computer."))
     cmds = [c for c in commands if c] or None
     dlg = question.Question(
         win, _("Root password of {computer}").format(computer=computer), window_title=_("Password"),

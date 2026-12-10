@@ -343,7 +343,7 @@ def _copy(st):
     routine because it is ticked (extra: a dashed box), and its piece of the bar of the "working" band (phase)."""
     new = Step(st.program, list(st.args), cond=st.cond, root=st.root, lang=st.lang, capture=st.capture,
                strict=st.strict, shown=st.shown)
-    for attr in ("band_title", "band_cmd", "extra", "phase"):
+    for attr in ("band_title", "band_cmd", "extra", "phase", "trust"):
         if hasattr(st, attr):
             setattr(new, attr, getattr(st, attr))
     return new

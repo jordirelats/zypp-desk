@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Zypp Desk: "Look for new updates" in the tray starts this, as the user, without a password (the polkit rule
-# io.github.jordirelats.ZyppDesk.rules allows exactly this unit). It refreshes the lists of packages (and of firmware)
-# as root, like zypp-desk-refresh.service, but never downloads packages ahead and never installs anything.
+# Zypp Desk: "Look for new updates" in the tray starts this through zypp-desk-check-now, a program that takes no
+# arguments and only starts this unit (the polkit action io.github.jordirelats.ZyppDesk.check: no password for the
+# user at the computer, nobody else). It refreshes the lists of packages (and of firmware) as root, like
+# zypp-desk-refresh.service, but never downloads packages ahead and never installs anything.
 # @REFRESH@ is replaced when installing (install.sh, the RPM spec).
 [Unit]
 Description=Look for new updates for Zypp Desk now (refreshes the lists, never installs anything)
 Documentation=https://github.com/jordirelats/zypp-desk
 Wants=network-online.target
 After=network-online.target
+# anybody at the computer may start it (zypp-desk-check-now also waits ten minutes between good runs)
+StartLimitIntervalSec=10min
+StartLimitBurst=5
 
 [Service]
 Type=oneshot
@@ -23,8 +27,17 @@ CacheDirectory=zypp-desk-refresh
 ProtectSystem=strict
 ReadWritePaths=/var/cache/zypp /var/lib/zypp /var/log/zypp /run /etc/zypp
 ReadWritePaths=-/var/log/zypper.log -/usr/lib/sysimage/rpm -/var/lib/rpm
+# read-only, not hidden: a repository in a folder of a user's (dir:, plaindir) is refreshed too
 ProtectHome=read-only
 PrivateTmp=yes
+PrivateIPC=yes
+UMask=0022
+ProtectProc=invisible
+# only programs of the system run (no plugin: path or file of a user's folder can start anything here)
+NoExecPaths=/
+ExecPaths=/usr /etc/alternatives
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
 PrivateDevices=yes
 NoNewPrivileges=yes
 ProtectKernelTunables=yes

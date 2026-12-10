@@ -1,0 +1,65 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""zypp-desk-check-now: "Look for new updates" in Zypp Desk's tray icon.
+
+It runs as root through pkexec, without a password for the user sitting at the computer and never for anybody
+else (the polkit action io.github.jordirelats.ZyppDesk.check: no, no, yes; the same as PackageKit's
+system-sources-refresh). It takes no arguments and reads no input: it only starts zypp-desk-check.service, which
+refreshes the lists of packages and of firmware in a hardened unit (zypp-desk-refresh --only-refresh) and never
+downloads packages ahead or installs anything. It waits for the unit, so its exit code says how the refresh went.
+
+As anybody at the computer may run it, it refreshes at most once every ten minutes: when the unit last started less
+than that ago and went well, it does nothing (the lists are fresh). The unit itself has a start limit too
+(StartLimitIntervalSec, StartLimitBurst), for the runs that fail.
+"""
+
+import os
+import subprocess
+import sys
+import time
+
+SYSTEMCTL = "/usr/bin/systemctl"
+UNIT = "zypp-desk-check.service"
+MIN_GAP_S = 600
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"}
+
+
+def last_good_start():
+    """When the unit last started (seconds since 1970, the wall clock: a computer that slept for hours since then
+    counts those hours, which CLOCK_MONOTONIC does not), if that run went well and has ended; else None."""
+    try:
+        out = subprocess.run([SYSTEMCTL, "show", "--timestamp=unix", "--property=ExecMainStartTimestamp",
+                              "--property=Result", "--property=ActiveState", UNIT], env=ENV, capture_output=True,
+                             text=True, stdin=subprocess.DEVNULL, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    props = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+    stamp = props.get("ExecMainStartTimestamp", "").lstrip("@")
+    if props.get("Result") != "success" or props.get("ActiveState") != "inactive" or not stamp.isdigit() \
+            or int(stamp) == 0:
+        return None
+    return int(stamp)
+
+
+def fresh(started, now):
+    """True when the lists were refreshed less than MIN_GAP_S ago. A start 'in the future' (the clock was set back)
+    is not fresh."""
+    return started is not None and 0 <= now - started < MIN_GAP_S
+
+
+def main(argv):
+    if argv:
+        print("zypp-desk-check-now: it takes no arguments", file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        print("zypp-desk-check-now: must run as root (through pkexec)", file=sys.stderr)
+        return 2
+    if fresh(last_good_start(), time.time()):
+        print("zypp-desk-check-now: the lists were refreshed less than ten minutes ago; nothing to do")
+        return 0
+    return subprocess.run([SYSTEMCTL, "--no-ask-password", "start", UNIT], env=ENV,
+                          stdin=subprocess.DEVNULL).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,4 +1,63 @@
 -------------------------------------------------------------------
+Thu Dec 10 17:13:40 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 1.0.0: ready for openSUSE Factory
+  * Three polkit actions instead of one action and a polkit rule,
+    told apart by the program and its first argument
+    (org.freedesktop.policykit.exec.argv1):
+    io.github.jordirelats.ZyppDesk.run ("zypp-desk-helper run"; the
+    password is remembered a few minutes only for the active local
+    session, asked every time otherwise),
+    io.github.jordirelats.ZyppDesk.trust ("zypp-desk-helper trust";
+    always asks) and io.github.jordirelats.ZyppDesk.check
+    (zypp-desk-check-now, which only starts zypp-desk-check.service;
+    no password for the active local session, nobody else)
+  * The helper's run mode only takes the usual changes: a strict list
+    of options for each zypper subcommand, and names that zypper
+    cannot read as a file or an address (no plugin:, iso:, nfs:,
+    paths, .rpm files or aliases starting with a dot); as in zypper,
+    everything after the first name is a name. Everything else
+    (importing a signing key, adding a repository or a service, RPM
+    files, lowered signature checks, a move to a newer Leap, undoing
+    a snapshot, Expert) only goes through trust, and the window says
+    why the password is asked again; the Apply question says how
+    many times it will be asked
+  * Root steps one after the other go to the helper together
+    (zypp-desk-helper MODE --batch), with one password, when one of
+    them would ask every time, and on another computer: adding a
+    key, a repository and a package asks once. Each step still runs
+    with its own checks, shows its own output and can be stopped
+  * Files a step names (an .rpm, a .repo file) go with their SHA-256,
+    the one checked when they were downloaded when there is one, and
+    only through trust: the helper copies them into
+    /var/cache/zypp-desk as root, checks the copy and gives zypper
+    the copy; any other file is refused, unless only root can change
+    it (zypper rm /usr/bin/x)
+  * The helper works with umask 022 and from "/"
+  * rpm-import and the copies open a file only after checking what it
+    is (no FIFO, device or link; the user's or root's)
+  * From another computer the window only looks for polkit's
+    question before the helper says it started, and only for root
+    steps; the helper's version there is read once per run, away
+    from the window
+  * "Stop now" while a step's files are hashed or copied: the step
+    does not start
+  * "Look for new updates" refreshes at most once every ten minutes
+    (of the wall clock: a computer that slept counts those hours),
+    and its unit has a start limit
+  * Both refresh units are hardened further (/home read-only, no
+    programs outside /usr, a system call filter)
+  * Flatpak names ending in .flatpakref, .flatpakrepo or .flatpak are
+    refused
+  * tests/test_helper.py checks the helper without root; %check runs it
+  * The polkit rule for "Look for new updates" is gone
+  * No preset any more, and %post no longer starts the refresh
+    timer: Settings > Notifications has a switch that turns it on or
+    off (the helper's new refresh-timer command)
+  * install.sh installs the same three actions (-local) and removes
+    the rule it wrote before
+
+-------------------------------------------------------------------
 Thu Dec 10 14:10:39 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.9.5: one program of a GitHub project that publishes

@@ -177,6 +177,11 @@ class NotifyCard(Card):
         line.setStyleSheet("color: rgba(127, 140, 141, 0.35);")
         self.lay.addSpacing(4)
         self.lay.addWidget(line)
+        # the package does not turn the timer on by itself (openSUSE's rule for services): it is turned on here
+        self.sw_timer, row = self._switch_row(_("Refresh the lists every six hours"), False,
+                                              _("Turning it on or off asks for the administrator password."))
+        self.sw_timer.setEnabled(False)  # until its state is read
+        self.lay.addWidget(row)
         self.about_timer = muted("", self)  # what the timer does (it changes with the download ahead)
         self.lay.addWidget(self.about_timer)
         state_row = QHBoxLayout()
@@ -187,9 +192,6 @@ class NotifyCard(Card):
         self.timer_lbl = muted("", self)
         state_row.addWidget(self.timer_lbl, 1)
         self.lay.addLayout(state_row)
-        self.enable_cmd = self._mono("sudo systemctl enable --now " + TIMER)
-        self.enable_cmd.hide()
-        self.lay.addWidget(self.enable_cmd)
         # how old the lists are: what the tray counts is only as new as this
         self.fresh_lbl = muted("", self)
         self.fresh_lbl.hide()
@@ -206,6 +208,7 @@ class NotifyCard(Card):
             lambda i: self._set("notify_interval_hours", self.interval.itemData(i)))
         self.sw_tray.toggled.connect(self._tray_toggled)
         self.sw_ahead.toggled.connect(self._ahead_toggled)
+        self.sw_timer.toggled.connect(self._timer_toggled)
         self.reload()
 
     def _mono(self, text):
@@ -320,6 +323,14 @@ class NotifyCard(Card):
         self._show_commands()
 
     # ------------------------------------------------ the timer
+    def _timer_toggled(self, on):
+        """On: enable it and start it now; off: stop it and disable it (root, through the helper)."""
+        step = Step("refresh-timer", ["on" if on else "off"], root=True)
+        title = _("Turn on the refresh timer") if on else _("Turn off the refresh timer")
+        started = self.ctx.run([step], title, on_done=lambda _ok: self.reload())
+        if started is False:
+            self.reload()
+
     def _show_commands(self):
         ahead = _ahead()
         cmds = [TIMER_COMMANDS[0]]
@@ -338,12 +349,15 @@ class NotifyCard(Card):
                                        "never installs anything by itself."))
 
     def _timer_read(self, st, err):
-        self.enable_cmd.hide()
         self.fresh_lbl.hide()
         if err is not None or st is None:
+            self.sw_timer.setEnabled(False)
             self.timer_lbl.hide()
             self.timer_dot.hide()
             return
+        # on = it starts with the computer and it runs now; the switch turns it on or off in both senses
+        self._quietly(self.sw_timer, st["installed"] and st["enabled"] and st["active"])
+        self.sw_timer.setEnabled(st["installed"])
         if not st["installed"]:
             color = ORANGE
             text = _("The timer is not installed on this computer yet: install.sh (or the zypp-desk package) "
@@ -355,21 +369,13 @@ class NotifyCard(Card):
                 text += " " + _("It last ran {when}.").format(when=_when(st["last"]))
         elif st["active"]:  # started by hand, but it will not start again with the computer
             color = ORANGE
-            text = _("The timer runs now, but it will not start again with the computer. To keep it on, run "
-                     "this in a terminal:")
-            self.enable_cmd.setText("sudo systemctl enable --now " + TIMER)
-            self.enable_cmd.show()
-        elif st["enabled"]:  # turned on (a new package) but not started yet: nothing is refreshed until a restart
+            text = _("The timer runs now, but it will not start again with the computer: turn it on to keep it.")
+        elif st["enabled"]:  # turned on but not started yet: nothing is refreshed until a restart
             color = ORANGE
-            text = _("The timer is turned on, but it has not started yet: it will at the next start of the "
-                     "computer. To start it now, run this in a terminal:")
-            self.enable_cmd.setText("sudo systemctl start " + TIMER)
-            self.enable_cmd.show()
+            text = _("The timer is turned on, but it has not started yet: turn it on here to start it now.")
         else:
             color = ORANGE
-            text = _("The timer is installed but turned off. To turn it on, run this in a terminal:")
-            self.enable_cmd.setText("sudo systemctl enable --now " + TIMER)
-            self.enable_cmd.show()
+            text = _("The timer is off: the lists are only refreshed when you look for new updates or update.")
         self.timer_dot.setPixmap(dot(color).pixmap(16, 16))
         self.timer_dot.show()
         self.timer_lbl.setText(text)

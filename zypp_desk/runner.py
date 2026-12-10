@@ -3,8 +3,12 @@
 
 zypper commands that need root go through pkexec and the helper (helper/zypp-desk-helper),
 which only accepts zypper with a fixed list of subcommands, and a few other commands of its own
-(ROOT_VERBS: signing keys, snapper, the Flatpak changes of the system installation…). polkit's
-"auth_admin_keep" means the password is asked once and remembered for a few minutes. Other
+(ROOT_VERBS: signing keys, snapper, the Flatpak changes of the system installation…). Its first argument is the
+mode, which picks polkit's action: run, where the password is remembered a few minutes for the user at the
+computer only, for the usual changes; trust (trust.py), where it is asked every time, for everything else. Files
+a zypper step names go with their SHA-256 (--file): the helper copies them as root and checks them. Root steps
+next to each other go to the helper together, with one password, when one of them would ask every time, and on
+another computer, where every call asks (batch_end); each one still shows, ends and counts as itself. Other
 commands (read-only zypper, the user's own Flatpak installation, fwupdmgr) run as the user.
 """
 
@@ -12,15 +16,18 @@ import codecs
 import hashlib
 import os
 import re
+import secrets
 import shlex
 import tempfile
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 
-from . import HELPER_PATHS, host, tasks
+from . import HELPER_PATHS, host, tasks, trust
 from .i18n import _, user_lang
 
 SUCCESS = {0, 100, 101, 102, 103, 106, 107}
+# The helper's first line on a terminal (another computer): after it, no output is taken for polkit's question.
+HELPER_MARK = "==== ZYPP DESK HELPER STARTED ===="
 PKEXEC_CANCELLED = {126, 127}
 
 # zypper subcommands that work without root (they only read).
@@ -44,6 +51,8 @@ ROOT_VERBS = {
     "snapper-set-config": "snapper set-config",
     "zypp-conf": "zypp.conf",
     "download-ahead": "download-ahead",
+    # the timer that refreshes the lists every few hours: the package does not turn it on by itself
+    "refresh-timer": "systemctl enable/disable --now zypp-desk-refresh.timer",
     # the system installation of Flatpak, as root: the same password as zypper (txqueue.flatpak_steps)
     "flatpak-system": "flatpak",
 }
@@ -55,6 +64,8 @@ STOPPABLE_ROOT = {"zypper", "flatpak-system"}
 # helper, -1 here), 2. flatpak ends at once on SIGINT with its own code 1 (its handler shows the cursor and exits).
 STOPPED_CODES = {105, 130, -1, 2}
 FLATPAK_PROGRAMS = {"flatpak", "flatpak-system"}
+MAX_BATCH = 64  # steps in one call of the helper (its MAX_STEPS)
+BATCH_LINE = re.compile(r"(READY|DONE (-?[0-9]{1,4})) ====\r?\n")
 # what polkit's own agent (pkexec's, on the terminal of the other computer) says: hidden, the window asks instead
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 IDENTITY = re.compile(r"^\s*(\d+)[.:]\s+(.*)$")
@@ -79,18 +90,27 @@ def local_files(args):
     return out
 
 
-def upload_files(paths):
+def changed_since_checked(path):
+    """The error of a file whose SHA-256 is not the one Zypp Desk checked (a downloaded program, its signature)."""
+    return OSError(_("{file} changed after it was checked, so it is not installed. Take it out of the queue and "
+                     "download it again.").format(file=path))
+
+
+def upload_files(paths, expected=None):
     """Copy files of this computer to ~/.cache/zypp-desk/uploads/<their hash>/ on the other one (readable only by
-    you there; root reads them). {path here: path there}."""
+    you there; the helper copies them again as root). ({path here: path there}, {path there: its SHA-256}).
+    expected: {path: SHA-256} of the files that were checked before (expected_files)."""
     home = host.run(["sh", "-c", 'printf %s "$HOME"'], capture_output=True, text=True, timeout=60).stdout.strip()
     if not home.startswith("/"):
         raise OSError(_("The home folder on {computer} could not be found.").format(computer=host.name()))
-    mapping = {}
+    mapping, hashes = {}, {}
     for p in paths:
         h = hashlib.sha256()
         with open(p, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 20), b""):
                 h.update(chunk)
+        if expected and p in expected and expected[p] != h.hexdigest():
+            raise changed_since_checked(p)
         folder = f"{home}/.cache/zypp-desk/uploads/{h.hexdigest()[:16]}"
         dest = f"{folder}/{os.path.basename(p)}"
         with open(p, "rb") as f:
@@ -102,7 +122,91 @@ def upload_files(paths):
         if (r.stdout or b"").split()[:1] != [h.hexdigest().encode()]:
             raise OSError(_("{file} changed while it was copied.").format(file=os.path.basename(p)))
         mapping[p] = dest
-    return mapping
+        hashes[dest] = h.hexdigest()
+    return mapping, hashes
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def expected_files(step):
+    """{path: SHA-256} of the files of a queue step that Zypp Desk checked before (a downloaded program: its
+    SHA-256 and its signature were checked then, and again at Apply): the helper gets that SHA-256, so a file
+    changed since then is not installed."""
+    out = {}
+    for a in getattr(step, "actions", None) or ():
+        want = (getattr(a, "opts", None) or {}).get("sha256")
+        target = getattr(a, "target", None)
+        if want and isinstance(target, str) and os.path.isabs(target):
+            out[target] = want
+    return out
+
+
+def _file_parts(args):
+    """The arguments (or values after '=') that are absolute paths, as the helper looks at them."""
+    out = []
+    for a in args:
+        if not isinstance(a, str):
+            continue
+        if os.path.isabs(a):
+            out.append(a)
+        else:
+            name, eq, value = a.partition("=")
+            if eq and a.startswith("-") and os.path.isabs(value):
+                out.append(value)
+    return out
+
+
+def files_here(args, expected=None):
+    """{path: SHA-256} of the arguments of a zypper step that are files of this computer that others than root can
+    change (an .rpm, a .repo file). The helper copies each one as root and checks that SHA-256 (--file): zypper
+    reads what was checked here. A file only root can change (zypper rm /usr/bin/x) is left as it is, as the helper
+    does (trust.root_safe). expected: the SHA-256 Zypp Desk checked before (expected_files): a file that is not
+    that any more is refused."""
+    out = {}
+    for a in _file_parts(args):
+        if a in out or not os.path.isfile(a) or trust.root_safe(os.path.realpath(a)):
+            continue
+        digest = file_sha256(a)
+        if expected and a in expected and expected[a] != digest:
+            raise changed_since_checked(a)
+        out[a] = digest
+    return out
+
+
+def files_there(args, expected=None):
+    """The same for a window that looks after another computer: files of this computer are copied there first
+    (upload_files), and every other argument that is a file there, that others than root can change, is hashed
+    there. ({path here: path there}, {path there: SHA-256})."""
+    mine = local_files(args)
+    mapping, hashes = upload_files(mine, expected) if mine else ({}, {})
+    for a in _file_parts(args):
+        there = mapping.get(a, a)
+        if there in hashes or not host.isfile(there):
+            continue
+        if trust.root_safe(host.realpath(there), lstat=lambda p: host.stat(p, follow_symlinks=False)):
+            continue
+        r = host.run(["sh", "-c", 'test -f "$1" && sha256sum -- "$1"', "sh", there], capture_output=True,
+                     text=True, timeout=3600)
+        digest = (r.stdout or "").split()[:1] if r.returncode == 0 else []
+        if digest and re.fullmatch(r"[0-9a-f]{64}", digest[0]):
+            if expected and a in expected and expected[a] != digest[0]:
+                raise changed_since_checked(a)
+            hashes[there] = digest[0]
+    return mapping, hashes
+
+
+def file_args(hashes):
+    """The helper's --file arguments."""
+    out = []
+    for path, digest in hashes.items():
+        out += ["--file", f"{digest}:{path}"]
+    return out
 
 
 _RPM_MAJOR = None
@@ -139,18 +243,159 @@ def helper_path():
     return _HELPER_THERE[dest]
 
 
-def helper_version(path=None):
+def helper_too_old(path, version=None):
+    """True when the installed helper is older than 1.0.0: it does not take the mode as its first argument (polkit
+    would only ask for the password for the helper to refuse the step). A version that cannot be read as numbers
+    (a development copy) is not too old. version: when it was already read (helper_version_there)."""
+    v = version if version is not None else helper_version(path)
+    if not v:  # none (older than 0.4.1), or it could not be read
+        return True
+    m = re.match(r"(\d+)\.(\d+)\.(\d+)", v)
+    return bool(m) and tuple(map(int, m.groups())) < (1, 0, 0)
+
+
+def helper_version(path=None, strict=False):
     """The version written in the installed helper (its line VERSION = "x.y.z"), or None when it has none
-    (helpers older than 0.4.1) or cannot be read. The file is readable by everyone."""
+    (helpers older than 0.4.1) or cannot be read. The file is readable by everyone. strict: a file that cannot be
+    read (the other computer does not answer) raises OSError instead."""
+    import subprocess
     path = path or helper_path()
     if not path:
         return None
     try:
         text = host.read_text(path, errors="replace")[:256 * 1024]
-    except OSError:
+    except (OSError, subprocess.SubprocessError) as e:
+        if strict:
+            raise OSError(str(e)) from e
         return None
     m = re.search(r"""^VERSION\s*=\s*["']([^"'\s]+)["']""", text, re.MULTILINE)
     return m.group(1) if m else None
+
+
+_VERSION_THERE = {}  # {(computer, helper): its version}: read once per run (Runner.run), away from the window
+
+
+class HelperUnreadable(OSError):
+    """The helper on the other computer could not be read (the connection, not its version)."""
+
+
+def helper_version_there(path):
+    """The helper's version on the other computer, read once (helper_version, strict): '' when it has none."""
+    key = (host.target()["dest"], path)
+    if key not in _VERSION_THERE:
+        _VERSION_THERE[key] = helper_version(path, strict=True) or ""
+    return _VERSION_THERE[key]
+
+
+def prepare_there(st, expected):
+    """What a step on the other computer needs before it starts, away from the window's thread: its files there
+    (files_there, or only the copies of this computer's files) and, for a root step, the helper's version there.
+    ({path here: path there}, {path there: SHA-256}, the helper's version or None)."""
+    if st.root and st.program == "zypper":
+        mapping, hashes = files_there(st.args, expected)
+    elif local_files(st.args):
+        mapping, hashes = upload_files(local_files(st.args), expected)[0], {}
+    else:
+        mapping, hashes = {}, {}
+    version = None
+    helper = helper_path() if st.root else None
+    if helper:
+        try:
+            version = helper_version_there(helper)
+        except OSError as e:
+            raise HelperUnreadable(str(e)) from e
+    return mapping, hashes, version
+
+
+def prepare_batch_there(steps):
+    """prepare_there for every step of a batch, in order."""
+    return [prepare_there(s, expected_files(s)) for s in steps]
+
+
+def files_of_batch(steps):
+    """files_here for every step of a batch ({} for a step without files)."""
+    return [files_here(s.args, expected_files(s)) if s.program == "zypper" and _file_parts(s.args) else {}
+            for s in steps]
+
+
+def batch_end(steps, i, remote):
+    """The last step that goes to the helper together with step i, in one call and with one password: the root
+    steps right after it, when one of them asks for the password every time (trust) — or on another computer,
+    where every call of the helper asks. i itself when it goes alone."""
+    if not steps[i].root:
+        return i
+    j = i
+    while j + 1 < len(steps) and j + 1 - i < MAX_BATCH and steps[j + 1].root:
+        j += 1
+    if j > i and (remote or any(trust.needed(s) for s in steps[i:j + 1])):
+        return j
+    return i
+
+
+def password_asks(steps, remote):
+    """How many times a run of these steps asks for the password, at most (a step that fails stops the next ones):
+    once for each call of the helper that asks every time (several steps together, a trust step alone, any call on
+    another computer), and once for the usual changes here, which polkit then remembers a few minutes."""
+    asks, usual, i = 0, False, 0
+    while i < len(steps):
+        if not steps[i].root:
+            i += 1
+            continue
+        j = batch_end(steps, i, remote)
+        if remote or j > i or trust.needed(steps[i]):
+            asks += 1
+        else:
+            usual = True
+        i = j + 1
+    return asks + usual
+
+
+class _Batch:
+    """Root steps first..last in one call of the helper (its --batch): one password. The helper waits for an order
+    before each step ("go", "skip", "end") and writes READY before the first and DONE with the exit code after each
+    one, after a mark of this call."""
+
+    def __init__(self, first, last):
+        self.first, self.last = first, last
+        self.mark = secrets.token_hex(16)
+        self.head = f"==== ZYPP DESK {self.mark} "
+        self.sent = 0  # orders written, one for each step from the first
+        self.running = True  # a step of it is running: the first one from the start (its password is part of it)
+        self.shown = first  # the step whose start the window has shown
+        self.buf = ""  # output that may be the start of one of the helper's lines
+
+    def inside(self, i):
+        return self.first <= i <= self.last
+
+    def split(self, text):
+        """The output, cut at the helper's lines: [("text", …), ("ready", None), ("done", code)…]."""
+        buf, self.buf, out = self.buf + text, "", []
+        while buf:
+            at = buf.find(self.head)
+            if at < 0:
+                keep = 0  # the end may be the start of the mark
+                for k in range(min(len(self.head) - 1, len(buf)), 0, -1):
+                    if self.head.startswith(buf[-k:]):
+                        keep = k
+                        break
+                if len(buf) > keep:
+                    out.append(("text", buf[:len(buf) - keep]))
+                self.buf = buf[len(buf) - keep:]
+                break
+            if at:
+                out.append(("text", buf[:at]))
+            rest = buf[at + len(self.head):]
+            if "\n" not in rest:
+                self.buf = buf[at:]
+                break
+            m = BATCH_LINE.match(rest)
+            if not m:  # not one of its lines: plain output
+                out.append(("text", self.head))
+                buf = rest
+                continue
+            out.append(("done", int(m.group(2))) if m.group(2) is not None else ("ready", None))
+            buf = rest[m.end():]
+        return out
 
 
 def zypper_subcommand(args):
@@ -176,9 +421,11 @@ class Step:
     """One command. 'cond' is 'always' (like ';') or 'success' (like '&&')."""
 
     def __init__(self, program, args, *, cond="success", root=None, lang=None, capture=False, label=None,
-                 strict=False, shown=None, phase=None):
+                 strict=False, shown=None, phase=None, trust=False):
         self.program = program  # "zypper", a USER_PROGRAMS entry or a ROOT_VERBS entry
         self.args = list(args)
+        # through the helper's trust mode even when its quick path would take it (written by hand in Expert)
+        self.trust = trust
         self.cond = cond
         # strict: only exit code 0 counts as success, as in a shell ('&&' in routines). Otherwise zypper's
         # informational codes (100-107: updates available, restart needed, a repository skipped…) also do.
@@ -249,6 +496,7 @@ class Runner(QObject):
         self._user_stop = False
         self.stopped = False  # after a run: you asked to stop, and some steps did not run
         self.stop_sent = False  # "Stop now" reached the running step
+        self._stop_now = False  # "Stop now" was pressed in this run (also before its step started)
         self._decoder = None
         self._tty = False  # the running step runs on the other computer, with its terminal (host.ssh_argv)
         self._pending = ""
@@ -257,6 +505,7 @@ class Runner(QObject):
         self._auth_failed = False
         self._auth_cancelled = False
         self._asking = False
+        self._batch = None  # the steps of the running call of the helper, when it runs several (_Batch)
 
     @property
     def busy(self):
@@ -277,6 +526,8 @@ class Runner(QObject):
         self._user_stop = False
         self.stopped = False
         self.stop_sent = False
+        self._stop_now = False
+        _VERSION_THERE.clear()  # the other computer may have a new helper since the last run
         self._next()
         return True
 
@@ -286,9 +537,15 @@ class Runner(QObject):
         helper sends it SIGINT); a step as the user gets SIGINT; any other step (a key import, snapper) ends as it
         is and nothing after it runs. True when the running step was asked to stop at once."""
         self.stop_after_current()
+        self._stop_now = True
         if self.proc is None or not (0 <= self.index < len(self.steps)):
             return False
+        if self.proc.state() == QProcess.ProcessState.NotRunning:
+            return True  # still being prepared (its files hashed or copied): it will not start (_not_started)
         st = self.steps[self.index]
+        b = self._batch
+        if st.root and (self._tty and not getattr(self, "_helper_started", True) or b is not None and not b.running):
+            return True  # still asking for the password there (_polkit_line), or between two steps of a batch
         if st.root and st.program in STOPPABLE_ROOT:
             self.proc.write(b"stop\n")
             self.stop_sent = True
@@ -315,22 +572,33 @@ class Runner(QObject):
         self.stop_requested = True
         self._user_stop = True
 
+    def _skips(self, st):
+        """True when this step does not run (after "Stop", or after a failure when it needs the previous step to
+        have worked): it is marked, said and counted as finished."""
+        if self.stop_requested:
+            st.state = "skipped"
+            if self._user_stop:
+                self.stopped = True
+                self.note.emit(_("Not run (stopped): {cmd}").format(cmd=st.display()), "info")
+        elif st.cond == "success" and not self.last_ok:
+            st.state = "skipped"
+            self.note.emit(_("Skipped (the previous step failed): {cmd}").format(cmd=st.display()), "info")
+        else:
+            return False
+        self.step_finished.emit(self.index, -1)
+        return True
+
     def _next(self):
         self.index += 1
+        self._go_on()
+
+    def _go_on(self):
+        """Start the step at self.index, or the first after it that runs; or end the run."""
         while self.index < len(self.steps):
             st = self.steps[self.index]
-            if self.stop_requested:
-                st.state = "skipped"
-                if self._user_stop:
-                    self.stopped = True
-                    self.note.emit(_("Not run (stopped): {cmd}").format(cmd=st.display()), "info")
-            elif st.cond == "success" and not self.last_ok:
-                st.state = "skipped"
-                self.note.emit(_("Skipped (the previous step failed): {cmd}").format(cmd=st.display()), "info")
-            else:
+            if not self._skips(st):
                 self._start(st)
                 return
-            self.step_finished.emit(self.index, -1)
             self.index += 1
         ok = all(s.state in ("done", "skipped") for s in self.steps) and any(s.state == "done" for s in self.steps)
         ok = ok and not any(s.state == "failed" for s in self.steps) and not self.stopped
@@ -356,29 +624,52 @@ class Runner(QObject):
         self.step_started.emit(self.index)
         self.note.emit(("# " if st.root else "$ ") + st.display(), "prompt")
         if host.is_remote():
+            last = batch_end(self.steps, self.index, True)
+            if last > self.index:
+                self._batch = _Batch(self.index, last)
+                steps = self.steps[self.index:last + 1]
+                files = [f for s in steps for f in local_files(s.args)]
+                if files:
+                    self.note.emit(ngettext_files(len(files)), "info")
+                proc = self.proc
+                tasks.run_async(prepare_batch_there, steps,
+                                on_done=lambda r, e, proc=proc: self._launch_batch_remote(proc, r, e))
+                return
             files = local_files(st.args)
             if files:
                 self.note.emit(ngettext_files(len(files)), "info")
+            if files or st.root:  # copies, hashes and the helper's version there: away from the window's thread
                 proc = self.proc
-                tasks.run_async(upload_files, files,
+                tasks.run_async(prepare_there, st, expected_files(st),
                                 on_done=lambda r, e, st=st, proc=proc: self._launch_remote(st, proc, r, e))
             else:
-                self._launch_remote(st, self.proc, {}, None)
+                self._launch_remote(st, self.proc, ({}, {}, None), None)
             return
         if st.root:
             helper = helper_path()
-            if not helper:
-                self.note.emit(_("The helper that runs zypper as root is not installed. Run install.sh first."),
-                               "error")
-                self.proc = None
-                st.state, st.code, self.last_ok = "failed", -1, False
-                self.step_finished.emit(self.index, -1)
-                self._next()
+            if not helper or helper_too_old(helper):
+                if helper:  # the helper is there, but from before the modes
+                    self._fail_now(_("This step needs a newer Zypp Desk helper (1.0.0 or later): update the "
+                                     "zypp-desk package, or run install.sh again."))
+                else:
+                    self._fail_now(_("The helper that runs zypper as root is not installed. Run install.sh first."))
                 return
             if st.program != "zypper" and st.program not in ROOT_VERBS:
                 raise ValueError(f"not a helper command: {st.program}")
-            verb = st.program
-            self.proc.start("/usr/bin/pkexec", [helper, "--lang", st.lang, verb, *st.args])  # not a pkexec earlier in PATH
+            last = batch_end(self.steps, self.index, False)
+            if last > self.index:
+                self._batch = _Batch(self.index, last)
+                steps = self.steps[self.index:last + 1]
+                proc = self.proc  # the SHA-256 of their files first, away from the window's thread
+                tasks.run_async(files_of_batch, steps,
+                                on_done=lambda r, e, proc=proc, h=helper: self._launch_batch(proc, h, r, e))
+                return
+            if st.program == "zypper" and _file_parts(st.args):
+                proc = self.proc  # the SHA-256 of its files first, away from the window's thread
+                tasks.run_async(files_here, st.args, expected_files(st),
+                                on_done=lambda r, e, st=st, proc=proc, h=helper: self._launch_root(st, proc, h, r, e))
+            else:
+                self._launch_root(st, self.proc, helper, {}, None)
         else:
             env = QProcessEnvironment.systemEnvironment()
             env.insert("LANG", st.lang)
@@ -387,6 +678,37 @@ class Runner(QObject):
             self.proc.setProcessEnvironment(env)
             self.proc.start(st.program, st.args)
 
+    def _launch_root(self, st, proc, helper, hashes, error):
+        """Start a root step here: pkexec, the helper with its mode (polkit's action), the language, the files with
+        their SHA-256, the command."""
+        if proc is not self.proc or self.proc is None:
+            return  # the run ended meanwhile
+        if self._not_started(st):
+            return
+        if error is not None:
+            self._fail_now(_("The files of this step could not be read: {error}").format(error=error))
+            return
+        if trust.needed(st):
+            self.note.emit(trust.note(st), "info")
+        self.proc.start("/usr/bin/pkexec", [helper, trust.mode(st), "--lang", st.lang, *file_args(hashes),
+                                            st.program, *st.args])  # never a pkexec found earlier in PATH
+
+    def _not_started(self, st):
+        """"Stop now" was pressed while this step was being prepared (its files hashed or copied): it does not
+        start, and neither do the next ones. True when it was so."""
+        if not self._stop_now:
+            return False
+        self.proc.deleteLater()
+        self.proc = None
+        self._tty = False
+        self._batch = None
+        st.state = "skipped"
+        self.stopped = True
+        self.note.emit(_("Not run (stopped): {cmd}").format(cmd=st.display()), "info")
+        self.step_finished.emit(self.index, -1)
+        self._next()
+        return True
+
     def _fail_now(self, text):
         """The step cannot start (on the other computer): it fails, and the run goes on as after a failure."""
         st = self.steps[self.index]
@@ -394,39 +716,166 @@ class Runner(QObject):
         if self.proc is not None:
             self.proc.deleteLater()
         self.proc = None
+        self._batch = None
         st.state, st.code, self.last_ok = "failed", -1, False
         self.step_finished.emit(self.index, -1)
         self._next()
 
-    def _launch_remote(self, st, proc, mapping, error):
+    def _launch_remote(self, st, proc, prepared, error):
         """Start a step on the other computer (a window with --remote): ssh -tt, the helper through pkexec there for
-        a root step. The files of this computer it names were copied there first (mapping)."""
+        a root step. The files of this computer it names were copied there first, and the files of a zypper root
+        step there hashed (prepared: files_there)."""
         if proc is not self.proc or self.proc is None:
             return  # the run ended meanwhile
-        if error is not None:
-            self._fail_now(_("The files could not be copied to {computer}: {error}").format(
-                computer=host.name(), error=error))
+        if self._not_started(st):
             return
+        if error is not None:
+            if isinstance(error, HelperUnreadable):
+                self._fail_now(_("Zypp Desk's helper on {computer} could not be read: {error}").format(
+                    computer=host.name(), error=error))
+            else:
+                self._fail_now(_("The files could not be copied to {computer}: {error}").format(
+                    computer=host.name(), error=error))
+            return
+        mapping, hashes, version = prepared
         args = [mapping.get(a, a) for a in st.args]
         self._tty = True
         self._pending = ""
         self._auth = self._auth_failed = self._auth_cancelled = self._asking = False
         self._auth_lines = []
+        # polkit's question is only looked for in a root step, and only until the helper says it started: a
+        # program's output (a scriptlet, a Flatpak's end-of-life note) cannot make the window ask for a password
+        self._ask_root, self._helper_started = bool(st.root), False
         if st.root:
             helper = helper_path()
-            if not helper:
-                self._fail_now(_("Zypp Desk is not installed on {computer}: its administrator commands go through "
-                                 "Zypp Desk's helper there.").format(computer=host.name()))
+            if not helper or helper_too_old(helper, version or ""):
+                if helper:
+                    self._fail_now(_("This step needs a newer Zypp Desk on {computer} (1.0.0 or later): update its "
+                                     "zypp-desk package.").format(computer=host.name()))
+                else:
+                    self._fail_now(_("Zypp Desk is not installed on {computer}: its administrator commands go "
+                                     "through Zypp Desk's helper there.").format(computer=host.name()))
                 return
+            if trust.needed(st):
+                self.note.emit(trust.note(st), "info")
             if st.program != "zypper" and st.program not in ROOT_VERBS:
                 raise ValueError(f"not a helper command: {st.program}")
             # pkexec in English: the window reads its question ("Password:")
-            argv = host.ssh_argv(["/usr/bin/pkexec", helper, "--lang", st.lang, st.program, *args],
+            argv = host.ssh_argv(["/usr/bin/pkexec", helper, trust.mode(st), "--lang", st.lang,
+                                  *(file_args(hashes) if st.program == "zypper" else []), st.program, *args],
                                  env={"LC_ALL": "C", "LANG": "C"}, tty=True)
         else:
             argv = host.ssh_argv([st.program, *args], env={"LANG": st.lang, "LC_ALL": st.lang, "COLUMNS": "120"},
                                  tty=True)
         self.proc.start(argv[0], argv[1:])
+
+    def _batch_args(self, steps, hashes, mapping=None):
+        """The helper's arguments for a batch: its mode, the mark, and each step with its own arguments."""
+        args = ["trust" if any(trust.needed(s) for s in steps) else "run", "--batch", self._batch.mark]
+        for n, st in enumerate(steps):
+            m = mapping[n] if mapping else {}
+            sub = ["--lang", st.lang, *(file_args(hashes[n]) if st.program == "zypper" else []), st.program,
+                   *(m.get(a, a) for a in st.args)]
+            args += ["--step", str(len(sub)), *sub]
+        return args
+
+    def _batch_note(self, steps):
+        need = [s for s in steps if trust.needed(s)]
+        if need:
+            self.note.emit(trust.batch_note(need[0], len(steps)), "info")
+
+    def _launch_batch(self, proc, helper, hashes, error):
+        """Start a batch here (pkexec, the helper with --batch), once the SHA-256 of its files are known."""
+        if proc is not self.proc or self.proc is None:
+            return
+        st = self.steps[self.index]
+        if self._not_started(st):
+            return
+        if error is not None:
+            self._fail_now(_("The files of this step could not be read: {error}").format(error=error))
+            return
+        steps = self.steps[self._batch.first:self._batch.last + 1]
+        self._batch_note(steps)
+        self.proc.start("/usr/bin/pkexec", [helper, *self._batch_args(steps, hashes)])
+
+    def _launch_batch_remote(self, proc, prepared, error):
+        """Start a batch on the other computer: ssh -tt, pkexec there, the helper with --batch."""
+        if proc is not self.proc or self.proc is None:
+            return
+        st = self.steps[self.index]
+        if self._not_started(st):
+            return
+        if error is not None:
+            if isinstance(error, HelperUnreadable):
+                self._fail_now(_("Zypp Desk's helper on {computer} could not be read: {error}").format(
+                    computer=host.name(), error=error))
+            else:
+                self._fail_now(_("The files could not be copied to {computer}: {error}").format(
+                    computer=host.name(), error=error))
+            return
+        helper = helper_path()
+        version = next((v for _m, _h, v in prepared if v is not None), "")
+        if not helper or helper_too_old(helper, version or ""):
+            if helper:
+                self._fail_now(_("This step needs a newer Zypp Desk on {computer} (1.0.0 or later): update its "
+                                 "zypp-desk package.").format(computer=host.name()))
+            else:
+                self._fail_now(_("Zypp Desk is not installed on {computer}: its administrator commands go "
+                                 "through Zypp Desk's helper there.").format(computer=host.name()))
+            return
+        steps = self.steps[self._batch.first:self._batch.last + 1]
+        self._tty = True
+        self._pending = ""
+        self._auth = self._auth_failed = self._auth_cancelled = self._asking = False
+        self._auth_lines = []
+        self._ask_root, self._helper_started = True, False
+        self._batch_note(steps)
+        args = self._batch_args(steps, [h for _m, h, _v in prepared], [m for m, _h, _v in prepared])
+        argv = host.ssh_argv(["/usr/bin/pkexec", helper, *args], env={"LC_ALL": "C", "LANG": "C"}, tty=True)
+        self.proc.start(argv[0], argv[1:])
+
+    def _order(self, word):
+        b = self._batch
+        b.sent += 1
+        if self.proc is not None and self.proc.state() != QProcess.ProcessState.NotRunning:
+            self.proc.write(word.encode() + b"\n")
+
+    def _batch_go(self, first=False):
+        """The helper is ready for the step at self.index: run it, or skip it and look at the next one; after the
+        last step of the batch (or "Stop"), tell it to end. Then _done goes on with the steps after the batch.
+        first: the step the run already chose to start (READY): only "Stop now" keeps it from running, as for a
+        step alone."""
+        b = self._batch
+        while self.index < len(self.steps) and b.inside(self.index):
+            st = self.steps[self.index]
+            if not (first and not self._stop_now) and self._skips(st):
+                self._order("skip")
+                self.index += 1
+                first = False
+                continue
+            if self.index != b.shown:
+                b.shown = self.index
+                self.step_started.emit(self.index)
+                self.note.emit("# " + st.display(), "prompt")
+            st.state = "running"
+            st.output = ""
+            b.running = True
+            self._order("go")
+            return
+        b.running = False
+        if b.sent < b.last - b.first + 1:
+            self._order("end")
+
+    def _batch_event(self, kind, code):
+        b = self._batch
+        if kind == "ready":
+            b.running = False
+            self._batch_go(first=True)
+        elif b.running:  # done
+            self._end_step(self.steps[self.index], code, own=True)
+            b.running = False
+            self.index += 1
+            self._batch_go()
 
     def answer_password(self, password):
         """The answer to password_needed: it goes to pkexec's question on the other computer's terminal (its echo is
@@ -454,6 +903,18 @@ class Runner(QObject):
     def _polkit_line(self, line):
         """True for a line of pkexec's agent on the other computer, which is not shown."""
         s = line.strip()
+        if self.stop_sent and s == "stop":  # the echo of "Stop now" on that terminal
+            return True
+        if not getattr(self, "_ask_root", False) or self._helper_started:
+            return False
+        if s == HELPER_MARK:
+            self._helper_started, self._auth = True, False
+            st = self.steps[self.index] if 0 <= self.index < len(self.steps) else None
+            if self._stop_now and self._batch is None and st is not None and st.program in STOPPABLE_ROOT \
+                    and self.proc is not None:  # "Stop now" while its password was asked: now it can reach it
+                self.proc.write(b"stop\n")
+                self.stop_sent = True
+            return True
         if s.startswith("==== AUTHENTICATING FOR"):
             self._auth = True
             self._auth_lines = []
@@ -467,8 +928,6 @@ class Runner(QObject):
             return True
         if self._auth:
             self._auth_lines.append(s)
-            return True
-        if self.stop_sent and s == "stop":  # the echo of "Stop now" on that terminal
             return True
         return False
 
@@ -484,7 +943,8 @@ class Runner(QObject):
                 out.append(line + "\n")
         if buf:
             head = buf.lstrip()
-            if self._auth or head.startswith("=") or head.startswith("Password") or not head:
+            asking = getattr(self, "_ask_root", False) and not self._helper_started
+            if asking and (self._auth or head.startswith("=") or head.startswith("Password") or not head):
                 tail = buf.rstrip()
                 if self._auth and tail.endswith(":") and not self._asking:
                     if tail.strip().startswith("Choose identity"):
@@ -507,11 +967,29 @@ class Runner(QObject):
 
     def _read(self):
         data = bytes(self.proc.readAllStandardOutput())
-        text = self._decoder.decode(data)
+        self._take(self._decoder.decode(data))
+
+    def _take(self, text):
         if self._tty:
             text = self._filter_tty(text)
-            if not text:
-                return
+        if not text:
+            return
+        if self._batch is None:
+            self._append(text)
+            return
+        for kind, value in self._batch.split(text):
+            if kind == "text":
+                self._append(value)
+            elif self._batch is not None:
+                self._batch_event(kind, value)
+
+    def _append(self, text):
+        """Output of the running step (between two steps of a batch: only shown)."""
+        b = self._batch
+        if b is not None and not b.running or not 0 <= self.index < len(self.steps):
+            self.output.emit(text)
+            self.activity.emit(text)
+            return
         st = self.steps[self.index]
         st._chunks.append(text)
         if not st.capture:
@@ -532,18 +1010,45 @@ class Runner(QObject):
         if self.proc is None:
             return
         self._read()
-        st = self.steps[self.index]
         tail = self._decoder.decode(b"", final=True)
         if self._tty:
             tail = self._filter_tty(tail) + (self._pending if not self._auth else "")
             self._pending = ""
-        if tail:
-            st._chunks.append(tail)
-            if not st.capture:
-                self.output.emit(tail)
-            self.activity.emit(tail)
+        b = self._batch
+        if b is not None:
+            for kind, value in b.split(tail):
+                if kind == "text":
+                    self._append(value)
+                elif self._batch is not None:
+                    self._batch_event(kind, value)
+            if b.buf:
+                self._append(b.buf)
+                b.buf = ""
+        elif tail:
+            self._append(tail)
         if status == QProcess.ExitStatus.CrashExit:
             code = -1
+        if b is not None and not b.running:  # the batch ended after its last step (or "end"): go on after it
+            self.proc.deleteLater()
+            self.proc = None
+            self._tty = False
+            self._batch = None
+            self._go_on()
+            return
+        # one step alone, or the step of a batch that was running when the helper ended (the password was refused,
+        # the connection was lost…): its end is the end of the call
+        st = self.steps[self.index]
+        self._end_step(st, code, own=False, emit=False)
+        self.proc.deleteLater()
+        self.proc = None
+        self._tty = False
+        self._batch = None
+        self.step_finished.emit(self.index, st.code)  # as before: the runner is no longer busy with it
+        self._next()
+
+    def _end_step(self, st, code, own, emit=True):
+        """A step ended with this exit code: its state, what the terminal says, step_finished (emit). own: the code
+        came from the helper's DONE line of a batch, so it is the command's own, never ssh's or pkexec's."""
         st.code = code
         if st.program == "zypper" and not st.strict:
             ok = code in SUCCESS
@@ -551,8 +1056,10 @@ class Runner(QObject):
             ok = code in (0, 2)  # 2: nothing to do (no new firmware); also in a routine, where '&&' wants 0
         else:
             ok = code == 0
-        remote_auth = self._tty and st.root and (self._auth_cancelled or self._auth_failed)
-        if self._tty and code == 255 and not remote_auth:  # ssh's own code: the connection, not the command
+        remote_auth = not own and self._tty and st.root and (self._auth_cancelled or self._auth_failed)
+        if own:
+            pass
+        elif self._tty and code == 255 and not remote_auth:  # ssh's own code: the connection, not the command
             self.note.emit(_("The connection with {computer} was lost.").format(computer=host.name()), "error")
             ok = False
             self.stop_requested = True
@@ -579,17 +1086,14 @@ class Runner(QObject):
             else:  # "Undo…" only puts back packages (operations.py)
                 self.note.emit(_("Stopped as you asked: what was already done stays done, and nothing more was "
                                  "done."), "info")
-        elif not ok and code not in PKEXEC_CANCELLED and not (self._tty and (code == 255 or remote_auth)):
+        elif not ok and (own or code not in PKEXEC_CANCELLED and not (self._tty and (code == 255 or remote_auth))):
             if st.program == "zypper":
                 self.note.emit(_("Exit code {code}: {meaning}").format(
                     code=code, meaning=exit_meaning(code, zypper_subcommand(st.args))), "error")
             else:  # the meanings above are zypper's; other programs (rpm-import, flatpak) print their own reason
                 self.note.emit(_("The command ended with exit code {code}.").format(code=code), "error")
-        self.proc.deleteLater()
-        self.proc = None
-        self._tty = False
-        self.step_finished.emit(self.index, code)
-        self._next()
+        if emit:
+            self.step_finished.emit(self.index, code)
 
 
 # zypper subcommands by what they work on: some exit codes mean something else for each group

@@ -35,7 +35,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QLayout, QMenu, QSizePolicy,
                                QSystemTrayIcon, QToolButton, QVBoxLayout, QWidget)
 
-from . import APP_ID, APP_NAME, VERSION, backend, flatpak, websources
+from . import APP_ID, APP_NAME, CHECK_PATHS, VERSION, backend, flatpak, websources
 from .i18n import _, ngettext
 from .style import BLUE, GREEN, GREEN_DARK, ORANGE, PURPLE
 from .tasks import run_async
@@ -47,7 +47,7 @@ RETRY_AFTER_ERROR_S = 1800   # a part that failed (no network yet after waking u
 WATCH_SETTLE_MS = 60_000     # after the zypp cache or the rpm database changes, wait until it is quiet…
 WATCH_MIN_GAP_S = 600        # …and look at most once every ten minutes for that reason
 INTERVALS = (1, 3, 6, 12, 24)
-CHECK_UNIT = "zypp-desk-check.service"  # refreshes the lists at once, as root, without a password (polkit rule)
+CHECK_UNIT = "zypp-desk-check.service"  # refreshes the lists at once, as root (started by zypp-desk-check-now)
 CHECK_TIMEOUT_S = 660        # the unit gives up after 10 minutes
 SOLV_DIR = "/var/cache/zypp/solv"  # rewritten when the repositories are refreshed (by the timer or anyone)
 STALE_S = 24 * 3600          # lists of the repositories older than this are shown in orange (the timer runs every 6 h)
@@ -398,19 +398,22 @@ def empty_result():
 
 def LOOK_TIP():  # noqa: N802 (a text, translated when it is used)
     return _("Asks every repository for what is new, then counts the updates. No password: it only refreshes the "
-             "lists, as the timer does every six hours, and never installs anything.")
+             "lists, and never installs anything.")
 
 
 def refresh_now():
-    """Ask every repository for what is new, now: start zypp-desk-check.service, which refreshes the lists of
-    packages (and of firmware) as root and never installs anything. The package's polkit rule lets a user at the
-    computer start exactly this unit without a password. (ok, why) — why says what went wrong, in words."""
-    exe = shutil.which("systemctl")
-    if not exe:
-        return False, _("systemctl is missing")
+    """Ask every repository for what is new, now: zypp-desk-check-now starts zypp-desk-check.service, which
+    refreshes the lists of packages (and of firmware) as root and never installs anything. Its polkit action lets
+    the user at the computer run it without a password, and nobody else. (ok, why) — why says what went wrong, in
+    words."""
+    prog = next((p for p in CHECK_PATHS if os.path.exists(p)), None)
+    if not prog:
+        return False, _("this installation has no unit to refresh them (it comes with the zypp-desk package)")
     try:
-        p = subprocess.run([exe, "--no-ask-password", "start", CHECK_UNIT], capture_output=True, text=True,
-                           timeout=CHECK_TIMEOUT_S, env=dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE="C"))
+        # never a pkexec found earlier in PATH; no agent is needed: the action never asks for a password
+        p = subprocess.run(["/usr/bin/pkexec", "--disable-internal-agent", prog], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=CHECK_TIMEOUT_S,
+                           env=dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE="C"))
     except subprocess.TimeoutExpired:
         return False, _("the repositories took too long to answer")
     except OSError as e:
@@ -419,10 +422,10 @@ def refresh_now():
         return True, ""
     err = (p.stderr or p.stdout or "").strip()
     _log(f"refresh: {err}")
+    if p.returncode in (126, 127):  # pkexec: not allowed (not at the computer) or dismissed
+        return False, _("this user may not refresh them without a password here")
     if "not found" in err or "not loaded" in err:
         return False, _("this installation has no unit to refresh them (it comes with the zypp-desk package)")
-    if "authentication" in err.lower() or "access denied" in err.lower():
-        return False, _("this user may not refresh them without a password here")
     return False, (err.splitlines()[-1][:200] if err else _("exit code {code}").format(code=p.returncode))
 
 
@@ -1220,7 +1223,8 @@ class Tray(QObject):
     # ------------------------------------------------ checking
     def look_now(self):
         """"Look for new updates": ask the repositories first (refresh_now: as root, without a password), then count.
-        The automatic checks only count, with the lists the timer refreshes every six hours."""
+        The automatic checks only count, with the lists as they are (this button and the timer, when it is on,
+        refresh them)."""
         if self.checking:
             return
         self.checking = True

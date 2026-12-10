@@ -904,7 +904,8 @@ class ExpertPage(Page):
 
     @staticmethod
     def _step(parsed):
-        return Step("zypper", parsed.args, root=parsed.root)
+        # a command written by hand goes through the helper's trust mode: the password every time
+        return Step("zypper", parsed.args, root=parsed.root, trust=True)
 
     # ------------------------------------------------------------------ the queue
     @staticmethod
@@ -1095,7 +1096,7 @@ class ExpertPage(Page):
     def _simulate_then_ask(self, parsed, step, title):
         """The same command with --dry-run first (it asks for the password, as any simulation of a change); then
         the question, with everything it would remove."""
-        sim = Step("zypper", dry_run_args(parsed), root=True, lang="C", capture=True, cond="always")
+        sim = Step("zypper", dry_run_args(parsed), root=True, lang="C", capture=True, cond="always", trust=True)
         self._terminal_note(_("“zypper {command}” can also take away packages you did not name: it is simulated "
                               "first, so that you see everything it would remove.").format(
             command=parsed.command.name))

@@ -80,6 +80,7 @@ zypp_desk/style.py
 zypp_desk/tasks.py
 zypp_desk/terminal.py
 zypp_desk/tray.py
+zypp_desk/trust.py
 zypp_desk/twnews.py
 zypp_desk/txqueue.py
 zypp_desk/ui.py
