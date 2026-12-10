@@ -68,6 +68,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="1.1.0" date="2026-12-10">
+      <description>
+        <p>The authors' web sites also show the RPM file a program's authors offer to download, and “Programs from the
+          web” can follow it from there (from GitHub when the file is a release there). A Flatpak app is shown only
+          when the authors offer it from their own server; it is installed for you only, after a question.</p>
+      </description>
+    </release>
     <release version="1.0.1" date="2026-12-10">
       <description>
         <p>Looking for a repository on the authors' web sites finds the site of more programs on Flathub (Bitwarden,

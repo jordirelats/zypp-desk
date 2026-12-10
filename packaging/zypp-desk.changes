@@ -1,4 +1,25 @@
 -------------------------------------------------------------------
+Thu Dec 10 21:13:26 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 1.1.0: RPM files and Flatpak apps on the authors' web sites
+  * The authors' web sites also find the RPM file a program's
+    authors offer to download: .rpm links and download buttons that
+    lead to one for this processor. Only the first 128 KB are read,
+    without rpm, for the name, version, summary and signature. Files
+    for other systems or processors are left out
+  * “Follow … and put it in the queue…” lets “Programs from the web”
+    follow the file: on GitHub when the button leads to a release
+    there (with the tag prefix of the project), as a fixed address,
+    or from its download page; it then downloads, checks and queues
+    it as usual
+  * A Flatpak app is shown only when the authors offer it from their
+    own server (a .flatpakref whose remote is not Flathub); Flathub's
+    stays in the Flathub tab. It is installed for the user only, at
+    once after a question with the exact command, and not when the
+    file brings no key. A branch other than stable is pointed out
+  * A download button whose text says .rpm is followed
+
+-------------------------------------------------------------------
 Thu Dec 10 20:25:02 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 1.0.1: the authors' web sites

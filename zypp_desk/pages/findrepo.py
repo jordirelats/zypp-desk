@@ -17,7 +17,11 @@ publishes). Adding it puts three things in the queue, after one question: trust 
 priority 100 (the other packages that openSUSE also has stay openSUSE's; the package chosen comes from it), and
 install the package. "Authors" (blue) only when the site comes from a trusted reference (webrepos.TRUSTED_ORIGINS);
 a site found by its name only is "Found by name" (orange). Each search of the authors' sites stops the one before
-it, and closing the window stops it too.
+it, and closing the window stops it too. The same tab also shows the RPM file the authors offer to download
+(row kind "rpm": "Programs from the web" follows it, downloads it, checks it and puts it in the queue) and a Flatpak
+app they offer from their own server, not from Flathub (kind "flatpak": a .flatpakref, installed for the user with
+flatpak install --from, after a question); the Flathub app is only in the Flathub tab. Repository rows are kind
+"repo".
 """
 
 import html
@@ -29,7 +33,7 @@ from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import backend, flatpak, keys, online, webrepos
+from .. import backend, flatpak, host, keys, online, webrepos, websources
 from ..explain import SERIOUS, WARN, severity_label
 from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED, dot
@@ -37,8 +41,10 @@ from ..simulation import human_size
 from ..tasks import run_async
 from ..txqueue import Action, pkg_ident
 from ..question import ask_change, confirm, show_help
+from ..runner import Step
 from ..ui import button, icon, muted, rich_tip
 from .apps import Details
+from .bridges import queue_buttons
 from .markbar import flash_queued, queue_label
 from .repotools import REPO_ICON, commands_of, personal_project_question, short
 
@@ -88,6 +94,25 @@ VENDOR_RHEL = (ORANGE, _("Made for Red Hat"), _("Authors' repository made for Fe
 VENDOR_UNCHECKED = (RED, _("Not checked"), _("Its packages could not be checked"),
                     _("The packages are not signed with the key that the site publishes, or the site does not say "
                       "which key it is. Zypp Desk does not add it."))
+RPM_OK = (BLUE, _("Authors"), _("RPM file of the program's authors"),
+          _("The authors offer this RPM file on their own web site; openSUSE does not review it. “Programs from the "
+            "web” follows it: it downloads each new version and checks it before it goes to the queue, and Updates "
+            "says when there is one."))
+FLATPAK_OK = (BLUE, _("Authors"), _("Flatpak app from the authors' own server"),
+              _("The authors offer this Flatpak app from their own server, not from Flathub. Installing it adds "
+                "their remote, with the key that the file brings, to your user installation: its updates then come "
+                "from there."))
+FLATPAK_BY_NAME = (ORANGE, _("Found by name"), _("Site found by its name only"),
+                   _("Zypp Desk found this site by the program's name, and nobody checked that it belongs to the "
+                     "authors of the program. Installing it adds their remote, with the key that the file brings: "
+                     "do it only if you know that this is the program's own site."))
+FLATPAK_UNSIGNED = (RED, _("Not checked"), _("The file brings no signing key"),
+                    _("Flatpak checks every app with the key of its remote, and this file does not bring one. Zypp "
+                      "Desk does not install it."))
+RPM_BY_NAME = (ORANGE, _("Found by name"), _("Site found by its name only"),
+               _("Zypp Desk found this site by the program's name, and nobody checked that it belongs to the authors "
+                 "of the program: anybody can publish a file with this name. Install it only if you know that this "
+                 "is the program's own site."))
 
 
 def _host(url):
@@ -96,9 +121,17 @@ def _host(url):
     return host[4:] if host.startswith("www.") else host
 
 
+def kind_of(row):
+    """What a row of the authors' sites is: "repo" (a package of a repository), "rpm" (a file to download) or
+    "flatpak" (the program's Flatpak app)."""
+    return row.get("kind", "repo")
+
+
 def vendor_ok(row):
     """Whether a repository found on the authors' site can be added: its packages are signed with the site's key."""
-    x = row["repo"]
+    x = row.get("repo")
+    if not x:
+        return False
     k = x.get("key")
     return bool(k and x.get("signed_by_key") and not k.get("revoked") and not k.get("expired"))
 
@@ -129,6 +162,11 @@ def elsewhere_note(x):
 
 
 def trust_of(row, kind):
+    if kind == "vendor" and kind_of(row) == "flatpak":
+        x = row["ref"]
+        return FLATPAK_UNSIGNED if not x["signed"] else FLATPAK_OK if x["trusted"] else FLATPAK_BY_NAME
+    if kind == "vendor" and kind_of(row) == "rpm":
+        return RPM_OK if row["rpm"]["trusted"] else RPM_BY_NAME
     if kind == "vendor":
         color, short, title, text = (VENDOR_UNCHECKED if not vendor_ok(row) else
                                      VENDOR_BY_NAME if not vendor_trusted(row) else
@@ -283,7 +321,7 @@ class FindRepoDialog(QDialog):
         self.copr = ResultPanel("copr", [_("Package"), _("COPR project"), _("Built for"), _("Version"), _("Trust")],
                                 self)
         self.flathub = ResultPanel("flathub", [_("App"), _("Summary"), _("Developer"), _("Trust")], self)
-        self.vendor = ResultPanel("vendor", [_("Package"), _("Repository"), _("Version"), _("Trust")], self)
+        self.vendor = ResultPanel("vendor", [_("Package"), _("Where it comes from"), _("Version"), _("Trust")], self)
         self.vendor.add_address_row(self)
         self.tabs.addTab(self.obs, icon("repository", "folder-download"), _("openSUSE Build Service"))
         self.tabs.addTab(self.copr, icon("fedora", "folder-download"), _("Fedora COPR"))
@@ -460,8 +498,13 @@ class FindRepoDialog(QDialog):
         said[0] gets what the search is reading now; the window shows it every 400 ms. stop (an Event) ends it."""
         progress = (lambda text: said.__setitem__(0, text)) if said is not None else None
         res = webrepos.search(term, progress=progress, site=site, cancelled=stop.is_set if stop else None)
-        names = {p["name"] for x in res["results"] for p in x["packages"]}
+        rpm_names = {x["name"] for x in res.get("rpms") or []}
+        names = {p["name"] for x in res["results"] for p in x["packages"]} | rpm_names
         res["installed"] = online._installed(names) if names else set()
+        # the installed version of an RPM file's program (its button says when it is the one offered); the
+        # files are only followed on this computer (“Programs from the web” is not there for another one)
+        res["rpm_versions"] = ({} if host.is_remote() else
+                               {n: websources.installed_version(n) for n in rpm_names & res["installed"]})
         return res
 
     @staticmethod
@@ -470,8 +513,17 @@ class FindRepoDialog(QDialog):
         installed = res.get("installed") or set()
         for x in res["results"]:
             for p in x["packages"]:
-                rows.append(dict(p, repo=x, site=_host(x["page"]), installed=p["name"] in installed,
+                rows.append(dict(p, kind="repo", repo=x, site=_host(x["page"]), installed=p["name"] in installed,
                                  trust=webrepos.VENDOR))
+        for x in res.get("rpms") or []:
+            rows.append({"kind": "rpm", "name": x["name"], "version": f"{x['version']}-{x['release']}",
+                         "summary": x.get("summary") or "", "description": "", "size": x.get("size"), "rpm": x,
+                         "site": _host(x["page"]), "installed": x["name"] in installed,
+                         "installed_version": (res.get("rpm_versions") or {}).get(x["name"])})
+        for x in res.get("flatpaks") or []:
+            rows.append({"kind": "flatpak", "name": webrepos.app_name(x["app_id"]), "app_id": x["app_id"],
+                         "version": x["branch"], "summary": x["title"], "description": "", "ref": x,
+                         "site": _host(x["remote_url"])})
         return rows
 
     def _got_vendor(self, vgen, res, err):
@@ -479,7 +531,11 @@ class FindRepoDialog(QDialog):
             return  # the dialog is closed, or an older search of this tab
         self._vendor_timer.stop()
         self.vendor_found = res
-        self._got(self.generation, self.vendor, None if err else self._vendor_rows(res), err)
+        rows = None if err else self._vendor_rows(res)
+        for r in rows or []:
+            if kind_of(r) == "flatpak":
+                r["installed"] = r["app_id"] in self.flatpak_installed
+        self._got(self.generation, self.vendor, rows, err)
 
     def _search_flatpak(self, term):
         installed = self.flatpak_installed
@@ -518,20 +574,32 @@ class FindRepoDialog(QDialog):
                 h = _host(url)
                 if h and h not in hosts and h != "raw.githubusercontent.com":
                     hosts.append(h)
-            for r in rows:  # a README of GitHub is shown as its project
+            repo_rows = [r for r in rows if kind_of(r) == "repo"]
+            rpm_rows = [r for r in rows if kind_of(r) == "rpm"]
+            app_rows = [r for r in rows if kind_of(r) == "flatpak"]
+            for r in repo_rows:  # a README of GitHub is shown as its project
                 x = r["repo"]
                 if not hosts and x.get("origin_name") and "raw.githubusercontent.com" in (x.get("page") or ""):
                     hosts.append("github.com/" + x["origin_name"])
-            repos = {r["repo"]["base"] for r in rows}
+            repos = {r["repo"]["base"] for r in repo_rows}
             skipped = res.get("skipped") or []
-            if rows and not any(vendor_trusted(r) for r in rows):
+            if repo_rows and not any(vendor_trusted(r) for r in repo_rows):
                 panel.status.setText(ngettext(
                     "{n} repository found on {sites}, by the program's name only.", "{n} repositories found on "
                     "{sites}, by the program's name only.", len(repos)).format(n=len(repos), sites=", ".join(hosts)))
-            elif rows:
+            elif repo_rows:
                 panel.status.setText(ngettext(
                     "The authors publish {n} repository on {sites}.", "The authors publish {n} repositories on "
                     "{sites}.", len(repos)).format(n=len(repos), sites=", ".join(hosts)))
+            elif rpm_rows:
+                panel.status.setText(ngettext(
+                    "No RPM repository was found on {sites}, but the authors offer {n} RPM file to download: "
+                    "“Programs from the web” can follow its new versions.", "No RPM repository was found on {sites}, "
+                    "but the authors offer {n} RPM files to download: “Programs from the web” can follow their new "
+                    "versions.", len(rpm_rows)).format(n=len(rpm_rows), sites=", ".join(hosts) or "?"))
+            elif app_rows and not skipped:  # only the authors' own Flatpak app: the sentence after says it
+                panel.status.setText(_("No RPM repository or RPM file was found on {sites}.").format(
+                    sites=", ".join(hosts) or "?"))
             elif skipped:  # repositories were found, and none of them can be used: say why
                 reasons = []
                 for url, why in skipped:
@@ -552,6 +620,15 @@ class FindRepoDialog(QDialog):
                                        "versions.").format(sites=", ".join(hosts)))
             else:
                 panel.status.setText(_("The program's web site was not found. Write its address below."))
+            if repo_rows and rpm_rows:
+                panel.status.setText(panel.status.text() + " " + ngettext(
+                    "They also offer {n} RPM file to download.", "They also offer {n} RPM files to download.",
+                    len(rpm_rows)).format(n=len(rpm_rows)))
+            if app_rows:
+                also = (_("The authors also offer a Flatpak app from their own server ({host}), not from Flathub.")
+                        if repo_rows or rpm_rows else
+                        _("The authors offer a Flatpak app from their own server ({host}), not from Flathub."))
+                panel.status.setText(panel.status.text() + " " + also.format(host=app_rows[0]["site"]))
         elif not rows:
             panel.status.setText(_("Nothing found with this name."))
         elif panel.kind == "obs":
@@ -598,9 +675,16 @@ class FindRepoDialog(QDialog):
             vals = [r["name"], r["project"], r["chroot"].rsplit("-", 1)[0], r["version"], short]
             ic = self._pkg_icon(r["name"])
         elif panel.kind == "vendor":
-            vals = [r["name"] + ("  ✓ " + _("installed") if r.get("installed") else ""), r["repo"]["name"],
-                    r["version"], short]
-            ic = self._pkg_icon(r["name"])
+            mark = "  ✓ " + _("installed") if r.get("installed") else ""
+            if kind_of(r) == "rpm":
+                vals = [r["name"] + mark, _("RPM file · {site}").format(site=r["site"]), r["version"], short]
+                ic = self._pkg_icon(r["name"])
+            elif kind_of(r) == "flatpak":
+                vals = [r["name"] + mark, _("Flatpak · {site}").format(site=r["site"]), r["version"], short]
+                ic = icon("application-vnd.flatpak.ref", "package-x-generic")
+            else:
+                vals = [r["name"] + mark, r["repo"]["name"], r["version"], short]
+                ic = self._pkg_icon(r["name"])
         else:
             vals = [r["name"] + ("  ✓ " + _("installed") if r["installed"] else ""), r["summary"], r["developer"]
                     or r["remote"], short]
@@ -641,6 +725,29 @@ class FindRepoDialog(QDialog):
                   "packages.") if r.get("description") == "" else "",
                 _("Its newest build is for Fedora {n}, which Fedora no longer keeps: the project may have been "
                   "left behind.").format(n=r["fedora"]) if r.get("stale") else ""]
+        if kind == "vendor" and kind_of(r) == "flatpak":
+            return r.get("summary") or _("Flatpak app {app}").format(app=r["app_id"]), "", [
+                _("It is not the app of Flathub: it comes from the authors' own remote ({host}), and its updates come "
+                  "from there.").format(host=r["site"]),
+                _("It is installed for you only (user installation): no administrator password is needed.")]
+        if kind == "vendor" and kind_of(r) == "rpm":
+            x = r["rpm"]
+            src = self._rpm_source(r)
+            notes = [_("The address of the file has its version in it, and it is on another server than the page: "
+                       "“Programs from the web” can install this version, but it will not see the newer ones by "
+                       "itself.") if x["follow"].get("fixed") and src.get("url") == x["url"] else
+                     _("“Programs from the web” follows it from {where}: it says in Updates when there is a new "
+                       "version.").format(where=websources.origin_text(src))]
+            if not x.get("signers"):
+                notes.append(_("The file is not signed, so rpm cannot confirm who made it: zypper installs it only "
+                               "after you allow it, in a question."))
+            elif not self._signer_known(x["signers"]):
+                notes.append(_("The file is signed with a key that this computer does not know yet: zypper refuses "
+                               "it until you import the authors' key (Signing keys → Import a key…)."))
+            if x.get("distro") == "rhel":
+                notes.append(_("Its name says it is made for Fedora or Red Hat: library names can differ in openSUSE, "
+                               "so installing it can fail."))
+            return r.get("summary", ""), "", notes
         if kind == "vendor":
             x = r["repo"]
             others = [p["name"] for p in x["packages"] if p["name"] != r["name"]]
@@ -681,6 +788,30 @@ class FindRepoDialog(QDialog):
         elif panel.kind == "copr":
             rows = [(_("Built for"), e(r["chroot"])), (_("Version"), e(r["version"])),
                     (_("Home page"), self._link(r.get("homepage") or ""))]
+        elif panel.kind == "vendor" and kind_of(r) == "flatpak":
+            x = r["ref"]
+            rows = [(_("App ID"), e(r["app_id"])), (_("Branch"), e(x["branch"])),
+                    (_("Remote"), e(x["remote_url"])),
+                    (_("Signature"), e(_("The file brings the remote's key.") if x["signed"] else
+                                       _("The file brings no key."))),
+                    (_("Found on"), self._link(x["page"])),
+                    (_("How the site was found"), e(x.get("how") or ""))]
+        elif panel.kind == "vendor" and kind_of(r) == "rpm":
+            x = r["rpm"]
+            if not x.get("signers"):
+                sig = _("Not signed.")
+            elif self._signer_known(x["signers"]):
+                sig = _("Signed with a key that this computer trusts ({key}).").format(key=", ".join(x["signers"]))
+            else:
+                sig = _("Signed with the key {key}, which this computer does not know yet.").format(
+                    key=", ".join(x["signers"]))
+            have = r.get("installed_version")
+            rows = [(_("Version"), e(r["version"])),
+                    (_("Installed"), e(have) if have else ""),
+                    (_("Download"), e(human_size(x["size"])) if x.get("size") else ""),
+                    (_("File"), e(x.get("file") or "")), (_("Signature"), e(sig)),
+                    (_("Found on"), self._link(x["page"])),
+                    (_("How the site was found"), e(x.get("how") or ""))]
         elif panel.kind == "vendor":
             x = r["repo"]
             k = x.get("key")
@@ -790,6 +921,7 @@ class FindRepoDialog(QDialog):
         elif panel.kind == "vendor":
             self.b_web_install.setText(_("Add the repository and install…"))
             self.b_web_repo.setText(_("Only add the repository…"))
+            self.b_web_repo.show()
             buttons = (self.b_web_install, self.b_web_repo, self.b_web_page)
         else:
             self.b_fh_install.setText(_("Install"))
@@ -858,6 +990,28 @@ class FindRepoDialog(QDialog):
                 + "\n".join(commands_of(add + install)))
             self.b_copr_page.setToolTip(_("Open the page of {project} in the web browser.").format(project=r["project"])
                                         + "\n" + (r.get("page") or ""))
+        elif panel.kind == "vendor" and kind_of(r) == "rpm":
+            self.b_web_page.setToolTip(_("Open in the web browser the page where the file was found.") + "\n"
+                                       + r["rpm"]["page"])
+            text, tip, _ok = self._rpm_button(r)
+            self.b_web_install.setText(text)
+            self.b_web_install.setToolTip(tip)
+        elif panel.kind == "vendor" and kind_of(r) == "flatpak":
+            self.b_web_page.setToolTip(_("Open in the web browser the page where the file was found.") + "\n"
+                                       + r["ref"]["page"])
+            if r.get("installed"):
+                self.b_web_install.setText(_("{name} is installed").format(name=s) if s else _("It is installed"))
+                self.b_web_install.setToolTip(_("This Flatpak app is already installed: its updates come with the "
+                                                "other Flatpak apps."))
+            elif not r["ref"]["signed"]:
+                self.b_web_install.setText(_("Install the Flatpak app…"))
+                self.b_web_install.setToolTip(FLATPAK_UNSIGNED[3])
+            else:
+                self.b_web_install.setText(_("Install the Flatpak app…"))
+                self.b_web_install.setToolTip(
+                    _("Asks first, with the exact command, then installs it at once for you only (it does not go "
+                      "through the queue): flatpak adds the authors' remote and installs the app from it.") + "\n"
+                    + self._ref_step(r).display())
         elif panel.kind == "vendor":
             x = r["repo"]
             plan = self._vendor_actions(r, install=True)
@@ -934,7 +1088,19 @@ class FindRepoDialog(QDialog):
         elif panel.kind == "copr":
             for b in (self.b_copr_add, self.b_copr_page):
                 b.setEnabled(bool(r))
+        elif panel.kind == "vendor" and r and kind_of(r) == "rpm":
+            self.b_web_repo.hide()  # a file has no repository to add
+            self.vendor.queue_lbl.show()
+            self.b_web_install.setEnabled(self._rpm_button(r)[2])
+            self.b_web_page.setEnabled(True)
+        elif panel.kind == "vendor" and r and kind_of(r) == "flatpak":
+            self.b_web_repo.hide()
+            self.vendor.queue_lbl.hide()  # it runs at once after its question: it does not go to the queue
+            self.b_web_install.setEnabled(not r.get("installed") and r["ref"]["signed"] and not self.ctx.runner.busy)
+            self.b_web_page.setEnabled(True)
         elif panel.kind == "vendor":
+            self.b_web_repo.show()
+            self.vendor.queue_lbl.show()
             ok = bool(r) and vendor_ok(r) and self._rpm_keys is not None  # the plan needs the keys rpm trusts
             have = bool(r) and bool(self._repo_with_url(r["repo"]["base"]))
             self.b_web_install.setEnabled(ok and not (have and r.get("installed")))
@@ -952,7 +1118,7 @@ class FindRepoDialog(QDialog):
             panel.about.setStyleSheet("")
             return
         self._label_buttons(panel, r)
-        if panel.kind == "vendor" and self._rpm_keys is None and vendor_ok(r):
+        if panel.kind == "vendor" and kind_of(r) == "repo" and self._rpm_keys is None and vendor_ok(r):
             for b in (self.b_web_install, self.b_web_repo):
                 b.setToolTip(_("Wait a moment: Zypp Desk is reading the signing keys this computer trusts."))
         color, short_, title, text = trust_of(r, panel.kind)
@@ -972,6 +1138,21 @@ class FindRepoDialog(QDialog):
             if not r.get("tumbleweed"):
                 short_ = severity_label(SERIOUS) + " · " + short_
             extra = "<br>" + html.escape(_("Repository: {url}").format(url=r["url"]))
+        elif panel.kind == "vendor" and kind_of(r) == "flatpak":
+            branch = r["ref"]["branch"]
+            if not r["ref"]["signed"]:
+                short_ = severity_label(SERIOUS) + " · " + short_
+            elif not r["ref"]["trusted"] or branch != "stable":
+                short_ = severity_label(WARN) + " · " + short_
+            if branch != "stable":
+                extra = "<br>" + html.escape(_("Its branch is “{branch}”, not “stable”: it is often a development "
+                                               "build, newer and less tested.").format(branch=branch))
+        elif panel.kind == "vendor" and kind_of(r) == "rpm":
+            if not r["rpm"]["trusted"] or not r["rpm"].get("signers"):
+                short_ = severity_label(WARN) + " · " + short_
+            if not r["rpm"].get("signers"):
+                extra = "<br>" + html.escape(_("The file is not signed: before it goes to the queue, Zypp Desk asks "
+                                               "whether to allow it."))
         elif panel.kind == "vendor":
             if not vendor_ok(r):
                 short_ = severity_label(SERIOUS) + " · " + short_
@@ -1158,8 +1339,104 @@ class FindRepoDialog(QDialog):
         the buttons of the authors' sites wait."""
         return fpr in (self._rpm_keys or ()) or self.ctx.queue.key_state(fpr) == "key-import"
 
+    # ------------------------------------------------------------ an RPM file of the authors
+    def _signer_known(self, signers):
+        """Whether rpm trusts a key that signs the file (signers: key IDs or fingerprints; the keys are read when
+        the window opens)."""
+        have = [f.upper() for f in (self._rpm_keys or ())]
+        return any(f.endswith(x.upper()) for x in signers for f in have)
+
+    def _web_page(self):
+        """The page “Programs from the web”, or None where it is not (another computer)."""
+        if "websources" in getattr(self.ctx, "unavailable", ()):
+            return None
+        return getattr(self.ctx, "pages", {}).get("websources")
+
+    def _rpm_source(self, r):
+        """How “Programs from the web” follows this file: the source it already has for this package, or a new
+        one (webrepos.follow_plan) in its usual folder."""
+        x = r["rpm"]
+        web = self._web_page()
+        have = next((s for s in (web.sources if web else []) if s.get("package") == x["name"]), None)
+        if have:
+            return have
+        f = x["follow"]
+        return websources.new_source(x["name"], f["type"], web.default_folder() if web else "",
+                                     repo=f.get("repo", ""), pattern=f.get("pattern", ""), url=f.get("url", ""),
+                                     page=f.get("page", ""), tag_prefix=f.get("tag_prefix", ""))
+
+    def _rpm_button(self, r):
+        """(label, tooltip, enabled) of the button of an RPM file."""
+        x = r["rpm"]
+        s = short(x["name"])
+        web = self._web_page()
+        later = _("Nothing is installed until you apply the queue.")
+        if web is None:
+            return (_("Follow {name}…").format(name=s), _("“Programs from the web” is only on this computer: it "
+                                                         "cannot install files on another one."), False)
+        have = r.get("installed_version")
+        if have and backend.vercmp(have, r["version"]) >= 0:
+            return (_("{name} is installed").format(name=s),
+                    _("You already have version {version}: “Programs from the web” says when there is a newer "
+                      "one.").format(version=have) if any(q.get("package") == x["name"] for q in web.sources) else
+                    _("You already have version {version}.").format(version=have), False)
+        if web._in_queue(x["name"]):
+            return (_("{name} is in the queue ✓").format(name=s), _("It waits in the queue: review, simulate and "
+                                                                    "apply the queue at the bottom of the window."),
+                    False)
+        size = human_size(x["size"]) if x.get("size") else "?"
+        if any(q.get("package") == x["name"] for q in web.sources):
+            return (_("Put {name} in the queue").format(name=s),
+                    _("“Programs from the web” already follows {name}: it downloads the file ({size}), checks it and "
+                      "puts it in the queue (it may ask first).").format(name=x["name"], size=size) + " " + later,
+                    True)
+        return (_("Follow {name} and put it in the queue…").format(name=s),
+                _("Asks first. Then “Programs from the web” follows {name}: it downloads the file ({size}), checks "
+                  "it and puts it in the queue (it may ask first).").format(name=x["name"], size=size) + " " + later,
+                True)
+
+    def rpm_follow(self, r):
+        """Follow the RPM file in “Programs from the web” (after a question, when it is not followed yet), and
+        let it download, check and queue it."""
+        web = self._web_page()
+        if web is None or not self._rpm_button(r)[2]:
+            return
+        x = r["rpm"]
+        name = x["name"]
+        followed = any(q.get("package") == name for q in web.sources)
+        if not followed:
+            src = self._rpm_source(r)
+            sig = (_("The file is not signed: before it goes to the queue, Zypp Desk asks whether to allow it.")
+                   if not x.get("signers") else _("The file is signed; rpm checks the signature."))
+            items = [("application-x-rpm|package-x-generic", _("{name} {version}, from {site}").format(
+                name=name, version=r["version"], site=r["site"]),
+                (_("{file}, {size} to download.").format(file=x.get("file") or name, size=human_size(x["size"]))
+                 if x.get("size") else x.get("file") or name) + "\n" + sig),
+                ("folder-download|folder", _("Followed from {where}").format(where=websources.origin_text(src)),
+                 _("The file is kept in {folder} once you accept it.").format(folder=src.get("folder") or "?"))]
+            if not confirm(self, _("Follow {name} in “Programs from the web”?").format(name=name),
+                           _("Follow it and put it in the queue"),
+                           buttons=queue_buttons(_("Follow it and put it in the queue")),
+                           window_title=_("An RPM file of the authors"), icon_name="internet-web-browser",
+                           items=items,
+                           means=_("“Programs from the web” follows {name} from now on: it downloads the file, checks "
+                                   "it and puts it in the queue, and Updates says when there is a new version. "
+                                   "Nothing is installed until you apply the queue.").format(name=name),
+                           password=False, help_topic="web"):
+                return
+            web.follow_source(src)
+        web.get_new_versions([name], on_finished=lambda: not self._closed and self._selected(self.vendor))
+        self._queued(_("“Programs from the web” downloads and checks {name}; the terminal shows how it goes.").format(
+            name=name))
+
     def vendor_add(self, install):
         r = self.vendor.current()
+        if r and kind_of(r) == "rpm":
+            self.rpm_follow(r)
+            return
+        if r and kind_of(r) == "flatpak":
+            self.author_flatpak_install(r)
+            return
         if not r or not vendor_ok(r) or self._rpm_keys is None:
             return
         x = r["repo"]
@@ -1239,9 +1516,42 @@ class FindRepoDialog(QDialog):
             self._queued(_("Added to the queue: the repository of {site}.").format(site=site))
         flash_queued(self.b_web_install if install else self.b_web_repo, lambda: self._selected(self.vendor))
 
+    @staticmethod
+    def _ref_step(r):
+        """The command that installs the authors' Flatpak app for the user: flatpak reads the .flatpakref, adds its
+        remote with the key it brings and installs the app."""
+        return Step("flatpak", ["install", "--user", "--noninteractive", "-y", "--from", r["ref"]["ref_url"]])
+
+    def author_flatpak_install(self, r):
+        """Install the Flatpak app the authors offer from their own server, after the usual question with the exact
+        command; it runs at once (like adding a remote in the Flatpak page), for the user only."""
+        x = r["ref"]
+        if r.get("installed") or not x["signed"] or self.ctx.runner.busy:
+            return
+        st = self._ref_step(r)
+        if not confirm(
+                self, _("Install {name} from the authors' remote?").format(name=r["name"]), _("Yes, install it"),
+                buttons=[("no", _("Not yet"), False),
+                         ("yes", _("Yes, install it"), True, _("Runs now: {command}").format(command=st.display()))],
+                window_title=_("A Flatpak app of the authors"), icon_name="flatpak-discover",
+                items=[("flatpak-discover", pgettext("change", "Install the Flatpak app {app}").format(app=x["app_id"]),
+                        _("From the remote {url}, with the key that the file brings.").format(url=x["remote_url"])),
+                       ("internet-web-browser", _("Found on {page}").format(page=x["page"]), x.get("how") or "")],
+                warning=None if x["trusted"] else FLATPAK_BY_NAME[3],
+                means=_("Flatpak adds the authors' remote to your user installation and installs the app from it; its "
+                        "updates come from there. No administrator password is needed."),
+                commands_=[st.display()], password=False, help_topic="programs"):
+            return
+        self.ctx.run([st], _("Install a Flatpak app of the authors"),
+                     on_done=lambda *_a: not self._closed and run_async(self._local_state, on_done=self._local_loaded))
+
     def vendor_page(self):
         r = self.vendor.current()
-        if r:
+        if r and kind_of(r) == "flatpak":
+            QDesktopServices.openUrl(QUrl(r["ref"]["page"]))
+        elif r and kind_of(r) == "rpm":
+            QDesktopServices.openUrl(QUrl(r["rpm"]["page"]))
+        elif r:
             QDesktopServices.openUrl(QUrl(r["repo"]["page"]))
 
     def flathub_install(self):

@@ -977,6 +977,10 @@ class WebSourcesPage(Page):
         self.sources_changed.emit()
         self.check_all()
 
+    def follow_source(self, source):
+        """Follow a new source made elsewhere (the authors' web sites in “Find software on line”)."""
+        self._save_source(source)
+
     def add(self, package=None):
         dlg = SourceDialog(self.local, default_folder=self.default_folder(), package=package, parent=self)
         if dlg.exec():

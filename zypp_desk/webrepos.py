@@ -74,6 +74,10 @@ RPM_HEAD = 128 * 1024                    # the start of a package: its lead and 
 SITES = 3
 PAGES_PER_SITE = 10
 REPOS_MAX = 8
+FILES_PER_SITE = 12                      # download buttons of one site looked at (only their headers are read)
+RPMS_MAX = 4                             # RPM files whose first bytes are read, at most
+FLATPAKS_MAX = 2                         # .flatpakref files read, at most
+MAX_FLATPAKREF = 64 * 1024
 DEADLINE = 75                            # seconds for the whole search
 TIMEOUT = 20
 NAME_MAX = 80
@@ -84,8 +88,11 @@ NS_COMMON = "{http://linux.duke.edu/metadata/common}"
 _GOOD_LINK = re.compile(r"install|download|linux|\brpm\b|\byum\b|\bdnf\b|zypper|fedora|opensuse|suse|\brepos?\b|"
                         r"setup|get-?started|getting-started|quick-?start", re.I)
 _BAD_LINK = re.compile(r"windows|macos|\bmac\b|android|\bios\b|blog|news|forum|community|careers|jobs|pricing|"
-                       r"privacy|terms|legal|login|sign-?in|sign-?up|cookie|\.(zip|exe|dmg|msi|deb|rpm|apk|"
-                       r"appimage|tar|gz|xz|png|jpe?g|svg|pdf)$", re.I)
+                       r"privacy|terms|legal|login|sign-?in|sign-?up|cookie", re.I)
+# a link to a file is not a page to read (an .rpm in a page is taken apart, _rpm_link); a button whose text names
+# a file for another system is not followed either, but one that says .rpm is: it may lead to the RPM
+_BAD_FILE = re.compile(r"\.(zip|exe|dmg|msi|deb|rpm|apk|appimage|tar|gz|xz|png|jpe?g|svg|pdf)$", re.I)
+_BAD_TEXT_FILE = re.compile(r"\.(zip|exe|dmg|msi|deb|apk|appimage|tar\.\w+|tgz)\s*$", re.I)
 _URL = r"https?://[^\s\"'<>()\\`]+"
 _REPO_FILE = re.compile(_URL + r"\.repo\b")
 _ZYPPER_AR = re.compile(r"zypper\s+(?:-\S+\s+)*(?:ar|addrepo)\s+(?:-\S+\s+)*(" + _URL + r")")
@@ -109,7 +116,13 @@ class Error(Exception):
 
 
 class NotAPage(Error):
-    """What an address gives is a file to download (a program, an archive), not a page to read."""
+    """What an address gives is a file to download (a program, an archive), not a page to read. final: the
+    address it ended at; filename: the file's name (from the answer or the address); chain: the addresses it was
+    sent through, in order."""
+
+    def __init__(self, final="", filename="", chain=()):
+        super().__init__(final)
+        self.final, self.filename, self.chain = final, filename, list(chain)
 
 
 class Cancelled(Exception):
@@ -147,9 +160,20 @@ def _not_a_page(url, final, headers):
     return not any(urllib.parse.urlsplit(u).path.endswith(_TEXT_FILES) for u in (url, final))
 
 
-def _open(url, limit, headers=None, page=False):
+def _file_name(final, headers):
+    """The name of a downloaded file: the one the answer gives (Content-Disposition), else the end of its address."""
+    cd = headers.get("Content-Disposition") or ""
+    m = re.search(r"filename\*\s*=\s*[^']*''([^;]+)", cd, re.I) or re.search(r'filename\s*=\s*"?([^";]+)', cd, re.I)
+    name = urllib.parse.unquote(m.group(1)).strip() if m else ""
+    if not name:
+        name = urllib.parse.unquote(urllib.parse.urlsplit(final).path.rsplit("/", 1)[-1])
+    return os.path.basename(name.replace("\\", "/"))[:NAME_MAX * 3]
+
+
+def _open(url, limit, headers=None, page=False, meta=None):
     """(body, final address); at most limit + 1 bytes are read. page: the address is a page to read, and a
-    file to download (_not_a_page, or a start with NUL bytes) ends with NotAPage before more is read."""
+    file to download (_not_a_page, or a start with NUL bytes) ends with NotAPage before more is read. meta (a
+    dict) gets the answer's headers and the addresses it was sent through (chain)."""
     if not url.startswith("https://"):
         raise Error(_("Only https addresses are allowed."))
     _check_cancel()
@@ -157,8 +181,11 @@ def _open(url, limit, headers=None, page=False):
     try:
         with https_open(req, timeout=TIMEOUT) as r:
             final = r.geturl()
+            chain = list(getattr(req, "redirect_dict", {}) or {})  # urllib notes each redirect there, in order
+            if meta is not None:
+                meta.update(headers=r.headers, chain=chain, status=getattr(r, "status", 200))
             if page and _not_a_page(url, final, r.headers):
-                raise NotAPage()
+                raise NotAPage(final, _file_name(final, r.headers), chain)
             parts, got = [], 0
             while got <= limit:  # in pieces: a stopped search does not finish a big download
                 _check_cancel()
@@ -166,7 +193,7 @@ def _open(url, limit, headers=None, page=False):
                 if not piece:
                     break
                 if page and not parts and b"\0" in piece[:4096]:
-                    raise NotAPage()
+                    raise NotAPage(final, _file_name(final, r.headers), chain)
                 parts.append(piece)
                 got += len(piece)
             body = b"".join(parts)
@@ -331,6 +358,16 @@ def _id_vendor(app_id):
     return {_plain(p) for p in app_id.split(".")[1:-1]} - _ID_NOT_VENDOR - {""}
 
 
+def app_name(app_id):
+    """A short name for a Flatpak app ID: its last part, or the one before when the last only says what kind of
+    app it is (bitwarden in com.bitwarden.desktop, kdenlive in org.kde.kdenlive)."""
+    parts = [p for p in (app_id or "").split(".") if p]
+    for p in reversed(parts[1:]):
+        if _plain(p) not in _ID_NOT_VENDOR:
+            return p
+    return parts[-1] if parts else ""
+
+
 def _flathub_match(term, hits):
     """(app, trusted) of the Flathub app that this name means, or (None, False). First an app whose whole name
     or last part of its ID is the name (zed, dev.zed.Zed). Then, only when there is none, one whose maker in its
@@ -357,13 +394,19 @@ def _flathub_match(term, hits):
     return h, bool(h.get("verified")) and by_maker
 
 
-def _flathub_homepage(term):
-    """(home page, app ID, trusted) of the Flathub app with this name (_flathub_match), or (None, None, False)."""
+def _flathub_app(term):
+    """(app, trusted) of the Flathub app with this name (_flathub_match): the result of online.search_flathub,
+    or (None, False). Flathub that does not answer is not an error here."""
     try:
         hits = online.search_flathub(term)
-    except online.SearchError:
-        return None, None, False
-    h, trusted = _flathub_match(term, hits)
+    except (online.SearchError, Error):
+        return None, False
+    return _flathub_match(term, hits)
+
+
+def _flathub_homepage(term):
+    """(home page, app ID, trusted) of the Flathub app with this name (_flathub_match), or (None, None, False)."""
+    h, trusted = _flathub_app(term)
     if h is None:
         return None, None, False
     try:
@@ -491,8 +534,10 @@ def _read_page(url):
     except Exception:  # a broken page: what was read so far
         pass
     links = [(urllib.parse.urljoin(final, h), t) for h, t in p.links]
-    # an address written in the HTML has its & written as &amp;
-    return final, "".join(p.text), links + [(html.unescape(h), "") for h in re.findall(_URL, text)]
+    # an address written in the HTML has its & written as &amp;, and one in a script's JSON its / as \/ and its &
+    # as \u0026 (Bitwarden's download buttons for Linux are only there)
+    raw = text.replace("\\/", "/").replace("\\u0026", "&")
+    return final, "".join(p.text), links + [(html.unescape(h), "") for h in re.findall(_URL, raw)]
 
 
 def _base_domain(host):
@@ -510,10 +555,10 @@ def _same_site(url, site):
 def _link_score(url, text):
     parts = urllib.parse.urlsplit(url)
     path, query = parts.path, urllib.parse.unquote(parts.query)  # ?platform=windows is a page for Windows too
-    if (_BAD_LINK.search(path) or _BAD_LINK.search(query) or _BAD_LINK.search(text) or _LOCALE.match(path)
-            or path.endswith(".xml")):
+    if (_BAD_LINK.search(path) or _BAD_LINK.search(query) or _BAD_LINK.search(text) or _BAD_FILE.search(path)
+            or _BAD_TEXT_FILE.search(text) or _LOCALE.match(path) or path.endswith(".xml")):
         return 0
-    hits = _GOOD_LINK.findall(path) + _GOOD_LINK.findall(text)
+    hits = _GOOD_LINK.findall(path) + _GOOD_LINK.findall(query) + _GOOD_LINK.findall(text)
     return sum(3 if h.lower() == "linux" else 1 for h in hits)
 
 
@@ -785,6 +830,138 @@ def _rpm_signers(head):
     return out
 
 
+_RPM_FIELDS = {1000: "name", 1001: "version", 1002: "release", 1004: "summary", 1022: "arch"}
+_RPM_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,99}")
+
+
+def rpm_info(head):
+    """name, version, release, arch and summary of an RPM, read from its first bytes (the main header follows
+    the signature header) without rpm; {} when they are not all there or it is not an RPM."""
+    try:
+        return _rpm_info(head)
+    except (IndexError, ValueError):
+        return {}
+
+
+def _rpm_info(head):
+    if len(head) < 112 or head[:4] != b"\xed\xab\xee\xdb" or head[96:99] != b"\x8e\xad\xe8":
+        return {}
+    at = 112 + int.from_bytes(head[104:108], "big") * 16 + int.from_bytes(head[108:112], "big")
+    at += -at % 8  # the main header starts on 8 bytes
+    if head[at:at + 3] != b"\x8e\xad\xe8":
+        return {}
+    nindex = int.from_bytes(head[at + 8:at + 12], "big")
+    hsize = int.from_bytes(head[at + 12:at + 16], "big")
+    store = at + 16 + nindex * 16
+    if nindex > 100000 or store > len(head):
+        return {}
+    out = {}
+    for e in range(nindex):
+        p = at + 16 + e * 16
+        tag, typ, off, _cnt = (int.from_bytes(head[p + k:p + k + 4], "big") for k in (0, 4, 8, 12))
+        key = _RPM_FIELDS.get(tag)
+        if key and typ in (6, 9) and off < hsize:  # a string, or the first of the translations
+            end = head.find(b"\0", store + off, min(len(head), store + hsize))
+            if end >= 0:
+                out[key] = _clean(head[store + off:end].decode("utf-8", "replace"), 200)
+    if not all(out.get(k) for k in ("name", "version", "release", "arch")) or not _RPM_NAME.fullmatch(out["name"]):
+        return {}
+    return out
+
+
+def rpm_file(url):
+    """What the RPM file at url is, from its first bytes only: dict(name, version, release, arch, summary,
+    signers, size, url, final, file, chain), or None when it is not an RPM."""
+    meta = {}
+    body, final = _open(url, RPM_HEAD, headers={"Range": f"bytes=0-{RPM_HEAD - 1}"}, meta=meta)
+    head = body[:RPM_HEAD]
+    info = rpm_info(head)
+    if not info:
+        return None
+    hdrs = meta.get("headers") or {}
+    m = re.search(r"/(\d+)\s*$", hdrs.get("Content-Range") or "")
+    size = int(m.group(1)) if m else (int(hdrs.get("Content-Length") or 0) if meta.get("status") == 200 else 0)
+    return dict(info, signers=rpm_signers(head), size=size or None, url=url, final=final,
+                file=_file_name(final, hdrs), chain=meta.get("chain") or [])
+
+
+_ARCH_WORDS = {"x86_64": {"x86_64", "x86-64", "amd64", "x64"}, "aarch64": {"aarch64", "arm64"}}
+_ARCH_IN_NAME = re.compile(r"(?<![a-z0-9])(x86[_-]64|amd64|x64|aarch64|arm64|armv7\w*|armhf|i[3-6]86|ppc64le|"
+                           r"s390x|riscv64|noarch)(?![a-z0-9])", re.I)
+
+
+def _rpm_name_ok(name, arch):
+    """A file name that may be an RPM for this processor: .rpm, not a source package, and no other processor in
+    its name (no processor at all is fine: the file itself says it)."""
+    low = (name or "").lower()
+    if not low.endswith(".rpm") or low.endswith((".src.rpm", ".nosrc.rpm")):
+        return False
+    found = {m.lower() for m in _ARCH_IN_NAME.findall(low)}
+    return not found or bool(found & (_ARCH_WORDS.get(arch, {arch}) | {"noarch"}))
+
+
+def _rpm_link(url, arch):
+    """True for an https link whose file is an RPM for this processor (_rpm_name_ok)."""
+    if not url.startswith("https://") or len(url) > 2000:
+        return False
+    return _rpm_name_ok(urllib.parse.unquote(urllib.parse.urlsplit(url).path).rsplit("/", 1)[-1], arch)
+
+
+_GH_ASSET = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/releases/download/([^/?#]+)/([^/?#]+)$")
+
+
+def _esc(text):
+    """re.escape without the backslash before -, which only means something inside [ ]: a pattern easier to read."""
+    return re.escape(text).replace("\\-", "-")
+
+
+def _file_pattern(file, version, whole_address=False):
+    """A pattern for the newer files like this one: its name with the version as “anything”. whole_address: it
+    is compared with a whole link of a download page (the name follows a /), else with a file name."""
+    i = file.find(version) if version else -1
+    if i < 0:
+        m = re.search(r"\d+(?:[._]\d+)+", file)
+        i, version = (m.start(), m.group(0)) if m else (-1, "")
+    if whole_address:
+        if i < 0:
+            return "/" + _esc(file) + "$"
+        return "/" + _esc(file[:i]) + "[^/]*" + _esc(file[i + len(version):]) + "$"
+    if i < 0:
+        return "^" + _esc(file) + "$"
+    return "^" + _esc(file[:i]) + ".*" + _esc(file[i + len(version):]) + "$"
+
+
+def follow_plan(rpm):
+    """How “Programs from the web” can follow this file and its newer versions: the arguments of
+    websources.new_source (type and its fields; the folder is chosen there). A GitHub release (the link, or
+    where it sends) is followed on GitHub, with its tag prefix when the project publishes several programs; an
+    address without a version in it is a fixed address that always gives the latest file; else the page the
+    link is on, with a pattern for the newer links."""
+    from .websources import _same_site as same_site, usable_pattern, version_in_url
+    for u in [rpm["url"], *rpm.get("chain", []), rpm.get("final") or ""]:
+        m = _GH_ASSET.match((u or "").split("?", 1)[0])
+        if m:
+            tag = urllib.parse.unquote(m.group(2))
+            file = urllib.parse.unquote(m.group(3))
+            d = re.search(r"\d", tag)
+            prefix = tag[:d.start()] if d else ""
+            pattern = _file_pattern(file, rpm.get("version"))
+            if usable_pattern(pattern):
+                return {"type": "github", "repo": m.group(1), "pattern": pattern,
+                        "tag_prefix": "" if prefix in ("", "v", "V") else prefix}
+    if not version_in_url(rpm["url"]):
+        return {"type": "url", "url": rpm["url"]}
+    pattern = _file_pattern(urllib.parse.unquote(urllib.parse.urlsplit(rpm["url"]).path).rsplit("/", 1)[-1],
+                            rpm.get("version"), whole_address=True)
+    host_of = lambda u: urllib.parse.urlsplit(u or "").hostname or ""  # noqa: E731
+    # a download page is read for links on its own site only (websources._check_page)
+    if rpm.get("page") and same_site(host_of(rpm["url"]), host_of(rpm["page"])) and usable_pattern(pattern):
+        return {"type": "page", "page": rpm["page"], "pattern": pattern}
+    # the file's address has its version, and it is on another server than the page: this version can be
+    # installed, but the newer ones are not seen (fixed)
+    return {"type": "url", "url": rpm["url"], "fixed": True}
+
+
 def package_signers(url):
     """Key IDs that sign the package at url (only its first bytes are downloaded), or set()."""
     body, _final = _open(url, RPM_HEAD, headers={"Range": f"bytes=0-{RPM_HEAD - 1}"})
@@ -909,20 +1086,38 @@ def _search(term, progress, site):
     else:
         say(_("Looking for the web site of {name}…").format(name=term))
         places = sites(term)
-    found, pages_read = [], []
+    arch = _arch()
+    found, pages_read, rpm_links, ref_links = [], [], {}, {}
+
+    def rpm_found(url, page, where, final="", chain=()):
+        if url not in rpm_links:
+            rpm_links[url] = dict(url=url, page=page, final=final, chain=list(chain), how=where[0],
+                                  origin=where[1], origin_name=where[2])
+
+    def ref_found(url, page, where):
+        if url not in ref_links:
+            ref_links[url] = dict(url=url, page=page, how=where[0], origin=where[1], origin_name=where[2])
+
     for place, how, origin, origin_name in places[:SITES * 2]:
         _check_cancel()
         say(_("Reading {site}…").format(site=urllib.parse.urlsplit(place).hostname))
-        todo, seen, n = [(place, 99)], set(), 0
-        while todo and n < PAGES_PER_SITE and time.monotonic() < end:
+        todo, seen, n, files = [(place, 99, place)], set(), 0, 0
+        while todo and n < PAGES_PER_SITE and files < FILES_PER_SITE and time.monotonic() < end:
             _check_cancel()
             todo.sort(key=lambda x: -x[1])
-            url, _score = todo.pop(0)
+            url, _score, came_from = todo.pop(0)
             if url in seen:
                 continue
             seen.add(url)
             try:
                 final, text, links = _read_page(url)
+            except NotAPage as e:  # a download button: an RPM for this computer or a .flatpakref is kept,
+                files += 1           # anything else left out
+                if _rpm_name_ok(e.filename, arch):
+                    rpm_found(url, came_from, (how, origin, origin_name), e.final, e.chain)
+                elif e.filename.lower().endswith(".flatpakref"):
+                    ref_found(url, came_from, (how, origin, origin_name))
+                continue
             except Error:
                 continue
             n += 1
@@ -930,6 +1125,12 @@ def _search(term, progress, site):
             for c in candidates(text, links, final):
                 c.update(how=how, origin=origin, origin_name=origin_name)
                 found.append(c)
+            for h, _t in links:
+                h = h.split("#", 1)[0]
+                if _rpm_link(h, arch):  # an .rpm written in the page: on any https site (often a CDN or GitHub)
+                    rpm_found(h, final, (how, origin, origin_name))
+                elif h.startswith("https://") and urllib.parse.urlsplit(h).path.lower().endswith(".flatpakref"):
+                    ref_found(h, final, (how, origin, origin_name))
             if "raw.githubusercontent.com" in final:
                 continue
             for h, t in links:
@@ -937,7 +1138,7 @@ def _search(term, progress, site):
                 if h.startswith("https://") and _same_site(h, place) and h not in seen:
                     score = _link_score(h, t)
                     if score:
-                        todo.append((h, score))
+                        todo.append((h, score, final))
     # .repo files → the repositories they define
     defs, files = [], set()
     for c in found:
@@ -989,5 +1190,85 @@ def _search(term, progress, site):
         results.append(result)
     results.sort(key=lambda r: (not r["trusted"], {"suse": 0, "any": 1, "rhel": 2}[r["distro"]],
                                 not r["signed_by_key"]))
+    rpms = _rpm_files(term, list(rpm_links.values()), arch, end, say)
+    flatpaks = _author_flatpaks(term, list(ref_links.values()), end)
     return {"results": results, "sites": [(u, h) for u, h, _o, _n in places], "pages": pages_read,
-            "skipped": skipped, "out_of_time": time.monotonic() > end}
+            "skipped": skipped, "out_of_time": time.monotonic() > end, "rpms": rpms, "flatpaks": flatpaks}
+
+
+def on_flathub(url):
+    """True for an address of Flathub (its remote dl.flathub.org, its pages)."""
+    host = (urllib.parse.urlsplit(url or "").hostname or "").lower()
+    return host == "flathub.org" or host.endswith(".flathub.org")
+
+
+def flatpak_ref(text):
+    """What a .flatpakref file installs: dict(app_id, title, remote_url, branch, signed, remote_name, runtime), or
+    {} when it is not one. The remote must be https."""
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        cp.read_string(text)
+    except configparser.Error:
+        return {}
+    if not cp.has_section("Flatpak Ref"):
+        return {}
+    s = cp["Flatpak Ref"]
+    app, url = (s.get("Name") or "").strip(), (s.get("Url") or "").strip()
+    if not online.APP_ID_RE.fullmatch(app) or not url.startswith("https://") or len(url) > 2000:
+        return {}
+    return {"app_id": app, "title": _clean(s.get("Title") or app), "remote_url": url,
+            "branch": _clean(s.get("Branch") or "stable", 40), "signed": bool((s.get("GPGKey") or "").strip()),
+            "remote_name": _clean(s.get("SuggestRemoteName") or "", 40),
+            "runtime": (s.get("IsRuntime") or "").strip().lower() == "true"}
+
+
+def _author_flatpaks(term, links, end):
+    """The Flatpak apps the authors offer from their own server: the .flatpakref files found, read (small), without
+    runtimes and without the ones whose remote is Flathub (that app is in the Flathub tab already). The ones named
+    like the program first; one per app."""
+    t = _plain(term)
+    links.sort(key=lambda x: t not in _plain(urllib.parse.unquote(x["url"])))
+    out, apps = [], set()
+    for x in links[:FLATPAKS_MAX * 2]:
+        if len(out) >= FLATPAKS_MAX or time.monotonic() > end:
+            break
+        _check_cancel()
+        try:
+            ref = flatpak_ref(_get(x["url"], MAX_FLATPAKREF).decode("utf-8", "replace"))
+        except Error:
+            continue
+        if not ref or ref["runtime"] or on_flathub(ref["remote_url"]) or ref["app_id"] in apps:
+            continue
+        apps.add(ref["app_id"])
+        out.append(dict(ref, ref_url=x["url"], page=x["page"], how=x["how"], origin=x["origin"],
+                        origin_name=x["origin_name"], trusted=x["origin"] in TRUSTED_ORIGINS))
+    return out
+
+
+def _rpm_files(term, links, arch, end, say):
+    """The RPM files for this computer among the links found: what each is, read from its first bytes, and how
+    it would be followed (follow_plan). The ones named like the program first; at most RPMS_MAX are read, and one
+    per package name."""
+    t = _plain(term)
+    links.sort(key=lambda x: t not in _plain(urllib.parse.unquote(x["final"] or x["url"]).rsplit("/", 1)[-1])
+               and t not in _plain(urllib.parse.unquote(x["url"])))
+    out, names = [], set()
+    for x in links[:RPMS_MAX * 2]:
+        if len(out) >= RPMS_MAX or time.monotonic() > end:
+            break
+        _check_cancel()
+        say(_("Reading an RPM file on {site}…").format(site=urllib.parse.urlsplit(x["url"]).hostname))
+        try:
+            info = rpm_file(x["url"])
+        except Error:
+            continue
+        if not info or info["arch"] not in (arch, "noarch") or info["name"] in names:
+            continue
+        names.add(info["name"])
+        info.update(page=x["page"], how=x["how"], origin=x["origin"], origin_name=x["origin_name"],
+                    trusted=x["origin"] in TRUSTED_ORIGINS, chain=x["chain"] + info["chain"],
+                    distro=distro_of(info["file"] + " " + info["release"]))
+        info["follow"] = follow_plan(info)
+        out.append(info)
+    out.sort(key=lambda r: (_plain(r["name"]) != t, not r["trusted"]))
+    return out
