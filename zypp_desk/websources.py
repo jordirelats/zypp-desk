@@ -18,7 +18,7 @@ When the version cannot be read from the address, Zypp Desk remembers which file
 
 Downloads go to a private folder (~/.cache/zypp-desk/downloads), are checked (SHA-256 when it is
 published, the package name, the rpm signature) and move to the source's folder (usually the folder
-that is already a local zypper repository) only when the user accepts them.
+that is already a local zypper repository) once they are installed.
 
 The list lives in ~/.config/zypp-desk/web-sources.json.
 """
@@ -413,7 +413,12 @@ def _links(page):
         charset = r.headers.get_content_charset() or "utf-8"
     if len(data) > MAX_PAGE:
         raise ValueError(_("The page is too big."))
-    text = data.decode(charset, errors="replace")
+    return page_links(data.decode(charset, errors="replace"), base)
+
+
+def page_links(text, base):
+    """The absolute https links written as href="…" in the HTML text of a page at base, in order, once each: what a
+    "page" source looks at (the authors' web sites only propose a page source for a link that is here)."""
     out, seen = [], set()
     for m in re.finditer(r"""href\s*=\s*["']([^"'<>\s]+)["']""", text, re.I):
         u = urllib.parse.urljoin(base, m.group(1).replace("&amp;", "&"))

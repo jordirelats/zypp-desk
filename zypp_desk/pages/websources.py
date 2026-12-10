@@ -971,15 +971,21 @@ class WebSourcesPage(Page):
         self.ctx.set_badge("websources", str(n) if n else "")
 
     # ------------------------------------------------------------ editing
-    def _save_source(self, s, old_name=None):
+    def _save_source(self, s, old_name=None, check=True):
         self.sources = [x for x in self.sources if x["package"] not in (s["package"], old_name)] + [s]
         websources.save(self.sources)
         self.sources_changed.emit()
-        self.check_all()
+        if check:
+            self.check_all()
+        else:  # only this one is new: what was found for the others stays (GitHub counts every question)
+            self.found.pop(s["package"], None)
+            self._fill()
 
     def follow_source(self, source):
-        """Follow a new source made elsewhere (the authors' web sites in “Find software on line”)."""
-        self._save_source(source)
+        """Follow a new source made elsewhere (the authors' web sites in “Find software on line”), in place of one
+        for the same package (one marked “Do not follow it”). Nothing is asked of the web here: the download that
+        comes next (get_new_versions) looks at this source only, once."""
+        self._save_source(source, check=False)
 
     def add(self, package=None):
         dlg = SourceDialog(self.local, default_folder=self.default_folder(), package=package, parent=self)
@@ -1151,6 +1157,7 @@ class WebSourcesPage(Page):
             self._next_download()
             return
         self.found[s["package"]] = res
+        self._fill()  # its row says what was found
         self._start_download(s, res)
 
     def _start_download(self, s, f):

@@ -340,10 +340,11 @@ def download_item(res, detail=None):
 def _copy(st):
     """A new Step with the same command (a Step keeps its state and output: each run gets its own). The title and
     the short command of the routine band (band_title, band_cmd) go with it, and whether it is done after the
-    routine because it is ticked (extra: a dashed box), and its piece of the bar of the "working" band (phase)."""
+    routine because it is ticked (extra: a dashed box), and its piece of the bar of the "working" band (phase).
+    Also whether it is not the job itself (optional, notice_name: the notice at the end, finished.py)."""
     new = Step(st.program, list(st.args), cond=st.cond, root=st.root, lang=st.lang, capture=st.capture,
                strict=st.strict, shown=st.shown)
-    for attr in ("band_title", "band_cmd", "extra", "phase", "trust"):
+    for attr in ("band_title", "band_cmd", "extra", "phase", "trust", "optional", "notice_name"):
         if hasattr(st, attr):
             setattr(new, attr, getattr(st, attr))
     return new
@@ -1807,6 +1808,8 @@ class UpdatesPage(Page):
             steps = list(q.steps())
             for st in steps:
                 st.cond = "always"
+                # not the update itself: when only one of these fails, the notice at the end is not red
+                st.optional = True
         return rows, steps, [r["name"] for r in rows if r["kind"] == "web"]
 
     def _show_extras(self):
@@ -2014,6 +2017,10 @@ class UpdatesPage(Page):
                 text += " " + _("Each one has its own command: with “!”, zypper refuses to remove one that a package "
                                 "still needs, and only that one stays.")
             view.note(text, "info")
+        for st in steps:
+            # not the update itself: when only this fails, the notice at the end is not red, and says it by name
+            st.optional = True
+            st.notice_name = unneeded.phase()
         if not self.ctx.run(steps, unneeded.box_title(), on_done=lambda ok2: self._clean_ran(ok, p, steps)):
             self._clean_mark("failed", _("did not run"))
             self._clean_finish(ok)
@@ -2088,10 +2095,23 @@ class UpdatesPage(Page):
         dlg.deleteLater()
 
     def job_busy(self):
-        """The routine (or "Update in parts") is in the middle of its job: between its steps, looking at what is no
-        longer needed, asking. The window waits for it before it says the job has ended."""
+        """The routine (or "Update in parts", or the update of the dup window) is in the middle of its job: between
+        its steps, looking at what is no longer needed, on its way to a question (the free space, the parts, a
+        problem and its solution), reading something in a thread between two runs. The window waits for it before
+        it says the job has ended."""
         return bool(getattr(self, "_running", False) or getattr(self, "_cleaning", False)
-                    or getattr(self, "_routine_asking", False))
+                    or getattr(self, "_routine_asking", False) or getattr(self, "_dup_asking", False)
+                    or getattr(self, "_job_threads", 0) > 0)
+
+    def _job_async(self, fn, *args, on_done):
+        """run_async for a piece of an update on its way (libsolv, rpm, the free space): until it answers, the
+        window's job is not over (job_busy)."""
+        self._job_threads = getattr(self, "_job_threads", 0) + 1
+
+        def done(result, err):
+            self._job_threads = max(0, self._job_threads - 1)
+            on_done(result, err)
+        run_async(fn, *args, on_done=done)
 
     def _set_running(self, running):
         """The buttons of the routine band while it runs (Stop takes the place of Run) and after. "Will stop after
@@ -2528,7 +2548,7 @@ class UpdatesPage(Page):
             note = getattr(self, "_extra_note", None)
             if note is not None and shiboken6.isValid(note):  # the band may have been made again meanwhile
                 note.set_state("running", _("being downloaded and checked: look at the terminal"))
-            self.ctx.pages["websources"].get_new_versions(web, on_finished=self._apply_queue)
+            self.ctx.pages["websources"].get_new_versions(web, on_finished=lambda w=tuple(web): self._apply_queue(w))
         if not ok and stopped and runner_stopped:
             self.result_lbl.setText(_("The routine was stopped: the steps after it did not run."))
         else:
@@ -3177,11 +3197,18 @@ class UpdatesPage(Page):
             return
         self.ctx.simulate_queue()
 
-    def _apply_queue(self):
-        """The usual Apply question of the window, for what is in the queue now."""
+    def _apply_queue(self, extras=()):
+        """The usual Apply question of the window, for what is in the queue now. extras: the programs from the web
+        that "Update everything" downloaded after the routine: their installs are not the update itself (when only
+        one of them fails, the notice at the end is not red: finished.optional)."""
         if not self.ctx.queue.actions:
             self._say(_("Nothing reached the queue, so there is nothing to apply."))
             return
+        if extras:
+            from ..txqueue import is_file_target
+            for a in self.ctx.queue.of("install"):
+                if is_file_target(a.target, a.opts) and a.opts.get("package") in set(extras):
+                    a.optional = True
         self.ctx.apply_queue()
 
     # ------------------------------------------------ dup simulation, in its own window
@@ -3495,9 +3522,9 @@ class UpdatesPage(Page):
                 job["auto_tried"] = True  # once: if it comes back, the problem window decides
                 job["say"](_("Looking whether anything will need {names} after the update…").format(
                     names=join_list(names)))
-                run_async(unneeded.unused_after_update, names, dict(self.ctx.settings), job["args"],
-                          self._read_vendor_conf(),
-                          on_done=lambda res, err: self._auto_keep(items, job, names, res, err))
+                self._job_async(unneeded.unused_after_update, names, dict(self.ctx.settings), job["args"],
+                                self._read_vendor_conf(),
+                                on_done=lambda res, err: self._auto_keep(items, job, names, res, err))
                 return
         # The same problems again after a solution that ran: the solution changed nothing (zypper may do nothing
         # and end well). Asking again would go round for ever: stop here.
@@ -3652,8 +3679,8 @@ class UpdatesPage(Page):
     def _prepare_question(self, job, res):
         self._dup_asking = True
         job["say"](_("Looking at the free space…"))
-        run_async(dup_facts, res, getattr(self, "_repos", None),
-                  on_done=lambda facts, err: self._facts_ready(job, res, facts if not err else {}))
+        self._job_async(dup_facts, res, getattr(self, "_repos", None),
+                        on_done=lambda facts, err: self._facts_ready(job, res, facts if not err else {}))
 
     def _facts_ready(self, job, res, facts):
         if job.get("choose"):
@@ -3782,8 +3809,8 @@ class UpdatesPage(Page):
             return
         self._dup_asking = True
         job["say"](_("Working out the parts…"))
-        run_async(self._plans_in, res, space,
-                  on_done=lambda plans, err: self._parts_chosen(job, res, facts, plans or {}, err))
+        self._job_async(self._plans_in, res, space,
+                        on_done=lambda plans, err: self._parts_chosen(job, res, facts, plans or {}, err))
 
     @staticmethod
     def _plans_in(res, space):
@@ -3856,8 +3883,8 @@ class UpdatesPage(Page):
         for part, st in zip(todo, steps):
             r = parse_dry_run(st.output, source="zypper update")
             new.append((heaps.part_key(part["names"]), r))
-        run_async(self._measure_parts, new, bool(facts.get("snapshots")),
-                  on_done=lambda m, err: self._parts_measured(job, res, facts, p, sims, m, err))
+        self._job_async(self._measure_parts, new, bool(facts.get("snapshots")),
+                        on_done=lambda m, err: self._parts_measured(job, res, facts, p, sims, m, err))
 
     @staticmethod
     def _measure_parts(new, snapshots):

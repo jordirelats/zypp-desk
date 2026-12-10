@@ -5,8 +5,13 @@ A job is everything that runs from the moment a change starts until the window i
 or the routine with its steps, its parts, its problem window, the removal of what is no longer needed and the
 programs from the web. The window notes each run in a Job; when nothing runs, no question is open and no page is
 about to run something for a few seconds (quiet), the job ends, and the notice shows once if the job changed the
-computer (packages, Flatpak apps, firmware): green when it went well, orange when you stopped it, red when a step
-failed. A job of only simulations, refreshes or settings shows nothing.
+computer (packages, Flatpak apps, firmware): green when it went well, orange when you stopped it or when only a step
+that is not the job itself failed (the removal of what is no longer needed, the extras of "Update everything"), red
+when a step failed. A job of only simulations, refreshes or settings shows nothing, and neither does one that did not
+start because the administrator password was not given.
+
+What changed is what happened (the lists of installed packages before and after, operations.py), not what the
+commands asked for: an install of a package that was installed already is an update.
 """
 
 import configparser
@@ -19,18 +24,35 @@ from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from . import host, operations
-from .i18n import _, ngettext, pgettext
-from .runner import zypper_subcommand
+from .i18n import _, ngettext
 from .style import GREEN, ORANGE, RED
 from .ui import icon
 
 QUIET_MS = 2500  # this long with nothing running nor about to run: the job has ended
 REBOOT_EXIT = 102  # zypper: the computer must be restarted
+PASSWORD_NOT_GIVEN = {126, 127}  # pkexec (and the runner, at a distance): the password was not given
+FWUPD_NOTHING = 2  # fwupdmgr: there was nothing to update
 _KERNEL = re.compile(r"^kernel-(default|longterm|rt|preempt|vanilla|kvmsmall|64kb|azure|zfcpdump)$")
 _UPDATE = {"update", "up", "dist-upgrade", "dup", "patch"}
 _INSTALL = {"install", "in", "install-new-recommends", "inr", "source-install", "si", "addlocale", "aloc"}
 _REMOVE = {"remove", "rm", "purge-kernels", "removeptf", "rmptf", "removelocale", "rloc"}
+# zypper subcommands that name no package you chose: what they work on is the whole system, old kernels,
+# recommendations or languages (a language is not a program)
+_NAMELESS = {"dist-upgrade", "dup", "patch", "purge-kernels", "install-new-recommends", "inr", "verify", "ve",
+             "addlocale", "aloc", "removelocale", "rloc"}
+# options of zypper's package subcommands that take a value: the value is never a package's name
+_VALUE_OPTS = {"-t", "--type", "-r", "--repo", "--from", "--download", "--solver-focus", "-g", "--category", "-b",
+               "--bugzilla", "--cve", "--date", "--severity", "--priority"}
 _FLATPAK = {"update": "update", "install": "install", "uninstall": "remove", "remove": "remove"}
+_FLATPAK_PROGRAMS = ("flatpak", "flatpak-system")
+# what a non-interactive flatpak says for each change ("Installing app/org.example.App/x86_64/stable"); the words
+# are translated, the ref is not
+_FLATPAK_REF = re.compile(r"(?<![\w/.-])(app|runtime)/([A-Za-z_][\w.-]*)/([\w]+)/([\w.-]+)")
+
+
+def _is_file(target):
+    """A downloaded or opened .rpm file (a path or an address), not a package's name."""
+    return target.startswith("/") or target.endswith(".rpm") or "://" in target
 
 
 def step_kind(st):
@@ -41,12 +63,12 @@ def step_kind(st):
         return None
     prog = getattr(st, "program", "")
     if prog == "zypper":
-        if not operations.changes_packages([st]) or "--download-only" in args or "-d" in args[1:]:
+        if not operations.changes_packages([st]):  # also: a dry run, a download only
             return None
-        sub = zypper_subcommand(args)
+        sub, _rest = operations.after_subcommand(args)
         return "update" if sub in _UPDATE else "install" if sub in _INSTALL else "remove" if sub in _REMOVE \
             else "update"  # verify and the like: they install what is missing
-    if prog in ("flatpak", "flatpak-system"):
+    if prog in _FLATPAK_PROGRAMS:
         if "--no-deploy" in args or "--appstream" in args:
             return None
         verb = next((a for a in args if not a.startswith("-")), "")
@@ -56,44 +78,151 @@ def step_kind(st):
     return None
 
 
-def _requested(st):
-    """The names a change step asks for by name (zypper install X, flatpak install ID): the program the user
-    chose, not what came with it."""
+def optional(st):
+    """A step that is not the job itself: the removal of what is no longer needed after the routine, the extras of
+    "Update everything" (pages/updates.py marks them, or the queue's changes they carry). Only it failing makes the
+    notice orange, not red."""
+    if getattr(st, "optional", False):
+        return True
+    acts = getattr(st, "actions", None) or []
+    return bool(acts) and all(getattr(a, "optional", False) for a in acts)
+
+
+def _asked(st):
+    """[(name, removed)]: what a change step asks for by name (zypper install X, remove Y, install -- X !Y, flatpak
+    install ID; removed: True for Y). The step's own list (st.names) when it has one. Never a subcommand, an option's
+    value, a language or an address: a downloaded .rpm counts by the name of its package (the queue's change)."""
+    names = getattr(st, "names", None)
+    flat = st.program in _FLATPAK_PROGRAMS
+    if names is not None:
+        verb = next((a for a in st.args if not a.startswith("-")), "") if flat else ""
+        out = (_FLATPAK.get(verb) == "remove") if flat else operations.after_subcommand(st.args)[0] in _REMOVE
+        return [(n, out) for n in names if isinstance(n, str) and n and "://" not in n]
     args = list(st.args)
-    if st.program in ("flatpak", "flatpak-system"):
-        tail = [a for a in args[1:] if not a.startswith("-")]
-        return [a for a in tail if a.count(".") >= 2]  # app IDs, not a remote's name
+    if flat:
+        verb = next((a for a in args if not a.startswith("-")), "")
+        tail = args[args.index(verb) + 1:] if verb else []
+        out = _FLATPAK.get(verb) == "remove"
+        # app IDs or refs; not a remote's name, an address (--from), nor a file
+        return [(a, out) for a in tail if not a.startswith(("-", "/")) and "://" not in a
+                and a.split("//", 1)[0].count(".") >= 2]
     if st.program != "zypper":
         return []
-    tail = args[args.index("--") + 1:] if "--" in args else [a for a in args[1:] if not a.startswith("-")]
+    sub, rest = operations.after_subcommand(args)
+    if sub in _NAMELESS:
+        return []
+    if "--" in rest:
+        tail = rest[rest.index("--") + 1:]
+    else:
+        tail, skip = [], False
+        for a in rest:
+            if skip:
+                skip = False
+            elif a in _VALUE_OPTS:
+                skip = True
+            elif not a.startswith("-"):
+                tail.append(a)
+    files = {a.target: a.opts.get("package") for a in getattr(st, "actions", None) or []
+             if getattr(a, "target", None) and isinstance(getattr(a, "opts", None), dict)}
     out = []
     for a in tail:
-        if a.startswith(("!", "-", "/")) or a.endswith(".rpm"):
+        bang = a.startswith("!")
+        a = a[1:] if bang else a
+        if not a or a.startswith("-"):
             continue
-        a = re.split(r"[<>=]", a, 1)[0]
-        out.append(a.split(":", 1)[-1])  # "repo:name" → name
+        if _is_file(a):
+            name = files.get(a) or files.get("!" + a)
+            if name:
+                out.append((name, bang or sub in _REMOVE))
+            continue
+        a = re.split(r"[<>=]", a, maxsplit=1)[0]
+        out.append((a.split(":", 1)[-1], bang or sub in _REMOVE))  # "repo:name" → name
     return out
 
 
+def _requested(st):
+    """The names a change step asks for by name (zypper install X, flatpak install ID): the program the user
+    chose, not what came with it. Not the ones an install takes away ('!Y')."""
+    bang_free = []
+    if st.program == "zypper" and getattr(st, "names", None) is None:
+        sub = operations.after_subcommand(st.args)[0]
+        for n, out in _asked(st):
+            if not out or sub in _REMOVE:
+                bang_free.append(n)
+        return bang_free
+    return [n for n, _out in _asked(st)]
+
+
+def _flatpak_id(name):
+    """'org.example.App' for 'org.example.App', 'org.example.App//beta' or 'app/org.example.App/x86_64/stable'."""
+    if name.startswith(("app/", "runtime/")):
+        parts = name.split("/")
+        return parts[1] if len(parts) > 1 else name
+    return name.split("//", 1)[0]
+
+
+def _flatpak_changed(st):
+    """What a Flatpak step that ended well changed, from what flatpak said ("Updating runtime/org…/x86_64/24.08"):
+    app IDs, and runtimes with their branch. None when it said nothing of the kind (then: what it asked for)."""
+    found = []
+    for m in _FLATPAK_REF.finditer(getattr(st, "output", "") or ""):
+        kind, ident, _arch, branch = m.groups()
+        found.append(ident if kind == "app" else f"{ident}//{branch}")
+    return list(dict.fromkeys(found)) or None
+
+
+def _uname_form(evr):
+    """A kernel package's edition as the running kernel says it: '0:7.3.7-1.2' → '7.3.7-1' (uname -r without the
+    flavor drops the last number of the release)."""
+    v = evr.split(":", 1)[-1]
+    ver, _sep, rel = v.partition("-")
+    if "." in rel:
+        rel = rel.rsplit(".", 1)[0]
+    return f"{ver}-{rel}" if rel else ver
+
+
+def _running_kernel():
+    """(edition, flavor) of the kernel this computer runs now ('7.3.7-1', 'default'), or None (another computer
+    looked after through ssh: it would be this one's)."""
+    if host.is_remote():
+        return None
+    try:
+        rel = os.uname().release
+    except (AttributeError, OSError):
+        return None
+    m = re.match(r"^(\d[^-]*-[^-]+)-([A-Za-z0-9_]+)$", rel)
+    return (m.group(1), m.group(2)) if m else None
+
+
 class Job:
-    """What one job did: its runs (steps, title, how it ended) and the changes the window recorded (operations)."""
+    """What one job did: its runs (steps, title, how it ended) and the changes the window recorded (operations,
+    with the lists of installed packages before its first change and after its last one)."""
 
     def __init__(self):
         self.start = time.time()
         self.end = None
         self.runs = []
         self.ops = []
+        self.before = None  # the installed packages before the job's first change (operations.snapshot)
+        self.after = None  # and after its last one
+        # a run that may have changed packages could not be recorded (the list before or after it could not be
+        # read): what changed is not known, so the notice never says that nothing changed
+        self.unknown = False
 
     def add_run(self, steps, title):
-        self.runs.append(dict(steps=list(steps), title=title, outcome=None))
+        self.runs.append(dict(steps=list(steps), title=title, outcome=None, start=time.time()))
 
     def run_ended(self, ok, stopped):
         self.end = time.time()
         if self.runs:
             self.runs[-1]["outcome"] = "done" if ok else ("stopped" if stopped else "failed")
 
-    def add_op(self, op):
+    def add_op(self, op, before=None, after=None):
         self.ops.append(op)
+        if before is not None and self.before is None:
+            self.before = before
+        if after is not None:
+            self.after = after
 
     def change_runs(self):
         return [r for r in self.runs if any(step_kind(st) for st in r["steps"])]
@@ -104,60 +233,184 @@ class Job:
     def change_steps(self):
         return [st for r in self.change_runs() for st in r["steps"] if step_kind(st)]
 
-    def kinds(self):
-        return {step_kind(st) for st in self.change_steps() if getattr(st, "state", "") == "done"} or \
-            {step_kind(st) for st in self.change_steps()}
+    def main_steps(self):
+        """The change steps that are the job itself (not optional()); all of them when every one is optional."""
+        steps = self.change_steps()
+        return [st for st in steps if not optional(st)] or steps
 
+    def work_start(self):
+        """When the first run that changes something started (the simulations and questions before it are not
+        work)."""
+        runs = self.change_runs()
+        return runs[0].get("start", self.start) if runs else self.start
+
+    # ------------------------------------------------ how it ended
     def outcome(self):
-        """'failed' when a change step failed (or did not run because the step before it failed: the download of
-        the routine), 'stopped' when you stopped it, else 'done'. A refresh that failed without stopping anything
-        (one repository down) does not count."""
+        """'failed' when a change step of the job failed (or did not run because the step before it failed: the
+        download of the routine), 'stopped' when you stopped it, 'partial' when only an optional() step failed,
+        else 'done'. A refresh that failed without stopping anything (one repository down) does not count, nor a
+        step that a later run of the same job did again and that went well then (the routine that goes on after
+        its problem window)."""
         return self._outcome()[0]
 
     def failed_step(self):
         return self._outcome()[1]
 
+    def _redone(self, st, k):
+        """A later run of the job ran the same command again (the routine that goes on after its problem window):
+        how that one went is what counts."""
+        for r in self.change_runs()[k + 1:]:
+            for x in r["steps"]:
+                if x.program == st.program and list(x.args) == list(st.args) and \
+                        getattr(x, "state", "") in ("done", "failed"):
+                    return True
+        return False
+
     def _outcome(self):
-        stopped = False
-        for r in self.change_runs():
+        stopped, partial = False, None
+        some_main = any(not optional(st) for st in self.change_steps())
+        for k, r in enumerate(self.change_runs()):
             steps = r["steps"]
             for i, st in enumerate(steps):
                 if not step_kind(st):
                     continue
                 state = getattr(st, "state", "")
-                if state == "failed":
-                    return "failed", st
-                if state == "skipped":
-                    before = next((b for b in reversed(steps[:i]) if getattr(b, "state", "") == "failed"), None)
-                    if before is not None and r["outcome"] != "stopped":
-                        return "failed", before
+                if state not in ("failed", "skipped") or self._redone(st, k):
+                    continue
+                culprit = st if state == "failed" else \
+                    next((b for b in reversed(steps[:i]) if getattr(b, "state", "") == "failed"), None)
+                if state == "skipped" and (culprit is None or r["outcome"] == "stopped"):
                     stopped = True
+                    continue
+                if some_main and optional(st):
+                    partial = partial or culprit
+                    continue
+                return "failed", culprit
             if r["outcome"] == "stopped":
                 stopped = True
-        return ("stopped" if stopped else "done"), None
+        if stopped:
+            return "stopped", None
+        if partial is not None:
+            return "partial", partial
+        return "done", None
 
+    def cancelled(self):
+        """It failed because the administrator password was not given, and nothing changed: there was no job."""
+        out, st = self._outcome()
+        return out == "failed" and getattr(st, "code", None) in PASSWORD_NOT_GIVEN and not self.changed_anything()
+
+    # ------------------------------------------------ what changed
     def packages(self):
-        """(changed, installed, removed): the packages of all the job's changes, as operations.diff gives them."""
-        changed, installed, removed = {}, {}, {}
+        """(changed, installed, removed), as operations.diff gives them: from the list before the job's first change
+        to the one after its last (a package updated by one run and removed by the next is removed once)."""
+        if self.before is not None and self.after is not None:
+            d = operations.diff(self.before, self.after)
+            return d["changed"], d["installed"], d["removed"]
+        # only the recorded changes: the lists before and after are made again from them, in order
+        first, now = {}, {}
+
+        def there(key, evr):  # this version is installed right before this change
+            if evr not in now.setdefault(key, set()):
+                first.setdefault(key, set()).add(evr)
+                now[key].add(evr)
+            first.setdefault(key, set())
+
         for op in self.ops:
             for x in op.get("changed") or []:
-                changed[(x[0], x[-1])] = x
-            for x in op.get("installed") or []:
-                installed[(x[0], x[1], x[-1])] = x
+                key = (x[0], x[-1])
+                there(key, x[1])
+                now[key].discard(x[1])
+                now[key].add(x[2])
             for x in op.get("removed") or []:
-                removed[(x[0], x[1], x[-1])] = x
-        return list(changed.values()), list(installed.values()), list(removed.values())
+                key = (x[0], x[-1])
+                there(key, x[1])
+                now[key].discard(x[1])
+            for x in op.get("installed") or []:
+                key = (x[0], x[-1])
+                first.setdefault(key, set())
+                now.setdefault(key, set()).add(x[1])
+        # as operations.diff, version by version; but the other versions of a package (the kernels that stayed) are
+        # not in the changes: one version that went and one that came are a change only if a change said so
+        updated = {(x[0], x[-1]) for op in self.ops for x in op.get("changed") or []}
+        changed, installed, removed = [], [], []
+        for key in set(first) | set(now):
+            was, is_ = first.get(key, set()), now.get(key, set())
+            gone, came = was - is_, is_ - was
+            if key in updated and len(gone) == 1 and len(came) == 1:
+                changed.append([key[0], next(iter(gone)), next(iter(came)), key[1]])
+                continue
+            removed += [[key[0], evr, key[1]] for evr in gone]
+            installed += [[key[0], evr, key[1]] for evr in came]
+        for lst in (removed, installed, changed):
+            lst.sort(key=lambda x: (x[0], x[-1], x[1:-1]))
+        return changed, installed, removed
+
+    def _done_steps(self, steps):
+        return [st for st in steps if getattr(st, "state", "") == "done"]
 
     def flatpak_names(self):
-        return list(dict.fromkeys(n for st in self.change_steps() if st.program in ("flatpak", "flatpak-system")
-                                  and getattr(st, "state", "") == "done" for n in _requested(st)))
+        """The Flatpak apps and runtimes the job changed: what flatpak said it changed, else what was asked."""
+        out = []
+        for st in self._done_steps(self.change_steps()):
+            if st.program in _FLATPAK_PROGRAMS:
+                out += _flatpak_changed(st) or _requested(st)
+        return list(dict.fromkeys(out))
 
     def firmware(self):
-        return [st for st in self.change_steps() if st.program == "fwupdmgr" and getattr(st, "state", "") == "done"]
+        return [st for st in self._done_steps(self.change_steps())
+                if st.program == "fwupdmgr" and getattr(st, "code", 0) != FWUPD_NOTHING]
 
-    def requested(self):
-        return list(dict.fromkeys(n for st in self.change_steps() if getattr(st, "state", "") == "done"
-                                  for n in _requested(st)))
+    def changed_anything(self):
+        changed, installed, removed = self.packages()
+        return bool(self.unknown or changed or installed or removed or self.flatpak_names() or self.firmware())
+
+    def kinds(self):
+        """What the job did, from what happened: {'update', 'install', 'remove'}. A package asked for by name that
+        was installed already and changed version is an update; what a command without names did (dup, old
+        kernels, recommended packages) comes from the packages that changed."""
+        steps = self.main_steps()
+        steps = self._done_steps(steps) or steps
+        changed, installed, removed = self.packages()
+        cn, inn = {x[0] for x in changed}, {x[0] for x in installed}
+        rn = {x[0] for x in removed} - inn
+        out, by_totals = set(), False
+        for st in steps:
+            if st.program != "zypper":
+                out.add(step_kind(st))
+                continue
+            sub = operations.after_subcommand(st.args)[0]
+            found = set()
+            for n, _gone in _asked(st):
+                if n in cn:
+                    found.add("update")
+                elif n in rn:
+                    found.add("remove")
+                elif n in inn:
+                    found.add("install")
+            if found:
+                out |= found
+            elif sub in _UPDATE:
+                out.add("update")
+            elif changed or installed or removed:
+                by_totals = True
+            else:
+                out.add(step_kind(st))
+        if by_totals:
+            out |= {"update"} if cn else ({"install", "remove"} if inn and rn else {"install"} if inn else
+                                          {"remove"} if rn else set())
+        out.discard(None)
+        return out or {"update"}
+
+    def what(self):
+        kinds = self.kinds()
+        return "update" if "update" in kinds else ("mixed" if {"install", "remove"} <= kinds else
+                                                  next(iter(kinds), "update"))
+
+    def requested(self, gone=False):
+        """The names the job's own steps asked for: to install or update (gone=False), or to remove (gone=True; also
+        the '!X' of the queue's "install -- A !X")."""
+        return list(dict.fromkeys(n for st in self._done_steps(self.main_steps()) for n, out in _asked(st)
+                                  if out == gone))
 
     def installed_requests(self):
         """(packages, Flatpak app IDs) installed by name in this job, that are installed now: the programs the
@@ -165,29 +418,46 @@ class Job:
         _changed, installed, _removed = self.packages()
         now = {x[0] for x in installed}
         pkgs, apps = [], []
-        for st in self.change_steps():
-            if getattr(st, "state", "") != "done" or step_kind(st) != "install":
+        for st in self._done_steps(self.change_steps()):
+            if step_kind(st) != "install":
                 continue
             for n in _requested(st):
-                if st.program in ("flatpak", "flatpak-system"):
-                    apps.append(n)
+                if st.program in _FLATPAK_PROGRAMS:
+                    ident = _flatpak_id(n)
+                    if ident.count(".") >= 2:
+                        apps.append(ident)
                 elif n in now:
                     pkgs.append(n)
         return list(dict.fromkeys(pkgs)), list(dict.fromkeys(apps))
+
+    def new_kernel(self):
+        """The version of the kernel this job installed that the computer will start with next time and does not
+        run yet ('7.3.7-1.2'), or "". Not a kernel put back that is older than another one installed (an "Undo"
+        of the removal of old kernels), nor one of another flavor than the running one."""
+        changed, installed, _removed = self.packages()
+        now = operations.versions(self.after) if self.after is not None else {}
+        running = _running_kernel()
+        from .backend import vercmp
+        best = ""
+        for x in installed + changed:
+            if not _KERNEL.match(x[0]):
+                continue
+            evr = x[-2]
+            others = now.get((x[0], x[-1]), set()) | {y[-2] for y in installed + changed if y[0] == x[0]}
+            if any(vercmp(o, evr) > 0 for o in others):
+                continue  # not the newest of its name: the computer starts with the newer one
+            if running is not None:
+                if x[0] != "kernel-" + running[1] or vercmp(_uname_form(evr), running[0]) <= 0:
+                    continue
+            if not best or vercmp(evr, best) > 0:
+                best = evr
+        return best.split(":", 1)[-1]
 
     def reboot(self):
         """A restart is needed: zypper said so, or a new kernel was installed."""
         if any(getattr(st, "code", None) == REBOOT_EXIT for r in self.runs for st in r["steps"]):
             return True
-        changed, installed, _removed = self.packages()
-        return any(_KERNEL.match(x[0]) for x in installed + changed)
-
-    def new_kernel(self):
-        changed, installed, _removed = self.packages()
-        for x in installed + changed:
-            if _KERNEL.match(x[0]):
-                return x[-2].split(":", 1)[-1]
-        return ""
+        return bool(self.new_kernel())
 
 
 # ------------------------------------------------------------------------ programs that can be opened at once
@@ -234,6 +504,8 @@ def openable(names, flatpaks=()):
                         out.append(dict(name=e["name"] or n, icon=e["icon"], words=words, package=n))
                     break
     for app in list(flatpaks)[:6]:
+        if "/" in app or app.startswith("-") or ".." in app:
+            continue  # an app ID only: it makes a path below
         for base in (os.path.expanduser("~/.local/share/flatpak"), "/var/lib/flatpak"):
             f = os.path.join(base, "exports", "share", "applications", app + ".desktop")
             if os.path.isfile(f):
@@ -277,90 +549,144 @@ def _n(x):
     return QLocale().toString(x)
 
 
-def _short(names, limit=5):
-    """A few names to say "among them": the programs first (not libraries, translations nor development files)."""
+def _names_line(names, limit=5):
+    """The names in a sentence: all of them when they are few, else "Among them: …" with a few, the programs first
+    (not libraries, translations nor development files)."""
+    names = sorted(names)
     plain = [n for n in names if not re.match(r"^(lib|python3\d*-|perl-|ghc-|rubygem-|texlive-)", n)
              and not n.endswith(("-lang", "-devel", "-doc", "-debuginfo"))]
-    pick = (plain or list(names))[:limit]
-    return ", ".join(pick)
+    pick = (plain or names)[:limit]
+    if len(pick) == len(names):
+        return ", ".join(pick) + "."
+    return _("Among them: {names}.").format(names=", ".join(pick))
 
 
-def summary(job, finished_at=None):
-    """What the notice says: dict(kind 'ok'|'stopped'|'error', title, when, items [(icon, title, detail, more)],
-    boxes [(kind, text, title)], reboot, failed (the step), kernel)."""
+def _why(st):
+    """Why a step failed, in a few words: the password, or zypper's exit code."""
+    code = getattr(st, "code", None)
+    if code in PASSWORD_NOT_GIVEN:
+        return _("The administrator password was not given.")
+    return _("Exit code {code}.").format(code=code) if code is not None else ""
+
+
+def _explained(st):
+    """The first explanation of what the step said (explain.py): [(kind, text, title)] boxes. Reads the whole
+    output: call it in a thread."""
+    from .explain import SERIOUS, UNKNOWN, WARN, explain
+    expl = [e for e in explain(getattr(st, "output", "") or "") if e["severity"] in (SERIOUS, WARN, UNKNOWN)]
+    boxes = []
+    if expl and expl[0].get("what"):
+        boxes.append(("info", expl[0]["what"], _("What it means")))
+    if expl and expl[0].get("todo"):
+        boxes.append(("info", expl[0]["todo"], _("What you can do")))
+    return boxes
+
+
+def summary(job, finished_at=None, computer=None, explain=True):
+    """What the notice says: dict(kind 'ok'|'partial'|'stopped'|'error', title, when, items [(icon, title, detail,
+    more)], boxes [(kind, text, title)], reboot, failed (the step), single, what). computer: the name of the
+    computer the window looks after when it is another one. explain: read what the failed step said (explain.py;
+    slow with a long output: summary() then belongs in a thread)."""
     from .pages.workstrip import duration
-    outcome = job.outcome()
-    kinds = job.kinds()
-    kind = "update" if "update" in kinds else ("mixed" if {"install", "remove"} <= kinds else
-                                              next(iter(kinds), "update"))
+    outcome, failed = job._outcome()
+    kind = job.what()
     changed, installed, removed = job.packages()
-    req = job.requested()
-    at = time.strftime("%H:%M", time.localtime(finished_at or job.end or time.time()))
-    took = duration(max(1, int((finished_at or job.end or time.time()) - job.start)))
+    req = job.requested(gone=(kind == "remove"))
+    fp = job.flatpak_names()
+    fw = job.firmware()
+    anything = bool(changed or installed or removed or fp or fw or job.unknown)
+    # Flatpak › "Remove unused runtimes" only: nobody chose these runtimes by name
+    mains = job.main_steps()
+    unused_only = bool(mains) and all(st.program in _FLATPAK_PROGRAMS and "--unused" in st.args for st in mains)
+    end = finished_at or job.end or time.time()
+    at = time.strftime("%H:%M", time.localtime(end))
+    took = duration(max(1, int(end - job.work_start())))
     single = None
-    if outcome == "done" and kind in ("install", "remove") and len(req) == 1:
+    if outcome in ("done", "partial") and kind in ("install", "remove") and len(req) == 1:
         single = req[0]
-    if outcome == "done":
-        title = {"update": _("The update ended well"),
-                 "install": (_("{name} has been installed").format(name=single) if single else
-                             _("The installation ended well")),
-                 "remove": (_("{name} has been removed").format(name=single) if single else
-                            _("The packages have been removed")),
-                 "mixed": _("The changes have been made")}[kind]
+    if outcome in ("done", "partial"):
+        if not anything:
+            title = _("Everything was already up to date") if kind == "update" else _("Nothing needed changing")
+            single = None
+        elif unused_only:
+            title = _("The Flatpak runtimes that were not used have been removed")
+        else:
+            title = {"update": _("The update went well"),
+                     "install": (_("{name} has been installed").format(name=single) if single else
+                                 _("The installation went well")),
+                     "remove": (_("{name} has been removed").format(name=single) if single else
+                                _("What you chose has been removed")),
+                     "mixed": _("The changes have been made")}[kind]
         when = _("Finished at {time} · it took {duration}").format(time=at, duration=took)
-        state = "ok"
+        state = "ok" if outcome == "done" else "partial"
     elif outcome == "stopped":
         title = _("Stopped as you asked")
         when = _("Stopped at {time} · it had been working for {duration}").format(time=at, duration=took)
         state = "stopped"
     else:
         title = {"update": _("The update did not finish"), "install": _("The installation did not finish"),
-                 "remove": _("The packages could not be removed"),
-                 "mixed": _("The changes could not all be made")}[kind]
-        when = _("Stopped at {time} · after {duration}").format(time=at, duration=took)
+                 "remove": _("Not everything you chose could be removed"),
+                 "mixed": _("Not all the changes could be made")}[kind]
+        when = _("Failed at {time} · after {duration}").format(time=at, duration=took)
         state = "error"
     items, boxes = [], []
     names = lambda lst: [x[0] for x in lst]  # noqa: E731
     if changed:
         items.append(("system-software-update",
                       ngettext("{n} package updated", "{n} packages updated", len(changed)).format(n=_n(len(changed))),
-                      _("Among them: {names}.").format(names=_short(sorted(names(changed)))), sorted(names(changed))))
+                      _names_line(names(changed)), sorted(names(changed))))
     if installed:
         kern = job.new_kernel()
-        detail = (_("The new kernel ({version}) and what the other packages need.").format(version=kern) if kern
-                  and kind == "update" else _("Among them: {names}.").format(names=_short(sorted(names(installed)))))
-        items.append(("package-new|list-add",
-                      ngettext("{n} new package", "{n} new packages", len(installed)).format(n=_n(len(installed))),
-                      detail, sorted(f"{x[0]} {x[1].split(':', 1)[-1]}" for x in installed)))
+        alone = bool(single) and kind == "install" and single in names(installed)
+        others = [x for x in installed if x[0] != single] if alone else installed
+        more = sorted(f"{x[0]} {x[1].split(':', 1)[-1]}" for x in others)
+        if alone:
+            # one program installed: its name is the title; these are what it needed (as the approved mockup)
+            if others:
+                items.append(("package-new|list-add",
+                              ngettext("Also {n} package that it needed", "Also {n} packages that it needed",
+                                       len(others)).format(n=_n(len(others))),
+                              ngettext("zypper added it.", "zypper added them.", len(others)), more))
+        else:
+            detail = (_("The new kernel ({version}) and what the other packages need.").format(version=kern)
+                      if kern and kind == "update" else _names_line(names(installed)))
+            items.append(("package-new|list-add",
+                          ngettext("{n} new package", "{n} new packages", len(installed)).format(n=_n(len(installed))),
+                          detail, more))
     if removed:
         old = [x for x in removed if any(i[0] == x[0] for i in installed)]
         detail = (_("Old versions that the new ones replace.") if old and len(old) == len(removed) else
-                  _("Among them: {names}.").format(names=_short(sorted(names(removed)))))
+                  _names_line(names(removed)))
         items.append(("package-remove|list-remove",
                       ngettext("{n} package removed", "{n} packages removed", len(removed)).format(n=_n(len(removed))),
                       detail, sorted(f"{x[0]} {x[1].split(':', 1)[-1]}" for x in removed)))
-    fp = job.flatpak_names()
     if fp:
         items.append(("flatpak-discover|package-x-generic",
                       ngettext("{n} Flatpak app or runtime changed", "{n} Flatpak apps or runtimes changed",
-                               len(fp)).format(n=_n(len(fp))), "", fp))
-    if job.firmware():
+                               len(fp)).format(n=_n(len(fp))), _names_line(fp), fp))
+    if fw:
         items.append(("cpu|preferences-system", _("Firmware updated"),
                       _("The new firmware is used when the computer or the device restarts."), None))
-    failed = job.failed_step()
-    if state == "error" and failed is not None:
-        code = getattr(failed, "code", None)
-        items.append(("dialog-error", _("It failed here: {step}").format(step=_step_words(failed)),
-                      (_("Exit code {code}.").format(code=code) if code is not None else ""), None))
-        from .explain import SERIOUS, UNKNOWN, WARN, explain
-        expl = [e for e in explain(getattr(failed, "output", "") or "") if e["severity"] in (SERIOUS, WARN, UNKNOWN)]
-        if expl and expl[0].get("what"):
-            boxes.append(("info", expl[0]["what"], _("What it means")))
-        if expl and expl[0].get("todo"):
-            boxes.append(("info", expl[0]["todo"], _("What you can do")))
-    if state != "ok":
-        boxes.append(("info", _("Nothing was changed on the computer.") if not (changed or installed or removed or fp)
-                      else _("What was done before it stays; “Show what it did” shows it, and you can undo it there."),
+    if state in ("error", "partial") and failed is not None:
+        what = [n for n, _gone in _asked(failed)][:5]
+        detail = " · ".join(x for x in (", ".join(what), _why(failed)) if x)
+        if state == "error":
+            items.append(("dialog-error", _("It failed at the step “{step}”").format(step=_step_words(failed)),
+                          detail, None))
+        else:
+            items.append(("dialog-warning", _("The step “{step}” could not be done").format(step=_step_words(failed)),
+                          detail, None))
+        if explain and getattr(failed, "code", None) not in PASSWORD_NOT_GIVEN:
+            boxes += _explained(failed)
+    if state in ("error", "stopped"):
+        if not anything:
+            text = _("Nothing was changed on the computer.")
+        elif job.ops:
+            text = _("The changes made before it stopped are kept: “Show what it did” lists them, and you can undo "
+                     "them there.")
+        else:  # Flatpak apps or firmware: "Undo" only puts back packages
+            text = _("The changes made before it stopped are kept.")
+        boxes.append(("info", text, _("The computer {computer}").format(computer=computer) if computer else
                       _("Your computer")))
     reboot = job.reboot()
     if reboot:
@@ -369,12 +695,25 @@ def summary(job, finished_at=None):
                                     "the old one. You can keep working and restart when it suits you.").format(
             version=kern) if kern else _("zypper says that the computer must be restarted for the changes to take "
                                          "effect. You can keep working and restart when it suits you.")),
+                         _("{computer} needs a restart").format(computer=computer) if computer else
                          _("The computer needs a restart")))
     return dict(kind=state, title=title, when=when, items=items, boxes=boxes, reboot=reboot, failed=failed,
                 single=single, what=kind)
 
 
+def notice_facts(job, computer=None):
+    """summary() and the programs that can be opened from the notice (openable): both may take a while (a long
+    output to explain, rpm), so the window calls this in a thread. (info, apps)."""
+    info = summary(job, computer=computer)
+    pkgs, apps = job.installed_requests() if info["kind"] in ("ok", "partial") else ([], [])
+    found = openable(pkgs, apps) if pkgs or apps else []
+    return info, list(found or [])
+
+
 def _step_words(st):
+    given = getattr(st, "notice_name", None)
+    if given:
+        return given
     from .pages.workstrip import phase_name
     try:
         name = phase_name(st)
@@ -396,7 +735,7 @@ class FinishedDialog(QDialog):
         super().__init__(parent)
         from . import question as Q
         from . import APP_NAME
-        color = {"ok": GREEN, "stopped": ORANGE, "error": RED}[info["kind"]]
+        color = {"ok": GREEN, "partial": ORANGE, "stopped": ORANGE, "error": RED}[info["kind"]]
         self.setWindowTitle(APP_NAME)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         outer = QVBoxLayout(self)
@@ -411,8 +750,8 @@ class FinishedDialog(QDialog):
         hh.setContentsMargins(26, 20, 26, 20)
         hh.setSpacing(20)
         pic = QLabel()
-        pic.setPixmap(icon({"ok": "emblem-success", "stopped": "emblem-warning", "error": "emblem-error"}[info["kind"]],
-                           "dialog-ok-apply").pixmap(80, 80))
+        pic.setPixmap(icon({"ok": "emblem-success", "partial": "emblem-warning", "stopped": "emblem-warning",
+                            "error": "emblem-error"}[info["kind"]], "dialog-ok-apply").pixmap(80, 80))
         hh.addWidget(pic, 0, Qt.AlignmentFlag.AlignVCenter)
         tv = QVBoxLayout()
         tv.setSpacing(4)
@@ -436,7 +775,7 @@ class FinishedDialog(QDialog):
                 command=" ".join(a["words"])))
             b.clicked.connect(lambda _c=False, words=a["words"]: self._open(words))
             self.open_buttons.append(b)
-            bv.addWidget(_item(a["icon"] or "system-run", a["name"], _("Installed now: {package}").format(
+            bv.addWidget(_item(a["icon"] or "system-run", a["name"], _("Just installed: {package}").format(
                 package=a["package"]), None, b))
         for it in info["items"]:
             bv.addWidget(_item(*it))

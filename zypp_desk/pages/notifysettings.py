@@ -168,6 +168,12 @@ class NotifyCard(Card):
         self.lay.addWidget(row)
         self.sw_fw, row = self._switch_row(_("Tell me about firmware too"), s.get("notify_firmware", True))
         self.lay.addWidget(row)
+        # the window's own notice when a change ends (finished.py); it is not the tray's, so it stays on when the
+        # tray is off
+        self.sw_finished, row = self._switch_row(_("Show a big notice when an installation or an update ends"),
+                                                 s.get("finished_notice", True),
+                                                 _("It says how it went and what changed, with “Show what it did”."))
+        self.lay.addWidget(row)
         self.sw_ahead, row = self._switch_row(_("Download them ahead, without installing"), _ahead(),
                                               _("“Update everything” will go faster."))
         self.lay.addWidget(row)
@@ -204,6 +210,7 @@ class NotifyCard(Card):
 
         self.sw_notify.toggled.connect(lambda on: self._set("notify_enabled", on))
         self.sw_fw.toggled.connect(lambda on: self._set("notify_firmware", on))
+        self.sw_finished.toggled.connect(lambda on: self._set("finished_notice", on))
         self.interval.currentIndexChanged.connect(
             lambda i: self._set("notify_interval_hours", self.interval.itemData(i)))
         self.sw_tray.toggled.connect(self._tray_toggled)

@@ -54,17 +54,54 @@ def folder():
     return out
 
 
+def after_subcommand(args):
+    """(subcommand, the arguments after it) of a zypper command line; ("", []) when there is none. The global
+    options before it (and their values) are left out: '-D' there is --reposd-dir, after it --dry-run."""
+    from .runner import zypper_subcommand
+    args = list(args)
+    sub = zypper_subcommand(args)
+    if not sub:
+        return "", []
+    # where it is: the first word that is neither an option nor a global option's value (as zypper_subcommand)
+    i = next(k for k, a in enumerate(args) if a == sub and zypper_subcommand(args[:k + 1]) == sub)
+    return sub, args[i + 1:]
+
+
+def _short_flags(rest, letter):
+    """A short option among these arguments has this letter: '-d', '-dl', '-lD'."""
+    return any(a.startswith("-") and not a.startswith("--") and len(a) > 1 and letter in a[1:]
+               for a in rest if a != "--")
+
+
+def is_dry_run(args):
+    """'zypper … --dry-run' (or -D after the subcommand): nothing changes."""
+    _sub, rest = after_subcommand(args)
+    rest = rest[:rest.index("--")] if "--" in rest else rest
+    return "--dry-run" in rest or _short_flags(rest, "D")
+
+
+def is_download_only(args):
+    """'zypper dup -d' and the like (-dl, --download-only, --download=only, --download only): the packages are
+    downloaded and nothing is installed."""
+    _sub, rest = after_subcommand(args)
+    rest = rest[:rest.index("--")] if "--" in rest else rest
+    for i, x in enumerate(rest):
+        if x in ("--download-only", "--download=only") or (x == "--download" and rest[i + 1:i + 2] == ["only"]):
+            return True
+    return _short_flags(rest, "d")
+
+
 def changes_packages(steps):
-    """True when one of these steps may install, remove or update packages for real (not a dry run)."""
+    """True when one of these steps may install, remove or update packages for real (not a dry run, not a
+    download only)."""
     from .runner import zypper_subcommand
     for st in steps:
         if getattr(st, "program", "") != "zypper" or not getattr(st, "root", False):
             continue
         args = list(st.args)
-        if "--dry-run" in args or "-D" in args and zypper_subcommand(args) in ("install", "in", "remove", "rm"):
+        if zypper_subcommand(args) not in CHANGING or is_dry_run(args) or is_download_only(args):
             continue
-        if zypper_subcommand(args) in CHANGING:
-            return True
+        return True
     return False
 
 

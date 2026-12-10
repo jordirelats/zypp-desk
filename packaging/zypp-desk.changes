@@ -1,5 +1,5 @@
 -------------------------------------------------------------------
-Thu Dec 10 21:13:26 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Thu Dec 10 23:08:05 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 1.1.0: RPM files on the authors' web sites, and a notice
   when a job ends
@@ -12,7 +12,9 @@ Thu Dec 10 21:13:26 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     102) and can open Plasma's restart window, which asks first; it
     can open a program that has just been installed. It is not modal,
     and Plasma also says it when the window is not in front.
-    Refreshes, simulations and downloads alone show nothing
+    Refreshes, simulations and downloads alone show nothing, nor a
+    password that was not given. It can be turned off in Settings ›
+    Notifications
   * The authors' web sites also find the RPM file a program's
     authors offer to download: .rpm links and download buttons that
     lead to one for this processor. Only the first 128 KB are read,
@@ -29,6 +31,16 @@ Thu Dec 10 21:13:26 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     once after a question with the exact command, and not when the
     file brings no key. A branch other than stable is pointed out
   * A download button whose text says .rpm is followed
+  * The authors' Flatpak app: the .flatpakref is read as flatpak reads
+    it (an ambiguous file is refused), its key is checked and its
+    fingerprint shown, and flatpak gets a copy written by Zypp Desk
+    with only what was checked and shown; a RuntimeRepo is kept only
+    when it is Flathub's, and the question says so
+  * A slow download stops at the search's time limit and when the
+    search is stopped; a file on another server than its page, and a
+    package that comes from a repository now, are pointed out; a
+    source set to "do not follow" counts as not followed; a download
+    page is followed only through its links, else as a fixed address
 
 -------------------------------------------------------------------
 Thu Dec 10 20:25:02 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>

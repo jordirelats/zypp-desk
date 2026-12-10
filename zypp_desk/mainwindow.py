@@ -512,6 +512,9 @@ class MainWindow(QMainWindow):
         self._before = None
         # the installed packages as they are now: a run that changes packages compares with it afterwards
         self._pkgs, self._pkgs_stamp, self._op, self._pkgs_loading = None, None, None, False
+        # the lists after a run that are being read (_recorded): a reading started before it is older, and must not
+        # take their place nor end the job
+        self._recording = 0
         self._told_version = None  # the newer version on disk the window has already told about
         # the job running now (finished.Job): its runs and changes, for the big notice when it ends; it ends when
         # nothing runs nor is about to run for a moment (_job_check)
@@ -985,10 +988,15 @@ class MainWindow(QMainWindow):
         if self._op is not None:
             op, self._op = self._op, None
             outcome = "done" if ok else ("stopped" if self.runner.stopped else "failed")
-            self._pkgs_loading = True  # the list after it is also the next run's "before"
+            self._recording += 1  # the list after it is also the next run's "before"
             stamp = operations.rpmdb_stamp()
             run_async(operations.snapshot,
                       on_done=lambda after, err, o=op, out=outcome, st=stamp: self._recorded(o, out, after, st))
+        elif self._job is not None and any(
+                finished.step_kind(s) and (s.state == "done" or s.state == "failed"
+                                           and s.code not in finished.PASSWORD_NOT_GIVEN)
+                for s in self.runner.steps if s.program == "zypper"):
+            self._job.unknown = True  # it ran without the list before it: what it changed is not known
         self._check_self_update()
         cb, self._on_done = self._on_done, None
         if cb:
@@ -998,7 +1006,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_pkgs(self):
         """Read the installed packages again, in a thread (one reading at a time)."""
-        if self._pkgs_loading:
+        if self._pkgs_loading or self._recording:
             return
         self._pkgs_loading = True
         stamp = operations.rpmdb_stamp()
@@ -1006,21 +1014,29 @@ class MainWindow(QMainWindow):
 
     def _pkgs_loaded(self, snap, stamp):
         self._pkgs_loading = False
-        if snap is not None:
+        if snap is not None and not self._recording:  # else the list after a run is on its way: newer
             self._pkgs, self._pkgs_stamp = snap, stamp
 
     def _recorded(self, op, outcome, after, stamp=None):
         """After a run that may have changed packages: keep what it did, and say it with "Undo…"."""
-        self._pkgs_loading = False
+        self._recording = max(0, self._recording - 1)
+        job = self._job
         if after is None:
+            if job is not None:
+                job.unknown = True  # the list after it could not be read: what it changed is not known
+                self._job_kick()
             return
         self._pkgs, self._pkgs_stamp = after, stamp if stamp is not None else operations.rpmdb_stamp()
         d = operations.diff(op["before"], after)
+        if job is not None and job.before is not None:
+            job.after = after  # the job's list after its last change (finished.Job.packages)
         if operations.empty(d):
+            if job is not None:
+                self._job_kick()
             return
         saved = operations.save(op["title"], op["commands"], outcome, d)
-        if self._job is not None:
-            self._job.add_op(saved)
+        if job is not None:
+            job.add_op(saved, before=op["before"], after=after)
             self._job_kick()
         if hasattr(self, "op_band"):
             self.op_band.show_operation(saved)
@@ -1044,7 +1060,8 @@ class MainWindow(QMainWindow):
     def _job_busy(self):
         """Something runs, or is about to: a run, the list of packages after it, a question, a page in the middle
         of its job (the routine between its steps, a program from the web being downloaded)."""
-        if self.working() or self._pkgs_loading or QApplication.activeModalWidget() is not None:
+        if self.working() or self._pkgs_loading or self._recording or \
+                QApplication.activeModalWidget() is not None:
             return True
         return any(p.job_busy() for p in self.pages.values() if hasattr(p, "job_busy"))
 
@@ -1057,29 +1074,40 @@ class MainWindow(QMainWindow):
         job, self._job = self._job, None
         if not job.changed() or not self.settings.get("finished_notice", True):
             return
-        info = finished.summary(job)
-        pkgs, apps = job.installed_requests() if info["kind"] == "ok" else ([], [])
-        if pkgs or apps:
-            run_async(finished.openable, pkgs, apps,
-                      on_done=lambda found, err, j=job, i=info: self._show_notice(j, i, found or []))
+        if job.cancelled():  # the password was not given: nothing started, as the run itself said
+            return
+        # another computer: its name, where the notice says "your computer"
+        computer = self.computer if self.remote_mode else None
+        # in a thread: what the failed step said is read (a long output), and rpm says what can be opened
+        run_async(finished.notice_facts, job, computer,
+                  on_done=lambda res, err, j=job, c=computer: self._notice_ready(j, c, res, err))
+
+    def _notice_ready(self, job, computer, res, err):
+        if err is not None or not res:
+            info, apps = finished.summary(job, computer=computer, explain=False), []
         else:
-            self._show_notice(job, info, [])
+            info, apps = res
+        self._show_notice(job, info, apps)
 
     def _show_notice(self, job, info, apps):
         from .pages.operations import OperationsDialog
         buttons = []
-        last = job.ops[-1] if job.ops else None
-        if last is not None:
+        # the job's biggest change: the update, not the removal of what is no longer needed after it
+        big = max(job.ops, key=lambda o: sum(len(o.get(k) or []) for k in ("changed", "installed", "removed")),
+                  default=None)
+        if big is not None:
             buttons.append(("show", _("Show what it did"), _("Opens the list of Zypp Desk's changes, with “Undo…”."),
-                            lambda: OperationsDialog.open(self, self, select=last["id"])))
-        if info["kind"] == "error":
+                            lambda: OperationsDialog.open(self, self, select=big["id"])))
+        if info["kind"] in ("error", "partial"):
             buttons.append(("terminal", _("Show the terminal"), _("Shows the terminal, with everything that was "
                                                                   "said while it ran."), self._show_terminal_end))
-        if info["reboot"] and finished.reboot_prompt_available():
-            buttons.append(("reboot", _("Restart now…"), _("Opens the restart window of Plasma, which asks first. "
+        # never for another computer: Plasma's restart window would open on the screen of the computer that runs
+        # this window (with waypipe: the other one) or of this one (through ssh)
+        if info["reboot"] and not self.remote_mode and finished.reboot_prompt_available():
+            buttons.append(("reboot", _("Restart now…"), _("Opens Plasma's restart window, which asks you first. "
                                                           "Nothing restarts from here."), finished.reboot_prompt))
         buttons.append(("ok", _("OK"), _("Closes this notice."), None))
-        if info["kind"] == "ok" and info["what"] == "install" and info["single"] and len(apps) == 1:
+        if info["kind"] in ("ok", "partial") and info["what"] == "install" and info["single"] and len(apps) == 1:
             info["title"] = _("{name} has been installed").format(name=apps[0]["name"])  # its name in the menu
         old = self._notice
         if old is not None and shiboken6.isValid(old):
