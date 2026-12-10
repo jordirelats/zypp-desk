@@ -656,8 +656,8 @@ def collect(settings=None, home=None):
         if any(isinstance(s.get(k), str) and s.get(k) and has_secret(s[k]) for k in ("url", "page")):
             todo.append({"kind": "web-source", "name": str(s.get("package") or "?"), "reason": "secret"})
             continue
-        out = {k: s[k] for k in ("package", "type", "repo", "pattern", "url", "page", "note", "signer")
-               if isinstance(s.get(k), str) and s.get(k)}
+        out = {k: s[k] for k in ("package", "type", "repo", "pattern", "tag_prefix", "url", "page", "note",
+                                 "signer") if isinstance(s.get(k), str) and s.get(k)}
         if s.get("folder"):
             out["home_folder"] = home_relative(s["folder"], own_home)
         web.append(out)
@@ -989,6 +989,8 @@ def clean(data):
             repo = s.get("repo")
             ok = isinstance(repo, str) and bool(GITHUB_RE.fullmatch(repo))
             entry.update(repo=repo, pattern=check_pattern(s.get("pattern")) or websources.guess_pattern(pkg))
+            if websources.clean_tag_prefix(s.get("tag_prefix")):
+                entry["tag_prefix"] = websources.clean_tag_prefix(s.get("tag_prefix"))
         elif kind == "url":
             entry["url"] = check_url(s.get("url"))
             ok = entry["url"] is not None

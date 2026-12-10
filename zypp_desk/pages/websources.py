@@ -182,6 +182,13 @@ class SourceDialog(QDialog):
         self.r_adv = form.rowCount() - 1
         self.gpattern = QLineEdit(self)
         self.r_gpat = self._row(_("File to take (regular expression):"), self.gpattern)
+        # projects that publish several programs, each with tags of its own ("web-v…", "desktop-v…")
+        self.tprefix = QLineEdit(self)
+        self.tprefix.setPlaceholderText(_("empty: the latest release, whatever its tag"))
+        self.tprefix.setToolTip(_("For a project that publishes several programs, each with tags of its own "
+                                  "(for example “desktop-v2026.11.0”): Zypp Desk takes the newest release whose "
+                                  "tag starts with this text, and the version is what follows it."))
+        self.r_tpre = self._row(_("Only tags that start with:"), self.tprefix)
         self.ppattern = QLineEdit(self)
         self.r_ppat = self._row(_("Link to take (regular expression):"), self.ppattern)
 
@@ -201,6 +208,7 @@ class SourceDialog(QDialog):
         btns.addWidget(ok)
         lay.addLayout(btns)
         self.kind.currentIndexChanged.connect(self._update_rows)
+        self.tprefix.textChanged.connect(lambda *_a: self.help.setText(self._help_text()))
         self.package.currentTextChanged.connect(self._package_changed)
         if source:
             kind = source.get("type", "github")
@@ -210,6 +218,9 @@ class SourceDialog(QDialog):
             self.repo.setText(source.get("repo", ""))
             if kind == "github" and source.get("pattern"):
                 self.gpattern.setText(source["pattern"])
+            if kind == "github" and source.get("tag_prefix"):
+                self.tprefix.setText(source["tag_prefix"])
+                self.adv.setChecked(True)  # it changes what is followed: in sight
             self.url.setText(source.get("url", ""))
             self.page.setText(source.get("page", "") if kind == "page" else "")
             if kind == "page" and source.get("pattern"):
@@ -245,19 +256,27 @@ class SourceDialog(QDialog):
             self.r_repo: kind == "github", self.r_url: kind == "url", self.r_page: kind == "page",
             self.r_note: kind == "manual", self.r_mpage: kind == "manual", self.r_folder: kind != "manual",
             self.r_adv: kind in ("github", "page"), self.r_gpat: kind == "github" and adv,
-            self.r_ppat: kind == "page" and adv,
+            self.r_tpre: kind == "github" and adv, self.r_ppat: kind == "page" and adv,
         }
         for row, on in shown.items():
             self.form.setRowVisible(row, on)
-        self.help.setText({
+        self.help.setText(self._help_text())
+        self.adjustSize()
+
+    def _help_text(self):
+        kind = self.kind.currentData()
+        prefix = self.tprefix.text().strip()
+        if kind == "github" and prefix:
+            return _("Zypp Desk looks at the newest release of the project whose tag starts with “{prefix}” and takes "
+                     "the file of this package.").format(prefix=prefix)
+        return {
             "github": _("Zypp Desk looks at the latest release of the project and takes the file of this package."),
             "url": _("An address that always gives the latest file. When it does not say the version, Zypp Desk "
                      "notices when the file changes."),
             "page": _("Zypp Desk reads the links written on the page and takes the newest one that matches. A .zip "
                       "with the RPM inside also works."),
             "manual": _("Zypp Desk will not look for new versions of this package."),
-        }[kind])
-        self.adjustSize()
+        }[kind]
 
     def _package_changed(self, name, keep_folder=False):
         name = name.strip()
@@ -315,6 +334,12 @@ class SourceDialog(QDialog):
         if not name or not need or (kind != "manual" and not self.folder.text().strip()):
             error_box(self, self.windowTitle(), _("Fill in every field. Addresses must start with https://."))
             return
+        prefix = self.tprefix.text().strip()
+        if kind == "github" and prefix and websources.clean_tag_prefix(prefix) != prefix:
+            self.adv.setChecked(True)
+            error_box(self, self.windowTitle(), _("The beginning of the tags can only have letters, numbers and the "
+                                                  "signs . _ - / + @, and it starts with a letter or a number."))
+            return
         if kind in ("github", "page"):
             pattern = self.gpattern.text() if kind == "github" else self.ppattern.text()
             try:
@@ -338,7 +363,7 @@ class SourceDialog(QDialog):
         folder = self.folder.text().strip()
         if kind == "github":
             return websources.new_source(name, kind, folder, repo=self.repo.text().strip(),
-                                         pattern=self.gpattern.text().strip())
+                                         pattern=self.gpattern.text().strip(), tag_prefix=self.tprefix.text().strip())
         if kind == "url":
             return websources.new_source(name, kind, folder, url=self.url.text().strip())
         if kind == "page":
@@ -806,6 +831,8 @@ class WebSourcesPage(Page):
         rows = []
         if kind == "github":
             rows.append((_("GitHub project"), link(f"https://github.com/{s['repo']}", s["repo"])))
+            if s.get("tag_prefix"):
+                rows.append((_("Only tags that start with"), f"<code>{e(s['tag_prefix'])}</code>"))
         elif kind == "url":
             rows.append((_("Download address"), link(s["url"])))
         elif kind == "page":

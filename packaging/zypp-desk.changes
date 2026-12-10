@@ -1,4 +1,17 @@
 -------------------------------------------------------------------
+Thu Dec 10 14:10:39 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 0.9.5: one program of a GitHub project that publishes
+  several
+  * Programs from the web: a GitHub source can follow only the
+    releases whose tag starts with a given text ("desktop-v" for the
+    desktop app of bitwarden/clients); the version is what follows it.
+    It is under "Advanced" in "Edit…", it is saved in the move file
+    (.zdesk), and a text that is not a plain tag beginning is refused
+  * The answer of GitHub for the list of releases is kept trimmed in
+    the cache, with its ETag
+
+-------------------------------------------------------------------
 Mon Dec 07 09:54:31 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 0.9.4: Repositories counts again after a change

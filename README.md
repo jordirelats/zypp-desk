@@ -74,7 +74,8 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
   first, and the bugs reported since it came out.
 - **Leap and Slowroll.** Leap is updated with patches and `zypper update`, never `dup`, and the move
   to a newer Leap is offered when it comes out.
-- **Programs from the web.** Follow programs you install from RPM files: from GitHub releases, a
+- **Programs from the web.** Follow programs you install from RPM files: from GitHub releases (also
+  one program of a project that publishes several, by the beginning of its tags), a
   fixed download address or a download page (a .zip with the RPM inside works too). Zypp Desk
   finds new versions, downloads them over https only, checks the SHA-256 when it is published,
   the package name and the signature, and queues them.

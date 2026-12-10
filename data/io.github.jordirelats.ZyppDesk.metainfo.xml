@@ -68,6 +68,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="0.9.5" date="2026-12-10">
+      <description>
+        <p>Programs from the web can follow a GitHub project that publishes several programs, each with tags of its
+          own: only the releases whose tag starts with a given text, such as “desktop-v”.</p>
+      </description>
+    </release>
     <release version="0.9.4" date="2026-12-07">
       <description>
         <p>After removing repositories, Repositories counts again: the ones that are gone no longer count as working

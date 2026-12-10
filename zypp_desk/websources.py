@@ -4,7 +4,9 @@
 zypper cannot know that a new version of a program exists if its RPM came from a folder. A web source says
 where to look and which file to take:
 
-- "github": the latest release of a GitHub project; GitHub publishes the SHA-256 of each file.
+- "github": the latest release of a GitHub project; GitHub publishes the SHA-256 of each file. A project that
+  publishes several programs (tags such as "web-v…", "desktop-v…") is followed with a tag prefix: the newest
+  release whose tag starts with it, and the version is what follows the prefix.
 - "url": a fixed address that always gives the latest file (some vendors offer one). The version is read
   from the address it redirects to, when it has one.
 - "page": a download page; the newest link that matches a pattern is taken.
@@ -42,6 +44,9 @@ from .backend import ENV_C, vercmp
 from .i18n import _, ngettext
 
 API = "https://api.github.com/repos/{repo}/releases/latest"
+RELEASES = "https://api.github.com/repos/{repo}/releases?per_page=100"  # newest first; GitHub gives 100 at most
+# a tag prefix: what git allows in a tag name, short, without spaces or anything a shell or a pattern would read
+TAG_PREFIX_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/+@-]{0,99}")
 USER_AGENT = f"ZyppDesk/{VERSION}"
 TYPES = ("github", "url", "page", "manual")
 MAX_PAGE = 4 * 1024 * 1024
@@ -78,10 +83,12 @@ def save(sources):
     tmp.replace(p)
 
 
-def new_source(package, kind, folder="", *, repo="", pattern="", url="", page="", note=""):
+def new_source(package, kind, folder="", *, repo="", pattern="", url="", page="", note="", tag_prefix=""):
     s = {"package": package, "type": kind, "folder": folder}
     if kind == "github":
         s.update(repo=repo, pattern=pattern)
+        if tag_prefix:
+            s["tag_prefix"] = tag_prefix
     elif kind == "url":
         s.update(url=url)
     elif kind == "page":
@@ -97,7 +104,8 @@ def origin_text(source):
     """Where a source looks, in a few words, for the table."""
     t = source.get("type", "github")
     if t == "github":
-        return "github.com/" + source.get("repo", "")
+        prefix = source.get("tag_prefix") or ""
+        return "github.com/" + source.get("repo", "") + (f" · {prefix}…" if prefix else "")
     if t == "url":
         return urllib.parse.urlsplit(source.get("url", "")).netloc
     if t == "page":
@@ -320,10 +328,10 @@ def _http_cache():
         return {}
 
 
-def _get_json(url):
+def _get_json(url, keep=None):
     """GitHub's answer, asked with the ETag of the last one: an unchanged answer (304) does not count
     against the 60 questions an hour GitHub allows without an account. When the limit is reached, the
-    last answer is used if there is one."""
+    last answer is used if there is one. keep: what to keep of the answer (it is kept in the cache too)."""
     with _http_lock:
         entry = _http_cache().get(url)
     if not url.startswith("https://"):
@@ -335,6 +343,8 @@ def _get_json(url):
         with https_open(urllib.request.Request(url, headers=headers)) as r:
             data = json.load(r)
             etag = r.headers.get("ETag")
+        if keep:
+            data = keep(data)
     except urllib.error.HTTPError as e:
         if e.code == 304 and entry:
             return entry["data"]
@@ -421,15 +431,54 @@ def _pattern(source, flags=0):
     return re.compile(source["pattern"], flags)
 
 
+def clean_tag_prefix(value):
+    """A tag prefix that can be used ("desktop-v"), or "" for anything else."""
+    value = value.strip() if isinstance(value, str) else ""
+    return value if TAG_PREFIX_RE.fullmatch(value) else ""
+
+
+def _release_fields(releases):
+    """What is used of GitHub's list of releases: no drafts nor pre-releases, and only the fields read here (the
+    whole answer of a project with many releases is some megabytes, and it is kept in the cache)."""
+    out = []
+    for r in releases if isinstance(releases, list) else []:
+        if not isinstance(r, dict) or r.get("draft") or r.get("prerelease"):
+            continue
+        out.append({"tag_name": r.get("tag_name"), "published_at": r.get("published_at"),
+                    "html_url": r.get("html_url"),
+                    "assets": [{k: a.get(k) for k in ("name", "browser_download_url", "size", "digest")}
+                               for a in r.get("assets") or [] if isinstance(a, dict)]})
+    return out
+
+
+def _release(source):
+    """The release to look at, and the tag prefix: the latest release, or, with a prefix, the newest one whose
+    tag starts with it (as the latest one: no drafts nor pre-releases)."""
+    raw = source.get("tag_prefix") or ""
+    prefix = clean_tag_prefix(raw)
+    if raw and not prefix:
+        raise ValueError(_("The beginning of the tags chosen for {name} cannot be used: change it with “Edit {name}…”.").format(
+            name=source.get("package") or "?"))
+    if not prefix:
+        return _get_json(API.format(repo=source["repo"])), ""
+    rels = _get_json(RELEASES.format(repo=source["repo"]), keep=_release_fields)
+    rel = next((r for r in rels if isinstance(r.get("tag_name"), str) and r["tag_name"].startswith(prefix)), None)
+    if rel is None:
+        raise ValueError(_("None of the last 100 releases of {repo} has a tag that starts with “{prefix}”.").format(
+            repo=source["repo"], prefix=prefix))
+    return rel, prefix
+
+
 def _check_github(source):
-    rel = _get_json(API.format(repo=source["repo"]))
+    rel, prefix = _release(source)
     tag = rel.get("tag_name") or ""
     rx = _pattern(source)
     asset = next((a for a in rel.get("assets", []) if isinstance(a.get("name"), str)
                   and len(a["name"]) <= NAME_MAX and rx.search(a["name"])), None)
     digest = (asset or {}).get("digest") or ""
     return {
-        "tag": tag, "version": re.sub(r"^[vV]", "", tag), "published": (rel.get("published_at") or "")[:10],
+        "tag": tag, "version": re.sub(r"^[vV]", "", tag[len(prefix):]),
+        "published": (rel.get("published_at") or "")[:10],
         "page": rel.get("html_url", ""),
         "asset": asset["name"] if asset else None, "url": asset["browser_download_url"] if asset else None,
         "size": asset.get("size") if asset else None,
