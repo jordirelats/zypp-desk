@@ -3,7 +3,7 @@
 
 APP_ID = "io.github.jordirelats.ZyppDesk"
 APP_NAME = "Zypp Desk"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 # Where the privileged helper may be installed (packaged first, then a local install).
 HELPER_PATHS = (

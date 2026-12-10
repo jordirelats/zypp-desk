@@ -68,6 +68,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="1.0.1" date="2026-12-10">
+      <description>
+        <p>Looking for a repository on the authors' web sites finds the site of more programs on Flathub (Bitwarden,
+          from com.bitwarden.desktop), and no longer reads download buttons that lead to programs for other systems as
+          if they were pages.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-10">
       <description>
         <p>Ready for openSUSE Factory, and safer:</p>

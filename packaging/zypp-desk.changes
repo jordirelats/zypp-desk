@@ -1,4 +1,20 @@
 -------------------------------------------------------------------
+Thu Dec 10 20:25:02 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 1.0.1: the authors' web sites
+  * The web site of a program is also found from a Flathub app whose
+    maker in its ID is the name (com.bitwarden.desktop for
+    bitwarden), or whose name starts with it; verified apps first. A
+    name that only starts with the word is not trusted
+  * Download buttons that lead to a file to download (a program, an
+    archive) are no longer read as pages: an answer sent as an
+    attachment, of a type that is not text, or starting with NUL
+    bytes stops before more is read, and does not count as one of the
+    pages of the site
+  * Links whose query names another system (platform=windows) are not
+    followed, and addresses written in HTML with &amp; are read with &
+
+-------------------------------------------------------------------
 Thu Dec 10 17:13:40 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 1.0.0: ready for openSUSE Factory

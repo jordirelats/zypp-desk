@@ -108,6 +108,10 @@ class Error(Exception):
     pass
 
 
+class NotAPage(Error):
+    """What an address gives is a file to download (a program, an archive), not a page to read."""
+
+
 class Cancelled(Exception):
     """The search was stopped (a newer search, or the window closed). Not an Error: nothing catches it on the
     way out of search()."""
@@ -124,7 +128,28 @@ def _check_cancel():
 
 # ------------------------------------------------------------------ network
 
-def _open(url, limit, headers=None):
+# what a page to read may be sent as, besides text/…: an install script or a page's JavaScript may hold the zypper
+# commands too; README.md, .txt and .repo files come as text/plain or as any type at all
+_PAGE_TYPES = ("application/xhtml+xml", "application/xml", "application/json", "application/javascript",
+               "application/ecmascript", "application/x-javascript", "application/x-sh", "application/x-shellscript",
+               "application/yaml", "application/x-yaml", "application/toml", "application/markdown")
+_TEXT_FILES = (".md", ".txt", ".repo", ".sh")
+
+
+def _not_a_page(url, final, headers):
+    """True when the answer's headers say it is a file to download, not a page: sent as an attachment, or of a
+    type that is not text (a download button that leads to a program or an archive)."""
+    if "attachment" in (headers.get("Content-Disposition") or "").lower():
+        return True
+    ctype = (headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+    if not ctype or ctype.startswith("text/") or ctype in _PAGE_TYPES or ctype.endswith(("+xml", "+json")):
+        return False
+    return not any(urllib.parse.urlsplit(u).path.endswith(_TEXT_FILES) for u in (url, final))
+
+
+def _open(url, limit, headers=None, page=False):
+    """(body, final address); at most limit + 1 bytes are read. page: the address is a page to read, and a
+    file to download (_not_a_page, or a start with NUL bytes) ends with NotAPage before more is read."""
     if not url.startswith("https://"):
         raise Error(_("Only https addresses are allowed."))
     _check_cancel()
@@ -132,12 +157,16 @@ def _open(url, limit, headers=None):
     try:
         with https_open(req, timeout=TIMEOUT) as r:
             final = r.geturl()
+            if page and _not_a_page(url, final, r.headers):
+                raise NotAPage()
             parts, got = [], 0
             while got <= limit:  # in pieces: a stopped search does not finish a big download
                 _check_cancel()
                 piece = r.read(min(CHUNK, limit + 1 - got))
                 if not piece:
                     break
+                if page and not parts and b"\0" in piece[:4096]:
+                    raise NotAPage()
                 parts.append(piece)
                 got += len(piece)
             body = b"".join(parts)
@@ -291,21 +320,57 @@ def _plain(name):
     return re.sub(r"[^a-z0-9]", "", (name or "").lower())
 
 
+# names in the middle of an app ID that say where it is hosted or which desktop it belongs to, not whose it is
+_ID_NOT_VENDOR = {"github", "gitlab", "codeberg", "sourceforge", "sourcehut", "flathub", "freedesktop", "gnome",
+                  "kde", "app", "apps", "desktop"}
+
+
+def _id_vendor(app_id):
+    """The names in the middle of an app ID that may be its makers' (bitwarden in com.bitwarden.desktop, the
+    user in io.github.user.App), in the plain form of _plain."""
+    return {_plain(p) for p in app_id.split(".")[1:-1]} - _ID_NOT_VENDOR - {""}
+
+
+def _flathub_match(term, hits):
+    """(app, trusted) of the Flathub app that this name means, or (None, False). First an app whose whole name
+    or last part of its ID is the name (zed, dev.zed.Zed). Then, only when there is none, one whose maker in its
+    ID is the name (com.bitwarden.desktop) or whose name starts with it as a word (Bitwarden Password Manager);
+    verified apps first. trusted: the app is verified and the name is the whole name, the last part of the ID or
+    its maker (Flathub verified that maker's site); a name that only starts with the word is not trusted."""
+    t = _plain(term)
+    if not t:
+        return None, False
+    for h in hits:
+        if _plain(h["name"]) == t or _plain(h["app_id"].rsplit(".", 1)[-1]) == t:
+            return h, bool(h.get("verified"))
+    loose = []
+    for h in hits:
+        by_maker = t in _id_vendor(h["app_id"])
+        words = (h["name"] or "").split()
+        by_word = bool(words) and _plain(words[0]) == t
+        if by_maker or by_word:
+            loose.append((h, by_maker))
+    loose.sort(key=lambda x: not x[0].get("verified"))  # stable: Flathub's order among the same kind
+    if not loose:
+        return None, False
+    h, by_maker = loose[0]
+    return h, bool(h.get("verified")) and by_maker
+
+
 def _flathub_homepage(term):
-    """(home page, app ID, verified) of the Flathub app with this name, or (None, None, False)."""
+    """(home page, app ID, trusted) of the Flathub app with this name (_flathub_match), or (None, None, False)."""
     try:
         hits = online.search_flathub(term)
     except online.SearchError:
         return None, None, False
-    t = _plain(term)
-    for h in hits:
-        if _plain(h["name"]) == t or _plain(h["app_id"].rsplit(".", 1)[-1]) == t:
-            try:
-                d = json.loads(_get(f"https://flathub.org/api/v2/appstream/{h['app_id']}"))
-            except (Error, ValueError):
-                return None, None, False
-            return (d.get("urls") or {}).get("homepage"), h["app_id"], bool(h.get("verified"))
-    return None, None, False
+    h, trusted = _flathub_match(term, hits)
+    if h is None:
+        return None, None, False
+    try:
+        d = json.loads(_get(f"https://flathub.org/api/v2/appstream/{h['app_id']}"))
+    except (Error, ValueError):
+        return None, None, False
+    return (d.get("urls") or {}).get("homepage"), h["app_id"], trusted
 
 
 def _github(url):
@@ -365,10 +430,10 @@ def sites(term):
                _("address of the package {name} in the repository {repo}").format(name=term, repo=repo))
         follow_github(url, how, origin, repo)
     _check_cancel()
-    home, app, verified = _flathub_homepage(term)
+    home, app, trusted = _flathub_homepage(term)
     if home:
         follow_github(home, _("home page of {app} on Flathub").format(app=app),
-                      FLATHUB_VERIFIED if verified else FLATHUB, app)
+                      FLATHUB_VERIFIED if trusted else FLATHUB, app)
     _check_cancel()
     if not out:
         g = _github_search(term)
@@ -416,7 +481,7 @@ class _Page(HTMLParser):
 
 
 def _read_page(url):
-    body, final = _open(url, MAX_PAGE)
+    body, final = _open(url, MAX_PAGE, page=True)
     text = body[:MAX_PAGE].decode("utf-8", "replace")
     if url.endswith((".md", ".txt", ".repo")) or not re.search(r"<(html|body|div|p)\b", text[:4096], re.I):
         return final, text, []
@@ -426,7 +491,8 @@ def _read_page(url):
     except Exception:  # a broken page: what was read so far
         pass
     links = [(urllib.parse.urljoin(final, h), t) for h, t in p.links]
-    return final, "".join(p.text), links + [(h, "") for h in re.findall(_URL, text)]
+    # an address written in the HTML has its & written as &amp;
+    return final, "".join(p.text), links + [(html.unescape(h), "") for h in re.findall(_URL, text)]
 
 
 def _base_domain(host):
@@ -442,8 +508,10 @@ def _same_site(url, site):
 
 
 def _link_score(url, text):
-    path = urllib.parse.urlsplit(url).path
-    if _BAD_LINK.search(path) or _BAD_LINK.search(text) or _LOCALE.match(path) or path.endswith(".xml"):
+    parts = urllib.parse.urlsplit(url)
+    path, query = parts.path, urllib.parse.unquote(parts.query)  # ?platform=windows is a page for Windows too
+    if (_BAD_LINK.search(path) or _BAD_LINK.search(query) or _BAD_LINK.search(text) or _LOCALE.match(path)
+            or path.endswith(".xml")):
         return 0
     hits = _GOOD_LINK.findall(path) + _GOOD_LINK.findall(text)
     return sum(3 if h.lower() == "linux" else 1 for h in hits)
