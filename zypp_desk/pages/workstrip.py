@@ -33,7 +33,7 @@ from ..runner import Step, zypper_subcommand
 from ..style import GREEN, ORANGE, RED
 from ..ui import icon
 
-STYLE = "#workstrip { background: rgba(61,174,233,0.12); border-top: 1px solid #3daee9; }"
+STYLE = "#workstrip { background: palette(window); border-bottom: 1px solid palette(mid); }"
 TRACK = QColor(127, 140, 141, 64)  # rgba(127,140,141,0.25)
 SHOW_AFTER_MS = 500  # a run that ends sooner never shows the band (no flicker for quick reads)
 CLOCK_MS = 1000  # the time, the processor and the window's title: once a second, never more
@@ -717,6 +717,105 @@ class PhaseBar(QWidget):
         p.end()
 
 
+class PhaseBoxes(PhaseBar):
+    """The phases as boxes like the routine's on Updates (StepBox): a number, ✓ when done, "…" while it runs; the
+    box that runs fills with blue as far as its count goes, and says the count under its name. Painted, every text
+    shortened with "…": it never widens the window."""
+
+    BOX_GAP = 8
+    PAD = 8
+    BADGE = 20
+    STYLES = {"pending": (None, None), "running": (QColor(61, 174, 233), QColor(61, 174, 233, 36)),
+              "done": (QColor(39, 174, 96), QColor(39, 174, 96, 20)),
+              "failed": (QColor(218, 68, 83), QColor(218, 68, 83, 20))}
+
+    def __init__(self, parent=None):
+        super().__init__(parent, labels=True)
+        self.number = QFont(self.font())
+        self.number.setBold(True)
+        self.number.setPointSizeF(self.number.pointSizeF() * 0.85)
+        self.name = QFont(self.font())
+        self.name.setBold(True)
+
+    def _height(self):
+        return self.PAD * 2 + QFontMetrics(self.name).height() + 2 + QFontMetrics(self.small).height()
+
+    def sizeHint(self):
+        return QSize(300, self._height())
+
+    def minimumSizeHint(self):
+        return QSize(80, self._height())
+
+    def paintEvent(self, ev):
+        n = len(self.phases)
+        if not n:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = self.palette()
+        grey = pal.color(QPalette.ColorRole.PlaceholderText)
+        mid = pal.color(QPalette.ColorRole.Mid)
+        text = pal.color(QPalette.ColorRole.WindowText)
+        W, H = self.width(), self.height() - 1
+        seg = (W - self.BOX_GAP * (n - 1)) / n
+        fm_name, fm_small = QFontMetrics(self.name), QFontMetrics(self.small)
+        for i, ph in enumerate(self.phases):
+            x = i * (seg + self.BOX_GAP)
+            rect = QRectF(x + 0.5, 0.5, seg - 1, H - 1)
+            border, bg = self.STYLES.get(ph.state, (None, None))
+            path = QPainterPath()
+            path.addRoundedRect(rect, 5, 5)
+            if bg is not None:
+                p.fillPath(path, bg)
+            if ph.state == "running":
+                p.save()
+                p.setClipPath(path)
+                if ph.frac is not None:
+                    p.fillRect(QRectF(rect.x(), rect.y(), rect.width() * max(0.0, min(1.0, ph.frac)),
+                                      rect.height()), QColor(61, 174, 233, 87))
+                else:  # no count: a piece that goes back and forth, so that it never looks stuck
+                    w = rect.width() * 0.3
+                    k = (self.t % 1.6) / 0.8
+                    k = k if k <= 1 else 2 - k
+                    p.fillRect(QRectF(rect.x() + (rect.width() - w) * k, rect.y(), w, rect.height()),
+                               QColor(61, 174, 233, 60))
+                p.restore()
+            p.setPen(border if border is not None else mid)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
+            # the badge: ✓, ✕, … or the number
+            b = QRectF(x + self.PAD, self.PAD, self.BADGE, self.BADGE)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(border if border is not None else pal.color(QPalette.ColorRole.Highlight))
+            p.drawEllipse(b)
+            p.setPen(QColor("white"))
+            p.setFont(self.number)
+            mark = {"done": "✓", "failed": "✕", "running": "…"}.get(ph.state, str(i + 1))
+            p.drawText(b, int(Qt.AlignmentFlag.AlignCenter), mark)
+            tx = x + self.PAD + self.BADGE + 8
+            tw = max(10, x + seg - self.PAD - tx)
+            p.setFont(self.name)
+            p.setPen(text if ph.state != "pending" else grey)
+            p.drawText(QRectF(tx, self.PAD - 1, tw, fm_name.height()),
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                       fm_name.elidedText(ph.name, Qt.TextElideMode.ElideRight, int(tw)))
+            if ph.state == "running":
+                line = ph.count or _("running…")
+            elif ph.state == "done":
+                line = pgettext("phase box", "done")
+            elif ph.state == "failed":
+                line = pgettext("phase box", "failed")
+            else:
+                line = ""
+            if line:
+                p.setFont(self.small)
+                p.setPen(grey if ph.state != "running" else text)
+                p.drawText(QRectF(tx, self.PAD + fm_name.height() + 1, tw, fm_small.height()),
+                           int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                           fm_small.elidedText(line, Qt.TextElideMode.ElideRight, int(tw)))
+        p.end()
+
+
 # ------------------------------------------------------------------ the band
 class WorkStrip(QFrame):
     """The band. MainWindow calls begin(steps) when a run starts and end() when it ends; the runner's signals do
@@ -752,6 +851,7 @@ class WorkStrip(QFrame):
         self._last_frac = {}
         self._phase_key = None
         self._shown = False  # the band has shown for this run: from then on, the title and the task bar follow it
+        self.covered = False  # the page in front shows this run itself (the routine's boxes): the band stays hidden
         self._warn = False  # the line about the silence is orange
 
         v = QVBoxLayout(self)
@@ -774,7 +874,7 @@ class WorkStrip(QFrame):
         top.addWidget(self.right)
         self._top = top
         v.addLayout(top)
-        self.bar = PhaseBar(self)  # several phases: under it, with their names (treballant-v2-G)
+        self.bar = PhaseBoxes(self)  # several phases: boxes under it, like the routine's (treballant-v2-G)
         v.addWidget(self.bar)
         self.quiet = QLabel(self)
         self.quiet.setTextFormat(Qt.TextFormat.PlainText)
@@ -872,11 +972,21 @@ class WorkStrip(QFrame):
         self._set_quiet("")
         self.taskbar.hide()
 
+    def set_covered(self, covered):
+        """The page in front shows this run in its own boxes (Updates, the routine): the band hides there, and shows
+        again on any other page. The title of the window, the task bar and the boxes keep following it."""
+        self.covered = bool(covered)
+        if self.covered:
+            self.hide()
+        elif self.active and self._shown:
+            self.show()
+
     def _show_now(self):
         if self.active:
             self._shown = True
             self._refresh(emit=True)
-            self.show()
+            if not self.covered:
+                self.show()
             self._anim.start()
 
     # ------------------------------------------------ what the run is doing

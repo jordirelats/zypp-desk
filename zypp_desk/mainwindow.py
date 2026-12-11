@@ -725,15 +725,16 @@ class MainWindow(QMainWindow):
         if self.remote_band is not None:
             rv.addWidget(self.remote_band)
         rv.addWidget(header)
+        # while something runs: what it does, its phases and how long, also with the terminal hidden; at the top,
+        # with boxes like the routine's on Updates (hidden there while the routine's own boxes show the run)
+        self.workstrip = WorkStrip(self.runner, right)
+        self.workstrip.progress.connect(self._work_progress)
+        rv.addWidget(self.workstrip)
         # after a change that touched packages: what it did, "Show what it did" and "Undo…"
         from .pages.operations import OperationBand
         self.op_band = OperationBand(self, right)
         rv.addWidget(self.op_band)
         rv.addWidget(self.split, 1)
-        # while something runs: what it does, its phases and how long, also with the terminal hidden
-        self.workstrip = WorkStrip(self.runner, right)
-        self.workstrip.progress.connect(self._work_progress)
-        rv.addWidget(self.workstrip)
         rv.addWidget(qbar)
 
         central = QWidget(self)
@@ -781,6 +782,16 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(400, self._warn_old_helper)
 
     # ------------------------------------------------ navigation
+    def _cover_strip(self):
+        """The band at the bottom is hidden while Updates is in front and the run is the one its boxes show (the
+        routine, in parts): the progress is shown once, up there."""
+        up = self.pages.get("updates")
+        shown = list(getattr(up, "run_steps", None) or []) if up is not None else []
+        steps = self.workstrip.steps if self.workstrip.active else []
+        covered = (bool(steps) and self.stack.currentWidget() is self._wrap.get("updates")
+                   and all(any(s is r for r in shown) for s in steps))
+        self.workstrip.set_covered(covered)
+
     def go(self, key, run_routine=False):
         if key in getattr(self, "unavailable", ()):
             return
@@ -795,6 +806,7 @@ class MainWindow(QMainWindow):
         for k, b in self.foot.items():
             b.setChecked(k == key)
         self.stack.setCurrentWidget(self._wrap[key])
+        self._cover_strip()
         self.page_title.set_full_text(page.title)
         self.page_title.setToolTip(page.title)
         # the whole title, unless it is very long: the buttons wrap first
@@ -905,6 +917,7 @@ class MainWindow(QMainWindow):
         self._op = None
         self._set_busy(True)
         self.workstrip.begin(steps)
+        self._cover_strip()
         if operations.changes_packages(steps):
             # what is installed before it, to know afterwards what it did (and to undo it): the list taken at
             # start or after the last run, unless something changed the packages since. Then it is read again
