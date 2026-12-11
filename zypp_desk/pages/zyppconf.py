@@ -30,7 +30,7 @@ def _texts():
         "multiversion.kernels": (_("Kernels to keep"),
                                  _("So you can start with the previous one if the new one fails.")),
         "download.max_concurrent_connections": (_("Connections per download"),
-                                                _("Each file comes from several mirrors at once.")),
+                                                _("zypper downloads several files at once, each from one server.")),
         "download.max_download_speed": (_("Maximum download speed"), _("So updates do not fill your connection.")),
         "solver.dupAllowVendorChange": (_("Allow changing vendor when updating"),
                                         _("For example, moving VLC from openSUSE to VideoLAN.")),
@@ -46,8 +46,8 @@ def _tooltips():
                                  "documentation. Off is like always adding --no-recommends."),
         "multiversion.kernels": _("After a kernel update, the old kernels are removed (zypper purge-kernels): "
                                   "these are the ones that stay."),
-        "download.max_concurrent_connections": _("zypper downloads a file from several mirrors at once. "
-                                                 "Fewer connections are gentler with a slow network."),
+        "download.max_concurrent_connections": _("zypper downloads several files at once, each from one server. Fewer "
+                                                 "connections are gentler with a slow network."),
         "download.max_download_speed": _("A limit leaves room for a video call or other downloads while zypper "
                                          "is working."),
         "solver.dupAllowVendorChange": _("Off is safer: an update (dup) keeps every package from the vendor it "

@@ -33,7 +33,7 @@ from .. import (appicons, backend, diskspace, distro, firmware, flatpak, heaps, 
                question, repostate, routine, unneeded, websources, zyppconf)
 from ..i18n import _, ngettext, pgettext
 from ..txqueue import Action
-from ..runner import Step, helper_version
+from ..runner import PKEXEC_CANCELLED, Step, helper_version
 from ..simulation import CATEGORIES, disk_text, human_size, parse_dry_run, problems_key, summary_lines
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
@@ -1106,6 +1106,8 @@ STATE_STYLE = {
     "stopping": ("–", ORANGE, "rgba(246,116,0,0.10)"),
     # zypper stopped on a dependency problem: the problem window is open (_routine_problem)
     "problem": ("!", ORANGE, "rgba(246,116,0,0.10)"),
+    # an optional step that did not work: nothing is wrong with the run (the servers' test)
+    "warning": ("!", ORANGE, "rgba(246,116,0,0.10)"),
 }
 # "Will stop after this step": the pressed Stop button keeps saying what it set, in orange, until the run ends
 STOPPING_CSS = (f"QPushButton:disabled {{ color: {ORANGE}; border: 1px solid {ORANGE}; border-radius: 7px; "
@@ -1179,11 +1181,14 @@ class StepBox(QFrame):
                 self.state_lbl.setText(text)
             return
         self._fill = a
-        b = min(1.0, a + 0.0005)
-        self.setStyleSheet(
-            "#step { border: 1px solid palette(highlight); border-radius: 5px; background: qlineargradient(x1:0, "
-            f"y1:0, x2:1, y2:0, stop:0 rgba(61,174,233,0.34), stop:{a:.4f} rgba(61,174,233,0.34), stop:{b:.4f} "
-            "rgba(61,174,233,0.05), stop:1 rgba(61,174,233,0.05)); }")
+        full, empty = "rgba(61,174,233,0.34)", STATE_STYLE["running"][2]  # the part to go: the running box's own
+        if a >= 0.999:  # two stops at 1.0 would make Qt draw a fade: full is one colour
+            bg = full
+        else:
+            b = min(1.0, a + 0.0005)
+            bg = (f"qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {full}, stop:{a:.4f} {full}, stop:{b:.4f} "
+                  f"{empty}, stop:1 {empty})")
+        self.setStyleSheet(f"#step {{ border: 1px solid palette(highlight); border-radius: 5px; background: {bg}; }}")
         if text:
             self.state_lbl.setText(text)
 
@@ -1789,6 +1794,8 @@ class UpdatesPage(Page):
         self._band_stale = False
         for i, st in enumerate(steps, 1):
             box = (ExtraStepBox if getattr(st, "extra", False) else StepBox)(i, st, self)
+            if getattr(st, "mirrors_test", False):
+                self._test_box_look(box)
             self.boxes.append(box)
             self.strip.addWidget(box)
         self.extra_boxes = []
@@ -2319,7 +2326,7 @@ class UpdatesPage(Page):
             # the boxes of the band follow the steps of the run: the routine's, then the extra commands
             self.boxes = self.boxes + [b for b in self.extra_boxes if b is not self._extra_note]
         # the servers tested before the first step that downloads (Settings › Downloads), with a box of its own
-        own = mirrors.insert(list(steps), self.ctx.settings, self._download_repos(), _("before the routine"))
+        own = mirrors.insert(list(steps), self.ctx.settings, None, _("before the routine"))
         self.run_steps = own + extra
         if len(own) > len(steps):
             self._add_test_box(own)
@@ -2337,12 +2344,6 @@ class UpdatesPage(Page):
             self._drop_phases()
             self._restore_band()  # the routine may have changed meanwhile
 
-    def _download_repos(self):
-        """The repositories the update downloads from, by the list of updates (None: every one, when it is not
-        known)."""
-        repos = {u.get("repo") for u in (getattr(self, "updates", None) or {}).values() if u.get("repo")}
-        return repos or None
-
     def _add_test_box(self, steps):
         """The box of the servers' test, in the band of a run of the saved routine (its boxes follow the routine's
         steps: the test goes in before the step that downloads)."""
@@ -2350,26 +2351,36 @@ class UpdatesPage(Page):
         if k is None or k > len(self.boxes):
             return
         box = StepBox(k + 1, steps[k], self)
-        box.cmd_lbl.setStyleSheet("color: palette(placeholder-text);")  # not a command you could type
-        box.setToolTip(_("Before downloading, Zypp Desk asks each server of the openSUSE repositories for 1 MiB and "
-                         "does not use, for this download, the ones that do not answer, do not have today's files or "
-                         "are four times slower than the fastest. It asks for no password; leaving them aside does "
-                         "(the usual one). Settings › Downloads turns it off."))
+        self._test_box_look(box)
         at = self.strip.indexOf(self.boxes[k]) if k < len(self.boxes) else self.strip.count()
         self.strip.insertWidget(at, box)
         self.boxes.insert(k, box)
         self._renumber()
 
+    def _test_box_look(self, box):
+        """The box of the servers' test, in the saved routine's band and in a run's own (in parts): its second line
+        is not a command you could type, and its tooltip says what it does."""
+        box.cmd_lbl.setStyleSheet("color: palette(placeholder-text);")
+        box.cmd_lbl.setToolTip("")
+        box.setToolTip(_("Before downloading, Zypp Desk asks each server of the repositories for 1 MiB and does not "
+                         "use, for this download, the ones that do not answer, do not have today's files or are four "
+                         "times slower than the fastest. Testing asks for no password; leaving servers aside asks "
+                         "for the administrator password, like the other steps. Settings › Downloads turns it off."))
+
     def _test_box_done(self, box, st):
         """What the test found, on its box, with "Show them"."""
         res = getattr(st, "mirrors_result", None)
         lbl = box.state_lbl
+        no_password = st.state == "failed" and st.code in PKEXEC_CANCELLED
+        if no_password:  # nothing more ran: said as it is, in grey (the run did not work)
+            box.set_state("skipped", _("no password given: nothing was downloaded"))
+            return
         if res is None:
-            box.set_state(st.state if st.state in ("done", "failed", "skipped") else "done",
+            box.set_state(st.state if st.state in ("done", "skipped") else "warning",
                           _("no repository to test") if st.state == "done" else None)
             return
         tested, aside = mirrors.counts(res)
-        if st.state == "failed":
+        if st.state == "failed":  # optional: the download goes on with every server
             text = html.escape(_("the servers could not be left aside: zypper uses them all"))
         elif not res.get("answered"):
             text = html.escape(_("no server answered: zypper chooses them as usual"))
@@ -2377,9 +2388,10 @@ class UpdatesPage(Page):
             text = html.escape(ngettext("{n} tested", "{n} tested", tested).format(n=tested) + " · " + (
                 ngettext("{n} not used in this download", "{n} not used in this download", aside).format(n=aside)
                 if aside else _("all of them used")))
-        box.set_state("failed" if st.state == "failed" else "done")
+        box.set_state("warning" if st.state == "failed" else "done")
         lbl.setTextFormat(Qt.TextFormat.RichText)
-        lbl.setText(text + " · <a href='#'>" + html.escape(pgettext("servers", "Show them")) + "</a>")
+        link = html.escape(pgettext("servers", "Show them")).replace(" ", "&nbsp;")  # one link, never two lines
+        lbl.setText(text + "&nbsp;· <a href='#'>" + link + "</a>")
         if not getattr(lbl, "_linked", False):
             lbl._linked = True
             lbl.linkActivated.connect(lambda _href, st=st: self._show_tested(st))
@@ -2393,7 +2405,9 @@ class UpdatesPage(Page):
         if not getattr(self, "_running", False) or getattr(self, "_cleaning", False):
             return
         if 0 <= i < len(self.boxes) and shiboken6.isValid(self.boxes[i]) and self.boxes[i].state == "running":
-            words = f"{text} · {round(100 * frac)} %" if text else f"{round(100 * frac)} %"
+            # the number and its "%" never on two lines (the translations keep their space a fixed one)
+            pct = _("{pct}%").format(pct=round(100 * frac)).replace(" ", "\u00a0")
+            words = f"{text}\u00a0· {pct}" if text else pct
             self.boxes[i].set_fill(frac, words)
 
     def _routine_space(self, info, err):
@@ -3812,7 +3826,8 @@ class UpdatesPage(Page):
         elif key == "parts":
             self._run_parts(job, plan)
         elif key == "download":
-            self.ctx.run([_copy(job["download"])], t["download"],
+            self.ctx.run(mirrors.insert([_copy(job["download"])], self.ctx.settings, None, _("before the download")),
+                         t["download"],
                          on_done=lambda ok: self._downloaded(job, ok))
         elif key == "remind":
             self._remind_tomorrow(job)
@@ -3846,7 +3861,7 @@ class UpdatesPage(Page):
             chain[0].cond = "always"  # nothing before it in this run
         part_steps = chain[:parts]
         # the servers tested before the first step that downloads (Settings › Downloads)
-        chain = mirrors.insert(chain, self.ctx.settings, self._download_repos(),
+        chain = mirrors.insert(chain, self.ctx.settings, None,  # every repository: the list may be old
                                _("before “Update in parts”") if parts else _("before the update"))
         job["say"]("")  # "Looking at the free space…" and the like are over: the terminal says what runs
         web = list(job.get("web") or []) if job["routine"] else []

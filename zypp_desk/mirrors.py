@@ -7,11 +7,15 @@ from one of those mirrors, and a connection keeps its mirror until an error: a m
 where the others give 3) is never left, and an update of a few gigabytes takes hours.
 
 Before downloading, Zypp Desk asks every mirror of those repositories for the first MiB of the biggest file of the
-repository's metadata as zypper has it now: its name changes with every new version of the metadata, so a mirror
-without it does not have today's files. A mirror is left aside for this download when it does not answer, does not
-have that file, or is four times slower than the fastest mirror of the repository. The rule compares the mirrors with
-each other: on a slow connection they are all slow, and none is left aside for it. Nothing is left aside when no
-server answered at all, and never the repository's own address (zypper always uses it).
+repository's metadata of today: its name changes with every new version of the metadata, so a mirror without it does
+not have today's files. Which file that is comes from the repository's own address (its repomd.xml, a few KB, which
+the address serves itself); when that cannot be read, the one zypper has is used, and then a mirror without it is not
+left aside (zypper's copy may be the old one). A mirror is left aside for this download when it does not answer, does
+not have that file, or is four times slower than the fastest mirror of the repository. The rule compares the mirrors
+with each other: on a slow connection they are all slow, and none is left aside for it. Nothing is left aside when no
+server gave the file, and never the repository's own address (zypper always uses it). openSUSE's own address
+(cdn.opensuse.org) passes each file on to a mirror it chooses itself, which can still be a slow one: the test makes
+slow downloads rarer, it cannot rule them out. A repository without its own address keeps at least one mirror.
 
 The test needs no password: everything it reads is readable by everybody, and it writes nothing of the system. The
 root helper then takes those mirrors out of libzypp's cached lists (its verb mirrors-drop). zypper downloads a list
@@ -40,6 +44,10 @@ RAW = "/var/cache/zypp/raw"
 REPOS_D = "/etc/zypp/repos.d"
 PART = 1 << 20  # bytes asked to each server for its speed
 LIMIT = 5.0  # seconds for each request
+TOTAL = 25.0  # seconds for the whole test: what has not answered by then is not tested ("Stop now" ends it at once)
+MAX_MIRRORS = 20  # tested of each repository's list, in its order (a list someone changed may name thousands)
+LIST_MAX = 256 << 10  # bytes of a list of mirrors that is read (libzypp's are a few KB)
+REPOMD_MAX = 1 << 20  # bytes of a repomd.xml
 MIN_BYTES = 256 << 10  # a speed counts when it came from this much, or when the server took the whole time
 SLOWER = 4  # a mirror this many times slower than the fastest of its repository is left aside
 WORKERS = 6
@@ -49,6 +57,7 @@ REPOMD_NS = "{http://linux.duke.edu/metadata/repo}"
 # what the window may give the helper (the helper checks the same: helper/zypp-desk-helper)
 ALIAS_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:+@-]{0,99}")
 URL_RE = re.compile(r"https?://([A-Za-z0-9.-]{1,253})(:[0-9]{1,5})?/[!-~]{0,2000}")
+MAX_DROPS = 256  # pairs the helper takes at once (helper/zypp-desk-helper)
 # zypper subcommands that download packages
 _DOWNLOADING = {"install", "in", "update", "up", "dist-upgrade", "dup", "patch", "source-install", "si",
                 "install-new-recommends", "inr"}
@@ -73,32 +82,42 @@ def repositories(only=None, raw=None, repos_d=None):
             continue
         for alias in cp.sections():
             sec = cp[alias]
-            if sec.get("enabled", "1").strip() != "1" or (only is not None and alias not in only):
+            if not _true(sec.get("enabled", "1")) or (only is not None and alias not in only):
                 continue
             if not ALIAS_RE.fullmatch(alias):
                 continue
-            mirrors = _mirror_list(os.path.join(raw, alias, "mirrorlist"))
+            mirrors = _mirror_list(os.path.join(raw, alias, "mirrorlist"), MAX_MIRRORS)
             probe = _probe(os.path.join(raw, alias, "repodata", "repomd.xml"))
             if not mirrors or probe is None:
                 continue
             base = (sec.get("baseurl", "").split() or [""])[0]
             out.append(dict(alias=alias, name=sec.get("name", alias).strip() or alias, base=base,
                             mirrors=mirrors, probe=probe[0], size=probe[1]))
-    return out
+    return sorted(out, key=lambda r: (r["name"].casefold(), r["alias"]))
 
 
-def _mirror_list(path):
-    """The mirrors of libzypp's cached list, in its order, each once."""
+def _true(value):
+    """libzypp's reading of a yes in a .repo file (str::strToTrue)."""
+    return str(value).strip().lower() in ("1", "yes", "true", "on")
+
+
+def _mirror_list(path, limit=None):
+    """The mirrors of libzypp's cached list, in its order, each once (at most limit of them)."""
     try:
         with open(path, "rb") as f:
-            items = json.loads(f.read(1 << 20).decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
+            data = f.read(LIST_MAX + 1)
+        if len(data) > LIST_MAX:
+            return []
+        items = json.loads(data.decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError, RecursionError):
         return []
     out = []
     for it in items if isinstance(items, list) else []:
         url = it.get("url") if isinstance(it, dict) else None
         if isinstance(url, str) and URL_RE.fullmatch(url) and url not in out:
             out.append(url)
+            if limit and len(out) >= limit:
+                break
     return out
 
 
@@ -108,6 +127,17 @@ def _probe(path):
         root = ET.parse(path).getroot()
     except (OSError, ET.ParseError):
         return None
+    return _biggest(root)
+
+
+def _probe_text(data):
+    try:
+        return _biggest(ET.fromstring(data))
+    except (ET.ParseError, ValueError):
+        return None
+
+
+def _biggest(root):
     best = None
     for d in root.findall(f"{REPOMD_NS}data"):
         loc = d.find(f"{REPOMD_NS}location")
@@ -131,11 +161,30 @@ def probe_url(mirror, href):
 
 
 # ------------------------------------------------------------------ one request
+def _inside(host):
+    """True for an address of this computer or of the home network written as such (127.0.0.1, 192.168.1.1,
+    localhost, fe80::…): a server of a list has no business sending the test there."""
+    import ipaddress
+    host = (host or "").strip("[]").lower()
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_unspecified or ip.is_multicast
+
+
 class _NoRedirectToOther(urllib.request.HTTPRedirectHandler):
-    """Only to http and https (urllib already refuses other schemes; said here too)."""
+    """Only to http and https (urllib already refuses other schemes; said here too), at most 3 times, and never
+    from a server out there to an address of this computer or the home network."""
+    max_redirections = 3
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if urllib.parse.urlsplit(newurl).scheme not in ("http", "https"):
+        to = urllib.parse.urlsplit(newurl)
+        if to.scheme not in ("http", "https"):
+            return None
+        if _inside(to.hostname) and not _inside(urllib.parse.urlsplit(req.full_url).hostname):
             return None
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -145,15 +194,18 @@ _OPENER = urllib.request.build_opener(_NoRedirectToOther)
 
 def fetch(url, full, limit=LIMIT, opener=None):
     """Ask a server for the first MiB of a file (full), or only for its first byte: {"status": "ok", "missing" (404,
-    410) or "error" (any other answer, or none), "bytes", "took", "speed" (bytes/s, only full and counted)}."""
+    410) or "error" (any other answer, or none), "bytes", "took", "speed" (bytes/s, only full and counted)}. It
+    takes about limit at most (read1: whatever has arrived, never waiting for a whole 64 KiB from a server that
+    sends a byte now and then)."""
     want = PART if full else 1
     req = urllib.request.Request(url, headers={"Range": f"bytes=0-{want - 1}", "User-Agent": USER_AGENT})
     start = time.monotonic()
     got = 0
     try:
         with (opener or _OPENER).open(req, timeout=limit) as r:
+            read = getattr(r, "read1", r.read)
             while got < want:
-                chunk = r.read(min(65536, want - got))
+                chunk = read(min(65536, want - got))
                 if not chunk:
                     break
                 got += len(chunk)
@@ -171,19 +223,89 @@ def fetch(url, full, limit=LIMIT, opener=None):
     return out
 
 
+def fetch_repomd(url, limit=LIMIT, opener=None):
+    """The repository's repomd.xml of today, from its own address (a few KB), or None."""
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    start = time.monotonic()
+    data = b""
+    try:
+        with (opener or _OPENER).open(req, timeout=limit) as r:
+            read = getattr(r, "read1", r.read)
+            while len(data) <= REPOMD_MAX:
+                chunk = read(65536)
+                if not chunk:
+                    break
+                data += chunk
+                if time.monotonic() - start > limit:
+                    return None
+    except Exception:  # noqa: BLE001 - not there, no answer, TLS…: zypper's copy is used
+        return None
+    return data if len(data) <= REPOMD_MAX else None
+
+
+def _repomd_url(base):
+    return (base if base.endswith("/") else base + "/") + "repodata/repomd.xml"
+
+
+def _pool_round(jobs, prep, deadline, each=None):
+    """Run jobs [(key, fn, args)] six at a time; {key: result} of those that ended before the deadline or "Stop
+    now" (prep.stopped()). The others are not waited for: their result is dropped. each(key): after each answer."""
+    out = {}
+    if not jobs:
+        return out
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS)
+    futs = {}
+    try:
+        for key, fn, args in jobs:
+            futs[pool.submit(fn, *args)] = key
+        pending = set(futs)
+        while pending:
+            if prep is not None and prep.stopped():
+                break
+            left = deadline - time.monotonic()
+            if left <= 0:
+                break
+            done, pending = concurrent.futures.wait(pending, timeout=min(left, 0.25),
+                                                    return_when=concurrent.futures.FIRST_COMPLETED)
+            for fut in done:
+                try:
+                    out[futs[fut]] = fut.result()
+                except Exception:  # noqa: BLE001
+                    out[futs[fut]] = None
+                if each is not None:
+                    each(futs[fut])
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)  # the ones still asking end on their own (LIMIT)
+    return out
+
+
 # ------------------------------------------------------------------ the test
-def test(only=None, prep=None, why="", reuse=True, fetcher=None, raw=None, repos_d=None, now=None):
+def test(only=None, prep=None, why="", reuse=True, fetcher=None, raw=None, repos_d=None, now=None, manual=False,
+         repomd_fetcher=None):
     """Test the mirrors of these repositories (only: aliases; None: all of them). prep (runner.Prep): the count, and
     stop when "Stop now" is pressed. why: before what it was done, in words (the results window says it). reuse: what
-    the last test (REUSE_S) found for a repository whose metadata and mirrors did not change. Returns the result
-    (judge), also kept for Settings."""
+    a test of the last REUSE_S found for a repository whose metadata and mirrors did not change. manual: tested by
+    hand (nothing is left aside: the results window says so). Returns the result (judge), also kept for Settings."""
     fetcher = fetcher or fetch
+    repomd_fetcher = repomd_fetcher or fetch_repomd
     now = time.time() if now is None else now
+    deadline = time.monotonic() + TOTAL
     repos = repositories(only, raw, repos_d)
+    # today's metadata, from each repository's own address: the file to ask the mirrors for
+    jobs = [(r["alias"], repomd_fetcher, (_repomd_url(r["base"]),)) for r in repos
+            if r["base"].startswith(("http://", "https://"))]
+    remote = _pool_round(jobs, prep, deadline)
+    for r in repos:
+        probe = _probe_text(remote[r["alias"]]) if remote.get(r["alias"]) else None
+        r["sure"] = probe is not None  # the file is today's: a mirror without it is behind
+        if probe is not None:
+            r["probe"], r["size"] = probe
     last = load() if reuse else None
     old = {}
-    if last and 0 <= now - last.get("when", 0) < REUSE_S:
-        old = {r["alias"]: r for r in last.get("repos", [])}
+    for o in (last or {}).get("repos", []):
+        t = o.get("tested", (last or {}).get("when", 0))
+        if isinstance(t, (int, float)) and 0 <= now - t < REUSE_S:
+            old[o["alias"]] = o
     speeds = {}  # host -> bytes/s or None
     present = {}  # (alias, url) -> "ok", "missing", "error"
     answered = False
@@ -196,7 +318,8 @@ def test(only=None, prep=None, why="", reuse=True, fetcher=None, raw=None, repos
                 present[(r["alias"], u)] = known[u].get("status", "ok")
                 if known[u].get("speed"):
                     speeds.setdefault(host_of(u), known[u]["speed"])
-            answered = answered or any(known[u].get("status") in ("ok", "missing") for u in r["mirrors"])
+            answered = answered or any(known[u].get("status") == "ok" for u in r["mirrors"])
+            r["tested"] = o.get("tested", (last or {}).get("when", now))
         else:
             todo.append(r)
     # first the speed of each host, one at a time per host (with its biggest file), then whether each mirror has
@@ -214,43 +337,47 @@ def test(only=None, prep=None, why="", reuse=True, fetcher=None, raw=None, repos
     total = len(first) + len(second)
     done = [0]
     title = _("Testing the servers")
+    if total and prep is not None:
+        prep.say(ngettext("Zypp Desk tests the servers of {n} repository (1 MiB from each):",
+                          "Zypp Desk tests the servers of {n} repositories (1 MiB from each):",
+                          len(todo)).format(n=len(todo)))
 
     def count():
         if prep is not None:
             prep.count(done[0], total, _("Testing the servers: {n} of {total}").format(n=done[0], total=total))
 
+    def tick(_key):
+        done[0] += 1
+        count()
+
     def run(batch):
         nonlocal answered
-        if not batch:
-            return
-        with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
-            futs = {}
-            for r, u, full in batch:
-                if prep is not None and prep.stopped():
-                    break
-                full = bool(full) or speeds.get(host_of(u)) is None  # its host's speed is still unknown
-                futs[pool.submit(fetcher, probe_url(u, r["probe"]), full)] = (r, u)
-            for fut in concurrent.futures.as_completed(futs):
-                r, u = futs[fut]
-                try:
-                    res = fut.result()
-                except Exception:  # noqa: BLE001
-                    res = dict(status="error", answered=False)
-                present[(r["alias"], u)] = res["status"]
-                answered = answered or res.get("answered", False)
-                if res.get("speed"):
-                    speeds[host_of(u)] = max(res["speed"], speeds.get(host_of(u)) or 0)
-                else:
-                    speeds.setdefault(host_of(u), None)
-                done[0] += 1
-                count()
+        jobs = []
+        for k, (r, u, full) in enumerate(batch):
+            full = bool(full) or speeds.get(host_of(u)) is None  # its host's speed is still unknown
+            jobs.append((k, fetcher, (probe_url(u, r["probe"]), full)))
+        got = _pool_round(jobs, prep, deadline, tick)
+        for k, (r, u, _full) in enumerate(batch):
+            if k not in got:
+                continue  # not tested: "Stop now", or the whole test took too long
+            res = got[k] or dict(status="error", answered=False)
+            present[(r["alias"], u)] = res["status"]
+            answered = answered or res.get("status") == "ok"  # a 404 alone says nothing of the line
+            if res.get("speed"):
+                speeds[host_of(u)] = max(res["speed"], speeds.get(host_of(u)) or 0)
+            else:
+                speeds.setdefault(host_of(u), None)
 
     if total and prep is not None:
         prep.count(0, total, title)
     run(first)
     if prep is None or not prep.stopped():
         run(second)
+    for r in todo:
+        r["tested"] = now
     result = judge(repos, present, speeds, answered, why, now)
+    result["manual"] = bool(manual)
+    result["asked"] = total
     try:
         save(result)
     except OSError:
@@ -269,11 +396,15 @@ def judge(repos, present, speeds, answered, why="", now=None):
             st = present.get((r["alias"], u))
             if st is None:
                 continue  # not tested ("Stop now")
-            rows.append(dict(url=u, host=host_of(u), status=st, speed=speeds.get(host_of(u))))
+            # a speed only next to a server that gave this repository's file (not one measured elsewhere)
+            rows.append(dict(url=u, host=host_of(u), status=st, speed=speeds.get(host_of(u)) if st == "ok" else None))
         best = max((s["speed"] or 0 for s in rows if s["status"] == "ok"), default=0)
+        sure = r.get("sure", True)
         for s in rows:
             if not answered:
                 s["verdict"] = "in"
+            elif s["status"] == "missing" and not sure:
+                s["verdict"] = "in"  # zypper's metadata may be the old one: its file may be gone from good mirrors
             elif s["status"] == "missing":
                 s["verdict"] = "missing"
             elif s["status"] != "ok":
@@ -282,9 +413,14 @@ def judge(repos, present, speeds, answered, why="", now=None):
                 s["verdict"], s["times"] = "slow", max(SLOWER, round(best / s["speed"]))
             else:
                 s["verdict"] = "in"
+        if not r["base"] and rows and not any(s["verdict"] == "in" for s in rows):
+            for s in rows:  # without its own address, zypper would have nothing to download from
+                s["verdict"] = "in"
+                s.pop("times", None)
         own = [dict(url=r["base"], host=host_of(r["base"]), status="", speed=None, verdict="always")] \
             if r["base"] else []
-        out.append(dict(alias=r["alias"], name=r["name"], probe=r["probe"], servers=own + rows))
+        out.append(dict(alias=r["alias"], name=r["name"], probe=r["probe"], servers=own + rows,
+                        tested=r.get("tested", now if now is not None else time.time())))
     return dict(when=time.time() if now is None else now, why=why, answered=answered, repos=out,
                 version=1)
 
@@ -318,7 +454,11 @@ def why_text(s):
     if v == "missing":
         return _("it does not have today's files")
     if v == "error":
-        return _("it does not answer")
+        return _("it does not answer, or answers with an error")
+    if s.get("status") == "missing":  # zypper's list was not today's (or no server answered): not left aside
+        return _("it does not have the file of this computer's list; zypper may use it")
+    if s.get("status") and s.get("status") != "ok":
+        return _("it did not answer; zypper may use it")
     return _("used")
 
 
@@ -338,13 +478,32 @@ def save(result, path=None):
 
 
 def load(path=None):
-    """The last test, or None."""
+    """The last test, or None. A file of another shape (an older version, broken by hand) is read as far as it
+    makes sense: never something the window cannot show."""
     try:
         with open(path or _cache_file(), encoding="utf-8") as f:
             r = json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
-    return r if isinstance(r, dict) and isinstance(r.get("repos"), list) else None
+    if not isinstance(r, dict) or not isinstance(r.get("repos"), list) \
+            or not isinstance(r.get("when", 0), (int, float)) or isinstance(r.get("when"), bool):
+        return None
+    repos = []
+    for o in r["repos"]:
+        if not isinstance(o, dict) or not isinstance(o.get("alias"), str) or not isinstance(o.get("servers"), list):
+            continue
+        servers = [s for s in o["servers"] if isinstance(s, dict) and isinstance(s.get("url"), str)
+                   and isinstance(s.get("verdict"), str) and isinstance(s.get("speed") or 0, (int, float))]
+        for s in servers:
+            s["host"] = s["host"] if isinstance(s.get("host"), str) else host_of(s["url"])
+            if not isinstance(s.get("times", 0), (int, float)):
+                s.pop("times")
+        o = dict(o, servers=servers, name=o["name"] if isinstance(o.get("name"), str) else o["alias"])
+        if not isinstance(o.get("tested", 0), (int, float)):
+            o.pop("tested")
+        repos.append(o)
+    return dict(r, repos=repos, why=r["why"] if isinstance(r.get("why"), str) else "",
+                answered=bool(r.get("answered", True)), manual=bool(r.get("manual", False)), when=r.get("when", 0))
 
 
 # ------------------------------------------------------------------ the step before a download
@@ -359,9 +518,12 @@ def downloads(steps):
         if sub not in _DOWNLOADING:
             continue
         rest = a[a.index(sub) + 1:]
-        if "--dry-run" in rest or "-D" in rest:
-            continue
-        return True
+        if "--" in rest:
+            rest = rest[:rest.index("--")]
+        shorts = "".join(x[1:] for x in rest if x.startswith("-") and not x.startswith("--"))
+        dry = "--dry-run" in rest or ("D" in shorts and sub not in ("source-install", "si"))  # si: -D no build deps
+        if not dry:
+            return True
     return False
 
 
@@ -402,18 +564,50 @@ def insert(steps, settings, only=None, why=""):
     return list(steps)
 
 
+QUEUE_NAMES = 10  # the queue tests the servers when it installs at least this many packages by name
+
+
+def worth_it(steps):
+    """For the queue: a test of a few seconds and a few MiB pays when it downloads a lot (an update, a patch, many
+    packages), not for one package."""
+    from .runner import zypper_subcommand
+    names = 0
+    for st in steps:
+        if not downloads([st]):
+            continue
+        a = list(st.args)
+        sub = zypper_subcommand(a)
+        if sub not in ("install", "in"):
+            return True  # update, dup, patch, inr, source-install
+        names += sum(1 for x in a[a.index(sub) + 1:] if not x.startswith("-") and not x.endswith(".rpm"))
+    return names >= QUEUE_NAMES
+
+
+def insert_for_queue(steps, settings, why=""):
+    """insert() for "Apply the queue": only when it is worth it, and never when it would ask for the password once
+    more (a step that asks every time would no longer go together with the others: runner.batch_end)."""
+    from .runner import password_asks
+    if not worth_it(steps):
+        return list(steps)
+    out = insert(steps, settings, None, why)
+    if len(out) != len(steps) and password_asks(out, False) > password_asks(list(steps), False):
+        return list(steps)
+    return out
+
+
 def _prepare(prep, only, why):
     """(the helper's arguments or None, the result or None)."""
     tested_repos = repositories(only)
     if not tested_repos:
-        prep.say(_("Zypp Desk: none of these repositories has a list of mirrors to test."))
+        prep.say(_("Zypp Desk: none of these repositories has a list of servers to test."))
         return None, None
-    prep.say(ngettext("Zypp Desk tests the servers of {n} repository (1 MiB from each):",
-                      "Zypp Desk tests the servers of {n} repositories (1 MiB from each):",
-                      len(tested_repos)).format(n=len(tested_repos)))
     result = test(only, prep, why)
     if prep.stopped():
         return None, result
+    if not result.get("asked"):
+        oldest = min((r.get("tested", result["when"]) for r in result["repos"]), default=result["when"])
+        prep.say(_("Zypp Desk uses the test of {time} (less than 15 minutes ago).").format(
+            time=time.strftime("%H:%M", time.localtime(oldest))))
     if not result["answered"]:
         prep.say(_("No server answered the test: zypper chooses them as usual."))
         return None, result
@@ -425,7 +619,7 @@ def _prepare(prep, only, why):
                 prep.say("  " + _("{repo}: {server} is not used in this download ({why})").format(
                     repo=r["name"], server=s["host"], why=why_text(s)))
     if not out:
-        prep.say(ngettext("The {n} server answered well: zypper uses it.",
+        prep.say(ngettext("The server answered well: zypper uses it.",
                           "The {n} servers answered well: zypper uses them all.", tested).format(n=tested))
         return None, result
     # what is in libzypp's lists now (zypper may have downloaded one again since the test)
@@ -434,6 +628,6 @@ def _prepare(prep, only, why):
     for alias, url in out:
         if alias not in lists:
             lists[alias] = set(_mirror_list(os.path.join(RAW, alias, "mirrorlist")))
-        if url in lists[alias]:
+        if url in lists[alias] and len(args) < 2 * MAX_DROPS:  # the rest stay (a rare list of hundreds)
             args += [alias, url]
     return args or None, result

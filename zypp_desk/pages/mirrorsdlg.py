@@ -3,6 +3,7 @@
 routine's box and in Settings), and the card "Downloads" of Settings, with the switch, the last test and "Test them
 now"."""
 
+import functools
 import time
 
 import shiboken6
@@ -32,7 +33,24 @@ def when_text(t):
 
 
 def speed_text(bps):
-    return _("{speed} MB/s").format(speed=QLocale().toString(bps / 1e6, "f", 2)) if bps else "—"
+    if not bps:
+        return "—"
+    if bps < 1e4:  # a server that gives a few KB a second: "0.00 MB/s" would say nothing
+        return _("{speed} kB/s").format(speed=QLocale().toString(bps / 1e3, "f", 1))
+    return _("{speed} MB/s").format(speed=QLocale().toString(bps / 1e6, "f", 2))
+
+
+def _capital(text):
+    return text[:1].upper() + text[1:]
+
+
+def _tested_by_hand(test):
+    """A test made by hand (Settings, "Test them again"): nothing was left aside."""
+    return bool(test.get("manual"))
+
+
+def _left_aside(repo):
+    return sum(1 for s in repo.get("servers", []) if s.get("verdict") not in ("in", "always"))
 
 
 class ResultsDialog(QDialog):
@@ -62,25 +80,23 @@ class ResultsDialog(QDialog):
         v.addLayout(head)
         self.tree = QTreeWidget(self)
         self.tree.setColumnCount(3)
-        self.tree.setHeaderLabels([_("Server"), _("Test"), _("In this download")])
         self.tree.setRootIsDecorated(True)
         self.tree.setUniformRowHeights(True)
+        self.tree.setTextElideMode(Qt.TextElideMode.ElideRight)
         hdr = self.tree.header()
         hdr.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         hdr.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         hdr.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
-        v.addWidget(self.tree)
-        v.addWidget(question.box("info", _(
-            "Only for this download: Zypp Desk takes these servers out of the list zypper got from openSUSE, and "
-            "zypper asks for it again 10 minutes after the last download (two hours after the test at the latest). "
-            "No configuration file changes. The address of each repository is never left aside: zypper always uses "
-            "it."), _("What it means")))
+        v.addWidget(self.tree, 1)
+        self.means_host = QVBoxLayout()
+        self.means = None
+        v.addLayout(self.means_host)
         bh = QHBoxLayout()
         bh.addStretch(1)
         self.again = QPushButton(icon("view-refresh"), _("Test them again"), self)
         self.again.setAutoDefault(False)
-        self.again.setToolTip(_("Tests the servers again now. It downloads no package and asks for no password. "
-                                "The next download uses what it finds."))
+        self.again.setToolTip(_("Tests the servers of these repositories again now. It downloads no package and "
+                                "asks for no password. A download in the next 15 minutes uses what it finds."))
         self.again.clicked.connect(self._again)
         ok = QPushButton(_("OK"), self)
         ok.setDefault(True)
@@ -88,43 +104,85 @@ class ResultsDialog(QDialog):
         bh.addWidget(self.again)
         bh.addWidget(ok)
         v.addLayout(bh)
-        self.setFixedWidth(820)
+        # as wide as the mockup, never wider than the screen; as high as it needs, never higher (the list scrolls)
+        self._room = self._screen_room(parent)
+        self.resize(min(820, self._room.width() - 40), 400)
         self._fill()
+
+    def _screen_room(self, parent):
+        scr = (parent.screen() if parent is not None else None) or self.screen()
+        return scr.availableGeometry()
+
+    def _means_text(self, res):
+        if _tested_by_hand(res):
+            return _("A test made by hand changes nothing. A download of Zypp Desk in the next 15 minutes leaves "
+                     "aside the servers marked ✕, only for that download; a later one tests them again.")
+        return _("Everything is normal and there is nothing for you to do: the download uses the servers that work "
+                 "well. Only for this download, Zypp Desk takes the others out of the list zypper got for each "
+                 "repository; zypper asks for the list again 10 minutes after the last download (two hours after the "
+                 "test at the latest), and no configuration file changes. The address of each repository is always "
+                 "used; openSUSE's passes each file on to a server it chooses, which can still be a slow one.")
 
     def _fill(self):
         res = self.result or {}
+        manual = _tested_by_hand(res)
+        repos = sorted(res.get("repos", []), key=lambda r: -_left_aside(r))  # the ones with servers left aside first
         tested, aside = mirrors.counts(res)
-        self.title.setText(ngettext("{n} server was tested", "{n} servers were tested", tested).format(n=tested)
-                           if res else _("The servers have not been tested yet"))
+        if not res:
+            self.title.setText(_("The servers have not been tested yet"))
+        elif not repos:
+            self.title.setText(_("No repository has a list of servers to test"))
+        else:
+            self.title.setText(ngettext("{n} server was tested", "{n} servers were tested", tested).format(n=tested))
         parts = []
         if res.get("when"):
             parts.append(when_text(res["when"]) + (", " + res["why"] if res.get("why") else ""))
-        parts.append(_("the first MiB of the biggest file of today's list of packages of each repository"))
-        self.sub.setText(" · ".join(parts))
+        if repos:
+            parts.append(_("the first MiB of the biggest file of today's list of packages of each repository"))
+        lines = [_capital(" · ".join(parts))] if parts else []
+        answered = res.get("answered", True)
+        if repos and not answered:
+            lines.append(_("No server answered: nothing was left aside."))
+        self.sub.setText("\n".join(lines))
+        self.sub.setVisible(bool(lines))
+        self.tree.setHeaderLabels([_("Server"), _("Test"), _("If you download now") if manual else
+                                   _("In this download")])
         self.tree.clear()
+        self.tree.setVisible(bool(repos))
         bold = QFont(self.tree.font())
         bold.setBold(True)
         rows = 0
-        for r in res.get("repos", []):
+        for r in repos:
             servers = r.get("servers", [])
             mirrors_ = [s for s in servers if s.get("verdict") != "always"]
-            out = sum(1 for s in mirrors_ if s.get("verdict") != "in")
-            top = QTreeWidgetItem([r.get("name") or r.get("alias", ""), "", (
-                ngettext("{n} of {total} servers is not used", "{n} of {total} servers are not used", out).format(
-                    n=out, total=len(mirrors_)) if out else _("all of them used"))])
+            out = _left_aside(r)
+            if not out:
+                says = _("all of them used")
+            elif manual:
+                says = ngettext("{n} of {total} servers would not be used", "{n} of {total} servers would not be "
+                                "used", out).format(n=out, total=len(mirrors_))
+            else:
+                says = ngettext("{n} of {total} servers is not used", "{n} of {total} servers are not used",
+                                out).format(n=out, total=len(mirrors_))
+            top = QTreeWidgetItem([r.get("name") or r.get("alias", ""), "", says])
             top.setFont(0, bold)
             top.setIcon(0, icon("folder-network", "folder"))
             alias = r.get("alias", "")
             top.setToolTip(0, alias if (r.get("name") or alias) == alias else f"{r.get('name')}\n{alias}")
+            top.setToolTip(2, says)
             self.tree.addTopLevelItem(top)
             rows += 1
             for s in servers:
                 verdict = s.get("verdict")
-                mark = "✓ " if verdict == "in" else "• " if verdict == "always" else "✕ "
-                it = QTreeWidgetItem([s.get("host", ""), speed_text(s.get("speed")) if verdict != "always" else "—",
-                                      mark + mirrors.why_text(s)])
+                unsure = verdict == "in" and (not answered or s.get("status") not in (None, "", "ok"))
+                mark = "• " if verdict == "always" or unsure else "✓ " if verdict == "in" else "✕ "
+                words = mark + mirrors.why_text(s)
+                speed = speed_text(s.get("speed")) if verdict != "always" else "—"
+                it = QTreeWidgetItem([s.get("host", ""), speed, words])
                 it.setToolTip(0, s.get("url", ""))
-                color = GREEN if verdict == "in" else GREY if verdict == "always" else RED
+                it.setToolTip(1, speed)
+                it.setToolTip(2, words)
+                color = GREY if verdict == "always" or unsure else GREEN if verdict == "in" else RED
                 it.setForeground(2, QBrush(QColor(color)))
                 if verdict not in ("in", "always"):
                     it.setForeground(0, QBrush(QColor(RED)))
@@ -132,17 +190,28 @@ class ResultsDialog(QDialog):
                 top.addChild(it)
                 rows += 1
             top.setExpanded(True)
-        if res and not res.get("answered", True):
-            self.sub.setText(self.sub.text() + "\n" + _("No server answered: nothing was left aside."))
+        if self.means is not None:
+            self.means.hide()
+            self.means.deleteLater()
+            self.means = None
+        if repos:
+            self.means = question.box("info", self._means_text(res), _("What it means"))
+            self.means_host.addWidget(self.means)
+        self.again.setVisible(bool(repos) or not res)
         self._fit_columns()
+        # the list as high as its rows (at most 500 px); the window as high as that, never higher than the screen
         h = self.tree.sizeHintForRow(0) if rows else 24
-        self.tree.setFixedHeight(min(max(h, 20) * max(rows, 3) + self.tree.header().sizeHint().height() + 8, 500))
-        self.setFixedHeight(self.layout().totalHeightForWidth(self.width()))
+        want = min(max(h, 20) * max(rows, 3) + self.tree.header().sizeHint().height() + 8, 500)
+        self.tree.setMinimumHeight(min(want, 7 * max(h, 20)))
+        self.tree.setMaximumHeight(want if repos else 0)
+        self.layout().activate()
+        tall = self.layout().totalHeightForWidth(self.width()) - self.tree.minimumHeight() + (want if repos else 0)
+        self.resize(self.width(), min(tall, self._room.height() - 60))
 
     def _fit_columns(self):
-        """A long repository name ("fstrba's Home Project (openSUSE_Tumbleweed)") must not cut the last column: the
-        first one takes what is left, at least as wide as the servers' names; the name ends with "…" (whole in its
-        tooltip)."""
+        """A long repository name ("fstrba's Home Project (openSUSE_Tumbleweed)") or server name must not cut the
+        last column: the first one takes what is left, at least as wide as the servers' names but never more than
+        about half; a longer name ends with "…" (whole in its tooltip)."""
         hdr = self.tree.header()
         fm = QFontMetrics(self.tree.font())
         last, servers = 0, 0
@@ -155,14 +224,16 @@ class ResultsDialog(QDialog):
         room = (self.width() - self.layout().contentsMargins().left() - self.layout().contentsMargins().right()
                 - self.tree.verticalScrollBar().sizeHint().width() - 2 * self.tree.frameWidth())
         first = self.tree.sizeHintForColumn(0)
-        least = servers + 2 * self.tree.indentation() + 16
+        least = min(servers + 2 * self.tree.indentation() + 16, room // 2)
         hdr.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
         hdr.resizeSection(0, max(least, min(first, room - self.tree.sizeHintForColumn(1) - last - 24)))
 
     def _again(self):
         self.again.setEnabled(False)
         self.again.setText(_("Testing…"))
-        run_async(mirrors.test, None, None, _("tested by hand"), False, on_done=self._tested)
+        only = [r["alias"] for r in (self.result or {}).get("repos", []) if r.get("alias")] or None
+        run_async(functools.partial(mirrors.test, only, None, _("tested by hand"), False, manual=True),
+                  on_done=self._tested)
 
     def _tested(self, result, err):
         if not shiboken6.isValid(self):
@@ -181,8 +252,8 @@ def show_results(parent, result, settings=None):
 
 
 class MirrorsCard(Card):
-    """Settings › Downloads: test the servers before downloading (on by default), the last test, "Show it…" and
-    "Test them now"."""
+    """Settings › Downloads: test the servers before downloading (on by default), the last test, "Show the last
+    test…" and "Test them now…"."""
 
     def __init__(self, ctx, parent=None):
         super().__init__(_("Downloads"), parent)
@@ -196,16 +267,19 @@ class MirrorsCard(Card):
         f.setBold(True)
         t.setFont(f)
         txt.addWidget(t)
-        txt.addWidget(muted(_("Before downloading packages, Zypp Desk tests the servers of the openSUSE repositories "
-                              "and does not use the ones that are much slower than the others or do not have today's "
-                              "files. A few seconds more, and no slow file of 25 minutes."), self))
-        txt.addWidget(muted(_("Before the routine, “Update in parts” and “Apply the queue”. The test asks for no "
-                              "password."), self))
+        txt.addWidget(muted(_("Before downloading packages, Zypp Desk tests the servers of the repositories and does "
+                              "not use the ones that are much slower than the others or do not have today's files. "
+                              "It takes a few seconds and a few MiB of data: on a phone's data you may want it "
+                              "off."), self))
+        txt.addWidget(muted(_("It runs before the downloads of the routine, “Update in parts”, “Update everything "
+                              "now”, “Only download the update” and a big “Apply the queue”. The test asks for no "
+                              "password; leaving servers aside asks for the usual one."), self))
         row.addLayout(txt, 1)
         self.switch = Switch(self)
         self.switch.setChecked(bool(ctx.settings.get("test_mirrors", True)))
-        self.switch.setToolTip(_("On: the servers are tested before each download of Zypp Desk. Off: zypper "
-                                 "chooses them as always."))
+        self.switch.setToolTip(_("On: the servers are tested before the downloads of Zypp Desk. Off: zypper chooses "
+                                 "them as always (servers left aside by an earlier test stay aside until zypper "
+                                 "downloads its list again, two hours at the most)."))
         self.switch.toggled.connect(self._toggled)
         row.addWidget(self.switch, 0, Qt.AlignmentFlag.AlignVCenter)
         self.lay.addLayout(row)
@@ -217,10 +291,11 @@ class MirrorsCard(Card):
         self.last_lbl = QLabel(last)
         self.last_lbl.setWordWrap(True)
         lh.addWidget(self.last_lbl, 1)
-        self.show_btn = button(_("Show it…"), "view-list-details", self._show, parent=last)
+        self.show_btn = button(_("Show the last test…"), "view-list-details", self._show, parent=last)
         self.show_btn.setToolTip(_("Each server of the last test, its speed and whether the download used it."))
-        self.now_btn = button(_("Test them now"), "view-refresh", self._test_now, parent=last)
-        self.now_btn.setToolTip(_("Tests the servers now. It downloads no package and asks for no password."))
+        self.now_btn = button(_("Test them now…"), "view-refresh", self._test_now, parent=last)
+        self.now_btn.setToolTip(_("Tests the servers now and shows what it found. It downloads no package, asks for "
+                                  "no password and changes nothing."))
         lh.addWidget(self.show_btn)
         lh.addWidget(self.now_btn)
         self.lay.addWidget(last)
@@ -236,11 +311,19 @@ class MirrorsCard(Card):
             self.last_lbl.setText(_("No test yet."))
             self.show_btn.setEnabled(False)
             return
+        when = when_text(res.get("when") or time.time())
         tested, aside = mirrors.counts(res)
-        self.last_lbl.setText(_("Last test: {when} · {servers}, {unused}").format(
-            when=when_text(res.get("when", time.time())),
-            servers=ngettext("{n} server", "{n} servers", tested).format(n=tested),
-            unused=ngettext("{n} was not used", "{n} were not used", aside).format(n=aside)))
+        if not res.get("repos"):
+            self.last_lbl.setText(_("Last test: {when} · no repository to test").format(when=when))
+        else:
+            if not aside:
+                unused = _("all of them used")
+            elif _tested_by_hand(res):
+                unused = ngettext("{n} would not be used", "{n} would not be used", aside).format(n=aside)
+            else:
+                unused = ngettext("{n} was not used", "{n} were not used", aside).format(n=aside)
+            self.last_lbl.setText(_("Last test: {when} · {servers}, {unused}").format(
+                when=when, servers=ngettext("{n} server", "{n} servers", tested).format(n=tested), unused=unused))
         self.show_btn.setEnabled(True)
 
     def _show(self):
@@ -249,13 +332,14 @@ class MirrorsCard(Card):
     def _test_now(self):
         self.now_btn.setEnabled(False)
         self.now_btn.setText(_("Testing…"))
-        run_async(mirrors.test, None, None, _("tested by hand"), False, on_done=self._tested)
+        run_async(functools.partial(mirrors.test, None, None, _("tested by hand"), False, manual=True),
+                  on_done=self._tested)
 
     def _tested(self, result, err):
         if not shiboken6.isValid(self):
             return
         self.now_btn.setEnabled(True)
-        self.now_btn.setText(_("Test them now"))
+        self.now_btn.setText(_("Test them now…"))
         self.refresh()
         if err is None and result is not None:
             show_results(self.window(), result, self.ctx.settings)

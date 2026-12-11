@@ -81,6 +81,32 @@ def _sub(step):
     return zypper_subcommand(step.args) if program_of(step) == "zypper" else ""
 
 
+# a repository's name between quotes, as zypper writes it in each language ('x', «x», „x“, “x”, "x")
+QUOTED_RE = re.compile(r"['«„“\"‘]([^'»“”\"’\n]{1,200})['»“”\"’]")
+
+
+REPOS_D = "/etc/zypp/repos.d"
+
+
+def enabled_repos(repos_d=None):
+    """{name or alias: alias} of the enabled repositories of this computer (a refresh names each one)."""
+    import configparser
+    import glob
+    repos_d = repos_d or REPOS_D
+    out = {}
+    for path in glob.glob(os.path.join(repos_d, "*.repo")):
+        cp = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            cp.read(path, encoding="utf-8")
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            continue
+        for alias in cp.sections():
+            if cp[alias].get("enabled", "1").strip().lower() in ("1", "yes", "true", "on"):
+                out[alias] = alias
+                out[cp[alias].get("name", alias).strip() or alias] = alias
+    return out
+
+
 def _dry(step):
     return "--dry-run" in step.args
 
@@ -260,6 +286,8 @@ class Meter:
         self.phase_text = ""  # zypper's own words for a phase without a count
         self.last_line = ""
         self._partial = ""
+        self._repos = None  # a refresh: {name or alias: alias} of the repositories it goes through
+        self._refreshed = set()
 
     def set_count(self, n, total, title=""):
         """A count the step gives without zypper (runner.Runner.counted: the servers tested before a download)."""
@@ -294,6 +322,17 @@ class Meter:
             self.kind, self.n, self.total = "install", int(m.group(1)), int(m.group(2))
             self.phase_text = ""
             return
+        if complete and self.step is not None and _sub(self.step) in ("refresh", "ref") and not _remote():
+            if self._repos is None:
+                self._repos = enabled_repos()
+            for name in QUOTED_RE.findall(line):  # each repository it names counts once
+                if name in self._repos:
+                    self._refreshed.add(self._repos[name])
+            total = len(set(self._repos.values()))
+            if self._refreshed and total:
+                self.kind, self.n, self.total = "refresh", min(len(self._refreshed), total), total
+                self.phase_text = ""
+                return
         if line[:1].isspace():
             return  # details under a line (signatures, a package's own messages)
         m = OPEN_RE.match(line) or ELLIPSIS_RE.match(line)
@@ -324,7 +363,7 @@ class Meter:
         if not self.kind or not self.total:
             return None
         part = min(1.0, self.n / self.total)
-        if self.kind == "test":
+        if self.kind in ("test", "refresh"):
             return part
         installs = (self.step is not None and program_of(self.step) == "zypper" and not _download_only(self.step)
                     and not _dry(self.step))
@@ -352,6 +391,11 @@ class Meter:
             if with_count and getattr(self, "test_title", ""):
                 return self.test_title
             return activity(self.step) if self.step is not None else _("Testing the servers")
+        if self.kind == "refresh":
+            if with_count:
+                return _("Refreshing the repositories: {n} of {total}").format(n=number(self.n),
+                                                                              total=number(self.total))
+            return _("Refreshing the repositories")
         if self.phase_text:
             return self.phase_text + "…"
         return activity(self.step) if self.step is not None else ""
@@ -365,7 +409,9 @@ class Meter:
                 return _("removing {n} of {total}").format(n=number(self.n), total=number(self.total))
             return _("installing {n} of {total}").format(n=number(self.n), total=number(self.total))
         if self.kind == "test":
-            return _("testing the servers: {n} of {total}").format(n=number(self.n), total=number(self.total))
+            return _("testing the servers {n} of {total}").format(n=number(self.n), total=number(self.total))
+        if self.kind == "refresh":
+            return _("refreshing {n} of {total}").format(n=number(self.n), total=number(self.total))
         return self.title()
 
     def count(self):
@@ -760,7 +806,9 @@ class WorkStrip(QFrame):
             runner.activity.connect(self._output)
         if hasattr(runner, "counted"):
             runner.counted.connect(self._counted)
-        self._step_frac = None
+        if hasattr(runner, "command_started"):
+            runner.command_started.connect(self._command_started)
+        self._step_frac = (-1, 0.0, "")
 
     # ------------------------------------------------ the API for pages: a job of several runs
     def set_plan(self, names, current=0):
@@ -877,6 +925,18 @@ class WorkStrip(QFrame):
                 self._map[i] = self._plan_at
             else:
                 self._plan_at = self._map[i]
+        self._changed(now=True)
+
+    def _command_started(self, i):
+        """A prepared step (the servers' test) has finished preparing and starts its command, which may wait for the
+        password: the silence is counted from now, and the band says when pkexec waits (review of 1.2.0)."""
+        if not self.active:
+            return
+        self._last_out = time.monotonic()
+        self._out_in_step = False
+        self._samples, self._cpu_active_at = [], None
+        if self.quiet.text():
+            self._set_quiet("")
         self._changed(now=True)
 
     def _output(self, text):
@@ -1015,9 +1075,15 @@ class WorkStrip(QFrame):
         self.bar.update()
         cur = self._current_index()
         f = self.meter.step_fraction() if cur >= 0 else None
-        if f is not None and (cur, round(f, 3)) != self._step_frac:
-            self._step_frac = (cur, round(f, 3))
+        if f is not None and (cur, round(f, 3)) != self._step_frac[:2]:
+            self._step_frac = (cur, round(f, 3), "")
             self.step_progress.emit(cur, f, self.meter.title(with_count=True))
+        elif f is None and cur >= 0 and self._step_frac[0] == cur and self.meter.phase_text \
+                and self.meter.phase_text != self._step_frac[2]:
+            # a phase without a count after one with it (the check for file conflicts after the download): the box
+            # keeps its blue and says what zypper does now
+            self._step_frac = (cur, self._step_frac[1], self.meter.phase_text)
+            self.step_progress.emit(cur, self._step_frac[1], self.meter.title(with_count=True))
         key = (running, tuple(ph.state for ph in self.phases), self._current_index(), bool(self.waiting))
         if emit or key != self._phase_key:  # a new phase or step: the title and the task bar at once
             self._phase_key = key

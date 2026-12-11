@@ -1469,6 +1469,10 @@ class MainWindow(QMainWindow):
         if expected is not None and actions != expected:
             # something joined or left the queue after the simulation (a download finished): show it and ask again
             confirm, why = True, why or "simulation"
+        # the servers tested before the first step that downloads (Settings › Downloads): a help, not a change. In
+        # the question too: its commands and how many times it asks for the password count it
+        from . import mirrors
+        steps = mirrors.insert_for_queue(steps, self.settings, _("before applying the queue"))
         if confirm and not self._ask_apply(steps, changed=why):
             return
         if list(self.queue.actions) != actions:
@@ -1476,9 +1480,6 @@ class MainWindow(QMainWindow):
             return self.apply_queue(confirm=True, why="question")
         if not self._files_unchanged(actions):
             return
-        # the servers tested before the first step that downloads (Settings › Downloads): a help, not a change
-        from . import mirrors
-        steps = mirrors.insert(steps, self.settings, None, _("before applying the queue"))
         self.run(steps, _("Applying the queue"), on_done=lambda ok: self._applied(ok, actions, steps))
 
     def _ask_apply(self, steps, changed=None):
@@ -1506,6 +1507,9 @@ class MainWindow(QMainWindow):
         if any(a.kind in PKG_KINDS for a in acts):
             means.append(_("“Simulate the queue” shows first what else zypper would install or remove with these "
                            "changes."))
+        if any(getattr(s, "mirrors_test", False) for s in steps):
+            means.append(_("Before downloading, Zypp Desk tests the servers for a few seconds and does not use the "
+                           "slow ones for this download (Settings › Downloads)."))
         warnings = []
         for a in acts:
             if a.kind == "repo-remove" or (a.kind == "repo-modify" and a.opts.get("enabled") is False):
@@ -1720,8 +1724,23 @@ class MainWindow(QMainWindow):
                 and not self._agent_off:
             self._start_agent(here=True)
 
+    def _our_pkexec_asks(self, context):
+        """The question comes while a root step of this window runs (its pkexec is what asks), for one of Zypp
+        Desk's own actions. Anything else that writes to the agent's terminal gets no password (review of 1.2.0)."""
+        r = self.runner
+        if not r.busy or not 0 <= r.index < len(r.steps):
+            return False
+        st = r.steps[r.index]
+        if not st.root or st.state != "running":
+            return False
+        return any(line.startswith("==== AUTHENTICATING FOR io.github.jordirelats.ZyppDesk.") for line in context)
+
     def _agent_asked(self, prompt, context):
         """pkexec asks this window's agent for the password (pkagent.py): way 1, or a desktop without an agent."""
+        if not self._our_pkexec_asks(context):
+            if self.pkagent is not None:
+                self.pkagent.cancel()
+            return
         if self.pkagent_here:
             pw = remotepage.ask_password_here(self, prompt, pkagent.identity(context), pkagent.desktop_name(),
                                               self._root_commands(), remotepage.computer_name(self))

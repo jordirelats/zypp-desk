@@ -1014,7 +1014,7 @@ def _kept_lists(kept, owner):
     """{alias: {"sha256", "until"}} of the lists written by mirrors-drop ({} when there are none or it is broken)."""
     try:
         record = json.loads(_read_small(kept, owner, 64 << 10).decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
+    except (OSError, ValueError, UnicodeDecodeError, RecursionError):
         return {}
     return {a: r for a, r in record.items() if isinstance(r, dict)} if isinstance(record, dict) else {}
 
@@ -1024,7 +1024,9 @@ def mirrors_drop(args, raw=RAW_CACHE, kept=KEPT_LISTS, owner=0):
     that are in a list now go: a list zypper downloaded again meanwhile may not have them, and then nothing happens.
     A list that is not libzypp's (not a JSON array, not a file of root, a link) is left as it is. Never fails the
     step for a list: the download goes on with the servers zypper has."""
-    if not args or len(args) % 2 or len(args) // 2 > MAX_DROPS:
+    if len(args) // 2 > MAX_DROPS:
+        die(f"mirrors-drop takes at most {MAX_DROPS} pairs at once")
+    if not args or len(args) % 2:
         die("mirrors-drop takes pairs of a repository alias and a mirror address")
     drops = {}
     for alias, url in zip(args[::2], args[1::2]):
@@ -1045,7 +1047,7 @@ def mirrors_drop(args, raw=RAW_CACHE, kept=KEPT_LISTS, owner=0):
             items = json.loads(_read_small(path, owner, MIRRORLIST_MAX).decode("utf-8"))
             if not isinstance(items, list):
                 raise ValueError("not a JSON array")
-        except (OSError, ValueError, UnicodeDecodeError) as e:
+        except (OSError, ValueError, UnicodeDecodeError, RecursionError) as e:  # RecursionError: nested too deep
             print(f"# {alias}: its list of mirrors stays as it is ({e})", flush=True)
             continue
         keep = [it for it in items if not (isinstance(it, dict) and it.get("url") in urls)]
@@ -1059,7 +1061,20 @@ def mirrors_drop(args, raw=RAW_CACHE, kept=KEPT_LISTS, owner=0):
         hosts = sorted({MIRROR_URL_RE.fullmatch(u).group(1) for u in urls})
         print(f"# {path}: without {', '.join(hosts)}", flush=True)
     if wrote:
+        _private_folder(os.path.dirname(kept), owner)
         write_root_file(kept, json.dumps(record, separators=(",", ":")) + "\n", owner)
+
+
+def _private_folder(folder, owner):
+    """The record goes in COPIES, which take_files wants to be root's and closed to everybody else (copies_folder):
+    made 0700 here when missing, and closed again if it was left open."""
+    try:
+        os.mkdir(folder, 0o700)
+    except FileExistsError:
+        pass
+    st = os.lstat(folder)
+    if stat.S_ISDIR(st.st_mode) and st.st_uid == owner and st.st_mode & 0o077:
+        os.chmod(folder, 0o700)
 
 
 def keep_mirror_lists(raw=RAW_CACHE, kept=KEPT_LISTS, owner=0):

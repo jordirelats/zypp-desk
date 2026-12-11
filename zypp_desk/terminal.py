@@ -274,6 +274,14 @@ class TerminalView(QPlainTextEdit):
     def _scroll(self):
         sb = self.verticalScrollBar()
         sb.setValue(sb.maximum())
+        # the last line's height is only known once it is laid out: once more then, or it shows cut in half
+        again = getattr(self, "_scroll_again", None)
+        if again is None:
+            again = self._scroll_again = QTimer(self)
+            again.setSingleShot(True)
+            again.setInterval(0)
+            again.timeout.connect(lambda: sb.setValue(sb.maximum()))
+        again.start()
 
 
 class TerminalPanel(QWidget):

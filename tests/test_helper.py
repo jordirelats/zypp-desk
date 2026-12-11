@@ -422,6 +422,24 @@ class MirrorsDrop(unittest.TestCase):
         self.assertIn("stays as it is", self.drop("notjson", self.OSS))
         self.assertIn("stays as it is", self.drop("missing", self.OSS))
 
+    def test_its_record_keeps_the_copies_folder_closed(self):
+        """The record goes in COPIES, which take_files refuses when others can open it (review of 1.2.0): made 0700
+        when missing, closed again when it was left open."""
+        os.rmdir(os.path.join(self.top, "cache"))
+        self.lst("a", [self.GOOD, self.OSS])
+        self.drop("a", self.OSS)
+        self.assertEqual(os.stat(os.path.dirname(self.kept)).st_mode & 0o777, 0o700)
+        os.chmod(os.path.dirname(self.kept), 0o755)
+        self.lst("a", [self.GOOD, self.OSS])
+        self.drop("a", self.OSS)
+        self.assertEqual(os.stat(os.path.dirname(self.kept)).st_mode & 0o777, 0o700)
+
+    def test_a_list_nested_too_deep_stays_as_it_is(self):
+        p = self.lst("deep", [self.OSS])
+        with open(p, "w") as f:
+            f.write("[" * 100000 + "]" * 100000)
+        self.assertIn("stays as it is", self.drop("deep", self.OSS))
+
     def test_keeps_its_lists_fresh_for_two_hours(self):
         p = self.lst("openSUSE:repo-oss", [self.GOOD, self.OSS])
         self.drop("openSUSE:repo-oss", self.OSS)

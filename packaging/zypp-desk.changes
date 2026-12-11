@@ -1,9 +1,42 @@
 -------------------------------------------------------------------
+Fri Dec 11 10:57:40 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 1.2.0: fixes of a review from every side (security, zypper, code,
+  people, look, language)
+  * The root helper keeps its folder /var/cache/zypp-desk closed to
+    everybody else when it writes there for mirrors-drop: before, a
+    file could no longer be installed after the first test
+  * A password not given at “Test the servers” stops the run as a
+    failure (before, the queue was emptied and the routine said it had
+    finished); the box says so in grey. A helper that cannot leave the
+    servers aside makes the box orange, not red: the download goes on
+  * Today's metadata comes from the repository's own address; when it
+    cannot be read, a mirror without zypper's file is not left aside.
+    A repository without its own address keeps its servers
+  * The whole test takes 25 s at most, a slow server cannot hold a
+    request for longer than its limit, “Stop now” ends it at once,
+    “Stop after this step” runs nothing more, and at most 20 servers
+    of a list are tested; no redirection to the home network
+  * “Apply the queue” tests the servers only for an update or ten
+    packages or more, never when it would ask for the password once
+    more, and its question says so. The routine tests every
+    repository; “Only download the update” tests them too
+  * While pkexec waits for the password, the band says so; the
+    refresh's box fills as zypper goes through the repositories, and a
+    box keeps its blue when zypper checks the files after downloading
+  * A test made by hand says it changes nothing; the results window
+    fits the screen, shows the servers that did not answer in grey,
+    and the ones with servers left aside first. Clearer texts in
+    Settings › Downloads, the password question and the terminal
+  * The window's own password question only answers its own pkexec
+  * Translations: Catalan, German and French complete
+
+-------------------------------------------------------------------
 Fri Dec 11 09:10:52 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 1.2.0: the download servers are tested before a download,
   and the password is asked on any desktop
-  * Before the routine, “Update in parts” and “Apply the queue”
+  * Before the routine, “Update in parts” and a big “Apply the queue”
     download packages, Zypp Desk asks every mirror of the repositories
     for the first MiB of the biggest file of today's metadata (no
     password). For this download only, it leaves aside the mirrors

@@ -319,8 +319,10 @@ def dup_arguments(step):
 def steps_text(steps):
     """Steps written back as one line, the way a routine is written ('a ; b && c')."""
     parts = []
-    for i, st in enumerate(steps):
-        if i:
+    for st in steps:
+        if getattr(st, "mirrors_test", False):
+            continue  # Zypp Desk's own test of the servers: not a command of the routine
+        if parts:
             parts.append("&&" if st.cond == "success" else ";")
         parts.append(st.display())
     return " ".join(parts)

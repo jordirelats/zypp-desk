@@ -812,23 +812,28 @@ def ask_password_here(win, prompt, user, desktop, commands, computer):
     administrators are a group). Returns the password, or None (cancelled)."""
     shown = prompt.strip()
     root = user in (None, "", "root")
-    if root:
+    nameless = (computer or "").split(".")[0] in ("", "localhost")  # a computer nobody named: "this computer"
+    if root and nameless:
+        title = _("Root password of this computer")
+        if not shown or shown.lower().startswith("password"):
+            shown = _("Root password of this computer:")
+    elif root:
         title = _("Root password of {computer}").format(computer=computer)
         if not shown or shown.lower().startswith("password"):
             shown = _("Root password of {computer}:").format(computer=computer)
     else:
-        title = _("Password of {user}").format(user=user)
+        title = _("Password for {user}").format(user=user)
         if not shown or shown.lower().startswith("password"):
-            shown = _("Password of {user}:").format(user=user)
+            shown = _("Password for {user}:").format(user=user)
     if desktop:
-        lead = _("To make these changes you have to be the administrator. This desktop ({desktop}) has no program "
-                 "that asks for the administrator password, so Zypp Desk asks instead.").format(desktop=desktop)
+        lead = _("To make these changes you have to be an administrator. This desktop ({desktop}) has no program "
+                 "that asks for the password, so Zypp Desk asks instead.").format(desktop=desktop)
     else:
-        lead = _("To make these changes you have to be the administrator. This desktop has no program that asks "
-                 "for the administrator password, so Zypp Desk asks instead.")
+        lead = _("To make these changes you have to be an administrator. This desktop has no program that asks "
+                 "for the password, so Zypp Desk asks instead.")
     return _password_question(
         win, title, shown, lead,
-        _("It goes straight to polkit, which grants the permissions on this computer, and Zypp Desk does not keep "
-          "it anywhere. polkit remembers it for 5 minutes; for keys, new repositories and other changes that need "
-          "your trust it asks each time."),
+        _("It goes straight to the system (polkit), which grants the permissions on this computer, and Zypp Desk "
+          "does not keep it anywhere. For 5 minutes polkit does not ask for it again; for keys, new repositories "
+          "and other changes that need your trust it asks each time."),
         commands, _("For these commands:"), _("Checks the password and runs the commands shown."))

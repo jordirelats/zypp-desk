@@ -481,12 +481,15 @@ class Step:
         if self.program == "download-ahead":
             flag = "/etc/zypp-desk/download-ahead"
             return f"touch {flag}" if a == ["on"] else f"rm {flag}"
-        if self.program == "mirrors-drop" and a:  # pairs ALIAS URL: by repository, the servers it leaves aside
+        if self.program == "mirrors-drop":  # pairs ALIAS URL: in words (it is not a command anybody types)
+            if not a:
+                return _("Zypp Desk: test the servers")
             by = {}
             for alias, url in zip(a[::2], a[1::2]):
                 host = url.split("/")[2] if url.count("/") >= 2 else url
                 by.setdefault(alias, []).append(host)
-            return "mirrors-drop " + "; ".join(f"{k}: {' '.join(v)}" for k, v in by.items())
+            return _("Zypp Desk: do not use in this download: {servers}").format(
+                servers="; ".join(f"{k}: {' '.join(v)}" for k, v in by.items()))
         prog = ROOT_VERBS.get(self.program, self.program)
         return " ".join([prog, *(shlex.quote(x) for x in a)])
 
@@ -522,6 +525,8 @@ class Runner(QObject):
     password_needed = Signal(str)
     # a step being prepared (Step.prepare) counts what it does: n, total, what it does in words
     counted = Signal(int, int, str)
+    # a prepared step (Step.prepare) starts its command now: what it said and counted is over (a password may follow)
+    command_started = Signal(int)
     # from the thread that prepares a step, to the window's thread (queued: these go to methods of the runner)
     _prep_said = Signal(object, str)
     _prep_counted = Signal(object, int, int, str)
@@ -695,6 +700,8 @@ class Runner(QObject):
                 self._fail_now_here(st)
                 return
             args = None
+        if args and self.stop_requested:  # "Stop after this step" while it was prepared: no root call for nothing
+            args = None
         if not args:
             self.proc.deleteLater()
             self.proc = None
@@ -703,6 +710,7 @@ class Runner(QObject):
             self._next()
             return
         st.args = list(args)
+        self.command_started.emit(self.index)
         self._start_now(st)
 
     def _fail_now_here(self, st):
@@ -1167,6 +1175,7 @@ class Runner(QObject):
         elif st.root and (code in PKEXEC_CANCELLED or remote_auth):
             self.note.emit(_("Authentication was cancelled or refused: nothing was changed by this step."), "error")
             ok = False
+            st.optional = False  # no password, nothing more runs: the run did not do its job (review of 1.2.0)
             self.stop_requested = True  # do not ask for the password again for the next steps
             code = code if code in PKEXEC_CANCELLED else 126
             st.code = code
