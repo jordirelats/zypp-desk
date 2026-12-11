@@ -8,7 +8,7 @@
 # /usr/libexec/zypp-desk on Tumbleweed, Slowroll and Leap 16, where runner.HELPER_PATHS looks first
 %define helperdir %{_libexecdir}/%{name}
 Name:           zypp-desk
-Version:        1.3.0
+Version:        1.3.1
 Release:        0
 Summary:        Every zypper feature in a window
 License:        GPL-3.0-or-later

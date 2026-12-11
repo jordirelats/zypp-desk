@@ -1,4 +1,19 @@
 -------------------------------------------------------------------
+Fri Dec 11 15:05:48 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 1.3.1: what Zypp Desk is doing shows at the top, and the search of
+  Packages is in one line
+  * The band that says what Zypp Desk is doing moves from the bottom
+    of the window to the top, under the page's title, and its phases
+    are boxes like the routine's: a tick when done, and the box that
+    runs fills as zypper counts. On Updates, while the routine runs,
+    only the routine's own boxes show it
+  * Packages: the options of the search are in a menu “Search in”
+    beside the field, and the lists (orphaned, unneeded, recommended,
+    suggested, retracted) are tabs over the list of packages. A click
+    on the open tab looks again
+
+-------------------------------------------------------------------
 Fri Dec 11 13:49:38 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 1.3.0: the minimum download speed is automatic, and where a program
