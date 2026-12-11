@@ -283,9 +283,8 @@ class HomePage(Page):
             from .findrepo import FindRepoDialog
         except ImportError:
             return
-        dlg = FindRepoDialog(self.ctx, term=self.search.text().strip(), parent=self)
-        dlg.exec()
-        dlg.deleteLater()
+        # the dialog deletes itself when it closes (WA_DeleteOnClose)
+        FindRepoDialog(self.ctx, term=self.search.text().strip(), parent=self).exec()
 
     def _search(self):
         text = self.search.text().strip()

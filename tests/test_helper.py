@@ -332,6 +332,43 @@ class Helper(unittest.TestCase):
         self.assertFalse(c.fresh(2000, 1000))  # the clock was set back
         self.assertFalse(c.fresh(None, 1000))
 
+    def test_check_now_stamp(self):
+        """systemd unloads the unit after a good run: the start time is kept in a file of root's (here, of whoever
+        runs the tests) and only read back from a safe folder, never through a link."""
+        prog = os.path.join(TOP, "helper", "zypp-desk-check-now")
+        c = load("zypp_desk_check_now", prog)
+        me = os.getuid()
+        top = tempfile.mkdtemp(prefix="zypp-desk-stamp-")
+        try:
+            stamp = os.path.join(top, "run", "check-now.last")
+            self.assertIsNone(c.read_stamp(stamp, owner=me))
+            self.assertTrue(c.write_stamp(1000.7, stamp, owner=me))
+            self.assertEqual(c.read_stamp(stamp, owner=me), 1000)
+            self.assertEqual(oct(os.stat(os.path.dirname(stamp)).st_mode & 0o777), "0o755")
+            self.assertIsNone(c.read_stamp(stamp, owner=me + 1))  # not the owner's
+            self.assertEqual(c.newest(None, 1000, 900), 1000)
+            self.assertIsNone(c.newest(None, None))
+            os.chmod(os.path.dirname(stamp), 0o777)  # a folder others may write to: neither read nor written
+            self.assertIsNone(c.read_stamp(stamp, owner=me))
+            self.assertFalse(c.write_stamp(2000, stamp, owner=me))
+            os.chmod(os.path.dirname(stamp), 0o755)
+            os.unlink(stamp)
+            other = os.path.join(top, "other")
+            with open(other, "w") as f:
+                f.write("5000\n")
+            os.symlink(other, stamp)  # never through a link
+            self.assertIsNone(c.read_stamp(stamp, owner=me))
+            self.assertTrue(c.write_stamp(3000, stamp, owner=me))  # replaces the link itself
+            self.assertFalse(os.path.islink(stamp))
+            with open(other) as f:
+                self.assertEqual(f.read(), "5000\n")
+            self.assertEqual(c.read_stamp(stamp, owner=me), 3000)
+            with open(stamp, "w") as f:
+                f.write("soon\n")
+            self.assertIsNone(c.read_stamp(stamp, owner=me))
+        finally:
+            shutil.rmtree(top, ignore_errors=True)
+
     def test_zypp_conf_minimum_speed(self):
         written = []
         saved = H.write_root_file

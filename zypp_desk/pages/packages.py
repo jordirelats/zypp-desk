@@ -439,9 +439,8 @@ class PackagesPage(Page):
             from .findrepo import FindRepoDialog
         except ImportError:
             return
-        dlg = FindRepoDialog(self.ctx, term=self.term.text().strip(), parent=self)
-        dlg.exec()
-        dlg.deleteLater()
+        # the dialog deletes itself when it closes (WA_DeleteOnClose)
+        FindRepoDialog(self.ctx, term=self.term.text().strip(), parent=self).exec()
 
     def _searched(self, sid, results, err, special):
         if sid != self.search_id:

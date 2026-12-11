@@ -477,6 +477,64 @@ def should_notify(state, total, today, enabled=True):
     return state.get("day") != today
 
 
+def _keys(result):
+    """What is waiting, one key per update: (part, name, new version)."""
+    keys = set()
+    for k in ("repo", "flatpak", "web", "firmware"):
+        for i in (result or {}).get(k) or []:
+            keys.add((k, i.get("name") or "?", i.get("new") or ""))
+    return keys
+
+
+def new_updates(before, after):
+    """The updates in after that before did not have (by part, name and version), in the order of after.
+    Without an earlier count there is nothing to compare with: []."""
+    if before is None:
+        return []
+    old = _keys(before)
+    out = []
+    for k in ("repo", "flatpak", "web", "firmware"):
+        for i in (after or {}).get(k) or []:
+            if (k, i.get("name") or "?", i.get("new") or "") not in old:
+                out.append(i)
+    return out
+
+
+def answer_text(before, after, refresh_error=None, now=None):
+    """(summary, body) of the answer to "Look for new updates": it always says what it found, also when there is
+    nothing new (the icon alone does not change then)."""
+    c = counts(after)
+    n = c["total"]
+    if refresh_error:
+        summary = _("Could not ask the repositories")
+        tail = (ngettext("With the lists already here: {n} update.", "With the lists already here: {n} updates.", n)
+                .format(n=n) if n else _("With the lists already here: everything is up to date."))
+        return summary, f"{refresh_error}\n{tail}"
+    errors = (after or {}).get("errors") or {}
+    if errors.get("all") or errors.get("repo"):
+        return _("Could not check"), str(errors.get("all") or errors.get("repo"))[:300]
+    fresh, _stale = refreshed_text((after or {}).get("refreshed"), now)
+    new = new_updates(before, after)
+    if n and before is None:  # nothing to compare with yet
+        summary = ngettext("{n} update", "{n} updates", n).format(n=n)
+        lines = []
+    elif new:
+        summary = ngettext("{n} new update", "{n} new updates", len(new)).format(n=len(new))
+        lines = [_("New: {names}").format(names=_names(new))]
+        if n > len(new):
+            lines.append(ngettext("{n} update in all.", "{n} updates in all.", n).format(n=n))
+    elif n:
+        summary = _("Nothing new")
+        lines = [ngettext("The same {n} update is still waiting.", "The same {n} updates are still waiting.", n)
+                 .format(n=n)]
+    else:
+        summary = _("Everything is up to date")
+        lines = []
+    if fresh:
+        lines.append(fresh + ".")
+    return summary, "\n".join(lines)
+
+
 def _names(items, limit=NAMES_IN_NOTIFICATION):
     names = [i.get("name") or "?" for i in items]
     text = ", ".join(names[:limit])
@@ -1033,6 +1091,7 @@ class Tray(QObject):
         self.checking = False
         self.refreshing = False  # "Look for new updates": the repositories are being asked
         self._refresh_error = None
+        self._asked = None  # "Look for new updates": (the count before it,) until its answer is told
         self._started = time.time()
         self._last_start = None
         self._watch_pending = False
@@ -1229,6 +1288,7 @@ class Tray(QObject):
             return
         self.checking = True
         self.refreshing = True
+        self._asked = (self.last,)
         self.check_action.setEnabled(False)
         self._refresh_look()
         run_async(refresh_now, on_done=self._refreshed)
@@ -1257,12 +1317,17 @@ class Tray(QObject):
             result = empty_result()
             result["errors"]["all"] = str(err)
             _log(f"check failed: {err}")
+        refresh_error = self._refresh_error
         if self._refresh_error:  # "Look for new updates" could not ask the repositories: say so with the count
             result.setdefault("errors", {})["refresh"] = self._refresh_error
             self._refresh_error = None
         self.last = result
         self._refresh_look()
-        self._maybe_notify()
+        if self._asked is not None:
+            before, self._asked = self._asked[0], None
+            self._tell_answer(before, result, refresh_error)
+        else:
+            self._maybe_notify()
         if self._watch_pending:
             self._watch_pending = False
             self._watch_due()
@@ -1324,6 +1389,24 @@ class Tray(QObject):
             self.icon.showMessage(summary, body, self.base_icon, 20000)
         state.update({"day": today, "count": c["total"], "time": time.time()})  # keeps "reminded"
         save_state(state)
+
+    def _tell_answer(self, before, result, refresh_error):
+        """The answer to "Look for new updates", always: the person asked, and the icon alone may not change. It
+        counts as the notification of the day."""
+        summary, body = answer_text(before, result, refresh_error)
+        actions = [("default", "")]
+        if counts(result)["total"]:
+            actions += [("routine", _("Update everything")), ("updates", _("Open Updates"))]
+        nid = self.notifier.send(summary, body, actions, notify_icon_name(), {"desktop-entry": APP_ID})
+        if nid is None:
+            if not self.icon.isVisible():
+                return
+            self.icon.showMessage(summary, body, self.base_icon, 15000)
+        if counts(result)["total"]:
+            state = load_state()
+            state.update({"day": datetime.date.today().isoformat(), "count": counts(result)["total"],
+                          "time": time.time()})
+            save_state(state)
 
     def _check_reminder(self):
         """"Wait and try again tomorrow": once settings["update_reminder_at"] is past, say it (a click opens
