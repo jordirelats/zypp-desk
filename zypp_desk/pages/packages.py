@@ -4,21 +4,78 @@
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QIcon
-from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLineEdit, QMenu, QToolButton, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLineEdit, QMenu, QSizePolicy, QTabBar,
+                               QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import appicons, backend, devel, question
-from ..i18n import _, ngettext
+from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED, dot
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
-from ..ui import Card, Chip, FlowLayout, Page, RoomSplitter, button, error_box, icon, info_box, muted, rich_tip, tool
+from ..ui import Card, Page, RoomSplitter, button, error_box, icon, info_box, muted, rich_tip, tool
 from .markbar import MarkBar, amp, is_checked
 from .pkgdetails import PackageDetails
 
 KIND_LABELS = [("package", _("Packages")), ("pattern", _("Patterns")), ("patch", _("Patches")),
                ("product", _("Products")), ("srcpackage", _("Source packages"))]
 STATUS_LABELS = [("all", _("Any status")), ("installed", _("Installed")), ("not-installed", _("Not installed"))]
+# the lists, as tabs over the list of packages: "" is the search typed above
+LIST_KEYS = ("", "orphaned", "unneeded", "recommended", "suggested", "retracted")
+
+
+class OptionsButton(QToolButton):
+    """"Search in ▾": its text when there is room, only its icon and ▾ in a narrow window (the tooltip says the
+    rest). Its size hint is always the one with the text, so that the window never widens for it."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)  # a tool button is Fixed: it may shrink
+        self._probes = {}
+        for st in (Qt.ToolButtonStyle.ToolButtonTextBesideIcon, Qt.ToolButtonStyle.ToolButtonIconOnly):
+            b = QToolButton()  # never shown: only measured
+            b.setToolButtonStyle(st)
+            b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+            self._probes[st] = b
+
+    def setIcon(self, ic):
+        super().setIcon(ic)
+        for b in self._probes.values():
+            b.setIcon(ic)
+
+    def setMenu(self, menu):
+        super().setMenu(menu)
+        for b in self._probes.values():
+            b.setMenu(menu)
+
+    def setText(self, text):
+        super().setText(text)
+        for b in self._probes.values():
+            b.setText(text)
+        self.updateGeometry()
+        self._fit()
+
+    def _probe_hint(self, st):
+        b = self._probes[st]
+        b.ensurePolished()
+        return b.sizeHint()
+
+    def sizeHint(self):
+        return self._probe_hint(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+
+    def minimumSizeHint(self):
+        return self._probe_hint(Qt.ToolButtonStyle.ToolButtonIconOnly)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._fit()
+
+    def _fit(self):
+        st = (Qt.ToolButtonStyle.ToolButtonTextBesideIcon if self.width() >= self.sizeHint().width()
+              else Qt.ToolButtonStyle.ToolButtonIconOnly)
+        if st != self.toolButtonStyle():
+            self.setToolButtonStyle(st)
 
 
 class PackagesPage(Page):
@@ -41,7 +98,8 @@ class PackagesPage(Page):
         self.term = QLineEdit(self)
         self.term.setPlaceholderText(_("Search packages, for example vlc"))
         self.term.setClearButtonEnabled(True)
-        self.term.setMinimumWidth(110)  # with the combos and buttons beside it: 940 px in Catalan, 1,020 in French
+        # with "Search in ▾", the combos and the buttons beside it: 940 px in Catalan, 1,020 in French
+        self.term.setMinimumWidth(92)
         self.term.returnPressed.connect(self.search)
         self.kind = QComboBox(self)
         for k, label in KIND_LABELS:
@@ -59,8 +117,8 @@ class PackagesPage(Page):
             combo.currentTextChanged.connect(lambda text, c=combo: c.setToolTip(text))
             combo.setToolTip(combo.currentText())
         self.search_btn = button(_("Search"), "edit-find", self.search)
-        self.search_btn.setToolTip(_("Look for this text in your repositories, with the options below (zypper "
-                                     "search). It only shows: nothing is installed or removed."))
+        self.search_btn.setToolTip(_("Look for this text in your repositories, with the options of “Search in” "
+                                     "(zypper search). It only shows: nothing is installed or removed."))
         self.online_btn = button(_("Search online…"), "internet-services", self.search_online)
         self.online_btn.setToolTip(_("Look for it in the openSUSE Build Service, in Fedora COPR and on Flathub"))
 
@@ -70,35 +128,39 @@ class PackagesPage(Page):
                            (self.online_btn, 0)):
             top.addWidget(w, stretch)
 
-        self.chips = {
-            "descriptions": Chip(_("Summary and description")),
-            "provides": Chip(_("Provides")),
-            "requires": Chip(_("Requires")),
-            "recommends": Chip(_("Recommends")),
-            "files": Chip(_("Files")),
-            "exact": Chip(_("Exact match")),
-            "case": Chip(_("Case-sensitive")),
-        }
-        for key, tip in (("descriptions", _("Also look in the summary and the description, not only the name")),
-                         ("provides", _("Packages that provide this name (a library, a command, a capability)")),
-                         ("requires", _("Packages that need this name")),
-                         ("recommends", _("Packages that recommend this name")),
-                         ("files", _("Packages that contain a file with this name or path")),
-                         ("exact", _("Only the exact name, not names that contain it")),
-                         ("case", _("Tell capitals and small letters apart"))):
-            self.chips[key].setToolTip(tip)
-        # the chips wrap onto a second line when the window is narrow
-        chips_box = QWidget(self)
-        chips = FlowLayout(chips_box)
-        chips.addWidget(self._flow_label(_("Search in:")))
-        for c in self.chips.values():
-            chips.addWidget(c)
-        lists_box = QWidget(self)
-        lists = FlowLayout(lists_box)
-        lists.addWidget(self._flow_label(_("Lists:")))
-        # a list is a view, like a filter: its chip stays lit while the list is shown (a search by name puts
-        # them all out), so that they do not look like buttons that change something
-        tips = {"orphaned": _("Show the orphaned packages: installed, but in no repository (zypper packages "
+        # where and how to look: a menu beside the field (in the window's tone: a ✓ on each option chosen)
+        self.opts_btn = OptionsButton(self)
+        self.opts_btn.setIcon(icon("view-filter", "edit-find"))
+        menu = QMenu(self.opts_btn)
+        always = menu.addAction(_("Name (always)"))
+        always.setCheckable(True)
+        always.setChecked(True)
+        always.setEnabled(False)
+        self.chips = {}  # key → the menu's checkable action (the options of zypper search)
+        for key, label, tip in (
+                ("descriptions", _("Summary and description"),
+                 _("Also look in the summary and the description, not only the name")),
+                ("provides", _("Provides"), _("Packages that provide this name (a library, a command, a capability)")),
+                ("requires", _("Requires"), _("Packages that need this name")),
+                ("recommends", _("Recommends"), _("Packages that recommend this name")),
+                ("files", _("Files"), _("Packages that contain a file with this name or path")),
+                ("exact", _("Exact match"), _("Only the exact name, not names that contain it")),
+                ("case", _("Case-sensitive"), _("Tell capitals and small letters apart"))):
+            if key == "exact":
+                menu.addSeparator()
+            a = menu.addAction(label)
+            a.setCheckable(True)
+            a.setToolTip(tip)
+            a.toggled.connect(self._option_changed)
+            self.chips[key] = a
+        menu.setToolTipsVisible(True)
+        self.opts_btn.setMenu(menu)
+        self._show_options()
+        top.insertWidget(1, self.opts_btn)
+
+        # the lists are other ways to see the list of packages: tabs over it, the first one is the search
+        tips = {"": _("What you looked for above."),
+                "orphaned": _("Show the orphaned packages: installed, but in no repository (zypper packages "
                               "--orphaned). It only shows them."),
                 "unneeded": _("Show the unneeded packages: nothing requires them any more (zypper packages "
                               "--unneeded). It only shows them."),
@@ -108,15 +170,19 @@ class PackagesPage(Page):
                                "It only shows them."),
                 "retracted": _("Show the installed packages that their vendor retracted: an update that turned out "
                                "to be bad (zypper search marks them with an R). It only shows them.")}
-        self.list_chips = {}
-        for key, label in (("orphaned", _("Orphaned")), ("unneeded", _("Unneeded")),
-                           ("recommended", _("Recommended")), ("suggested", _("Suggested")),
-                           ("retracted", _("Retracted"))):
-            b = Chip(label)
-            b.setToolTip(tips[key])
-            b.clicked.connect(lambda _c=False, k=key: self.search(special=k))
-            self.list_chips[key] = b
-            lists.addWidget(b)
+        labels = {"": pgettext("list", "Search"), "orphaned": _("Orphaned"), "unneeded": _("Unneeded"),
+                  "recommended": _("Recommended"), "suggested": _("Suggested"), "retracted": _("Retracted")}
+        self.lists = QTabBar(self)
+        self.lists.setDocumentMode(True)
+        self.lists.setExpanding(False)
+        self.lists.setDrawBase(True)
+        self.lists.setElideMode(Qt.TextElideMode.ElideNone)
+        self.lists.setUsesScrollButtons(True)  # a narrow window (German words): arrows, never a wider window
+        for i, key in enumerate(LIST_KEYS):
+            self.lists.addTab(labels[key])
+            self.lists.setTabToolTip(i, tips[key])
+        self.lists.currentChanged.connect(self._list_chosen)
+        self.lists.tabBarClicked.connect(self._list_clicked)
 
         self.info = muted("", self)  # it can be long ("Not found…", "… still needed"): two lines, not a wider window
         # mark several and do the same with all of them
@@ -168,9 +234,9 @@ class PackagesPage(Page):
 
         lay = QVBoxLayout(self)
         lay.addLayout(top)
-        lay.addWidget(chips_box)
-        lay.addWidget(lists_box)
-        info_row = QHBoxLayout()
+        info_row = QHBoxLayout()  # the lists' tabs, how many were found, "Mark all"
+        info_row.addWidget(self.lists, 0, Qt.AlignmentFlag.AlignBottom)
+        self.info.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         info_row.addWidget(self.info, 1)
         info_row.addWidget(self.mark_all_btn)
         lay.addLayout(info_row)
@@ -354,16 +420,46 @@ class PackagesPage(Page):
             items=[question.item(ic, what, detail, more=list(res["missing"]))], warning=warning,
             commands_=[self._extras_command(res["targets"])], queue=True, width=640)
 
-    @staticmethod
-    def _flow_label(text):
-        """The grey word before a row of chips, as tall as a chip so it stays in line with them."""
-        lbl = muted(text, wrap=False)
-        probe = Chip("x")
-        probe.ensurePolished()
-        lbl.setMinimumHeight(probe.sizeHint().height())
-        probe.deleteLater()
-        lbl.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
-        return lbl
+    # ------------------------------------------------------------ search in ▾, the lists' tabs
+    def _show_options(self):
+        """The button says where it looks; its tooltip, everything chosen."""
+        on = [k for k, a in self.chips.items() if a.isChecked()]
+        if not on:
+            text = _("Search in: name")
+        elif on == ["descriptions"]:
+            text = _("Search in: name and description")
+        else:
+            text = _("Search in: name + {n}").format(n=len(on))
+        self.opts_btn.setText(text)
+        chosen = [_("Name (always)")] + [self.chips[k].text() for k in on]
+        self.opts_btn.setToolTip(rich_tip(_("Where and how the search looks"), ", ".join(chosen) + ".",
+                                          notes=[_("Changing an option looks again at once.")]))
+
+    def _option_changed(self, _on=False):
+        self._show_options()
+        if self._last_special is None and self.term.text().strip() and self._searched_once:
+            self.search()  # the search on show follows the options
+
+    def _list_clicked(self, index):
+        """A click on the tab already open looks again (a list may have changed); another tab, _list_chosen."""
+        if index == self.lists.currentIndex():
+            self._list_chosen(index)
+
+    def _list_chosen(self, index):
+        key = LIST_KEYS[index] if 0 <= index < len(LIST_KEYS) else ""
+        if key:
+            self.search(special=key)
+        elif self.term.text().strip():
+            self.search()
+        else:  # the search, with nothing typed yet
+            self.search_id += 1
+            self._last_special = None
+            self.tree.clear()
+            self.mark_all_btn.setVisible(False)
+            self._update_markbar()
+            self.info.setText("")
+            self.details.clear(_("Type what you are looking for above."))
+            self.term.setFocus()
 
     # ------------------------------------------------------------ data
     def reload(self):
@@ -415,8 +511,11 @@ class PackagesPage(Page):
         if not term and not special:
             self.term.setFocus()
             return
-        for k, c in self.list_chips.items():  # the list shown is lit; a search by name puts them out
-            c.setChecked(k == special)
+        i = LIST_KEYS.index(special) if special in LIST_KEYS else 0  # the tab of what is shown
+        if self.lists.currentIndex() != i:
+            self.lists.blockSignals(True)
+            self.lists.setCurrentIndex(i)
+            self.lists.blockSignals(False)
         self.search_id += 1
         sid = self.search_id
         self._last_special = special

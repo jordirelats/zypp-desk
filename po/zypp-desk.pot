@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-11 15:43+0100\n"
+"POT-Creation-Date: 2026-12-11 15:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -252,7 +252,7 @@ msgstr[1] ""
 
 #: zypp_desk/drivers.py:1271 zypp_desk/mainwindow.py:82
 #: zypp_desk/pages/history.py:60 zypp_desk/pages/operations.py:59
-#: zypp_desk/pages/packages.py:552 zypp_desk/pages/twnews.py:42
+#: zypp_desk/pages/packages.py:643 zypp_desk/pages/twnews.py:42
 #: zypp_desk/pages/updates.py:367 zypp_desk/problemgroups.py:848
 #: zypp_desk/routine.py:641
 #, python-brace-format
@@ -2911,7 +2911,7 @@ msgstr ""
 #: zypp_desk/migrate.py:860 zypp_desk/migrate.py:866 zypp_desk/migrate.py:872
 #: zypp_desk/migrate.py:876 zypp_desk/migrate.py:886
 #: zypp_desk/pages/findrepo.py:1222 zypp_desk/pages/history.py:800
-#: zypp_desk/pages/packages.py:130 zypp_desk/pages/pkgdetails.py:297
+#: zypp_desk/pages/packages.py:193 zypp_desk/pages/pkgdetails.py:297
 #: zypp_desk/pages/updates.py:3393
 msgid "Repository"
 msgstr ""
@@ -4307,7 +4307,7 @@ msgstr ""
 #: zypp_desk/pages/findrepo.py:1170 zypp_desk/pages/findrepo.py:1198
 #: zypp_desk/pages/findrepo.py:1220 zypp_desk/pages/flatpak.py:25
 #: zypp_desk/pages/flatpak.py:123 zypp_desk/pages/flatpak.py:164
-#: zypp_desk/pages/packages.py:130 zypp_desk/pages/pkgdetails.py:297
+#: zypp_desk/pages/packages.py:193 zypp_desk/pages/pkgdetails.py:297
 #: zypp_desk/pages/pkgdetails.py:697 zypp_desk/pages/updates.py:3393
 #: zypp_desk/pages/websources.py:393 zypp_desk/pages/websources.py:854
 msgid "Version"
@@ -4471,7 +4471,7 @@ msgid ""
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1301 zypp_desk/pages/home.py:393
-#: zypp_desk/pages/packages.py:242 zypp_desk/pages/pkgdetails.py:465
+#: zypp_desk/pages/packages.py:305 zypp_desk/pages/pkgdetails.py:465
 #: zypp_desk/pages/twnews.py:325 zypp_desk/pages/twnews.py:341
 #: zypp_desk/pages/updates.py:1576 zypp_desk/pages/updates.py:2862
 #: zypp_desk/pages/updates.py:2998 zypp_desk/tray.py:767
@@ -4778,7 +4778,7 @@ msgid ""
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1594 zypp_desk/pages/apps.py:1857
-#: zypp_desk/pages/apps.py:2166 zypp_desk/pages/packages.py:696
+#: zypp_desk/pages/apps.py:2166 zypp_desk/pages/packages.py:787
 #: zypp_desk/pages/removedlg.py:26 zypp_desk/pages/removedlg.py:36
 #: zypp_desk/simulation.py:383
 #, python-brace-format
@@ -5036,7 +5036,7 @@ msgstr ""
 #: zypp_desk/pages/apps.py:2155 zypp_desk/pages/apps.py:2227
 #: zypp_desk/pages/apps.py:2313 zypp_desk/pages/findrepo.py:1331
 #: zypp_desk/pages/flatpak.py:306 zypp_desk/pages/flatpak.py:341
-#: zypp_desk/pages/keys.py:649 zypp_desk/pages/packages.py:724
+#: zypp_desk/pages/keys.py:649 zypp_desk/pages/packages.py:815
 #: zypp_desk/pages/repos.py:1471 zypp_desk/pages/zyppconf.py:563
 msgid "Nothing changes until you apply the queue."
 msgstr ""
@@ -5218,25 +5218,25 @@ msgstr ""
 
 #: zypp_desk/pages/apps.py:2093 zypp_desk/pages/apps.py:2180
 #: zypp_desk/pages/findrepo.py:1339 zypp_desk/pages/findrepo.py:1431
-#: zypp_desk/pages/flatpak.py:335 zypp_desk/pages/packages.py:696
+#: zypp_desk/pages/flatpak.py:335 zypp_desk/pages/packages.py:787
 #, python-brace-format
 msgid "Install {name}"
 msgstr ""
 
-#: zypp_desk/pages/apps.py:2095 zypp_desk/pages/packages.py:699
+#: zypp_desk/pages/apps.py:2095 zypp_desk/pages/packages.py:790
 #, python-brace-format
 msgid "Install the ticked one"
 msgid_plural "Install the {n} ticked"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/apps.py:2102 zypp_desk/pages/packages.py:713
+#: zypp_desk/pages/apps.py:2102 zypp_desk/pages/packages.py:804
 #, python-brace-format
 msgid "Puts {names} in the queue to be installed ({command})."
 msgstr ""
 
 #: zypp_desk/pages/apps.py:2105 zypp_desk/pages/locks.py:1210
-#: zypp_desk/pages/packages.py:688
+#: zypp_desk/pages/packages.py:779
 #, python-brace-format
 msgid "{n} marked"
 msgid_plural "{n} marked"
@@ -5274,7 +5274,7 @@ msgid "Themes"
 msgstr ""
 
 #: zypp_desk/pages/apps.py:2206 zypp_desk/pages/flatpak.py:124
-#: zypp_desk/pages/packages.py:130 zypp_desk/pages/pkgdetails.py:297
+#: zypp_desk/pages/packages.py:193 zypp_desk/pages/pkgdetails.py:297
 #: zypp_desk/pages/websources.py:494
 msgid "Status"
 msgstr ""
@@ -5571,7 +5571,7 @@ msgstr ""
 
 #: zypp_desk/pages/bridges.py:370 zypp_desk/pages/drivers.py:121
 #: zypp_desk/pages/expert.py:1028 zypp_desk/pages/locks.py:900
-#: zypp_desk/pages/markbar.py:40 zypp_desk/pages/packages.py:266
+#: zypp_desk/pages/markbar.py:40 zypp_desk/pages/packages.py:329
 #: zypp_desk/pages/pkgdetails.py:362 zypp_desk/pages/updates.py:3302
 #: zypp_desk/pages/websources.py:894
 msgid "In the queue ✓"
@@ -6133,13 +6133,13 @@ msgstr[1] ""
 
 #: zypp_desk/pages/expert.py:86 zypp_desk/pages/expert.py:99
 #: zypp_desk/pages/history.py:796 zypp_desk/pages/packages.py:19
-#: zypp_desk/pages/packages.py:26
+#: zypp_desk/pages/packages.py:82
 msgid "Packages"
 msgstr ""
 
 #: zypp_desk/pages/expert.py:86 zypp_desk/pages/findrepo.py:477
 #: zypp_desk/pages/flatpak.py:157 zypp_desk/pages/flatpak.py:180
-#: zypp_desk/pages/locks.py:1068 zypp_desk/pages/packages.py:61
+#: zypp_desk/pages/locks.py:1068 zypp_desk/pages/packages.py:117
 msgid "Search"
 msgstr ""
 
@@ -7190,7 +7190,7 @@ msgstr ""
 msgid "Developer"
 msgstr ""
 
-#: zypp_desk/pages/findrepo.py:490 zypp_desk/pages/packages.py:130
+#: zypp_desk/pages/findrepo.py:490 zypp_desk/pages/packages.py:193
 msgid "Summary"
 msgstr ""
 
@@ -7281,7 +7281,7 @@ msgstr ""
 
 #: zypp_desk/pages/findrepo.py:644 zypp_desk/pages/findrepo.py:647
 #: zypp_desk/pages/flatpak.py:480 zypp_desk/pages/locks.py:1120
-#: zypp_desk/pages/packages.py:425 zypp_desk/pages/websources.py:298
+#: zypp_desk/pages/packages.py:516 zypp_desk/pages/websources.py:298
 msgid "Searching…"
 msgstr ""
 
@@ -8375,7 +8375,7 @@ msgid "Show runtimes too"
 msgstr ""
 
 #: zypp_desk/pages/flatpak.py:123 zypp_desk/pages/flatpak.py:164
-#: zypp_desk/pages/flatpak.py:184 zypp_desk/pages/packages.py:130
+#: zypp_desk/pages/flatpak.py:184 zypp_desk/pages/packages.py:193
 #: zypp_desk/pages/repos.py:465 zypp_desk/pages/repos.py:498
 #: zypp_desk/pages/system.py:57
 msgid "Name"
@@ -8611,7 +8611,7 @@ msgid "no longer maintained"
 msgstr ""
 
 #: zypp_desk/pages/flatpak.py:489 zypp_desk/pages/locks.py:1169
-#: zypp_desk/pages/packages.py:458
+#: zypp_desk/pages/packages.py:549
 #, python-brace-format
 msgid "{n} found"
 msgid_plural "{n} found"
@@ -9871,12 +9871,12 @@ msgstr ""
 msgid "Search programs to install, for example krita or vlc…"
 msgstr ""
 
-#: zypp_desk/pages/home.py:128 zypp_desk/pages/packages.py:64
+#: zypp_desk/pages/home.py:128 zypp_desk/pages/packages.py:120
 #: zypp_desk/pages/repos.py:1320 zypp_desk/pages/repos.py:1443
 msgid "Search online…"
 msgstr ""
 
-#: zypp_desk/pages/home.py:130 zypp_desk/pages/packages.py:65
+#: zypp_desk/pages/home.py:130 zypp_desk/pages/packages.py:121
 msgid ""
 "Look for it in the openSUSE Build Service, in Fedora COPR and on Flathub"
 msgstr ""
@@ -10951,7 +10951,7 @@ msgid "{name} (installed)"
 msgstr ""
 
 #: zypp_desk/pages/locales.py:910 zypp_desk/pages/migrate.py:470
-#: zypp_desk/pages/operations.py:57 zypp_desk/pages/packages.py:550
+#: zypp_desk/pages/operations.py:57 zypp_desk/pages/packages.py:641
 #: zypp_desk/pages/updates.py:937
 #, python-brace-format
 msgid "{names} and {n} more"
@@ -12008,8 +12008,8 @@ msgstr ""
 msgid "It is locked already."
 msgstr ""
 
-#: zypp_desk/pages/locks.py:1166 zypp_desk/pages/packages.py:257
-#: zypp_desk/pages/packages.py:449
+#: zypp_desk/pages/locks.py:1166 zypp_desk/pages/packages.py:320
+#: zypp_desk/pages/packages.py:540
 #, python-brace-format
 msgid "The search failed: {error}"
 msgstr ""
@@ -12020,7 +12020,7 @@ msgid "showing the first {shown}"
 msgstr ""
 
 #: zypp_desk/pages/locks.py:1206 zypp_desk/pages/migrate.py:521
-#: zypp_desk/pages/packages.py:697
+#: zypp_desk/pages/packages.py:788
 #, python-brace-format
 msgid "Lock {name}"
 msgstr ""
@@ -12046,7 +12046,7 @@ msgid ""
 "queue."
 msgstr ""
 
-#: zypp_desk/pages/markbar.py:117 zypp_desk/pages/packages.py:672
+#: zypp_desk/pages/markbar.py:117 zypp_desk/pages/packages.py:763
 msgid "Unmark all"
 msgstr ""
 
@@ -13368,161 +13368,166 @@ msgstr ""
 msgid "Any status"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:42
+#: zypp_desk/pages/packages.py:98
 msgid "Search packages, for example vlc"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:53 zypp_desk/pages/packages.py:401
+#: zypp_desk/pages/packages.py:109 zypp_desk/pages/packages.py:489
 msgid "All repositories"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:62
+#: zypp_desk/pages/packages.py:118
 msgid ""
-"Look for this text in your repositories, with the options below (zypper "
-"search). It only shows: nothing is installed or removed."
+"Look for this text in your repositories, with the options of “Search in” "
+"(zypper search). It only shows: nothing is installed or removed."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:74
+#: zypp_desk/pages/packages.py:133 zypp_desk/pages/packages.py:431
+msgid "Name (always)"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:139
 msgid "Summary and description"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:75 zypp_desk/pages/pkgdetails.py:32
-msgid "Provides"
-msgstr ""
-
-#: zypp_desk/pages/packages.py:76 zypp_desk/pages/pkgdetails.py:32
-msgid "Requires"
-msgstr ""
-
-#: zypp_desk/pages/packages.py:77 zypp_desk/pages/pkgdetails.py:32
-msgid "Recommends"
-msgstr ""
-
-#: zypp_desk/pages/packages.py:78 zypp_desk/pages/pkgdetails.py:315
-msgid "Files"
-msgstr ""
-
-#: zypp_desk/pages/packages.py:79
-msgid "Exact match"
-msgstr ""
-
-#: zypp_desk/pages/packages.py:80
-msgid "Case-sensitive"
-msgstr ""
-
-#: zypp_desk/pages/packages.py:82
+#: zypp_desk/pages/packages.py:140
 msgid "Also look in the summary and the description, not only the name"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:83
+#: zypp_desk/pages/packages.py:141
 msgid "Packages that provide this name (a library, a command, a capability)"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:84
+#: zypp_desk/pages/packages.py:141 zypp_desk/pages/pkgdetails.py:32
+msgid "Provides"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:142
 msgid "Packages that need this name"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:85
+#: zypp_desk/pages/packages.py:142 zypp_desk/pages/pkgdetails.py:32
+msgid "Requires"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:143
 msgid "Packages that recommend this name"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:86
+#: zypp_desk/pages/packages.py:143 zypp_desk/pages/pkgdetails.py:32
+msgid "Recommends"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:144 zypp_desk/pages/pkgdetails.py:315
+msgid "Files"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:144
 msgid "Packages that contain a file with this name or path"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:87
+#: zypp_desk/pages/packages.py:145
+msgid "Exact match"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:145
 msgid "Only the exact name, not names that contain it"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:88
+#: zypp_desk/pages/packages.py:146
+msgid "Case-sensitive"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:146
 msgid "Tell capitals and small letters apart"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:93
-msgid "Search in:"
+#: zypp_desk/pages/packages.py:160
+msgid "What you looked for above."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:98
-msgid "Lists:"
-msgstr ""
-
-#: zypp_desk/pages/packages.py:101
+#: zypp_desk/pages/packages.py:161
 msgid ""
 "Show the orphaned packages: installed, but in no repository (zypper packages "
 "--orphaned). It only shows them."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:103
+#: zypp_desk/pages/packages.py:163
 msgid ""
 "Show the unneeded packages: nothing requires them any more (zypper packages "
 "--unneeded). It only shows them."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:105
+#: zypp_desk/pages/packages.py:165
 msgid ""
 "Show the recommended packages that are not installed (zypper packages --"
 "recommended). It only shows them."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:107
+#: zypp_desk/pages/packages.py:167
 msgid ""
 "Show the suggested packages that are not installed (zypper packages --"
 "suggested). It only shows them."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:109
+#: zypp_desk/pages/packages.py:169
 msgid ""
 "Show the installed packages that their vendor retracted: an update that "
 "turned out to be bad (zypper search marks them with an R). It only shows "
 "them."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:112
+#: zypp_desk/pages/packages.py:171
 msgid "Orphaned"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:112
+#: zypp_desk/pages/packages.py:171
+msgctxt "list"
+msgid "Search"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:171
 msgid "Unneeded"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:113
+#: zypp_desk/pages/packages.py:172
 msgid "Recommended"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:113
-msgid "Suggested"
-msgstr ""
-
-#: zypp_desk/pages/packages.py:114
+#: zypp_desk/pages/packages.py:172
 msgid "Retracted"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:123 zypp_desk/pages/packages.py:672
+#: zypp_desk/pages/packages.py:172
+msgid "Suggested"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:186 zypp_desk/pages/packages.py:763
 msgid "Mark all"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:124
+#: zypp_desk/pages/packages.py:187
 msgid ""
 "Tick every package in the list, to do the same with all of them. Nothing "
 "changes until you choose what to do with them."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:199 zypp_desk/pages/packages.py:227
-#: zypp_desk/pages/packages.py:250 zypp_desk/pages/repos.py:556
+#: zypp_desk/pages/packages.py:262 zypp_desk/pages/packages.py:290
+#: zypp_desk/pages/packages.py:313 zypp_desk/pages/repos.py:556
 msgid "More"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:203
+#: zypp_desk/pages/packages.py:266
 msgid ""
 "Less common actions on packages: the -devel or the -debuginfo packages of "
 "what you have"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:207
+#: zypp_desk/pages/packages.py:270
 msgid "Put the -devel packages of what you have in the queue…"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:209
+#: zypp_desk/pages/packages.py:272
 msgid ""
 "Looks in your repositories for the -devel package of every package you have "
 "(for example glibc-devel for glibc): the files to build programs that use "
@@ -13530,11 +13535,11 @@ msgid ""
 "install). Nothing is installed until you apply the queue."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:214
+#: zypp_desk/pages/packages.py:277
 msgid "Put the -debuginfo packages of what you have in the queue…"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:216
+#: zypp_desk/pages/packages.py:279
 msgid ""
 "Looks in your repositories for the -debuginfo package of the same version of "
 "every package you have: what a debugger (gdb) or a crash report needs. A "
@@ -13543,20 +13548,20 @@ msgid ""
 "you enable it."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:234
+#: zypp_desk/pages/packages.py:297
 msgid "-debuginfo packages"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:234
+#: zypp_desk/pages/packages.py:297
 msgid "-devel packages"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:243
+#: zypp_desk/pages/packages.py:306
 #, python-brace-format
 msgid "Looking in your repositories for the {kind} packages of what you have…"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:274
+#: zypp_desk/pages/packages.py:337
 #, python-brace-format
 msgid ""
 "None of the same version as the package you have: {n} package you have has a "
@@ -13568,7 +13573,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:280
+#: zypp_desk/pages/packages.py:343
 #, python-brace-format
 msgid ""
 "Nothing to add: the package you have with a {kind} package in your "
@@ -13579,44 +13584,44 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:285
+#: zypp_desk/pages/packages.py:348
 msgid "Your enabled repositories have no -debuginfo packages."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:286
+#: zypp_desk/pages/packages.py:349
 msgid ""
 "No package you have has a -debuginfo package in your enabled repositories."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:288
+#: zypp_desk/pages/packages.py:351
 #, python-brace-format
 msgid ""
 "They are usually in a repository of their own, which is disabled: {names}. "
 "Enable it in Repositories, refresh it, and look again."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:291
+#: zypp_desk/pages/packages.py:354
 msgid ""
 "They are usually in a repository of their own (for openSUSE, repo-debug): "
 "add or enable it in Repositories, refresh it, and look again."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:294
+#: zypp_desk/pages/packages.py:357
 msgid "Your enabled repositories have no -devel packages."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:295
+#: zypp_desk/pages/packages.py:358
 msgid "No package you have has a -devel package in your enabled repositories."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:314
+#: zypp_desk/pages/packages.py:377
 #, python-brace-format
 msgid "Put the -devel package of {n} package in the queue?"
 msgid_plural "Put the -devel packages of {n} packages in the queue?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:317
+#: zypp_desk/pages/packages.py:380
 #, python-brace-format
 msgid ""
 "Of the packages you have, {n} has a -devel package in your repositories."
@@ -13625,48 +13630,48 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:320
+#: zypp_desk/pages/packages.py:383
 #, python-brace-format
 msgid "{n} of them is missing."
 msgid_plural "{n} of them are missing."
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:321
+#: zypp_desk/pages/packages.py:384
 msgid "They are the files to build programs that use their libraries."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:322
+#: zypp_desk/pages/packages.py:385
 #, python-brace-format
 msgid "{n} -devel package"
 msgid_plural "{n} -devel packages"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:323
+#: zypp_desk/pages/packages.py:386
 msgid "Only the ones that belong to a package you have."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:324
+#: zypp_desk/pages/packages.py:387
 msgid ""
 "It is a lot: it may take several GiB. If you only need a few, look for them "
 "in Packages."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:326
+#: zypp_desk/pages/packages.py:389
 msgid ""
 "With what they need, they may take a lot of room. If you only need a few, "
 "look for them in Packages."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:330
+#: zypp_desk/pages/packages.py:393
 #, python-brace-format
 msgid "Put the -debuginfo package of {n} package in the queue?"
 msgid_plural "Put the -debuginfo packages of {n} packages in the queue?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:333
+#: zypp_desk/pages/packages.py:396
 #, python-brace-format
 msgid ""
 "Of the packages you have, {n} has a -debuginfo package in your repositories."
@@ -13675,108 +13680,133 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:336
+#: zypp_desk/pages/packages.py:399
 #, python-brace-format
 msgid "{n} of them, of the same version as yours, is missing."
 msgid_plural "{n} of them, of the same version as yours, are missing."
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:340
+#: zypp_desk/pages/packages.py:403
 #, python-brace-format
 msgid "{n} more only has one for another version: update it first."
 msgid_plural "{n} more only have one for another version: update them first."
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:342
+#: zypp_desk/pages/packages.py:405
 msgid ""
 "They let a debugger (gdb) or a crash report show where a program failed."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:344
+#: zypp_desk/pages/packages.py:407
 #, python-brace-format
 msgid "{n} -debuginfo package"
 msgid_plural "{n} -debuginfo packages"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:345
+#: zypp_desk/pages/packages.py:408
 msgid "Only the ones of the same version as the package you have."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:346
+#: zypp_desk/pages/packages.py:409
 msgid ""
 "It is a lot: -debuginfo packages are big, and these may take several GiB. If "
 "you only need a few, look for them in Packages."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:348
+#: zypp_desk/pages/packages.py:411
 msgid ""
 "-debuginfo packages are big: they may take a lot of room. If you only need a "
 "few, look for them in Packages."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:351
+#: zypp_desk/pages/packages.py:414
 #, python-brace-format
 msgid "To the queue: {n} package"
 msgid_plural "To the queue: {n} packages"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:452
-msgid "Orphaned packages (installed, but in no repository)"
+#: zypp_desk/pages/packages.py:425
+msgid "Search in: name"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:427
+msgid "Search in: name and description"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:429
+#, python-brace-format
+msgid "Search in: name + {n}"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:432
+msgid "Where and how the search looks"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:433
+msgid "Changing an option looks again at once."
 msgstr ""
 
 #: zypp_desk/pages/packages.py:453
+msgid "Type what you are looking for above."
+msgstr ""
+
+#: zypp_desk/pages/packages.py:543
+msgid "Orphaned packages (installed, but in no repository)"
+msgstr ""
+
+#: zypp_desk/pages/packages.py:544
 msgid "Unneeded packages (nothing requires them any more)"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:454
+#: zypp_desk/pages/packages.py:545
 msgid "Recommended packages that are not installed"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:455
+#: zypp_desk/pages/packages.py:546
 msgid "Suggested packages that are not installed"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:456
+#: zypp_desk/pages/packages.py:547
 msgid "Retracted packages (their vendor withdrew the version you have)"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:464
+#: zypp_desk/pages/packages.py:555
 msgid ""
 "Not found in your repositories. “Search online…” looks for it in the "
 "openSUSE Build Service, in Fedora COPR and on Flathub."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:467
+#: zypp_desk/pages/packages.py:558
 msgid ""
 "No retracted packages: the vendor of every package you have still stands by "
 "the version you have."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:487
+#: zypp_desk/pages/packages.py:578
 #, python-brace-format
 msgid ""
 "Its vendor retracted the version you have ({versions}): the card's Versions "
 "tab shows the others, and a double-click on one puts it in the queue."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:493
+#: zypp_desk/pages/packages.py:584
 #, python-brace-format
 msgid "{n} versions available"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:497
+#: zypp_desk/pages/packages.py:588
 msgid "Wait: Zypp Desk is looking which of them other packages still need."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:500 zypp_desk/pages/packages.py:532
+#: zypp_desk/pages/packages.py:591 zypp_desk/pages/packages.py:623
 msgid "Looking which of them other packages still need…"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:513
+#: zypp_desk/pages/packages.py:604
 msgid ""
 "When a vendor finds that an update was bad, it can retract it: zypper then "
 "marks it with an R and does not install it by itself. None of yours is. On "
@@ -13784,16 +13814,16 @@ msgid ""
 "here."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:517
+#: zypp_desk/pages/packages.py:608
 msgid "Nothing was found."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:554
+#: zypp_desk/pages/packages.py:645
 #, python-brace-format
 msgid "Still needed by {names}"
 msgstr ""
 
-#: zypp_desk/pages/packages.py:556
+#: zypp_desk/pages/packages.py:647
 #, python-brace-format
 msgid ""
 "No repository has {name} any more, but these installed packages still need "
@@ -13801,63 +13831,63 @@ msgid ""
 "needed after the next update of the system."
 msgstr ""
 
-#: zypp_desk/pages/packages.py:565
+#: zypp_desk/pages/packages.py:656
 #, python-brace-format
 msgid "{n} is still needed by other packages: it cannot be ticked"
 msgid_plural "{n} are still needed by other packages: they cannot be ticked"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:678 zypp_desk/txqueue.py:1226
+#: zypp_desk/pages/packages.py:769 zypp_desk/txqueue.py:1226
 #, python-brace-format
 msgid "{n} to install"
 msgid_plural "{n} to install"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:680
+#: zypp_desk/pages/packages.py:771
 #, python-brace-format
 msgid "{n} you have"
 msgid_plural "{n} you have"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:700
+#: zypp_desk/pages/packages.py:791
 #, python-brace-format
 msgid "Remove the ticked one"
 msgid_plural "Remove the {n} ticked"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:701
+#: zypp_desk/pages/packages.py:792
 #, python-brace-format
 msgid "Lock the ticked one"
 msgid_plural "Lock the {n} ticked"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:702
+#: zypp_desk/pages/packages.py:793
 #, python-brace-format
 msgid "Install the one not installed"
 msgid_plural "Install the {n} not installed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:703
+#: zypp_desk/pages/packages.py:794
 #, python-brace-format
 msgid "Remove the one installed"
 msgid_plural "Remove the {n} installed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:704
+#: zypp_desk/pages/packages.py:795
 #, python-brace-format
 msgid "Lock the one not locked"
 msgid_plural "Lock the {n} not locked"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:715
+#: zypp_desk/pages/packages.py:806
 #, python-brace-format
 msgid ""
 "Puts the removal of {names} in the queue ({command}). “Simulate the queue” "
@@ -13868,7 +13898,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/packages.py:720
+#: zypp_desk/pages/packages.py:811
 #, python-brace-format
 msgid ""
 "Puts a lock on {names} in the queue ({command}): then zypper does not "

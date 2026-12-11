@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-11 15:43+0100\n"
+"POT-Creation-Date: 2026-12-11 15:56+0100\n"
 "PO-Revision-Date: 2026-11-25 15:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Catalan\n"
@@ -240,7 +240,7 @@ msgstr[1] "{list} i {n} més"
 
 #: zypp_desk/drivers.py:1271 zypp_desk/mainwindow.py:82
 #: zypp_desk/pages/history.py:60 zypp_desk/pages/operations.py:59
-#: zypp_desk/pages/packages.py:552 zypp_desk/pages/twnews.py:42
+#: zypp_desk/pages/packages.py:643 zypp_desk/pages/twnews.py:42
 #: zypp_desk/pages/updates.py:367 zypp_desk/problemgroups.py:848
 #: zypp_desk/routine.py:641
 #, python-brace-format
@@ -2625,7 +2625,7 @@ msgstr "l'adreça no és de les que pot fer servir Zypp Desk (http o https, sens
 #: zypp_desk/migrate.py:860 zypp_desk/migrate.py:866 zypp_desk/migrate.py:872
 #: zypp_desk/migrate.py:876 zypp_desk/migrate.py:886
 #: zypp_desk/pages/findrepo.py:1222 zypp_desk/pages/history.py:800
-#: zypp_desk/pages/packages.py:130 zypp_desk/pages/pkgdetails.py:297
+#: zypp_desk/pages/packages.py:193 zypp_desk/pages/pkgdetails.py:297
 #: zypp_desk/pages/updates.py:3393
 msgid "Repository"
 msgstr "Repositori"
@@ -3946,7 +3946,7 @@ msgstr "Mida"
 #: zypp_desk/pages/findrepo.py:1170 zypp_desk/pages/findrepo.py:1198
 #: zypp_desk/pages/findrepo.py:1220 zypp_desk/pages/flatpak.py:25
 #: zypp_desk/pages/flatpak.py:123 zypp_desk/pages/flatpak.py:164
-#: zypp_desk/pages/packages.py:130 zypp_desk/pages/pkgdetails.py:297
+#: zypp_desk/pages/packages.py:193 zypp_desk/pages/pkgdetails.py:297
 #: zypp_desk/pages/pkgdetails.py:697 zypp_desk/pages/updates.py:3393
 #: zypp_desk/pages/websources.py:393 zypp_desk/pages/websources.py:854
 msgid "Version"
@@ -4090,7 +4090,7 @@ msgid "Asks first, then downloads {file} from {place} and checks it; it asks aga
 msgstr "Pregunta abans i després baixa {file} des de {place} i el comprova; torna a preguntar abans que el fitxer nou ocupi el lloc del teu."
 
 #: zypp_desk/pages/apps.py:1301 zypp_desk/pages/home.py:393
-#: zypp_desk/pages/packages.py:242 zypp_desk/pages/pkgdetails.py:465
+#: zypp_desk/pages/packages.py:305 zypp_desk/pages/pkgdetails.py:465
 #: zypp_desk/pages/twnews.py:325 zypp_desk/pages/twnews.py:341
 #: zypp_desk/pages/updates.py:1576 zypp_desk/pages/updates.py:2862
 #: zypp_desk/pages/updates.py:2998 zypp_desk/tray.py:767
@@ -4360,7 +4360,7 @@ msgid "the program goes away from this computer; its settings and data in your h
 msgstr "el programa desapareix d'aquest ordinador; la seva configuració i les seves dades de la teva carpeta personal es queden. La paperera conserva els fitxers fins que la buidis."
 
 #: zypp_desk/pages/apps.py:1594 zypp_desk/pages/apps.py:1857
-#: zypp_desk/pages/apps.py:2166 zypp_desk/pages/packages.py:696
+#: zypp_desk/pages/apps.py:2166 zypp_desk/pages/packages.py:787
 #: zypp_desk/pages/removedlg.py:26 zypp_desk/pages/removedlg.py:36
 #: zypp_desk/simulation.py:383
 #, python-brace-format
@@ -4606,7 +4606,7 @@ msgstr "A la cua: {change}."
 #: zypp_desk/pages/apps.py:2155 zypp_desk/pages/apps.py:2227
 #: zypp_desk/pages/apps.py:2313 zypp_desk/pages/findrepo.py:1331
 #: zypp_desk/pages/flatpak.py:306 zypp_desk/pages/flatpak.py:341
-#: zypp_desk/pages/keys.py:649 zypp_desk/pages/packages.py:724
+#: zypp_desk/pages/keys.py:649 zypp_desk/pages/packages.py:815
 #: zypp_desk/pages/repos.py:1471 zypp_desk/pages/zyppconf.py:563
 msgid "Nothing changes until you apply the queue."
 msgstr "No canvia res fins que no apliquis la cua."
@@ -4773,25 +4773,25 @@ msgstr "No s'ha trobat res. Prova una altra paraula, o totes les fonts."
 
 #: zypp_desk/pages/apps.py:2093 zypp_desk/pages/apps.py:2180
 #: zypp_desk/pages/findrepo.py:1339 zypp_desk/pages/findrepo.py:1431
-#: zypp_desk/pages/flatpak.py:335 zypp_desk/pages/packages.py:696
+#: zypp_desk/pages/flatpak.py:335 zypp_desk/pages/packages.py:787
 #, python-brace-format
 msgid "Install {name}"
 msgstr "Instal·la {name}"
 
-#: zypp_desk/pages/apps.py:2095 zypp_desk/pages/packages.py:699
+#: zypp_desk/pages/apps.py:2095 zypp_desk/pages/packages.py:790
 #, python-brace-format
 msgid "Install the ticked one"
 msgid_plural "Install the {n} ticked"
 msgstr[0] "Instal·la el marcat"
 msgstr[1] "Instal·la els {n} marcats"
 
-#: zypp_desk/pages/apps.py:2102 zypp_desk/pages/packages.py:713
+#: zypp_desk/pages/apps.py:2102 zypp_desk/pages/packages.py:804
 #, python-brace-format
 msgid "Puts {names} in the queue to be installed ({command})."
 msgstr "Posa {names} a la cua per instal·lar ({command})."
 
 #: zypp_desk/pages/apps.py:2105 zypp_desk/pages/locks.py:1210
-#: zypp_desk/pages/packages.py:688
+#: zypp_desk/pages/packages.py:779
 #, python-brace-format
 msgid "{n} marked"
 msgid_plural "{n} marked"
@@ -4827,7 +4827,7 @@ msgid "Themes"
 msgstr "Temes"
 
 #: zypp_desk/pages/apps.py:2206 zypp_desk/pages/flatpak.py:124
-#: zypp_desk/pages/packages.py:130 zypp_desk/pages/pkgdetails.py:297
+#: zypp_desk/pages/packages.py:193 zypp_desk/pages/pkgdetails.py:297
 #: zypp_desk/pages/websources.py:494
 msgid "Status"
 msgstr "Estat"
@@ -5085,7 +5085,7 @@ msgstr "Alguns dels seus noms ja no es demanen: quan instal·lis una versió nov
 
 #: zypp_desk/pages/bridges.py:370 zypp_desk/pages/drivers.py:121
 #: zypp_desk/pages/expert.py:1028 zypp_desk/pages/locks.py:900
-#: zypp_desk/pages/markbar.py:40 zypp_desk/pages/packages.py:266
+#: zypp_desk/pages/markbar.py:40 zypp_desk/pages/packages.py:329
 #: zypp_desk/pages/pkgdetails.py:362 zypp_desk/pages/updates.py:3302
 #: zypp_desk/pages/websources.py:894
 msgid "In the queue ✓"
@@ -5573,13 +5573,13 @@ msgstr[1] "Posat a la cua: instal·lar {names}."
 
 #: zypp_desk/pages/expert.py:86 zypp_desk/pages/expert.py:99
 #: zypp_desk/pages/history.py:796 zypp_desk/pages/packages.py:19
-#: zypp_desk/pages/packages.py:26
+#: zypp_desk/pages/packages.py:82
 msgid "Packages"
 msgstr "Paquets"
 
 #: zypp_desk/pages/expert.py:86 zypp_desk/pages/findrepo.py:477
 #: zypp_desk/pages/flatpak.py:157 zypp_desk/pages/flatpak.py:180
-#: zypp_desk/pages/locks.py:1068 zypp_desk/pages/packages.py:61
+#: zypp_desk/pages/locks.py:1068 zypp_desk/pages/packages.py:117
 msgid "Search"
 msgstr "Cerca"
 
@@ -6480,7 +6480,7 @@ msgstr "Aplicació"
 msgid "Developer"
 msgstr "Desenvolupador"
 
-#: zypp_desk/pages/findrepo.py:490 zypp_desk/pages/packages.py:130
+#: zypp_desk/pages/findrepo.py:490 zypp_desk/pages/packages.py:193
 msgid "Summary"
 msgstr "Resum"
 
@@ -6568,7 +6568,7 @@ msgstr "Tanca aquesta finestra. El que hagis posat a la cua s'hi queda."
 
 #: zypp_desk/pages/findrepo.py:644 zypp_desk/pages/findrepo.py:647
 #: zypp_desk/pages/flatpak.py:480 zypp_desk/pages/locks.py:1120
-#: zypp_desk/pages/packages.py:425 zypp_desk/pages/websources.py:298
+#: zypp_desk/pages/packages.py:516 zypp_desk/pages/websources.py:298
 msgid "Searching…"
 msgstr "Cercant…"
 
@@ -7532,7 +7532,7 @@ msgid "Show runtimes too"
 msgstr "Mostra també els entorns d'execució"
 
 #: zypp_desk/pages/flatpak.py:123 zypp_desk/pages/flatpak.py:164
-#: zypp_desk/pages/flatpak.py:184 zypp_desk/pages/packages.py:130
+#: zypp_desk/pages/flatpak.py:184 zypp_desk/pages/packages.py:193
 #: zypp_desk/pages/repos.py:465 zypp_desk/pages/repos.py:498
 #: zypp_desk/pages/system.py:57
 msgid "Name"
@@ -7743,7 +7743,7 @@ msgid "no longer maintained"
 msgstr "ja no es manté"
 
 #: zypp_desk/pages/flatpak.py:489 zypp_desk/pages/locks.py:1169
-#: zypp_desk/pages/packages.py:458
+#: zypp_desk/pages/packages.py:549
 #, python-brace-format
 msgid "{n} found"
 msgid_plural "{n} found"
@@ -8904,12 +8904,12 @@ msgstr "Hola! Què vols fer?"
 msgid "Search programs to install, for example krita or vlc…"
 msgstr "Cerca programes per instal·lar, per exemple krita o vlc…"
 
-#: zypp_desk/pages/home.py:128 zypp_desk/pages/packages.py:64
+#: zypp_desk/pages/home.py:128 zypp_desk/pages/packages.py:120
 #: zypp_desk/pages/repos.py:1320 zypp_desk/pages/repos.py:1443
 msgid "Search online…"
 msgstr "Cerca a Internet…"
 
-#: zypp_desk/pages/home.py:130 zypp_desk/pages/packages.py:65
+#: zypp_desk/pages/home.py:130 zypp_desk/pages/packages.py:121
 msgid "Look for it in the openSUSE Build Service, in Fedora COPR and on Flathub"
 msgstr "Busca'l a l'openSUSE Build Service, a Fedora COPR i a Flathub"
 
@@ -9893,7 +9893,7 @@ msgid "{name} (installed)"
 msgstr "{name} (instal·lat)"
 
 #: zypp_desk/pages/locales.py:910 zypp_desk/pages/migrate.py:470
-#: zypp_desk/pages/operations.py:57 zypp_desk/pages/packages.py:550
+#: zypp_desk/pages/operations.py:57 zypp_desk/pages/packages.py:641
 #: zypp_desk/pages/updates.py:937
 #, python-brace-format
 msgid "{names} and {n} more"
@@ -10829,8 +10829,8 @@ msgstr "Ara no hi ha cap paquet amb aquest nom: si més endavant n'arriba un, el
 msgid "It is locked already."
 msgstr "Ja està bloquejat."
 
-#: zypp_desk/pages/locks.py:1166 zypp_desk/pages/packages.py:257
-#: zypp_desk/pages/packages.py:449
+#: zypp_desk/pages/locks.py:1166 zypp_desk/pages/packages.py:320
+#: zypp_desk/pages/packages.py:540
 #, python-brace-format
 msgid "The search failed: {error}"
 msgstr "La cerca ha fallat: {error}"
@@ -10841,7 +10841,7 @@ msgid "showing the first {shown}"
 msgstr "es mostren els primers {shown}"
 
 #: zypp_desk/pages/locks.py:1206 zypp_desk/pages/migrate.py:521
-#: zypp_desk/pages/packages.py:697
+#: zypp_desk/pages/packages.py:788
 #, python-brace-format
 msgid "Lock {name}"
 msgstr "Bloqueja {name}"
@@ -10865,7 +10865,7 @@ msgstr "A la cua:"
 msgid "These buttons only add to the queue: nothing changes until you apply the queue."
 msgstr "Aquests botons només afegeixen coses a la cua: no canvia res fins que no apliquis la cua."
 
-#: zypp_desk/pages/markbar.py:117 zypp_desk/pages/packages.py:672
+#: zypp_desk/pages/markbar.py:117 zypp_desk/pages/packages.py:763
 msgid "Unmark all"
 msgstr "Desmarca-ho tot"
 
@@ -12051,437 +12051,467 @@ msgstr "Paquets de codi font"
 msgid "Any status"
 msgstr "Qualsevol estat"
 
-#: zypp_desk/pages/packages.py:42
+#: zypp_desk/pages/packages.py:98
 msgid "Search packages, for example vlc"
 msgstr "Cerca paquets, per exemple vlc"
 
-#: zypp_desk/pages/packages.py:53 zypp_desk/pages/packages.py:401
+#: zypp_desk/pages/packages.py:109 zypp_desk/pages/packages.py:489
 msgid "All repositories"
 msgstr "Tots els repositoris"
 
-#: zypp_desk/pages/packages.py:62
-msgid "Look for this text in your repositories, with the options below (zypper search). It only shows: nothing is installed or removed."
-msgstr "Busca aquest text als teus repositoris, amb les opcions de sota (zypper search). Només mostra resultats: no s'instal·la ni es treu res."
+#: zypp_desk/pages/packages.py:118
+msgid "Look for this text in your repositories, with the options of “Search in” (zypper search). It only shows: nothing is installed or removed."
+msgstr "Busca aquest text als teus repositoris, amb les opcions de «Cerca a» (zypper search). Només mostra resultats: no s'instal·la ni es treu res."
 
-#: zypp_desk/pages/packages.py:74
+#: zypp_desk/pages/packages.py:133 zypp_desk/pages/packages.py:431
+msgid "Name (always)"
+msgstr "Nom (sempre)"
+
+#: zypp_desk/pages/packages.py:139
 msgid "Summary and description"
 msgstr "Resum i descripció"
 
-#: zypp_desk/pages/packages.py:75 zypp_desk/pages/pkgdetails.py:32
-msgid "Provides"
-msgstr "Proporciona"
-
-#: zypp_desk/pages/packages.py:76 zypp_desk/pages/pkgdetails.py:32
-msgid "Requires"
-msgstr "Requereix"
-
-#: zypp_desk/pages/packages.py:77 zypp_desk/pages/pkgdetails.py:32
-msgid "Recommends"
-msgstr "Recomana"
-
-#: zypp_desk/pages/packages.py:78 zypp_desk/pages/pkgdetails.py:315
-msgid "Files"
-msgstr "Fitxers"
-
-#: zypp_desk/pages/packages.py:79
-msgid "Exact match"
-msgstr "Coincidència exacta"
-
-#: zypp_desk/pages/packages.py:80
-msgid "Case-sensitive"
-msgstr "Distingeix majúscules"
-
-#: zypp_desk/pages/packages.py:82
+#: zypp_desk/pages/packages.py:140
 msgid "Also look in the summary and the description, not only the name"
 msgstr "Busca també al resum i a la descripció, no només al nom"
 
-#: zypp_desk/pages/packages.py:83
+#: zypp_desk/pages/packages.py:141
 msgid "Packages that provide this name (a library, a command, a capability)"
 msgstr "Paquets que proporcionen aquest nom (una biblioteca, una ordre, una capacitat)"
 
-#: zypp_desk/pages/packages.py:84
+#: zypp_desk/pages/packages.py:141 zypp_desk/pages/pkgdetails.py:32
+msgid "Provides"
+msgstr "Proporciona"
+
+#: zypp_desk/pages/packages.py:142
 msgid "Packages that need this name"
 msgstr "Paquets que necessiten aquest nom"
 
-#: zypp_desk/pages/packages.py:85
+#: zypp_desk/pages/packages.py:142 zypp_desk/pages/pkgdetails.py:32
+msgid "Requires"
+msgstr "Requereix"
+
+#: zypp_desk/pages/packages.py:143
 msgid "Packages that recommend this name"
 msgstr "Paquets que recomanen aquest nom"
 
-#: zypp_desk/pages/packages.py:86
+#: zypp_desk/pages/packages.py:143 zypp_desk/pages/pkgdetails.py:32
+msgid "Recommends"
+msgstr "Recomana"
+
+#: zypp_desk/pages/packages.py:144 zypp_desk/pages/pkgdetails.py:315
+msgid "Files"
+msgstr "Fitxers"
+
+#: zypp_desk/pages/packages.py:144
 msgid "Packages that contain a file with this name or path"
 msgstr "Paquets que contenen un fitxer amb aquest nom o camí"
 
-#: zypp_desk/pages/packages.py:87
+#: zypp_desk/pages/packages.py:145
+msgid "Exact match"
+msgstr "Coincidència exacta"
+
+#: zypp_desk/pages/packages.py:145
 msgid "Only the exact name, not names that contain it"
 msgstr "Només el nom exacte, no els noms que el contenen"
 
-#: zypp_desk/pages/packages.py:88
+#: zypp_desk/pages/packages.py:146
+msgid "Case-sensitive"
+msgstr "Distingeix majúscules"
+
+#: zypp_desk/pages/packages.py:146
 msgid "Tell capitals and small letters apart"
 msgstr "Distingeix entre majúscules i minúscules"
 
-#: zypp_desk/pages/packages.py:93
-msgid "Search in:"
-msgstr "Cerca a:"
+#: zypp_desk/pages/packages.py:160
+msgid "What you looked for above."
+msgstr "El que has buscat a dalt."
 
-#: zypp_desk/pages/packages.py:98
-msgid "Lists:"
-msgstr "Llistes:"
-
-#: zypp_desk/pages/packages.py:101
+#: zypp_desk/pages/packages.py:161
 msgid "Show the orphaned packages: installed, but in no repository (zypper packages --orphaned). It only shows them."
 msgstr "Mostra els paquets orfes: instal·lats, però que no són a cap repositori (zypper packages --orphaned). Només els mostra."
 
-#: zypp_desk/pages/packages.py:103
+#: zypp_desk/pages/packages.py:163
 msgid "Show the unneeded packages: nothing requires them any more (zypper packages --unneeded). It only shows them."
 msgstr "Mostra els paquets innecessaris: ja no els requereix res (zypper packages --unneeded). Només els mostra."
 
-#: zypp_desk/pages/packages.py:105
+#: zypp_desk/pages/packages.py:165
 msgid "Show the recommended packages that are not installed (zypper packages --recommended). It only shows them."
 msgstr "Mostra els paquets recomanats que no estan instal·lats (zypper packages --recommended). Només els mostra."
 
-#: zypp_desk/pages/packages.py:107
+#: zypp_desk/pages/packages.py:167
 msgid "Show the suggested packages that are not installed (zypper packages --suggested). It only shows them."
 msgstr "Mostra els paquets suggerits que no estan instal·lats (zypper packages --suggested). Només els mostra."
 
-#: zypp_desk/pages/packages.py:109
+#: zypp_desk/pages/packages.py:169
 msgid "Show the installed packages that their vendor retracted: an update that turned out to be bad (zypper search marks them with an R). It only shows them."
 msgstr "Mostra els paquets instal·lats que el seu proveïdor ha retirat: una actualització que ha resultat dolenta (zypper search els marca amb una R). Només els mostra."
 
-#: zypp_desk/pages/packages.py:112
+#: zypp_desk/pages/packages.py:171
 msgid "Orphaned"
 msgstr "Orfes"
 
-#: zypp_desk/pages/packages.py:112
+#: zypp_desk/pages/packages.py:171
+msgctxt "list"
+msgid "Search"
+msgstr "Cerca"
+
+#: zypp_desk/pages/packages.py:171
 msgid "Unneeded"
 msgstr "Innecessaris"
 
-#: zypp_desk/pages/packages.py:113
+#: zypp_desk/pages/packages.py:172
 msgid "Recommended"
 msgstr "Recomanats"
 
-#: zypp_desk/pages/packages.py:113
-msgid "Suggested"
-msgstr "Suggerits"
-
-#: zypp_desk/pages/packages.py:114
+#: zypp_desk/pages/packages.py:172
 msgid "Retracted"
 msgstr "Retirats"
 
-#: zypp_desk/pages/packages.py:123 zypp_desk/pages/packages.py:672
+#: zypp_desk/pages/packages.py:172
+msgid "Suggested"
+msgstr "Suggerits"
+
+#: zypp_desk/pages/packages.py:186 zypp_desk/pages/packages.py:763
 msgid "Mark all"
 msgstr "Marca-ho tot"
 
-#: zypp_desk/pages/packages.py:124
+#: zypp_desk/pages/packages.py:187
 msgid "Tick every package in the list, to do the same with all of them. Nothing changes until you choose what to do with them."
 msgstr "Marca tots els paquets de la llista, per fer el mateix amb tots. No canvia res fins que no triïs què en vols fer."
 
-#: zypp_desk/pages/packages.py:199 zypp_desk/pages/packages.py:227
-#: zypp_desk/pages/packages.py:250 zypp_desk/pages/repos.py:556
+#: zypp_desk/pages/packages.py:262 zypp_desk/pages/packages.py:290
+#: zypp_desk/pages/packages.py:313 zypp_desk/pages/repos.py:556
 msgid "More"
 msgstr "Més"
 
-#: zypp_desk/pages/packages.py:203
+#: zypp_desk/pages/packages.py:266
 msgid "Less common actions on packages: the -devel or the -debuginfo packages of what you have"
 msgstr "Accions menys habituals amb els paquets: els paquets -devel o -debuginfo del que tens"
 
-#: zypp_desk/pages/packages.py:207
+#: zypp_desk/pages/packages.py:270
 msgid "Put the -devel packages of what you have in the queue…"
 msgstr "Posa a la cua els paquets -devel del que tens…"
 
-#: zypp_desk/pages/packages.py:209
+#: zypp_desk/pages/packages.py:272
 msgid "Looks in your repositories for the -devel package of every package you have (for example glibc-devel for glibc): the files to build programs that use it. A question says how many first; then they go to the queue (zypper install). Nothing is installed until you apply the queue."
 msgstr "Busca als teus repositoris el paquet -devel de cada paquet que tens (per exemple glibc-devel per a glibc): els fitxers per compilar programes que el fan servir. Primer una pregunta et diu quants n'hi ha; després van a la cua (zypper install). No s'instal·la res fins que no apliquis la cua."
 
-#: zypp_desk/pages/packages.py:214
+#: zypp_desk/pages/packages.py:277
 msgid "Put the -debuginfo packages of what you have in the queue…"
 msgstr "Posa a la cua els paquets -debuginfo del que tens…"
 
-#: zypp_desk/pages/packages.py:216
+#: zypp_desk/pages/packages.py:279
 msgid "Looks in your repositories for the -debuginfo package of the same version of every package you have: what a debugger (gdb) or a crash report needs. A question says how many first; then they go to the queue (zypper install). They are usually in a repository of their own (repo-debug), disabled until you enable it."
 msgstr "Busca als teus repositoris el paquet -debuginfo de la mateixa versió de cada paquet que tens: el que necessita un depurador (gdb) o un informe de fallada. Primer una pregunta et diu quants n'hi ha; després van a la cua (zypper install). Normalment són en un repositori propi (repo-debug), desactivat fins que l'activis."
 
-#: zypp_desk/pages/packages.py:234
+#: zypp_desk/pages/packages.py:297
 msgid "-debuginfo packages"
 msgstr "Paquets -debuginfo"
 
-#: zypp_desk/pages/packages.py:234
+#: zypp_desk/pages/packages.py:297
 msgid "-devel packages"
 msgstr "Paquets -devel"
 
-#: zypp_desk/pages/packages.py:243
+#: zypp_desk/pages/packages.py:306
 #, python-brace-format
 msgid "Looking in your repositories for the {kind} packages of what you have…"
 msgstr "Buscant als teus repositoris els paquets {kind} del que tens…"
 
-#: zypp_desk/pages/packages.py:274
+#: zypp_desk/pages/packages.py:337
 #, python-brace-format
 msgid "None of the same version as the package you have: {n} package you have has a -debuginfo package only for another version. Update it first, and look again."
 msgid_plural "None of the same version as the packages you have: {n} packages you have have a -debuginfo package only for another version. Update them first, and look again."
 msgstr[0] "No n'hi ha cap de la mateixa versió que el paquet que tens: {n} paquet teu només té paquet -debuginfo per a una altra versió. Actualitza'l primer i torna-ho a mirar."
 msgstr[1] "No n'hi ha cap de la mateixa versió que els paquets que tens: {n} paquets teus només tenen paquet -debuginfo per a una altra versió. Actualitza'ls primer i torna-ho a mirar."
 
-#: zypp_desk/pages/packages.py:280
+#: zypp_desk/pages/packages.py:343
 #, python-brace-format
 msgid "Nothing to add: the package you have with a {kind} package in your repositories already has it."
 msgid_plural "Nothing to add: the {n} packages you have with a {kind} package in your repositories already have it."
 msgstr[0] "No hi ha res per afegir: el paquet que tens amb paquet {kind} als teus repositoris ja el té instal·lat."
 msgstr[1] "No hi ha res per afegir: els {n} paquets que tens amb paquet {kind} als teus repositoris ja el tenen instal·lat."
 
-#: zypp_desk/pages/packages.py:285
+#: zypp_desk/pages/packages.py:348
 msgid "Your enabled repositories have no -debuginfo packages."
 msgstr "Els teus repositoris actius no tenen paquets -debuginfo."
 
-#: zypp_desk/pages/packages.py:286
+#: zypp_desk/pages/packages.py:349
 msgid "No package you have has a -debuginfo package in your enabled repositories."
 msgstr "Cap paquet que tens no té paquet -debuginfo als teus repositoris actius."
 
-#: zypp_desk/pages/packages.py:288
+#: zypp_desk/pages/packages.py:351
 #, python-brace-format
 msgid "They are usually in a repository of their own, which is disabled: {names}. Enable it in Repositories, refresh it, and look again."
 msgstr "Normalment són en un repositori propi, que està desactivat: {names}. Activa'l a Repositoris, refresca'l i torna-ho a mirar."
 
-#: zypp_desk/pages/packages.py:291
+#: zypp_desk/pages/packages.py:354
 msgid "They are usually in a repository of their own (for openSUSE, repo-debug): add or enable it in Repositories, refresh it, and look again."
 msgstr "Normalment són en un repositori propi (a openSUSE, repo-debug): afegeix-lo o activa'l a Repositoris, refresca'l i torna-ho a mirar."
 
-#: zypp_desk/pages/packages.py:294
+#: zypp_desk/pages/packages.py:357
 msgid "Your enabled repositories have no -devel packages."
 msgstr "Els teus repositoris actius no tenen paquets -devel."
 
-#: zypp_desk/pages/packages.py:295
+#: zypp_desk/pages/packages.py:358
 msgid "No package you have has a -devel package in your enabled repositories."
 msgstr "Cap paquet que tens no té paquet -devel als teus repositoris actius."
 
-#: zypp_desk/pages/packages.py:314
+#: zypp_desk/pages/packages.py:377
 #, python-brace-format
 msgid "Put the -devel package of {n} package in the queue?"
 msgid_plural "Put the -devel packages of {n} packages in the queue?"
 msgstr[0] "Posar a la cua el paquet -devel d'{n} paquet?"
 msgstr[1] "Posar a la cua els paquets -devel de {n} paquets?"
 
-#: zypp_desk/pages/packages.py:317
+#: zypp_desk/pages/packages.py:380
 #, python-brace-format
 msgid "Of the packages you have, {n} has a -devel package in your repositories."
 msgid_plural "Of the packages you have, {n} have a -devel package in your repositories."
 msgstr[0] "Dels paquets que tens, {n} té paquet -devel als teus repositoris."
 msgstr[1] "Dels paquets que tens, {n} tenen paquet -devel als teus repositoris."
 
-#: zypp_desk/pages/packages.py:320
+#: zypp_desk/pages/packages.py:383
 #, python-brace-format
 msgid "{n} of them is missing."
 msgid_plural "{n} of them are missing."
 msgstr[0] "En falta {n}."
 msgstr[1] "En falten {n}."
 
-#: zypp_desk/pages/packages.py:321
+#: zypp_desk/pages/packages.py:384
 msgid "They are the files to build programs that use their libraries."
 msgstr "Són els fitxers per compilar programes que fan servir les seves biblioteques."
 
-#: zypp_desk/pages/packages.py:322
+#: zypp_desk/pages/packages.py:385
 #, python-brace-format
 msgid "{n} -devel package"
 msgid_plural "{n} -devel packages"
 msgstr[0] "{n} paquet -devel"
 msgstr[1] "{n} paquets -devel"
 
-#: zypp_desk/pages/packages.py:323
+#: zypp_desk/pages/packages.py:386
 msgid "Only the ones that belong to a package you have."
 msgstr "Només els que corresponen a un paquet que tens."
 
-#: zypp_desk/pages/packages.py:324
+#: zypp_desk/pages/packages.py:387
 msgid "It is a lot: it may take several GiB. If you only need a few, look for them in Packages."
 msgstr "Són molts: poden ocupar diversos GiB. Si només en necessites alguns, busca'ls a Paquets."
 
-#: zypp_desk/pages/packages.py:326
+#: zypp_desk/pages/packages.py:389
 msgid "With what they need, they may take a lot of room. If you only need a few, look for them in Packages."
 msgstr "Amb el que necessiten, poden ocupar molt d'espai. Si només en necessites alguns, busca'ls a Paquets."
 
-#: zypp_desk/pages/packages.py:330
+#: zypp_desk/pages/packages.py:393
 #, python-brace-format
 msgid "Put the -debuginfo package of {n} package in the queue?"
 msgid_plural "Put the -debuginfo packages of {n} packages in the queue?"
 msgstr[0] "Posar a la cua el paquet -debuginfo d'{n} paquet?"
 msgstr[1] "Posar a la cua els paquets -debuginfo de {n} paquets?"
 
-#: zypp_desk/pages/packages.py:333
+#: zypp_desk/pages/packages.py:396
 #, python-brace-format
 msgid "Of the packages you have, {n} has a -debuginfo package in your repositories."
 msgid_plural "Of the packages you have, {n} have a -debuginfo package in your repositories."
 msgstr[0] "Dels paquets que tens, {n} té paquet -debuginfo als teus repositoris."
 msgstr[1] "Dels paquets que tens, {n} tenen paquet -debuginfo als teus repositoris."
 
-#: zypp_desk/pages/packages.py:336
+#: zypp_desk/pages/packages.py:399
 #, python-brace-format
 msgid "{n} of them, of the same version as yours, is missing."
 msgid_plural "{n} of them, of the same version as yours, are missing."
 msgstr[0] "En falta {n}, de la mateixa versió que el teu."
 msgstr[1] "En falten {n}, de la mateixa versió que els teus."
 
-#: zypp_desk/pages/packages.py:340
+#: zypp_desk/pages/packages.py:403
 #, python-brace-format
 msgid "{n} more only has one for another version: update it first."
 msgid_plural "{n} more only have one for another version: update them first."
 msgstr[0] "{n} més només en té per a una altra versió: actualitza'l primer."
 msgstr[1] "{n} més només en tenen per a una altra versió: actualitza'ls primer."
 
-#: zypp_desk/pages/packages.py:342
+#: zypp_desk/pages/packages.py:405
 msgid "They let a debugger (gdb) or a crash report show where a program failed."
 msgstr "Permeten que un depurador (gdb) o un informe de fallada mostrin on ha fallat un programa."
 
-#: zypp_desk/pages/packages.py:344
+#: zypp_desk/pages/packages.py:407
 #, python-brace-format
 msgid "{n} -debuginfo package"
 msgid_plural "{n} -debuginfo packages"
 msgstr[0] "{n} paquet -debuginfo"
 msgstr[1] "{n} paquets -debuginfo"
 
-#: zypp_desk/pages/packages.py:345
+#: zypp_desk/pages/packages.py:408
 msgid "Only the ones of the same version as the package you have."
 msgstr "Només els de la mateixa versió que el paquet que tens."
 
-#: zypp_desk/pages/packages.py:346
+#: zypp_desk/pages/packages.py:409
 msgid "It is a lot: -debuginfo packages are big, and these may take several GiB. If you only need a few, look for them in Packages."
 msgstr "Són molts: els paquets -debuginfo són grans, i aquests poden ocupar diversos GiB. Si només en necessites alguns, busca'ls a Paquets."
 
-#: zypp_desk/pages/packages.py:348
+#: zypp_desk/pages/packages.py:411
 msgid "-debuginfo packages are big: they may take a lot of room. If you only need a few, look for them in Packages."
 msgstr "Els paquets -debuginfo són grans: poden ocupar molt d'espai. Si només en necessites alguns, busca'ls a Paquets."
 
-#: zypp_desk/pages/packages.py:351
+#: zypp_desk/pages/packages.py:414
 #, python-brace-format
 msgid "To the queue: {n} package"
 msgid_plural "To the queue: {n} packages"
 msgstr[0] "A la cua: {n} paquet"
 msgstr[1] "A la cua: {n} paquets"
 
-#: zypp_desk/pages/packages.py:452
+#: zypp_desk/pages/packages.py:425
+msgid "Search in: name"
+msgstr "Cerca a: nom"
+
+#: zypp_desk/pages/packages.py:427
+msgid "Search in: name and description"
+msgstr "Cerca a: nom i descripció"
+
+#: zypp_desk/pages/packages.py:429
+#, python-brace-format
+msgid "Search in: name + {n}"
+msgstr "Cerca a: nom + {n}"
+
+#: zypp_desk/pages/packages.py:432
+msgid "Where and how the search looks"
+msgstr "On i com busca"
+
+#: zypp_desk/pages/packages.py:433
+msgid "Changing an option looks again at once."
+msgstr "Si canvies una opció, torna a buscar de seguida."
+
+#: zypp_desk/pages/packages.py:453
+msgid "Type what you are looking for above."
+msgstr "Escriu a dalt el que busques."
+
+#: zypp_desk/pages/packages.py:543
 msgid "Orphaned packages (installed, but in no repository)"
 msgstr "Paquets orfes (instal·lats, però de cap repositori)"
 
-#: zypp_desk/pages/packages.py:453
+#: zypp_desk/pages/packages.py:544
 msgid "Unneeded packages (nothing requires them any more)"
 msgstr "Paquets innecessaris (ja no els necessita res)"
 
-#: zypp_desk/pages/packages.py:454
+#: zypp_desk/pages/packages.py:545
 msgid "Recommended packages that are not installed"
 msgstr "Paquets recomanats que no estan instal·lats"
 
-#: zypp_desk/pages/packages.py:455
+#: zypp_desk/pages/packages.py:546
 msgid "Suggested packages that are not installed"
 msgstr "Paquets suggerits que no estan instal·lats"
 
-#: zypp_desk/pages/packages.py:456
+#: zypp_desk/pages/packages.py:547
 msgid "Retracted packages (their vendor withdrew the version you have)"
 msgstr "Paquets retirats (el seu proveïdor ha retirat la versió que tens)"
 
-#: zypp_desk/pages/packages.py:464
+#: zypp_desk/pages/packages.py:555
 msgid "Not found in your repositories. “Search online…” looks for it in the openSUSE Build Service, in Fedora COPR and on Flathub."
 msgstr "No s'ha trobat als teus repositoris. «Cerca a Internet…» el busca a l'openSUSE Build Service, a Fedora COPR i a Flathub."
 
-#: zypp_desk/pages/packages.py:467
+#: zypp_desk/pages/packages.py:558
 msgid "No retracted packages: the vendor of every package you have still stands by the version you have."
 msgstr "Cap paquet retirat: el proveïdor de tots els teus paquets encara dona per bona la versió que tens."
 
-#: zypp_desk/pages/packages.py:487
+#: zypp_desk/pages/packages.py:578
 #, python-brace-format
 msgid "Its vendor retracted the version you have ({versions}): the card's Versions tab shows the others, and a double-click on one puts it in the queue."
 msgstr "El seu proveïdor ha retirat la versió que tens ({versions}): la pestanya Versions de la fitxa ensenya les altres, i un doble clic en una la posa a la cua."
 
-#: zypp_desk/pages/packages.py:493
+#: zypp_desk/pages/packages.py:584
 #, python-brace-format
 msgid "{n} versions available"
 msgstr "{n} versions disponibles"
 
-#: zypp_desk/pages/packages.py:497
+#: zypp_desk/pages/packages.py:588
 msgid "Wait: Zypp Desk is looking which of them other packages still need."
 msgstr "Espera: Zypp Desk està mirant quins d'aquests encara fan falta a altres paquets."
 
-#: zypp_desk/pages/packages.py:500 zypp_desk/pages/packages.py:532
+#: zypp_desk/pages/packages.py:591 zypp_desk/pages/packages.py:623
 msgid "Looking which of them other packages still need…"
 msgstr "Mirant quins d'aquests encara fan falta a altres paquets…"
 
-#: zypp_desk/pages/packages.py:513
+#: zypp_desk/pages/packages.py:604
 msgid "When a vendor finds that an update was bad, it can retract it: zypper then marks it with an R and does not install it by itself. None of yours is. On Tumbleweed this almost never happens; on Leap, a retracted update would show here."
 msgstr "Quan un proveïdor veu que una actualització era dolenta, la pot retirar: llavors zypper la marca amb una R i no la instal·la pel seu compte. Cap dels teus paquets no ho està. A Tumbleweed gairebé no passa mai; a Leap, una actualització retirada sortiria aquí."
 
-#: zypp_desk/pages/packages.py:517
+#: zypp_desk/pages/packages.py:608
 msgid "Nothing was found."
 msgstr "No s'ha trobat res."
 
-#: zypp_desk/pages/packages.py:554
+#: zypp_desk/pages/packages.py:645
 #, python-brace-format
 msgid "Still needed by {names}"
 msgstr "Encara el necessita {names}"
 
-#: zypp_desk/pages/packages.py:556
+#: zypp_desk/pages/packages.py:647
 #, python-brace-format
 msgid "No repository has {name} any more, but these installed packages still need it: {names}. Removing it would remove them too. It usually stops being needed after the next update of the system."
 msgstr "Cap repositori no té {name}, però aquests paquets instal·lats encara el necessiten: {names}. Treure'l també els trauria a ells. Normalment deixa de fer falta després de la pròxima actualització del sistema."
 
-#: zypp_desk/pages/packages.py:565
+#: zypp_desk/pages/packages.py:656
 #, python-brace-format
 msgid "{n} is still needed by other packages: it cannot be ticked"
 msgid_plural "{n} are still needed by other packages: they cannot be ticked"
 msgstr[0] "{n} paquet encara és necessari per a altres paquets: no es pot marcar"
 msgstr[1] "{n} paquets encara són necessaris per a altres paquets: no es poden marcar"
 
-#: zypp_desk/pages/packages.py:678 zypp_desk/txqueue.py:1226
+#: zypp_desk/pages/packages.py:769 zypp_desk/txqueue.py:1226
 #, python-brace-format
 msgid "{n} to install"
 msgid_plural "{n} to install"
 msgstr[0] "{n} per instal·lar"
 msgstr[1] "{n} per instal·lar"
 
-#: zypp_desk/pages/packages.py:680
+#: zypp_desk/pages/packages.py:771
 #, python-brace-format
 msgid "{n} you have"
 msgid_plural "{n} you have"
 msgstr[0] "{n} que ja tens"
 msgstr[1] "{n} que ja tens"
 
-#: zypp_desk/pages/packages.py:700
+#: zypp_desk/pages/packages.py:791
 #, python-brace-format
 msgid "Remove the ticked one"
 msgid_plural "Remove the {n} ticked"
 msgstr[0] "Treu el marcat"
 msgstr[1] "Treu els {n} marcats"
 
-#: zypp_desk/pages/packages.py:701
+#: zypp_desk/pages/packages.py:792
 #, python-brace-format
 msgid "Lock the ticked one"
 msgid_plural "Lock the {n} ticked"
 msgstr[0] "Bloqueja el marcat"
 msgstr[1] "Bloqueja els {n} marcats"
 
-#: zypp_desk/pages/packages.py:702
+#: zypp_desk/pages/packages.py:793
 #, python-brace-format
 msgid "Install the one not installed"
 msgid_plural "Install the {n} not installed"
 msgstr[0] "Instal·la el no instal·lat"
 msgstr[1] "Instal·la els {n} no instal·lats"
 
-#: zypp_desk/pages/packages.py:703
+#: zypp_desk/pages/packages.py:794
 #, python-brace-format
 msgid "Remove the one installed"
 msgid_plural "Remove the {n} installed"
 msgstr[0] "Treu el que ja tens"
 msgstr[1] "Treu els {n} que ja tens"
 
-#: zypp_desk/pages/packages.py:704
+#: zypp_desk/pages/packages.py:795
 #, python-brace-format
 msgid "Lock the one not locked"
 msgid_plural "Lock the {n} not locked"
 msgstr[0] "Bloqueja el no bloquejat"
 msgstr[1] "Bloqueja els {n} no bloquejats"
 
-#: zypp_desk/pages/packages.py:715
+#: zypp_desk/pages/packages.py:806
 #, python-brace-format
 msgid "Puts the removal of {names} in the queue ({command}). “Simulate the queue” shows what else would go with it."
 msgid_plural "Puts the removal of {names} in the queue ({command}). “Simulate the queue” shows what else would go with them."
 msgstr[0] "Posa {names} a la cua per treure'l ({command}). «Simula la cua» mostra què més se n'aniria amb ell."
 msgstr[1] "Posa {names} a la cua per treure'ls ({command}). «Simula la cua» mostra què més se n'aniria amb ells."
 
-#: zypp_desk/pages/packages.py:720
+#: zypp_desk/pages/packages.py:811
 #, python-brace-format
 msgid "Puts a lock on {names} in the queue ({command}): then zypper does not install, update or remove it until you unlock it."
 msgid_plural "Puts a lock on {names} in the queue ({command}): then zypper does not install, update or remove them until you unlock them."
@@ -22374,6 +22404,15 @@ msgstr "No cal sudo: Zypp Desk mateix demana la contrasenya d'administrador quan
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Aquí només s'executa zypper: «{word}» no és cap ordre de zypper."
+
+#~ msgid "Look for this text in your repositories, with the options below (zypper search). It only shows: nothing is installed or removed."
+#~ msgstr "Busca aquest text als teus repositoris, amb les opcions de sota (zypper search). Només mostra resultats: no s'instal·la ni es treu res."
+
+#~ msgid "Search in:"
+#~ msgstr "Cerca a:"
+
+#~ msgid "Lists:"
+#~ msgstr "Llistes:"
 
 #~ msgid "zypp.conf has a minimum download speed (Settings › How zypper works). A server that stays slower is left for the next one of the list; when every server is slower, the download stops and nothing is installed."
 #~ msgstr "El zypp.conf té una velocitat mínima de baixada (Configuració › Com funciona zypper). Un servidor que va més a poc a poc es deixa pel següent de la llista; quan tots hi van, la baixada s'atura i no s'instal·la res."
