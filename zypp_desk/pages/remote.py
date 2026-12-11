@@ -752,17 +752,14 @@ def end_shared_connection():
         pass
 
 
-# ------------------------------------------------------------------ the password of the other computer
-def ask_password(win, prompt, commands, computer):
-    """The question of maqueta D. Returns the password, or None (cancelled)."""
+# ------------------------------------------------------------------ the password, when Zypp Desk asks for it
+def _password_question(win, title, label, lead, info, commands, commands_title, yes_tip):
+    """A question with a password field. Returns the password, or None (cancelled)."""
     field = QWidget()
     pv = QVBoxLayout(field)
     pv.setContentsMargins(0, 0, 0, 0)
     pv.setSpacing(4)
-    shown = prompt.strip()
-    if not shown or shown.lower().startswith("password"):
-        shown = _("Root password of {computer}:").format(computer=computer)
-    lbl = QLabel(shown)
+    lbl = QLabel(label)
     lbl.setTextFormat(Qt.TextFormat.PlainText)
     pv.addWidget(lbl)
     le = QLineEdit()
@@ -773,21 +770,13 @@ def ask_password(win, prompt, commands, computer):
     row.addStretch(1)
     pv.addLayout(row)
     lbl.setBuddy(le)
-    info = question.box("info", _("It travels encrypted over SSH, and Zypp Desk does not keep it anywhere. From "
-                                  "another computer it is asked each time Zypp Desk makes changes there, and not "
-                                  "remembered: polkit only remembers it for the person sitting at the computer."))
     cmds = [c for c in commands if c] or None
     dlg = question.Question(
-        win, _("Root password of {computer}").format(computer=computer), window_title=_("Password"),
-        icon_name="dialog-password",
-        lead=_("To make these changes on {computer} you have to be its administrator. You are working on it from "
-               "afar, and its Plasma cannot ask you: Zypp Desk asks instead.").format(computer=computer),
-        extra=[field, info], commands_=cmds, commands_title=_("For these commands, on {computer}:").format(
-            computer=computer) if cmds else None,
+        win, title, window_title=_("Password"), icon_name="dialog-password", lead=lead,
+        extra=[field, question.box("info", info)], commands_=cmds, commands_title=commands_title if cmds else None,
         password=False, width=620,
         buttons=[("no", _("Cancel"), False, _("Does nothing. What was in the queue stays there.")),
-                 ("yes", _("Continue"), True, _("Checks the password on {computer} and runs the commands "
-                                                "shown.").format(computer=computer))])
+                 ("yes", _("Continue"), True, yes_tip)])
     for b in dlg.buttons.values():  # Enter in the field answers; no button takes it first
         b.setDefault(False)
         b.setAutoDefault(False)
@@ -799,3 +788,47 @@ def ask_password(win, prompt, commands, computer):
     finally:
         le.clear()
         dlg.deleteLater()
+
+
+def ask_password(win, prompt, commands, computer):
+    """The password of the other computer (maqueta D of 02/12/2026). Returns the password, or None (cancelled)."""
+    shown = prompt.strip()
+    if not shown or shown.lower().startswith("password"):
+        shown = _("Root password of {computer}:").format(computer=computer)
+    return _password_question(
+        win, _("Root password of {computer}").format(computer=computer), shown,
+        _("To make these changes on {computer} you have to be its administrator. You are working on it from "
+          "afar, and its desktop cannot ask you: Zypp Desk asks instead.").format(computer=computer),
+        _("It travels encrypted over SSH, and Zypp Desk does not keep it anywhere. From another computer it is "
+          "asked each time Zypp Desk makes changes there, and not remembered: polkit only remembers it for the person "
+          "sitting at the computer."),
+        commands, _("For these commands, on {computer}:").format(computer=computer),
+        _("Checks the password on {computer} and runs the commands shown.").format(computer=computer))
+
+
+def ask_password_here(win, prompt, user, desktop, commands, computer):
+    """The password on this computer when its desktop has nobody to ask for it (IceWM, Sway…; pkagent.py; maqueta
+    D2 of 11/12/2026). user: whose password polkit asks for (root, or an administrator's own where the
+    administrators are a group). Returns the password, or None (cancelled)."""
+    shown = prompt.strip()
+    root = user in (None, "", "root")
+    if root:
+        title = _("Root password of {computer}").format(computer=computer)
+        if not shown or shown.lower().startswith("password"):
+            shown = _("Root password of {computer}:").format(computer=computer)
+    else:
+        title = _("Password of {user}").format(user=user)
+        if not shown or shown.lower().startswith("password"):
+            shown = _("Password of {user}:").format(user=user)
+    if desktop:
+        lead = _("To make these changes you have to be the administrator. This desktop ({desktop}) has no program "
+                 "that asks for the administrator password, so Zypp Desk asks instead.").format(desktop=desktop)
+    else:
+        lead = _("To make these changes you have to be the administrator. This desktop has no program that asks "
+                 "for the administrator password, so Zypp Desk asks instead.")
+    return _password_question(
+        win, title, shown, lead,
+        _("It goes straight to polkit, which grants the permissions on this computer, and Zypp Desk does not keep "
+          "it anywhere. polkit remembers it for 5 minutes; for keys, new repositories and other changes that need "
+          "your trust it asks each time."),
+        commands, _("For these commands:"), _("Checks the password and runs the commands shown."))

@@ -25,6 +25,7 @@ import importlib.machinery
 import io
 import importlib.util
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
@@ -386,9 +387,9 @@ class MirrorsDrop(unittest.TestCase):
 
     def test_never_adds_and_leaves_a_list_without_them(self):
         p = self.lst("KDE-Extra", [self.GOOD])
-        before = open(p).read()
+        before = pathlib.Path(p).read_text()
         said = self.drop("KDE-Extra", self.OSS)
-        self.assertEqual(open(p).read(), before)
+        self.assertEqual(pathlib.Path(p).read_text(), before)
         self.assertIn("not in its list now", said)
         self.assertFalse(os.path.exists(self.kept))
 
@@ -414,7 +415,7 @@ class MirrorsDrop(unittest.TestCase):
         os.symlink(target, os.path.join(folder, "mirrorlist"))
         said = self.drop("linked", self.OSS)
         self.assertIn("stays as it is", said)
-        self.assertEqual(open(target).read(), '[{"url":"%s"}]' % self.OSS)  # never written through the link
+        self.assertEqual(pathlib.Path(target).read_text(), '[{"url":"%s"}]' % self.OSS)  # never written through the link
         bad = self.lst("notjson", [self.OSS])
         with open(bad, "w") as f:
             f.write('{"url": "%s"}' % self.OSS)

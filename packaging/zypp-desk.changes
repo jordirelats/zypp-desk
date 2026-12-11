@@ -1,7 +1,8 @@
 -------------------------------------------------------------------
-Fri Dec 11 09:09:56 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Fri Dec 11 09:10:52 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
-- Update to 1.2.0: the download servers are tested before a download
+- Update to 1.2.0: the download servers are tested before a download,
+  and the password is asked on any desktop
   * Before the routine, “Update in parts” and “Apply the queue”
     download packages, Zypp Desk asks every mirror of the repositories
     for the first MiB of the biggest file of today's metadata (no
@@ -18,6 +19,15 @@ Fri Dec 11 09:09:56 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     the packages it downloads or installs
   * The root helper has a new command, mirrors-drop (the usual
     password); version 1.2.0
+  * On a desktop without a polkit agent of its own (a plain window
+    manager such as IceWM, Openbox, Sway or Hyprland), pkexec ended
+    with “No authentication agent found” and nothing could be
+    changed. Now the window finds out (it asks polkit whether the
+    session has an agent) and asks for the administrator password
+    itself, with pkttyagent; it names whose password polkit wants.
+    Plasma, GNOME, Xfce and LXQt work as before
+  * Installers in a terminal also open in gnome-terminal and
+    xfce4-terminal
 
 -------------------------------------------------------------------
 Thu Dec 10 23:08:05 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>

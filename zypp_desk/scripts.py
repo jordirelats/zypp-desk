@@ -1165,11 +1165,16 @@ def wrapped(argv, workdir, status_file, ok, bad, bye):
 
 def terminal_argv(inner, which=shutil.which):
     """The command that opens a terminal window running inner (a list of arguments), or None when there is no
-    terminal program. konsole --separate: its own process, which ends when the window closes."""
+    terminal program. Each one in a process that ends when the window closes (the page watches it): konsole
+    --separate, gnome-terminal --wait, xfce4-terminal --disable-server."""
     if which("konsole"):
         return ["konsole", "--separate", "-e", *inner]
     if which("xdg-terminal-exec"):
         return ["xdg-terminal-exec", *inner]
+    if which("gnome-terminal"):
+        return ["gnome-terminal", "--wait", "--", *inner]
+    if which("xfce4-terminal"):
+        return ["xfce4-terminal", "--disable-server", "-x", *inner]
     if which("xterm"):
         return ["xterm", "-e", *inner]
     return None

@@ -764,12 +764,15 @@ class MainWindow(QMainWindow):
         run_async(websources.clean_downloads, on_done=lambda _r, _e: None)
         self.sidebar.setCurrentItem(self._rows["home"])
         self.terminal.view.note(_("zypper's own output appears here while it works."), "info")
-        # way 1: from afar nobody else can ask for the administrator password: this window's own agent asks
+        # way 1: from afar nobody else can ask for the administrator password: this window's own agent asks. Here,
+        # the same when the desktop has no agent of its own (IceWM, Sway…: pkagent.session_agent, in a thread)
         self.pkagent = None
+        self.pkagent_here = False
+        self._agent_off = False
         if self.remote_mode == "window" and pkagent.available():
-            self.pkagent = pkagent.TtyAgent(self)
-            self.pkagent.asked.connect(self._agent_asked)
-            self.pkagent.start()
+            self._start_agent(here=False)
+        elif not self.remote_mode and pkagent.available():
+            run_async(pkagent.session_agent, on_done=self._agent_looked)
         if self.remote_mode == "ssh":  # its helper is on the other computer: asked in a thread
             run_async(lambda: (helper_path(), helper_version()), on_done=self._helper_checked)
         elif not helper_path():
@@ -1705,9 +1708,25 @@ class MainWindow(QMainWindow):
         start = max(self.runner.index, 0)
         return [s.display() for s in self.runner.steps[start:] if s.root and s.state in ("pending", "running")]
 
-    def _agent_asked(self, prompt, _context):
-        """Way 1: pkexec asks this window's agent for the password (pkagent.py)."""
-        pw = remotepage.ask_password(self, prompt, self._root_commands(), self.computer)
+    def _start_agent(self, here):
+        self.pkagent_here = here
+        self.pkagent = pkagent.TtyAgent(self)
+        self.pkagent.asked.connect(self._agent_asked)
+        self.pkagent.start()
+
+    def _agent_looked(self, has_agent, err):
+        """The desktop has no password agent of its own: this window's asks (only for what this window starts)."""
+        if shiboken6.isValid(self) and err is None and has_agent is False and self.pkagent is None \
+                and not self._agent_off:
+            self._start_agent(here=True)
+
+    def _agent_asked(self, prompt, context):
+        """pkexec asks this window's agent for the password (pkagent.py): way 1, or a desktop without an agent."""
+        if self.pkagent_here:
+            pw = remotepage.ask_password_here(self, prompt, pkagent.identity(context), pkagent.desktop_name(),
+                                              self._root_commands(), remotepage.computer_name(self))
+        else:
+            pw = remotepage.ask_password(self, prompt, self._root_commands(), self.computer)
         if self.pkagent is None:
             return
         if pw is None:
@@ -1741,6 +1760,7 @@ class MainWindow(QMainWindow):
                                   "are not made.").format(computer=self.computer)) != QMessageBox.StandardButton.Yes:
             ev.ignore()
             return
+        self._agent_off = True
         if self.pkagent is not None:
             self.pkagent.stop()
         if self.remote_mode == "ssh":
