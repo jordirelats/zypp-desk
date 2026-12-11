@@ -136,6 +136,8 @@ def phase_name(step):
         return pgettext("phase", "Snapshots")
     if prog in ("zypp-conf", "download-ahead"):
         return pgettext("phase", "Settings")
+    if prog == "mirrors-drop":
+        return pgettext("phase", "Test the servers")
     return prog
 
 
@@ -203,6 +205,8 @@ def activity(step):
         return _("Changing zypper's settings")
     if prog == "history":
         return _("Reading the history")
+    if prog == "mirrors-drop":
+        return _("Testing the servers")
     return _("Running {command}").format(command=prog)
 
 
@@ -257,6 +261,12 @@ class Meter:
         self.last_line = ""
         self._partial = ""
 
+    def set_count(self, n, total, title=""):
+        """A count the step gives without zypper (runner.Runner.counted: the servers tested before a download)."""
+        self.kind, self.n, self.total = ("test" if total > 0 else None), int(n), int(total)
+        self.test_title = title
+        self.phase_text = ""
+
     def feed(self, text):
         text = (self._partial + text).replace("\r\n", "\n")
         lines = text.split("\n")
@@ -304,12 +314,18 @@ class Meter:
             return None
         return min(1.0, self.n / self.total)
 
+    def step_fraction(self):
+        """How far this step is (0–1) for its box in the routine's band (fraction), or None."""
+        return self.fraction()
+
     def fraction(self):
         """How far this step is (0–1) by zypper's counts, or None when it has none now: downloading is the first
         half of a step that also installs (the task bar never goes back)."""
         if not self.kind or not self.total:
             return None
         part = min(1.0, self.n / self.total)
+        if self.kind == "test":
+            return part
         installs = (self.step is not None and program_of(self.step) == "zypper" and not _download_only(self.step)
                     and not _dry(self.step))
         if self.kind == "download":
@@ -332,6 +348,10 @@ class Meter:
             if with_count:
                 return _("Installing the packages: {n} of {total}").format(n=number(self.n), total=number(self.total))
             return _("Installing the packages")
+        if self.kind == "test":
+            if with_count and getattr(self, "test_title", ""):
+                return self.test_title
+            return activity(self.step) if self.step is not None else _("Testing the servers")
         if self.phase_text:
             return self.phase_text + "…"
         return activity(self.step) if self.step is not None else ""
@@ -344,6 +364,8 @@ class Meter:
             if self.removing:
                 return _("removing {n} of {total}").format(n=number(self.n), total=number(self.total))
             return _("installing {n} of {total}").format(n=number(self.n), total=number(self.total))
+        if self.kind == "test":
+            return _("testing the servers: {n} of {total}").format(n=number(self.n), total=number(self.total))
         return self.title()
 
     def count(self):
@@ -656,6 +678,8 @@ class WorkStrip(QFrame):
     changes): the window's title, the line under the sidebar and the task bar."""
 
     progress = Signal(str, str, float)
+    # how far the step that runs now is (its index in the run, 0–1), by its counts: the routine's band fills its box
+    step_progress = Signal(int, float, str)
 
     def __init__(self, runner, parent=None):
         super().__init__(parent)
@@ -734,6 +758,9 @@ class WorkStrip(QFrame):
         runner.step_finished.connect(lambda _i, _c: self._changed(now=True))
         if hasattr(runner, "activity"):
             runner.activity.connect(self._output)
+        if hasattr(runner, "counted"):
+            runner.counted.connect(self._counted)
+        self._step_frac = None
 
     # ------------------------------------------------ the API for pages: a job of several runs
     def set_plan(self, names, current=0):
@@ -867,6 +894,17 @@ class WorkStrip(QFrame):
         if not self._dirty.isActive():
             self._dirty.start()
 
+    def _counted(self, n, total, title):
+        if not self.active:
+            return
+        self._last_out = time.monotonic()
+        self._out_in_step = True
+        self._samples, self._cpu_active_at = [], None
+        if self.quiet.text():
+            self._set_quiet("")
+        self.meter.set_count(n, total, title)
+        self._changed()
+
     def _changed(self, now=False):
         if now:
             self._dirty.stop()
@@ -975,6 +1013,11 @@ class WorkStrip(QFrame):
             self.right.setText(pgettext("working for", "{time}").format(time=took))
         self.inline_bar.update()
         self.bar.update()
+        cur = self._current_index()
+        f = self.meter.step_fraction() if cur >= 0 else None
+        if f is not None and (cur, round(f, 3)) != self._step_frac:
+            self._step_frac = (cur, round(f, 3))
+            self.step_progress.emit(cur, f, self.meter.title(with_count=True))
         key = (running, tuple(ph.state for ph in self.phases), self._current_index(), bool(self.waiting))
         if emit or key != self._phase_key:  # a new phase or step: the title and the task bar at once
             self._phase_key = key

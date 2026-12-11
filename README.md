@@ -6,7 +6,7 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 1.0.** Looking after another computer at home over SSH, screenshots
+> **Status: 1.2.** Looking after another computer at home over SSH, screenshots
 > and ratings of programs, installing a program from openSUSE or Flathub, what a new Tumbleweed brings
 > and its new bugs, Leap and Slowroll, drivers and what the hardware does not need, a health check,
 > moving to another computer, AppImages, searching, package details, the change queue with
@@ -14,7 +14,7 @@ maintenance — and always see the exact zypper command and its real output.
 > in plain words with the exact commands underneath, routines (written or built step by step), big
 > upgrades that ask whether it is worth waiting, upgrades in the parts you choose (also when the
 > disk is nearly full), your applications by origin, discovering programs by theme, Flatpak apps,
-> firmware updates, programs downloaded from the web, bridge packages for RPMs made for Fedora,
+> firmware updates, download servers tested before each download, programs downloaded from the web, bridge packages for RPMs made for Fedora,
 > repositories with a health check and priorities (and the ones Fedora packages leave where zypper
 > does not look), signing keys, `zypp.conf`, a tray icon that tells you about updates, searching the
 > openSUSE Build Service, Fedora COPR, Flathub and the programs' own web sites, locks, services,

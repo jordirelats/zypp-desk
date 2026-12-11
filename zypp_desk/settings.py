@@ -59,6 +59,9 @@ DEFAULTS = {
     "remote_computers": [],
     # the folder where "Download…" of a package card last saved a file
     "download_folder": "",
+    # before a download (the routine, "Update in parts", Apply), test the mirrors of the openSUSE repositories and
+    # leave aside, for that download, the slow ones and the ones without today's files (mirrors.py)
+    "test_mirrors": True,
 }
 
 

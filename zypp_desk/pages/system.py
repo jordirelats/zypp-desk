@@ -1048,6 +1048,12 @@ class SettingsPage(Page):
         col.addWidget(band)
 
         # ------------------------------------------------ the cards
+        # the servers tested before a download (mirrors.py): only here, where the downloads are tested
+        self.mirrors_card = None
+        if here:
+            from .mirrorsdlg import MirrorsCard
+            self.mirrors_card = MirrorsCard(ctx, column)
+            col.addWidget(self.mirrors_card)
         from .zyppconf import ZyppConfCard
         self.zconf = ZyppConfCard(ctx, column)
         col.addWidget(self.zconf)
@@ -1105,6 +1111,11 @@ class SettingsPage(Page):
         row.addStretch(1)
         card.lay.addLayout(row)
         return card
+
+    def activated(self):
+        super().activated()
+        if self.mirrors_card is not None:  # a download may have tested the servers since
+            self.mirrors_card.refresh()
 
     def reload(self):
         if self.notify is not None:

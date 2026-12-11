@@ -68,6 +68,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="1.2.0" date="2026-12-11">
+      <description>
+        <p>Before downloading packages, Zypp Desk tests the download servers and, for that download only, leaves aside
+          the ones that do not answer, do not have today's files or are much slower than the others. The routine shows
+          the test as a step, and the box of the step that runs fills as it goes.</p>
+      </description>
+    </release>
     <release version="1.1.0" date="2026-12-10">
       <description>
         <p>The authors' web sites also show the RPM file a program's authors offer to download, and “Programs from the

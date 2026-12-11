@@ -1,4 +1,25 @@
 -------------------------------------------------------------------
+Fri Dec 11 09:09:56 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- Update to 1.2.0: the download servers are tested before a download
+  * Before the routine, “Update in parts” and “Apply the queue”
+    download packages, Zypp Desk asks every mirror of the repositories
+    for the first MiB of the biggest file of today's metadata (no
+    password). For this download only, it leaves aside the mirrors
+    that do not answer, do not have today's files or are four times
+    slower than the fastest of the same repository: the root helper
+    takes them out of the list libzypp keeps in its cache, which
+    libzypp downloads again later. The repository's own address is
+    never left aside, and when no server answers nothing changes
+  * A new step “Test the servers” in the routine's band says how many
+    were tested and left aside; “Show them” lists each server, its
+    speed and why. Settings › Downloads turns it off and can test now
+  * The box of the step that runs fills with blue as zypper counts
+    the packages it downloads or installs
+  * The root helper has a new command, mirrors-drop (the usual
+    password); version 1.2.0
+
+-------------------------------------------------------------------
 Thu Dec 10 23:08:05 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - Update to 1.1.0: RPM files on the authors' web sites, and a notice

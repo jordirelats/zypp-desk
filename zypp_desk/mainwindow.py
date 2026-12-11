@@ -1473,6 +1473,9 @@ class MainWindow(QMainWindow):
             return self.apply_queue(confirm=True, why="question")
         if not self._files_unchanged(actions):
             return
+        # the servers tested before the first step that downloads (Settings › Downloads): a help, not a change
+        from . import mirrors
+        steps = mirrors.insert(steps, self.settings, None, _("before applying the queue"))
         self.run(steps, _("Applying the queue"), on_done=lambda ok: self._applied(ok, actions, steps))
 
     def _ask_apply(self, steps, changed=None):

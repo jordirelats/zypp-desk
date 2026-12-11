@@ -14,7 +14,9 @@ are loaded from the file and its commands are replaced. The RPM's %check runs it
   change it (zypper rm /usr/bin/x);
 - the helper works with umask 022, from '/', and says it started when it is on a terminal;
 - a window from before 1.0.0 is told to open again; zypp-desk-check-now counts the time the computer slept;
-- Flatpak names that flatpak would read as files are refused; zypp-desk-check-now takes no arguments.
+- Flatpak names that flatpak would read as files are refused; zypp-desk-check-now takes no arguments;
+- mirrors-drop only takes entries out of libzypp's mirror lists (never adds one, never follows a link, leaves a list
+  that is not libzypp's as it is), and keep_mirror_lists keeps only the lists it wrote fresh, for two hours.
 
 Run: python3 -I tests/test_helper.py"""
 import contextlib
@@ -333,6 +335,120 @@ class Helper(unittest.TestCase):
         prog = os.path.join(TOP, "helper", "zypp-desk-check-now")
         p = subprocess.run([sys.executable, "-I", prog, "--now"], capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
+
+
+class MirrorsDrop(unittest.TestCase):
+    """mirrors-drop and keep_mirror_lists in a scratch folder, owned by whoever runs the tests (owner=)."""
+
+    OSS = "http://mirror.waft.cc/tumbleweed/repo/oss/"
+    GOOD = "http://mirror.rtin.bz/opensuse/tumbleweed/repo/oss/"
+
+    def setUp(self):
+        self.top = tempfile.mkdtemp(prefix="zypp-desk-mirrors-")
+        self.raw = os.path.join(self.top, "raw")
+        self.kept = os.path.join(self.top, "cache", "mirrorlists.json")
+        os.makedirs(os.path.join(self.top, "cache"))
+        self.me = os.getuid()
+
+    def tearDown(self):
+        shutil.rmtree(self.top, ignore_errors=True)
+
+    def lst(self, alias, urls):
+        folder = os.path.join(self.raw, alias)
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, "mirrorlist")
+        with open(path, "w") as f:
+            f.write("[" + ",".join('{"prio":%d,"url":"%s"}' % (i, u.replace("/", "\\/"))
+                                   for i, u in enumerate(urls)) + "]")
+        with open(path + ".cookie", "w") as f:
+            f.write("cookie")
+        return path
+
+    def drop(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            H.mirrors_drop(list(args), raw=self.raw, kept=self.kept, owner=self.me)
+        return out.getvalue()
+
+    def urls(self, path):
+        import json
+        with open(path) as f:
+            return [it["url"] for it in json.load(f)]
+
+    def test_takes_out_only_what_is_named(self):
+        p = self.lst("openSUSE:repo-oss", [self.GOOD, self.OSS, self.GOOD + "x/"])
+        said = self.drop("openSUSE:repo-oss", self.OSS)
+        self.assertEqual(self.urls(p), [self.GOOD, self.GOOD + "x/"])
+        self.assertIn("without mirror.waft.cc", said)
+        with open(p + ".cookie") as f:
+            self.assertEqual(f.read(), "cookie")  # libzypp's cookie stays: the list is still the one of its URL
+        self.assertEqual(os.stat(p).st_mode & 0o777, 0o644)
+
+    def test_never_adds_and_leaves_a_list_without_them(self):
+        p = self.lst("KDE-Extra", [self.GOOD])
+        before = open(p).read()
+        said = self.drop("KDE-Extra", self.OSS)
+        self.assertEqual(open(p).read(), before)
+        self.assertIn("not in its list now", said)
+        self.assertFalse(os.path.exists(self.kept))
+
+    def test_every_mirror_out_leaves_an_empty_list(self):
+        p = self.lst("home_fstrba", [self.GOOD, self.OSS])
+        self.drop("home_fstrba", self.GOOD, "home_fstrba", self.OSS)
+        self.assertEqual(self.urls(p), [])  # zypper then uses the repository's own address only
+
+    def test_refuses_bad_arguments(self):
+        self.lst("a", [self.OSS])
+        for bad in ([], ["a"], ["../etc", self.OSS], ["a/b", self.OSS], [".hidden", self.OSS], ["a", "file:///etc/x"],
+                    ["a", "http://x y/"], ["a", "plugin:/x"], ["a", self.OSS, "b"],
+                    ["a", self.OSS] * (H.MAX_DROPS + 1)):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                H.mirrors_drop(bad, raw=self.raw, kept=self.kept, owner=self.me)
+
+    def test_leaves_what_is_not_libzypps_list(self):
+        folder = os.path.join(self.raw, "linked")
+        os.makedirs(folder)
+        target = os.path.join(self.top, "elsewhere.json")
+        with open(target, "w") as f:
+            f.write('[{"url":"%s"}]' % self.OSS)
+        os.symlink(target, os.path.join(folder, "mirrorlist"))
+        said = self.drop("linked", self.OSS)
+        self.assertIn("stays as it is", said)
+        self.assertEqual(open(target).read(), '[{"url":"%s"}]' % self.OSS)  # never written through the link
+        bad = self.lst("notjson", [self.OSS])
+        with open(bad, "w") as f:
+            f.write('{"url": "%s"}' % self.OSS)
+        self.assertIn("stays as it is", self.drop("notjson", self.OSS))
+        self.assertIn("stays as it is", self.drop("missing", self.OSS))
+
+    def test_keeps_its_lists_fresh_for_two_hours(self):
+        p = self.lst("openSUSE:repo-oss", [self.GOOD, self.OSS])
+        self.drop("openSUSE:repo-oss", self.OSS)
+        old = time.time() - 3600
+        os.utime(p, (old, old))
+        H.keep_mirror_lists(raw=self.raw, kept=self.kept, owner=self.me)
+        self.assertGreater(os.stat(p).st_mtime, time.time() - 60)  # fresh again
+        # zypper downloaded the list again meanwhile: not ours any more, left alone and forgotten
+        self.lst("openSUSE:repo-oss", [self.OSS, self.GOOD])
+        os.utime(p, (old, old))
+        H.keep_mirror_lists(raw=self.raw, kept=self.kept, owner=self.me)
+        self.assertLess(os.stat(p).st_mtime, time.time() - 1800)
+        self.assertFalse(os.path.exists(self.kept))
+        # two hours later: forgotten, even if it is still ours
+        self.drop("openSUSE:repo-oss", self.OSS)
+        import json
+        with open(self.kept) as f:
+            rec = json.load(f)
+        rec["openSUSE:repo-oss"]["until"] = time.time() - 1
+        with open(self.kept, "w") as f:
+            json.dump(rec, f)
+        os.utime(p, (old, old))
+        H.keep_mirror_lists(raw=self.raw, kept=self.kept, owner=self.me)
+        self.assertLess(os.stat(p).st_mtime, time.time() - 1800)
+
+    def test_quick_path(self):
+        self.assertIsNone(H.quick_reason("mirrors-drop", ["openSUSE:repo-oss", self.OSS]))
+        self.assertIsNone(trust.kind("mirrors-drop", ["openSUSE:repo-oss", self.OSS]))
 
 
 if __name__ == "__main__":

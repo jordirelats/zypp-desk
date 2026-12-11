@@ -20,7 +20,7 @@ import secrets
 import shlex
 import tempfile
 
-from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
 from . import HELPER_PATHS, host, tasks, trust
 from .i18n import _, user_lang
@@ -55,6 +55,8 @@ ROOT_VERBS = {
     "refresh-timer": "systemctl enable/disable --now zypp-desk-refresh.timer",
     # the system installation of Flatpak, as root: the same password as zypper (txqueue.flatpak_steps)
     "flatpak-system": "flatpak",
+    # the mirrors that were too slow or did not have today's files, out of libzypp's cached lists (mirrors.py)
+    "mirrors-drop": "mirrors-drop",
 }
 # Programs that run as the user (fwupd asks for the password itself, through polkit).
 USER_PROGRAMS = {"flatpak", "fwupdmgr"}
@@ -321,11 +323,13 @@ def files_of_batch(steps):
 def batch_end(steps, i, remote):
     """The last step that goes to the helper together with step i, in one call and with one password: the root
     steps right after it, when one of them asks for the password every time (trust) — or on another computer,
-    where every call of the helper asks. i itself when it goes alone."""
-    if not steps[i].root:
+    where every call of the helper asks. i itself when it goes alone. A step prepared when its turn comes
+    (Step.prepare) always goes alone: its arguments are not known before."""
+    if not steps[i].root or getattr(steps[i], "prepare", None) is not None:
         return i
     j = i
-    while j + 1 < len(steps) and j + 1 - i < MAX_BATCH and steps[j + 1].root:
+    while (j + 1 < len(steps) and j + 1 - i < MAX_BATCH and steps[j + 1].root
+           and getattr(steps[j + 1], "prepare", None) is None):
         j += 1
     if j > i and (remote or any(trust.needed(s) for s in steps[i:j + 1])):
         return j
@@ -421,9 +425,16 @@ class Step:
     """One command. 'cond' is 'always' (like ';') or 'success' (like '&&')."""
 
     def __init__(self, program, args, *, cond="success", root=None, lang=None, capture=False, label=None,
-                 strict=False, shown=None, phase=None, trust=False):
+                 strict=False, shown=None, phase=None, trust=False, prepare=None, optional=False):
         self.program = program  # "zypper", a USER_PROGRAMS entry or a ROOT_VERBS entry
         self.args = list(args)
+        # prepare(prep): run in a thread when the step's turn comes, before it starts (Prep: what it says, its
+        # count, whether "Stop now" was pressed). It returns the step's arguments, or None: then the step is done
+        # without running (nothing to change). Only on this computer; never part of a batch (batch_end).
+        self.prepare = prepare
+        # optional: a help, not part of the job. When it fails, the steps after it run as if it had worked, and the
+        # run still counts as finished well.
+        self.optional = optional
         # through the helper's trust mode even when its quick path would take it (written by hand in Expert)
         self.trust = trust
         self.cond = cond
@@ -470,8 +481,32 @@ class Step:
         if self.program == "download-ahead":
             flag = "/etc/zypp-desk/download-ahead"
             return f"touch {flag}" if a == ["on"] else f"rm {flag}"
+        if self.program == "mirrors-drop" and a:  # pairs ALIAS URL: by repository, the servers it leaves aside
+            by = {}
+            for alias, url in zip(a[::2], a[1::2]):
+                host = url.split("/")[2] if url.count("/") >= 2 else url
+                by.setdefault(alias, []).append(host)
+            return "mirrors-drop " + "; ".join(f"{k}: {' '.join(v)}" for k, v in by.items())
         prog = ROOT_VERBS.get(self.program, self.program)
         return " ".join([prog, *(shlex.quote(x) for x in a)])
+
+
+class Prep:
+    """What a step's prepare() gets (Step.prepare): say(text) writes a line in the terminal, count(n, total, title)
+    tells the "working" band how far it is (title: what it does, in words), stopped() is True after "Stop now".
+    They may be called from the thread that prepares the step."""
+
+    def __init__(self, runner, token):
+        self._runner, self._token = runner, token
+
+    def say(self, text):
+        self._runner._prep_said.emit(self._token, text if text.endswith("\n") else text + "\n")
+
+    def count(self, n, total, title=""):
+        self._runner._prep_counted.emit(self._token, int(n), int(total), title)
+
+    def stopped(self):
+        return self._runner._stop_now or self._runner.proc is not self._token
 
 
 class Runner(QObject):
@@ -485,6 +520,11 @@ class Runner(QObject):
     finished = Signal(bool)
     # a window that looks after another computer: pkexec there asks for the root password (answer_password)
     password_needed = Signal(str)
+    # a step being prepared (Step.prepare) counts what it does: n, total, what it does in words
+    counted = Signal(int, int, str)
+    # from the thread that prepares a step, to the window's thread (queued: these go to methods of the runner)
+    _prep_said = Signal(object, str)
+    _prep_counted = Signal(object, int, int, str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -506,6 +546,8 @@ class Runner(QObject):
         self._auth_cancelled = False
         self._asking = False
         self._batch = None  # the steps of the running call of the helper, when it runs several (_Batch)
+        self._prep_said.connect(self._prep_text)
+        self._prep_counted.connect(self._prep_count)
 
     @property
     def busy(self):
@@ -600,8 +642,9 @@ class Runner(QObject):
                 self._start(st)
                 return
             self.index += 1
-        ok = all(s.state in ("done", "skipped") for s in self.steps) and any(s.state == "done" for s in self.steps)
-        ok = ok and not any(s.state == "failed" for s in self.steps) and not self.stopped
+        steps = [s for s in self.steps if not getattr(s, "optional", False)] or self.steps
+        ok = all(s.state in ("done", "skipped") for s in steps) and any(s.state == "done" for s in steps)
+        ok = ok and not any(s.state == "failed" for s in steps) and not self.stopped
         self.finished.emit(ok)
 
     def _start(self, st):
@@ -622,6 +665,56 @@ class Runner(QObject):
         self.proc.finished.connect(self._done)
         self.proc.errorOccurred.connect(self._error)
         self.step_started.emit(self.index)
+        if st.prepare is not None:
+            proc = self.proc
+            if host.is_remote():  # prepared here only: on another computer it does not run
+                QTimer.singleShot(0, lambda st=st, proc=proc: self._prepared(st, proc, None, None))
+                return
+            prep = Prep(self, proc)
+            tasks.run_async(st.prepare, prep, on_done=lambda r, e, st=st, proc=proc: self._prepared(st, proc, r, e))
+            return
+        self._start_now(st)
+
+    def _prep_text(self, token, text):
+        if token is self.proc and self.proc is not None and 0 <= self.index < len(self.steps):
+            self._append(text)
+
+    def _prep_count(self, token, n, total, title):
+        if token is self.proc and self.proc is not None:
+            self.counted.emit(n, total, title)
+
+    def _prepared(self, st, proc, args, error):
+        """A step's prepare() is over: it starts with the arguments it gave, or it is done without running."""
+        if proc is not self.proc or self.proc is None:
+            return  # the run ended meanwhile
+        if self._not_started(st):
+            return
+        if error is not None:
+            self.note.emit(_("This step could not be prepared: {error}").format(error=error), "error")
+            if not st.optional:
+                self._fail_now_here(st)
+                return
+            args = None
+        if not args:
+            self.proc.deleteLater()
+            self.proc = None
+            st.state, st.code = "done", 0
+            self.step_finished.emit(self.index, 0)
+            self._next()
+            return
+        st.args = list(args)
+        self._start_now(st)
+
+    def _fail_now_here(self, st):
+        self.proc.deleteLater()
+        self.proc = None
+        st.state, st.code = "failed", -1
+        self.last_ok = False
+        self.step_finished.emit(self.index, -1)
+        self._next()
+
+    def _start_now(self, st):
+        """The rest of _start: the step's command line in the terminal, then the step itself."""
         self.note.emit(("# " if st.root else "$ ") + st.display(), "prompt")
         if host.is_remote():
             last = batch_end(self.steps, self.index, True)
@@ -1002,7 +1095,9 @@ class Runner(QObject):
             self.note.emit(_("Could not start {prog}.").format(prog=st.program), "error")
             self.proc.deleteLater()
             self.proc = None
-            st.state, st.code, self.last_ok = "failed", -1, False
+            st.state, st.code = "failed", -1
+            if not st.optional:
+                self.last_ok = False
             self.step_finished.emit(self.index, -1)
             self._next()
 
@@ -1076,7 +1171,8 @@ class Runner(QObject):
             code = code if code in PKEXEC_CANCELLED else 126
             st.code = code
         st.state = "done" if ok else "failed"
-        self.last_ok = ok
+        if ok or not getattr(st, "optional", False):  # an optional step that fails leaves the next ones as they were
+            self.last_ok = ok
         stopped_codes = STOPPED_CODES | ({1} if st.program in FLATPAK_PROGRAMS else set())
         if self.stop_sent and code in stopped_codes:  # stopped as you asked: say it plainly, not as an error
             self.stopped = True
