@@ -73,6 +73,8 @@
         <p>The minimum download speed is automatic: after testing the servers, Zypp Desk sets one for that download
           only, well below what the servers gave, so that a server that becomes slow in the middle is left for the
           next one. If every server stays below it, Zypp Desk downloads once more without a minimum.</p>
+        <p>Find software on line compares the places that have a program: openSUSE, the Build Service, Flathub,
+          the authors' web site and Fedora COPR, the safest first, with what is good and what is not about each.</p>
         <p>“Look for new updates” in the tray always answers, also when nothing is new.</p>
       </description>
     </release>

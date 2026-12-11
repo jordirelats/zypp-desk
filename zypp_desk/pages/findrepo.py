@@ -25,15 +25,18 @@ flatpak install --from, after a question); the Flathub app is only in the Flathu
 """
 
 import html
+import re
+import subprocess
 import threading
 import urllib.parse
 
+import shiboken6
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import backend, flatpak, host, keys, online, webrepos, websources
+from .. import backend, flatpak, host, keys, online, sources, webrepos, websources
 from ..explain import SERIOUS, WARN, severity_label
 from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED, dot
@@ -42,11 +45,11 @@ from ..tasks import run_async
 from ..txqueue import Action, pkg_ident
 from ..question import ask_change, confirm, show_help
 from ..runner import Step
-from ..ui import button, icon, muted, rich_tip
+from ..ui import Card, button, icon, muted, rich_tip
 from .apps import Details
 from .bridges import queue_buttons
 from .markbar import flash_queued, queue_label
-from .repotools import REPO_ICON, commands_of, personal_project_question, short
+from .repotools import REPO_ICON, commands_of, personal_project_question, pill, short
 
 OBS_DESC_FIRST = 40  # Build Service results whose description is asked for as soon as they show
 
@@ -191,6 +194,154 @@ def trust_of(row, kind):
         color, title, text = COPR_TUMBLEWEED
         return color, _("Tumbleweed build"), title, text
     return TRUST[row["trust"]]
+
+
+def place_of(kind, row):
+    """The kind of place a result comes from (a key of sources.ORDER)."""
+    if kind == "obs":
+        return {online.OFFICIAL: "official", online.TEAM: "team"}.get(row["trust"], "personal")
+    if kind == "copr":
+        return "copr_tumbleweed" if row.get("tumbleweed") else "copr"
+    if kind == "flathub":
+        return "flathub_verified" if row.get("verified") else "flathub_unverified"
+    k = kind_of(row)
+    if k == "flatpak":
+        x = row["ref"]
+        return "vendor_unchecked" if not x["signed"] else "vendor_flatpak" if x["trusted"] else "vendor_by_name"
+    if k == "rpm":
+        return "vendor_rpm" if row["rpm"]["trusted"] else "vendor_by_name"
+    if not vendor_ok(row):
+        return "vendor_unchecked"
+    if not vendor_trusted(row):
+        return "vendor_by_name"
+    return "vendor_rhel" if row["repo"]["distro"] == "rhel" else "vendor_repo"
+
+
+def _lines(mark, color, texts):
+    return "".join(f"<p style='margin:0 0 4px 0'><span style='color:{color}; font-weight:bold'>{mark}</span>&nbsp; "
+                   f"{html.escape(t)}</p>" for t in texts)
+
+
+class ComparePanel(QWidget):
+    """Where the program is: one card for each kind of place it was found in (the best result of each), the
+    safest for this computer first, with what is good and what is not about installing it from there. Its buttons
+    only show the result in its own tab, where the buttons to install it are."""
+
+    def __init__(self, owner, parent=None):
+        super().__init__(parent)
+        self.owner = owner
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 8, 0, 0)
+        self.status = muted("", self)
+        lay.addWidget(self.status)
+        self.head = QLabel(self)
+        self.head.setWordWrap(True)
+        self.head.setTextFormat(Qt.TextFormat.RichText)
+        self.head.setMaximumWidth(900)
+        lay.addWidget(self.head)
+        self.scroll = QScrollArea(self)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.inner = QWidget(self.scroll)
+        self.list = QVBoxLayout(self.inner)
+        self.list.setContentsMargins(0, 4, 0, 0)
+        self.list.setSpacing(8)
+        self.list.addStretch(1)
+        self.scroll.setWidget(self.inner)
+        lay.addWidget(self.scroll, 1)
+        self.foot = muted(_("The safest for openSUSE first. The other tabs have every result, and the buttons to "
+                            "install."), self)
+        lay.addWidget(self.foot)
+        self.cards = []
+
+    def clear(self, status=""):
+        for c in self.cards:
+            c.setParent(None)
+            c.deleteLater()
+        self.cards = []
+        self.head.setText("")
+        self.status.setText(status)
+
+    def show_entries(self, name, entries, waiting):
+        """entries: dicts of FindRepoDialog._compare_entries, safest first. waiting: the tabs still searching."""
+        self.clear()
+        e = html.escape
+        if waiting:
+            self.status.setText(_("Still looking in: {places}.").format(places=", ".join(waiting)))
+        if not entries:
+            self.head.setText(e(_("Not found with exactly this name yet.")) if waiting else
+                              e(_("No place has a program with exactly this name: look at the other tabs, which "
+                                  "also show similar names.")))
+            return
+        best = entries[0]
+        title = sources.family_title(sources.family(best["place"]))
+        if len(entries) == 1:
+            text = _("{name} is only in one place: {place}.").format(name=name, place=title)
+        elif sources.recommendable(best["place"]):
+            text = ngettext("{name} is in {n} place. The safest for this computer: {place}.",
+                            "{name} is in {n} places. The safest for this computer: {place}.",
+                            len(entries)).format(name=name, n=len(entries), place=title)
+        else:
+            text = ngettext("{name} is in {n} place, and it is not entirely safe: read what is not good about it.",
+                            "{name} is in {n} places, and none is entirely safe: read what is not good about "
+                            "each one.", len(entries)).format(name=name, n=len(entries))
+        self.head.setText(f"<span style='font-size:large'>{e(text)}</span>")
+        for i, en in enumerate(entries):
+            card = self._card(en, i == 0 and sources.recommendable(en["place"]))
+            self.list.insertWidget(self.list.count() - 1, card)
+            self.cards.append(card)
+
+    def _card(self, en, recommended):
+        card = Card(parent=self.inner)
+        h = QHBoxLayout()
+        h.setSpacing(16)
+        card.lay.addLayout(h)
+        left = QWidget(card)
+        left.setFixedWidth(270)
+        lv = QVBoxLayout(left)
+        lv.setContentsMargins(0, 0, 0, 0)
+        lv.setSpacing(4)
+        top = QHBoxLayout()
+        ic = QLabel(left)
+        ic.setPixmap(en["icon"].pixmap(22, 22))
+        top.addWidget(ic)
+        t = QLabel(sources.family_title(sources.family(en["place"])), left)
+        f = t.font()
+        f.setBold(True)
+        t.setFont(f)
+        t.setWordWrap(True)
+        top.addWidget(t, 1)
+        lv.addLayout(top)
+        what = muted(en["line"], left)
+        what.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        lv.addWidget(what)
+        pills = QHBoxLayout()
+        pills.setSpacing(6)
+        if recommended:
+            pills.addWidget(pill(pgettext("place", "Recommended"), GREEN))
+        pills.addWidget(pill(en["trust_label"], en["trust_color"]))
+        if en.get("installed"):
+            pills.addWidget(pill(_("Installed from here"), BLUE))
+        pills.addStretch(1)
+        lv.addLayout(pills)
+        lv.addStretch(1)
+        h.addWidget(left)
+        for texts, mark, color in ((en["pros"], "✓", GREEN), (en["cons"], "✗",
+                                                               RED if sources.level(en["place"]) in
+                                                               (sources.RISKY, sources.NO) else ORANGE)):
+            lbl = QLabel(card)
+            lbl.setTextFormat(Qt.TextFormat.RichText)
+            lbl.setWordWrap(True)
+            lbl.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+            lbl.setText(_lines(mark, color, texts))
+            lbl.setMinimumWidth(220)
+            h.addWidget(lbl, 1)
+        see = button(_("See it"), "go-next", lambda _c=False, x=en: self.owner._show_in_tab(x))
+        see.setAutoDefault(False)
+        see.setToolTip(_("Show this result in its own tab, with the buttons to install it. It changes nothing."))
+        h.addWidget(see, 0, Qt.AlignmentFlag.AlignTop)
+        return card
 
 
 class ResultCard(Details):
@@ -339,6 +490,9 @@ class FindRepoDialog(QDialog):
         self.flathub = ResultPanel("flathub", [_("App"), _("Summary"), _("Developer"), _("Trust")], self)
         self.vendor = ResultPanel("vendor", [_("Package"), _("Where it comes from"), _("Version"), _("Trust")], self)
         self.vendor.add_address_row(self)
+        self.compare = ComparePanel(self, self)
+        self.tabs.addTab(self.compare, icon("view-list-details", "view-choose"), _("Compare"))
+        self._waiting = []
         self.tabs.addTab(self.obs, icon("repository", "folder-download"), _("openSUSE Build Service"))
         self.tabs.addTab(self.copr, icon("fedora", "folder-download"), _("Fedora COPR"))
         self.tabs.addTab(self.flathub, icon("flatpak-discover", "application-vnd.flatpak.ref"), _("Flathub"))
@@ -489,6 +643,9 @@ class FindRepoDialog(QDialog):
             panel.tree.clear()
             panel.status.setText(_("Searching…"))
             self.tabs.setTabText(self.tabs.indexOf(panel), label)
+        self._waiting = ["obs", "copr", "flathub", "vendor"]
+        self.compare.clear(_("Searching…"))
+        self.tabs.setCurrentWidget(self.compare)
         pkg = online.package_term(term)  # 'obs studio' is looked for as 'obs-studio'
         self._pkg_term = pkg if pkg != term else None
         if pkg:
@@ -502,6 +659,7 @@ class FindRepoDialog(QDialog):
             self.obs.status.setText(msg)
             self.copr.status.setText(msg)
             self.vendor.status.setText(msg)
+            self._waiting = ["flathub"]
             self.vendor_gen += 1  # an older search of the authors' sites must not show up now
             self._vendor_stop.set()
             self._vendor_timer.stop()
@@ -626,9 +784,12 @@ class FindRepoDialog(QDialog):
         idx = self.tabs.indexOf(panel)
         base = {"obs": _("openSUSE Build Service"), "copr": _("Fedora COPR"), "flathub": _("Flathub"),
                 "vendor": _("Authors' web sites")}[panel.kind]
+        if panel.kind in self._waiting:
+            self._waiting.remove(panel.kind)
         if err:
             panel.status.setText(_("Could not search: {error}").format(error=err))
             panel.status.setStyleSheet(f"color: {RED};")
+            self._compare_refresh()
             return
         panel.status.setStyleSheet("color: palette(placeholder-text);")
         rows = rows or []
@@ -743,6 +904,7 @@ class FindRepoDialog(QDialog):
         if panel.kind in ("obs", "copr", "vendor") and not self.ctx.icon_catalog:
             self._icon_tries = 0
             QTimer.singleShot(2000, self, self._refresh_pkg_icons)  # the dialog as context: no call once it is gone
+        self._compare_refresh()
         if panel.kind == "obs":
             self._want_obs_desc([self._obs_key(r) for r in rows[:OBS_DESC_FIRST]])
         if panel.kind == "flathub":
@@ -750,6 +912,127 @@ class FindRepoDialog(QDialog):
                 if r.get("icon_url"):
                     run_async(online.icon_file, r["icon_url"],
                               on_done=lambda path, e, app=r["app_id"], g=gen: self._icon(g, app, path))
+
+    # ------------------------------------------------ the comparison
+    def _installed_origin(self, name):
+        """Where the installed package name came from: ("obs", project) for a package of the Build Service
+        (openSUSE's own too: openSUSE:Factory), ("other", vendor) for anything else, or None when it is not
+        installed. Read once per name while the window is open."""
+        cache = self.__dict__.setdefault("_origins", {})
+        if name not in cache:
+            origin = None
+            try:
+                p = host.run(["rpm", "-q", "--qf", "%{VENDOR}\\t%{DISTURL}\\n", "--", name], capture_output=True,
+                             text=True, errors="replace", timeout=30)
+                line = p.stdout.splitlines()[0] if p.returncode == 0 and p.stdout else ""
+            except (OSError, subprocess.SubprocessError):
+                line = ""
+            if "\t" in line:
+                vendor, disturl = line.split("\t", 1)
+                m = re.match(r"obs://build\.opensuse\.org/([^/]+)/", disturl)
+                origin = ("obs", m.group(1)) if m else ("other", "" if vendor == "(none)" else vendor)
+            cache[name] = origin
+        return cache[name]
+
+    def _installed_from(self, kind, r):
+        """Whether the installed program is this very result (not only a package with the same name)."""
+        if kind == "flathub":
+            return bool(r.get("installed"))
+        if kind == "vendor" and kind_of(r) == "flatpak":
+            return bool(r.get("installed"))
+        if kind == "copr" or not r.get("installed"):
+            return False  # a COPR package says it is Fedora's: never taken for this one
+        origin = self._installed_origin(r["name"])
+        if origin is None:
+            return False
+        if kind == "obs":
+            return origin[0] == "obs" and origin[1] == r["project"]
+        return origin[0] == "other"
+
+    def _compare_entries(self):
+        """The best result of each kind of place that has the program with exactly this name, safest first:
+        dicts of place, panel, item, row, icon, line, pros, cons, trust_color and trust_label."""
+        typed = self.term.text().strip()
+        pkg = (self._pkg_term or typed).lower()
+        best = {}
+        for panel in (self.obs, self.copr, self.flathub, self.vendor):
+            items = [panel.tree.topLevelItem(i) for i in range(panel.tree.topLevelItemCount())]
+            rows = [(it, it.data(0, Qt.ItemDataRole.UserRole)) for it in items]
+            rows = [(it, r) for it, r in rows if r]
+            if panel.kind == "flathub":
+                app, _trusted = webrepos._flathub_match(typed, [r for _it, r in rows])
+                rows = [(it, r) for it, r in rows if app is not None and r["app_id"] == app["app_id"]]
+            elif panel.kind == "obs":
+                rows = [(it, r) for it, r in rows if r["exact"]]
+            elif panel.kind == "copr":
+                rows = [(it, r) for it, r in rows if r["name"].lower() == pkg]
+            for it, r in rows:
+                place = place_of(panel.kind, r)
+                fam = sources.family(place)
+                cur = best.get(fam)
+                if cur is not None:
+                    if sources.rank(place) > sources.rank(cur["place"]):
+                        continue
+                    if sources.rank(place) == sources.rank(cur["place"]) and not (
+                            r.get("version") and cur["row"].get("version")
+                            and backend.vercmp(sources.upstream(r["version"]),
+                                               sources.upstream(cur["row"]["version"])) > 0):
+                        continue
+                best[fam] = {"place": place, "panel": panel, "item": it, "row": r}
+        entries = sorted(best.values(), key=lambda x: sources.rank(x["place"]))
+        known = [sources.upstream(x["row"].get("version")) for x in entries if x["row"].get("version")]
+        newest = None
+        for v in known:
+            if newest is None or backend.vercmp(v, newest) > 0:
+                newest = v
+        differ = any(backend.vercmp(v, newest) != 0 for v in known)
+        for x in entries:
+            r, panel = x["row"], x["panel"]
+            signed = bool(r["rpm"].get("signers")) if panel.kind == "vendor" and kind_of(r) == "rpm" else None
+            pros, cons = sources.pros_cons(x["place"], signed)
+            v = sources.upstream(r.get("version"))
+            if v and differ:
+                if backend.vercmp(v, newest) == 0:
+                    pros.insert(0, _("The newest version found: {version}.").format(version=v))
+                else:
+                    cons.insert(0, _("An older version: {version} ({newest} elsewhere).").format(version=v,
+                                                                                               newest=newest))
+            x["installed"] = self._installed_from(panel.kind, r)
+            color, short_, _title, _text = trust_of(r, panel.kind)
+            x.update(icon=self.tabs.tabIcon(self.tabs.indexOf(panel)), line=self._compare_line(panel.kind, r),
+                     pros=pros, cons=cons, trust_color=color, trust_label=short_)
+        return entries
+
+    @staticmethod
+    def _compare_line(kind, r):
+        v = sources.upstream(r.get("version"))
+        if kind == "obs":
+            return f"{r['project']} · {v}"
+        if kind == "copr":
+            return f"{r['project']} · {r.get('chroot', '')} · {v}"
+        if kind == "flathub":
+            return r["app_id"] + (f" · {r['developer']}" if r.get("developer") else "")
+        k = kind_of(r)
+        if k == "flatpak":
+            return f"{r['site']} · " + _("Flatpak app")
+        what = _("RPM file") if k == "rpm" else _("repository")
+        return " · ".join(x for x in (r["site"], v, what) if x)
+
+    def _compare_refresh(self):
+        names = {"obs": _("openSUSE Build Service"), "copr": _("Fedora COPR"), "flathub": _("Flathub"),
+                 "vendor": _("Authors' web sites")}
+        entries = self._compare_entries()
+        fh = [x for x in entries if x["panel"] is self.flathub]
+        name = fh[0]["row"]["name"] if fh else self.term.text().strip()
+        self.compare.show_entries(name, entries, [names[k] for k in self._waiting])
+
+    def _show_in_tab(self, entry):
+        it = entry["item"]
+        if not shiboken6.isValid(it):
+            return
+        self.tabs.setCurrentWidget(entry["panel"])
+        entry["panel"].tree.setCurrentItem(it)
+        entry["panel"].tree.scrollToItem(it)
 
     def _add_row(self, panel, r):
         color, short, _title, _text = trust_of(r, panel.kind)

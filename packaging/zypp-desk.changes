@@ -1,7 +1,16 @@
 -------------------------------------------------------------------
 Fri Dec 11 13:49:38 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
-- 1.3.0: the minimum download speed is automatic
+- 1.3.0: the minimum download speed is automatic, and where a program
+  is, compared
+  * Find software on line opens on a new tab, “Compare”: one card for
+    each kind of place that has the program with exactly this name
+    (openSUSE, a team's or one person's project of the Build Service,
+    Flathub, the authors' web site, Fedora COPR), the safest for
+    openSUSE first, with what is good and what is not about installing
+    it from there, which version each has, and “Installed from here”
+    on the card the installed program came from. “See it” shows the
+    result in its own tab, where the buttons to install it are
   * After the servers' test, Zypp Desk works out a minimum download
     speed for the downloads right after it, with twice the room for
     the fastest server of the slowest repository and for each

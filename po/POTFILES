@@ -79,6 +79,7 @@ zypp_desk/scripts.py
 zypp_desk/settings.py
 zypp_desk/simulation.py
 zypp_desk/snapper.py
+zypp_desk/sources.py
 zypp_desk/style.py
 zypp_desk/tasks.py
 zypp_desk/terminal.py
