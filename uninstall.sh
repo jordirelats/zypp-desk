@@ -37,6 +37,7 @@ sudo sh -c 'if [ -e /etc/systemd/system/zypp-desk-refresh.timer ]; then
             systemctl daemon-reload
             rm -f /usr/local/libexec/zypp-desk/zypp-desk-helper /usr/local/libexec/zypp-desk/zypp-desk-refresh
             rm -f /usr/local/libexec/zypp-desk/zypp-desk-check-now
+            rm -f /etc/tmpfiles.d/zypp-desk.conf /etc/zypp/zypp.conf.d/99-zypp-desk-this-download.conf
             rmdir /var/cache/zypp-desk 2>/dev/null  # where the helper copies files (empty after each step)
             rmdir --ignore-fail-on-non-empty /usr/local/libexec/zypp-desk 2>/dev/null
             for f in "$1" "$2"; do

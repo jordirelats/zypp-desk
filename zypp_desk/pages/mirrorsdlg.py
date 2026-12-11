@@ -143,6 +143,17 @@ class ResultsDialog(QDialog):
         answered = res.get("answered", True)
         if repos and not answered:
             lines.append(_("No server answered: nothing was left aside."))
+        elif repos:
+            from .. import zyppconf
+            own = zyppconf.minimum_speed()
+            minimum = mirrors.automatic_minimum(res) if manual else res.get("min_speed")
+            if own:
+                lines.append(_("Minimum download speed: {speed}, set in zypp.conf (then Zypp Desk sets none).").format(
+                    speed=mirrors.kb_text(own)))
+            elif minimum and manual:
+                lines.append(_("Minimum speed if you download now: {speed}").format(speed=mirrors.kb_text(minimum)))
+            elif minimum:
+                lines.append(_("Minimum speed of this download: {speed}").format(speed=mirrors.kb_text(minimum)))
         self.sub.setText("\n".join(lines))
         self.sub.setVisible(bool(lines))
         self.tree.setHeaderLabels([_("Server"), _("Test"), _("If you download now") if manual else
@@ -195,7 +206,12 @@ class ResultsDialog(QDialog):
             self.means.deleteLater()
             self.means = None
         if repos:
-            self.means = question.box("info", self._means_text(res), _("What it means"))
+            text = self._means_text(res)
+            if res.get("min_speed") or (manual and mirrors.automatic_minimum(res)):
+                text += " " + _("The minimum speed is only for that download too: a server that stays slower for a "
+                                "minute is left for the next one, and if every server does, Zypp Desk downloads once "
+                                "more without a minimum.")
+            self.means = question.box("info", text, _("What it means"))
             self.means_host.addWidget(self.means)
         self.again.setVisible(bool(repos) or not res)
         self._fit_columns()
@@ -269,8 +285,9 @@ class MirrorsCard(Card):
         txt.addWidget(t)
         txt.addWidget(muted(_("Before downloading packages, Zypp Desk tests the servers of the repositories and does "
                               "not use the ones that are much slower than the others or do not have today's files. "
-                              "It takes a few seconds and a few MiB of data: on a phone's data you may want it "
-                              "off."), self))
+                              "From what they gave, it also sets a minimum speed for that download, so that a server "
+                              "that slows down in the middle is left for the next one. It takes a few seconds and a "
+                              "few MiB of data: on a phone's data you may want it off."), self))
         txt.addWidget(muted(_("It runs before the downloads of the routine, “Update in parts”, “Update everything "
                               "now”, “Only download the update” and a big “Apply the queue”. The test asks for no "
                               "password; leaving servers aside asks for the usual one."), self))

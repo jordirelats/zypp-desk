@@ -56,6 +56,14 @@ if command -v nm-online >/dev/null 2>&1; then
   fi
 fi
 
+# The minimum download speed Zypp Desk's helper writes for one download, and deletes after it: one left behind (the
+# helper was killed) is not for this refresh. A zypper that runs now read it when it started: deleting it changes
+# nothing for that one.
+SPEED=/etc/zypp/zypp.conf.d/99-zypp-desk-this-download.conf
+if [ -f "$SPEED" ] && [ ! -L "$SPEED" ]; then
+  rm -f "$SPEED"
+fi
+
 zypper --non-interactive --quiet refresh
 rc=$?
 [ "$rc" -eq 0 ] || log "zypper refresh failed (exit code $rc)"

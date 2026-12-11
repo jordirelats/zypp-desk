@@ -385,6 +385,45 @@ class Helper(unittest.TestCase):
         self.assertEqual(written[0][0], H.ZYPP_DROPIN)
         self.assertIn("download.min_download_speed = 200000\n", written[0][1])
 
+    def test_min_speed_only_while_zypper_runs(self):
+        """--min-speed N: the drop-in is written just before zypper starts and deleted when it ends, also when it
+        fails; only with a subcommand that downloads, and only a number in range."""
+        events = []
+        saved = H.write_root_file, H.remove_root_file, H.run_child, H.keep_mirror_lists
+        H.write_root_file = lambda path, text, *a: events.append(("write", path, text))
+        H.remove_root_file = lambda path: events.append(("remove", path))
+        H.keep_mirror_lists = lambda: None
+
+        def child(cmd, env):
+            events.append(("zypper", cmd[1:]))
+            sys.exit(8)
+        H.run_child = child
+        try:
+            with self.assertRaises(SystemExit) as cm:
+                H.run_zypper(["-n", "dup", "-d", "-l"], "C", 50000)
+            self.assertEqual(cm.exception.code, 8)
+            self.assertEqual([e[0] for e in events], ["write", "zypper", "remove"])
+            self.assertEqual(events[0][1], H.SPEED_DROPIN)
+            self.assertIn("download.min_download_speed = 50000\n", events[0][2])
+            self.assertEqual(events[2][1], H.SPEED_DROPIN)
+            events.clear()
+            with self.assertRaises(SystemExit):
+                H.run_zypper(["-n", "install", "--", "vim"], "C")
+            self.assertEqual([e[0] for e in events], ["zypper"])  # none without --min-speed
+            events.clear()
+            with contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    H.run_zypper(["-n", "refresh"], "C", 50000)  # it downloads no package
+            self.assertEqual(events, [])
+            for bad in ("0", "999", "10000001", "5e4", "-1", "５００００", ""):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit, msg=bad):
+                    H.check_min_speed(bad)
+            self.assertEqual(H.check_min_speed("200000"), 200000)
+        finally:
+            H.write_root_file, H.remove_root_file, H.run_child, H.keep_mirror_lists = saved
+        self.assertEqual(H.step_verb(["--lang", "C", "--min-speed", "50000", "zypper", "dup"]), "zypper")
+        self.assertTrue(H.SPEED_DROPIN.startswith("/etc/zypp/zypp.conf.d/99-"))
+
     def test_check_now_takes_no_arguments(self):
         prog = os.path.join(TOP, "helper", "zypp-desk-check-now")
         p = subprocess.run([sys.executable, "-I", prog, "--now"], capture_output=True, text=True)

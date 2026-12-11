@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-11 12:36+0100\n"
+"POT-Creation-Date: 2026-12-11 14:44+0100\n"
 "PO-Revision-Date: 2026-11-25 12:41+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: French\n"
@@ -268,7 +268,7 @@ msgstr[1] "{list} et {n} autres"
 
 #: zypp_desk/drivers.py:1271 zypp_desk/mainwindow.py:82
 #: zypp_desk/pages/history.py:60 zypp_desk/pages/operations.py:59
-#: zypp_desk/pages/packages.py:553 zypp_desk/pages/twnews.py:42
+#: zypp_desk/pages/packages.py:552 zypp_desk/pages/twnews.py:42
 #: zypp_desk/pages/updates.py:367 zypp_desk/problemgroups.py:848
 #: zypp_desk/routine.py:641
 #, python-brace-format
@@ -970,7 +970,7 @@ msgstr ""
 "Pendant sa mise à jour, le paquet a voulu faire le ménage dans un dossier "
 "qui n'existait pas. Tout s'est bien passé."
 
-#: zypp_desk/explain.py:105 zypp_desk/explain.py:146 zypp_desk/explain.py:195
+#: zypp_desk/explain.py:105 zypp_desk/explain.py:146 zypp_desk/explain.py:196
 msgid "Nothing."
 msgstr "Rien."
 
@@ -1133,25 +1133,29 @@ msgstr ""
 
 #: zypp_desk/explain.py:153
 msgid ""
-"zypp.conf has a minimum download speed (Settings › How zypper works). A "
-"server that stays slower is left for the next one of the list; when every "
-"server is slower, the download stops and nothing is installed."
+"The download had a minimum speed: the one Zypp Desk sets after testing the "
+"servers, or one in zypp.conf (download.min_download_speed). A server that "
+"stays slower is left for the next one of the list; when every server is "
+"slower, the download stops and nothing is installed."
 msgstr ""
-"zypp.conf a une vitesse de téléchargement minimale (Paramètres › "
-"Fonctionnement de zypper). Un serveur qui reste plus lent est abandonné pour "
-"le suivant de la liste ; quand tous les serveurs sont plus lents, le "
+"Le téléchargement avait une vitesse minimale : celle que Zypp Desk fixe "
+"après avoir testé les serveurs, ou une de zypp.conf "
+"(download.min_download_speed). Un serveur qui reste plus lent est abandonné "
+"pour le suivant de la liste ; quand tous les serveurs sont plus lents, le "
 "téléchargement s'arrête et rien n'est installé."
 
 #: zypp_desk/explain.py:156
 msgid ""
-"Nothing, if the download went on. If it stopped, your connection may be "
-"slower than the minimum: choose a lower one, or “No minimum”, and try again."
+"Nothing, if the download went on, or if Zypp Desk downloaded once more "
+"without a minimum. If it stopped with a minimum of your own in zypp.conf, "
+"your connection may be slower than it: lower it, or delete it, and try again."
 msgstr ""
-"Rien, si le téléchargement a continué. S'il s'est arrêté, votre connexion "
-"est peut-être plus lente que le minimum : choisissez-en un plus bas, ou "
-"« Aucun minimum », et réessayez."
+"Rien, si le téléchargement a continué, ou si Zypp Desk a téléchargé une "
+"nouvelle fois sans minimum. S'il s'est arrêté avec un minimum à vous dans "
+"zypp.conf, votre connexion est peut-être plus lente : baissez-le, ou "
+"supprimez-le, et réessayez."
 
-#: zypp_desk/explain.py:159
+#: zypp_desk/explain.py:160
 msgid ""
 "The server of a repository (one of its mirrors) does not have a file that "
 "the repository's list on your computer names. Usually that mirror is still "
@@ -1162,7 +1166,7 @@ msgstr ""
 "train de copier une nouvelle version, ou votre liste est plus ancienne que "
 "celle du serveur."
 
-#: zypp_desk/explain.py:162
+#: zypp_desk/explain.py:163
 msgid ""
 "Refresh the repositories and try again. If it keeps happening with the same "
 "repository, its address may have changed (Repositories → ✎ Address…)."
@@ -1170,11 +1174,11 @@ msgstr ""
 "Actualisez les dépôts et réessayez. Si cela se reproduit avec le même dépôt, "
 "son adresse a peut-être changé (Dépôts → ✎ Adresse…)."
 
-#: zypp_desk/explain.py:167
+#: zypp_desk/explain.py:168
 msgid "A repository did not answer"
 msgstr "Un dépôt n'a pas répondu"
 
-#: zypp_desk/explain.py:168
+#: zypp_desk/explain.py:169
 msgid ""
 "The server of a repository did not respond, or there is no Internet "
 "connection. zypper uses what it already knew about that repository."
@@ -1182,7 +1186,7 @@ msgstr ""
 "Le serveur d'un dépôt n'a pas répondu, ou il n'y a pas de connexion à "
 "Internet. zypper utilise ce qu'il savait déjà de ce dépôt."
 
-#: zypp_desk/explain.py:170
+#: zypp_desk/explain.py:171
 msgid ""
 "Try again later. If it happens every time, that repository may no longer "
 "exist: disable it in Repositories."
@@ -1190,11 +1194,11 @@ msgstr ""
 "Réessayez plus tard. Si cela se produit à chaque fois, ce dépôt n'existe "
 "peut-être plus : désactivez-le dans Dépôts."
 
-#: zypp_desk/explain.py:175
+#: zypp_desk/explain.py:176
 msgid "A dependency problem"
 msgstr "Un problème de dépendances"
 
-#: zypp_desk/explain.py:176
+#: zypp_desk/explain.py:177
 msgid ""
 "What you asked for needs something that is missing, or clashes with "
 "something you have. zypper stops so it does not break anything."
@@ -1203,7 +1207,7 @@ msgstr ""
 "conflit avec quelque chose que vous avez. zypper s'arrête pour ne rien "
 "casser."
 
-#: zypp_desk/explain.py:178
+#: zypp_desk/explain.py:179
 msgid ""
 "Look at the simulation: change the queue (lock or remove the package that "
 "clashes) and simulate again."
@@ -1211,11 +1215,11 @@ msgstr ""
 "Regardez la simulation : modifiez la file d'attente (verrouillez ou "
 "supprimez le paquet en conflit) et simulez à nouveau."
 
-#: zypp_desk/explain.py:181
+#: zypp_desk/explain.py:182
 msgid "A package's install script failed"
 msgstr "Le script d'installation d'un paquet a échoué"
 
-#: zypp_desk/explain.py:182
+#: zypp_desk/explain.py:183
 msgid ""
 "The package was installed, but the small program that sets it up afterwards "
 "reported an error. Sometimes it does not matter; sometimes something stays "
@@ -1225,15 +1229,15 @@ msgstr ""
 "signalé une erreur. Parfois, ce n'est pas grave ; parfois, quelque chose "
 "reste non configuré."
 
-#: zypp_desk/explain.py:184
+#: zypp_desk/explain.py:185
 msgid "If the program does not work well, reinstall that package."
 msgstr "Si le programme ne fonctionne pas bien, réinstallez ce paquet."
 
-#: zypp_desk/explain.py:188
+#: zypp_desk/explain.py:189
 msgid "Restart the computer"
 msgstr "Redémarrer l'ordinateur"
 
-#: zypp_desk/explain.py:189
+#: zypp_desk/explain.py:190
 msgid ""
 "An update changed something basic (for example the kernel or the system "
 "libraries) that only takes effect after a restart."
@@ -1241,26 +1245,26 @@ msgstr ""
 "Une mise à jour a modifié un élément de base (par exemple le noyau ou les "
 "bibliothèques du système) qui ne prend effet qu'après un redémarrage."
 
-#: zypp_desk/explain.py:191
+#: zypp_desk/explain.py:192
 msgid "Restart when it suits you."
 msgstr "Redémarrez quand cela vous convient."
 
-#: zypp_desk/explain.py:193
+#: zypp_desk/explain.py:194
 msgid "Checked without administrator rights"
 msgstr "Vérifié sans droits d'administrateur"
 
-#: zypp_desk/explain.py:194
+#: zypp_desk/explain.py:195
 msgid ""
 "This check ran as your user, so it could only look at your own programs."
 msgstr ""
 "Cette vérification s'est faite avec votre utilisateur : elle n'a pu examiner "
 "que vos propres programmes."
 
-#: zypp_desk/explain.py:197
+#: zypp_desk/explain.py:198
 msgid "Something no longer gets updates"
 msgstr "Un élément ne reçoit plus de mises à jour"
 
-#: zypp_desk/explain.py:198
+#: zypp_desk/explain.py:199
 msgid ""
 "A Flatpak runtime or app has reached its end of life: it will not get "
 "security fixes any more."
@@ -1268,7 +1272,7 @@ msgstr ""
 "Un environnement d'exécution ou une application Flatpak a atteint sa fin de "
 "vie : plus aucun correctif de sécurité ne sera publié."
 
-#: zypp_desk/explain.py:199
+#: zypp_desk/explain.py:200
 msgid ""
 "Update the app; if it keeps using it, look for a newer version or an "
 "alternative."
@@ -1276,11 +1280,11 @@ msgstr ""
 "Mettez à jour l'application ; si elle continue à l'utiliser, cherchez-en une "
 "version plus récente ou une alternative."
 
-#: zypp_desk/explain.py:203
+#: zypp_desk/explain.py:204
 msgid "Two packages want the same file"
 msgstr "Deux paquets veulent le même fichier"
 
-#: zypp_desk/explain.py:204
+#: zypp_desk/explain.py:205
 msgid ""
 "Two packages contain a file with the same name. Installing both could "
 "overwrite one with the other."
@@ -1288,18 +1292,18 @@ msgstr ""
 "Deux paquets contiennent un fichier portant le même nom. Si vous installez "
 "les deux, l'un pourrait écraser l'autre."
 
-#: zypp_desk/explain.py:206
+#: zypp_desk/explain.py:207
 msgid ""
 "Usually one of them comes from an extra repository: choose one of the two."
 msgstr ""
 "En général, l'un d'eux provient d'un dépôt supplémentaire : choisissez l'un "
 "des deux."
 
-#: zypp_desk/explain.py:266
+#: zypp_desk/explain.py:267
 msgid "A message Zypp Desk does not know yet"
 msgstr "Un message que Zypp Desk ne connaît pas encore"
 
-#: zypp_desk/explain.py:267
+#: zypp_desk/explain.py:268
 msgid ""
 "zypper (or a package) wrote this and Zypp Desk has no explanation for it. It "
 "is not necessarily bad: many messages are only informative."
@@ -1308,7 +1312,7 @@ msgstr ""
 "n'est pas forcément mauvais : beaucoup de messages sont seulement "
 "informatifs."
 
-#: zypp_desk/explain.py:269
+#: zypp_desk/explain.py:270
 msgid ""
 "If something does not work afterwards, search for the exact text on the "
 "Internet."
@@ -1330,7 +1334,7 @@ msgstr "Le mot de passe administrateur n'a pas été saisi."
 msgid "Exit code {code}."
 msgstr "Code de sortie {code}."
 
-#: zypp_desk/finished.py:579 zypp_desk/pages/mirrorsdlg.py:198
+#: zypp_desk/finished.py:579 zypp_desk/pages/mirrorsdlg.py:214
 msgid "What it means"
 msgstr "Ce que cela signifie"
 
@@ -2157,7 +2161,7 @@ msgstr "Afficher le micrologiciel dans Pilotes"
 
 #: zypp_desk/health.py:1306 zypp_desk/health.py:1359 zypp_desk/migrate.py:957
 #: zypp_desk/pages/home.py:146 zypp_desk/pages/migrate.py:94
-#: zypp_desk/pages/updates.py:2936
+#: zypp_desk/pages/updates.py:2940
 msgid "Flatpak apps"
 msgstr "Applications Flatpak"
 
@@ -2527,7 +2531,7 @@ msgstr ""
 #: zypp_desk/pages/system.py:426 zypp_desk/pages/system.py:498
 #: zypp_desk/pages/system.py:731 zypp_desk/pages/system.py:732
 #: zypp_desk/pages/twnews.py:378 zypp_desk/pages/twnews.py:411
-#: zypp_desk/pages/updates.py:3401
+#: zypp_desk/pages/updates.py:3405
 msgid "Close"
 msgstr "Fermer"
 
@@ -2704,11 +2708,11 @@ msgstr "Cette partie n'est pas disponible : {error}"
 
 #: zypp_desk/mainwindow.py:894 zypp_desk/pages/updates.py:1727
 #: zypp_desk/pages/updates.py:1741 zypp_desk/pages/updates.py:2300
-#: zypp_desk/pages/updates.py:2420 zypp_desk/pages/updates.py:2499
-#: zypp_desk/pages/updates.py:2737 zypp_desk/pages/updates.py:3241
-#: zypp_desk/pages/updates.py:3299 zypp_desk/pages/updates.py:3552
-#: zypp_desk/pages/updates.py:3729 zypp_desk/pages/updates.py:3769
-#: zypp_desk/pages/updates.py:3811 zypp_desk/pages/updates.py:3991
+#: zypp_desk/pages/updates.py:2424 zypp_desk/pages/updates.py:2503
+#: zypp_desk/pages/updates.py:2741 zypp_desk/pages/updates.py:3245
+#: zypp_desk/pages/updates.py:3303 zypp_desk/pages/updates.py:3556
+#: zypp_desk/pages/updates.py:3733 zypp_desk/pages/updates.py:3773
+#: zypp_desk/pages/updates.py:3815 zypp_desk/pages/updates.py:3995
 msgid "Wait until the current command finishes."
 msgstr "Attendez la fin de la commande en cours."
 
@@ -2716,7 +2720,7 @@ msgstr "Attendez la fin de la commande en cours."
 msgid "Reading the list of installed packages before the change…"
 msgstr "Lecture de la liste des paquets installés avant la modification…"
 
-#: zypp_desk/mainwindow.py:944 zypp_desk/runner.py:629 zypp_desk/runner.py:808
+#: zypp_desk/mainwindow.py:944 zypp_desk/runner.py:653 zypp_desk/runner.py:840
 #, python-brace-format
 msgid "Not run (stopped): {cmd}"
 msgstr "Non exécutée (arrêt demandé) : {cmd}"
@@ -3120,7 +3124,7 @@ msgstr[1] "Oui, faire les {n} modifications"
 msgid "{file} cannot be read any more: {error}"
 msgstr "{file} ne peut plus être lu : {error}"
 
-#: zypp_desk/mainwindow.py:1586 zypp_desk/runner.py:97
+#: zypp_desk/mainwindow.py:1586 zypp_desk/runner.py:103
 #, python-brace-format
 msgid ""
 "{file} changed after it was checked, so it is not installed. Take it out of "
@@ -3152,7 +3156,7 @@ msgstr "Gestionnaire de paquets utilisé par {proc}"
 msgid "No restart needed"
 msgstr "Aucun redémarrage nécessaire"
 
-#: zypp_desk/mainwindow.py:1667 zypp_desk/tray.py:887 zypp_desk/tray.py:1282
+#: zypp_desk/mainwindow.py:1667 zypp_desk/tray.py:945 zypp_desk/tray.py:1347
 msgid "Restart needed"
 msgstr "Redémarrage nécessaire"
 
@@ -3297,7 +3301,7 @@ msgstr ""
 #: zypp_desk/migrate.py:876 zypp_desk/migrate.py:886
 #: zypp_desk/pages/findrepo.py:939 zypp_desk/pages/history.py:800
 #: zypp_desk/pages/packages.py:130 zypp_desk/pages/pkgdetails.py:297
-#: zypp_desk/pages/updates.py:3387
+#: zypp_desk/pages/updates.py:3391
 msgid "Repository"
 msgstr "Dépôt"
 
@@ -3341,7 +3345,7 @@ msgstr "paquets"
 #: zypp_desk/migrate.py:920 zypp_desk/pages/apps.py:1806
 #: zypp_desk/pages/apps.py:1811 zypp_desk/pages/apps.py:2201
 #: zypp_desk/pages/findrepo.py:336 zypp_desk/pages/findrepo.py:337
-#: zypp_desk/pages/findrepo.py:340 zypp_desk/pages/updates.py:3387
+#: zypp_desk/pages/findrepo.py:340 zypp_desk/pages/updates.py:3391
 msgid "Package"
 msgstr "Paquet"
 
@@ -3361,7 +3365,7 @@ msgstr "dépôts distants Flatpak"
 msgid "Flatpak remote"
 msgstr "Dépôt distant Flatpak"
 
-#: zypp_desk/migrate.py:962 zypp_desk/pages/updates.py:3151
+#: zypp_desk/migrate.py:962 zypp_desk/pages/updates.py:3155
 msgid "Flatpak app"
 msgstr "Application Flatpak"
 
@@ -3693,51 +3697,63 @@ msgstr "il n'a pas répondu ; zypper peut l'utiliser"
 msgid "used"
 msgstr "utilisé"
 
-#: zypp_desk/mirrors.py:554
+#: zypp_desk/mirrors.py:555
 msgid "Test the servers"
 msgstr "Tester les serveurs"
 
-#: zypp_desk/mirrors.py:555
+#: zypp_desk/mirrors.py:556
 msgid "Zypp Desk · 1 MiB from each server"
 msgstr "Zypp Desk · 1 Mio de chaque serveur"
 
-#: zypp_desk/mirrors.py:611
+#: zypp_desk/mirrors.py:647
 #, python-brace-format
 msgid ""
-"Careful: the minimum download speed is {minimum} (Settings › How zypper "
-"works), and the fastest server gave {best} in this test. If the connection "
-"stays this slow, zypper stops the download and installs nothing."
+"Minimum speed for this download: {speed}. A server that stays slower for a "
+"minute is left for the next one; if every server is that slow, Zypp Desk "
+"downloads once more without a minimum."
 msgstr ""
-"Attention : la vitesse de téléchargement minimale est de {minimum} "
-"(Paramètres › Fonctionnement de zypper), et le serveur le plus rapide a "
-"donné {best} lors de ce test. Si la connexion reste aussi lente, zypper "
-"arrête le téléchargement et n'installe rien."
+"Vitesse minimale de ce téléchargement : {speed}. Un serveur qui reste plus "
+"lent pendant une minute est abandonné pour le suivant ; si tous sont aussi "
+"lents, Zypp Desk télécharge une nouvelle fois sans minimum."
 
-#: zypp_desk/mirrors.py:617 zypp_desk/pages/mirrorsdlg.py:39
+#: zypp_desk/mirrors.py:660
+#, python-brace-format
+msgid ""
+"Careful: zypp.conf has a minimum download speed of {minimum} "
+"(download.min_download_speed), and the fastest server gave {best} in this "
+"test. If the connection stays this slow, zypper stops the download and "
+"installs nothing."
+msgstr ""
+"Attention : zypp.conf a une vitesse de téléchargement minimale de {minimum} "
+"(download.min_download_speed), et le serveur le plus rapide a donné {best} "
+"lors de ce test. Si la connexion reste aussi lente, zypper arrête le "
+"téléchargement et n'installe rien."
+
+#: zypp_desk/mirrors.py:666 zypp_desk/pages/mirrorsdlg.py:39
 #, python-brace-format
 msgid "{speed} kB/s"
 msgstr "{speed} ko/s"
 
-#: zypp_desk/mirrors.py:624
+#: zypp_desk/mirrors.py:676
 msgid "Zypp Desk: none of these repositories has a list of servers to test."
 msgstr "Zypp Desk : aucun de ces dépôts n'a de liste de serveurs à tester."
 
-#: zypp_desk/mirrors.py:631
+#: zypp_desk/mirrors.py:683
 #, python-brace-format
 msgid "Zypp Desk uses the test of {time} (less than 15 minutes ago)."
 msgstr "Zypp Desk utilise le test de {time} (il y a moins de 15 minutes)."
 
-#: zypp_desk/mirrors.py:634
+#: zypp_desk/mirrors.py:686
 msgid "No server answered the test: zypper chooses them as usual."
 msgstr ""
 "Aucun serveur n'a répondu au test : zypper les choisit comme d'habitude."
 
-#: zypp_desk/mirrors.py:641
+#: zypp_desk/mirrors.py:693
 #, python-brace-format
 msgid "{repo}: {server} is not used in this download ({why})"
 msgstr "{repo} : {server} n'est pas utilisé pour ce téléchargement ({why})"
 
-#: zypp_desk/mirrors.py:645
+#: zypp_desk/mirrors.py:697
 #, python-brace-format
 msgid "The server answered well: zypper uses it."
 msgid_plural "The {n} servers answered well: zypper uses them all."
@@ -3986,7 +4002,7 @@ msgid "Utilities"
 msgstr "Utilitaires"
 
 #: zypp_desk/pages/apps.py:54 zypp_desk/pages/system.py:996
-#: zypp_desk/tray.py:852 zypp_desk/tray.py:853
+#: zypp_desk/tray.py:910 zypp_desk/tray.py:911
 msgid "Settings"
 msgstr "Paramètres"
 
@@ -4504,7 +4520,7 @@ msgid "No repository"
 msgstr "Aucun dépôt"
 
 #: zypp_desk/pages/apps.py:1009 zypp_desk/pages/drivers.py:366
-#: zypp_desk/pages/zyppconf.py:308
+#: zypp_desk/pages/zyppconf.py:298
 msgid "in the queue"
 msgstr "dans la file d'attente"
 
@@ -4761,7 +4777,7 @@ msgstr "oui, mais le fichier n'existe plus"
 
 #: zypp_desk/pages/apps.py:1219 zypp_desk/pages/flatpak.py:124
 #: zypp_desk/pages/localrpm.py:890 zypp_desk/pages/scripts.py:452
-#: zypp_desk/pages/updates.py:3185 zypp_desk/pages/websources.py:393
+#: zypp_desk/pages/updates.py:3189 zypp_desk/pages/websources.py:393
 #: zypp_desk/pages/websources.py:848
 msgid "Size"
 msgstr "Taille"
@@ -4773,7 +4789,7 @@ msgstr "Taille"
 #: zypp_desk/pages/findrepo.py:937 zypp_desk/pages/flatpak.py:25
 #: zypp_desk/pages/flatpak.py:123 zypp_desk/pages/flatpak.py:164
 #: zypp_desk/pages/packages.py:130 zypp_desk/pages/pkgdetails.py:297
-#: zypp_desk/pages/pkgdetails.py:697 zypp_desk/pages/updates.py:3387
+#: zypp_desk/pages/pkgdetails.py:697 zypp_desk/pages/updates.py:3391
 #: zypp_desk/pages/websources.py:393 zypp_desk/pages/websources.py:854
 msgid "Version"
 msgstr "Version"
@@ -4785,7 +4801,7 @@ msgstr "le fichier ne l'indique pas"
 
 #: zypp_desk/pages/apps.py:1221 zypp_desk/pages/flatpak.py:470
 #: zypp_desk/pages/repos.py:1163 zypp_desk/pages/system.py:115
-#: zypp_desk/pages/system.py:116 zypp_desk/tray.py:953
+#: zypp_desk/pages/system.py:116 zypp_desk/tray.py:1011
 msgid "no"
 msgstr "non"
 
@@ -4815,7 +4831,7 @@ msgstr "Nouvelles versions depuis"
 
 #: zypp_desk/pages/apps.py:1232 zypp_desk/pages/apps.py:1814
 #: zypp_desk/pages/locks.py:292 zypp_desk/pages/pkgdetails.py:695
-#: zypp_desk/pages/updates.py:3147 zypp_desk/pages/updates.py:3183
+#: zypp_desk/pages/updates.py:3151 zypp_desk/pages/updates.py:3187
 msgid "New version"
 msgstr "Nouvelle version"
 
@@ -4961,11 +4977,11 @@ msgstr ""
 "Demande d'abord, puis télécharge {file} depuis {place} et le vérifie ; "
 "demande à nouveau avant que le nouveau fichier ne prenne la place du vôtre."
 
-#: zypp_desk/pages/apps.py:1301 zypp_desk/pages/home.py:394
+#: zypp_desk/pages/apps.py:1301 zypp_desk/pages/home.py:393
 #: zypp_desk/pages/packages.py:242 zypp_desk/pages/pkgdetails.py:465
 #: zypp_desk/pages/twnews.py:325 zypp_desk/pages/twnews.py:341
-#: zypp_desk/pages/updates.py:1576 zypp_desk/pages/updates.py:2856
-#: zypp_desk/pages/updates.py:2992 zypp_desk/tray.py:709
+#: zypp_desk/pages/updates.py:1576 zypp_desk/pages/updates.py:2860
+#: zypp_desk/pages/updates.py:2996 zypp_desk/tray.py:767
 msgid "Looking…"
 msgstr "Recherche…"
 
@@ -5316,7 +5332,7 @@ msgstr ""
 "que vous la vidiez."
 
 #: zypp_desk/pages/apps.py:1594 zypp_desk/pages/apps.py:1857
-#: zypp_desk/pages/apps.py:2166 zypp_desk/pages/packages.py:697
+#: zypp_desk/pages/apps.py:2166 zypp_desk/pages/packages.py:696
 #: zypp_desk/pages/removedlg.py:26 zypp_desk/pages/removedlg.py:36
 #: zypp_desk/simulation.py:383
 #, python-brace-format
@@ -5420,7 +5436,7 @@ msgstr ""
 #: zypp_desk/pages/updates.py:631 zypp_desk/pages/updates.py:651
 #: zypp_desk/pages/updates.py:741 zypp_desk/pages/updates.py:816
 #: zypp_desk/pages/updates.py:981 zypp_desk/pages/websources.py:1035
-#: zypp_desk/pages/zyppconf.py:590 zypp_desk/question.py:306
+#: zypp_desk/pages/zyppconf.py:561 zypp_desk/question.py:306
 #: zypp_desk/question.py:478
 msgid "Not yet"
 msgstr "Pas encore"
@@ -5488,7 +5504,7 @@ msgid "All"
 msgstr "Tout"
 
 #: zypp_desk/pages/apps.py:1742 zypp_desk/pages/flatpak.py:90
-#: zypp_desk/routine.py:201 zypp_desk/tray.py:718
+#: zypp_desk/routine.py:201 zypp_desk/tray.py:776
 msgid "Flatpak"
 msgstr "Flatpak"
 
@@ -5591,8 +5607,8 @@ msgstr "Dans la file d'attente : {change}."
 #: zypp_desk/pages/apps.py:2155 zypp_desk/pages/apps.py:2227
 #: zypp_desk/pages/apps.py:2313 zypp_desk/pages/findrepo.py:1048
 #: zypp_desk/pages/flatpak.py:306 zypp_desk/pages/flatpak.py:341
-#: zypp_desk/pages/keys.py:649 zypp_desk/pages/packages.py:725
-#: zypp_desk/pages/repos.py:1471 zypp_desk/pages/zyppconf.py:592
+#: zypp_desk/pages/keys.py:649 zypp_desk/pages/packages.py:724
+#: zypp_desk/pages/repos.py:1471 zypp_desk/pages/zyppconf.py:563
 msgid "Nothing changes until you apply the queue."
 msgstr "Rien ne change tant que vous n'appliquez pas la file d'attente."
 
@@ -5790,25 +5806,25 @@ msgstr "Rien trouvé. Essayez un autre mot, ou toutes les sources."
 
 #: zypp_desk/pages/apps.py:2093 zypp_desk/pages/apps.py:2180
 #: zypp_desk/pages/findrepo.py:1056 zypp_desk/pages/findrepo.py:1148
-#: zypp_desk/pages/flatpak.py:335 zypp_desk/pages/packages.py:697
+#: zypp_desk/pages/flatpak.py:335 zypp_desk/pages/packages.py:696
 #, python-brace-format
 msgid "Install {name}"
 msgstr "Installer {name}"
 
-#: zypp_desk/pages/apps.py:2095 zypp_desk/pages/packages.py:700
+#: zypp_desk/pages/apps.py:2095 zypp_desk/pages/packages.py:699
 #, python-brace-format
 msgid "Install the ticked one"
 msgid_plural "Install the {n} ticked"
 msgstr[0] "Installer l'élément coché"
 msgstr[1] "Installer les {n} éléments cochés"
 
-#: zypp_desk/pages/apps.py:2102 zypp_desk/pages/packages.py:714
+#: zypp_desk/pages/apps.py:2102 zypp_desk/pages/packages.py:713
 #, python-brace-format
 msgid "Puts {names} in the queue to be installed ({command})."
 msgstr "Ajoute {names} à la file d'attente pour installation ({command})."
 
 #: zypp_desk/pages/apps.py:2105 zypp_desk/pages/locks.py:1210
-#: zypp_desk/pages/packages.py:689
+#: zypp_desk/pages/packages.py:688
 #, python-brace-format
 msgid "{n} marked"
 msgid_plural "{n} marked"
@@ -5836,7 +5852,7 @@ msgstr "Ajoute {name} à la file d'attente pour l'installer ({command})."
 
 #: zypp_desk/pages/apps.py:2200 zypp_desk/pages/apps.py:2203
 #: zypp_desk/pages/flatpak.py:27 zypp_desk/pages/pkgdetails.py:706
-#: zypp_desk/pages/updates.py:3148 zypp_desk/pages/updates.py:3186
+#: zypp_desk/pages/updates.py:3152 zypp_desk/pages/updates.py:3190
 msgid "Comes from"
 msgstr "Provient de"
 
@@ -6193,7 +6209,7 @@ msgstr ""
 #: zypp_desk/pages/bridges.py:370 zypp_desk/pages/drivers.py:121
 #: zypp_desk/pages/expert.py:1028 zypp_desk/pages/locks.py:900
 #: zypp_desk/pages/markbar.py:40 zypp_desk/pages/packages.py:266
-#: zypp_desk/pages/pkgdetails.py:362 zypp_desk/pages/updates.py:3296
+#: zypp_desk/pages/pkgdetails.py:362 zypp_desk/pages/updates.py:3300
 #: zypp_desk/pages/websources.py:894
 msgid "In the queue ✓"
 msgstr "Dans la file d'attente ✓"
@@ -6534,7 +6550,7 @@ msgstr "Ajouter à la file d'attente et simuler"
 #: zypp_desk/pages/migrate.py:839 zypp_desk/pages/migrate.py:874
 #: zypp_desk/pages/system.py:1266 zypp_desk/pages/system.py:1304
 #: zypp_desk/pages/websources.py:504 zypp_desk/pages/websources.py:907
-#: zypp_desk/pages/zyppconf.py:587
+#: zypp_desk/pages/zyppconf.py:558
 msgid "Put it in the queue"
 msgstr "Ajouter à la file d'attente"
 
@@ -8462,7 +8478,7 @@ msgstr "Le fichier .flatpakref ne contient aucune clé."
 
 #: zypp_desk/pages/findrepo.py:898 zypp_desk/pages/flatpak.py:26
 #: zypp_desk/pages/flatpak.py:123 zypp_desk/pages/flatpak.py:164
-#: zypp_desk/pages/updates.py:3147
+#: zypp_desk/pages/updates.py:3151
 msgid "Branch"
 msgstr "Branche"
 
@@ -8505,7 +8521,7 @@ msgstr "Signé avec la clé {key}, que cet ordinateur ne connaît pas encore."
 #: zypp_desk/pages/findrepo.py:916 zypp_desk/pages/flatpak.py:147
 #: zypp_desk/pages/operations.py:84 zypp_desk/pages/packages.py:21
 #: zypp_desk/pages/pkgdetails.py:338 zypp_desk/pages/scripts.py:474
-#: zypp_desk/pages/updates.py:3188 zypp_desk/pages/websources.py:494
+#: zypp_desk/pages/updates.py:3192 zypp_desk/pages/websources.py:494
 msgid "Installed"
 msgstr "Installé"
 
@@ -8835,7 +8851,7 @@ msgstr "Depuis ce dépôt."
 
 #: zypp_desk/pages/findrepo.py:1338 zypp_desk/pages/findrepo.py:1666
 #: zypp_desk/pages/keys.py:378 zypp_desk/pages/repotools.py:490
-#: zypp_desk/pages/repotools.py:761 zypp_desk/pages/zyppconf.py:597
+#: zypp_desk/pages/repotools.py:761 zypp_desk/pages/zyppconf.py:568
 msgid "it only goes to the queue: nothing changes until you apply it."
 msgstr ""
 "cela va seulement dans la file d'attente : rien ne change tant que vous ne "
@@ -9620,7 +9636,7 @@ msgid "no longer maintained"
 msgstr "n'est plus maintenue"
 
 #: zypp_desk/pages/flatpak.py:489 zypp_desk/pages/locks.py:1169
-#: zypp_desk/pages/packages.py:459
+#: zypp_desk/pages/packages.py:458
 #, python-brace-format
 msgid "{n} found"
 msgid_plural "{n} found"
@@ -9630,7 +9646,7 @@ msgstr[1] "{n} résultats"
 #: zypp_desk/pages/flatpak.py:508 zypp_desk/pages/keys.py:273
 #: zypp_desk/pages/keys.py:454 zypp_desk/pages/locks.py:329
 #: zypp_desk/pages/locks.py:387 zypp_desk/pages/pkgdetails.py:726
-#: zypp_desk/pages/updates.py:3206
+#: zypp_desk/pages/updates.py:3210
 msgid "Loading…"
 msgstr "Chargement…"
 
@@ -11026,13 +11042,13 @@ msgstr ""
 msgid "System updates"
 msgstr "Mises à jour du système"
 
-#: zypp_desk/pages/home.py:138 zypp_desk/pages/home.py:349
+#: zypp_desk/pages/home.py:138 zypp_desk/pages/home.py:348
 msgid "Opens Updates, to choose what to update."
 msgstr "Ouvre Mises à jour, pour choisir ce qu'il faut mettre à jour."
 
 #: zypp_desk/pages/home.py:141 zypp_desk/pages/home.py:254
 #: zypp_desk/pages/updates.py:1487 zypp_desk/pages/updates.py:2105
-#: zypp_desk/tray.py:904 zypp_desk/tray.py:1048
+#: zypp_desk/tray.py:962 zypp_desk/tray.py:1107
 msgid "Update everything…"
 msgstr "Tout mettre à jour…"
 
@@ -11041,7 +11057,7 @@ msgid "Opens Flatpak."
 msgstr "Ouvre Flatpak."
 
 #: zypp_desk/pages/home.py:149 zypp_desk/pages/migrate.py:95
-#: zypp_desk/pages/updates.py:2939 zypp_desk/pages/websources.py:459
+#: zypp_desk/pages/updates.py:2943 zypp_desk/pages/websources.py:459
 #: zypp_desk/pages/websources.py:691 zypp_desk/pages/websources.py:700
 msgid "Programs from the web"
 msgstr "Programmes du web"
@@ -11149,67 +11165,67 @@ msgstr ""
 "applications Flatpak, les micrologiciels et les programmes du web qui y sont "
 "cochés."
 
-#: zypp_desk/pages/home.py:318
+#: zypp_desk/pages/home.py:317
 msgid "Install Flatpak from here"
 msgstr "Installer Flatpak depuis ici"
 
-#: zypp_desk/pages/home.py:318 zypp_desk/pages/packages.py:21
+#: zypp_desk/pages/home.py:317 zypp_desk/pages/packages.py:21
 #: zypp_desk/pages/pkgdetails.py:339
 msgid "Not installed"
 msgstr "Non installé"
 
-#: zypp_desk/pages/home.py:325
+#: zypp_desk/pages/home.py:324
 msgid "Follow programs you download from GitHub"
 msgstr "Suivre les programmes que vous téléchargez depuis GitHub"
 
-#: zypp_desk/pages/home.py:325
+#: zypp_desk/pages/home.py:324
 msgid "None yet"
 msgstr "Aucun pour l'instant"
 
-#: zypp_desk/pages/home.py:330
+#: zypp_desk/pages/home.py:329
 #, python-brace-format
 msgid "{product} · {arch}"
 msgstr "{product} · {arch}"
 
-#: zypp_desk/pages/home.py:332
+#: zypp_desk/pages/home.py:331
 msgid "An update asks to restart the computer"
 msgstr "Une mise à jour demande de redémarrer l'ordinateur"
 
-#: zypp_desk/pages/home.py:332
+#: zypp_desk/pages/home.py:331
 msgid "Needed"
 msgstr "Nécessaire"
 
-#: zypp_desk/pages/home.py:334
+#: zypp_desk/pages/home.py:333
 msgid "Not needed"
 msgstr "Pas nécessaire"
 
-#: zypp_desk/pages/home.py:334
+#: zypp_desk/pages/home.py:333
 msgid "Nothing asks to restart the computer"
 msgstr "Rien ne demande de redémarrer l'ordinateur"
 
-#: zypp_desk/pages/home.py:335 zypp_desk/pages/migrate.py:155
+#: zypp_desk/pages/home.py:334 zypp_desk/pages/migrate.py:155
 #, python-brace-format
 msgid "{n} enabled"
 msgid_plural "{n} enabled"
 msgstr[0] "{n} activé"
 msgstr[1] "{n} activés"
 
-#: zypp_desk/pages/home.py:336
+#: zypp_desk/pages/home.py:335
 #, python-brace-format
 msgid "of {total} · {locks} lock"
 msgid_plural "of {total} · {locks} locks"
 msgstr[0] "sur {total} · {locks} verrou"
 msgstr[1] "sur {total} · {locks} verrous"
 
-#: zypp_desk/pages/home.py:348
+#: zypp_desk/pages/home.py:347
 msgid "Since the last refresh. Your routine refreshes first."
 msgstr "Depuis la dernière actualisation. Votre routine actualise d'abord."
 
-#: zypp_desk/pages/home.py:354
+#: zypp_desk/pages/home.py:353
 msgid "Up to date"
 msgstr "À jour"
 
-#: zypp_desk/pages/home.py:357 zypp_desk/pages/keys.py:494
+#: zypp_desk/pages/home.py:356 zypp_desk/pages/keys.py:494
 #: zypp_desk/pages/migrate.py:570 zypp_desk/pages/twnews.py:361
 #, python-brace-format
 msgid "{n} package"
@@ -11217,7 +11233,7 @@ msgid_plural "{n} packages"
 msgstr[0] "{n} paquet"
 msgstr[1] "{n} paquets"
 
-#: zypp_desk/pages/home.py:358 zypp_desk/pages/migrate.py:573
+#: zypp_desk/pages/home.py:357 zypp_desk/pages/migrate.py:573
 #: zypp_desk/pages/updates.py:1876
 #, python-brace-format
 msgid "{n} Flatpak app"
@@ -11225,61 +11241,61 @@ msgid_plural "{n} Flatpak apps"
 msgstr[0] "{n} application Flatpak"
 msgstr[1] "{n} applications Flatpak"
 
-#: zypp_desk/pages/home.py:359 zypp_desk/pages/updates.py:1895
+#: zypp_desk/pages/home.py:358 zypp_desk/pages/updates.py:1895
 #, python-brace-format
 msgid "{n} program from the web"
 msgid_plural "{n} programs from the web"
 msgstr[0] "{n} programme du web"
 msgstr[1] "{n} programmes du web"
 
-#: zypp_desk/pages/home.py:360 zypp_desk/tray.py:729
+#: zypp_desk/pages/home.py:359 zypp_desk/tray.py:787
 #, python-brace-format
 msgid "{n} firmware"
 msgid_plural "{n} firmware"
 msgstr[0] "{n} micrologiciel"
 msgstr[1] "{n} micrologiciels"
 
-#: zypp_desk/pages/home.py:361 zypp_desk/pages/updates.py:316
-#: zypp_desk/tray.py:711
+#: zypp_desk/pages/home.py:360 zypp_desk/pages/updates.py:316
+#: zypp_desk/tray.py:519 zypp_desk/tray.py:769
 #, python-brace-format
 msgid "{n} update"
 msgid_plural "{n} updates"
 msgstr[0] "{n} mise à jour"
 msgstr[1] "{n} mises à jour"
 
-#: zypp_desk/pages/home.py:389 zypp_desk/pages/home.py:393
+#: zypp_desk/pages/home.py:388 zypp_desk/pages/home.py:392
 #, python-brace-format
 msgid "{n} app"
 msgid_plural "{n} apps"
 msgstr[0] "{n} application"
 msgstr[1] "{n} applications"
 
-#: zypp_desk/pages/home.py:390
+#: zypp_desk/pages/home.py:389
 #, python-brace-format
 msgid "{n} is no longer maintained: {names}"
 msgid_plural "{n} are no longer maintained: {names}"
 msgstr[0] "{n} n'est plus maintenue : {names}"
 msgstr[1] "{n} ne sont plus maintenues : {names}"
 
-#: zypp_desk/pages/home.py:395
+#: zypp_desk/pages/home.py:394
 #, python-brace-format
 msgid "{n} update waiting"
 msgid_plural "{n} updates waiting"
 msgstr[0] "{n} mise à jour en attente"
 msgstr[1] "{n} mises à jour en attente"
 
-#: zypp_desk/pages/home.py:396 zypp_desk/pages/home.py:418
+#: zypp_desk/pages/home.py:395 zypp_desk/pages/home.py:417
 msgid "All up to date"
 msgstr "Tout est à jour"
 
-#: zypp_desk/pages/home.py:415
+#: zypp_desk/pages/home.py:414
 #, python-brace-format
 msgid "{n} new version"
 msgid_plural "{n} new versions"
 msgstr[0] "{n} nouvelle version"
 msgstr[1] "{n} nouvelles versions"
 
-#: zypp_desk/pages/home.py:419
+#: zypp_desk/pages/home.py:418
 #, python-brace-format
 msgid "{n} program followed"
 msgid_plural "{n} programs followed"
@@ -12206,7 +12222,7 @@ msgid "{name} (installed)"
 msgstr "{name} (installé)"
 
 #: zypp_desk/pages/locales.py:910 zypp_desk/pages/migrate.py:470
-#: zypp_desk/pages/operations.py:57 zypp_desk/pages/packages.py:551
+#: zypp_desk/pages/operations.py:57 zypp_desk/pages/packages.py:550
 #: zypp_desk/pages/updates.py:937
 #, python-brace-format
 msgid "{names} and {n} more"
@@ -13435,7 +13451,7 @@ msgid "It is locked already."
 msgstr "Il est déjà verrouillé."
 
 #: zypp_desk/pages/locks.py:1166 zypp_desk/pages/packages.py:257
-#: zypp_desk/pages/packages.py:450
+#: zypp_desk/pages/packages.py:449
 #, python-brace-format
 msgid "The search failed: {error}"
 msgstr "La recherche a échoué : {error}"
@@ -13446,7 +13462,7 @@ msgid "showing the first {shown}"
 msgstr "affichage des {shown} premiers"
 
 #: zypp_desk/pages/locks.py:1206 zypp_desk/pages/migrate.py:521
-#: zypp_desk/pages/packages.py:698
+#: zypp_desk/pages/packages.py:697
 #, python-brace-format
 msgid "Lock {name}"
 msgstr "Verrouiller {name}"
@@ -13476,7 +13492,7 @@ msgstr ""
 "Ces boutons ne font qu'ajouter à la file d'attente : rien ne change tant que "
 "vous n'appliquez pas la file d'attente."
 
-#: zypp_desk/pages/markbar.py:117 zypp_desk/pages/packages.py:673
+#: zypp_desk/pages/markbar.py:117 zypp_desk/pages/packages.py:672
 msgid "Unmark all"
 msgstr "Tout décocher"
 
@@ -13928,8 +13944,8 @@ msgid "your routine"
 msgstr "votre routine"
 
 #: zypp_desk/pages/migrate.py:532 zypp_desk/pages/updates.py:2340
-#: zypp_desk/pages/updates.py:2478 zypp_desk/pages/updates.py:2779
-#: zypp_desk/pages/updates.py:3872
+#: zypp_desk/pages/updates.py:2482 zypp_desk/pages/updates.py:2783
+#: zypp_desk/pages/updates.py:3876
 #, python-brace-format
 msgid "Routine: {text}"
 msgstr "Routine : {text}"
@@ -14212,7 +14228,7 @@ msgstr "Nouvelle : {text}"
 msgid "Now: {text}"
 msgstr "Actuelle : {text}"
 
-#: zypp_desk/pages/migrate.py:796 zypp_desk/pages/zyppconf.py:594
+#: zypp_desk/pages/migrate.py:796 zypp_desk/pages/zyppconf.py:565
 #: zypp_desk/txqueue.py:201
 msgctxt "change"
 msgid "Change zypper's settings (zypp.conf)"
@@ -14295,7 +14311,7 @@ msgstr "{speed} Mo/s"
 msgid "Servers tested"
 msgstr "Serveurs testés"
 
-#: zypp_desk/pages/mirrorsdlg.py:96 zypp_desk/pages/mirrorsdlg.py:242
+#: zypp_desk/pages/mirrorsdlg.py:96 zypp_desk/pages/mirrorsdlg.py:258
 msgid "Test them again"
 msgstr "Les tester à nouveau"
 
@@ -14366,70 +14382,104 @@ msgstr ""
 msgid "No server answered: nothing was left aside."
 msgstr "Aucun serveur n'a répondu : aucun n'a été mis de côté."
 
-#: zypp_desk/pages/mirrorsdlg.py:148
+#: zypp_desk/pages/mirrorsdlg.py:151
+#, python-brace-format
+msgid ""
+"Minimum download speed: {speed}, set in zypp.conf (then Zypp Desk sets none)."
+msgstr ""
+"Vitesse de téléchargement minimale : {speed}, fixée dans zypp.conf (Zypp "
+"Desk n'en fixe alors aucune)."
+
+#: zypp_desk/pages/mirrorsdlg.py:154
+#, python-brace-format
+msgid "Minimum speed if you download now: {speed}"
+msgstr "Vitesse minimale si vous téléchargez maintenant : {speed}"
+
+#: zypp_desk/pages/mirrorsdlg.py:156
+#, python-brace-format
+msgid "Minimum speed of this download: {speed}"
+msgstr "Vitesse minimale de ce téléchargement : {speed}"
+
+#: zypp_desk/pages/mirrorsdlg.py:159
 msgid "If you download now"
 msgstr "Si vous téléchargez maintenant"
 
-#: zypp_desk/pages/mirrorsdlg.py:148
+#: zypp_desk/pages/mirrorsdlg.py:159
 msgid "Server"
 msgstr "Serveur"
 
-#: zypp_desk/pages/mirrorsdlg.py:148
+#: zypp_desk/pages/mirrorsdlg.py:159
 msgid "Test"
 msgstr "Test"
 
-#: zypp_desk/pages/mirrorsdlg.py:149
+#: zypp_desk/pages/mirrorsdlg.py:160
 msgid "In this download"
 msgstr "Pour ce téléchargement"
 
-#: zypp_desk/pages/mirrorsdlg.py:160 zypp_desk/pages/mirrorsdlg.py:320
-#: zypp_desk/pages/updates.py:2390
+#: zypp_desk/pages/mirrorsdlg.py:171 zypp_desk/pages/mirrorsdlg.py:337
+#: zypp_desk/pages/updates.py:2391
 msgid "all of them used"
 msgstr "tous sont utilisés"
 
-#: zypp_desk/pages/mirrorsdlg.py:162
+#: zypp_desk/pages/mirrorsdlg.py:173
 #, python-brace-format
 msgid "{n} of {total} servers would not be used"
 msgid_plural "{n} of {total} servers would not be used"
 msgstr[0] "{n} serveur sur {total} ne serait pas utilisé"
 msgstr[1] "{n} serveurs sur {total} ne seraient pas utilisés"
 
-#: zypp_desk/pages/mirrorsdlg.py:165
+#: zypp_desk/pages/mirrorsdlg.py:176
 #, python-brace-format
 msgid "{n} of {total} servers is not used"
 msgid_plural "{n} of {total} servers are not used"
 msgstr[0] "{n} serveur sur {total} n'est pas utilisé"
 msgstr[1] "{n} serveurs sur {total} ne sont pas utilisés"
 
-#: zypp_desk/pages/mirrorsdlg.py:233 zypp_desk/pages/mirrorsdlg.py:334
+#: zypp_desk/pages/mirrorsdlg.py:211
+msgid ""
+"The minimum speed is only for that download too: a server that stays slower "
+"for a minute is left for the next one, and if every server does, Zypp Desk "
+"downloads once more without a minimum."
+msgstr ""
+"La vitesse minimale ne vaut, elle aussi, que pour ce téléchargement : un "
+"serveur qui reste plus lent pendant une minute est abandonné pour le "
+"suivant, et si tous le sont, Zypp Desk télécharge une nouvelle fois sans "
+"minimum."
+
+#: zypp_desk/pages/mirrorsdlg.py:249 zypp_desk/pages/mirrorsdlg.py:351
 msgid "Testing…"
 msgstr "Test en cours…"
 
-#: zypp_desk/pages/mirrorsdlg.py:235 zypp_desk/pages/mirrorsdlg.py:335
+#: zypp_desk/pages/mirrorsdlg.py:251 zypp_desk/pages/mirrorsdlg.py:352
 msgid "tested by hand"
 msgstr "testés manuellement"
 
-#: zypp_desk/pages/mirrorsdlg.py:259
+#: zypp_desk/pages/mirrorsdlg.py:275
 msgid "Downloads"
 msgstr "Téléchargements"
 
-#: zypp_desk/pages/mirrorsdlg.py:265
+#: zypp_desk/pages/mirrorsdlg.py:281
 msgid "Test the servers before downloading"
 msgstr "Tester les serveurs avant de télécharger"
 
-#: zypp_desk/pages/mirrorsdlg.py:270
+#: zypp_desk/pages/mirrorsdlg.py:286
 msgid ""
 "Before downloading packages, Zypp Desk tests the servers of the repositories "
 "and does not use the ones that are much slower than the others or do not "
-"have today's files. It takes a few seconds and a few MiB of data: on a "
-"phone's data you may want it off."
+"have today's files. From what they gave, it also sets a minimum speed for "
+"that download, so that a server that slows down in the middle is left for "
+"the next one. It takes a few seconds and a few MiB of data: on a phone's "
+"data you may want it off."
 msgstr ""
 "Avant de télécharger des paquets, Zypp Desk teste les serveurs des dépôts et "
 "n'utilise pas ceux qui sont beaucoup plus lents que les autres ou qui n'ont "
-"pas les fichiers d'aujourd'hui. Cela prend quelques secondes et quelques Mio "
-"de données : avec les données mobiles, vous voudrez peut-être le désactiver."
+"pas les fichiers d'aujourd'hui. D'après leurs résultats, il fixe aussi une "
+"vitesse minimale pour ce téléchargement, pour qu'un serveur qui ralentit en "
+"cours de route soit abandonné pour le suivant. Cela prend quelques secondes "
+"et quelques Mio de données : avec les données mobiles, vous voudrez peut-"
+"être le désactiver."
 
-#: zypp_desk/pages/mirrorsdlg.py:274
+#: zypp_desk/pages/mirrorsdlg.py:291
 msgid ""
 "It runs before the downloads of the routine, “Update in parts”, “Update "
 "everything now”, “Only download the update” and a big “Apply the queue”. The "
@@ -14441,7 +14491,7 @@ msgstr ""
 "demande aucun mot de passe ; pour mettre des serveurs de côté, il faut le "
 "mot de passe habituel."
 
-#: zypp_desk/pages/mirrorsdlg.py:280
+#: zypp_desk/pages/mirrorsdlg.py:297
 msgid ""
 "On: the servers are tested before the downloads of Zypp Desk. Off: zypper "
 "chooses them as always (servers left aside by an earlier test stay aside "
@@ -14452,22 +14502,22 @@ msgstr ""
 "un test précédent le restent jusqu'à ce que zypper télécharge à nouveau sa "
 "liste, deux heures au plus)."
 
-#: zypp_desk/pages/mirrorsdlg.py:294
+#: zypp_desk/pages/mirrorsdlg.py:311
 msgid "Show the last test…"
 msgstr "Afficher le dernier test…"
 
-#: zypp_desk/pages/mirrorsdlg.py:295
+#: zypp_desk/pages/mirrorsdlg.py:312
 msgid ""
 "Each server of the last test, its speed and whether the download used it."
 msgstr ""
 "Chaque serveur du dernier test, sa vitesse et si le téléchargement l'a "
 "utilisé."
 
-#: zypp_desk/pages/mirrorsdlg.py:296 zypp_desk/pages/mirrorsdlg.py:342
+#: zypp_desk/pages/mirrorsdlg.py:313 zypp_desk/pages/mirrorsdlg.py:359
 msgid "Test them now…"
 msgstr "Les tester maintenant…"
 
-#: zypp_desk/pages/mirrorsdlg.py:297
+#: zypp_desk/pages/mirrorsdlg.py:314
 msgid ""
 "Tests the servers now and shows what it found. It downloads no package, asks "
 "for no password and changes nothing."
@@ -14475,35 +14525,35 @@ msgstr ""
 "Teste les serveurs maintenant et affiche le résultat. Aucun paquet n'est "
 "téléchargé, aucun mot de passe n'est demandé et rien ne change."
 
-#: zypp_desk/pages/mirrorsdlg.py:311
+#: zypp_desk/pages/mirrorsdlg.py:328
 msgid "No test yet."
 msgstr "Pas encore de test."
 
-#: zypp_desk/pages/mirrorsdlg.py:317
+#: zypp_desk/pages/mirrorsdlg.py:334
 #, python-brace-format
 msgid "Last test: {when} · no repository to test"
 msgstr "Dernier test : {when} · aucun dépôt à tester"
 
-#: zypp_desk/pages/mirrorsdlg.py:322
+#: zypp_desk/pages/mirrorsdlg.py:339
 #, python-brace-format
 msgid "{n} would not be used"
 msgid_plural "{n} would not be used"
 msgstr[0] "{n} ne serait pas utilisé"
 msgstr[1] "{n} ne seraient pas utilisés"
 
-#: zypp_desk/pages/mirrorsdlg.py:324
+#: zypp_desk/pages/mirrorsdlg.py:341
 #, python-brace-format
 msgid "{n} was not used"
 msgid_plural "{n} were not used"
 msgstr[0] "{n} n'a pas été utilisé"
 msgstr[1] "{n} n'ont pas été utilisés"
 
-#: zypp_desk/pages/mirrorsdlg.py:325
+#: zypp_desk/pages/mirrorsdlg.py:342
 #, python-brace-format
 msgid "Last test: {when} · {servers}, {unused}"
 msgstr "Dernier test : {when} · {servers}, {unused}"
 
-#: zypp_desk/pages/mirrorsdlg.py:326
+#: zypp_desk/pages/mirrorsdlg.py:343
 #, python-brace-format
 msgid "{n} server"
 msgid_plural "{n} servers"
@@ -14811,7 +14861,7 @@ msgstr ""
 "ici."
 
 #: zypp_desk/pages/operations.py:215 zypp_desk/pages/twnews.py:36
-#: zypp_desk/pages/updates.py:3403
+#: zypp_desk/pages/updates.py:3407
 msgid "Closes this window. Nothing changes."
 msgstr "Ferme cette fenêtre. Rien ne change."
 
@@ -15098,7 +15148,7 @@ msgstr "Suggérés"
 msgid "Retracted"
 msgstr "Retirés"
 
-#: zypp_desk/pages/packages.py:123 zypp_desk/pages/packages.py:673
+#: zypp_desk/pages/packages.py:123 zypp_desk/pages/packages.py:672
 msgid "Mark all"
 msgstr "Tout cocher"
 
@@ -15379,27 +15429,27 @@ msgid_plural "To the queue: {n} packages"
 msgstr[0] "Vers la file d'attente : {n} paquet"
 msgstr[1] "Vers la file d'attente : {n} paquets"
 
-#: zypp_desk/pages/packages.py:453
+#: zypp_desk/pages/packages.py:452
 msgid "Orphaned packages (installed, but in no repository)"
 msgstr "Paquets orphelins (installés, mais présents dans aucun dépôt)"
 
-#: zypp_desk/pages/packages.py:454
+#: zypp_desk/pages/packages.py:453
 msgid "Unneeded packages (nothing requires them any more)"
 msgstr "Paquets inutiles (plus rien n'en a besoin)"
 
-#: zypp_desk/pages/packages.py:455
+#: zypp_desk/pages/packages.py:454
 msgid "Recommended packages that are not installed"
 msgstr "Paquets recommandés non installés"
 
-#: zypp_desk/pages/packages.py:456
+#: zypp_desk/pages/packages.py:455
 msgid "Suggested packages that are not installed"
 msgstr "Paquets suggérés non installés"
 
-#: zypp_desk/pages/packages.py:457
+#: zypp_desk/pages/packages.py:456
 msgid "Retracted packages (their vendor withdrew the version you have)"
 msgstr "Paquets retirés (leur fournisseur a retiré la version que vous avez)"
 
-#: zypp_desk/pages/packages.py:465
+#: zypp_desk/pages/packages.py:464
 msgid ""
 "Not found in your repositories. “Search online…” looks for it in the "
 "openSUSE Build Service, in Fedora COPR and on Flathub."
@@ -15407,7 +15457,7 @@ msgstr ""
 "Introuvable dans vos dépôts. « Rechercher en ligne… » le cherche dans "
 "l'openSUSE Build Service, dans Fedora COPR et sur Flathub."
 
-#: zypp_desk/pages/packages.py:468
+#: zypp_desk/pages/packages.py:467
 msgid ""
 "No retracted packages: the vendor of every package you have still stands by "
 "the version you have."
@@ -15415,7 +15465,7 @@ msgstr ""
 "Aucun paquet retiré : le fournisseur de chacun de vos paquets maintient "
 "toujours la version que vous avez."
 
-#: zypp_desk/pages/packages.py:488
+#: zypp_desk/pages/packages.py:487
 #, python-brace-format
 msgid ""
 "Its vendor retracted the version you have ({versions}): the card's Versions "
@@ -15425,21 +15475,21 @@ msgstr ""
 "Versions de la carte montre les autres, et un double-clic sur l'une d'elles "
 "l'ajoute à la file d'attente."
 
-#: zypp_desk/pages/packages.py:494
+#: zypp_desk/pages/packages.py:493
 #, python-brace-format
 msgid "{n} versions available"
 msgstr "{n} versions disponibles"
 
-#: zypp_desk/pages/packages.py:498
+#: zypp_desk/pages/packages.py:497
 msgid "Wait: Zypp Desk is looking which of them other packages still need."
 msgstr ""
 "Attendez : Zypp Desk cherche ceux dont d'autres paquets ont encore besoin."
 
-#: zypp_desk/pages/packages.py:501 zypp_desk/pages/packages.py:533
+#: zypp_desk/pages/packages.py:500 zypp_desk/pages/packages.py:532
 msgid "Looking which of them other packages still need…"
 msgstr "Recherche de ceux dont d'autres paquets ont encore besoin…"
 
-#: zypp_desk/pages/packages.py:514
+#: zypp_desk/pages/packages.py:513
 msgid ""
 "When a vendor finds that an update was bad, it can retract it: zypper then "
 "marks it with an R and does not install it by itself. None of yours is. On "
@@ -15451,16 +15501,16 @@ msgstr ""
 "Aucun de vos paquets ne l'est. Sur Tumbleweed, cela n'arrive presque "
 "jamais ; sur Leap, une mise à jour retirée apparaîtrait ici."
 
-#: zypp_desk/pages/packages.py:518
+#: zypp_desk/pages/packages.py:517
 msgid "Nothing was found."
 msgstr "Rien n'a été trouvé."
 
-#: zypp_desk/pages/packages.py:555
+#: zypp_desk/pages/packages.py:554
 #, python-brace-format
 msgid "Still needed by {names}"
 msgstr "Encore nécessaire pour {names}"
 
-#: zypp_desk/pages/packages.py:557
+#: zypp_desk/pages/packages.py:556
 #, python-brace-format
 msgid ""
 "No repository has {name} any more, but these installed packages still need "
@@ -15471,7 +15521,7 @@ msgstr ""
 "besoin : {names}. Le supprimer les supprimerait aussi. En général, il n'est "
 "plus nécessaire après la prochaine mise à jour du système."
 
-#: zypp_desk/pages/packages.py:566
+#: zypp_desk/pages/packages.py:565
 #, python-brace-format
 msgid "{n} is still needed by other packages: it cannot be ticked"
 msgid_plural "{n} are still needed by other packages: they cannot be ticked"
@@ -15481,56 +15531,56 @@ msgstr[1] ""
 "{n} sont encore nécessaires à d'autres paquets : ils ne peuvent pas être "
 "cochés"
 
-#: zypp_desk/pages/packages.py:679 zypp_desk/txqueue.py:1226
+#: zypp_desk/pages/packages.py:678 zypp_desk/txqueue.py:1226
 #, python-brace-format
 msgid "{n} to install"
 msgid_plural "{n} to install"
 msgstr[0] "{n} à installer"
 msgstr[1] "{n} à installer"
 
-#: zypp_desk/pages/packages.py:681
+#: zypp_desk/pages/packages.py:680
 #, python-brace-format
 msgid "{n} you have"
 msgid_plural "{n} you have"
 msgstr[0] "{n} déjà installé"
 msgstr[1] "{n} déjà installés"
 
-#: zypp_desk/pages/packages.py:701
+#: zypp_desk/pages/packages.py:700
 #, python-brace-format
 msgid "Remove the ticked one"
 msgid_plural "Remove the {n} ticked"
 msgstr[0] "Supprimer le paquet coché"
 msgstr[1] "Supprimer les {n} cochés"
 
-#: zypp_desk/pages/packages.py:702
+#: zypp_desk/pages/packages.py:701
 #, python-brace-format
 msgid "Lock the ticked one"
 msgid_plural "Lock the {n} ticked"
 msgstr[0] "Verrouiller le paquet coché"
 msgstr[1] "Verrouiller les {n} cochés"
 
-#: zypp_desk/pages/packages.py:703
+#: zypp_desk/pages/packages.py:702
 #, python-brace-format
 msgid "Install the one not installed"
 msgid_plural "Install the {n} not installed"
 msgstr[0] "Installer le paquet non installé"
 msgstr[1] "Installer les {n} non installés"
 
-#: zypp_desk/pages/packages.py:704
+#: zypp_desk/pages/packages.py:703
 #, python-brace-format
 msgid "Remove the one installed"
 msgid_plural "Remove the {n} installed"
 msgstr[0] "Supprimer le paquet installé"
 msgstr[1] "Supprimer les {n} installés"
 
-#: zypp_desk/pages/packages.py:705
+#: zypp_desk/pages/packages.py:704
 #, python-brace-format
 msgid "Lock the one not locked"
 msgid_plural "Lock the {n} not locked"
 msgstr[0] "Verrouiller le paquet non verrouillé"
 msgstr[1] "Verrouiller les {n} non verrouillés"
 
-#: zypp_desk/pages/packages.py:716
+#: zypp_desk/pages/packages.py:715
 #, python-brace-format
 msgid ""
 "Puts the removal of {names} in the queue ({command}). “Simulate the queue” "
@@ -15545,7 +15595,7 @@ msgstr[1] ""
 "Ajoute la suppression de {names} à la file d'attente ({command}). « Simuler "
 "la file d'attente » montre ce qui partirait aussi avec eux."
 
-#: zypp_desk/pages/packages.py:721
+#: zypp_desk/pages/packages.py:720
 #, python-brace-format
 msgid ""
 "Puts a lock on {names} in the queue ({command}): then zypper does not "
@@ -15628,7 +15678,7 @@ msgstr ""
 "Ces boutons ne modifient que la file d'attente. Rien n'arrive à l'ordinateur "
 "tant que vous n'appliquez pas la file d'attente."
 
-#: zypp_desk/pages/pkgdetails.py:269 zypp_desk/pages/updates.py:3213
+#: zypp_desk/pages/pkgdetails.py:269 zypp_desk/pages/updates.py:3217
 msgid "Update"
 msgstr "Mettre à jour"
 
@@ -15875,7 +15925,7 @@ msgstr "La liste des fichiers s'affiche pour les paquets installés."
 msgid "The changelog is shown for installed packages."
 msgstr "Le journal des modifications s'affiche pour les paquets installés."
 
-#: zypp_desk/pages/pkgdetails.py:692 zypp_desk/pages/updates.py:3183
+#: zypp_desk/pages/pkgdetails.py:692 zypp_desk/pages/updates.py:3187
 #: zypp_desk/pages/websources.py:393
 msgid "You have"
 msgstr "Votre version"
@@ -16099,7 +16149,7 @@ msgstr[1] "Afficher les {n} solutions de zypper"
 msgid "There is nothing to choose."
 msgstr "Il n'y a rien à choisir."
 
-#: zypp_desk/pages/problems.py:909 zypp_desk/pages/updates.py:3663
+#: zypp_desk/pages/problems.py:909 zypp_desk/pages/updates.py:3667
 msgid "Do it now and simulate again"
 msgstr "Le faire maintenant et simuler à nouveau"
 
@@ -16849,8 +16899,8 @@ msgid "In all, {size} are freed."
 msgstr "Au total, {size} sont libérés."
 
 #: zypp_desk/pages/repos.py:54 zypp_desk/pages/repos.py:103
-#: zypp_desk/pages/updates.py:1055 zypp_desk/pages/updates.py:2941
-#: zypp_desk/pages/updates.py:3138 zypp_desk/tray.py:987
+#: zypp_desk/pages/updates.py:1055 zypp_desk/pages/updates.py:2945
+#: zypp_desk/pages/updates.py:3142 zypp_desk/tray.py:1045
 msgid "could not check"
 msgstr "vérification impossible"
 
@@ -17192,7 +17242,7 @@ msgstr ""
 "Saisir une nouvelle adresse pour « {name} », ou la retrouver. Une fenêtre "
 "s'ouvre ; la modification va dans la file d'attente."
 
-#: zypp_desk/pages/repos.py:638 zypp_desk/pages/updates.py:3243
+#: zypp_desk/pages/repos.py:638 zypp_desk/pages/updates.py:3247
 msgid "Refresh every repository"
 msgstr "Actualiser tous les dépôts"
 
@@ -17551,7 +17601,7 @@ msgstr ""
 "Augmenter le nombre de « {name} » : il cède la place aux dépôts dont le "
 "nombre est plus petit."
 
-#: zypp_desk/pages/repotools.py:136 zypp_desk/pages/zyppconf.py:315
+#: zypp_desk/pages/repotools.py:136 zypp_desk/pages/zyppconf.py:305
 msgid "default"
 msgstr "par défaut"
 
@@ -17599,7 +17649,7 @@ msgid "Close this window and leave every priority as it is."
 msgstr "Fermer cette fenêtre et laisser toutes les priorités telles quelles."
 
 #: zypp_desk/pages/repotools.py:238 zypp_desk/pages/repotools.py:255
-#: zypp_desk/pages/zyppconf.py:398 zypp_desk/pages/zyppconf.py:526
+#: zypp_desk/pages/zyppconf.py:388 zypp_desk/pages/zyppconf.py:497
 msgid "Put the changes in the queue"
 msgstr "Ajouter les modifications à la file d'attente"
 
@@ -18162,7 +18212,7 @@ msgstr ""
 "cette option, la réponse est oui (-l). Les étapes de mise à jour suivantes "
 "répondent oui aussi."
 
-#: zypp_desk/pages/routine_editor.py:85 zypp_desk/pages/updates.py:3343
+#: zypp_desk/pages/routine_editor.py:85 zypp_desk/pages/updates.py:3347
 msgid ""
 "Install only what the packages need, not what they suggest (--no-recommends)."
 msgstr ""
@@ -20056,8 +20106,8 @@ msgstr ""
 msgid "Keep only the firmware this computer needs?"
 msgstr "Garder seulement les micrologiciels dont cet ordinateur a besoin ?"
 
-#: zypp_desk/pages/system.py:1267 zypp_desk/pages/updates.py:2944
-#: zypp_desk/pages/updates.py:3210 zypp_desk/tray.py:886
+#: zypp_desk/pages/system.py:1267 zypp_desk/pages/updates.py:2948
+#: zypp_desk/pages/updates.py:3214 zypp_desk/tray.py:944
 msgid "Firmware"
 msgstr "Micrologiciels"
 
@@ -20523,7 +20573,7 @@ msgstr ""
 msgid "Simulation of zypper dup"
 msgstr "Simulation de zypper dup"
 
-#: zypp_desk/pages/updates.py:117 zypp_desk/pages/updates.py:3828
+#: zypp_desk/pages/updates.py:117 zypp_desk/pages/updates.py:3832
 msgid "zypper dup"
 msgstr "zypper dup"
 
@@ -21698,9 +21748,9 @@ msgstr ""
 "Rien ne change tant que vous ne dites pas oui."
 
 #: zypp_desk/pages/updates.py:1738 zypp_desk/pages/updates.py:2255
-#: zypp_desk/pages/updates.py:2280 zypp_desk/pages/updates.py:3618
-#: zypp_desk/pages/updates.py:3672 zypp_desk/pages/updates.py:3778
-#: zypp_desk/pages/updates.py:4018
+#: zypp_desk/pages/updates.py:2280 zypp_desk/pages/updates.py:3622
+#: zypp_desk/pages/updates.py:3676 zypp_desk/pages/updates.py:3782
+#: zypp_desk/pages/updates.py:4022
 msgid "Nothing has been changed."
 msgstr "Rien n'a été modifié."
 
@@ -21811,7 +21861,7 @@ msgstr "examiné à la fin de la mise à jour"
 msgid "Now:"
 msgstr "Maintenant :"
 
-#: zypp_desk/pages/updates.py:2005 zypp_desk/pages/updates.py:2626
+#: zypp_desk/pages/updates.py:2005 zypp_desk/pages/updates.py:2630
 msgid "did not run: you stopped the routine"
 msgstr "non exécutée : vous avez arrêté la routine"
 
@@ -21841,7 +21891,7 @@ msgstr "{name} reste : {why}."
 msgid "nothing was left over"
 msgstr "rien n'était en trop"
 
-#: zypp_desk/pages/updates.py:2038 zypp_desk/pages/updates.py:3738
+#: zypp_desk/pages/updates.py:2038 zypp_desk/pages/updates.py:3742
 #, python-brace-format
 msgid ""
 "The update did not end, so nothing is removed. Zypp Desk only takes away the "
@@ -21874,7 +21924,7 @@ msgstr ""
 "Chacun a sa propre commande : avec « ! », zypper refuse d'en supprimer un "
 "dont un paquet a encore besoin, et seul celui-là reste."
 
-#: zypp_desk/pages/updates.py:2057 zypp_desk/pages/updates.py:2800
+#: zypp_desk/pages/updates.py:2057 zypp_desk/pages/updates.py:2804
 msgid "did not run"
 msgstr "non exécutée"
 
@@ -21967,7 +22017,7 @@ msgstr ""
 msgid "will not run"
 msgstr "ne s'exécutera pas"
 
-#: zypp_desk/pages/updates.py:2315 zypp_desk/pages/updates.py:3794
+#: zypp_desk/pages/updates.py:2315 zypp_desk/pages/updates.py:3798
 msgid "Looking at the free space…"
 msgstr "Examen de l'espace libre…"
 
@@ -21979,41 +22029,44 @@ msgstr "avant la routine"
 msgid ""
 "Before downloading, Zypp Desk asks each server of the repositories for 1 MiB "
 "and does not use, for this download, the ones that do not answer, do not "
-"have today's files or are four times slower than the fastest. Testing asks "
-"for no password; leaving servers aside asks for the administrator password, "
-"like the other steps. Settings › Downloads turns it off."
+"have today's files or are four times slower than the fastest. It also sets a "
+"minimum speed for the download, well below what the servers gave. Testing "
+"asks for no password; leaving servers aside asks for the administrator "
+"password, like the other steps. Settings › Downloads turns it off."
 msgstr ""
 "Avant de télécharger, Zypp Desk demande 1 Mio à chaque serveur des dépôts "
 "et, pour ce téléchargement, n'utilise pas ceux qui ne répondent pas, qui "
 "n'ont pas les fichiers d'aujourd'hui ou qui sont quatre fois plus lents que "
-"le plus rapide. Le test ne demande aucun mot de passe ; pour mettre des "
-"serveurs de côté, il faut le mot de passe administrateur, comme pour les "
-"autres étapes. Cela se désactive dans Paramètres › Téléchargements."
+"le plus rapide. Il fixe aussi une vitesse minimale pour le téléchargement, "
+"bien en dessous de ce qu'ont donné les serveurs. Le test ne demande aucun "
+"mot de passe ; pour mettre des serveurs de côté, il faut le mot de passe "
+"administrateur, comme pour les autres étapes. Cela se désactive dans "
+"Paramètres › Téléchargements."
 
-#: zypp_desk/pages/updates.py:2376
+#: zypp_desk/pages/updates.py:2377
 msgid "no password given: nothing was downloaded"
 msgstr "mot de passe non donné : rien n'a été téléchargé"
 
-#: zypp_desk/pages/updates.py:2380
+#: zypp_desk/pages/updates.py:2381
 msgid "no repository to test"
 msgstr "aucun dépôt à tester"
 
-#: zypp_desk/pages/updates.py:2384
+#: zypp_desk/pages/updates.py:2385
 msgid "the servers could not be left aside: zypper uses them all"
 msgstr "les serveurs n'ont pas pu être mis de côté : zypper les utilise tous"
 
-#: zypp_desk/pages/updates.py:2386
+#: zypp_desk/pages/updates.py:2387
 msgid "no server answered: zypper chooses them as usual"
 msgstr "aucun serveur n'a répondu : zypper les choisit comme d'habitude"
 
-#: zypp_desk/pages/updates.py:2388
+#: zypp_desk/pages/updates.py:2389
 #, python-brace-format
 msgid "{n} tested"
 msgid_plural "{n} tested"
 msgstr[0] "{n} testé"
 msgstr[1] "{n} testés"
 
-#: zypp_desk/pages/updates.py:2389
+#: zypp_desk/pages/updates.py:2390
 #, python-brace-format
 msgid "{n} not used in this download"
 msgid_plural "{n} not used in this download"
@@ -22021,82 +22074,87 @@ msgstr[0] "{n} n'est pas utilisé pour ce téléchargement"
 msgstr[1] "{n} ne sont pas utilisés pour ce téléchargement"
 
 #: zypp_desk/pages/updates.py:2393
+#, python-brace-format
+msgid "minimum {speed}"
+msgstr "minimum {speed}"
+
+#: zypp_desk/pages/updates.py:2397
 msgid "the connection is slower than the minimum speed"
 msgstr "la connexion est plus lente que la vitesse minimale"
 
-#: zypp_desk/pages/updates.py:2396
+#: zypp_desk/pages/updates.py:2400
 msgctxt "servers"
 msgid "Show them"
 msgstr "Les afficher"
 
-#: zypp_desk/pages/updates.py:2412
+#: zypp_desk/pages/updates.py:2416
 #, python-brace-format
 msgid "{pct}%"
 msgstr "{pct} %"
 
-#: zypp_desk/pages/updates.py:2441 zypp_desk/pages/updates.py:3838
+#: zypp_desk/pages/updates.py:2445 zypp_desk/pages/updates.py:3842
 msgid "Free up space"
 msgstr "Libérer de l'espace"
 
-#: zypp_desk/pages/updates.py:2443
+#: zypp_desk/pages/updates.py:2447
 msgid "The routine did not run."
 msgstr "La routine n'a pas été lancée."
 
-#: zypp_desk/pages/updates.py:2464
+#: zypp_desk/pages/updates.py:2468
 msgid "The repositories were refreshed; nothing else has been changed."
 msgstr "Les dépôts ont été actualisés ; rien d'autre n'a été modifié."
 
-#: zypp_desk/pages/updates.py:2490 zypp_desk/pages/updates.py:2666
+#: zypp_desk/pages/updates.py:2494 zypp_desk/pages/updates.py:2670
 msgid "The routine was stopped: the steps after it did not run."
 msgstr ""
 "La routine a été arrêtée : les étapes suivantes n'ont pas été exécutées."
 
-#: zypp_desk/pages/updates.py:2493 zypp_desk/pages/updates.py:2668
-#: zypp_desk/pages/updates.py:2742 zypp_desk/pages/updates.py:2764
-#: zypp_desk/pages/updates.py:2784
+#: zypp_desk/pages/updates.py:2497 zypp_desk/pages/updates.py:2672
+#: zypp_desk/pages/updates.py:2746 zypp_desk/pages/updates.py:2768
+#: zypp_desk/pages/updates.py:2788
 msgid "The routine stopped with errors: look at the terminal."
 msgstr "La routine s'est arrêtée avec des erreurs : regardez le terminal."
 
-#: zypp_desk/pages/updates.py:2504 zypp_desk/pages/updates.py:3558
+#: zypp_desk/pages/updates.py:2508 zypp_desk/pages/updates.py:3562
 msgid "Simulating…"
 msgstr "Simulation…"
 
-#: zypp_desk/pages/updates.py:2508 zypp_desk/pages/updates.py:3576
-#: zypp_desk/pages/updates.py:3995
+#: zypp_desk/pages/updates.py:2512 zypp_desk/pages/updates.py:3580
+#: zypp_desk/pages/updates.py:3999
 msgid ""
 "Stopped as you asked: nothing more was simulated, and nothing was changed."
 msgstr ""
 "Arrêté comme demandé : rien de plus n'a été simulé, et rien n'a été modifié."
 
-#: zypp_desk/pages/updates.py:2511 zypp_desk/pages/updates.py:3579
-#: zypp_desk/pages/updates.py:3998 zypp_desk/simulation.py:70
+#: zypp_desk/pages/updates.py:2515 zypp_desk/pages/updates.py:3583
+#: zypp_desk/pages/updates.py:4002 zypp_desk/simulation.py:70
 msgid "Not simulated: the administrator password was not given."
 msgstr "Non simulé : le mot de passe administrateur n'a pas été saisi."
 
-#: zypp_desk/pages/updates.py:2520 zypp_desk/pages/updates.py:2523
-#: zypp_desk/pages/updates.py:2759 zypp_desk/pages/updates.py:3611
-#: zypp_desk/pages/updates.py:3614
+#: zypp_desk/pages/updates.py:2524 zypp_desk/pages/updates.py:2527
+#: zypp_desk/pages/updates.py:2763 zypp_desk/pages/updates.py:3615
+#: zypp_desk/pages/updates.py:3618
 msgid "zypper found a problem:"
 msgstr "zypper a trouvé un problème :"
 
-#: zypp_desk/pages/updates.py:2526 zypp_desk/pages/updates.py:3616
+#: zypp_desk/pages/updates.py:2530 zypp_desk/pages/updates.py:3620
 msgid "Nothing to do: the system is up to date."
 msgstr "Rien à faire : le système est à jour."
 
-#: zypp_desk/pages/updates.py:2536 zypp_desk/pages/updates.py:4091
+#: zypp_desk/pages/updates.py:2540 zypp_desk/pages/updates.py:4095
 msgid "Nothing was freed: the administrator password was not given."
 msgstr ""
 "Rien n'a été libéré : le mot de passe administrateur n'a pas été saisi."
 
-#: zypp_desk/pages/updates.py:2557
+#: zypp_desk/pages/updates.py:2561
 msgid "removing…"
 msgstr "suppression…"
 
-#: zypp_desk/pages/updates.py:2560
+#: zypp_desk/pages/updates.py:2564
 msgid "running…"
 msgstr "en cours…"
 
-#: zypp_desk/pages/updates.py:2576
+#: zypp_desk/pages/updates.py:2580
 msgid ""
 "Exit code 102 is not an error: zypper did its work and says that the "
 "computer must be restarted. The routine goes on."
@@ -22104,11 +22162,11 @@ msgstr ""
 "Le code de sortie 102 n'est pas une erreur : zypper a fait son travail et "
 "indique que l'ordinateur doit être redémarré. La routine continue."
 
-#: zypp_desk/pages/updates.py:2578
+#: zypp_desk/pages/updates.py:2582
 msgid "done; restart the computer afterwards (exit code 102)"
 msgstr "terminée ; redémarrez l'ordinateur ensuite (code de sortie 102)"
 
-#: zypp_desk/pages/updates.py:2580
+#: zypp_desk/pages/updates.py:2584
 msgid ""
 "Exit code 103 is not an error: a patch updated zypper itself again. Run the "
 "routine once more later to install the rest."
@@ -22116,11 +22174,11 @@ msgstr ""
 "Le code de sortie 103 n'est pas une erreur : un correctif a de nouveau mis à "
 "jour zypper lui-même. Relancez la routine plus tard pour installer le reste."
 
-#: zypp_desk/pages/updates.py:2582
+#: zypp_desk/pages/updates.py:2586
 msgid "done; zypper updated itself (exit code 103)"
 msgstr "terminée ; zypper s'est mis à jour lui-même (code de sortie 103)"
 
-#: zypp_desk/pages/updates.py:2594
+#: zypp_desk/pages/updates.py:2598
 msgid ""
 "Exit code 103 is not an error: a patch updated zypper itself, and zypper "
 "asks to run the same command once more to install the rest. Zypp Desk runs "
@@ -22130,43 +22188,43 @@ msgstr ""
 "zypper lui-même, et zypper demande de relancer la même commande pour "
 "installer le reste. Zypp Desk la relance maintenant."
 
-#: zypp_desk/pages/updates.py:2596
+#: zypp_desk/pages/updates.py:2600
 msgid "done; zypper updated itself, so it runs once more (exit code 103)"
 msgstr ""
 "terminée ; zypper s'est mis à jour lui-même, la commande est donc relancée "
 "(code de sortie 103)"
 
-#: zypp_desk/pages/updates.py:2628
+#: zypp_desk/pages/updates.py:2632
 msgid "skipped"
 msgstr "ignorée"
 
-#: zypp_desk/pages/updates.py:2630
+#: zypp_desk/pages/updates.py:2634
 #, python-brace-format
 msgid "done (exit code {code})"
 msgstr "terminée (code de sortie {code})"
 
-#: zypp_desk/pages/updates.py:2632 zypp_desk/pages/updates.py:2794
+#: zypp_desk/pages/updates.py:2636 zypp_desk/pages/updates.py:2798
 #, python-brace-format
 msgid "failed (exit code {code})"
 msgstr "a échoué (code de sortie {code})"
 
-#: zypp_desk/pages/updates.py:2663
+#: zypp_desk/pages/updates.py:2667
 msgid "being downloaded and checked: look at the terminal"
 msgstr "en cours de téléchargement et de vérification : regardez le terminal"
 
-#: zypp_desk/pages/updates.py:2668
+#: zypp_desk/pages/updates.py:2672
 msgid "Routine finished."
 msgstr "Routine terminée."
 
-#: zypp_desk/pages/updates.py:2674
+#: zypp_desk/pages/updates.py:2678
 msgid "zypper says that the computer must be restarted."
 msgstr "zypper indique que l'ordinateur doit être redémarré."
 
-#: zypp_desk/pages/updates.py:2709
+#: zypp_desk/pages/updates.py:2713
 msgid "Do it now and carry on with the routine"
 msgstr "Le faire maintenant et continuer la routine"
 
-#: zypp_desk/pages/updates.py:2710
+#: zypp_desk/pages/updates.py:2714
 msgid ""
 "The routine stopped before installing anything. What you choose here is done "
 "at once (with the administrator password); then Zypp Desk simulates again "
@@ -22177,23 +22235,23 @@ msgstr ""
 "administrateur) ; ensuite Zypp Desk simule à nouveau et la routine continue "
 "avec les étapes restantes."
 
-#: zypp_desk/pages/updates.py:2713
+#: zypp_desk/pages/updates.py:2717
 msgid "The routine was stopped: nothing has been installed."
 msgstr "La routine a été arrêtée : rien n'a été installé."
 
-#: zypp_desk/pages/updates.py:2720 zypp_desk/pages/updates.py:3726
+#: zypp_desk/pages/updates.py:2724 zypp_desk/pages/updates.py:3730
 msgid "The chosen solution did not run: nothing has been installed."
 msgstr "La solution choisie n'a pas été exécutée : rien n'a été installé."
 
-#: zypp_desk/pages/updates.py:2723
+#: zypp_desk/pages/updates.py:2727
 msgid "found a dependency problem: choose a solution"
 msgstr "a trouvé un problème de dépendances : choisissez une solution"
 
-#: zypp_desk/pages/updates.py:2725
+#: zypp_desk/pages/updates.py:2729
 msgid "waits for your choice"
 msgstr "attend votre choix"
 
-#: zypp_desk/pages/updates.py:2727
+#: zypp_desk/pages/updates.py:2731
 msgid ""
 "zypper found a problem it cannot solve on its own. Zypp Desk is reading it: "
 "choose a solution in the window, it is done at once and the routine goes on. "
@@ -22203,13 +22261,13 @@ msgstr ""
 "en train de le lire : choisissez une solution dans la fenêtre, elle est "
 "appliquée tout de suite et la routine continue. Rien n'a été installé."
 
-#: zypp_desk/pages/updates.py:2746
+#: zypp_desk/pages/updates.py:2750
 msgid ""
 "Stopped as you asked: nothing more was simulated, and nothing was installed."
 msgstr ""
 "Arrêté comme demandé : rien de plus n'a été simulé, et rien n'a été installé."
 
-#: zypp_desk/pages/updates.py:2749
+#: zypp_desk/pages/updates.py:2753
 msgid ""
 "Not simulated: the administrator password was not given. Nothing was "
 "installed."
@@ -22217,11 +22275,11 @@ msgstr ""
 "Non simulé : le mot de passe administrateur n'a pas été saisi. Rien n'a été "
 "installé."
 
-#: zypp_desk/pages/updates.py:2798
+#: zypp_desk/pages/updates.py:2802
 msgid "stopped on a dependency problem"
 msgstr "arrêtée sur un problème de dépendances"
 
-#: zypp_desk/pages/updates.py:2838
+#: zypp_desk/pages/updates.py:2842
 msgid ""
 "Core libraries or services were updated: restarting the computer is "
 "recommended."
@@ -22229,7 +22287,7 @@ msgstr ""
 "Des bibliothèques ou des services essentiels ont été mis à jour : il est "
 "recommandé de redémarrer l'ordinateur."
 
-#: zypp_desk/pages/updates.py:2841
+#: zypp_desk/pages/updates.py:2845
 #, python-brace-format
 msgid ""
 "No need to restart the computer. These programs still use old files; restart "
@@ -22238,47 +22296,47 @@ msgstr ""
 "Inutile de redémarrer l'ordinateur. Ces programmes utilisent encore "
 "d'anciens fichiers ; redémarrez-les : {names}"
 
-#: zypp_desk/pages/updates.py:2844
+#: zypp_desk/pages/updates.py:2848
 msgid "No need to restart anything."
 msgstr "Rien à redémarrer."
 
-#: zypp_desk/pages/updates.py:2933
+#: zypp_desk/pages/updates.py:2937
 msgid "Packages from the repositories"
 msgstr "Paquets des dépôts"
 
-#: zypp_desk/pages/updates.py:2942
+#: zypp_desk/pages/updates.py:2946
 #, python-brace-format
 msgid "{old} → file changed"
 msgstr "{old} → fichier modifié"
 
-#: zypp_desk/pages/updates.py:2995
+#: zypp_desk/pages/updates.py:2999
 #, python-brace-format
 msgid "{n} update waiting."
 msgid_plural "{n} updates waiting."
 msgstr[0] "{n} mise à jour en attente."
 msgstr[1] "{n} mises à jour en attente."
 
-#: zypp_desk/pages/updates.py:2997 zypp_desk/pages/updates.py:2998
+#: zypp_desk/pages/updates.py:3001 zypp_desk/pages/updates.py:3002
 msgid "Everything is up to date."
 msgstr "Tout est à jour."
 
-#: zypp_desk/pages/updates.py:3000
+#: zypp_desk/pages/updates.py:3004
 #, python-brace-format
 msgid "(could not look: {error})"
 msgstr "(recherche impossible : {error})"
 
-#: zypp_desk/pages/updates.py:3067
+#: zypp_desk/pages/updates.py:3071
 #, python-brace-format
 msgid "All ({n} of {total} ticked)"
 msgid_plural "All ({n} of {total} ticked)"
 msgstr[0] "Tout ({n} sur {total} coché)"
 msgstr[1] "Tous ({n} sur {total} cochés)"
 
-#: zypp_desk/pages/updates.py:3078
+#: zypp_desk/pages/updates.py:3082
 msgid "Tick one or more rows first."
 msgstr "Cochez d'abord une ou plusieurs lignes."
 
-#: zypp_desk/pages/updates.py:3085
+#: zypp_desk/pages/updates.py:3089
 #, python-brace-format
 msgid ""
 "Puts {names} in the queue and simulates the queue (zypper --dry-run): what "
@@ -22287,7 +22345,7 @@ msgstr ""
 "Ajoute {names} à la file d'attente et simule la file d'attente (zypper --dry-"
 "run) : ce qui serait installé, mis à jour ou supprimé. Rien ne change."
 
-#: zypp_desk/pages/updates.py:3088
+#: zypp_desk/pages/updates.py:3092
 msgid ""
 "Programs from the web are downloaded and checked first: zypper can only "
 "simulate them with the file."
@@ -22295,18 +22353,18 @@ msgstr ""
 "Les programmes du web sont d'abord téléchargés et vérifiés : zypper ne peut "
 "les simuler qu'avec le fichier."
 
-#: zypp_desk/pages/updates.py:3091
+#: zypp_desk/pages/updates.py:3095
 msgid "What the queue holds already is simulated with them."
 msgstr "Ce que contient déjà la file d'attente est simulé avec eux."
 
-#: zypp_desk/pages/updates.py:3092
+#: zypp_desk/pages/updates.py:3096
 #, python-brace-format
 msgid "Puts {names} in the queue. Nothing changes until you apply the queue."
 msgstr ""
 "Ajoute {names} à la file d'attente. Rien ne change tant que vous n'appliquez "
 "pas la file d'attente."
 
-#: zypp_desk/pages/updates.py:3094
+#: zypp_desk/pages/updates.py:3098
 msgid ""
 "Programs from the web are downloaded and checked first, then they join the "
 "queue."
@@ -22314,19 +22372,19 @@ msgstr ""
 "Les programmes du web sont d'abord téléchargés et vérifiés, puis ils "
 "rejoignent la file d'attente."
 
-#: zypp_desk/pages/updates.py:3096
+#: zypp_desk/pages/updates.py:3100
 msgid "The queue will run:"
 msgstr "La file d'attente exécutera :"
 
-#: zypp_desk/pages/updates.py:3168
+#: zypp_desk/pages/updates.py:3172
 msgid "the file changed: download it to see its version"
 msgstr "le fichier a changé : téléchargez-le pour voir sa version"
 
-#: zypp_desk/pages/updates.py:3170
+#: zypp_desk/pages/updates.py:3174
 msgid "Download the new version"
 msgstr "Télécharger la nouvelle version"
 
-#: zypp_desk/pages/updates.py:3172
+#: zypp_desk/pages/updates.py:3176
 #, python-brace-format
 msgid ""
 "Downloads the new version of {name} from {where} and checks it; then it goes "
@@ -22336,46 +22394,46 @@ msgstr ""
 "vérifie ; ensuite, elle va dans la file d'attente. Rien n'est installé tant "
 "que vous n'appliquez pas la file d'attente."
 
-#: zypp_desk/pages/updates.py:3186
+#: zypp_desk/pages/updates.py:3190
 #, python-brace-format
 msgid "LVFS (fwupd.org), where {vendor} publishes its firmware"
 msgstr "LVFS (fwupd.org), où {vendor} publie ses micrologiciels"
 
-#: zypp_desk/pages/updates.py:3188
+#: zypp_desk/pages/updates.py:3192
 msgid "when the computer restarts, before Linux starts"
 msgstr "au redémarrage de l'ordinateur, avant le démarrage de Linux"
 
-#: zypp_desk/pages/updates.py:3189
+#: zypp_desk/pages/updates.py:3193
 msgid "at once, while you work"
 msgstr "tout de suite, pendant que vous travaillez"
 
-#: zypp_desk/pages/updates.py:3191
+#: zypp_desk/pages/updates.py:3195
 msgid "Urgency"
 msgstr "Urgence"
 
-#: zypp_desk/pages/updates.py:3191
+#: zypp_desk/pages/updates.py:3195
 msgid "high: install it soon"
 msgstr "élevée : installez-le bientôt"
 
-#: zypp_desk/pages/updates.py:3192
+#: zypp_desk/pages/updates.py:3196
 msgid ""
 "Plug in the charger and do not switch the computer off while it updates."
 msgstr ""
 "Branchez le chargeur et n'éteignez pas l'ordinateur pendant la mise à jour."
 
-#: zypp_desk/pages/updates.py:3200
+#: zypp_desk/pages/updates.py:3204
 msgid "What changes"
 msgstr "Ce qui change"
 
-#: zypp_desk/pages/updates.py:3204 zypp_desk/pages/updates.py:3206
+#: zypp_desk/pages/updates.py:3208 zypp_desk/pages/updates.py:3210
 msgid "All devices"
 msgstr "Tous les périphériques"
 
-#: zypp_desk/pages/updates.py:3204
+#: zypp_desk/pages/updates.py:3208
 msgid "Every device fwupd knows"
 msgstr "Tous les périphériques que fwupd connaît"
 
-#: zypp_desk/pages/updates.py:3216
+#: zypp_desk/pages/updates.py:3220
 #, python-brace-format
 msgid ""
 "Puts the update of {name} in the queue. Nothing changes until you apply the "
@@ -22384,7 +22442,7 @@ msgstr ""
 "Ajoute à la file d'attente la mise à jour pour {name}. Rien ne change tant "
 "que vous n'appliquez pas la file d'attente, qui exécute :"
 
-#: zypp_desk/pages/updates.py:3285
+#: zypp_desk/pages/updates.py:3289
 #, python-brace-format
 msgid "{n} update added to the queue: simulate it or apply it below."
 msgid_plural ""
@@ -22396,7 +22454,7 @@ msgstr[1] ""
 "{n} mises à jour ajoutées à la file d'attente : simulez-les ou appliquez-les "
 "en bas."
 
-#: zypp_desk/pages/updates.py:3288
+#: zypp_desk/pages/updates.py:3292
 #, python-brace-format
 msgid ""
 "{n} program from the web is being downloaded and checked; it joins the queue "
@@ -22411,33 +22469,33 @@ msgstr[1] ""
 "{n} programmes du web sont téléchargés et vérifiés l'un après l'autre ; "
 "chacun rejoindra la file d'attente quand il sera prêt (regardez le terminal)."
 
-#: zypp_desk/pages/updates.py:3309
+#: zypp_desk/pages/updates.py:3313
 msgid "Nothing reached the queue, so there is nothing to simulate."
 msgstr ""
 "Rien n'est arrivé dans la file d'attente, il n'y a donc rien à simuler."
 
-#: zypp_desk/pages/updates.py:3318
+#: zypp_desk/pages/updates.py:3322
 msgid "Nothing reached the queue, so there is nothing to apply."
 msgstr ""
 "Rien n'est arrivé dans la file d'attente, il n'y a donc rien à appliquer."
 
-#: zypp_desk/pages/updates.py:3330 zypp_desk/pages/updates.py:3398
+#: zypp_desk/pages/updates.py:3334 zypp_desk/pages/updates.py:3402
 msgid "Simulate updating everything"
 msgstr "Simuler la mise à jour complète"
 
-#: zypp_desk/pages/updates.py:3339
+#: zypp_desk/pages/updates.py:3343
 msgid "Allow a change of vendor (--allow-vendor-change)"
 msgstr "Autoriser un changement de fournisseur (--allow-vendor-change)"
 
-#: zypp_desk/pages/updates.py:3342
+#: zypp_desk/pages/updates.py:3346
 msgid "Without recommended packages (--no-recommends)"
 msgstr "Sans les paquets recommandés (--no-recommends)"
 
-#: zypp_desk/pages/updates.py:3345
+#: zypp_desk/pages/updates.py:3349
 msgid "Allow downgrades (--allow-downgrade)"
 msgstr "Autoriser le retour à des versions antérieures (--allow-downgrade)"
 
-#: zypp_desk/pages/updates.py:3346
+#: zypp_desk/pages/updates.py:3350
 msgid ""
 "Let zypper install an older version when a repository only has that one (--"
 "allow-downgrade)."
@@ -22445,22 +22503,22 @@ msgstr ""
 "Permettre à zypper d'installer une version plus ancienne quand un dépôt n'a "
 "que celle-là (--allow-downgrade)."
 
-#: zypp_desk/pages/updates.py:3351 zypp_desk/pages/updates.py:3471
+#: zypp_desk/pages/updates.py:3355 zypp_desk/pages/updates.py:3475
 msgid "From every enabled repository"
 msgstr "Tous les dépôts activés"
 
-#: zypp_desk/pages/updates.py:3363
+#: zypp_desk/pages/updates.py:3367
 msgid "Only from:"
 msgstr "Seulement depuis :"
 
-#: zypp_desk/pages/updates.py:3381
+#: zypp_desk/pages/updates.py:3385
 msgid ""
 "It asks for the administrator password. Programs from the web are not in it."
 msgstr ""
 "Le mot de passe administrateur est demandé. Les programmes du web n'y "
 "figurent pas."
 
-#: zypp_desk/pages/updates.py:3382
+#: zypp_desk/pages/updates.py:3386
 msgid ""
 "zypper needs root even to simulate, and it does not know a program from the "
 "web until its file is downloaded: tick those in the list and simulate them "
@@ -22470,27 +22528,27 @@ msgstr ""
 "web qu'une fois son fichier téléchargé : cochez-les dans la liste et simulez-"
 "les avec le bouton situé dessous."
 
-#: zypp_desk/pages/updates.py:3395
+#: zypp_desk/pages/updates.py:3399
 msgid "Update everything with these options…"
 msgstr "Tout mettre à jour avec ces options…"
 
-#: zypp_desk/pages/updates.py:3454
+#: zypp_desk/pages/updates.py:3458
 msgid "See it in Locks"
 msgid_plural "See them in Locks"
 msgstr[0] "Le voir dans Verrous"
 msgstr[1] "Les voir dans Verrous"
 
-#: zypp_desk/pages/updates.py:3524
+#: zypp_desk/pages/updates.py:3528
 #, python-brace-format
 msgid "Simulate: {command}"
 msgstr "Simulation : {command}"
 
-#: zypp_desk/pages/updates.py:3525
+#: zypp_desk/pages/updates.py:3529
 #, python-brace-format
 msgid "Run: {command}"
 msgstr "Exécution : {command}"
 
-#: zypp_desk/pages/updates.py:3528
+#: zypp_desk/pages/updates.py:3532
 msgid ""
 "Updates the whole system with the options above. First it simulates the "
 "update (unless it was just simulated with these options), then it asks you "
@@ -22501,7 +22559,7 @@ msgstr ""
 "question vous est posée avec les chiffres : sa taille et si elle tient sur "
 "le disque."
 
-#: zypp_desk/pages/updates.py:3532
+#: zypp_desk/pages/updates.py:3536
 msgid ""
 "Shows what updating the whole system with the options above would install, "
 "update or remove. Nothing changes."
@@ -22509,19 +22567,19 @@ msgstr ""
 "Affiche ce que la mise à jour de tout le système avec les options ci-dessus "
 "installerait, mettrait à jour ou supprimerait. Rien ne change."
 
-#: zypp_desk/pages/updates.py:3606 zypp_desk/simulation.py:735
+#: zypp_desk/pages/updates.py:3610 zypp_desk/simulation.py:735
 #: zypp_desk/simulation.py:872
 #, python-brace-format
 msgid "Download: {size}"
 msgstr "Téléchargement : {size}"
 
-#: zypp_desk/pages/updates.py:3636
+#: zypp_desk/pages/updates.py:3640
 #, python-brace-format
 msgid "Looking whether anything will need {names} after the update…"
 msgstr ""
 "Recherche si quelque chose aura besoin de {names} après la mise à jour…"
 
-#: zypp_desk/pages/updates.py:3647
+#: zypp_desk/pages/updates.py:3651
 msgid ""
 "The solution you chose did not solve it: zypper still finds the same "
 "problem. Zypp Desk stops here so as not to ask the same thing again, and the "
@@ -22532,17 +22590,17 @@ msgstr ""
 "question, et la mise à jour n'a pas été faite. Le terminal montre ce que la "
 "solution a fait."
 
-#: zypp_desk/pages/updates.py:3671
+#: zypp_desk/pages/updates.py:3675
 msgid "Zypp Desk will remind you tomorrow morning. Nothing has been changed."
 msgstr "Zypp Desk vous le rappellera demain matin. Rien n'a été modifié."
 
-#: zypp_desk/pages/updates.py:3689
+#: zypp_desk/pages/updates.py:3693
 #, python-brace-format
 msgid "Zypp Desk does not solve it on its own ({why}): choose a solution."
 msgstr ""
 "Zypp Desk ne le résout pas tout seul ({why}) : choisissez une solution."
 
-#: zypp_desk/pages/updates.py:3693
+#: zypp_desk/pages/updates.py:3697
 #, python-brace-format
 msgid ""
 "{names} is in no repository any more, and after the update nothing will need "
@@ -22563,7 +22621,7 @@ msgstr[1] ""
 "tels quels pendant la mise à jour, et ils sont supprimés à la fin, avec ce "
 "qui n'est plus nécessaire."
 
-#: zypp_desk/pages/updates.py:3704
+#: zypp_desk/pages/updates.py:3708
 #, python-brace-format
 msgid ""
 "The routine goes on. {names} will not be needed after the update: Zypp Desk "
@@ -22578,7 +22636,7 @@ msgstr[1] ""
 "La routine continue. {names} ne seront plus nécessaires après la mise à "
 "jour : Zypp Desk les supprime à la fin, sans vous le demander."
 
-#: zypp_desk/pages/updates.py:3709
+#: zypp_desk/pages/updates.py:3713
 #, python-brace-format
 msgid ""
 "{names}: nothing will need it; it stays until the end and is then removed"
@@ -22591,27 +22649,27 @@ msgstr[1] ""
 "{names} : rien n'en aura besoin ; ils restent jusqu'à la fin, puis ils sont "
 "supprimés"
 
-#: zypp_desk/pages/updates.py:3727
+#: zypp_desk/pages/updates.py:3731
 msgid "Keep it until the update ends"
 msgstr "Le garder jusqu'à la fin de la mise à jour"
 
-#: zypp_desk/pages/updates.py:3746
+#: zypp_desk/pages/updates.py:3750
 msgid "Take away the lock kept for the update"
 msgstr "Retirer le verrou mis pour la mise à jour"
 
-#: zypp_desk/pages/updates.py:3832
+#: zypp_desk/pages/updates.py:3836
 msgid "before the download"
 msgstr "avant le téléchargement"
 
-#: zypp_desk/pages/updates.py:3868
+#: zypp_desk/pages/updates.py:3872
 msgid "before the update"
 msgstr "avant la mise à jour"
 
-#: zypp_desk/pages/updates.py:3868
+#: zypp_desk/pages/updates.py:3872
 msgid "before “Update in parts”"
 msgstr "avant « Mettre à jour par lots »"
 
-#: zypp_desk/pages/updates.py:3905
+#: zypp_desk/pages/updates.py:3909
 #, python-brace-format
 msgid ""
 "The update in parts stopped at part {i} of {n}: the parts after it and the "
@@ -22623,7 +22681,7 @@ msgstr ""
 "sans être installé reste dans le cache des paquets : la prochaine tentative "
 "ne le téléchargera pas de nouveau."
 
-#: zypp_desk/pages/updates.py:3925
+#: zypp_desk/pages/updates.py:3929
 msgid ""
 "The free space could not be read, so the update cannot be split into parts. "
 "Nothing has been changed."
@@ -22631,16 +22689,16 @@ msgstr ""
 "L'espace libre n'a pas pu être lu, la mise à jour ne peut donc pas être "
 "découpée en lots. Rien n'a été modifié."
 
-#: zypp_desk/pages/updates.py:3929
+#: zypp_desk/pages/updates.py:3933
 msgid "Working out the parts…"
 msgstr "Calcul des lots…"
 
-#: zypp_desk/pages/updates.py:3942
+#: zypp_desk/pages/updates.py:3946
 #, python-brace-format
 msgid "The parts could not be worked out: {error}"
 msgstr "Les lots n'ont pas pu être calculés : {error}"
 
-#: zypp_desk/pages/updates.py:3954
+#: zypp_desk/pages/updates.py:3958
 msgid ""
 "This update is too small to split into parts: “Update everything…” does it "
 "at once. The repositories were refreshed; nothing else has been changed."
@@ -22649,14 +22707,14 @@ msgstr ""
 "à jour… » la fait d'un coup. Les dépôts ont été actualisés ; rien d'autre "
 "n'a été modifié."
 
-#: zypp_desk/pages/updates.py:3986
+#: zypp_desk/pages/updates.py:3990
 #, python-brace-format
 msgid "Simulation of {n} part"
 msgid_plural "Simulation of {n} parts"
 msgstr[0] "Simulation de {n} lot"
 msgstr[1] "Simulation de {n} lots"
 
-#: zypp_desk/pages/updates.py:3988
+#: zypp_desk/pages/updates.py:3992
 #, python-brace-format
 msgid "Checking the part with a simulation before asking…"
 msgid_plural "Checking each of the {n} parts with a simulation before asking…"
@@ -22666,7 +22724,7 @@ msgstr[1] ""
 "Vérification de chacun des {n} lots par une simulation avant de vous poser "
 "la question…"
 
-#: zypp_desk/pages/updates.py:4027
+#: zypp_desk/pages/updates.py:4031
 #, python-brace-format
 msgid ""
 "Left to the full update at the end (their update needs a decision): {names}"
@@ -22674,14 +22732,14 @@ msgstr ""
 "Laissés à la mise à jour complète de la fin (leur mise à jour demande une "
 "décision) : {names}"
 
-#: zypp_desk/pages/updates.py:4033
+#: zypp_desk/pages/updates.py:4037
 msgid ""
 "zypper could not simulate a part of the update, so nothing has been changed:"
 msgstr ""
 "zypper n'a pas pu simuler un lot de la mise à jour, donc rien n'a été "
 "modifié :"
 
-#: zypp_desk/pages/updates.py:4041
+#: zypp_desk/pages/updates.py:4045
 msgid ""
 "It cannot be done in these parts: checking them with simulations showed that "
 "they do not work on their own. The next question says what can be done."
@@ -22690,17 +22748,17 @@ msgstr ""
 "montré qu'ils ne marchent pas séparément. La question suivante dit ce qui "
 "est possible."
 
-#: zypp_desk/pages/updates.py:4066
+#: zypp_desk/pages/updates.py:4070
 #, python-brace-format
 msgid "Nothing has been changed. The reminder could not be saved: {error}"
 msgstr "Rien n'a été modifié. Le rappel n'a pas pu être enregistré : {error}"
 
-#: zypp_desk/pages/updates.py:4076
+#: zypp_desk/pages/updates.py:4080
 #, python-brace-format
 msgid "Nothing has been changed. You will be reminded tomorrow at {time}."
 msgstr "Rien n'a été modifié. Un rappel vous sera fait demain à {time}."
 
-#: zypp_desk/pages/updates.py:4078
+#: zypp_desk/pages/updates.py:4082
 msgid ""
 "Nothing has been changed. The tray icon, which reminds you, could not be "
 "started: look at the update again tomorrow."
@@ -22708,7 +22766,7 @@ msgstr ""
 "Rien n'a été modifié. L'icône de la zone de notification, qui vous fait le "
 "rappel, n'a pas pu être lancée : revoyez la mise à jour demain."
 
-#: zypp_desk/pages/updates.py:4085
+#: zypp_desk/pages/updates.py:4089
 msgid ""
 "Downloaded. When you are ready, run the update: it will not download it "
 "again."
@@ -22716,12 +22774,12 @@ msgstr ""
 "Téléchargé. Lancez la mise à jour quand vous le souhaitez : elle ne "
 "retéléchargera rien."
 
-#: zypp_desk/pages/updates.py:4086
+#: zypp_desk/pages/updates.py:4090
 msgid "The download stopped with errors: look at the terminal."
 msgstr ""
 "Le téléchargement s'est arrêté avec des erreurs : regardez le terminal."
 
-#: zypp_desk/pages/updates.py:4094
+#: zypp_desk/pages/updates.py:4098
 msgid "Simulating the update again…"
 msgstr "Nouvelle simulation de la mise à jour…"
 
@@ -24111,30 +24169,18 @@ msgid "So updates do not fill your connection."
 msgstr "Pour que les mises à jour ne saturent pas votre connexion."
 
 #: zypp_desk/pages/zyppconf.py:35
-msgid "Minimum download speed"
-msgstr "Vitesse de téléchargement minimale"
-
-#: zypp_desk/pages/zyppconf.py:36
-msgid ""
-"If a server stays slower than this for a minute, zypper takes the file from "
-"the next one."
-msgstr ""
-"Si un serveur reste plus lent pendant une minute, zypper prend le fichier "
-"sur le suivant."
-
-#: zypp_desk/pages/zyppconf.py:38
 msgid "Allow changing vendor when updating"
 msgstr "Autoriser le changement de fournisseur lors des mises à jour"
 
-#: zypp_desk/pages/zyppconf.py:39
+#: zypp_desk/pages/zyppconf.py:36
 msgid "For example, moving VLC from openSUSE to VideoLAN."
 msgstr "Par exemple, faire passer VLC d'openSUSE à VideoLAN."
 
-#: zypp_desk/pages/zyppconf.py:40
+#: zypp_desk/pages/zyppconf.py:37
 msgid "Always remove what is no longer needed"
 msgstr "Toujours supprimer ce qui n'est plus nécessaire"
 
-#: zypp_desk/pages/zyppconf.py:41
+#: zypp_desk/pages/zyppconf.py:38
 msgid ""
 "Better to choose it each time, with the Remove button: the zypp.conf manual "
 "warns that turning it on for everything can damage the system."
@@ -24143,7 +24189,7 @@ msgstr ""
 "manuel de zypp.conf avertit que l'activer pour tout peut endommager le "
 "système."
 
-#: zypp_desk/pages/zyppconf.py:48
+#: zypp_desk/pages/zyppconf.py:45
 msgid ""
 "Recommended packages add optional parts: plugins, codecs, translations, "
 "documentation. Off is like always adding --no-recommends."
@@ -24152,7 +24198,7 @@ msgstr ""
 "traductions, documentation. Désactivé, c'est comme ajouter toujours --no-"
 "recommends."
 
-#: zypp_desk/pages/zyppconf.py:50
+#: zypp_desk/pages/zyppconf.py:47
 msgid ""
 "After a kernel update, the old kernels are removed (zypper purge-kernels): "
 "these are the ones that stay."
@@ -24160,7 +24206,7 @@ msgstr ""
 "Après une mise à jour du noyau, les anciens noyaux sont supprimés (zypper "
 "purge-kernels) : voici ceux qui restent."
 
-#: zypp_desk/pages/zyppconf.py:52
+#: zypp_desk/pages/zyppconf.py:49
 msgid ""
 "zypper downloads several files at once, each from one server. Fewer "
 "connections are gentler with a slow network."
@@ -24168,7 +24214,7 @@ msgstr ""
 "zypper télécharge plusieurs fichiers à la fois, chacun depuis un serveur. "
 "Moins de connexions ménagent un réseau lent."
 
-#: zypp_desk/pages/zyppconf.py:54
+#: zypp_desk/pages/zyppconf.py:51
 msgid ""
 "A limit leaves room for a video call or other downloads while zypper is "
 "working."
@@ -24176,18 +24222,7 @@ msgstr ""
 "Une limite laisse de la place pour un appel vidéo ou d'autres "
 "téléchargements pendant que zypper travaille."
 
-#: zypp_desk/pages/zyppconf.py:56
-msgid ""
-"For a server that answers but sends very slowly. Careful: if your connection "
-"is slower than this, every server is, and the download stops without "
-"installing anything. Choose a speed well below what your connection gives."
-msgstr ""
-"Pour un serveur qui répond mais envoie très lentement. Attention : si votre "
-"connexion est plus lente, tous les serveurs le sont, et le téléchargement "
-"s'arrête sans rien installer. Choisissez une vitesse bien inférieure à celle "
-"de votre connexion."
-
-#: zypp_desk/pages/zyppconf.py:59
+#: zypp_desk/pages/zyppconf.py:53
 msgid ""
 "Off is safer: an update (dup) keeps every package from the vendor it came "
 "from, so packages from VideoLAN or Packman are not replaced. For one update "
@@ -24198,7 +24233,7 @@ msgstr ""
 "sont donc pas remplacés. Pour une seule mise à jour, il existe l'option --"
 "allow-vendor-change de zypper."
 
-#: zypp_desk/pages/zyppconf.py:62
+#: zypp_desk/pages/zyppconf.py:56
 msgid ""
 "When on, removing a package also removes the packages that only it needed "
 "(zypper remove --clean-deps), even when nobody is watching, for example in "
@@ -24208,60 +24243,60 @@ msgstr ""
 "besoin (zypper remove --clean-deps), même quand personne ne regarde, par "
 "exemple lors des mises à jour automatiques."
 
-#: zypp_desk/pages/zyppconf.py:70
+#: zypp_desk/pages/zyppconf.py:64
 msgid "The newest and the one you use"
 msgstr "Le plus récent et celui que vous utilisez"
 
-#: zypp_desk/pages/zyppconf.py:71
+#: zypp_desk/pages/zyppconf.py:65
 msgid "The newest, the one before and the one you use"
 msgstr "Le plus récent, le précédent et celui que vous utilisez"
 
-#: zypp_desk/pages/zyppconf.py:72
+#: zypp_desk/pages/zyppconf.py:66
 msgid "The three newest and the one you use"
 msgstr "Les trois plus récents et celui que vous utilisez"
 
-#: zypp_desk/pages/zyppconf.py:73
+#: zypp_desk/pages/zyppconf.py:67
 msgid "The oldest, the newest and the one you use"
 msgstr "Le plus ancien, le plus récent et celui que vous utilisez"
 
-#: zypp_desk/pages/zyppconf.py:78
+#: zypp_desk/pages/zyppconf.py:72
 msgid "All of them (none is removed)"
 msgstr "Tous (aucun n'est supprimé)"
 
-#: zypp_desk/pages/zyppconf.py:79
+#: zypp_desk/pages/zyppconf.py:73
 #, python-brace-format
 msgid "Your own list: {value}"
 msgstr "Votre propre liste : {value}"
 
-#: zypp_desk/pages/zyppconf.py:84
+#: zypp_desk/pages/zyppconf.py:78
 msgid "No limit"
 msgstr "Aucune limite"
 
-#: zypp_desk/pages/zyppconf.py:86
+#: zypp_desk/pages/zyppconf.py:80
 #, python-brace-format
 msgid "{n} MB/s"
 msgstr "{n} Mo/s"
 
-#: zypp_desk/pages/zyppconf.py:88
+#: zypp_desk/pages/zyppconf.py:82
 #, python-brace-format
 msgid "{n} bytes per second"
 msgstr "{n} octets par seconde"
 
-#: zypp_desk/pages/zyppconf.py:89 zypp_desk/pages/zyppconf.py:110
+#: zypp_desk/pages/zyppconf.py:83 zypp_desk/pages/zyppconf.py:104
 #, python-brace-format
 msgid "Other: {value}"
 msgstr "Autre : {value}"
 
-#: zypp_desk/pages/zyppconf.py:94
+#: zypp_desk/pages/zyppconf.py:88
 msgid "No minimum"
 msgstr "Aucun minimum"
 
-#: zypp_desk/pages/zyppconf.py:96
+#: zypp_desk/pages/zyppconf.py:90
 #, python-brace-format
 msgid "{n} kB/s"
 msgstr "{n} ko/s"
 
-#: zypp_desk/pages/zyppconf.py:204
+#: zypp_desk/pages/zyppconf.py:198
 msgid ""
 "The zypp.conf manual marks this setting “Expert Only”. Leave it off unless "
 "you know why."
@@ -24269,11 +24304,11 @@ msgstr ""
 "Le manuel de zypp.conf indique ce réglage comme « Expert Only » (réservé aux "
 "experts). Laissez-le désactivé, sauf si vous savez pourquoi."
 
-#: zypp_desk/pages/zyppconf.py:204
+#: zypp_desk/pages/zyppconf.py:198
 msgid "experts only"
 msgstr "réservé aux experts"
 
-#: zypp_desk/pages/zyppconf.py:302
+#: zypp_desk/pages/zyppconf.py:292
 #, python-brace-format
 msgid ""
 "Set in {file}, which zypper reads after Zypp Desk's file: change it there."
@@ -24281,87 +24316,87 @@ msgstr ""
 "Défini dans {file}, que zypper lit après le fichier de Zypp Desk : modifiez-"
 "le là-bas."
 
-#: zypp_desk/pages/zyppconf.py:306
+#: zypp_desk/pages/zyppconf.py:296
 msgid "Not saved yet: add the changes to the queue."
 msgstr "Pas encore enregistré : ajoutez les modifications à la file d'attente."
 
-#: zypp_desk/pages/zyppconf.py:306
+#: zypp_desk/pages/zyppconf.py:296
 msgid "changed"
 msgstr "modifié"
 
-#: zypp_desk/pages/zyppconf.py:308
+#: zypp_desk/pages/zyppconf.py:298
 #, python-brace-format
 msgid "It is written when you apply the queue. Now: {value}"
 msgstr ""
 "Il sera écrit quand vous appliquerez la file d'attente. Actuellement : "
 "{value}"
 
-#: zypp_desk/pages/zyppconf.py:315
+#: zypp_desk/pages/zyppconf.py:305
 msgid "libzypp's built-in value (man 5 zypp.conf)."
 msgstr "Valeur intégrée de libzypp (man 5 zypp.conf)."
 
-#: zypp_desk/pages/zyppconf.py:317
+#: zypp_desk/pages/zyppconf.py:307
 #, python-brace-format
 msgid "Set by openSUSE in {file}."
 msgstr "Défini par openSUSE dans {file}."
 
-#: zypp_desk/pages/zyppconf.py:317
+#: zypp_desk/pages/zyppconf.py:307
 msgid "from openSUSE"
 msgstr "d'openSUSE"
 
-#: zypp_desk/pages/zyppconf.py:319
+#: zypp_desk/pages/zyppconf.py:309
 #, python-brace-format
 msgid "Set with Zypp Desk in {file}."
 msgstr "Défini avec Zypp Desk dans {file}."
 
-#: zypp_desk/pages/zyppconf.py:319
+#: zypp_desk/pages/zyppconf.py:309
 msgid "yours"
 msgstr "le vôtre"
 
-#: zypp_desk/pages/zyppconf.py:321
+#: zypp_desk/pages/zyppconf.py:311
 #, python-brace-format
 msgid "in {file}"
 msgstr "dans {file}"
 
-#: zypp_desk/pages/zyppconf.py:322
+#: zypp_desk/pages/zyppconf.py:312
 #, python-brace-format
 msgid "Set in {file}."
 msgstr "Défini dans {file}."
 
-#: zypp_desk/pages/zyppconf.py:345
+#: zypp_desk/pages/zyppconf.py:335
 msgid "How zypper works"
 msgstr "Fonctionnement de zypper"
 
-#: zypp_desk/pages/zyppconf.py:346
+#: zypp_desk/pages/zyppconf.py:336
 msgid "This applies to everything: Zypp Desk, zypper in a terminal and Myrlyn."
 msgstr ""
 "Cela s'applique partout : Zypp Desk, zypper dans un terminal et Myrlyn."
 
-#: zypp_desk/pages/zyppconf.py:347
+#: zypp_desk/pages/zyppconf.py:337
 msgid "Reading the configuration…"
 msgstr "Lecture de la configuration…"
 
-#: zypp_desk/pages/zyppconf.py:380 zypp_desk/pages/zyppconf.py:543
+#: zypp_desk/pages/zyppconf.py:370 zypp_desk/pages/zyppconf.py:514
 msgid "Take the values out of the queue"
 msgstr "Retirer les valeurs de la file d'attente"
 
-#: zypp_desk/pages/zyppconf.py:382
+#: zypp_desk/pages/zyppconf.py:372
 msgid "Takes this change out of the queue, now: the file stays as it is."
 msgstr ""
 "Retire maintenant cette modification de la file d'attente : le fichier reste "
 "tel quel."
 
-#: zypp_desk/pages/zyppconf.py:386
+#: zypp_desk/pages/zyppconf.py:376
 #, python-brace-format
 msgid "Saved in {dropin}. openSUSE's file ({vendor}) is not touched."
 msgstr ""
 "Enregistré dans {dropin}. Le fichier d'openSUSE ({vendor}) n'est pas modifié."
 
-#: zypp_desk/pages/zyppconf.py:396 zypp_desk/pages/zyppconf.py:535
+#: zypp_desk/pages/zyppconf.py:386 zypp_desk/pages/zyppconf.py:506
 msgid "Back to the defaults"
 msgstr "Revenir aux valeurs par défaut"
 
-#: zypp_desk/pages/zyppconf.py:399
+#: zypp_desk/pages/zyppconf.py:389
 #, python-brace-format
 msgid ""
 "Puts the values you changed here in the queue. They are written to {file} "
@@ -24370,12 +24405,12 @@ msgstr ""
 "Ajoute à la file d'attente les valeurs modifiées ici. Elles sont écrites "
 "dans {file} quand vous appliquez la file d'attente."
 
-#: zypp_desk/pages/zyppconf.py:444
+#: zypp_desk/pages/zyppconf.py:434
 #, python-brace-format
 msgid "Could not read the configuration: {error}"
 msgstr "Impossible de lire la configuration : {error}"
 
-#: zypp_desk/pages/zyppconf.py:455
+#: zypp_desk/pages/zyppconf.py:445
 #, python-brace-format
 msgid ""
 "Could not read {file}: {error}. The values here may not be the ones zypper "
@@ -24384,7 +24419,7 @@ msgstr ""
 "Impossible de lire {file} : {error}. Les valeurs affichées ici ne sont peut-"
 "être pas celles qu'utilise zypper."
 
-#: zypp_desk/pages/zyppconf.py:458
+#: zypp_desk/pages/zyppconf.py:448
 #, python-brace-format
 msgid ""
 "{file}, line {n}: “{text}” is not “key = value”. zypper stops with an error "
@@ -24393,36 +24428,18 @@ msgstr ""
 "{file}, ligne {n} : « {text} » n'est pas de la forme « clé = valeur ». "
 "zypper s'arrête avec une erreur tant que ce n'est pas corrigé."
 
-#: zypp_desk/pages/zyppconf.py:480
-#, python-brace-format
-msgid ""
-"In the last server test ({when}), the fastest gave {speed}: up to {safe} "
-"leaves room."
-msgstr ""
-"Lors du dernier test des serveurs ({when}), le plus rapide a donné {speed} : "
-"jusqu'à {safe}, il reste de la marge."
-
-#: zypp_desk/pages/zyppconf.py:483
-#, python-brace-format
-msgid ""
-"In the last server test ({when}), the fastest gave {speed}: better without a "
-"minimum."
-msgstr ""
-"Lors du dernier test des serveurs ({when}), le plus rapide a donné {speed} : "
-"mieux vaut ne pas mettre de minimum."
-
-#: zypp_desk/pages/zyppconf.py:525
+#: zypp_desk/pages/zyppconf.py:496
 #, python-brace-format
 msgid "Put the change in the queue"
 msgid_plural "Put the {n} changes in the queue"
 msgstr[0] "Ajouter la modification à la file d'attente"
 msgstr[1] "Ajouter les {n} modifications à la file d'attente"
 
-#: zypp_desk/pages/zyppconf.py:530
+#: zypp_desk/pages/zyppconf.py:501
 msgid "Put the defaults in the queue…"
 msgstr "Ajouter les valeurs par défaut à la file d'attente…"
 
-#: zypp_desk/pages/zyppconf.py:531
+#: zypp_desk/pages/zyppconf.py:502
 #, python-brace-format
 msgid ""
 "Asks first, then puts the deletion of {file} in the queue: openSUSE's values "
@@ -24431,7 +24448,7 @@ msgstr ""
 "Demande d'abord, puis ajoute la suppression de {file} à la file d'attente : "
 "les valeurs d'openSUSE s'appliquent à nouveau."
 
-#: zypp_desk/pages/zyppconf.py:536
+#: zypp_desk/pages/zyppconf.py:507
 msgid ""
 "Shows openSUSE's values again and takes Zypp Desk's values out of the queue, "
 "now. Nothing on the disk changes."
@@ -24439,46 +24456,46 @@ msgstr ""
 "Affiche de nouveau les valeurs d'openSUSE et retire maintenant de la file "
 "d'attente les valeurs de Zypp Desk. Rien ne change sur le disque."
 
-#: zypp_desk/pages/zyppconf.py:540
+#: zypp_desk/pages/zyppconf.py:511
 msgid "Zypp Desk's file will be deleted when you apply the queue."
 msgstr ""
 "Le fichier de Zypp Desk sera supprimé quand vous appliquerez la file "
 "d'attente."
 
-#: zypp_desk/pages/zyppconf.py:541
+#: zypp_desk/pages/zyppconf.py:512
 msgid "These values are in the queue: they are written when you apply it."
 msgstr ""
 "Ces valeurs sont dans la file d'attente : elles seront écrites quand vous "
 "l'appliquerez."
 
-#: zypp_desk/pages/zyppconf.py:542
+#: zypp_desk/pages/zyppconf.py:513
 msgid "Take the deletion out of the queue"
 msgstr "Retirer la suppression de la file d'attente"
 
-#: zypp_desk/pages/zyppconf.py:575
+#: zypp_desk/pages/zyppconf.py:546
 msgid "Not added"
 msgstr "Non ajouté"
 
-#: zypp_desk/pages/zyppconf.py:575
+#: zypp_desk/pages/zyppconf.py:546
 #, python-brace-format
 msgid "Zypp Desk does not write these values: {list}. Choose one of the list."
 msgstr ""
 "Zypp Desk n'écrit pas ces valeurs : {list}. Choisissez-en une dans la liste."
 
-#: zypp_desk/pages/zyppconf.py:589
+#: zypp_desk/pages/zyppconf.py:560
 msgid "Go back to the default settings of zypper?"
 msgstr "Revenir aux réglages par défaut de zypper ?"
 
-#: zypp_desk/pages/zyppconf.py:591
+#: zypp_desk/pages/zyppconf.py:562
 #, python-brace-format
 msgid "Puts the deletion of {file} in the queue."
 msgstr "Ajoute la suppression de {file} à la file d'attente."
 
-#: zypp_desk/pages/zyppconf.py:593
+#: zypp_desk/pages/zyppconf.py:564
 msgid "Put the defaults in the queue"
 msgstr "Ajouter les valeurs par défaut à la file d'attente"
 
-#: zypp_desk/pages/zyppconf.py:595
+#: zypp_desk/pages/zyppconf.py:566
 #, python-brace-format
 msgid ""
 "Zypp Desk's file ({file}) will be deleted when you apply the queue, and the "
@@ -25518,43 +25535,43 @@ msgid "Refreshes and updates the system in one go, without downloading first."
 msgstr ""
 "Actualise et met à jour le système d'un seul coup, sans télécharger d'abord."
 
-#: zypp_desk/runner.py:78
+#: zypp_desk/runner.py:84
 #, python-brace-format
 msgid "Copying {n} file of this computer to {computer}…"
 msgid_plural "Copying {n} files of this computer to {computer}…"
 msgstr[0] "Copie de {n} fichier de cet ordinateur vers {computer}…"
 msgstr[1] "Copie de {n} fichiers de cet ordinateur vers {computer}…"
 
-#: zypp_desk/runner.py:107
+#: zypp_desk/runner.py:113
 #, python-brace-format
 msgid "The home folder on {computer} could not be found."
 msgstr "Le dossier personnel sur {computer} est introuvable."
 
-#: zypp_desk/runner.py:125
+#: zypp_desk/runner.py:131
 #, python-brace-format
 msgid "{file} changed while it was copied."
 msgstr "{file} a changé pendant sa copie."
 
-#: zypp_desk/runner.py:486
+#: zypp_desk/runner.py:505
 msgid "Zypp Desk: test the servers"
 msgstr "Zypp Desk : tester les serveurs"
 
-#: zypp_desk/runner.py:491
+#: zypp_desk/runner.py:510
 #, python-brace-format
 msgid "Zypp Desk: do not use in this download: {servers}"
 msgstr "Zypp Desk : ne pas utiliser pour ce téléchargement : {servers}"
 
-#: zypp_desk/runner.py:632
+#: zypp_desk/runner.py:656
 #, python-brace-format
 msgid "Skipped (the previous step failed): {cmd}"
 msgstr "Ignorée (l'étape précédente a échoué) : {cmd}"
 
-#: zypp_desk/runner.py:698
+#: zypp_desk/runner.py:722
 #, python-brace-format
 msgid "This step could not be prepared: {error}"
 msgstr "Cette étape n'a pas pu être préparée : {error}"
 
-#: zypp_desk/runner.py:753
+#: zypp_desk/runner.py:777
 msgid ""
 "This step needs a newer Zypp Desk helper (1.0.0 or later): update the zypp-"
 "desk package, or run install.sh again."
@@ -25563,31 +25580,31 @@ msgstr ""
 "(1.0.0 ou ultérieur) : mettez à jour le paquet zypp-desk ou exécutez de "
 "nouveau install.sh."
 
-#: zypp_desk/runner.py:756
+#: zypp_desk/runner.py:780
 msgid ""
 "The helper that runs zypper as root is not installed. Run install.sh first."
 msgstr ""
 "Le programme auxiliaire qui exécute zypper en tant que root n'est pas "
 "installé. Lancez d'abord install.sh."
 
-#: zypp_desk/runner.py:790 zypp_desk/runner.py:896
+#: zypp_desk/runner.py:816 zypp_desk/runner.py:928
 #, python-brace-format
 msgid "The files of this step could not be read: {error}"
 msgstr "Les fichiers de cette étape n'ont pas pu être lus : {error}"
 
-#: zypp_desk/runner.py:835 zypp_desk/runner.py:911
+#: zypp_desk/runner.py:867 zypp_desk/runner.py:943
 #, python-brace-format
 msgid "Zypp Desk's helper on {computer} could not be read: {error}"
 msgstr ""
 "Le programme auxiliaire de Zypp Desk sur {computer} n'a pas pu être lu : "
 "{error}"
 
-#: zypp_desk/runner.py:838 zypp_desk/runner.py:914
+#: zypp_desk/runner.py:870 zypp_desk/runner.py:946
 #, python-brace-format
 msgid "The files could not be copied to {computer}: {error}"
 msgstr "Les fichiers n'ont pas pu être copiés sur {computer} : {error}"
 
-#: zypp_desk/runner.py:854 zypp_desk/runner.py:921
+#: zypp_desk/runner.py:886 zypp_desk/runner.py:953
 #, python-brace-format
 msgid ""
 "This step needs a newer Zypp Desk on {computer} (1.0.0 or later): update its "
@@ -25596,7 +25613,7 @@ msgstr ""
 "Cette étape a besoin d'un Zypp Desk plus récent sur {computer} (1.0.0 ou "
 "ultérieur) : mettez à jour son paquet zypp-desk."
 
-#: zypp_desk/runner.py:857 zypp_desk/runner.py:924
+#: zypp_desk/runner.py:889 zypp_desk/runner.py:956
 #, python-brace-format
 msgid ""
 "Zypp Desk is not installed on {computer}: its administrator commands go "
@@ -25605,30 +25622,39 @@ msgstr ""
 "Zypp Desk n'est pas installé sur {computer} : les commandes d'administrateur "
 "y passent par le programme auxiliaire de Zypp Desk."
 
-#: zypp_desk/runner.py:1103
+#: zypp_desk/runner.py:1135
 #, python-brace-format
 msgid "Could not start {prog}."
 msgstr "Impossible de lancer {prog}."
 
-#: zypp_desk/runner.py:1166
+#: zypp_desk/runner.py:1198
+msgid ""
+"Every server stayed below the minimum speed Zypp Desk had set for this "
+"download, so nothing was installed. It runs once more now, without a minimum."
+msgstr ""
+"Tous les serveurs sont restés sous la vitesse minimale que Zypp Desk avait "
+"fixée pour ce téléchargement, donc rien n'a été installé. Il est relancé "
+"maintenant, sans minimum."
+
+#: zypp_desk/runner.py:1217
 #, python-brace-format
 msgid "The connection with {computer} was lost."
 msgstr "La connexion avec {computer} a été perdue."
 
-#: zypp_desk/runner.py:1170
+#: zypp_desk/runner.py:1221
 #, python-brace-format
 msgid ""
 "{computer} did not accept the password: nothing was changed by this step."
 msgstr ""
 "{computer} n'a pas accepté le mot de passe : cette étape n'a rien modifié."
 
-#: zypp_desk/runner.py:1176
+#: zypp_desk/runner.py:1227
 msgid ""
 "Authentication was cancelled or refused: nothing was changed by this step."
 msgstr ""
 "L'authentification a été annulée ou refusée : cette étape n'a rien modifié."
 
-#: zypp_desk/runner.py:1189
+#: zypp_desk/runner.py:1240
 msgid ""
 "Stopped as you asked: what was already done stays done, and nothing more was "
 "done. “Undo…” can put it back."
@@ -25636,7 +25662,7 @@ msgstr ""
 "Arrêté comme demandé : ce qui était déjà fait le reste, et rien de plus n'a "
 "été fait. « Défaire… » peut tout remettre comme avant."
 
-#: zypp_desk/runner.py:1192
+#: zypp_desk/runner.py:1243
 msgid ""
 "Stopped as you asked: what was already done stays done, and nothing more was "
 "done."
@@ -25644,17 +25670,17 @@ msgstr ""
 "Arrêté comme demandé : ce qui était déjà fait le reste, et rien de plus n'a "
 "été fait."
 
-#: zypp_desk/runner.py:1196
+#: zypp_desk/runner.py:1247
 #, python-brace-format
 msgid "Exit code {code}: {meaning}"
 msgstr "Code de sortie {code} : {meaning}"
 
-#: zypp_desk/runner.py:1199
+#: zypp_desk/runner.py:1250
 #, python-brace-format
 msgid "The command ended with exit code {code}."
 msgstr "La commande s'est terminée avec le code de sortie {code}."
 
-#: zypp_desk/runner.py:1215
+#: zypp_desk/runner.py:1266
 msgid ""
 "a repository could not be refreshed: it does not answer, or what it sent "
 "could not be read or checked"
@@ -25662,47 +25688,47 @@ msgstr ""
 "un dépôt n'a pas pu être actualisé : il ne répond pas, ou ce qu'il a envoyé "
 "n'a pas pu être lu ni vérifié"
 
-#: zypp_desk/runner.py:1218
+#: zypp_desk/runner.py:1269
 msgid "the repositories could not be changed: zypper's message above says why"
 msgstr ""
 "les dépôts n'ont pas pu être modifiés : le message de zypper ci-dessus en "
 "donne la raison"
 
-#: zypp_desk/runner.py:1220
+#: zypp_desk/runner.py:1271
 msgid "the locks could not be changed: zypper's message above says why"
 msgstr ""
 "les verrous n'ont pas pu être modifiés : le message de zypper ci-dessus en "
 "donne la raison"
 
-#: zypp_desk/runner.py:1222
+#: zypp_desk/runner.py:1273
 msgid "a package that was asked for was not found"
 msgstr "un paquet demandé n'a pas été trouvé"
 
-#: zypp_desk/runner.py:1224
+#: zypp_desk/runner.py:1275
 msgid "unexpected error"
 msgstr "erreur inattendue"
 
-#: zypp_desk/runner.py:1225
+#: zypp_desk/runner.py:1276
 msgid "wrong syntax"
 msgstr "syntaxe incorrecte"
 
-#: zypp_desk/runner.py:1226
+#: zypp_desk/runner.py:1277
 msgid "invalid arguments"
 msgstr "arguments non valides"
 
-#: zypp_desk/runner.py:1227
+#: zypp_desk/runner.py:1278
 msgid "problem reported by libzypp (dependencies, signatures…)"
 msgstr "problème signalé par libzypp (dépendances, signatures…)"
 
-#: zypp_desk/runner.py:1228
+#: zypp_desk/runner.py:1279
 msgid "root privileges are required"
 msgstr "les privilèges root sont nécessaires"
 
-#: zypp_desk/runner.py:1229
+#: zypp_desk/runner.py:1280
 msgid "no repositories are defined"
 msgstr "aucun dépôt n'est défini"
 
-#: zypp_desk/runner.py:1230
+#: zypp_desk/runner.py:1281
 msgid ""
 "another program is using zypper (perhaps Zypp Desk's own refresh in the "
 "background, or zypper in a terminal): try again in a moment"
@@ -25711,45 +25737,45 @@ msgstr ""
 "lance lui-même en arrière-plan, ou zypper dans un terminal) : réessayez dans "
 "un instant"
 
-#: zypp_desk/runner.py:1232
+#: zypp_desk/runner.py:1283
 msgid "commit error: some packages could not be installed or removed"
 msgstr ""
 "erreur lors de l'application : certains paquets n'ont pas pu être installés "
 "ou supprimés"
 
-#: zypp_desk/runner.py:1233
+#: zypp_desk/runner.py:1284
 msgid "updates are available"
 msgstr "des mises à jour sont disponibles"
 
-#: zypp_desk/runner.py:1234
+#: zypp_desk/runner.py:1285
 msgid "security updates are available"
 msgstr "des mises à jour de sécurité sont disponibles"
 
-#: zypp_desk/runner.py:1235
+#: zypp_desk/runner.py:1286
 msgid "the computer must be restarted"
 msgstr "l'ordinateur doit être redémarré"
 
-#: zypp_desk/runner.py:1236
+#: zypp_desk/runner.py:1287
 msgid "zypper itself was updated: run the command again"
 msgstr "zypper lui-même a été mis à jour : relancez la commande"
 
-#: zypp_desk/runner.py:1237
+#: zypp_desk/runner.py:1288
 msgid "nothing matched"
 msgstr "aucune correspondance"
 
-#: zypp_desk/runner.py:1238
+#: zypp_desk/runner.py:1289
 msgid "interrupted"
 msgstr "interrompu"
 
-#: zypp_desk/runner.py:1239
+#: zypp_desk/runner.py:1290
 msgid "some repositories could not be refreshed"
 msgstr "certains dépôts n'ont pas pu être actualisés"
 
-#: zypp_desk/runner.py:1240
+#: zypp_desk/runner.py:1291
 msgid "an RPM scriptlet failed"
 msgstr "un script RPM a échoué"
 
-#: zypp_desk/runner.py:1242
+#: zypp_desk/runner.py:1293
 msgid "see 'man zypper', EXIT CODES"
 msgstr "voir « man zypper », EXIT CODES"
 
@@ -26633,47 +26659,100 @@ msgstr "cet utilisateur ne peut pas les actualiser ici sans mot de passe"
 msgid "exit code {code}"
 msgstr "code de sortie {code}"
 
-#: zypp_desk/tray.py:490
+#: zypp_desk/tray.py:509
+msgid "Could not ask the repositories"
+msgstr "Impossible d'interroger les dépôts"
+
+#: zypp_desk/tray.py:510
+#, python-brace-format
+msgid "With the lists already here: {n} update."
+msgid_plural "With the lists already here: {n} updates."
+msgstr[0] "Avec les listes déjà présentes : {n} mise à jour."
+msgstr[1] "Avec les listes déjà présentes : {n} mises à jour."
+
+#: zypp_desk/tray.py:511
+msgid "With the lists already here: everything is up to date."
+msgstr "Avec les listes déjà présentes : tout est à jour."
+
+#: zypp_desk/tray.py:515 zypp_desk/tray.py:771
+msgid "Could not check"
+msgstr "Vérification impossible"
+
+#: zypp_desk/tray.py:522
+#, python-brace-format
+msgid "{n} new update"
+msgid_plural "{n} new updates"
+msgstr[0] "{n} nouvelle mise à jour"
+msgstr[1] "{n} nouvelles mises à jour"
+
+#: zypp_desk/tray.py:523
+#, python-brace-format
+msgid "New: {names}"
+msgstr "Nouvelles : {names}"
+
+#: zypp_desk/tray.py:525
+#, python-brace-format
+msgid "{n} update in all."
+msgid_plural "{n} updates in all."
+msgstr[0] "{n} mise à jour en tout."
+msgstr[1] "{n} mises à jour en tout."
+
+#: zypp_desk/tray.py:527
+msgid "Nothing new"
+msgstr "Rien de nouveau"
+
+#: zypp_desk/tray.py:528
+#, python-brace-format
+msgid "Still {n} update waiting, the same as before."
+msgid_plural "Still {n} updates waiting, the same as before."
+msgstr[0] "Encore {n} mise à jour en attente, la même qu'avant."
+msgstr[1] "Encore {n} mises à jour en attente, les mêmes qu'avant."
+
+#: zypp_desk/tray.py:531 zypp_desk/tray.py:772
+msgid "Everything is up to date"
+msgstr "Tout est à jour"
+
+#: zypp_desk/tray.py:548
 #, python-brace-format
 msgid "There is {n} update"
 msgid_plural "There are {n} updates"
 msgstr[0] "Il y a {n} mise à jour"
 msgstr[1] "Il y a {n} mises à jour"
 
-#: zypp_desk/tray.py:494
+#: zypp_desk/tray.py:552
 #, python-brace-format
 msgid "All from the repositories: {names}"
 msgstr "Toutes depuis les dépôts : {names}"
 
-#: zypp_desk/tray.py:496
+#: zypp_desk/tray.py:554
 #, python-brace-format
 msgid "Flatpak: {names}"
 msgstr "Flatpak : {names}"
 
-#: zypp_desk/tray.py:496
+#: zypp_desk/tray.py:554
 #, python-brace-format
 msgid "Repositories: {names}"
 msgstr "Dépôts : {names}"
 
-#: zypp_desk/tray.py:496
+#: zypp_desk/tray.py:554
 #, python-brace-format
 msgid "Web: {names}"
 msgstr "Web : {names}"
 
-#: zypp_desk/tray.py:497
+#: zypp_desk/tray.py:555
 #, python-brace-format
 msgid "Firmware: {names}"
 msgstr "Micrologiciels : {names}"
 
-#: zypp_desk/tray.py:500
+#: zypp_desk/tray.py:558
 msgid "The computer must restart to finish an earlier update."
 msgstr "L'ordinateur doit redémarrer pour terminer une mise à jour précédente."
 
-#: zypp_desk/tray.py:521
+#: zypp_desk/tray.py:579
 msgid "Time to try the update again"
 msgstr "C'est le moment de réessayer la mise à jour"
 
-#: zypp_desk/tray.py:522
+#: zypp_desk/tray.py:580
 msgid ""
 "You asked Zypp Desk to remind you today. Simulate the update again: the "
 "problems that fix themselves may be gone by now."
@@ -26682,11 +26761,11 @@ msgstr ""
 "nouveau la mise à jour : les problèmes qui se règlent tout seuls ont peut-"
 "être disparu."
 
-#: zypp_desk/tray.py:525 zypp_desk/tray.py:528
+#: zypp_desk/tray.py:583 zypp_desk/tray.py:586
 msgid "Time to look at the update again"
 msgstr "C'est le moment de revoir la mise à jour"
 
-#: zypp_desk/tray.py:526
+#: zypp_desk/tray.py:584
 msgid ""
 "You asked Zypp Desk to remind you today about the update you put off. Open "
 "Updates and run it when it suits you."
@@ -26695,7 +26774,7 @@ msgstr ""
 "que vous avez reportée. Ouvrez Mises à jour et lancez-la quand cela vous "
 "convient."
 
-#: zypp_desk/tray.py:529
+#: zypp_desk/tray.py:587
 msgid ""
 "You asked Zypp Desk to remind you today. Simulate the update again: if it "
 "had problems that fix themselves, they may be gone by now."
@@ -26704,108 +26783,101 @@ msgstr ""
 "nouveau la mise à jour : si elle avait des problèmes qui se règlent tout "
 "seuls, ils ont peut-être disparu."
 
-#: zypp_desk/tray.py:673 zypp_desk/tray.py:709
+#: zypp_desk/tray.py:731 zypp_desk/tray.py:767
 msgid "Not checked yet"
 msgstr "Pas encore vérifié"
 
-#: zypp_desk/tray.py:679
+#: zypp_desk/tray.py:737
 #, python-brace-format
 msgid "Checked today at {time}"
 msgstr "Vérifié aujourd'hui à {time}"
 
-#: zypp_desk/tray.py:681
+#: zypp_desk/tray.py:739
 #, python-brace-format
 msgid "Checked yesterday at {time}"
 msgstr "Vérifié hier à {time}"
 
-#: zypp_desk/tray.py:682
+#: zypp_desk/tray.py:740
 #, python-brace-format
 msgid "Checked on {date} at {time}"
 msgstr "Vérifié le {date} à {time}"
 
-#: zypp_desk/tray.py:696
+#: zypp_desk/tray.py:754
 #, python-brace-format
 msgid "Repositories refreshed today at {time}"
 msgstr "Dépôts actualisés aujourd'hui à {time}"
 
-#: zypp_desk/tray.py:698
+#: zypp_desk/tray.py:756
 #, python-brace-format
 msgid "Repositories refreshed yesterday at {time}"
 msgstr "Dépôts actualisés hier à {time}"
 
-#: zypp_desk/tray.py:701
+#: zypp_desk/tray.py:759
 #, python-brace-format
 msgid "Repositories refreshed {n} day ago"
 msgid_plural "Repositories refreshed {n} days ago"
 msgstr[0] "Dépôts actualisés il y a {n} jour"
 msgstr[1] "Dépôts actualisés il y a {n} jours"
 
-#: zypp_desk/tray.py:713
-msgid "Could not check"
-msgstr "Vérification impossible"
-
-#: zypp_desk/tray.py:714
-msgid "Everything is up to date"
-msgstr "Tout est à jour"
-
-#: zypp_desk/tray.py:718
+#: zypp_desk/tray.py:776
 msgid "the repositories"
 msgstr "les dépôts"
 
-#: zypp_desk/tray.py:718
+#: zypp_desk/tray.py:776
 msgid "the web"
 msgstr "le web"
 
-#: zypp_desk/tray.py:719
+#: zypp_desk/tray.py:777
 msgid "everything"
 msgstr "tout"
 
-#: zypp_desk/tray.py:719
+#: zypp_desk/tray.py:777
 msgid "whether a restart is needed"
 msgstr "si un redémarrage est nécessaire"
 
-#: zypp_desk/tray.py:724
+#: zypp_desk/tray.py:782
 msgid "Flatpak: ?"
 msgstr "Flatpak : ?"
 
-#: zypp_desk/tray.py:724
+#: zypp_desk/tray.py:782
 msgid "Repositories: ?"
 msgstr "Dépôts : ?"
 
-#: zypp_desk/tray.py:724
+#: zypp_desk/tray.py:782
 msgid "Web: ?"
 msgstr "Web : ?"
 
-#: zypp_desk/tray.py:725
+#: zypp_desk/tray.py:783
 msgid "Firmware: ?"
 msgstr "Micrologiciels : ?"
 
-#: zypp_desk/tray.py:726
+#: zypp_desk/tray.py:784
 #, python-brace-format
 msgid "{n} from the repositories"
 msgid_plural "{n} from the repositories"
 msgstr[0] "{n} des dépôts"
 msgstr[1] "{n} des dépôts"
 
-#: zypp_desk/tray.py:727
+#: zypp_desk/tray.py:785
 #, python-brace-format
 msgid "{n} Flatpak"
 msgid_plural "{n} Flatpak"
 msgstr[0] "{n} Flatpak"
 msgstr[1] "{n} Flatpak"
 
-#: zypp_desk/tray.py:728
+#: zypp_desk/tray.py:786
 #, python-brace-format
 msgid "{n} from the web"
 msgid_plural "{n} from the web"
 msgstr[0] "{n} du web"
 msgstr[1] "{n} du web"
 
-#: zypp_desk/tray.py:865 zypp_desk/tray.py:1319 zypp_desk/tray.py:1344
+#: zypp_desk/tray.py:923 zypp_desk/tray.py:1384 zypp_desk/tray.py:1399
+#: zypp_desk/tray.py:1427
 msgid "Open Updates"
 msgstr "Ouvrir Mises à jour"
 
-#: zypp_desk/tray.py:906
+#: zypp_desk/tray.py:964
 msgid ""
 "Opens Zypp Desk and runs your routine, which updates the whole system (with "
 "the administrator password)."
@@ -26813,31 +26885,31 @@ msgstr ""
 "Ouvre Zypp Desk et lance votre routine, qui met à jour tout le système (avec "
 "le mot de passe administrateur)."
 
-#: zypp_desk/tray.py:912 zypp_desk/tray.py:1047
+#: zypp_desk/tray.py:970 zypp_desk/tray.py:1106
 msgid "Open Zypp Desk"
 msgstr "Ouvrir Zypp Desk"
 
-#: zypp_desk/tray.py:913 zypp_desk/tray.py:1049
+#: zypp_desk/tray.py:971 zypp_desk/tray.py:1108
 msgid "Look for new updates"
 msgstr "Rechercher de nouvelles mises à jour"
 
-#: zypp_desk/tray.py:928
+#: zypp_desk/tray.py:986
 msgid "Asking the repositories for what is new…"
 msgstr "Interrogation des dépôts sur les nouveautés…"
 
-#: zypp_desk/tray.py:930 zypp_desk/tray.py:1273
+#: zypp_desk/tray.py:988 zypp_desk/tray.py:1338
 msgid "Looking for updates…"
 msgstr "Recherche de mises à jour…"
 
-#: zypp_desk/tray.py:932 zypp_desk/tray.py:1275
+#: zypp_desk/tray.py:990 zypp_desk/tray.py:1340
 msgid "It looks for updates in a moment."
 msgstr "La recherche de mises à jour commencera dans un instant."
 
-#: zypp_desk/tray.py:953
+#: zypp_desk/tray.py:1011
 msgid "yes, to finish an earlier update"
 msgstr "oui, pour terminer une mise à jour précédente"
 
-#: zypp_desk/tray.py:959
+#: zypp_desk/tray.py:1017
 #, python-brace-format
 msgid ""
 "Could not ask the repositories for what is new: {why}. These are the lists "
@@ -26846,43 +26918,43 @@ msgstr ""
 "Impossible de demander aux dépôts ce qu'il y a de nouveau : {why}. Ce sont "
 "les listes de la dernière actualisation."
 
-#: zypp_desk/tray.py:962
+#: zypp_desk/tray.py:1020
 #, python-brace-format
 msgid "Could not check: {parts}."
 msgstr "Vérification impossible : {parts}."
 
-#: zypp_desk/tray.py:983
+#: zypp_desk/tray.py:1041
 msgid "not checked (turned off in the settings)"
 msgstr "non vérifié (désactivé dans les paramètres)"
 
-#: zypp_desk/tray.py:985
+#: zypp_desk/tray.py:1043
 msgid "fwupd is not installed"
 msgstr "fwupd n'est pas installé"
 
-#: zypp_desk/tray.py:990
+#: zypp_desk/tray.py:1048
 msgid "nothing new"
 msgstr "rien de nouveau"
 
-#: zypp_desk/tray.py:992
+#: zypp_desk/tray.py:1050
 #, python-brace-format
 msgid "{n} update: {what}"
 msgid_plural "{n} updates: {what}"
 msgstr[0] "{n} mise à jour : {what}"
 msgstr[1] "{n} mises à jour : {what}"
 
-#: zypp_desk/tray.py:1052
+#: zypp_desk/tray.py:1111
 msgid "Settings…"
 msgstr "Paramètres…"
 
-#: zypp_desk/tray.py:1054
+#: zypp_desk/tray.py:1113
 msgid "Quit"
 msgstr "Quitter"
 
-#: zypp_desk/tray.py:1238
+#: zypp_desk/tray.py:1298
 msgid "unknown error"
 msgstr "erreur inconnue"
 
-#: zypp_desk/tray.py:1318
+#: zypp_desk/tray.py:1383 zypp_desk/tray.py:1399
 msgid "Update everything"
 msgstr "Tout mettre à jour"
 
@@ -27950,6 +28022,372 @@ msgstr ""
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Seul zypper s'exécute ici : « {word} » n'est pas une commande zypper."
+
+#~ msgid ""
+#~ "The safest for openSUSE first. The other tabs have every result, and the "
+#~ "buttons to install."
+#~ msgstr ""
+#~ "Le plus sûr pour openSUSE d'abord. Les autres onglets ont tous les "
+#~ "résultats, et les boutons pour installer."
+
+#, python-brace-format
+#~ msgid "Still looking in: {places}."
+#~ msgstr "Recherche encore dans : {places}."
+
+#~ msgid "Not found with exactly this name yet."
+#~ msgstr "Pas encore trouvé avec exactement ce nom."
+
+#~ msgid ""
+#~ "No place has a program with exactly this name: look at the other tabs, "
+#~ "which also show similar names."
+#~ msgstr ""
+#~ "Aucun endroit n'a un programme avec exactement ce nom : regardez les "
+#~ "autres onglets, qui montrent aussi des noms proches."
+
+#, python-brace-format
+#~ msgid "{name} is only in one place: {place}."
+#~ msgstr "{name} n'est qu'à un seul endroit : {place}."
+
+#, python-brace-format
+#~ msgid "{name} is in {n} place. The safest for this computer: {place}."
+#~ msgid_plural ""
+#~ "{name} is in {n} places. The safest for this computer: {place}."
+#~ msgstr[0] ""
+#~ "{name} est à {n} endroit. Le plus sûr pour cet ordinateur : {place}."
+#~ msgstr[1] ""
+#~ "{name} est à {n} endroits. Le plus sûr pour cet ordinateur : {place}."
+
+#, python-brace-format
+#~ msgid ""
+#~ "{name} is in {n} place, and it is not entirely safe: read what is not "
+#~ "good about it."
+#~ msgid_plural ""
+#~ "{name} is in {n} places, and none is entirely safe: read what is not good "
+#~ "about each one."
+#~ msgstr[0] ""
+#~ "{name} est à {n} endroit, et il n'est pas tout à fait sûr : lisez ses "
+#~ "inconvénients."
+#~ msgstr[1] ""
+#~ "{name} est à {n} endroits, et aucun n'est tout à fait sûr : lisez les "
+#~ "inconvénients de chacun."
+
+#~ msgctxt "place"
+#~ msgid "Recommended"
+#~ msgstr "Recommandé"
+
+#~ msgid "Installed from here"
+#~ msgstr "Installé depuis ici"
+
+#~ msgid "See it"
+#~ msgstr "Voir"
+
+#~ msgid ""
+#~ "Show this result in its own tab, with the buttons to install it. It "
+#~ "changes nothing."
+#~ msgstr ""
+#~ "Affiche ce résultat dans son propre onglet, avec les boutons pour "
+#~ "l'installer. Rien ne change."
+
+#~ msgid "Compare"
+#~ msgstr "Comparer"
+
+#, python-brace-format
+#~ msgid "The newest version found: {version}."
+#~ msgstr "La version la plus récente trouvée : {version}."
+
+#, python-brace-format
+#~ msgid "An older version: {version} ({newest} elsewhere)."
+#~ msgstr "Une version plus ancienne : {version} ({newest} ailleurs)."
+
+#~ msgid "RPM file"
+#~ msgstr "fichier RPM"
+
+#~ msgid "openSUSE, official package"
+#~ msgstr "openSUSE, paquet officiel"
+
+#~ msgid "Build Service, a team's project"
+#~ msgstr "Build Service, projet d'une équipe"
+
+#~ msgid "Build Service, one person's project"
+#~ msgstr "Build Service, projet d'une personne"
+
+#~ msgid "The authors' web site"
+#~ msgstr "Le site des auteurs"
+
+#~ msgid "Built and tested by openSUSE together with the rest of the system."
+#~ msgstr "Construit et testé par openSUSE avec le reste du système."
+
+#~ msgid "It updates with your usual updates; nothing is added."
+#~ msgstr ""
+#~ "Il se met à jour avec vos mises à jour habituelles ; rien n'est ajouté."
+
+#~ msgid ""
+#~ "A new version can take a few days to arrive after the authors release it."
+#~ msgstr ""
+#~ "Une nouvelle version peut mettre quelques jours à arriver après sa sortie "
+#~ "par les auteurs."
+
+#~ msgid "Published by the program's own developers (verified on Flathub)."
+#~ msgstr ""
+#~ "Publiée par les développeurs du programme eux-mêmes (vérifiée sur "
+#~ "Flathub)."
+
+#~ msgid ""
+#~ "It runs apart from the system: it cannot break openSUSE packages or an "
+#~ "update."
+#~ msgstr ""
+#~ "Elle fonctionne à part du système : elle ne peut casser ni les paquets "
+#~ "d'openSUSE ni une mise à jour."
+
+#~ msgid "Easy to remove completely, with its data."
+#~ msgstr "Facile à supprimer complètement, avec ses données."
+
+#~ msgid ""
+#~ "The first install also downloads shared parts (runtimes), often a few "
+#~ "hundred MB."
+#~ msgstr ""
+#~ "La première installation télécharge aussi des parties partagées "
+#~ "(environnements d'exécution), souvent quelques centaines de Mo."
+
+#~ msgid ""
+#~ "It reaches your files and devices only through the permissions it asks "
+#~ "for: plugins or some parts of the desktop may not work the same."
+#~ msgstr ""
+#~ "Elle n'accède à vos fichiers et appareils qu'avec les permissions qu'elle "
+#~ "demande : les modules ou certaines parties du bureau peuvent ne pas "
+#~ "fonctionner pareil."
+
+#~ msgid "Flathub reviews the apps it publishes."
+#~ msgstr "Flathub examine les applications qu'il publie."
+
+#~ msgid "Packaged by someone else, not by the program's developers."
+#~ msgstr ""
+#~ "Empaquetée par quelqu'un d'autre, pas par les développeurs du programme."
+
+#~ msgid ""
+#~ "Built for Tumbleweed by an openSUSE team, often where the official "
+#~ "package is prepared."
+#~ msgstr ""
+#~ "Construit pour Tumbleweed par une équipe d'openSUSE, souvent là où le "
+#~ "paquet officiel est préparé."
+
+#~ msgid "It updates with your usual updates."
+#~ msgstr "Il se met à jour avec vos mises à jour habituelles."
+
+#~ msgid ""
+#~ "It adds a repository: its newer libraries can replace openSUSE's and "
+#~ "cause conflicts in an update."
+#~ msgstr ""
+#~ "Il ajoute un dépôt : ses bibliothèques plus récentes peuvent remplacer "
+#~ "celles d'openSUSE et causer des conflits lors d'une mise à jour."
+
+#~ msgid "Built for Tumbleweed, and sometimes the newest version there is."
+#~ msgstr ""
+#~ "Construit pour Tumbleweed, et parfois la version la plus récente qui "
+#~ "existe."
+
+#~ msgid "One person keeps it, and nobody else reviews it."
+#~ msgstr "Une seule personne le maintient, et personne d'autre ne le vérifie."
+
+#~ msgid "It can stop being updated at any time."
+#~ msgstr "Il peut cesser d'être mis à jour à tout moment."
+
+#~ msgid "It adds a repository: its libraries can replace openSUSE's."
+#~ msgstr ""
+#~ "Il ajoute un dépôt : ses bibliothèques peuvent remplacer celles "
+#~ "d'openSUSE."
+
+#~ msgid "Straight from the authors, as soon as they release it."
+#~ msgstr "Directement des auteurs, dès qu'ils le publient."
+
+#~ msgid "Signed with the authors' key; it updates with your usual updates."
+#~ msgstr ""
+#~ "Signé avec la clé des auteurs ; il se met à jour avec vos mises à jour "
+#~ "habituelles."
+
+#~ msgid "openSUSE does not review it."
+#~ msgstr "openSUSE ne le vérifie pas."
+
+#~ msgid "It adds the repository of another company or project."
+#~ msgstr "Il ajoute le dépôt d'une autre entreprise ou d'un autre projet."
+
+#~ msgid "Straight from the authors, signed with their key."
+#~ msgstr "Directement des auteurs, signé avec leur clé."
+
+#~ msgid ""
+#~ "Made for Fedora or Red Hat: library names can differ in openSUSE, so it "
+#~ "can fail to install."
+#~ msgstr ""
+#~ "Fait pour Fedora ou Red Hat : les noms des bibliothèques peuvent différer "
+#~ "dans openSUSE, donc l'installation peut échouer."
+
+#~ msgid "Straight from the authors."
+#~ msgstr "Directement des auteurs."
+
+#~ msgid ""
+#~ "“Programs from the web” can follow it and tell you when there is a new "
+#~ "version."
+#~ msgstr ""
+#~ "« Programmes du web » peut le suivre et vous dire quand il y a une "
+#~ "nouvelle version."
+
+#~ msgid "No repository: it only updates through Zypp Desk."
+#~ msgstr "Pas de dépôt : il ne se met à jour que par Zypp Desk."
+
+#~ msgid "Often not signed, so rpm cannot confirm who made it."
+#~ msgstr "Souvent non signé, donc rpm ne peut pas confirmer qui l'a fait."
+
+#~ msgid "Straight from the authors' own server."
+#~ msgstr "Directement du serveur des auteurs."
+
+#~ msgid "It runs apart from the system."
+#~ msgstr "Elle fonctionne à part du système."
+
+#~ msgid ""
+#~ "Not reviewed by Flathub; it adds the authors' remote to your user "
+#~ "installation."
+#~ msgstr ""
+#~ "Non vérifiée par Flathub ; elle ajoute le dépôt distant des auteurs à "
+#~ "votre installation utilisateur."
+
+#~ msgid "Maybe the authors' own site."
+#~ msgstr "Peut-être le site des auteurs."
+
+#~ msgid ""
+#~ "Found only by its name: nobody checked that the site belongs to the "
+#~ "authors."
+#~ msgstr ""
+#~ "Trouvé seulement par son nom : personne n'a vérifié que le site "
+#~ "appartient aux auteurs."
+
+#~ msgid "Its packages could not be checked: Zypp Desk does not add it."
+#~ msgstr "Ses paquets n'ont pas pu être vérifiés : Zypp Desk ne l'ajoute pas."
+
+#~ msgid "Built for Tumbleweed too, so the dependencies fit."
+#~ msgstr ""
+#~ "Construit aussi pour Tumbleweed, donc les dépendances correspondent."
+
+#~ msgid ""
+#~ "Made by one person or team on Fedora's build service; nobody at openSUSE "
+#~ "reviews it."
+#~ msgstr ""
+#~ "Fait par une personne ou une équipe sur le service de construction de "
+#~ "Fedora ; personne chez openSUSE ne le vérifie."
+
+#~ msgid "Sometimes the only package there is."
+#~ msgstr "Parfois le seul paquet qui existe."
+
+#~ msgid ""
+#~ "Built for Fedora, not for openSUSE: it can fail to install or break other "
+#~ "programs."
+#~ msgstr ""
+#~ "Construit pour Fedora, pas pour openSUSE : l'installation peut échouer ou "
+#~ "casser d'autres programmes."
+
+#~ msgid "Made by one person or team; nobody at openSUSE reviews it."
+#~ msgstr ""
+#~ "Fait par une personne ou une équipe ; personne chez openSUSE ne le "
+#~ "vérifie."
+
+#~ msgid "Signed by its makers."
+#~ msgstr "Signé par ceux qui l'ont fait."
+
+#~ msgid "Not signed, so rpm cannot confirm who made it."
+#~ msgstr "Non signé, donc rpm ne peut pas confirmer qui l'a fait."
+
+#~ msgid ""
+#~ "zypp.conf has a minimum download speed (Settings › How zypper works). A "
+#~ "server that stays slower is left for the next one of the list; when every "
+#~ "server is slower, the download stops and nothing is installed."
+#~ msgstr ""
+#~ "zypp.conf a une vitesse de téléchargement minimale (Paramètres › "
+#~ "Fonctionnement de zypper). Un serveur qui reste plus lent est abandonné "
+#~ "pour le suivant de la liste ; quand tous les serveurs sont plus lents, le "
+#~ "téléchargement s'arrête et rien n'est installé."
+
+#~ msgid ""
+#~ "Nothing, if the download went on. If it stopped, your connection may be "
+#~ "slower than the minimum: choose a lower one, or “No minimum”, and try "
+#~ "again."
+#~ msgstr ""
+#~ "Rien, si le téléchargement a continué. S'il s'est arrêté, votre connexion "
+#~ "est peut-être plus lente que le minimum : choisissez-en un plus bas, ou "
+#~ "« Aucun minimum », et réessayez."
+
+#, python-brace-format
+#~ msgid ""
+#~ "Careful: the minimum download speed is {minimum} (Settings › How zypper "
+#~ "works), and the fastest server gave {best} in this test. If the "
+#~ "connection stays this slow, zypper stops the download and installs "
+#~ "nothing."
+#~ msgstr ""
+#~ "Attention : la vitesse de téléchargement minimale est de {minimum} "
+#~ "(Paramètres › Fonctionnement de zypper), et le serveur le plus rapide a "
+#~ "donné {best} lors de ce test. Si la connexion reste aussi lente, zypper "
+#~ "arrête le téléchargement et n'installe rien."
+
+#~ msgid ""
+#~ "Before downloading packages, Zypp Desk tests the servers of the "
+#~ "repositories and does not use the ones that are much slower than the "
+#~ "others or do not have today's files. It takes a few seconds and a few MiB "
+#~ "of data: on a phone's data you may want it off."
+#~ msgstr ""
+#~ "Avant de télécharger des paquets, Zypp Desk teste les serveurs des dépôts "
+#~ "et n'utilise pas ceux qui sont beaucoup plus lents que les autres ou qui "
+#~ "n'ont pas les fichiers d'aujourd'hui. Cela prend quelques secondes et "
+#~ "quelques Mio de données : avec les données mobiles, vous voudrez peut-"
+#~ "être le désactiver."
+
+#~ msgid ""
+#~ "Before downloading, Zypp Desk asks each server of the repositories for 1 "
+#~ "MiB and does not use, for this download, the ones that do not answer, do "
+#~ "not have today's files or are four times slower than the fastest. Testing "
+#~ "asks for no password; leaving servers aside asks for the administrator "
+#~ "password, like the other steps. Settings › Downloads turns it off."
+#~ msgstr ""
+#~ "Avant de télécharger, Zypp Desk demande 1 Mio à chaque serveur des dépôts "
+#~ "et, pour ce téléchargement, n'utilise pas ceux qui ne répondent pas, qui "
+#~ "n'ont pas les fichiers d'aujourd'hui ou qui sont quatre fois plus lents "
+#~ "que le plus rapide. Le test ne demande aucun mot de passe ; pour mettre "
+#~ "des serveurs de côté, il faut le mot de passe administrateur, comme pour "
+#~ "les autres étapes. Cela se désactive dans Paramètres › Téléchargements."
+
+#~ msgid "Minimum download speed"
+#~ msgstr "Vitesse de téléchargement minimale"
+
+#~ msgid ""
+#~ "If a server stays slower than this for a minute, zypper takes the file "
+#~ "from the next one."
+#~ msgstr ""
+#~ "Si un serveur reste plus lent pendant une minute, zypper prend le fichier "
+#~ "sur le suivant."
+
+#~ msgid ""
+#~ "For a server that answers but sends very slowly. Careful: if your "
+#~ "connection is slower than this, every server is, and the download stops "
+#~ "without installing anything. Choose a speed well below what your "
+#~ "connection gives."
+#~ msgstr ""
+#~ "Pour un serveur qui répond mais envoie très lentement. Attention : si "
+#~ "votre connexion est plus lente, tous les serveurs le sont, et le "
+#~ "téléchargement s'arrête sans rien installer. Choisissez une vitesse bien "
+#~ "inférieure à celle de votre connexion."
+
+#, python-brace-format
+#~ msgid ""
+#~ "In the last server test ({when}), the fastest gave {speed}: up to {safe} "
+#~ "leaves room."
+#~ msgstr ""
+#~ "Lors du dernier test des serveurs ({when}), le plus rapide a donné "
+#~ "{speed} : jusqu'à {safe}, il reste de la marge."
+
+#, python-brace-format
+#~ msgid ""
+#~ "In the last server test ({when}), the fastest gave {speed}: better "
+#~ "without a minimum."
+#~ msgstr ""
+#~ "Lors du dernier test des serveurs ({when}), le plus rapide a donné "
+#~ "{speed} : mieux vaut ne pas mettre de minimum."
 
 #~ msgid "Zypp Desk: none of these repositories has a list of mirrors to test."
 #~ msgstr "Zypp Desk : aucun de ces dépôts n'a de liste de serveurs à tester."

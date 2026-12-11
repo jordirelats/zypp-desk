@@ -1,4 +1,35 @@
 -------------------------------------------------------------------
+Fri Dec 11 13:49:38 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 1.3.0: the minimum download speed is automatic
+  * After the servers' test, Zypp Desk works out a minimum download
+    speed for the downloads right after it, with twice the room for
+    the fastest server of the slowest repository and for each
+    connection of the line (500 kB/s at the most; none on a very slow
+    line). A server that stays slower for a minute is left for the
+    next one, also one that a redirection sends a file to
+  * The root helper takes --min-speed N with a zypper command that
+    downloads packages: it writes the minimum in
+    /etc/zypp/zypp.conf.d/99-zypp-desk-this-download.conf just before
+    zypper starts and deletes it when zypper ends. One left behind is
+    deleted by the next helper, by zypp-desk-refresh and at the next
+    start of the computer (tmpfiles.d)
+  * When every server stays below it (zypper's exit code 8 with curl's
+    code 28: nothing was installed), the same step runs once more at
+    once, without a minimum
+  * A minimum of your own in zypp.conf is kept, and then Zypp Desk
+    sets none. Settings › How zypper works no longer has the row of
+    1.2.0
+  * The box “Test the servers”, the results window and Settings ›
+    Downloads say the minimum
+  * “Look for new updates” in the tray always answers: how many
+    updates, which ones are new, or that nothing is new. Its ten
+    minutes between two checks now hold also after a check that went
+    well. The window “Search the internet” is freed once (it was freed
+    twice, an error in the journal)
+  * Translations: Catalan, German and French complete
+
+-------------------------------------------------------------------
 Fri Dec 11 12:54:22 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 1.2.0: a minimum download speed, the safety net for a server that

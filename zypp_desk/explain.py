@@ -150,11 +150,12 @@ def _rules():
            "(its timer, when it is on, refreshes the repositories every six hours), or zypper in a terminal."),
          _("Wait a moment and try again. At the bottom left, Zypp Desk says which program is using it.")),
         (_TOO_SLOW_RX, WARN, _too_slow_title(),
-         _("zypp.conf has a minimum download speed (Settings › How zypper works). A server that stays slower is left "
-           "for the next one of the list; when every server is slower, the download stops and nothing is "
-           "installed."),
-         _("Nothing, if the download went on. If it stopped, your connection may be slower than the minimum: "
-           "choose a lower one, or “No minimum”, and try again.")),
+         _("The download had a minimum speed: the one Zypp Desk sets after testing the servers, or one in zypp.conf "
+           "(download.min_download_speed). A server that stays slower is left for the next one of the list; when "
+           "every server is slower, the download stops and nothing is installed."),
+         _("Nothing, if the download went on, or if Zypp Desk downloaded once more without a minimum. If it stopped "
+           "with a minimum of your own in zypp.conf, your connection may be slower than it: lower it, or delete it, "
+           "and try again.")),
         (_MISSING_RX, WARN, _missing_title(),
          _("The server of a repository (one of its mirrors) does not have a file that the repository's list on "
            "your computer names. Usually that mirror is still copying a new version, or your list is older than "

@@ -8,7 +8,7 @@
 # /usr/libexec/zypp-desk on Tumbleweed, Slowroll and Leap 16, where runner.HELPER_PATHS looks first
 %define helperdir %{_libexecdir}/%{name}
 Name:           zypp-desk
-Version:        1.2.0
+Version:        1.3.0
 Release:        0
 Summary:        Every zypper feature in a window
 License:        GPL-3.0-or-later
@@ -108,6 +108,8 @@ sed -e 's|@HELPER@|%{helperdir}/%{name}-helper|' \
 # the system timer that refreshes the repositories as root (never installs anything); off until it is turned on
 # in Zypp Desk (Settings › Notifications): the package does not turn services on by itself
 install -D -m 0755 helper/%{name}-refresh %{buildroot}%{helperdir}/%{name}-refresh
+# the minimum download speed of one download lives only while it runs: one left behind goes at the next start
+install -D -m 0644 data/%{name}.tmpfiles %{buildroot}%{_tmpfilesdir}/%{name}.conf
 install -d %{buildroot}%{_unitdir}
 sed 's|@REFRESH@|%{helperdir}/%{name}-refresh|' data/%{name}-refresh.service \
   > %{buildroot}%{_unitdir}/%{name}-refresh.service
@@ -148,6 +150,7 @@ done
 
 %post
 %service_add_post %{name}-refresh.service %{name}-refresh.timer %{name}-check.service
+%tmpfiles_create %{_tmpfilesdir}/%{name}.conf
 
 %preun
 %service_del_preun %{name}-refresh.service %{name}-refresh.timer %{name}-check.service
@@ -188,6 +191,7 @@ find . -name '__pycache__' -prune -exec rm -rf {} +
 %{_unitdir}/%{name}-refresh.service
 %{_unitdir}/%{name}-refresh.timer
 %{_unitdir}/%{name}-check.service
+%{_tmpfilesdir}/%{name}.conf
 %dir %{_sysconfdir}/%{name}
 %ghost %{_sysconfdir}/%{name}/download-ahead
 # CacheDirectory= of the refresh and check services (systemd makes it; fwupdmgr may keep its downloads there)

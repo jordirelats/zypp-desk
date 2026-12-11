@@ -45,11 +45,13 @@ sudo sh -c 'install -D -o root -g root -m 0755 "$1" "$2" && install -D -o root -
             install -D -o root -g root -m 0644 "${10}" "$9/zypp-desk-refresh.timer" &&
             install -D -o root -g root -m 0644 "${11}" "$9/zypp-desk-check.service" &&
             install -o root -g root -m 0755 "${13}" "${14}" && install -d -o root -g root -m 0700 /var/cache/zypp-desk &&
+            install -D -o root -g root -m 0644 "${15}" /etc/tmpfiles.d/zypp-desk.conf &&
             rm -f "${12}" &&
             systemctl daemon-reload && systemctl enable --now zypp-desk-refresh.timer' \
   sh "$SRC/helper/zypp-desk-helper" "$HELPER" "$tmp" "$POLICY" "$OLD_POLICY" \
      "$SRC/helper/zypp-desk-refresh" "$REFRESH" "$service" "$UNITS" "$SRC/data/zypp-desk-refresh.timer" \
-     "$check" "/etc/polkit-1/rules.d/50-$APP_ID.rules" "$SRC/helper/zypp-desk-check-now" "$CHECK_NOW"
+     "$check" "/etc/polkit-1/rules.d/50-$APP_ID.rules" "$SRC/helper/zypp-desk-check-now" "$CHECK_NOW" \
+     "$SRC/data/zypp-desk.tmpfiles"
 
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps"
 cp "$SRC/data/icons/$APP_ID.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/$APP_ID.svg"

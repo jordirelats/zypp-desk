@@ -6,7 +6,7 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 1.2.** Looking after another computer at home over SSH, screenshots
+> **Status: 1.3.** Looking after another computer at home over SSH, screenshots
 > and ratings of programs, installing a program from openSUSE or Flathub, what a new Tumbleweed brings
 > and its new bugs, Leap and Slowroll, drivers and what the hardware does not need, a health check,
 > moving to another computer, AppImages, searching, package details, the change queue with

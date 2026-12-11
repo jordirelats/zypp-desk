@@ -66,7 +66,7 @@ import unicodedata
 
 ZYPPER = "/usr/bin/zypper"
 # The window compares this with its own version and asks to reinstall the helper when they differ.
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 RPM = "/usr/bin/rpm"
 HISTORY = "/var/log/zypp/history"
 
@@ -116,6 +116,13 @@ SNAPPER_YES_NO = {"TIMELINE_CREATE"}
 RPMKEYS = "/usr/bin/rpmkeys"
 SHIPPED_KEYS = "/usr/lib/rpm/gnupg/keys"  # the keys openSUSE ships (openSUSE-build-key): never deleted from here
 ZYPP_DROPIN = "/etc/zypp/zypp.conf.d/50-zypp-desk.conf"
+# The minimum download speed of one download (--min-speed), only while its zypper runs: libzypp reads zypp.conf when
+# zypper starts. Deleted when that zypper ends, by every later helper and at every start of the computer
+# (tmpfiles.d: r). Named last, so that it wins over the other files of the folder.
+SPEED_DROPIN = "/etc/zypp/zypp.conf.d/99-zypp-desk-this-download.conf"
+MIN_SPEED_RANGE = (1_000, 10_000_000)  # bytes per second
+# the zypper subcommands that download packages: the only ones --min-speed goes with
+DOWNLOADING = {"install", "update", "dist-upgrade", "patch", "install-new-recommends", "source-install"}
 AHEAD_FLAG = "/etc/zypp-desk/download-ahead"  # read by zypp-desk-refresh (the timer): also download the updates
 NUM_RE = re.compile(r"[1-9][0-9]{0,6}")
 KERNEL_CHOICES = {"latest,running", "latest,latest-1,running", "latest,latest-1,latest-2,running",
@@ -575,11 +582,45 @@ def use_copies(args, copies):
     return out
 
 
-def run_zypper(args, lang):
-    """zypper as a child, so that the window can stop it (run_child)."""
-    check_zypper_args(args)
+def run_zypper(args, lang, min_speed=None):
+    """zypper as a child, so that the window can stop it (run_child). min_speed: the minimum download speed of this
+    download only (bytes per second), in SPEED_DROPIN while zypper runs."""
+    i = check_zypper_args(args)
+    if min_speed is not None and SUBCOMMAND_NAMES.get(args[i], args[i]) not in DOWNLOADING:
+        die("--min-speed only goes with a zypper command that downloads packages")
     keep_mirror_lists()
-    run_child([ZYPPER, *args], clean_env(lang))
+    if min_speed is not None:  # just before zypper starts (another helper deletes one it finds)
+        write_root_file(SPEED_DROPIN, speed_dropin_text(min_speed))
+    try:
+        run_child([ZYPPER, *args], clean_env(lang))
+    finally:
+        if min_speed is not None:
+            remove_root_file(SPEED_DROPIN)
+
+
+def check_min_speed(value):
+    """--min-speed N: bytes per second, digits only, in MIN_SPEED_RANGE."""
+    if not ASCII_NUM.fullmatch(value or "") or not MIN_SPEED_RANGE[0] <= int(value) <= MIN_SPEED_RANGE[1]:
+        die(f"--min-speed takes a number of bytes per second from {MIN_SPEED_RANGE[0]} to {MIN_SPEED_RANGE[1]}")
+    return int(value)
+
+
+def speed_dropin_text(min_speed):
+    return ("# Written by Zypp Desk for the download that runs now, after it tested the servers: a server slower than\n"
+            "# this for a minute is left for the next one. Zypp Desk deletes this file when that download ends, and it\n"
+            "# is deleted at every start of the computer. If you see it while Zypp Desk is not working, delete it.\n"
+            f"[main]\ndownload.min_download_speed = {int(min_speed)}\n")
+
+
+def forget_speed_dropin():
+    """A SPEED_DROPIN left behind (the helper was killed): zypper read it when it started, so deleting it never
+    changes a download that runs."""
+    try:
+        st = os.lstat(SPEED_DROPIN)
+    except OSError:
+        return
+    if stat.S_ISREG(st.st_mode) or stat.S_ISLNK(st.st_mode):
+        remove_root_file(SPEED_DROPIN)
 
 
 def check_flatpak_args(args):
@@ -675,7 +716,7 @@ def parse_batch(argv):
 def step_verb(step):
     """The command of a step of a batch, after its --lang and --file options."""
     i = 0
-    while i + 1 < len(step) and step[i] in ("--lang", "--file"):
+    while i + 1 < len(step) and step[i] in ("--lang", "--min-speed", "--file"):
         i += 2
     return step[i] if i < len(step) else ""
 
@@ -706,6 +747,7 @@ def batch(mode, argv):
     mark, steps = parse_batch(argv)
     if os.geteuid() != 0:
         die("must run as root (through pkexec)")
+    forget_speed_dropin()
     if any(os.isatty(fd) for fd in (0, 1, 2)):  # see main
         print(HELPER_MARK, flush=True)
     quiet_input()
@@ -1141,6 +1183,10 @@ def main(argv):
         argv = argv[2:]
         if not LANG_RE.fullmatch(lang):
             die("invalid language")
+    min_speed = None
+    if len(argv) >= 2 and argv[0] == "--min-speed":
+        min_speed = check_min_speed(argv[1])
+        argv = argv[2:]
     decls = []
     while len(argv) >= 2 and argv[0] == "--file":
         sha, sep, path = argv[1].partition(":")
@@ -1160,6 +1206,10 @@ def main(argv):
     if any(os.isatty(fd) for fd in (0, 1, 2)) and not os.environ.get(IN_BATCH):
         print(HELPER_MARK, flush=True)
     verb, rest = argv[0], argv[1:]
+    if min_speed is not None and verb != "zypper":
+        die("--min-speed only goes with zypper")
+    if not os.environ.get(IN_BATCH):
+        forget_speed_dropin()
     if decls and verb != "zypper":
         die("--file only goes with zypper")
     if decls and mode != "trust":
@@ -1177,7 +1227,7 @@ def main(argv):
     if verb == "zypper":
         copies, folder = take_files(decls)
         try:
-            run_zypper(use_copies(rest, copies), lang)
+            run_zypper(use_copies(rest, copies), lang, min_speed)
         finally:
             if folder:
                 shutil.rmtree(folder, ignore_errors=True)

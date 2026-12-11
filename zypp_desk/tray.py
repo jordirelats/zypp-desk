@@ -525,8 +525,8 @@ def answer_text(before, after, refresh_error=None, now=None):
             lines.append(ngettext("{n} update in all.", "{n} updates in all.", n).format(n=n))
     elif n:
         summary = _("Nothing new")
-        lines = [ngettext("The same {n} update is still waiting.", "The same {n} updates are still waiting.", n)
-                 .format(n=n)]
+        lines = [ngettext("Still {n} update waiting, the same as before.",
+                          "Still {n} updates waiting, the same as before.", n).format(n=n)]
     else:
         summary = _("Everything is up to date")
         lines = []

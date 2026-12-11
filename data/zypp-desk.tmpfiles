@@ -1,0 +1,3 @@
+# Zypp Desk: the minimum download speed of one download (the helper's --min-speed) is a zypp.conf file that only
+# lives while that download runs. One left behind, because the computer stopped in the middle, goes at the next start.
+r /etc/zypp/zypp.conf.d/99-zypp-desk-this-download.conf

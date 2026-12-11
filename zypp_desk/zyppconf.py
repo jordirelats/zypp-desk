@@ -53,6 +53,9 @@ class Spec:
     default: str  # libzypp's built-in value ('man 5 zypp.conf')
     choices: tuple = ()  # the values Zypp Desk may write (bool: "true", "false")
     expert: bool = False  # the manual marks it "[Expert Only!]"
+    # read (and kept when it is set), but no row of the card: Zypp Desk sets it by itself (the minimum download
+    # speed: mirrors.automatic_minimum, for each download after the servers' test)
+    hidden: bool = False
 
 
 SETTINGS = [
@@ -64,8 +67,10 @@ SETTINGS = [
     Spec("download.max_download_speed", "choice", "0",
          ("0", "1000000", "2000000", "5000000", "10000000", "20000000", "50000000")),
     # a server that stays slower than this for download.min_download_speed_time (60 s) is left for the next one of
-    # its list; when every server is, the download stops and nothing is installed (zypper-gui/servidor-lent)
-    Spec("download.min_download_speed", "choice", "0", MIN_SPEEDS),
+    # its list; when every server is, the download stops and nothing is installed (zypper-gui/servidor-lent). No row
+    # since 1.3.0: Zypp Desk sets it for each download after the servers' test (mirrors.automatic_minimum); one set
+    # in zypp.conf by hand is read, and then Zypp Desk sets none
+    Spec("download.min_download_speed", "choice", "0", MIN_SPEEDS, hidden=True),
     Spec("solver.dupAllowVendorChange", "bool", "false", ("true", "false"), expert=True),
     Spec("solver.cleandepsOnRemove", "bool", "false", ("true", "false"), expert=True),
 ]
@@ -320,6 +325,15 @@ def minimum_speed(etc=ETC, usr=USR):
     except Exception:  # noqa: BLE001 - a warning that cannot be given is no reason to stop anything
         return 0
     return int(v) if re.fullmatch(r"[0-9]{1,10}", v) else 0
+
+
+def connections(etc=ETC, usr=USR):
+    """How many files libzypp downloads at once (download.max_concurrent_connections; 5 when it cannot be read)."""
+    try:
+        v = Snapshot(etc, usr).effective()["download.max_concurrent_connections"]["value"]
+    except Exception:  # noqa: BLE001 - libzypp's default
+        return 5
+    return max(1, int(v)) if re.fullmatch(r"[0-9]{1,4}", v) else 5
 
 
 def safe_minimum(best):

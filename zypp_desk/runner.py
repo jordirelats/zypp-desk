@@ -67,6 +67,12 @@ STOPPABLE_ROOT = {"zypper", "flatpak-system"}
 STOPPED_CODES = {105, 130, -1, 2}
 FLATPAK_PROGRAMS = {"flatpak", "flatpak-system"}
 MAX_BATCH = 64  # steps in one call of the helper (its MAX_STEPS)
+# A download with a minimum speed (Step.min_speed) that stopped because every server stayed slower: zypper's exit
+# code then (the commit was given up: nothing was installed), and what libzypp says, in any language (curl's
+# "timeout" code, 28: the minimum speed, or a server that does not answer at all)
+SLOW_EXIT = 8
+SLOW_RE = re.compile(r"\bCurl error (\(28\)|28\b)|Operation too slow")
+MIN_SPEED_HELPER = (1, 3, 0)  # the first helper that takes --min-speed
 BATCH_LINE = re.compile(r"(READY|DONE (-?[0-9]{1,4})) ====\r?\n")
 # what polkit's own agent (pkexec's, on the terminal of the other computer) says: hidden, the window asks instead
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
@@ -254,6 +260,16 @@ def helper_too_old(path, version=None):
         return True
     m = re.match(r"(\d+)\.(\d+)\.(\d+)", v)
     return bool(m) and tuple(map(int, m.groups())) < (1, 0, 0)
+
+
+def helper_at_least(path, wanted):
+    """True when the installed helper is this version (a tuple) or newer; also a development copy, whose version
+    cannot be read as numbers."""
+    v = helper_version(path)
+    if not v:
+        return False
+    m = re.match(r"(\d+)\.(\d+)\.(\d+)", v)
+    return not m or tuple(map(int, m.groups())) >= tuple(wanted)
 
 
 def helper_version(path=None, strict=False):
@@ -452,6 +468,9 @@ class Step:
         # parts names them ("Part 2"); None: the band names it by what it does
         self.phase = phase
         self.label = label or self.display()
+        # the minimum download speed of this zypper step (bytes per second), given by the servers' test before it
+        # (mirrors.py): the helper writes it in zypp.conf while this zypper runs. Never on another computer.
+        self.min_speed = None
         self.state = "pending"  # pending, running, done, failed, skipped
         self.code = None
         self._chunks = []
@@ -510,6 +529,11 @@ class Prep:
 
     def stopped(self):
         return self._runner._stop_now or self._runner.proc is not self._token
+
+    def later_steps(self):
+        """The steps of the run after the one being prepared (it may give them settings: Step.min_speed)."""
+        r = self._runner
+        return list(r.steps[r.index + 1:]) if r.proc is self._token else []
 
 
 class Runner(QObject):
@@ -761,6 +785,8 @@ class Runner(QObject):
             if last > self.index:
                 self._batch = _Batch(self.index, last)
                 steps = self.steps[self.index:last + 1]
+                for s_ in steps:  # a step of a batch is not run again alone (_slow_again): it has no minimum
+                    s_.min_speed = None
                 proc = self.proc  # the SHA-256 of their files first, away from the window's thread
                 tasks.run_async(files_of_batch, steps,
                                 on_done=lambda r, e, proc=proc, h=helper: self._launch_batch(proc, h, r, e))
@@ -791,7 +817,13 @@ class Runner(QObject):
             return
         if trust.needed(st):
             self.note.emit(trust.note(st), "info")
-        self.proc.start("/usr/bin/pkexec", [helper, trust.mode(st), "--lang", st.lang, *file_args(hashes),
+        speed = []
+        if st.min_speed and st.program == "zypper":
+            if helper_at_least(helper, MIN_SPEED_HELPER):
+                speed = ["--min-speed", str(int(st.min_speed))]
+            else:  # a helper from before 1.3.0 (the package not updated yet): the download goes without it
+                st.min_speed = None
+        self.proc.start("/usr/bin/pkexec", [helper, trust.mode(st), "--lang", st.lang, *speed, *file_args(hashes),
                                             st.program, *st.args])  # never a pkexec found earlier in PATH
 
     def _not_started(self, st):
@@ -1141,6 +1173,8 @@ class Runner(QObject):
         # one step alone, or the step of a batch that was running when the helper ended (the password was refused,
         # the connection was lost…): its end is the end of the call
         st = self.steps[self.index]
+        if self._slow_again(st, code):
+            return
         self._end_step(st, code, own=False, emit=False)
         self.proc.deleteLater()
         self.proc = None
@@ -1148,6 +1182,23 @@ class Runner(QObject):
         self._batch = None
         self.step_finished.emit(self.index, st.code)  # as before: the runner is no longer busy with it
         self._next()
+
+    def _slow_again(self, st, code):
+        """A download with a minimum speed stopped because every server stayed slower than it (the connection is
+        slower than the test said): nothing was installed, so the same step runs once more at once, without the
+        minimum. True when it does."""
+        if not (st.min_speed and st.program == "zypper" and st.root and code == SLOW_EXIT and self._batch is None
+                and not self._tty and not self.stop_sent and not self.stop_requested and not self._stop_now
+                and SLOW_RE.search(st.output)):
+            return False
+        st.min_speed = None
+        st.slow_again = True
+        self.proc.deleteLater()
+        self.proc = None
+        self.note.emit(_("Every server stayed below the minimum speed Zypp Desk had set for this download, so "
+                         "nothing was installed. It runs once more now, without a minimum."), "info")
+        self._start(st)  # the same step: step_started again, and its output starts again
+        return True
 
     def _end_step(self, st, code, own, emit=True):
         """A step ended with this exit code: its state, what the terminal says, step_finished (emit). own: the code

@@ -548,12 +548,14 @@ def step(only=None, why="", cond="always"):
 
     def prepare(prep):
         args, st.mirrors_result = _prepare(prep, only, why)
+        st.min_speed_set = _set_minimum(prep, st.mirrors_result)
         return args
 
     st.prepare = prepare
     st.band_title = _("Test the servers")
     st.band_cmd = _("Zypp Desk · 1 MiB from each server")
     st.mirrors_result = None
+    st.min_speed_set = None  # the minimum download speed it gave the downloads after it (bytes per second)
     st.mirrors_test = True
     st.mirrors_only, st.mirrors_why = only, why
     return st
@@ -601,6 +603,57 @@ def insert_for_queue(steps, settings, why=""):
     return out
 
 
+def automatic_minimum(result, connections=None):
+    """The minimum download speed for the downloads right after this test (bytes per second), or None for none: the
+    highest of zyppconf.MIN_SPEEDS that leaves twice the room twice over:
+    - to every repository: half the speed of the fastest server it still uses (the slowest repository decides);
+    - to the line: half of what the fastest server gave, shared by the files libzypp downloads at once (on a slow
+      line, each connection gets its part).
+    A server that stays slower for a minute (libzypp's download.min_download_speed_time) is left for the next one
+    of the list, also one that a redirection sends a file to (download.opensuse.org sends files to any mirror). If
+    every server is slower, the runner downloads once more without it (runner.Runner._slow_again)."""
+    from . import zyppconf
+    if not result or not result.get("answered"):
+        return None
+    bests = []
+    for r in result.get("repos", []):
+        best = max((s.get("speed") or 0 for s in r.get("servers", [])
+                    if s.get("status") == "ok" and s.get("verdict") == "in"), default=0)
+        if best:
+            bests.append(best)
+    if not bests:
+        return None
+    limit = min(min(bests) / 2, max(bests) / (2 * max(1, connections or zyppconf.connections())))
+    fits = [int(v) for v in zyppconf.MIN_SPEEDS if v != "0" and int(v) <= limit]
+    return fits[-1] if fits else None
+
+
+def _set_minimum(prep, result):
+    """After the test: the minimum download speed of the zypper steps after it that download (Step.min_speed: the
+    helper writes it in zypp.conf only while that zypper runs), unless zypp.conf already has one of yours.
+    Returns it, or None."""
+    from . import zyppconf
+    if result is None or prep.stopped() or zyppconf.minimum_speed():
+        return None
+    value = automatic_minimum(result)
+    if not value:
+        return None
+    later = [st for st in prep.later_steps() if downloads([st])]
+    if not later:
+        return None
+    for st in later:
+        st.min_speed = value
+    result["min_speed"] = value  # for the results window, and Settings › Downloads
+    try:
+        save(result)
+    except OSError:
+        pass
+    prep.say(_("Minimum speed for this download: {speed}. A server that stays slower for a minute is left for the "
+               "next one; if every server is that slow, Zypp Desk downloads once more without a minimum.").format(
+        speed=_kb(value)))
+    return value
+
+
 def _minimum_note(prep, result):
     """When zypp.conf has a minimum download speed and the fastest server of this test was not even twice as fast,
     the connection may be slower than it: if it stays so, zypper stops the download (nothing is installed)."""
@@ -608,13 +661,16 @@ def _minimum_note(prep, result):
     minimum, best = zyppconf.minimum_speed(), best_speed(result)
     if minimum and best and best < 2 * minimum:
         result["slow_line"] = dict(minimum=minimum, best=best)
-        prep.say(_("Careful: the minimum download speed is {minimum} (Settings › How zypper works), and the "
-                   "fastest server gave {best} in this test. If the connection stays this slow, zypper stops the "
-                   "download and installs nothing.").format(minimum=_kb(minimum), best=_kb(best)))
+        prep.say(_("Careful: zypp.conf has a minimum download speed of {minimum} (download.min_download_speed), "
+                   "and the fastest server gave {best} in this test. If the connection stays this slow, zypper stops "
+                   "the download and installs nothing.").format(minimum=_kb(minimum), best=_kb(best)))
 
 
 def _kb(bps):
     return _("{speed} kB/s").format(speed=round(bps / 1e3))
+
+
+kb_text = _kb  # a minimum speed in words (always whole kB/s)
 
 
 def _prepare(prep, only, why):
