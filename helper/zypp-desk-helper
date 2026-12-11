@@ -130,6 +130,7 @@ ZYPP_CONF = {
     "multiversion.kernels": lambda v: v in KERNEL_CHOICES,
     "download.max_concurrent_connections": lambda v: bool(ASCII_NUM.fullmatch(v)) and 1 <= int(v) <= 10,
     "download.max_download_speed": lambda v: bool(ASCII_NUM.fullmatch(v)) and int(v) <= 1_000_000_000,
+    "download.min_download_speed": lambda v: bool(ASCII_NUM.fullmatch(v)) and int(v) <= 1_000_000_000,
 }
 LANG_RE = re.compile(r"(C|POSIX|[A-Za-z]{2,3}(_[A-Za-z]{2})?)(\.[A-Za-z0-9-]+)?(@[A-Za-z]+)?")
 FPR_RE = re.compile(r"[0-9A-F]{40}|[0-9A-F]{64}")

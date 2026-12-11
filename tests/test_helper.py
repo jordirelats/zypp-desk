@@ -332,6 +332,22 @@ class Helper(unittest.TestCase):
         self.assertFalse(c.fresh(2000, 1000))  # the clock was set back
         self.assertFalse(c.fresh(None, 1000))
 
+    def test_zypp_conf_minimum_speed(self):
+        written = []
+        saved = H.write_root_file
+        H.write_root_file = lambda path, text, *a: written.append((path, text))
+        try:
+            H.zypp_conf(["download.min_download_speed=200000", "download.max_download_speed=0"])
+            for bad in ("download.min_download_speed=2e5", "download.min_download_speed=-1",
+                        "download.min_download_speed=" + "9" * 11, "download.min_download_speed_time=5"):
+                with self.assertRaises(SystemExit, msg=bad):
+                    H.zypp_conf([bad])
+        finally:
+            H.write_root_file = saved
+        self.assertEqual(len(written), 1)
+        self.assertEqual(written[0][0], H.ZYPP_DROPIN)
+        self.assertIn("download.min_download_speed = 200000\n", written[0][1])
+
     def test_check_now_takes_no_arguments(self):
         prog = os.path.join(TOP, "helper", "zypp-desk-check-now")
         p = subprocess.run([sys.executable, "-I", prog, "--now"], capture_output=True, text=True)

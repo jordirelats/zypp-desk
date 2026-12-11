@@ -32,6 +32,9 @@ def _texts():
         "download.max_concurrent_connections": (_("Connections per download"),
                                                 _("zypper downloads several files at once, each from one server.")),
         "download.max_download_speed": (_("Maximum download speed"), _("So updates do not fill your connection.")),
+        zyppconf.MIN_SPEED: (_("Minimum download speed"),
+                             _("If a server stays slower than this for a minute, zypper takes the file from the next "
+                               "one.")),
         "solver.dupAllowVendorChange": (_("Allow changing vendor when updating"),
                                         _("For example, moving VLC from openSUSE to VideoLAN.")),
         "solver.cleandepsOnRemove": (_("Always remove what is no longer needed"),
@@ -50,6 +53,9 @@ def _tooltips():
                                                  "connections are gentler with a slow network."),
         "download.max_download_speed": _("A limit leaves room for a video call or other downloads while zypper "
                                          "is working."),
+        zyppconf.MIN_SPEED: _("For a server that answers but sends very slowly. Careful: if your connection is slower "
+                              "than this, every server is, and the download stops without installing anything. "
+                              "Choose a speed well below what your connection gives."),
         "solver.dupAllowVendorChange": _("Off is safer: an update (dup) keeps every package from the vendor it "
                                          "came from, so packages from VideoLAN or Packman are not replaced. "
                                          "For one update only, there is zypper's option --allow-vendor-change."),
@@ -83,11 +89,21 @@ def speed_label(value):
     return _("Other: {value}").format(value=value)
 
 
+def minimum_label(value):
+    if value == "0":
+        return _("No minimum")
+    if value.isdigit() and int(value) < 1000000 and int(value) % 1000 == 0:
+        return _("{n} kB/s").format(n=int(value) // 1000)
+    return speed_label(value)
+
+
 def value_label(key, value):
     if key == "multiversion.kernels":
         return kernel_label(value)
     if key == "download.max_download_speed":
         return speed_label(value)
+    if key == zyppconf.MIN_SPEED:
+        return minimum_label(value)
     spec = zyppconf.SPECS[key]
     if value in spec.choices:
         return value
@@ -205,6 +221,10 @@ class SettingRow(QWidget):
         self.note.setStyleSheet(f"color: {ORANGE};")
         self.note.hide()
         text.addWidget(self.note)
+        self.hint = muted("", self)  # what the last server test measured (the minimum speed only)
+        self.hint.setWordWrap(True)
+        self.hint.hide()
+        text.addWidget(self.hint)
         h.addLayout(text, 1)
         if spec.kind == "bool":
             self.control = Switch(self)
@@ -441,6 +461,30 @@ class ZyppConfCard(Card):
         self.problems.setVisible(bool(probs))
         self._pending_seen = self._pending_settings()
         self._reset_controls()
+        self._speed_hint()
+
+    def _speed_hint(self):
+        """Under the minimum speed: what the fastest server gave in the last test, and the highest minimum that
+        leaves room (none on another computer: the test is only made on this one)."""
+        from .. import host, mirrors
+        from .mirrorsdlg import speed_text, when_text
+        row = self.rows.get(zyppconf.MIN_SPEED)
+        res = None if host.is_remote() else mirrors.load()
+        best = mirrors.best_speed(res)
+        if row is None or not best:
+            if row is not None:
+                row.hint.hide()
+            return
+        safe = zyppconf.safe_minimum(best)
+        speed = speed_text(best).replace(" ", "\u00a0")  # a number and its unit never on two lines
+        if safe:
+            text = _("In the last server test ({when}), the fastest gave {speed}: up to {safe} leaves room.").format(
+                when=when_text(res["when"]), speed=speed, safe=minimum_label(safe).replace(" ", "\u00a0"))
+        else:
+            text = _("In the last server test ({when}), the fastest gave {speed}: better without a minimum.").format(
+                when=when_text(res["when"]), speed=speed)
+        row.hint.setText(text)
+        row.hint.show()
 
     # ---------------------------------------------------------- state
     def _pending(self):

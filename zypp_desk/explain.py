@@ -40,6 +40,18 @@ _MISSING_LEAD = re.compile(r"(Problem retrieving the package file|Problema obten
                            r"Download \(curl\) error for|Error de baixada \(curl\))", re.I)
 
 
+# curl's own words (never translated) when a server stays below zypp.conf's download.min_download_speed; then the
+# timeouts that follow when no server of the list was faster (libzypp's words, in English, Catalan, German, French)
+_TOO_SLOW_RX = r"Operation too slow\. Less than \d+ bytes/sec"
+_TOO_SLOW = re.compile(_TOO_SLOW_RX, re.I)
+_TIMEOUT = re.compile(r"(Timeout exceeded when accessing|Timeout reached Curl error|S'ha acabat el temps d'espera|"
+                      r"Zeitüberschreitung beim Zugriff|Temps maximal dépassé)", re.I)
+
+
+def _too_slow_title():
+    return _("A server sent more slowly than the minimum speed")
+
+
 def _missing_title():
     return _("A file was not found on the server")
 
@@ -137,6 +149,12 @@ def _rules():
          _("Only one program at a time can use zypper. It may be Zypp Desk's own refresh in the background "
            "(its timer, when it is on, refreshes the repositories every six hours), or zypper in a terminal."),
          _("Wait a moment and try again. At the bottom left, Zypp Desk says which program is using it.")),
+        (_TOO_SLOW_RX, WARN, _too_slow_title(),
+         _("zypp.conf has a minimum download speed (Settings › How zypper works). A server that stays slower is left "
+           "for the next one of the list; when every server is slower, the download stops and nothing is "
+           "installed."),
+         _("Nothing, if the download went on. If it stopped, your connection may be slower than the minimum: "
+           "choose a lower one, or “No minimum”, and try again.")),
         (_MISSING_RX, WARN, _missing_title(),
          _("The server of a repository (one of its mirrors) does not have a file that the repository's list on "
            "your computer names. Usually that mirror is still copying a new version, or your list is older than "
@@ -218,6 +236,7 @@ def explain(text):
     last = None
     lines = text.splitlines()
     missing_at = {i for i, line in enumerate(lines) if _MISSING.search(line)}
+    too_slow = any(_TOO_SLOW.search(line) for line in lines)
     for i, line in enumerate(lines):
         s = line.strip()
         if s.startswith("⋯"):
@@ -233,8 +252,10 @@ def explain(text):
             continue  # it only announces the missing file of the next lines
         if i in missing_at and i - 1 in missing_at:
             continue  # curl's "Error message: … returned error: 404" after "Error code: HTTP response: 404"
+        # the timeouts after a server was too slow: the minimum speed again, not "a repository did not answer"
+        slow_timeout = too_slow and bool(_TIMEOUT.search(s))
         for rx, sev, title, what, todo in rules:
-            if rx.search(s):
+            if (rx.pattern == _TOO_SLOW_RX) if slow_timeout else rx.search(s):
                 d = found.setdefault(title, dict(severity=sev, title=title, what=what, todo=todo, count=0, example=s))
                 d["count"] += 1
                 last = d

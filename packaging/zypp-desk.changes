@@ -1,4 +1,24 @@
 -------------------------------------------------------------------
+Fri Dec 11 12:54:22 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 1.2.0: a minimum download speed, the safety net for a server that
+  slows down in the middle of a download
+  * Settings › How zypper works has a new row, “Minimum download
+    speed” (zypp.conf's download.min_download_speed): no minimum (as
+    before), 20, 50, 100, 200 or 500 kB/s. A server that stays slower
+    for a minute is left for the next one of its list. Under the row,
+    what the fastest server gave in the last server test, and the
+    highest minimum that leaves room. The root helper accepts the key
+  * Before a download, when the fastest server of the test is not
+    twice as fast as the minimum, the box “Test the servers” turns
+    orange and the terminal says that zypper may stop the download
+  * When every server is slower than the minimum, the download stops
+    and nothing is installed: the warnings and the notice at the end
+    explain it as the minimum speed (lower it, or no minimum), not as
+    a repository that did not answer
+  * Translations: Catalan, German and French complete
+
+-------------------------------------------------------------------
 Fri Dec 11 10:57:40 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 1.2.0: fixes of a review from every side (security, zypper, code,

@@ -431,6 +431,12 @@ def counts(result):
     return len(rows), sum(1 for s in rows if s.get("verdict") != "in")
 
 
+def best_speed(result):
+    """The speed of the fastest server that gave its file in a test (bytes per second), 0 when none did."""
+    return max((s.get("speed") or 0 for r in (result or {}).get("repos", []) for s in r.get("servers", [])
+                if s.get("status") == "ok"), default=0)
+
+
 def drops(result):
     """[(alias, url)] of the mirrors left aside, that are still in libzypp's list."""
     out = []
@@ -595,6 +601,22 @@ def insert_for_queue(steps, settings, why=""):
     return out
 
 
+def _minimum_note(prep, result):
+    """When zypp.conf has a minimum download speed and the fastest server of this test was not even twice as fast,
+    the connection may be slower than it: if it stays so, zypper stops the download (nothing is installed)."""
+    from . import zyppconf
+    minimum, best = zyppconf.minimum_speed(), best_speed(result)
+    if minimum and best and best < 2 * minimum:
+        result["slow_line"] = dict(minimum=minimum, best=best)
+        prep.say(_("Careful: the minimum download speed is {minimum} (Settings › How zypper works), and the "
+                   "fastest server gave {best} in this test. If the connection stays this slow, zypper stops the "
+                   "download and installs nothing.").format(minimum=_kb(minimum), best=_kb(best)))
+
+
+def _kb(bps):
+    return _("{speed} kB/s").format(speed=round(bps / 1e3))
+
+
 def _prepare(prep, only, why):
     """(the helper's arguments or None, the result or None)."""
     tested_repos = repositories(only)
@@ -618,6 +640,7 @@ def _prepare(prep, only, why):
             if s.get("verdict") in ("slow", "missing", "error"):
                 prep.say("  " + _("{repo}: {server} is not used in this download ({why})").format(
                     repo=r["name"], server=s["host"], why=why_text(s)))
+    _minimum_note(prep, result)
     if not out:
         prep.say(ngettext("The server answered well: zypper uses it.",
                           "The {n} servers answered well: zypper uses them all.", tested).format(n=tested))

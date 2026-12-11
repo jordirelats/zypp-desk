@@ -2388,7 +2388,10 @@ class UpdatesPage(Page):
             text = html.escape(ngettext("{n} tested", "{n} tested", tested).format(n=tested) + " · " + (
                 ngettext("{n} not used in this download", "{n} not used in this download", aside).format(n=aside)
                 if aside else _("all of them used")))
-        box.set_state("warning" if st.state == "failed" else "done")
+        slow_line = st.state != "failed" and bool(res.get("slow_line"))
+        if slow_line:  # the terminal says the rest
+            text += " · " + html.escape(_("the connection is slower than the minimum speed"))
+        box.set_state("warning" if st.state == "failed" or slow_line else "done")
         lbl.setTextFormat(Qt.TextFormat.RichText)
         link = html.escape(pgettext("servers", "Show them")).replace(" ", "&nbsp;")  # one link, never two lines
         lbl.setText(text + "&nbsp;· <a href='#'>" + link + "</a>")

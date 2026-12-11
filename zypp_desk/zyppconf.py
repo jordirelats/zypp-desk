@@ -41,6 +41,8 @@ DROPIN_NAME = "50-zypp-desk.conf"
 DROPIN = ETC + "/" + STEM + ".d/" + DROPIN_NAME
 
 _WS = " \t\r\n\v\f"
+MIN_SPEED = "download.min_download_speed"
+MIN_SPEEDS = ("0", "20000", "50000", "100000", "200000", "500000")  # bytes per second
 _BAD_KEY_CHARS = set(":/?|,\\")
 
 
@@ -61,6 +63,9 @@ SETTINGS = [
     Spec("download.max_concurrent_connections", "int", "5", tuple(str(n) for n in range(1, 11))),
     Spec("download.max_download_speed", "choice", "0",
          ("0", "1000000", "2000000", "5000000", "10000000", "20000000", "50000000")),
+    # a server that stays slower than this for download.min_download_speed_time (60 s) is left for the next one of
+    # its list; when every server is, the download stops and nothing is installed (zypper-gui/servidor-lent)
+    Spec("download.min_download_speed", "choice", "0", MIN_SPEEDS),
     Spec("solver.dupAllowVendorChange", "bool", "false", ("true", "false"), expert=True),
     Spec("solver.cleandepsOnRemove", "bool", "false", ("true", "false"), expert=True),
 ]
@@ -77,8 +82,8 @@ def validate(key, value):
         return False
     if key == "download.max_concurrent_connections":
         return bool(_ASCII_NUM.fullmatch(value)) and 1 <= int(value) <= 10
-    if key == "download.max_download_speed":  # any speed, though the card offers only a few
-        return bool(_ASCII_NUM.fullmatch(value)) and int(value) <= 1_000_000_000
+    if key in ("download.max_download_speed", MIN_SPEED):  # any speed, though the card offers only a few
+        return bool(_ASCII_NUM.fullmatch(value)) and len(value) <= 10 and int(value) <= 1_000_000_000
     return value in SPECS[key].choices
 
 
@@ -102,7 +107,7 @@ def normalize(key, raw):
         return raw
     if spec.kind == "bool":
         return "true" if to_bool(raw) else "false"
-    if spec.kind == "int" or spec.key == "download.max_download_speed":
+    if spec.kind == "int" or spec.key in ("download.max_download_speed", MIN_SPEED):
         if re.fullmatch(r"[+-]?\d+", raw):
             return str(int(raw))
     return raw
@@ -301,6 +306,27 @@ class Snapshot:
                 break
             out.update(missing)
         return {s.key: out[s.key] for s in SETTINGS if s.key in out}  # in the order of SETTINGS
+
+
+# ------------------------------------------------------------------ the minimum download speed
+SAFE_MARGIN = 4  # a minimum this many times below the speed the server test measured leaves room
+
+
+def minimum_speed(etc=ETC, usr=USR):
+    """The minimum download speed libzypp uses now, in bytes per second (0: none). 0 when it cannot be read: this
+    is only used to warn."""
+    try:
+        v = Snapshot(etc, usr).effective()[MIN_SPEED]["value"]
+    except Exception:  # noqa: BLE001 - a warning that cannot be given is no reason to stop anything
+        return 0
+    return int(v) if re.fullmatch(r"[0-9]{1,10}", v) else 0
+
+
+def safe_minimum(best):
+    """The highest minimum of the card that leaves room when the fastest server of the test gave best (bytes per
+    second), or None when even the lowest one does not."""
+    ok = [v for v in MIN_SPEEDS if v != "0" and int(v) * SAFE_MARGIN <= best]
+    return ok[-1] if ok else None
 
 
 # ------------------------------------------------------------------ the API used by the card
