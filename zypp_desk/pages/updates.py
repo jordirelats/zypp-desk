@@ -2390,8 +2390,10 @@ class UpdatesPage(Page):
                 ngettext("{n} not used in this download", "{n} not used in this download", aside).format(n=aside)
                 if aside else _("all of them used")))
             if st.state != "failed" and getattr(st, "min_speed_set", None):
+                # one piece: non-breaking spaces, and a word joiner after the "/" of kB/s (Qt breaks a line
+                # there even inside <nobr> or white-space:pre)
                 text += " · " + html.escape(_("minimum {speed}").format(
-                    speed=mirrors.kb_text(st.min_speed_set))).replace(" ", "&nbsp;")
+                    speed=mirrors.kb_text(st.min_speed_set))).replace(" ", "&nbsp;").replace("/", "/\u2060")
         slow_line = st.state != "failed" and bool(res.get("slow_line"))
         if slow_line:  # the terminal says the rest
             text += " · " + html.escape(_("the connection is slower than the minimum speed"))
