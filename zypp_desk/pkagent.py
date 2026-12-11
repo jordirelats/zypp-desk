@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The administrator password when Zypp Desk is shown on another computer (02/12/2026).
+"""The administrator password when nobody else can ask for it (02/12/2026; any desktop since 11/12/2026).
 
-A window of this computer shown elsewhere (the other computer opened it with waypipe: "Open its window") runs in an
-SSH session. Plasma's agent of this computer is not there to ask for the password (it is on this computer's screen,
-or nobody is logged in), so pkexec would end with "No authentication agent found".
+Two cases:
+- A window of this computer shown elsewhere (the other computer opened it with waypipe: "Open its window") runs in an
+  SSH session. Plasma's agent of this computer is not there to ask for the password (it is on this computer's screen,
+  or nobody is logged in), so pkexec would end with "No authentication agent found".
+- A desktop without a password agent of its own: Plasma, GNOME, Xfce, LXQt… start one, but a plain window manager
+  (IceWM, the basic desktop the installer offers; Openbox, Sway, Hyprland…) does not. session_agent() tells.
 
 This agent is pkttyagent (part of polkit), registered for this window's process only (--process): pkexec is started
 by this window, so polkit asks this agent, and only for what this window starts. pkttyagent asks on a terminal: it
 gets a pseudo-terminal of its own, the window reads the question there and shows its own (pages/remote.py,
-ask_password), and writes the answer back. The password goes from the window to pkttyagent through that terminal
-and is never written anywhere.
+ask_password and ask_password_here), and writes the answer back. The password goes from the window to pkttyagent
+through that terminal and is never written anywhere.
 """
 
 import os
@@ -26,6 +29,97 @@ IDENTITY = re.compile(r"^\s*(\d+)[.:]\s+(.*)$")
 
 def available():
     return bool(shutil.which("pkttyagent") and shutil.which("setsid"))
+
+
+# ------------------------------------------------------------------ has this desktop an agent of its own?
+POLKIT = ("org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority", "org.freedesktop.PolicyKit1.Authority")
+PROBE_PATH = "/io/github/jordirelats/ZyppDesk/ProbeAgent"
+AGENT_EXISTS = "An authentication agent already exists"
+SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _run(argv, timeout=5):
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
+                           env=dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE=""))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r
+
+
+def session_id():
+    """The logind session polkit counts this window in, or None. logind's "auto" is the caller's own session or,
+    when it is in none (Plasma 6 starts programs outside the session), the user's graphical one: what polkit does for
+    a process too. Else XDG_SESSION_ID."""
+    loginctl = shutil.which("loginctl")
+    if loginctl:
+        r = _run([loginctl, "show-session", "auto", "-p", "Id", "--value"])
+        sid = r.stdout.strip() if r is not None and r.returncode == 0 else ""
+        if SESSION_ID.match(sid):
+            return sid
+    sid = os.environ.get("XDG_SESSION_ID", "")
+    return sid if SESSION_ID.match(sid) else None
+
+
+def session_agent():
+    """True when this desktop session has a password agent of its own (Plasma's, GNOME's, lxpolkit…), False when it
+    has none, None when it cannot be told (no session, no system bus, neither busctl nor gdbus).
+
+    polkit has no question for it. This asks polkit to register an agent for the session: with one there already,
+    polkit refuses ("An authentication agent already exists for the given subject") and nothing changes. With none,
+    the registration succeeds for busctl's own connection, which ends at once, and polkit forgets an agent whose
+    connection is gone. Nothing asks for a password meanwhile: no pkexec has been started by this window yet."""
+    sid = session_id()
+    if sid is None:
+        return None
+    busctl, gdbus = shutil.which("busctl"), shutil.which("gdbus")
+    if busctl:
+        argv = [busctl, "call", "--system", "--timeout=5", *POLKIT, "RegisterAuthenticationAgent", "(sa{sv})ss",
+                "unix-session", "1", "session-id", "s", sid, "C", PROBE_PATH]
+    elif gdbus:
+        argv = [gdbus, "call", "--system", "--timeout", "5", "--dest", POLKIT[0], "--object-path", POLKIT[1],
+                "--method", POLKIT[2] + ".RegisterAuthenticationAgent",
+                "('unix-session', {'session-id': <'%s'>})" % sid, "C", PROBE_PATH]
+    else:
+        return None
+    r = _run(argv, timeout=8)
+    if r is None:
+        return None
+    if r.returncode == 0:
+        return False
+    if AGENT_EXISTS.lower() in (r.stderr + r.stdout).lower():
+        return True
+    return None
+
+
+def identity(context):
+    """Whose password pkttyagent asks for, from its lines before the question ("Authenticating as: root", or
+    "Authenticating as: Jordi Relats (jordi)" where the administrators are a group): the user name, or None."""
+    for line in reversed(context or []):
+        m = re.match(r"^Authenticating as:\s*(.+?)\s*$", line)
+        if m:
+            who = m.group(1)
+            inner = re.search(r"\(([^()]+)\)\s*$", who)
+            return (inner.group(1) if inner else who).strip() or None
+    return None
+
+
+def desktop_name():
+    """The desktop as people call it ("IceWM", "Sway"), or "" when it is not known."""
+    known = {"icewm": "IceWM", "kde": "Plasma", "gnome": "GNOME", "xfce": "Xfce", "lxqt": "LXQt", "lxde": "LXDE",
+             "mate": "MATE", "x-cinnamon": "Cinnamon", "cinnamon": "Cinnamon", "budgie": "Budgie", "sway": "Sway",
+             "hyprland": "Hyprland", "openbox": "Openbox", "i3": "i3", "niri": "niri", "river": "river",
+             "labwc": "labwc", "wayfire": "Wayfire", "enlightenment": "Enlightenment", "fluxbox": "Fluxbox",
+             "windowmaker": "Window Maker", "awesome": "awesome", "bspwm": "bspwm", "qtile": "Qtile"}
+    for var in ("XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION"):
+        raw = os.environ.get(var, "")
+        for part in raw.split(":"):
+            word = os.path.basename(part.strip()).lower()
+            word = re.sub(r"[-_]session$", "", word)
+            if word in known:
+                return known[word]
+    raw = os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")[0].strip()
+    return raw if re.fullmatch(r"[A-Za-z][A-Za-z0-9 ._-]{0,23}", raw) else ""
 
 
 class TtyAgent(QObject):
