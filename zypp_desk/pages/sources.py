@@ -944,12 +944,8 @@ class SourcesPage(Page):
         self._scan_yum()
 
     def show_package(self, name):
-        page = self._page("packages")
-        if page is None or not name:
-            return
-        self.ctx.go("packages")
-        page.term.setText(name)
-        page.search()
+        if name:
+            self.ctx.show_program(name)
 
     # ================================================================ keys
     def import_key(self):

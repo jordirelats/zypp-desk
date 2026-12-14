@@ -13,6 +13,7 @@ zypp_desk/diskspace.py
 zypp_desk/distro.py
 zypp_desk/drivers.py
 zypp_desk/explain.py
+zypp_desk/finder.py
 zypp_desk/finished.py
 zypp_desk/firmware.py
 zypp_desk/flatpak.py
@@ -32,8 +33,11 @@ zypp_desk/pages/__init__.py
 zypp_desk/pages/appinfo.py
 zypp_desk/pages/apps.py
 zypp_desk/pages/bridges.py
+zypp_desk/pages/computer.py
+zypp_desk/pages/computer_facts.py
 zypp_desk/pages/drivers.py
 zypp_desk/pages/expert.py
+zypp_desk/pages/findpanel.py
 zypp_desk/pages/findrepo.py
 zypp_desk/pages/flatpak.py
 zypp_desk/pages/frame.py
@@ -53,6 +57,8 @@ zypp_desk/pages/packages.py
 zypp_desk/pages/pkgdetails.py
 zypp_desk/pages/prepared.py
 zypp_desk/pages/problems.py
+zypp_desk/pages/programlist.py
+zypp_desk/pages/programs.py
 zypp_desk/pages/remote.py
 zypp_desk/pages/removedlg.py
 zypp_desk/pages/repos.py
@@ -60,6 +66,13 @@ zypp_desk/pages/repotools.py
 zypp_desk/pages/routine_editor.py
 zypp_desk/pages/routine_proposals.py
 zypp_desk/pages/scripts.py
+zypp_desk/pages/settings_cards.py
+zypp_desk/pages/settings_parts.py
+zypp_desk/pages/settings_routine.py
+zypp_desk/pages/sources.py
+zypp_desk/pages/sources_card.py
+zypp_desk/pages/sources_data.py
+zypp_desk/pages/sources_list.py
 zypp_desk/pages/system.py
 zypp_desk/pages/twnews.py
 zypp_desk/pages/updates.py

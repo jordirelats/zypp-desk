@@ -634,6 +634,9 @@ class MaintenancePage(Page):
                 return
 
     def _show_package(self, name):
+        if hasattr(self.ctx, "show_program"):
+            self.ctx.show_program(name)
+            return
         page = self.ctx.pages.get("packages")
         self.ctx.go("packages")
         if page is not None and hasattr(page, "term"):
@@ -641,6 +644,9 @@ class MaintenancePage(Page):
             page.search()
 
     def _show_app(self, name):
+        if hasattr(self.ctx, "show_program"):
+            self.ctx.show_program(name)
+            return
         page = self.ctx.pages.get("apps")
         self.ctx.go("apps")
         if page is None:
@@ -705,6 +711,8 @@ class MaintenancePage(Page):
             self.ctx.go("repos")
         elif action == "keys":
             self.ctx.go("keys")
+        elif action == "orphans" and hasattr(self.ctx, "show_list"):
+            self.ctx.show_list("orphaned")
         elif action == "orphans":
             page = self.ctx.pages.get("packages")
             self.ctx.go("packages")

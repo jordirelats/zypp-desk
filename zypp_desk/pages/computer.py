@@ -891,10 +891,7 @@ class ComputerPage(Page):
             hp.snapshot_limits()
 
     def show_unneeded(self):
-        pk = self.ctx.pages.get("packages")
-        self.ctx.go("packages")
-        if pk is not None and hasattr(pk, "search"):
-            pk.search(special="unneeded")
+        self.ctx.show_list("unneeded")
 
     def open_home(self):
         home = host.info().get("home") or ""

@@ -36,6 +36,7 @@ PLACE_OF = {page: key for key, _n, _i, pages, _a in PLACES + CORNER for page in 
 SECTIONS = {key: pages for key, _n, _i, pages, _a in PLACES + CORNER}
 # A place that has its own page holding everything shows only that page as its section; the pages of before open
 # from its links ("More in Drivers ›"), and the top row still marks the place, and ‹ comes back.
+SECTIONS["programs"] = ["programs"]
 SECTIONS["sources"] = ["sources"]
 SECTIONS["computer"] = ["computer"]
 SECTIONS["settings"] = ["settings"]

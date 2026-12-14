@@ -937,6 +937,9 @@ class LocksPage(Page):
         if pk is None:
             return
         lk = e["lock"]
+        if (lk.get("type") or "package") == "package" and not lk.get("repo") and hasattr(self.ctx, "show_program"):
+            self.ctx.show_program(lk["name"])  # (2.0) Programs; a pattern, a patch or one repository's: Packages
+            return
         self.ctx.go("packages")
         for combo, value in ((pk.kind, lk.get("type") or "package"), (pk.status, "all"), (pk.repo, lk.get("repo") or "")):
             i = combo.findData(value)

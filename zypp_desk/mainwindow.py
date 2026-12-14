@@ -593,7 +593,8 @@ class MainWindow(QMainWindow):
         self.runner.password_needed.connect(self._remote_password)
         self.queue.changed.connect(self._queue_changed)
         self._queue_changed()
-        QShortcut(QKeySequence("Ctrl+F"), self, activated=lambda: self.go("packages"))
+        QShortcut(QKeySequence("Ctrl+F"), self, activated=lambda: (self.go("programs"),
+                                                                   self.pages["programs"].focus_search()))
         QShortcut(QKeySequence(QKeySequence.StandardKey.HelpContents), self, activated=lambda: self.go("help"))
         # the places: Alt+0 ("What do you want to do?"), Alt+1…5; Ctrl+K the search; Alt+← and Alt+→ back and
         # forward
@@ -696,6 +697,17 @@ class MainWindow(QMainWindow):
             # Updates are unticked (the routine updates everything)
             (getattr(page, "update_everything", None) or page.run_routine)()
 
+    def show_program(self, name):
+        """Programs with this name searched (the links "Show it in Programs" of every place)."""
+        self.go("programs")
+        if name:
+            self.pages["programs"].search(name)
+
+    def show_list(self, key):
+        """Programs with one of its lists: "orphaned", "unneeded", "recommended", "suggested", "retracted"."""
+        self.go("programs")
+        self.pages["programs"].open_list(key)
+
     def go_place(self, place):
         """A place of the top row: the section last open in it, else its first one."""
         keys = [k for k in self.frame.SECTIONS.get(place, ()) if k not in self.unavailable]
@@ -774,6 +786,7 @@ class MainWindow(QMainWindow):
         if catalog:
             self.icon_catalog = catalog
             self.pages["packages"].refresh_icons()
+            self.pages["programs"].refresh_icons()
 
     def set_badge(self, key, text):
         """A number after a section's name (for example, new versions found); the updates' also on their place in

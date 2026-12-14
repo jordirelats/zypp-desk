@@ -532,10 +532,7 @@ def _update_everything(ctx, _parent):
 
 def _packages_list(special):
     def run(ctx, _parent):
-        ctx.go("packages")
-        page = _page(ctx, "packages")
-        if page is not None:
-            page.search(special=special)
+        ctx.show_list(special)
     return run
 
 

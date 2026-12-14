@@ -1946,6 +1946,9 @@ class AppsPage(Page):
             page.select_app(a["package"])
 
     def _show_in_packages(self, a):
+        if hasattr(self.ctx, "show_program"):
+            self.ctx.show_program(a["package"])
+            return
         page = self.ctx.pages["packages"]
         self.ctx.go("packages")
         page.term.setText(a["package"])
