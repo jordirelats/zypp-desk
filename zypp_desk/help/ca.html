@@ -7,544 +7,631 @@
 openSUSE. Tot el que fa Zypp Desk, ho fa amb zypper, i sempre t'ensenya l'ordre exacta.</p>
 <p>Tres idees fan que sigui segur:</p>
 <ul>
-<li><b>No canvia res fins que no ho apliquis.</b> El que tries va a la <b>cua</b>, a la part de baix de la
-finestra. Ho pots mirar (<b>Revisa la cua…</b>), provar (<b>Simula la cua</b>) i només llavors fer-ho de debò
-(<b>Aplica la cua…</b>).</li>
-<li><b>Cada pregunta diu en paraules què passarà</b>, què vol dir per a tu i, a sota, l'ordre exacta. Prémer
-Enter no comença mai un canvi: has de triar el botó que el fa.</li>
-<li><b>Sempre pots veure què diu zypper.</b> El terminal de baix (<b>Mostra el terminal</b>, a la barra lateral)
-ensenya la sortida de zypper tal com és, i el plafó del costat n'explica els avisos: com són de greus i què cal
-fer.</li>
+<li><b>No canvia res fins que no ho dius.</b> Un botó que només prepara un canvi el posa a la barra verda de la part
+de baix de la finestra, els <b>canvis preparats</b>. Els pots mirar (<b>Mostra'ls ▴</b>), provar (<b>Simula-ho</b>) i
+només llavors fer-los de debò (<b>Fes-ho ara…</b>).</li>
+<li><b>Cada pregunta diu en paraules què passarà</b>, què vol dir per a tu i, a sota, l'ordre exacta. Prémer Retorn
+no comença mai un canvi: has de triar el botó que el fa.</li>
+<li><b>Sempre pots veure què diu zypper.</b> <b>Mostra el terminal ▴</b>, a la dreta sota la fila de dalt, ensenya la
+sortida de zypper tal com és, i el plafó del costat n'explica els avisos: com són de greus i què cal fer.</li>
 </ul>
-<p>Per canviar el sistema cal la contrasenya d'administrador. Zypp Desk la demana quan cal, i l'ordinador la
-recorda cinc minuts: si hi ha uns quants passos seguits, només la demana una vegada.</p>
-<p>Comença per l'<a href="page:home">Inici</a>: un cercador gran i unes targetes que et diuen si hi ha
-actualitzacions, com estan els repositoris i què cal mirar. Al Plasma, Arranjament del sistema › Sistema ›
-<b>Programari i actualitzacions</b> també obre Zypp Desk.</p>
-<p>A dalt de la barra lateral hi ha l'ordinador que administres en aquesta finestra: <b>Aquest ordinador</b>, o un
-altre ordinador de la xarxa de casa (mira «Un altre ordinador de casa»).</p>
-
-<!-- topic: queue | La cua: revisar, simular i aplicar -->
-<h2>La cua: revisar, simular i aplicar</h2>
-<p>Instal·lar, treure o bloquejar un paquet, afegir un repositori o importar una clau: cadascuna d'aquestes
-coses és un <b>canvi</b>, i espera a la cua fins que l'apliquis. La barra de baix diu quants n'hi ha i les ordres
-que faran servir.</p>
-<p>El color d'un botó et diu què fa. Un botó verd canvia l'ordinador ara mateix, sempre després d'una pregunta; un
-botó que només afegeix a la cua no és mai verd, i porta davant <b>A la cua:</b> o ja ho diu ell mateix. Res del que
-hi ha a la cua no canvia l'ordinador fins que premis <b>Aplica la cua…</b>.</p>
-<p>Quan la cua treu paquets, <b>Aplica la cua…</b> primer la simula: zypper també treu, sense preguntar, tots els paquets instal·lats que necessiten un dels que treus. Si se'n traurien que no has triat, la simulació ho diu en vermell, els marca com a «no és a la cua» i el seu botó pregunta abans de treure'ls també. A Paquets, un orfe que encara necessita algun paquet instal·lat no es pot marcar: diu qui el necessita.</p>
+<h3>Com moure't</h3>
+<p>La fila de dalt sempre hi és. D'esquerra a dreta:</p>
 <ul>
-<li><b>Revisa la cua…</b> fa la llista dels canvis en l'ordre en què es faran, en paraules. Cadascun té el seu botó
-per treure'l de la cua. Quan un canvi en necessita un altre (un programa necessita el repositori d'on ve, i el
-repositori necessita la seva clau), la llista ho diu, i Zypp Desk pregunta abans que treguis un canvi que en necessiten d'altres.</li>
-<li><b>Simula la cua</b> pregunta a zypper què faria de debò, sense canviar res: què més instal·laria o
-trauria, quant baixaria i si hi ha algun problema. Si n'hi ha, pots triar una solució explicada en paraules.</li>
-<li><b>Aplica la cua…</b> t'ensenya els canvis un cop més i els fa. Si un pas falla, Zypp Desk s'atura allà: el
-que s'ha fet queda fet, i la resta es queda a la cua per tornar-ho a provar.</li>
-<li>Mentre s'executa alguna cosa, el botó vermell <b>Atura ara</b> de la barra de la cua l'atura sense perill:
-zypper acaba el paquet que està instal·lant o traient i no en fa cap més, i els passos que venen després no
-s'executen. El que ja s'havia fet queda fet.</li>
-<li><b>Buida la cua</b> treu tots els canvis de la cua. No desfà res, perquè encara no ha canviat res.</li>
+<li>Les dues fletxes van enrere i endavant entre les pàgines que has obert (Alt+← i Alt+→).</li>
+<li><b>Aquest ordinador ▾</b> és l'ordinador que administra la finestra; pot ser un altre ordinador de la xarxa de
+casa (mira «Un altre ordinador de casa»).</li>
+<li>Els llocs: <a href="page:home">Què vols fer?</a> (Alt+0), <a href="page:programs">Programes</a> (Alt+1),
+<a href="page:updates">Actualitzacions</a> (Alt+2, amb el nombre d'actualitzacions), <a href="page:sources">Fonts</a>
+(Alt+3), <a href="page:computer">Ordinador</a> (Alt+4) i <a href="page:history">Historial</a> (Alt+5). En una
+finestra estreta només en surt la icona; el nom és a l'explicació emergent.</li>
+<li>A la dreta, ⚙ obre la <a href="page:settings">Configuració</a>: totes les opcions de Zypp Desk hi són, i només
+allà. ? obre aquesta <a href="page:help">Ajuda</a> (F1) i els <a href="page:about">Crèdits</a>.</li>
 </ul>
-<p><b>Simula la cua</b> només prova els canvis de paquets: els canvis de repositoris, els bloquejos, les llengües i
-les aplicacions Flatpak no es poden simular, i només es fan quan apliques la cua.</p>
+<p>A sota, una línia diu com està l'ordinador ara: si el gestor de paquets està lliure o ocupat, si cal reiniciar,
+quants repositoris hi ha actius i com és de ple el disc. Alguns llocs tenen les seves seccions o filtres com a
+pastilles sota aquesta línia. Els enllaços com <b>Més a Controladors ›</b> obren les pàgines senceres; la fletxa
+d'enrere et torna on eres.</p>
+<h3>Què vols fer?</h3>
+<p>El primer lloc és l'inici i el cercador de tot (Ctrl+K des de qualsevol lloc). Escriu unes quantes lletres: troba
+programes, tasques («neteja», «treu vlc», «afegeix un repositori»), les opcions de la Configuració amb el seu
+interruptor i, quan pares d'escriure o prems Retorn, els paquets dels teus repositoris. ↑ ↓ trien, Retorn fa el que
+diu la fila triada i Esc torna enrere. La fitxa d'una tasca diu què fa, la seva ordre, si es pot desfer i on és, amb
+<b>Prepara-ho</b> i <b>Fes-ho ara…</b>.</p>
+<p>Sota el cercador hi ha el que val la pena fer ara (<b>Actualitza-ho tot…</b>, <b>Cerca a Internet…</b> i, quan
+toca, fer lloc al disc o <b>Desfés l'últim canvi…</b>), els cinc llocs en targetes que diuen com està cadascun, i els
+<b>Últims canvis</b>, cadascun amb <b>Desfés…</b>. Al Plasma, Arranjament del sistema › Sistema › <b>Programari i
+actualitzacions</b> també obre Zypp Desk.</p>
+<h3>La contrasenya d'administrador</h3>
+<p>Per canviar el sistema cal la contrasenya d'administrador, i Zypp Desk la demana quan cal:</p>
+<ul>
+<li>Per als canvis habituals d'aquest ordinador (instal·lar, actualitzar, treure, bloquejos, llengües, refrescar,
+activar o desactivar repositoris i serveis), l'ordinador la recorda cinc minuts, i per això uns quants passos seguits
+només la demanen una vegada.</li>
+<li>Els canvis que fan que l'ordinador es refiï d'alguna cosa nova la demanen cada vegada i no la recorden mai:
+importar una clau, afegir un repositori o un servei, instal·lar un fitxer <code>.rpm</code>, rebaixar les
+comprovacions de signatura, passar a un Leap més nou, desfer una instantània i qualsevol cosa escrita a Expert. El
+terminal diu per què la demana.</li>
+<li>Quan uns quants passos seguits la demanarien, Zypp Desk els envia junts i la demana una vegada. La pregunta de
+<b>Fes-ho ara…</b> diu quantes vegades la demanarà, com a molt.</li>
+<li>A un altre ordinador, es demana cada vegada (mira «Un altre ordinador de casa»).</li>
+</ul>
+
+<!-- topic: queue | Canvis preparats: simular i fer-ho ara -->
+<h2>Canvis preparats: simular i fer-ho ara</h2>
+<p>Instal·lar, treure o bloquejar un paquet, afegir un repositori o importar una clau: cadascuna d'aquestes coses és
+un <b>canvi</b>. Els botons que només el preparen el posen a la barra verda de la part de baix de la finestra, i no
+passa res a l'ordinador fins que no el confirmes allà.</p>
+<p>El color d'un botó et diu què fa. Un botó verd canvia l'ordinador ara mateix, sempre després d'una pregunta. Un
+botó que només prepara un canvi no és mai verd, i una línia grisa a sota ho diu: «Cada botó prepara el canvi a la
+barra de baix; no canvia res fins que el confirmes.» Quan el prems, diu <b>Preparat ✓</b> un moment, i les llistes
+diuen <b>Preparat</b>, o per exemple <b>Preparat: es traurà</b>.</p>
+<p>La barra diu quants canvis hi ha i ensenya cadascun com una etiqueta amb la seva icona. La ✕ d'una etiqueta treu
+aquell canvi; no es desfà res, perquè encara no s'ha fet res. Quan un canvi en necessita un altre (un programa
+necessita el repositori d'on ve, i el repositori necessita la seva clau), Zypp Desk pregunta abans que treguis una
+cosa que en necessiten d'altres. Sense canvis preparats, la barra és una línia grisa i prima.</p>
+<ul>
+<li><b>Mostra'ls ▴</b> obre tots els canvis a sobre de la pàgina, en l'ordre en què es faran, cadascun en paraules
+amb la seva ordre i <b>Treu-lo</b>. <b>Treu-los tots</b> els treu tots. Esc ho tanca.</li>
+<li><b>Simula-ho</b> pregunta a zypper què faria de debò, sense canviar res: què més instal·laria o trauria, quant
+baixaria i si hi ha algun problema. Si n'hi ha, pots triar una solució explicada en paraules. Només es poden simular
+els canvis de paquets: els repositoris, els bloquejos, les llengües i les aplicacions Flatpak no tenen simulació, i
+només es fan quan els fas de debò.</li>
+<li><b>Fes-ho ara…</b> t'ensenya els canvis un cop més i els fa. Si un pas falla, Zypp Desk s'atura allà: el que s'ha
+fet queda fet, i la resta queda preparada, per tornar-ho a provar.</li>
+<li>Mentre s'executa alguna cosa, el botó vermell <b>Atura ara</b> de la barra l'atura sense perill: zypper acaba el
+paquet que està instal·lant o traient i no en fa cap més, i els passos que venen després no s'executen. El que ja
+s'havia fet queda fet.</li>
+</ul>
+<p>Quan els canvis preparats treuen paquets, <b>Fes-ho ara…</b> primer els simula: zypper també treu, sense
+preguntar, tots els paquets instal·lats que necessiten un dels que treus. Si se'n traurien que no has triat, la
+simulació els posa en vermell com a «no preparat». <b>Tanca (els canvis preparats es queden)</b> no canvia res,
+<b>Treu el que s'havia de treure</b> treu dels canvis preparats totes les desinstal·lacions, i el botó que també els
+treu (per exemple <b>Treu aquests 2 també…</b>) pregunta abans. A la llista de paquets orfes, un que encara necessita
+algun paquet instal·lat no es pot marcar: diu qui el necessita.</p>
+<h3>Mentre treballa</h3>
+<p>Mentre Zypp Desk executa ordres, una franja a dalt de la pàgina diu en paraules què fa («Baixant els paquets: 494
+de 500»), quanta estona fa que treballa i les seves fases en caixes, com els passos de la rutina: un número, ✓ quan
+s'ha acabat, i la caixa que s'executa s'omple de blau a mesura que zypper compta. Quan zypper fa estona que no escriu
+res, la franja diu que continua treballant, i si fa servir el processador. El títol de la finestra i la barra de
+tasques del Plasma també ensenyen com va. A Actualitzacions, mentre s'executa la rutina, ho ensenyen les seves
+pròpies caixes.</p>
+<h3>Quan ha acabat</h3>
+<p>Al final d'una instal·lació, una actualització o una desinstal·lació, un avís gran diu com ha anat: verd quan ha
+anat bé, taronja quan l'has aturat o ha fallat un pas que només era un extra, vermell quan ha fallat un pas. Diu què
+ha canviat (quants paquets s'han actualitzat, instal·lat i tret) i, quan l'ordinador s'ha de reiniciar per un nucli
+nou, <b>Reinicia ara…</b> obre la finestra de reiniciar del Plasma, que primer et pregunta. Quan acabes d'instal·lar
+un programa, un botó l'obre (per exemple <b>Obre VLC</b>). Si la finestra no era al davant, el Plasma també t'ho diu.
+L'avís només surt quan ha canviat alguna cosa. Apaga'l a la <a href="page:settings">Configuració</a>, a la targeta
+<b>Avisos</b>: <b>Mostra un avís gran quan acabi una instal·lació o una actualització</b>.</p>
 <h3>Desfer</h3>
-<p>Després d'un canvi que ha instal·lat, tret o actualitzat paquets, una franja a sobre de la pàgina diu què ha
-fet, amb <b>Mostra què ha fet</b> i <b>Desfés…</b>. <b>Desfés…</b> posa a la cua els canvis contraris i simula la
-cua, perquè vegis què faria abans que canviï res. Una versió que ja no és a cap repositori no es pot tornar a posar,
-i la pregunta et diu quines són. A l'<a href="page:history">Historial</a>, <b>Canvis de Zypp Desk…</b> guarda tots
-els canvis fets amb Zypp Desk, cadascun amb el seu <b>Desfés…</b>.</p>
+<p>Després d'un canvi que ha instal·lat, tret o actualitzat paquets, una franja a sobre de la pàgina diu què ha fet,
+amb <b>Mostra què ha fet</b> i <b>Desfés…</b>. <b>Desfés…</b> primer pregunta, després prepara els canvis contraris
+(<b>Prepara el desfer</b>) i simula tots els canvis preparats, perquè vegis què faria abans que canviï res. Una
+versió que ja no és a cap repositori no es pot tornar a posar, i la pregunta et diu quines.
+L'<a href="page:history">Historial</a> guarda tots els canvis fets amb Zypp Desk, cadascun amb el seu <b>Desfés…</b>;
+un canvi que s'ha desfet hi diu <b>desfet</b>.</p>
 
 <!-- topic: update | Mantenir el sistema al dia -->
 <h2>Mantenir el sistema al dia</h2>
-<p>openSUSE Tumbleweed té una versió nova cada pocs dies. A <a href="page:updates">Actualitzacions</a> hi
-trobaràs:</p>
+<p>openSUSE Tumbleweed té una versió nova cada pocs dies. El lloc <a href="page:updates">Actualitzacions</a> té:</p>
 <ul>
-<li><b>La teva rutina</b>: els passos que fas sempre per actualitzar, per exemple refrescar els repositoris,
-baixar les actualitzacions i després instal·lar-les. <b>Actualitza-ho tot…</b>, amb el nombre
-d'actualitzacions (per exemple <b>Actualitza-ho tot (97)…</b>), els fa un darrere l'altre i t'ensenya cada pas.
-El que has marcat i la rutina no actualitza (les aplicacions Flatpak, si la rutina no té
-<code>flatpak update</code>; el firmware; els programes de la web) es fa en la mateixa tanda, després de la
-rutina: la franja ensenya aquests passos en caixes amb la vora de punts. Mentre s'executa, <b>Atura després
-d'aquest pas</b> deixa acabar el pas d'ara i ja no fa els que venen: el botó passa a dir <b>S'aturarà després
-d'aquest pas</b>, i el terminal et diu què no s'executarà. <b>Edita la rutina…</b> canvia la rutina amb botons, o
-escrivint-la com en un terminal.</li>
-<li><b>Què hi ha per actualitzar</b>: paquets dels repositoris, aplicacions Flatpak, programes de la web i
-firmware, amb una casella per marcar cadascun. <b>Marca-ho tot</b> i <b>Desmarca-ho tot</b>, a sota de la llista,
-els marquen o els desmarquen tots d'un cop. La fitxa de la dreta t'explica el paquet que tries. Els botons de sota
-la llista només actuen sobre el que has marcat, i el seu nom ho diu: per exemple <b>Simula només digikam</b> o
-<b>Posa digikam a la cua</b>.</li>
+<li><b>La teva rutina</b>: els passos que fas sempre per actualitzar, en caixes, per exemple refrescar els
+repositoris, baixar les actualitzacions i després instal·lar-les. <b>Actualitza-ho tot…</b>, amb el nombre
+d'actualitzacions (per exemple <b>Actualitza-ho tot (97)…</b>), els fa un darrere l'altre i t'ensenya cada pas. El
+que has marcat i la rutina no actualitza (aplicacions Flatpak, firmware, programes de la web) es fa en la mateixa
+tanda, després de la rutina, en caixes amb la vora de punts. Mentre s'executa, <b>Atura després d'aquest pas</b>
+deixa acabar el pas d'ara i ja no fa cap dels altres: llavors el botó diu <b>S'aturarà després d'aquest pas</b>.</li>
+<li><b>Què hi ha per actualitzar</b>: paquets dels repositoris, aplicacions Flatpak, programes de la web i firmware,
+cadascun amb una casella per marcar. La casella de sobre la llista (per exemple <b>Tots (3 de 4 marcats)</b>) els
+marca o els desmarca tots. La fitxa de la dreta t'explica la fila que tries. Els dos botons de sota la llista només
+actuen sobre el que has marcat, i ho diuen: <b>Simula els 3 marcats</b> i <b>Prepara els 3 marcats</b>, o <b>Simula
+només digikam</b> i <b>Prepara digikam</b>.</li>
 <li>La llista ensenya el que sabia l'ordinador l'última vegada que es van refrescar els repositoris: <b>Torna a
-mirar</b> la torna a llegir. <b>Refresca els repositoris</b> primer pregunta a cada repositori què hi ha de nou
-(amb la contrasenya d'administrador) i després torna a mirar.</li>
-<li><b>Simula actualitzar-ho tot…</b>: l'actualització completa de Tumbleweed (<code>zypper dup</code>) en una
-finestra pròpia, amb les seves opcions.</li>
+mirar</b> la torna a llegir. <b>Refresca els repositoris</b> primer pregunta a cada repositori què hi ha de nou, i
+després torna a mirar.</li>
+<li><b>Simula actualitzar-ho tot…</b> obre l'actualització completa (<code>zypper dup</code>) en una finestra pròpia.
+Comença amb les opcions de la teva rutina; el que hi canviïs només val per a aquella vegada.</li>
 </ul>
-<p>La rutina actualitza tot el sistema: no mira les caselles. Per això, si has marcat unes files i n'has deixat
-d'altres sense marcar, <b>Actualitza-ho tot…</b> primer et pregunta <b>Actualitzar tot el sistema?</b> Allà,
-<b>Encara no</b> no canvia res; el botó amb el nom del que has marcat, com <b>Només digikam</b>, posa només això a
-la cua i et pregunta abans d'aplicar-ho; i <b>Sí, actualitza-ho tot</b> executa la rutina.</p>
-<h3>Rutines proposades</h3>
-<p>A l'editor de la rutina, <b>Rutines proposades…</b> t'ensenya unes quantes rutines ja fetes, cadascuna amb què
-fa, per què i la línia que seria en un terminal. La primera està feta per a aquest ordinador: a més d'actualitzar
-el sistema, actualitza les aplicacions Flatpak si en tens i el firmware si hi ha fwupd, treu els nuclis antics i
-els paquets baixats si queda poc espai al disc, i al final et diu quins programes cal reiniciar. Les altres són la
-de sempre (ho baixa tot i només ho instal·la si s'ha pogut baixar tot), una que només baixa i una de ràpida. La
-que triïs va a l'editor, on encara la pots canviar; no es desa res fins que no premis <b>Desa la rutina</b>.</p>
+<p>La teva rutina actualitza tot el sistema: no mira les caselles. Per això, quan hi ha files sense marcar,
+<b>Actualitza-ho tot…</b> primer pregunta <b>Actualitzar tot el sistema?</b> <b>Encara no</b> no canvia res; el botó
+amb el nom del que has marcat, com <b>Només digikam</b>, prepara només això i et pregunta abans de fer-ho; i <b>Sí,
+actualitza-ho tot</b> executa la rutina.</p>
+<h3>Canviar la rutina</h3>
+<p>La rutina es canvia en un sol lloc: ⚙ <a href="page:settings">Configuració</a> › <b>La rutina</b> (l'enllaç de
+sota les caixes t'hi porta). Hi surten els passos en caixes. Els de punts s'encenen i s'apaguen a la seva caixa: <b>I
+les aplicacions Flatpak</b>, <b>Treu el que ja no cal</b> i <b>Digues què cal reiniciar</b>. A sota, <b>Deixa tornar
+a una versió més vella</b> (quan està apagat, l'actualització es queda la versió que tens; a l'editor aquesta opció
+es diu <b>Mai una versió més vella</b>) i <b>Deixa canviar de proveïdor</b>. <b>Proposa'n una…</b> ensenya unes
+quantes rutines ja fetes, la primera feta per a aquest ordinador, cadascuna amb què fa i per què. <b>Edita els
+passos…</b> canvia els passos amb botons, o com a text, tal com l'escriuries en un terminal; no es desa res fins que
+no prems <b>Desa la rutina</b>.</p>
+<h3>Treure el que ja no cal</h3>
+<p>Una actualització deixa coses enrere: biblioteques que ja no fa servir cap programa, eines que un paquet va
+necessitar un dia. La caixa de punts <b>Al final, treu el que ja no cal</b> les treu quan l'actualització ha anat bé:
+els paquets que van arribar com a dependència d'un altre i que ja no necessita res, i el que només necessitaven ells.
+Mai el que has instal·lat tu, res bloquejat ni protegit, cap nucli. Zypp Desk primer comprova, amb el mateix
+resolutor que zypper, que no s'emporten res més. Si l'actualització falla o l'atures, no es treu res.</p>
+<p>De vegades l'actualització s'atura perquè un paquet instal·lat ja no és a cap repositori i «s'ha de reemplaçar».
+Quan després de l'actualització no el necessitarà res, Zypp Desk no pregunta: deixa el paquet com està mentre dura
+l'actualització i el treu al final, amb la resta. El terminal ho diu.</p>
+<h3>Quan la rutina s'atura per un problema</h3>
+<p>Ningú no pot respondre a zypper enmig de la rutina, i per això, quan troba un problema de dependències, s'atura
+abans d'instal·lar res. Llavors s'obre la finestra de solucions (mira «Quan alguna cosa va malament»), i <b>Fes-ho
+ara i continua la rutina</b> fa la solució, torna a simular i fa els passos que faltaven. Si torna el mateix
+problema, Zypp Desk s'atura i ho diu, en lloc de tornar-te a preguntar el mateix.</p>
+<p>Una solució que deixa un paquet com està el bloqueja. Zypp Desk escriu al bloqueig quan i per què l'ha posat, i
+<a href="page:locks">Bloquejos</a> ho ensenya. Quan un problema posterior ve d'un d'aquests bloquejos, la solució
+recomanada és desbloquejar-lo. Actualitzacions també diu, en una franja taronja, quins paquets es queden a la seva
+versió per culpa d'aquests bloquejos, amb <b>Mira'ls a Bloquejos</b>.</p>
+<h3>Provar els servidors</h3>
+<p>Cada repositori té molts servidors (rèpliques), i un de lent pot fer que una baixada duri hores. Abans que la
+rutina, <b>Actualitza a trossos…</b> o un <b>Fes-ho ara…</b> gran baixin res, Zypp Desk demana a cada servidor una
+part de les llistes d'avui. Per a aquella baixada deixa de banda els servidors que no responen, que encara no tenen
+els fitxers d'avui o que van molt més a poc a poc que el més ràpid. Una caixa diu què ha trobat, amb
+<b>Mostra'ls</b>. Després posa una velocitat mínima només per a aquella baixada: un servidor que continua anant més
+lent es deixa i es passa al següent, i si tots els servidors van tan lents, Zypp Desk torna a baixar sense mínim. La
+prova no necessita contrasenya. A ⚙ <a href="page:settings">Configuració</a>, a la targeta <b>Baixades</b>: <b>Prova
+els servidors abans de baixar</b>, <b>Mostra la darrera prova…</b>, <b>Prova'ls ara…</b> i <b>Velocitat mínima</b>
+(<b>Automàtica</b>, tret que el zypp.conf en tingui una de pròpia).</p>
 <h3>Una actualització gran</h3>
-<p>Quan una actualització és gran, o fa menys d'un dia que ha sortit la versió nova de
-Tumbleweed, Zypp Desk et
-pregunta si val la pena esperar. Et diu com és de gran, de quan és la versió i si l'ordinador va amb bateria.
-Pots actualitzar ara (<b>Actualitza-ho tot ara</b>), triar <b>Només baixa l'actualització</b> (després
-s'instal·la molt més de pressa) o <b>Recorda-m'ho demà</b>: t'avisarà la icona del costat del rellotge.</p>
+<p>Quan una actualització és gran, o fa menys d'un dia que ha sortit el Tumbleweed nou, Zypp Desk et pregunta si val
+la pena esperar: com és de gran, de quan és la versió i si l'ordinador va amb bateria. Pots triar <b>Actualitza-ho
+tot ara</b>, <b>Només baixa l'actualització</b> (instal·lar-la després és molt més ràpid) o <b>Recorda-m'ho demà</b>:
+t'avisarà la icona del costat del rellotge.</p>
 <h3>Què porta el Tumbleweed nou</h3>
-<p>A Tumbleweed, quan els teus repositoris tenen una versió més nova que la que tens, una franja a sota de la teva
-rutina et diu quina versió és, quant fa que ha sortit, què porta i com va. <b>Què porta…</b> fa la llista de tots
-els paquets que canvien entre la teva versió i la nova, amb la versió d'abans i la de després, primer els més
-importants (el nucli, Plasma, Qt, Mesa, Firefox…): surt de la llista de canvis que openSUSE publica amb cada
-versió. El punt ensenya els errors de Tumbleweed notificats a Bugzilla des que va sortir aquella versió: verd quan
-cap no és greu, taronja quan n'hi ha de greus, vermell quan n'hi ha de crítics. <b>Errors nous…</b> en fa la
-llista, primer els greus. Que s'hagi notificat un error no vol dir que et passi a tu; només t'ajuda a decidir si
-actualitzes ara o esperes un dia. Res d'això no canvia l'ordinador.</p>
+<p>A Tumbleweed, quan els teus repositoris tenen una versió més nova que la teva, una franja sota la teva rutina et
+diu quina és, quant fa que ha sortit i com va. <b>Què porta…</b> fa la llista de tots els paquets que canvien, primer
+els més importants (el nucli, Plasma, Qt, Mesa, Firefox…), a partir de la llista que publica openSUSE amb cada
+versió. El punt ensenya els errors de Tumbleweed notificats a Bugzilla des que va sortir: verd quan cap no és greu,
+taronja quan n'hi ha de greus, vermell quan n'hi ha de crítics. <b>Errors nous…</b> en fa la llista. Que s'hagi
+notificat un error no vol dir que et passi a tu; només t'ajuda a decidir si actualitzes ara o esperes un dia. Res
+d'això no canvia l'ordinador.</p>
 <h3>Leap i Slowroll</h3>
-<p>Zypp Desk mira quin openSUSE té l'ordinador i fa servir el que necessita aquell sistema. Tumbleweed i Slowroll
-s'actualitzen amb <code>zypper dup</code>; Slowroll és com Tumbleweed, amb una versió nova més o menys cada mes.
-Leap no s'actualitza mai amb el dup: openSUSE en publica les correccions com a pedaços, i per això la teva rutina
-primer instal·la els pedaços (<code>zypper patch</code>) i després actualitza la resta
-(<code>zypper update</code>), i el mateix fan <b>Simula actualitzar-ho tot…</b> i <b>Actualitza a trossos…</b>.
-Quan surt un Leap més nou, una franja t'ho diu, i el seu botó t'explica què vol dir el pas i et pregunta abans de
+<p>Zypp Desk mira quin openSUSE té l'ordinador. Tumbleweed i Slowroll s'actualitzen amb <code>zypper dup</code>;
+Slowroll és com Tumbleweed, amb una versió nova més o menys cada mes. Leap no s'actualitza mai amb el dup: la teva
+rutina primer instal·la els pedaços (<code>zypper patch</code>) i després actualitza la resta (<code>zypper
+update</code>). Quan surt un Leap més nou, una franja t'ho diu, i el seu botó t'explica el pas i et pregunta abans de
 canviar res. Primer fes una còpia dels teus fitxers. Només canvien de versió els repositoris amb una adreça que fa
 servir <code>$releasever</code>, i la pregunta et diu quins no ho fan.</p>
 <h3>Actualitzar a trossos</h3>
-<p><b>Actualitza a trossos…</b>, al costat d'<b>Actualitza-ho tot…</b>, parteix una actualització gran en 2, 3 o 4
-trossos, sempre que vulguis. Cada tros és una actualització normal de zypper d'uns quants paquets, i es baixa
-sencer abans d'instal·lar-se: si una baixada falla, d'aquell tros no s'instal·la res, i el sistema queda com
-l'havia deixat el tros anterior. Al final, una actualització normal acaba el que queda. Si l'actualització no cap
-al disc amb marge, Zypp Desk t'ho proposa pel seu compte, després de proposar-te alliberar espai abans (paquets que
-s'havien baixat altres vegades, nuclis antics).
-Abans d'instal·lar res, Zypp Desk prova cada tros amb zypper: un paquet que necessita una decisió per
-actualitzar-se espera l'actualització normal del final, i la pregunta et diu quins són.</p>
+<p><b>Actualitza a trossos…</b> parteix una actualització gran en 2, 3 o 4 trossos, sempre que vulguis. Cada tros es
+baixa sencer abans d'instal·lar-se: si una baixada falla, d'aquell tros no s'instal·la res, i el sistema queda com
+l'havia deixat el tros anterior. Una actualització normal acaba el que queda. Abans d'instal·lar res, Zypp Desk prova
+cada tros amb zypper: un paquet que necessita una decisió per actualitzar-se espera l'actualització del final. Si
+l'actualització no cap al disc amb marge, Zypp Desk t'ho proposa pel seu compte, després de proposar-te primer
+alliberar espai.</p>
 
 <!-- topic: programs | Instal·lar i treure programes -->
 <h2>Instal·lar i treure programes</h2>
+<p><a href="page:programs">Programes</a> (Alt+1; Ctrl+F va al seu cercador) és una sola llista del que tens, per
+grups: els programes dels teus repositoris, les aplicacions Flatpak, els programes de la web, les aplicacions web
+dels navegadors i les AppImages. Les pastilles de dalt ensenyen una mena cada vegada (<b>Tot</b>, <b>Aplicacions</b>,
+<b>Paquets</b>, <b>Flatpak</b>, <b>De la web</b>, <b>AppImage</b>), i <b>Més llistes ▾</b> té els paquets orfes, els
+que ja no calen, els recomanats, els suggerits i els retirats, i els programes amb actualitzacions.</p>
 <ul>
-<li>Escriu un nom al cercador de l'<a href="page:home">Inici</a> o de <a href="page:packages">Paquets</a>.
-Paquets també pot buscar a les descripcions, al que un paquet proporciona o necessita, als seus fitxers,
-i a les llistes de paquets orfes o que ja no calen.</li>
-<li><a href="page:apps">Aplicacions</a> ensenya els programes que tens, vinguin d'on vinguin (un repositori,
-Flatpak o la web), i els que tenen actualització. <b>Descobreix per temes</b> ensenya els catàlegs d'openSUSE i
-de Flathub per categories.</li>
-<li><b>Marca'n uns quants</b> amb les caselles de la llista (o de Descobreix per temes) i instal·la'ls, treu-los o
-bloqueja'ls d'un cop amb la franja que surt a sota de la llista. <b>Marca-ho tot</b> marca tots els resultats.</li>
-<li>La fitxa d'un paquet en té la informació, les versions (en pots instal·lar una de més antiga), el que
-necessita, els fitxers i els canvis.</li>
-<li><b>Treu…</b> et pregunta si també vols treure el que només necessitava aquell programa. Abans, Zypp Desk
-t'ensenya quins paquets són, perquè vegis què marxa.</li>
-<li><b>Bloqueja</b> deixa un paquet com està: zypper no l'actualitzarà ni el traurà fins que el desbloquegis a
-<a href="page:locks">Bloquejos</a>.</li>
-<li>A <a href="page:flatpak">Flatpak</a> hi ha les aplicacions Flatpak, les seves actualitzacions, els remots
-i els permisos. Van a la mateixa cua. Els canvis de les aplicacions instal·lades per a tots els usuaris (la
-instal·lació del sistema) demanen la contrasenya d'administrador, com zypper; els de les teves aplicacions (la
-instal·lació de l'usuari), no.</li>
-<li>Les <b>Aplicacions web</b>, a Aplicacions, són els webs que els navegadors han instal·lat com a aplicacions
-(Chrome, Chromium, Edge, Brave, Vivaldi, Opera, i Firefox amb l'extensió PWAsForFirefox). Les instal·la i les
-actualitza el navegador; Zypp Desk ensenya juntes les de tots els navegadors i les obre. Per treure'n una, Zypp
-Desk obre la pàgina d'aplicacions del mateix navegador, perquè només el navegador la pot treure del tot. Si el seu
-navegador ja no hi és, l'entrada del menú ja no funciona, i Zypp Desk la pot moure a la paperera.</li>
+<li>Escriu al cercador: els programes surten mentre escrius, i els paquets dels teus repositoris quan pares. <b>Cerca
+a: nom ▾</b> també busca a les descripcions, al que un paquet proporciona o necessita, o als seus fitxers. L'última
+fila, «També a internet», el busca fora dels teus repositoris.</li>
+<li>La fitxa de la dreta té la informació del programa, les seves versions (fes doble clic en una per instal·lar
+exactament aquella), el que necessita, els fitxers i els canvis i, si en té, les <b>captures</b> i les
+<b>valoracions</b> d'ODRS, el servei que fan servir el Discover i el GNOME Programari. <b>Llegeix les ressenyes…</b>
+ensenya el que n'ha escrit la gent. Les pots apagar a la <a href="page:settings">Configuració</a>, a la targeta
+<b>Instal·lar i treure</b>.</li>
+<li>Els seus botons preparen el canvi: instal·lar, actualitzar, <b>Treu-la…</b> (que primer pregunta si també se n'ha
+d'anar el que només necessitava aquell programa, i en fa la llista), <b>Bloqueja</b> (zypper no l'actualitzarà ni el
+traurà fins que el desbloquegis) i <b>Deixa'l com està</b>, que torna a treure el canvi. Els botons diuen el nom del
+programa quan hi cap, per exemple <b>Treu vlc…</b>.</li>
+<li><b>Marca'n diversos</b> ensenya una casella a cada fila: marca'n uns quants i instal·la'ls, treu-los o
+bloqueja'ls d'un cop amb la franja de sota la llista (per exemple <b>Instal·la els 3 marcats</b>). <b>Marca-ho
+tot</b> marca totes les files.</li>
+<li>Les aplicacions Flatpak van als mateixos canvis preparats. Els canvis de les aplicacions instal·lades per a tots
+els usuaris (la instal·lació del sistema) demanen la contrasenya d'administrador, com zypper; els de les teves
+aplicacions (la instal·lació de l'usuari), no. La seva fitxa té una pestanya amb els permisos.</li>
+<li>Les <b>Aplicacions web</b> són els webs que els navegadors han instal·lat com a aplicacions (Chrome, Chromium,
+Edge, Brave, Vivaldi, Opera, i Firefox amb PWAsForFirefox). Les instal·la i les actualitza el navegador; Zypp Desk
+les obre, i per treure'n una obre la pàgina d'aplicacions del mateix navegador. Si el seu navegador ja no hi és, Zypp
+Desk pot moure l'entrada del menú a la paperera.</li>
+<li><b>Més</b>, a dalt a la dreta, té <b>Descobreix per temes</b> (els catàlegs d'openSUSE i de Flathub per
+categories), <b>Cerca a Internet…</b>, <b>Afegeix una AppImage…</b>, els instal·ladors propis i <b>Entorns i remots
+de Flatpak…</b>.</li>
 </ul>
-<p>La fitxa d'un programa a Aplicacions també n'ensenya les <b>valoracions</b> i les <b>captures</b>, si en té: les captures venen del web del mateix programa o de Flathub, i les valoracions, d'ODRS, el servei que fan servir el Discover i el GNOME Programari. <b>Llegeix les ressenyes…</b> ensenya el que n'han escrit altres persones, primer en la teva llengua. Les pots apagar a <a href="page:settings">Configuració</a>, a la targeta <b>Captures i valoracions</b>.</p>
-<p>Si el programa no és als teus repositoris, <b>Cerca a Internet…</b> el busca a l'openSUSE Build Service, a
-Fedora COPR i a Flathub, i t'explica quant et pots refiar de cada lloc. Una fitxa al costat de la llista diu què
-és el resultat triat, amb la descripció, la versió i el web.</p>
-<p>La pestanya <b>Webs dels autors</b> llegeix el web del mateix programa i hi busca el repositori RPM que
-publiquen els seus autors (com fan Kopia, Brave o Visual Studio Code). Comprova que el repositori respon i que els
-paquets estan signats amb la clau del web, i una sola pregunta posa a la cua la clau, el repositori i el
-programa. Un web que s'ha trobat només perquè té el nom del programa surt marcat amb <b>Trobat pel nom</b>, en
-taronja: assegura't que és el bo abans de refiar-te'n.</p>
+<h3>Cercar a internet</h3>
+<p>Si el programa no és als teus repositoris, <b>Cerca a Internet…</b> el busca a l'openSUSE Build Service, a Fedora
+COPR, a Flathub i al web dels seus autors, i t'explica quant et pots refiar de cada lloc. La primera pestanya,
+<b>Compara</b>, té una targeta per a cada mena de lloc que té el programa amb aquest nom exacte, el més segur primer:
+què té de bo i de dolent, quina versió té, i <b>Instal·lat d'aquí</b> a la targeta d'on ve el que tens.</p>
+<p>La pestanya <b>Webs dels autors</b> llegeix el web del mateix programa i hi troba:</p>
+<ul>
+<li>El repositori RPM que publiquen els seus autors (com fan Kopia, Brave o Visual Studio Code). Comprova que el
+repositori respon i que els paquets estan signats amb la clau del web, i una sola pregunta prepara la clau, el
+repositori i el programa.</li>
+<li>Un fitxer <code>.rpm</code> al web (com en tenen Bitwarden o Vivaldi). Per exemple, <b>Segueix Bitwarden i
+prepara'l…</b> primer pregunta, i després <a href="page:websources">Programes de la web</a> el segueix: baixa el
+fitxer, el comprova i pregunta abans d'acceptar-ne un sense signatura.</li>
+<li>Una aplicació Flatpak que els autors ofereixen des del seu propi servidor. <b>Instal·la l'aplicació Flatpak…</b>
+n'ensenya la clau i pregunta, i després la instal·la de seguida, només per a tu. Una aplicació Flatpak de Flathub
+només surt a la pestanya <b>Flathub</b>.</li>
+</ul>
+<p>Un web que s'ha trobat només perquè té el nom del programa surt marcat amb <b>Trobat pel nom</b>, en taronja:
+assegura't que és el bo abans de refiar-te'n.</p>
 <h3>openSUSE o Flathub</h3>
-<p>Alguns programes són alhora als repositoris d'openSUSE i en un remot de Flatpak com Flathub. A
-<b>Descobreix per temes</b> surten en una sola fila, i la fitxa et pregunta <b>D'on l'instal·les?</b>, amb la
-versió que té cada lloc; la més nova porta l'etiqueta <b>més nova</b>. Si no tries un altre lloc, queda triat
-openSUSE. Un programa d'openSUSE s'actualitza amb la teva rutina, juntament amb la resta del sistema, i fa servir
-les biblioteques de l'ordinador, i per això ocupa menys espai. Una aplicació Flatpak funciona aïllada i porta tot
-el que necessita, i per això ocupa més espai i s'actualitza a part. El botó de sota la tria diu d'on vindrà, i
-només el posa a la cua. Si ja el tens d'un lloc, la fitxa et diu que també el pots trobar a l'altre.</p>
+<p>Alguns programes són alhora als repositoris d'openSUSE i a Flathub. A <b>Descobreix per temes</b> surten en una
+sola fila, i la fitxa et pregunta <b>D'on l'instal·les?</b>, amb la versió que té cada lloc; la més nova diu <b>més
+nova</b>. Un programa d'openSUSE s'actualitza amb la teva rutina i fa servir les biblioteques de l'ordinador, i per
+això ocupa menys espai. Una aplicació Flatpak funciona aïllada i porta tot el que necessita, i per això ocupa més
+espai i s'actualitza a part.</p>
 <h3>Per a qui programa: -devel, -debuginfo, retirats, baixar</h3>
-<p>A <a href="page:packages">Paquets</a>, la llista <b>Retirats</b> ensenya els paquets instal·lats dels quals el
-proveïdor ha retirat la versió que tens, perquè l'actualització va resultar dolenta; a Tumbleweed gairebé sempre és
-buida. <b>Més</b>, a dalt de la pàgina, posa a la cua els paquets -devel (els fitxers per compilar programes que fan
-servir una biblioteca) o els paquets -debuginfo (el que necessita un depurador) dels paquets que tens, després d'una
-pregunta que et diu quants són. Els paquets -debuginfo solen ser en un repositori propi (repo-debug) que primer has
-d'activar. <b>Baixa…</b>, a la fitxa d'un paquet, desa el paquet (.rpm) o el seu codi font (.src.rpm) a la carpeta
-que triïs, sense instal·lar res i sense contrasenya; per al codi font cal un repositori de codi font
-(repo-source).</p>
+<p><b>Més llistes ▾</b> › <b>Retirats</b> ensenya els paquets instal·lats dels quals el proveïdor ha retirat la
+versió que tens, perquè l'actualització va resultar dolenta. <b>Més</b> prepara els paquets -devel (per compilar
+programes que fan servir una biblioteca) o els paquets -debuginfo (el que necessita un depurador) dels paquets que
+tens; els -debuginfo solen ser en un repositori propi (repo-debug) que primer has d'activar. <b>Baixa'l…</b>, a la
+fitxa d'un paquet, desa el paquet (.rpm) o el seu codi font (.src.rpm) a la carpeta que triïs, sense instal·lar res i
+sense contrasenya.</p>
 <h3>Protegir una aplicació</h3>
-<p>Els botons d'una fitxa d'Aplicacions diuen el nom del programa quan hi cap, per exemple <b>Protegeix
-digikam…</b>; si no, diuen <b>Protegeix-la…</b>, que és la forma que fa servir aquesta ajuda.</p>
-<p><b>Protegeix-la…</b>, a la fitxa d'una aplicació a Aplicacions, és per a un programa que no vols perdre mai per
-error: Zypp Desk primer t'ho pregunta, i mentre està protegida, cap pàgina de Zypp Desk no en posa la
-desinstal·lació a la cua, i una simulació que la trauria s'atura i ho diu. No canvia res més, i les
-actualitzacions continuen arribant. <b>Deixa de protegir-la</b> treu la marca.</p>
-<p>Una aplicació Flatpak pot desaparèixer del seu remot quan ningú no la manté ni la distribueix. <b>Desa'n una
-còpia…</b> desa l'aplicació instal·lada en un sol fitxer <code>.flatpak</code> (<code>flatpak build-bundle</code>),
-perquè la puguis tornar a instal·lar des d'aquest fitxer encara que el remot ja no la tingui. El que necessita per
-funcionar (el seu entorn d'execució) continua venint de Flathub.</p>
+<p><b>Protegeix-la…</b>, a la fitxa d'una aplicació, és per a un programa que no vols perdre mai per error: mentre
+està protegida, res de Zypp Desk no en prepara la desinstal·lació, i una simulació que la trauria s'atura i ho diu.
+Les actualitzacions continuen arribant. <b>Deixa de protegir-la</b> treu la marca. Una aplicació Flatpak pot
+desaparèixer del seu remot quan ningú no la manté: <b>Desa'n una còpia…</b> desa l'aplicació instal·lada en un sol
+fitxer <code>.flatpak</code>, perquè la puguis tornar a instal·lar des d'aquest fitxer.</p>
 <h3>AppImages</h3>
-<p>Una <b>AppImage</b> és un programa sencer en un sol fitxer: el baixes del web de qui el fa i l'obres, sense
-instal·lar res. zypper no coneix les AppImages, i per això Zypp Desk les busca a les carpetes de sempre
-(<code>~/Applications</code>, <code>~/AppImages</code>, <code>~/bin</code>, <code>~/.local/bin</code>,
-<code>/opt</code> i la carpeta de baixades) i entre les entrades del menú, i el filtre <b>AppImage</b>
-d'<a href="page:apps">Aplicacions</a> te les ensenya. Són fitxers teus: no passen mai per la cua, i aquí res no
-necessita la contrasenya d'administrador.</p>
-<p>Zypp Desk en llegeix el nom, la versió i la icona de dins del fitxer, sense executar-lo. Per fer-ho necessita
-<code>unsquashfs</code>, del paquet <code>squashfs</code>; si no hi és, t'ensenya el nom del fitxer.</p>
+<p>Una <b>AppImage</b> és un programa sencer en un sol fitxer, que baixes de qui el fa i obres sense instal·lar res.
+zypper no coneix les AppImages, i per això Zypp Desk les busca a les carpetes de sempre (<code>~/Applications</code>,
+<code>~/AppImages</code>, <code>~/bin</code>, <code>~/.local/bin</code>, <code>/opt</code> i la carpeta de baixades)
+i entre les entrades del menú. Són fitxers teus: no passen mai pels canvis preparats, i aquí res no necessita la
+contrasenya d'administrador. Zypp Desk en llegeix el nom, la versió i la icona sense executar-les (amb
+<code>unsquashfs</code>, del paquet <code>squashfs</code>).</p>
 <ul>
-<li><b>Obre-la</b> engega el programa amb el teu usuari. Si el fitxer encara no és executable, Zypp Desk t'ho
-pregunta abans. Mai no executa una AppImage com a administrador: obre només AppImages de qui et refiïs.</li>
-<li><b>Afegeix-la al menú</b> li fa una entrada al menú amb el seu nom i la seva icona. <b>Treu-la del
-menú…</b> mou l'entrada i la icona a la paperera, i deixa el programa on és.</li>
-<li><b>Busca una versió nova</b> pregunta a GitHub quina és l'última, només quan el prems. La majoria d'AppImages
-no diuen on es publiquen: llavors Zypp Desk et demana l'adreça del projecte a GitHub, i <b>Canvia on s'ha de
-buscar…</b> la canvia més endavant. Si el fitxer diu un altre lloc, el botó l'obre al navegador.</li>
-<li><b>Obtén la versió nova…</b> la baixa al costat de la que tens (com a fitxer <code>.new</code>) i la
-comprova: amb el SHA-256 que publica GitHub, si n'hi ha, i que sigui de debò una AppImage. Després Zypp Desk et
-pregunta abans que ocupi el lloc de la vella, amb el mateix nom, perquè l'entrada del menú continuï
-funcionant.</li>
-<li>La versió vella es queda al costat com a fitxer <code>.old</code> fins que la nova s'hagi obert una vegada des
-de Zypp Desk; llavors va a la paperera. Fins aquell moment, <b>Torna a la versió anterior…</b> torna a posar la
-vella.</li>
-<li><b>Protegeix-la…</b> funciona com amb qualsevol altra aplicació, i <b>Treu-la…</b> mou a la paperera el
-fitxer, la versió vella, l'entrada del menú i les icones. La configuració i les dades que té a la teva carpeta es
-queden.</li>
-<li><b>Afegeix una AppImage…</b>, a dalt de la pàgina, agafa un fitxer que hagis baixat, el mou o el copia a
-<code>~/Applications</code>, el fa executable i el posa al menú.</li>
+<li><b>Obre-la</b> engega el programa amb el teu usuari, mai com a administrador: obre només AppImages de qui et
+refiïs. <b>Afegeix-la al menú</b> li afegeix una entrada al menú.</li>
+<li><b>Busca una versió nova</b> pregunta a GitHub quina és l'última. <b>Obtén la versió nova…</b> la baixa al costat
+de la teva, la comprova i pregunta abans que ocupi el lloc de la vella. Fins que la nova no s'ha obert una vegada,
+<b>Torna a la versió anterior…</b> torna a posar la vella.</li>
+<li><b>Treu-la…</b> mou a la paperera el fitxer, l'entrada del menú i les icones; la configuració es queda.</li>
 </ul>
-<p>Una AppImage en una carpeta que només pot canviar l'administrador (a <code>/opt</code>, per exemple) es pot
-obrir, però no actualitzar ni treure des d'aquí. Una entrada del menú que obria un fitxer que ja no hi és surt com
-a òrfena: <b>Treu-la del menú…</b> la treu.</p>
 
 <!-- topic: web | Programes de la web i fitxers .rpm -->
 <h2>Programes de la web i fitxers .rpm</h2>
-<p>Alguns programes només es publiquen com a fitxers al seu web o a GitHub. A
-<a href="page:websources">Programes de la web</a>, Zypp Desk els segueix: busca versions noves, les baixa, les
-comprova (la signatura, o la suma de comprovació que publica l'autor) i les posa a la cua. Un cop instal·lats,
-els fitxers van a la carpeta que hagis triat, que pot ser un repositori local de zypper.</p>
-<p>També pots obrir amb Zypp Desk un fitxer <code>.rpm</code> que hagis baixat (des del gestor de fitxers,
-<b>Obre amb Zypp Desk</b>). Abans d'instal·lar res, et diu qui l'ha signat, què necessita i què substituiria.</p>
+<p>Alguns programes només es publiquen com a fitxers al seu web o a GitHub. Zypp Desk els segueix: busca versions
+noves, les baixa, les comprova (la signatura, o la suma de comprovació que publica l'autor) i les prepara. Un cop
+instal·lats, els fitxers van a la carpeta que hagis triat, que pot ser un repositori local de zypper.</p>
+<ul>
+<li>A <a href="page:sources">Fonts</a>, la pastilla <b>Programes de la web (3)</b> en fa la llista. La fitxa de
+cadascun té <b>Busca una versió nova</b>, <b>Edita…</b> i <b>Deixa de seguir…</b> i, quan n'hi ha una de nova, un
+botó com <b>Prepara la versió 1.5.3</b>. Un programa instal·lat des d'un fitxer que encara no se segueix té
+<b>Segueix-lo…</b>.</li>
+<li><b>Afegeix una font…</b> › <b>Segueix un programa…</b> pregunta on es publica: a GitHub, en una adreça fixa o en
+una pàgina de baixades. Un projecte de GitHub que publica diversos programes, cadascun amb etiquetes pròpies, se
+segueix amb <b>Només les etiquetes que comencen amb:</b> (a <b>Avançat</b>), per exemple <code>desktop-v</code>.</li>
+<li>El menú ⋯ de Fonts té <b>Comprova-ho tot ara</b>, <b>Canvia la carpeta…</b> i <b>Neteja les versions
+antigues…</b> (que mou els fitxers vells a la paperera; la versió que tens sempre es queda). La pàgina sencera és
+<a href="page:websources">Programes de la web</a>.</li>
+</ul>
+<p>També pots obrir amb Zypp Desk un fitxer <code>.rpm</code> que hagis baixat, des del gestor de fitxers. Abans
+d'instal·lar res, et diu qui l'ha signat, què necessita i què substituiria. Instal·lar un fitxer <code>.rpm</code>
+demana la contrasenya d'administrador cada vegada, també per simular-lo.</p>
 <h3>Programes fets per a Fedora</h3>
 <p>Alguns fitxers <code>.rpm</code> estan fets per a Fedora i demanen coses amb el nom que tenen a Fedora. Quan
-openSUSE té la mateixa cosa amb un altre nom, Zypp Desk t'ensenya la llista (el nom de Fedora, el d'openSUSE i
-per què) i pot fer un petit <b>paquet pont</b> que diu a zypper que són el mateix. El pont no porta cap fitxer;
-es fa al teu ordinador i surt a Programes de la web, que t'avisa quan ja no cal. Si alguna cosa no té
-equivalent a openSUSE, Zypp Desk et diu quina és i no fa cap pont.</p>
+openSUSE té la mateixa cosa amb un altre nom, Zypp Desk t'ensenya la llista (el nom de Fedora, el d'openSUSE i per
+què) i pot fer un petit <b>paquet pont</b> que diu a zypper que són el mateix. El pont no porta cap fitxer; es fa al
+teu ordinador i surt a Programes de la web, que t'avisa quan ja no cal. Si alguna cosa no té equivalent a openSUSE,
+Zypp Desk et diu quina és i no fa cap pont.</p>
 
-<!-- topic: repos | Repositoris i claus de signatura -->
-<h2>Repositoris i claus de signatura</h2>
-<p>Un <b>repositori</b> és un lloc d'on zypper baixa paquets. A <a href="page:repos">Repositoris</a> els pots
-activar o desactivar, canviar-ne la prioritat (quan el mateix paquet és a diversos repositoris, guanya el número
-més petit), mirar quins no responen (<b>Més</b> → <b>Comprova les adreces</b>), canviar-ne l'adreça i demanar a
-Zypp Desk que en proposi un ordre.</p>
-<p>Alguns programes fets per a Fedora deixen el seu repositori a <code>/etc/yum.repos.d</code>, on zypper no
-mira, i per això no s'actualitzarien mai. Zypp Desk ho detecta i et proposa afegir el repositori a zypper, amb
-la seva clau. Si has triat <b>No l'afegeixis</b>, <b>Més → Mostra els repositoris de Fedora amagats</b> el torna a
-ensenyar.</p>
-<p>Una <b>clau de signatura</b> demostra qui ha fet un paquet o un repositori. A
-<a href="page:keys">Claus de signatura</a> hi veus les claus de què es refia l'ordinador, de qui són i quan
-caduquen, i n'hi pots importar una de nova des d'una adreça web, un fitxer o la seva empremta, i comparar-la amb
-la que publica qui la fa. Refia't només de claus que vinguin d'algú de qui et refiïs: una clau deixa que el seu
-amo instal·li qualsevol cosa al teu ordinador.</p>
-<p>Els <a href="page:services">Serveis</a> són llistes de repositoris que manté algú altre (openSUSE manté les
-de Tumbleweed).</p>
+<!-- topic: repos | Fonts: repositoris i claus de signatura -->
+<h2>Fonts: repositoris i claus de signatura</h2>
+<p>Un <b>repositori</b> és un lloc d'on zypper baixa paquets. <a href="page:sources">Fonts</a> (Alt+3) fa la llista
+de tots els llocs d'on venen els teus programes: els repositoris per menes (openSUSE, empreses i projectes, projectes
+de l'OBS, carpetes d'aquest ordinador), els remots de Flatpak i els programes de la web. Les pastilles de dalt
+ensenyen una mena cada vegada, els serveis, els desactivats i els que no responen.</p>
+<ul>
+<li>La fitxa d'un repositori té <b>Desactiva</b> (o <b>Activa</b>), <b>✎ Adreça…</b> (escriure'n una adreça nova o
+tornar-la a trobar), <b>Refresca</b> i <b>Treu…</b>. La pestanya <b>Informació</b> té la prioritat, amb − i +: quan
+el mateix paquet és a diversos repositoris, guanya el número més petit. <b>Com funciona la prioritat…</b> ho explica.
+Les pestanyes <b>Paquets d'aquí</b> i <b>Clau</b> diuen què n'has instal·lat i qui el signa.</li>
+<li><b>Proposa un ordre…</b> proposa una prioritat per a cada mena de repositori. <b>Comprova les adreces</b>
+pregunta a cada repositori i remot si respon; llavors una franja vermella et proposa desactivar o treure els que
+fallen.</li>
+<li><b>Afegeix una font…</b> afegeix un repositori per la seva adreça, busca a internet, afegeix un remot de Flatpak,
+segueix un programa de la web o importa una clau de signatura. El menú ⋯ té les accions menys habituals i les pàgines
+senceres d'abans: <a href="page:repos">Repositoris</a>, <a href="page:keys">Claus de signatura</a>,
+<a href="page:services">Serveis</a> i les altres.</li>
+</ul>
+<p>Alguns programes fets per a Fedora deixen el seu repositori a <code>/etc/yum.repos.d</code>, on zypper no mira, i
+per això no s'actualitzarien mai. Una franja blava t'ho diu, i <b>Mira'ls a Repositoris</b> et proposa afegir-los a
+zypper, cadascun amb la seva clau. Si has triat <b>No l'afegeixis</b>, el menú ⋯ › <b>Mostra els repositoris de
+Fedora amagats</b> el torna a ensenyar.</p>
+<p>Una <b>clau de signatura</b> demostra qui ha fet un paquet o un repositori. <b>Afegeix una font…</b> › <b>Importa
+una clau de signatura…</b> n'agafa una d'una adreça web, d'un fitxer o de la seva empremta, i t'ensenya de qui és
+abans de preparar res. Refia't només d'una clau que vingui d'una font de confiança: una clau deixa que el seu amo
+instal·li qualsevol cosa al teu ordinador. Una franja taronja t'avisa quan algunes claus no són de cap font que
+tinguis; <b>Mira-les…</b> t'explica què vol dir esborrar-les.</p>
+<p>Els <b>serveis</b> són llistes de repositoris que manté algú altre (openSUSE manté les de Tumbleweed). Afegir un
+repositori, un servei o una clau demana la contrasenya d'administrador cada vegada.</p>
 
 <!-- topic: system | Llengües i bloquejos -->
 <h2>Llengües i bloquejos</h2>
+<p>A <a href="page:computer">Ordinador</a> hi ha una targeta per a cadascun: <b>Bloquejos · 4</b> i <b>Llengües</b>,
+amb <b>Afegeix…</b>, i <b>Més a Bloquejos ›</b> i <b>Més a Llengües ›</b> per a les seves pàgines senceres.</p>
 <h3>Llengües</h3>
-<p>Molts programes porten les traduccions en paquets a part (els seus paquets <code>-lang</code>, els diccionaris
-i els correctors ortogràfics), i zypper només els instal·la per a les llengües que li han demanat. Si l'ordinador
-està en una llengua que no s'ha demanat mai a zypper, aquests paquets no arriben mai, i parts dels programes
-surten en anglès. Quan passa això, l'<a href="page:home">Inici</a> t'ho diu i et proposa afegir la llengua de
-l'ordinador amb un botó: va a la cua.</p>
-<p>A <a href="page:locales">Llengües</a> hi ha totes les llengües que coneix zypper. <b>Les que tens</b> ensenya
-les que s'han demanat a zypper, <b>Totes</b> les ensenya totes, i el cercador en troba una pel nom o pel codi.
-Marca una llengua per afegir-la, o desmarca-la per treure-la: el canvi va a la cua (<code>zypper addlocale</code>
-o <code>removelocale</code>), i no passa res fins que l'apliquis. La fitxa de la dreta et diu què portaria: quants
-paquets de traduccions per als programes que tens, i quins diccionaris.</p>
+<p>Molts programes porten les traduccions en paquets a part (els seus paquets <code>-lang</code>, els diccionaris i
+els correctors ortogràfics), i zypper només els instal·la per a les llengües que li han demanat. Si l'ordinador està
+en una llengua que no s'ha demanat mai a zypper, aquests paquets no arriben mai, i parts dels programes surten en
+anglès. Quan passa això, <a href="page:home">Què vols fer?</a> t'ho diu i et proposa afegir la llengua de l'ordinador
+amb un botó, per exemple <b>Afegeix Català</b>: queda preparada.</p>
+<p><a href="page:locales">Llengües</a> té totes les llengües que coneix zypper. <b>Les que tens</b> ensenya les que
+s'han demanat a zypper, <b>Totes</b> les ensenya totes, i el cercador en troba una pel nom o pel codi. Marca una
+llengua per afegir-la, o desmarca-la per treure-la: el canvi queda preparat (<code>zypper addlocale</code> o
+<code>removelocale</code>). La fitxa de la dreta et diu què portaria: quants paquets de traduccions per als programes
+que tens, i quins diccionaris.</p>
 <ul>
-<li>Quan s'afegeix una llengua, zypper n'instal·la les traduccions dels programes que tens, i a partir de llavors
-les dels que instal·lis.</li>
-<li>Quan se'n treu una, les seves traduccions marxen; els programes es queden, en les altres llengües que
-tinguis.</li>
-<li>L'anglès sempre hi és, perquè els programes estan escrits en anglès. La llengua de l'ordinador, un cop
-afegida, no es pot desmarcar aquí.</li>
+<li>Quan s'afegeix una llengua, zypper n'instal·la les traduccions dels programes que tens, i a partir de llavors les
+dels que instal·lis. Quan se'n treu una, les seves traduccions marxen; els programes es queden, en les altres
+llengües que tinguis.</li>
+<li>L'anglès sempre hi és, perquè els programes estan escrits en anglès. La llengua de l'ordinador, un cop afegida,
+no es pot desmarcar aquí.</li>
 <li>Aquesta pàgina no canvia la llengua de les finestres: això es tria a la configuració de l'escriptori.</li>
 </ul>
 <h3>Bloquejos</h3>
-<p>Cap ordre de zypper no instal·la, treu ni actualitza un paquet bloquejat fins que el desbloquegis. A
-<a href="page:locks">Bloquejos</a> hi ha la llista dels teus bloquejos, amb la icona de cada paquet. La fitxa de
-la dreta et diu quina versió tens, si n'hi ha una de més nova que espera, quines versions i quin repositori
-cobreix el bloqueig, i et deixa desbloquejar-lo. Bloquejar i desbloquejar van a la cua, com qualsevol altre
-canvi.</p>
+<p>Cap ordre de zypper no instal·la, treu ni actualitza un paquet bloquejat fins que el desbloquegis.
+<a href="page:locks">Bloquejos</a> fa la llista dels teus bloquejos, amb la icona de cada paquet. La fitxa de la
+dreta et diu quina versió tens, si n'hi ha una de més nova que espera, quines versions i quin repositori cobreix el
+bloqueig, i et deixa desbloquejar-lo. Bloquejar i desbloquejar es preparen, com qualsevol altre canvi.</p>
 <ul>
 <li><b>Bloqueja un paquet…</b> busca paquets: en pots marcar uns quants i bloquejar-los d'un cop. Un nom amb
 comodins, com <code>vlc-*</code>, bloqueja tots els paquets amb un nom que hi encaixi, també els que vinguin més
 endavant.</li>
 <li><b>Treu els bloquejos inútils…</b> treu, després d'una pregunta, els bloquejos que ja no encaixen amb cap
 paquet.</li>
-<li>Quan tries actualitzar la resta i deixar uns quants paquets com estan (mira «Quan alguna cosa va malament»),
-Zypp Desk els bloqueja. Aquests bloquejos surten marcats com a temporals, amb la data. Una franja a dalt t'avisa
-quan el seu repositori ha tornat a publicar, de manera que probablement ja els pots desbloquejar, i el seu botó
-(per exemple <b>Posa els 3 desbloquejos a la cua</b>) posa a la cua el desbloqueig de tots d'un cop.</li>
+<li>Els bloquejos que Zypp Desk ha posat per deixar un problema com estava (mira «Quan alguna cosa va malament»)
+diuen <b>Zypp Desk · temporal</b>, i la seva fitxa diu quan i per què. Una franja a dalt t'avisa quan el seu
+repositori ha tornat a publicar, de manera que probablement ja els pots desbloquejar, i el seu botó (per exemple
+<b>Prepara els 3 desbloquejos</b>) prepara el desbloqueig de tots d'un cop.</li>
 </ul>
 
 <!-- topic: move | Canviar d'ordinador -->
 <h2>Canviar d'ordinador</h2>
 <p>Quan canvies d'ordinador, Zypp Desk pot endur-se els teus programes en un sol fitxer. A l'ordinador vell, tria
-<b>Desa el programari d'aquest ordinador…</b>: és a <a href="page:settings">Configuració</a>, a la targeta
-<b>Canvia d'ordinador</b>, i a la part de baix de l'<a href="page:home">Inici</a>. Desa un fitxer acabat en
+<b>Desa el programari d'aquest ordinador…</b>: a la part de baix de <a href="page:home">Què vols fer?</a>, o a la
+<a href="page:settings">Configuració</a>, a la targeta <b>Un altre ordinador</b>. Desa un fitxer acabat en
 <code>.zdesk</code> amb el que deixis marcat:</p>
 <ul>
 <li><b>Repositoris i claus</b>: els repositoris actius, amb la seva prioritat, i les claus de signatura que fan
 servir.</li>
 <li><b>Els paquets que vas triar</b>, no els que s'han instal·lat només perquè els necessitaven d'altres: aquests,
 zypper ja els torna a portar.</li>
-<li>Les <b>Aplicacions Flatpak</b>, amb els seus remots, i els <b>Programes de la web</b> que segueix Zypp
-Desk.</li>
+<li>Les <b>Aplicacions Flatpak</b>, amb els seus remots, i els <b>Programes de la web</b> que segueix Zypp Desk.</li>
 <li><b>Bloquejos, llengües, la rutina i els paràmetres de zypp.conf</b>, i les aplicacions que has protegit.</li>
 <li><b>Una llista del que cal fer a mà</b>: AppImages, aplicacions web, programes amb instal·lador propi i paquets
-instal·lats des d'un fitxer. No es poden instal·lar sols, i per això van en una llista.</li>
+instal·lats des d'un fitxer.</li>
 </ul>
-<p>El fitxer no porta cap contrasenya ni cap document teu: només la llista dels teus programes i d'on venen. Les
-claus que hi van són claus públiques, que pot baixar qualsevol. Algunes coses no hi van mai, expressament:</p>
-<ul>
-<li>els nuclis, el firmware, el microcodi, els controladors i el carregador d'arrencada: són del maquinari i de la
-instal·lació de cada ordinador, i el nou ja té els seus;</li>
-<li>un repositori amb un nom d'usuari, una contrasenya o un testimoni a l'adreça: va a la llista del que cal fer a
-mà, sense l'adreça;</li>
-<li>els bloquejos temporals (els que es posen quan actualitzes la resta i deixes uns quants paquets com estan), i
-els paquets d'una carpeta local que Programes de la web no segueix.</li>
-</ul>
+<p>El fitxer no porta cap contrasenya ni cap document teu: només la llista dels teus programes i d'on venen. Els
+nuclis, el firmware, els controladors i el carregador d'arrencada en queden fora, perquè són de cada ordinador, i
+també un repositori amb un nom d'usuari, una contrasenya o un testimoni a l'adreça (va a la llista del que cal fer a
+mà).</p>
 <h3>A l'altre ordinador</h3>
-<p>Copia el fitxer a l'altre ordinador i fes-hi doble clic: s'obre amb Zypp Desk. També pots triar
-<b>Obre el fitxer d'un altre ordinador…</b>, als mateixos llocs. Zypp Desk compara el fitxer amb aquest
-ordinador i t'ensenya què faria: els repositoris que afegiria, amb les claus i les empremtes, els paquets i les
-aplicacions Flatpak que instal·laria, els bloquejos i les llengües que afegiria, i quantes coses ja hi són.
-<b>Tria els repositoris…</b>, <b>Tria els paquets…</b> i <b>Tria les aplicacions…</b> et deixen desmarcar-ne
-algunes. Després, el botó que diu quants canvis hi ha, per exemple <b>Posa els 312 canvis a la cua</b>, ho afegeix
-tot a la cua, on ho revises, ho simules i ho apliques com qualsevol altre canvi. Fins que no l'apliquis, no canvia
-res.</p>
+<p>Copia el fitxer a l'altre ordinador i fes-hi doble clic: s'obre amb Zypp Desk. També pots triar <b>Obre el fitxer
+d'un altre ordinador…</b>, als mateixos llocs. Zypp Desk compara el fitxer amb aquest ordinador i t'ensenya què
+faria: els repositoris que afegiria, amb les claus i les empremtes, els paquets i les aplicacions Flatpak que
+instal·laria, els bloquejos i les llengües que afegiria, i quantes coses ja hi són. <b>Tria els repositoris…</b>,
+<b>Tria els paquets…</b> i <b>Tria les aplicacions…</b> et deixen desmarcar-ne algunes. El botó que diu quants canvis
+hi ha, per exemple <b>Prepara els 312 canvis</b>, els prepara tots; els simules i els fas com qualsevol altre canvi.
+Fins que no prems <b>Fes-ho ara…</b>, no canvia res.</p>
 <ul>
 <li>El que podria fer mal arriba desmarcat: un repositori que no comprova les signatures, que té una adreça poc
 habitual o que guanyaria els altres amb una prioritat baixa. Marca'l només si saps per què és així.</li>
-<li>La rutina, les opcions de zypper (<code>zypp.conf</code>), els bloquejos, les aplicacions protegides i els
-programes de la web només canvien si tu ho dius. Abans que res vagi a la cua, una pregunta t'ensenya cadascuna com
-és ara i com quedaria: marca les que vols canviar. <code>zypp.conf</code> va a la cua amb la resta; les altres
-canvien tan bon punt respons.</li>
-<li><b>A mà</b> fa la llista del que Zypp Desk no pot fer per tu, i diu com fer-ho: tornar a baixar una AppImage
-o un instal·lador del web de qui el fa, tornar a instal·lar una aplicació web des del seu navegador, copiar una
-carpeta de programes, afegir un repositori que necessita contrasenya, instal·lar una aplicació Flatpak des de la
-còpia que en vas desar. <b>Copia la llista</b> la copia, per tenir-la a mà.</li>
+<li>La teva rutina, les opcions de zypper (<code>zypp.conf</code>), els bloquejos, les aplicacions protegides i els
+programes de la web només canvien si tu ho dius: primer una pregunta t'ensenya cadascuna com és ara i com
+quedaria.</li>
+<li><b>A mà (5)</b> fa la llista del que Zypp Desk no pot fer per tu, cadascuna amb el que cal fer. <b>Copia la
+llista</b> la copia, per tenir-la a mà.</li>
 <li>Els paquets que no són als repositoris d'aquest ordinador, o que hi estan bloquejats, es queden fora, i la
-finestra diu quins són: un de sol aturaria tota la instal·lació.</li>
-<li>Algunes coses han d'esperar: els paquets d'un repositori que s'afegeix ara, i els bloquejos de paquets que
-s'instal·len ara. Quan hagis aplicat la cua, torna a obrir el fitxer, i Zypp Desk hi afegeix el que falta.</li>
-<li>Si el fitxer ve d'una altra versió d'openSUSE, o d'un ordinador amb un altre tipus de processador, la finestra
-t'avisa: alguns repositoris o programes potser no hi encaixen.</li>
+finestra diu quins són. Alguns canvis han d'esperar els repositoris que s'afegeixen ara: després de <b>Fes-ho
+ara…</b>, torna a obrir el fitxer, i Zypp Desk hi afegeix el que falta.</li>
 </ul>
-<p>Obre només un fitxer que hagis fet tu, o que vingui d'algú de qui et refiïs: els repositoris i les claus que
-porta deixen que zypper n'instal·li programes com a administrador. Zypp Desk comprova tot el que hi ha al fitxer, i
-deixa fora el que no passa, abans d'ensenyar-te res.</p>
+<p>Obre només un fitxer que hagis fet tu, o que vingui d'algú de qui et refiïs: els repositoris i les claus que porta
+deixen que zypper n'instal·li programes com a administrador. Zypp Desk comprova tot el que hi ha al fitxer, i deixa
+fora el que no passa, abans d'ensenyar-te res.</p>
 
 <!-- topic: remote | Un altre ordinador de casa -->
 <h2>Un altre ordinador de casa</h2>
 <p>Zypp Desk pot administrar un altre ordinador de la xarxa de casa a través d'SSH, sense obrir res a internet. Fes
-clic a l'ordinador de dalt de la barra lateral i tria <b>Un altre ordinador…</b>, o un al qual ja t'havies
-connectat. La pregunta <b>Administrar un altre ordinador</b> et demana quin ordinador és (el seu nom a la xarxa de
-casa, per exemple <code>ideapad.local</code>), el teu usuari d'aquell ordinador i com hi vols treballar:</p>
+clic a <b>Aquest ordinador ▾</b> a la fila de dalt i tria <b>Un altre ordinador…</b>, o un al qual ja t'havies
+connectat; també és a ⚙ <a href="page:settings">Configuració</a> › <b>Un altre ordinador</b>. La pregunta
+<b>Administrar un altre ordinador</b> et demana quin ordinador és (el seu nom a la xarxa de casa, per exemple
+<code>ideapad.local</code>), el teu usuari d'aquell ordinador i com hi vols treballar:</p>
 <ul>
-<li><b>Obre la seva finestra</b>: el Zypp Desk de l'altre ordinador, en una finestra aquí, com si hi fossis
-davant. Tot funciona. Cal <code>waypipe</code> als dos ordinadors; si aquest no en té, la pregunta et proposa
-posar-lo a la cua.</li>
-<li><b>Treballa-hi des d'aquesta finestra</b>: una finestra d'aquest ordinador que fa servir el zypper de l'altre.
-És més lleugera amb una connexió lenta. <b>Programes de la web</b> i <b>Amb instal·lador propi</b> hi surten en
-gris, perquè treballen amb fitxers de l'ordinador que tens davant; les AppImages, les aplicacions web, <b>Desa'n una
-còpia…</b> i la icona del costat del rellotge també són només d'aquest ordinador.</li>
+<li><b>Obre la seva finestra</b>: el Zypp Desk de l'altre ordinador, en una finestra aquí, com si hi fossis davant.
+Tot funciona. Cal <code>waypipe</code> als dos ordinadors; si aquest no en té, la pregunta et proposa
+preparar-lo.</li>
+<li><b>Treballa-hi des d'aquesta finestra</b>: una finestra d'aquest ordinador que fa servir el zypper de l'altre. És
+més lleugera amb una connexió lenta. Els programes de la web i els instal·ladors propis no hi funcionen, perquè
+treballen amb fitxers de l'ordinador que tens davant; les AppImages, les aplicacions web, <b>Desa'n una còpia…</b> i
+la icona del costat del rellotge també són només d'aquest ordinador.</li>
 </ul>
-<p><b>Prova la connexió</b> mira, sense canviar res, si l'ordinador respon, si t'hi deixa entrar amb la teva clau
-SSH i si té Zypp Desk i waypipe.</p>
+<p><b>Prova la connexió</b> mira, sense canviar res, si l'ordinador respon, si t'hi deixa entrar amb la teva clau SSH
+i si té Zypp Desk i waypipe.</p>
 <ul>
 <li>La primera vegada, t'ensenya la clau de l'altre ordinador (la seva empremta). Compara-la amb la que ensenya
 aquell ordinador (allà: <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>) i tria <b>Hi confio</b>. A
 partir d'aquí, ssh comprova que sigui sempre el mateix ordinador. Si un dia la clau és diferent, Zypp Desk no s'hi
 connecta: o bé l'ordinador s'ha reinstal·lat, o bé algú es fa passar per ell.</li>
 <li>Si l'ordinador només et deixa entrar amb contrasenya, <b>Copia-hi la teva clau…</b> hi posa la teva clau SSH
-(<code>ssh-copy-id</code>). Et demana una vegada la teva contrasenya d'aquell ordinador, en una finestra. Si encara
-no tens cap clau, Zypp Desk primer en fa una (<code>~/.ssh/id_ed25519</code>).</li>
+(<code>ssh-copy-id</code>). Et demana una vegada la teva contrasenya d'aquell ordinador. Si encara no tens cap clau,
+Zypp Desk primer en fa una (<code>~/.ssh/id_ed25519</code>).</li>
 <li>Si l'SSH no està en marxa allà, engega'l en aquell ordinador (<code>sudo systemctl enable --now sshd</code>) i
 obre el port SSH al tallafoc de la xarxa de casa.</li>
 </ul>
-<p>Una finestra d'un altre ordinador té a dalt una franja blava amb el seu nom, que també surt a la barra del
-títol. Tot el que hi fas es fa a l'altre ordinador, i les preguntes ho diuen, per exemple <b>Fer aquest canvi a
-IdeaPad?</b> Quan un canvi necessita la contrasenya d'administrador, Zypp Desk mateix et demana la contrasenya de
-root de l'altre ordinador, perquè des d'allà ningú més no te la pot demanar. Viatja xifrada per SSH, Zypp Desk no
-la guarda, i durant cinc minuts no te la torna a demanar. Si un canvi necessita un fitxer d'aquest ordinador (una
-clau, un <code>.rpm</code>), primer s'hi copia.</p>
+<p>Una finestra d'un altre ordinador té a dalt una franja blava amb el seu nom, que també surt a la barra del títol.
+Tot el que hi fas es fa a l'altre ordinador, i les preguntes ho diuen, per exemple <b>Fer aquest canvi a IdeaPad?</b>
+Quan un canvi necessita la contrasenya d'administrador, Zypp Desk mateix et demana la contrasenya de root de l'altre
+ordinador, perquè des d'allà ningú més no te la pot demanar. Viatja xifrada per SSH i Zypp Desk no la guarda. Es
+demana cada vegada que hi fas canvis, i no es recorda mai; les ordres d'un mateix <b>Fes-ho ara…</b> van juntes, i
+per això la demanen una vegada. Si un canvi necessita un fitxer d'aquest ordinador (una clau, un <code>.rpm</code>),
+primer s'hi copia.</p>
 <p><b>Tanca la connexió</b> o <b>Torna a aquest ordinador</b>, a la franja blava, acaba la connexió. Tancar-la no
-canvia res en cap dels dos ordinadors; si a la cua hi ha canvis que no s'han aplicat, Zypp Desk primer t'ho
+canvia res en cap dels dos ordinadors; si hi ha canvis preparats que no s'han fet, Zypp Desk primer t'ho
 pregunta.</p>
 
-<!-- topic: health | Revisió de l'ordinador -->
-<h2>Revisió de l'ordinador</h2>
-<p>A dalt de <a href="page:maintenance">Manteniment</a>, Zypp Desk mira el programari d'aquest ordinador i et diu
-què val la pena mirar, primer el més important. Cada troballa té una frase que l'explica i, a
-<b>Detalls</b>, els noms. Mirar no canvia res: el botó de cada troballa obre la pàgina que toca, o et fa una pregunta i posa
-els canvis a la cua, que t'ensenya les ordres exactes. <b>Torna a revisar l'ordinador</b> torna a mirar, per
-exemple després d'instal·lar o treure alguna cosa.</p>
-<p>Què pot trobar:</p>
+<!-- topic: health | Com està aquest ordinador -->
+<h2>Com està aquest ordinador</h2>
+<p><a href="page:computer">Ordinador</a> (Alt+4) ensenya com està aquest ordinador, una fila per a cada cosa,
+cadascuna amb un punt de color i el seu botó: el disc del sistema (<b>Mira què ocupa…</b>), la carpeta personal, els
+paquets baixats a la memòria cau de zypper (<b>Neteja-la…</b>), els nuclis, si cal reiniciar, els paquets que ja no
+calen (<b>Mostra'ls a Programes</b>) i les instantànies. A la dreta hi ha les targetes dels controladors, els bloquejos
+i les llengües. <b>Més tasques</b> té les tasques de manteniment de sempre (mira «Quan alguna cosa va malament»), i
+<b>Torna a comprovar</b> torna a mirar, per exemple després d'instal·lar o treure alguna cosa.</p>
+<p>Sota aquestes files, Zypp Desk mira el programari d'aquest ordinador i et diu què val la pena mirar, primer el més
+important. Cada troballa té una frase que l'explica i, a <b>▸ Detalls</b>, els noms. Mirar no canvia res: el botó
+d'una troballa obre el lloc que toca, o et fa una pregunta i prepara els canvis, amb les ordres exactes. Què pot
+trobar:</p>
 <ul>
-<li><b>Firmware de maquinari que no tens.</b> openSUSE instal·la el firmware de tots els dispositius
-possibles, sovint gairebé un gigabyte. Cada paquet de firmware diu per a quins dispositius és, i per això Zypp Desk
-guarda el que fa servir aquest ordinador i et proposa treure la resta, a la pàgina
+<li><b>Firmware de maquinari que no tens.</b> openSUSE instal·la el firmware de tots els dispositius possibles,
+sovint gairebé un gigabyte. Zypp Desk guarda el que fa servir aquest ordinador i et proposa treure la resta, a
 <a href="page:drivers">Controladors</a>.</li>
-<li><b>Aplicacions que ja no es mantenen.</b> Una aplicació Flatpak que els seus desenvolupadors han deixat ja no
-rep actualitzacions, i pot ser que Flathub la deixi d'oferir. Protegeix-la i desa'n una còpia a
-<a href="page:apps">Aplicacions</a>, perquè no la perdis.</li>
+<li><b>Aplicacions que ja no es mantenen.</b> Una aplicació Flatpak que els seus desenvolupadors han deixat ja no rep
+actualitzacions: protegeix-la i desa'n una còpia, perquè no la perdis.</li>
 <li><b>Paquets d'un altre proveïdor.</b> Venen d'un repositori que ja no tens, o que ja no els té, i zypper no els
 actualitza pel seu compte. Zypp Desk et proposa tornar-los a instal·lar del repositori que tens; si només hi ha
 versions més antigues, és millor deixar-los com estan.</li>
 <li><b>Repositoris amb comprovacions febles.</b> No se'n comprova res amb una signatura, o la llista de paquets
-arriba sense signar per http sense xifrar. Una signatura demostra que el que instal·les ve de qui diu.</li>
-<li><b>Claus caducades.</b> Una clau amb què signa un repositori ha caducat, o caducarà aviat. Normalment el
-projecte la renova, i zypper agafa la data nova quan refresca els repositoris; si en refrescar surt un error de
-clau, importa la clau nova a <a href="page:keys">Claus de signatura</a>. Les claus caducades que no fa servir cap
-repositori es poden treure d'allà.</li>
-<li><b>Paquets que no té cap repositori.</b> Ja no reben actualitzacions. La majoria són restes de programes que
-ha substituït una altra cosa: mira-te'ls abans de treure'ls.</li>
+arriba sense signar per http sense xifrar.</li>
+<li><b>Claus caducades.</b> Una clau amb què signa un repositori ha caducat, o caducarà aviat. Normalment el projecte
+la renova; si en refrescar surt un error de clau, importa la clau nova.</li>
+<li><b>Paquets que no té cap repositori.</b> Ja no reben actualitzacions. La majoria són restes de programes que ha
+substituït una altra cosa: mira-te'ls abans de treure'ls.</li>
 <li><b>Aplicacions instal·lades dues vegades</b>, com a paquet i com a aplicació Flatpak. Ocupen el doble i surten
 dues vegades al menú: queda't la que facis servir.</li>
-<li><b>El que ocupa més espai</b>: els paquets més grans, les aplicacions Flatpak, els paquets baixats i els
-nuclis antics. Cada nom et porta al lloc on es pot treure.</li>
 </ul>
-<p>Les comprovacions que no troben res surten juntes en una línia verda. A sota de les troballes hi ha les tasques
-de manteniment de sempre (mira «Quan alguna cosa va malament»).</p>
+<p>Les comprovacions que no troben res surten juntes en una línia.</p>
 
 <!-- topic: drivers | Controladors -->
 <h2>Controladors</h2>
-<p><a href="page:drivers">Controladors</a> ensenya les parts d'aquest ordinador (gràfics, wifi i Bluetooth, xarxa,
-so, càmeres web, impressores), cadascuna en una targeta amb el controlador que fa servir i si és lliure. La majoria
-de controladors són lliures i formen part del nucli: llavors la targeta diu <b>Tot bé</b>, i no cal fer res. Les
-altres marques:</p>
+<p>A <a href="page:computer">Ordinador</a>, la targeta <b>Controladors i firmware</b> resumeix les parts d'aquest
+ordinador; <b>Més a Controladors ›</b> obre <a href="page:drivers">Controladors</a>. Allà, cada part (gràfics, wifi i
+Bluetooth, xarxa, so, càmeres web, impressores) té una targeta amb el controlador que fa servir i si és lliure. La
+majoria de controladors són lliures i formen part del nucli: llavors la targeta diu <b>Tot bé</b>, i no cal fer res.
+Les altres marques:</p>
 <ul>
-<li><b>Hi ha un controlador millor</b>: un de privatiu funciona molt millor que el lliure, sobretot amb les
-targetes NVIDIA.</li>
+<li><b>Hi ha un controlador millor</b>: un de privatiu funciona molt millor que el lliure, sobretot amb les targetes
+NVIDIA.</li>
 <li><b>Falta firmware</b> o <b>Es pot millorar</b>: el controlador pot fer servir un paquet que no està instal·lat
-(firmware, el microcodi del processador, la descodificació de vídeo a la targeta).</li>
+(firmware, el microcodi del processador, la descodificació de vídeo a la targeta), i la targeta diu quin. Alguns
+controladors demanen primer un fitxer de firmware més nou i després en fan servir un de més antic: si tot funciona,
+no passa res.</li>
 <li><b>Sense controlador</b>: cap controlador no fa servir el dispositiu.</li>
 <li><b>Opcional</b>: hi ha un controlador, però és antic, i el lliure continua funcionant.</li>
 <li><b>Perquè ho sàpigues</b>: una cosa que convé saber, sense res a fer.</li>
 </ul>
-<p>El botó d'una targeta només posa canvis a la cua, després d'una pregunta que diu què és cada paquet, d'on ve,
-si és privatiu i què passa amb el Secure Boot, amb les ordres exactes. No canvia res fins que no apliquis la cua, i
-el controlador comença a funcionar després de reiniciar. Si connectes una base d'acoblament o un adaptador, la
+<p>El botó d'una targeta només prepara canvis, després d'una pregunta que diu què és cada paquet, d'on ve, si és
+privatiu i què passa amb el Secure Boot, amb les ordres exactes. No canvia res fins que no prems <b>Fes-ho ara…</b>,
+i el controlador comença a funcionar després de reiniciar. Si connectes una base d'acoblament o un adaptador, la
 pàgina torna a mirar el maquinari quan hi tornes; <b>Torna a revisar el maquinari</b> ho fa de seguida.</p>
 <h3>NVIDIA</h3>
-<p>Amb una targeta NVIDIA, Linux arrenca amb nouveau, un controlador lliure que va lent amb la majoria de
-targetes. Zypp Desk et proposa el controlador d'NVIDIA fet per a la teva targeta:</p>
+<p>Amb una targeta NVIDIA, Linux arrenca amb nouveau, un controlador lliure que va lent amb la majoria de targetes.
+Zypp Desk et proposa el controlador d'NVIDIA fet per a la teva targeta:</p>
 <ul>
-<li><b>Targetes recents</b> (GeForce GTX 16, RTX 20 i posteriors): la sèrie G07. La part del nucli és de codi
-obert, ve del repositori principal d'openSUSE i la signa openSUSE, i per això arrenca amb el Secure Boot activat
-sense haver d'inscriure res. La resta (biblioteques gràfiques, descodificació de vídeo, CUDA, configuració) és
-privativa i ve del repositori d'NVIDIA per a openSUSE. Si encara no el tens, Zypp Desk l'afegeix amb la clau de
-signatura d'NVIDIA, després de comprovar que és la que coneix.</li>
-<li><b>Targetes més antigues</b> (Maxwell, Pascal i Volta: les GeForce GTX 750, 900 i 10): la sèrie G06, tota del
-repositori d'NVIDIA. La part del nucli es compila al teu ordinador quan s'instal·la, cosa que porta el compilador i
-els fitxers de desenvolupament del nucli (uns quants centenars de MB), i se signa amb una clau feta al teu
-ordinador.</li>
-<li><b>Targetes molt antigues</b>: les sèries velles d'NVIDIA encara existeixen, però NVIDIA ja no les actualitza
-i només funcionen en una sessió X11. Surten com a opcionals; nouveau continua funcionant.</li>
+<li><b>Targetes recents</b> (GeForce GTX 16, RTX 20 i posteriors): la sèrie G07. La part del nucli és de codi obert i
+la signa openSUSE, i per això arrenca amb el Secure Boot activat. La resta és privativa i ve del repositori d'NVIDIA
+per a openSUSE, que Zypp Desk afegeix amb la clau de signatura d'NVIDIA, després de comprovar que és la que
+coneix.</li>
+<li><b>Targetes més antigues</b> (les GeForce GTX 750, 900 i 10): la sèrie G06, tota del repositori d'NVIDIA. La part
+del nucli es compila al teu ordinador, cosa que porta el compilador (uns quants centenars de MB), i se signa amb una
+clau feta allà.</li>
+<li><b>Targetes molt antigues</b>: NVIDIA ja no n'actualitza els controladors, i només funcionen en una sessió X11.
+Surten com a opcionals; nouveau continua funcionant.</li>
 </ul>
 <p>Amb el Secure Boot activat, un controlador signat amb una clau feta al teu ordinador demana un pas a la pròxima
 arrencada: una pantalla blava (MokManager) et demana d'inscriure la clau. Tria <b>Enroll MOK</b>, després
-<b>Continue</b> i <b>Yes</b>, i escriu la contrasenya de root; allà el teclat és l'anglès dels Estats Units. Si
-te'l saltes, l'ordinador arrenca amb nouveau, i pots inscriure la clau en una altra arrencada.</p>
+<b>Continue</b> i <b>Yes</b>, i escriu la contrasenya de root; allà el teclat és l'anglès dels Estats Units. Si te'l
+saltes, l'ordinador arrenca amb nouveau, i pots inscriure la clau en una altra arrencada.</p>
 <h3>Wifi de Broadcom</h3>
-<p>Algunes targetes wifi de Broadcom no funcionen amb cap controlador lliure. Per a aquestes, Zypp Desk et
-proposa el controlador wl de Broadcom, del repositori no lliure d'openSUSE (repo-non-oss): la llicència de Broadcom
-no deixa que sigui programari lliure, però el signa openSUSE, i per això arrenca amb el Secure Boot activat. Si
-aquell repositori està desactivat, la cua l'activa primer. wl desactiva els controladors lliures de Broadcom, i
-per això Zypp Desk no el proposa si un altre dispositiu de l'ordinador en fa servir algun.</p>
-<h3>Firmware que falta</h3>
-<p>Molts dispositius necessiten firmware: un petit programa que el controlador carrega al dispositiu quan arrenca.
-Quan un dispositiu pot fer servir un paquet de firmware que no està instal·lat, la seva targeta t'ho diu i té un
-botó per instal·lar-lo dels teus repositoris. Si en arrencar un controlador ha demanat un firmware que no ha
-trobat, una targeta et diu quin paquet el té. Si no el té cap paquet, la targeta també t'ho diu: alguns
-controladors demanen primer un fitxer més nou i després en fan servir un de més antic, i si tot funciona, no
-passa res.</p>
+<p>Algunes targetes wifi de Broadcom no funcionen amb cap controlador lliure. Per a aquestes, Zypp Desk et proposa el
+controlador wl de Broadcom, del repositori no lliure d'openSUSE (repo-non-oss): no és programari lliure, però el
+signa openSUSE, i per això arrenca amb el Secure Boot activat. Si aquell repositori està desactivat, primer s'activa.
+wl desactiva els controladors lliures de Broadcom, i per això Zypp Desk no el proposa si un altre dispositiu d'aquest
+ordinador en fa servir algun.</p>
 <h3>No cal en aquest ordinador</h3>
-<p>Al final de la pàgina, Zypp Desk fa la llista del que hi ha instal·lat per a maquinari que aquest ordinador no
-té, per grups: firmware per a dispositius que no tens, microcodi per a l'altra marca de processador, controladors
-de gràfics i de wifi per a altres targetes, eines per a màquines virtuals i controladors d'impressora. Només hi
-posa el que està segur que aquí no fa servir res: res que necessiti un dispositiu de l'ordinador, un controlador
-carregat o un altre paquet instal·lat, i res bloquejat ni protegit. El requadre <b>Es queda</b> diu què es queda i
-per què: per exemple, el firmware que fan servir els teus dispositius i, per si de cas, el de dispositius que
-sovint es connecten més endavant (bases d'acoblament, adaptadors de xarxa USB, càmeres).</p>
+<p>Al final de la pàgina, Zypp Desk fa la llista del que hi ha instal·lat per a maquinari que aquest ordinador no té,
+per grups: firmware per a dispositius que no té, microcodi per a l'altra marca de processador, controladors de
+gràfics i de wifi per a altres targetes, eines per a màquines virtuals i controladors d'impressora. Només hi posa el
+que està segur que aquí no fa servir res, i res bloquejat ni protegit. <b>Es queda</b> diu què es queda i per què:
+per exemple, el firmware que fan servir els teus dispositius i, per si de cas, el de dispositius que sovint es
+connecten més endavant (bases d'acoblament, adaptadors de xarxa USB, càmeres).</p>
 <ul>
 <li>Un grup surt marcat quan treure'l és segur. Els controladors d'impressora, i els de dispositius USB que potser
 ara simplement no estan connectats, surten desmarcats: guarda'ls si és possible que en facis servir algun.</li>
-<li><b>Treu els paquets…</b> t'ensenya què marxa i les ordres exactes. <b>Posa-ho a la cua</b> posa les
-desinstal·lacions a la cua; <b>Posa-ho a la cua i simula</b> també simula la cua de seguida.</li>
+<li><b>Treu els 26 paquets…</b> t'ensenya què marxa i les ordres exactes. <b>Prepara-ho</b> prepara les
+desinstal·lacions; <b>Prepara-ho i simula</b> també simula de seguida els canvis preparats.</li>
 <li>openSUSE instal·la tot el firmware a través d'un sol paquet, <code>kernel-firmware-all</code>, que el nucli
 recomana. Quan el treus, Zypp Desk també el bloqueja: si no, cada nucli nou el tornaria a instal·lar, i tot el
 firmware amb ell. El bloqueig és a <a href="page:locks">Bloquejos</a>, on el pots treure.</li>
-<li>Si un dia connectes un dispositiu que necessita firmware o microcodi que has tret, aquesta pàgina te l'ensenya
-a la targeta del dispositiu, amb un botó per tornar-lo a instal·lar. Els controladors d'impressora i els altres
-paquets, els tornes a instal·lar des de <a href="page:packages">Paquets</a>.</li>
+<li>Si un dia connectes un dispositiu que necessita firmware o microcodi que ja no hi és, aquesta pàgina te l'ensenya
+a la targeta del dispositiu, amb un botó per tornar-lo a instal·lar.</li>
 </ul>
 
 <!-- topic: problems | Quan alguna cosa va malament -->
 <h2>Quan alguna cosa va malament</h2>
 <ul>
-<li><b>Un problema de dependències</b>: zypper no pot fer el que has demanat sense canviar alguna altra cosa.
-Zypp Desk t'ensenya cada problema en paraules, amb les solucions que proposa zypper, i et recomana la que canvia
-menys coses. Quan n'hi ha molts, primer els agrupa per causa: sovint un repositori fet a sobre de Tumbleweed
-(VideoLAN, Packman) encara no s'ha posat al dia amb la versió nova, i els problemes marxen sols en un dia o dos.
-Pots esperar i que t'ho recordi, actualitzar la resta i deixar aquests com estan, o mirar-los un per un.</li>
-<li><b>No es troba un fitxer en baixar</b>: just després d'una versió nova de Tumbleweed, les rèpliques triguen
-unes hores a copiar-la. Torna-ho a provar d'aquí a una hora.</li>
-<li><b>Alguna cosa s'ha espatllat després d'actualitzar</b>: <b>Desfés…</b>, a la franja que surt després del
-canvi o a l'<a href="page:history">Historial</a> → <b>Canvis de Zypp Desk…</b>, torna a deixar els paquets com
-estaven (mira «Desfer»). L'Historial també ensenya què ha canviat a cada actualització i, si el sistema fa
-instantànies (snapper), et deixa desfer els canvis o tornar al sistema tal com era.</li>
-<li><b>Triga massa, o ho has engegat per error</b>: <b>Atura ara</b>, a la barra de la cua, ho atura sense
-perill.</li>
+<li><b>Un problema de dependències</b>: zypper no pot fer el que has demanat sense canviar alguna altra cosa. Zypp
+Desk t'ensenya cada problema en paraules, amb les solucions que proposa zypper, i et recomana la que canvia menys
+coses. Quan n'hi ha molts, primer els agrupa per causa: sovint un repositori fet a sobre de Tumbleweed (VideoLAN,
+Packman) encara no s'ha posat al dia amb la versió nova, i els problemes marxen sols en un dia o dos. Pots esperar i
+que t'ho recordi, actualitzar la resta i deixar aquests com estan, o mirar-los un per un. <b>Fes-ho ara i torna a
+simular</b> fa la solució que has triat i ho torna a provar.</li>
+<li><b>No es troba un fitxer en baixar</b>: just després d'una versió nova de Tumbleweed, les rèpliques triguen unes
+hores a copiar-la. Torna-ho a provar d'aquí a una hora.</li>
+<li><b>Una baixada va molt lenta</b>: Zypp Desk primer prova els servidors i deixa de banda els lents (mira «Mantenir
+el sistema al dia»).</li>
+<li><b>Alguna cosa s'ha espatllat després d'actualitzar</b>: <b>Desfés…</b>, a la franja que surt després del canvi o
+a l'<a href="page:history">Historial</a>, torna a deixar els paquets com estaven (mira «Desfer»). L'Historial també
+ensenya què ha canviat a cada actualització i, si el sistema fa instantànies (snapper), et deixa comparar els fitxers
+o desfer el canvi.</li>
+<li><b>Triga massa, o ho has engegat per error</b>: <b>Atura ara</b>, a la barra de baix, ho atura sense perill.</li>
 <li><b>Un avís que no entens</b>: el plafó del costat del terminal te l'explica, et diu com és de greu i què cal
 fer.</li>
-<li><a href="page:maintenance">Manteniment</a> comprova les dependències trencades, treu els nuclis antics,
-neteja la memòria cau i et diu quins programes encara fan servir fitxers antics i si cal reiniciar
-l'ordinador.</li>
+<li><a href="page:computer">Ordinador</a> › <b>Més tasques</b> comprova les dependències trencades, instal·la els
+paquets recomanats nous, treu els nuclis antics i els bloquejos inútils, i et diu quins programes encara fan servir
+fitxers antics, si cal reiniciar l'ordinador i quines llicències tenen els teus paquets. Les que canvien el sistema
+es poden simular primer. Per buidar la memòria cau de paquets o treure els bloquejos inútils juntament amb els teus
+altres canvis, busca «neteja» a <a href="page:home">Què vols fer?</a> i tria <b>Prepara-ho</b>.</li>
 </ul>
-
-<h3>Instantànies a mà</h3>
-<p>Quan l'ordinador fa instantànies amb snapper (openSUSE amb Btrfs en fa), l'<a href="page:history">Historial</a>
-té dos botons més. <b>Fes una instantània…</b> desa el sistema tal com és ara, per exemple abans de provar un
-controlador nou: escriu-hi unes quantes paraules per reconèixer-la després. La teva carpeta personal no hi entra, i
-les instantànies que fas a mà no s'esborren mai soles. Si més endavant alguna cosa va malament, pots engegar
-l'ordinador des d'aquella instantània al menú d'arrencada. <b>Quantes se'n guarden…</b> ensenya quantes
-instantànies guarda snapper de cada canvi de paquets i dels canvis importants, quantes n'hi ha ara, i et deixa
-canviar-ho; amb menys instantànies es guarda menys historial, però s'ocupa menys disc. Tots dos botons demanen la
-contrasenya d'administrador.</p>
+<h3>Historial</h3>
+<p>L'<a href="page:history">Historial</a> (Alt+5) fa la llista dels canvis fets amb Zypp Desk, per dies. Les
+pastilles ensenyen només les actualitzacions, les instal·lacions o les desinstal·lacions, i el camp filtra per paquet
+o per paraula. La fitxa d'un canvi diu quants paquets ha actualitzat, instal·lat i tret, amb les seves ordres,
+<b>Mostra què ha fet</b> i <b>Desfés…</b>. L'interruptor <b>Mostra també el que s'ha fet amb zypper fora de Zypp
+Desk</b> hi afegeix l'historial del mateix zypper: el que s'ha fet des d'un terminal, amb el YaST o amb el Discover.
+Només el pot llegir l'administrador, i per això demana la contrasenya una vegada.</p>
+<h3>Instantànies</h3>
+<p>Quan l'ordinador fa instantànies amb snapper (openSUSE amb Btrfs en fa), l'Historial té la pastilla
+<b>Instantànies</b>, i la fitxa d'un canvi en pot comparar els fitxers (<b>Compara els fitxers…</b>) o desfer-lo
+(<b>Desfés aquest canvi…</b>). <b>Fes una instantània…</b> desa el sistema tal com és ara, per exemple abans de
+provar un controlador nou: escriu-hi unes quantes paraules per reconèixer-la després. La teva carpeta personal no hi
+entra, i les instantànies que fas a mà no s'esborren mai soles. Si més endavant alguna cosa va malament, pots engegar
+l'ordinador des d'aquella instantània al menú d'arrencada; llavors una franja et proposa quedar-te-la. <b>Quantes
+se'n guarden…</b> ensenya quantes instantànies guarda snapper i et deixa canviar-ho. Tots dos també són a Ordinador ›
+<b>Més tasques</b>, i tots dos demanen la contrasenya d'administrador.</p>
 
 <!-- topic: tray | Avisos i configuració -->
 <h2>Avisos i configuració</h2>
-<p>Una icona petita al costat del rellotge t'avisa quan hi ha actualitzacions. S'engega quan entres a la sessió;
-la pots desactivar, o canviar cada quan mira, a <a href="page:settings">Configuració</a>. Zypp Desk instal·la un
-temporitzador que refresca els repositoris cada sis hores, perquè el recompte estigui al dia. <b>Busca
-actualitzacions noves</b>, a la finestra de la icona, els refresca de seguida, sense la contrasenya. Mai no
-instal·la res pel seu compte.
-Si ho actives a Configuració, també baixa per endavant la pròxima actualització, només quan l'ordinador està endollat i no fa servir una
-connexió amb límit de dades (com la d'un mòbil).</p>
-<p>A Configuració també hi ha les opcions de <code>zypp.conf</code> (paquets recomanats, quants nuclis es guarden,
-connexions per baixada…), el terminal i quin programa obre els fitxers <code>.rpm</code>. La carpeta dels programes
-de la web es canvia a Programes de la web (<b>Canvia la carpeta…</b>).</p>
+<p>Una icona petita al costat del rellotge t'avisa quan hi ha actualitzacions. S'engega quan entres a la sessió. Un
+clic a sobre ensenya quantes n'hi ha, amb <b>Actualitza-ho tot…</b> i <b>Busca actualitzacions noves</b>, que
+pregunta de seguida als repositoris què hi ha de nou, sense la contrasenya, i sempre respon: què hi ha de nou, o que
+no hi ha res de nou. Si s'ha preguntat fa menys de deu minuts, compta amb les llistes que ja hi ha. Mai no instal·la
+res pel seu compte.</p>
+<p>Perquè el recompte estigui al dia, Zypp Desk té un temporitzador que refresca els repositoris cada sis hores. Ve
+<b>apagat</b>: encén-lo a ⚙ <a href="page:settings">Configuració</a>, a la targeta <b>Avisos</b>, amb <b>Refresca les
+llistes cada sis hores</b> (demana la contrasenya d'administrador). Aquesta targeta també apaga la icona o canvia
+cada quant compta, diu si s'ha de comptar el firmware, i té l'avís gran del final d'un canvi. Amb el temporitzador
+encès, <b>Baixa les actualitzacions per endavant</b>, a la targeta <b>Baixades</b>, també baixa per endavant la
+pròxima actualització, només quan l'ordinador està endollat i no fa servir una connexió amb límit de dades (la d'un
+mòbil).</p>
+<p>La Configuració té una targeta per a cada mena d'opció, i cada opció només és allà: <b>La rutina</b>,
+<b>Avisos</b>, <b>Instal·lar i treure</b> (paquets recomanats, llicències, quin programa obre els fitxers
+<code>.rpm</code>, captures i valoracions), <b>Baixades</b>, <b>El terminal</b>, <b>Un altre ordinador</b> i <b>Per a
+experts</b>, on <b>Canvia el zypp.conf…</b> ensenya en paraules unes quantes opcions de zypper (quants nuclis es
+guarden, connexions per baixada…). El cercador de <a href="page:home">Què vols fer?</a> també troba les opcions, amb
+el seu interruptor.</p>
 <p>Zypp Desk parla català, anglès, alemany i francès. Per traduir-lo a la teva llengua, mira
 <a href="https://github.com/jordirelats/zypp-desk/blob/main/TRANSLATING.md">TRANSLATING.md</a>.</p>
 
@@ -553,46 +640,41 @@ de la web es canvia a Programes de la web (<b>Canvia la carpeta…</b>).</p>
 <h3>Programes amb instal·lador propi</h3>
 <p>Alguns programes no són paquets RPM ni aplicacions Flatpak: s'instal·len amb un instal·lador propi (un
 <code>.sh</code>, un <code>.run</code>, o un <code>.tgz</code> amb un script d'instal·lació a dins). zypper no els
-coneix, i per això ningú no els actualitza. <a href="page:scripts">Amb instal·lador propi</a> els busca a la teva
-carpeta, a <code>/opt</code> i a <code>/usr/local</code>, i entre les entrades del menú que no són de cap paquet,
-i et diu on és cadascun i quant espai ocupa. En aquesta pàgina no s'executa res com a administrador.</p>
+coneix, i per això ningú no els actualitza. <a href="page:scripts">Amb instal·lador propi</a> (a Programes ›
+<b>Més</b>) els busca a la teva carpeta, a <code>/opt</code> i a <code>/usr/local</code>, i entre les entrades del
+menú que no són de cap paquet, i et diu on és cadascun i quant espai ocupa. En aquesta pàgina no s'executa res com a
+administrador.</p>
 <ul>
 <li><b>Desinstal·la'l…</b> executa el desinstal·lador del mateix programa, si en té, amb el teu usuari, en una
-finestra de terminal on pots respondre el que et pregunti. Si no en té i és a la teva carpeta, el botó diu
-<b>Mou-lo a la paperera…</b>: Zypp Desk mou a la paperera la seva carpeta, les entrades del menú i les icones, i
-les pots recuperar d'allà.</li>
+finestra de terminal on pots respondre el que et pregunti. Si no en té i és a la teva carpeta, el botó diu <b>Mou-lo
+a la paperera…</b>: Zypp Desk mou a la paperera la seva carpeta, les entrades del menú i les icones.</li>
 <li>Un programa instal·lat per a tot l'ordinador (a <code>/opt</code> o a <code>/usr/local</code>) necessita la
-contrasenya d'administrador per treure'l. Zypp Desk no ho fa: <b>Com treure-ho…</b> t'explica per què i et dona
-les ordres per executar en un terminal.</li>
-<li><b>Executa un instal·lador…</b> engega l'instal·lador d'un programa que hagis baixat (un
-<code>.sh</code>, un <code>.run</code>, o un <code>.tgz</code> o un <code>.zip</code> amb un instal·lador a dins;
-un arxiu comprimit es desempaqueta en una carpeta pròpia de Zypp Desk). Zypp Desk et pregunta abans d'executar-lo,
-i l'executa amb el teu usuari, sense la contrasenya d'administrador, en una finestra de terminal. Quan acaba, Zypp Desk
-apunta què ha creat, perquè després pugui treure el programa encara que no tingui desinstal·lador. Aquests
-instal·ladors no els signa ningú: executa només els que hagis baixat del web del mateix programa.</li>
-<li>Les entrades del menú d'un programa que ja no hi és surten com a restes que han quedat, i Zypp Desk les pot
-moure a la paperera.</li>
+contrasenya d'administrador per treure'l. Zypp Desk no ho fa: <b>Com treure-ho…</b> t'explica per què i et dona les
+ordres per executar en un terminal.</li>
+<li><b>Executa un instal·lador…</b> engega l'instal·lador d'un programa que hagis baixat, després d'una pregunta, amb
+el teu usuari, sense la contrasenya d'administrador, en una finestra de terminal. Quan acaba, Zypp Desk apunta què ha
+creat, perquè després pugui treure el programa encara que no tingui desinstal·lador. Aquests instal·ladors no els
+signa ningú: executa només els que hagis baixat del web del mateix programa.</li>
+<li>Les entrades del menú d'un programa que ja no hi és surten com a restes, i Zypp Desk les pot moure a la
+paperera.</li>
 </ul>
 <h3>Expert</h3>
-<p><a href="page:expert">Expert</a> és per a qui coneix zypper. Hi ha totes les ordres de zypper, amb les opcions
-que dona l'ajuda del mateix zypper (en anglès). A l'esquerra hi ha les ordres més habituals, per grups, i l'última
-fila de la llista les ensenya totes; a la dreta, el formulari de l'ordre triada i l'ordre exacta que farà servir.
-També pots escriure una línia com en un terminal, per exemple <code>zypper se vlc</code>; no cal
+<p><a href="page:expert">Expert</a> és per a qui coneix zypper: ⚙ Configuració › <b>Per a experts</b> › <b>Obre
+Expert</b>. Hi ha totes les ordres de zypper, amb les opcions que dona l'ajuda del mateix zypper (en anglès). A
+l'esquerra hi ha les ordres més habituals, per grups; a la dreta, el formulari de l'ordre triada i l'ordre exacta que
+executarà. També pots escriure una línia com en un terminal, per exemple <code>zypper se vlc</code>; no cal
 <code>sudo</code>.</p>
 <ul>
-<li>Les ordres que només llegeixen (cerques, informació, les llistes de repositoris, de paquets o de
-bloquejos…) s'executen amb el teu usuari, sense contrasenya, i la sortida surt al terminal.</li>
+<li>Les ordres que només llegeixen (cerques, informació, les llistes de repositoris, de paquets o de bloquejos…)
+s'executen amb el teu usuari, sense contrasenya, i la sortida surt al terminal.</li>
 <li>Les ordres que canvien el sistema primer et pregunten, en paraules, i després demanen la contrasenya
-d'administrador. Sempre s'executen amb <code>-n</code>: aquí ningú no pot respondre a zypper, i per això agafa les
-respostes per defecte. Una desinstal·lació (<code>remove</code>) i <code>verify</code> se simulen abans de la
-pregunta, perquè pugui dir què més marxaria o vindria; per fer-ho cal la contrasenya una vegada. Quan una ordre es
-pot simular, <b>Simula aquesta ordre</b> ensenya què faria. Les instal·lacions, les desinstal·lacions, els
-bloquejos, les llengües i els canvis de repositoris també poden anar a la cua, amb <b>Posa aquesta ordre a la
-cua</b>.</li>
+d'administrador, cada vegada. Sempre s'executen amb <code>-n</code>: aquí ningú no pot respondre a zypper, i per això
+agafa les respostes per defecte. Una desinstal·lació i <code>verify</code> se simulen abans de la pregunta, perquè
+pugui dir què més marxaria o vindria. Quan una ordre es pot simular, <b>Simula aquesta ordre</b> ensenya què faria.
+Les instal·lacions, les desinstal·lacions, els bloquejos, les llengües i els canvis de repositoris també es poden
+preparar amb els altres canvis, amb <b>Prepara aquesta ordre</b>.</li>
 <li>Algunes línies es rebutgen abans que s'executi res, i el missatge diu per què: més d'una ordre alhora
-(<code>;</code>, <code>&amp;&amp;</code>, <code>|</code>, <code>&gt;</code>), qualsevol cosa que no sigui zypper,
-les ordres que esperen que escriguis (<code>zypper shell</code>), les ordres que l'ajudant que executa zypper com
-a administrador no fa, i les opcions que envien zypper a una altra arrel o a una altra carpeta de configuració, de
-memòria cau o de repositoris, o que afegeixen repositoris o accepten claus pel seu compte (<code>--root</code>,
-<code>--plus-repo</code>, <code>--gpg-auto-import-keys</code>…).</li>
+(<code>;</code>, <code>|</code>, <code>&gt;</code>), qualsevol cosa que no sigui zypper, <code>zypper shell</code>, i
+les opcions que envien zypper a altres carpetes o que accepten claus pel seu compte (<code>--root</code>,
+<code>--gpg-auto-import-keys</code>…).</li>
 </ul>
