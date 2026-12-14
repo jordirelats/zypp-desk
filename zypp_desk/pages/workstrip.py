@@ -56,6 +56,70 @@ OPEN_RE = re.compile(r"^(\S.*?)[\s:]*\[[.\s]*$")
 ELLIPSIS_RE = re.compile(r"^(\S.*?)\s*(?:\.\.\.|…)\s*$")
 BRACKET_RE = re.compile(r"\s*\[[^\]]*\]?\s*$")  # a progress bracket at the end, open or closed
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+# The preload (libzypp 17.37 and later): every package is downloaded before the first "(n/N)" line, which then only
+# takes it from the cache. Without a terminal zypper writes only dots meanwhile, and one line for each file it has
+# ("Preloading: x.rpm [done]", "Precarregant x.rpm [fet]", "Préchargement : x.rpm [déjà en cache]"): a file name
+# that ends with ".rpm" and a closed bracket.
+PRELOAD_FILE_RE = re.compile(r"^\.*\S.*?\s\S+\.rpm\s*\[[^\[\]]*\]\s*$")
+
+# zypper's summary before it asks: "500 packages to upgrade, 7 new, 3 to remove." (zypper writes the number, a
+# space, the words, and ", " between them; the words come from its own translation). (downloads, singular, plural)
+_SUMMARY_KINDS = (
+    (True, "package to upgrade", "packages to upgrade"),
+    (True, "to downgrade", "to downgrade"),
+    (True, "package to downgrade", "packages to downgrade"),
+    (True, "new", "new"),
+    (True, "new package to install", "new packages to install"),
+    (True, "to reinstall", "to reinstall"),
+    (True, "package to reinstall", "packages to reinstall"),
+    (True, "source package", "source packages"),
+    (True, "source package to install", "source packages to install"),
+    (False, "to remove", "to remove"),
+    (False, "package to remove", "packages to remove"),
+    (False, "to change vendor", " to change vendor"),
+    (False, "package will change vendor", "packages will change vendor"),
+    (False, "to change arch", "to change arch"),
+    (False, "package will change arch", "packages will change arch"),
+)
+_SUMMARY_PIECE_RE = re.compile(r"^(\d+) (\S.*)$")
+_CATALOGS = {}
+
+
+def _zypper_catalog(lang):
+    """zypper's own translation for a language ("ca_ES.UTF-8"), as zypper finds it; English when there is none."""
+    import gettext
+    key = lang or ""
+    if key not in _CATALOGS:
+        if not lang or lang.split(".")[0] in ("C", "POSIX"):
+            _CATALOGS[key] = gettext.NullTranslations()
+        else:
+            try:
+                _CATALOGS[key] = gettext.translation("zypper", languages=[lang], fallback=True)
+            except (OSError, ValueError):  # a broken catalog: English, as zypper would fall back to
+                _CATALOGS[key] = gettext.NullTranslations()
+    return _CATALOGS[key]
+
+
+def summary_downloads(line, lang=None):
+    """How many packages zypper is going to download, read from its summary line ("500 packages to upgrade, 7 new,
+    3 to remove." gives 507), in the language the step runs in or in English. None for any other line."""
+    s = " ".join(ANSI_RE.sub("", line).split())
+    if not s[:1].isdigit() or not s.endswith("."):
+        return None
+    cat = _zypper_catalog(lang)
+    total = 0
+    for piece in s[:-1].split(", "):
+        m = _SUMMARY_PIECE_RE.match(piece)
+        if not m:
+            return None
+        n, words = int(m.group(1)), m.group(2)
+        for downloads, one, many in _SUMMARY_KINDS:
+            if words in (" ".join(cat.ngettext(one, many, n).split()), " ".join((one if n == 1 else many).split())):
+                total += n if downloads else 0
+                break
+        else:
+            return None
+    return total
 
 _REFRESH = {"refresh", "ref", "refresh-services", "refs"}
 _REPOS = {"addrepo", "ar", "removerepo", "rr", "renamerepo", "nr", "modifyrepo", "mr", "addservice", "as",
@@ -288,6 +352,9 @@ class Meter:
         self._partial = ""
         self._repos = None  # a refresh: {name or alias: alias} of the repositories it goes through
         self._refreshed = set()
+        self._to_download = None  # how many packages zypper's summary says it downloads (summary_downloads)
+        self._preloaded = 0  # the files the preload has (PRELOAD_FILE_RE)
+        self._counted = False  # zypper has given its own "(n/N)" count in this step
 
     def set_count(self, n, total, title=""):
         """A count the step gives without zypper (runner.Runner.counted: the servers tested before a download)."""
@@ -313,14 +380,20 @@ class Meter:
             self.last_line = shown
         m = DOWNLOAD_RE.search(line)
         if m and int(m.group(2)) > 0:
-            self.kind, self.n, self.total = "download", int(m.group(1)), int(m.group(2))
-            self.downloaded = True
+            n, total = int(m.group(1)), int(m.group(2))
+            if self._preloaded:  # the preload has them already: these lines only take them from the cache
+                n = max(n, min(self._preloaded, total))
+            self.kind, self.n, self.total = "download", n, total
+            self.downloaded = self._counted = True
             self.phase_text = ""
             return
         m = INSTALL_RE.match(line)
         if m and int(m.group(2)) > 0:
             self.kind, self.n, self.total = "install", int(m.group(1)), int(m.group(2))
+            self._counted = True
             self.phase_text = ""
+            return
+        if not self._counted and self._preload_line(line, complete):
             return
         if complete and self.step is not None and _sub(self.step) in ("refresh", "ref") and not _remote():
             if self._repos is None:
@@ -341,6 +414,26 @@ class Meter:
             # words, not the dots of a progress bar that goes on on its own line, nor a question ("Continue? [y/n…")
             if _words(text) and not text.endswith(("?", ")")):
                 self.kind, self.phase_text = None, text
+
+    def _preload_line(self, line, complete):
+        """The summary before zypper asks (how many packages it downloads), and each file of the preload, counted
+        against it: True when the line was one of them. Before the first "(n/N)" line only: afterwards a line with
+        ".rpm […]" is the end of a download of the old kind ("Retrieving: x.rpm [done]"), already counted."""
+        if not complete:
+            return False
+        if self._to_download is None and line[:1].isdigit():
+            total = summary_downloads(line, getattr(self.step, "lang", None))
+            if total is not None:
+                self._to_download = total
+                return True
+        if not PRELOAD_FILE_RE.match(line):
+            return False
+        self._preloaded += 1
+        if self._to_download:
+            self.kind, self.n, self.total = "download", min(self._preloaded, self._to_download), self._to_download
+            self.downloaded = True
+            self.phase_text = ""
+        return True
 
     @property
     def removing(self):
@@ -909,6 +1002,7 @@ class WorkStrip(QFrame):
         if hasattr(runner, "command_started"):
             runner.command_started.connect(self._command_started)
         self._step_frac = (-1, 0.0, "")
+        self._meter_i = -1
 
     # ------------------------------------------------ the API for pages: a job of several runs
     def set_plan(self, names, current=0):
@@ -946,6 +1040,8 @@ class WorkStrip(QFrame):
         self.steps = list(steps)
         self.meter = Meter()
         self.waiting = ""
+        self._step_frac = (-1, 0.0, "")  # the last fill of a box belongs to the run before
+        self._meter_i = -1  # the step the meter reads
         self._t0 = self._last_out = self._step_t0 = time.monotonic()
         self._out_in_step = False
         self._samples, self._cpu_active_at, self._cpu_known = [], None, False
@@ -1025,6 +1121,8 @@ class WorkStrip(QFrame):
             self._remap()
         st = steps[i] if 0 <= i < len(steps) else None
         self.meter = Meter(st)
+        self._meter_i = i if st is not None else -1
+        self._step_frac = (-1, 0.0, "")  # a step that runs again (zypper updated itself) starts empty
         self.waiting = ""
         now = time.monotonic()
         self._last_out = self._step_t0 = now
@@ -1057,10 +1155,13 @@ class WorkStrip(QFrame):
         self._samples, self._cpu_active_at = [], None
         if self.quiet.text():  # it writes again: the line about the silence goes at once
             self._set_quiet("")
+        # the step the meter reads: the runner is no longer busy with a step when its last lines arrive, as the
+        # command ends (the end of a short refresh, the last files of a download that come all at once)
         i = self._current_index()
+        i = i if i >= 0 else self._meter_i
         steps = self._run_steps()
-        if i >= 0 and not steps[i].capture:  # kept for the window (XML): it only says the command is alive
-            self.meter.feed(text)
+        if 0 <= i < len(steps) and i == self._meter_i and not steps[i].capture:  # captured: kept for the window
+            self.meter.feed(text)                                            # (XML), it only says it is alive
         if not self._dirty.isActive():
             self._dirty.start()
 
@@ -1183,7 +1284,7 @@ class WorkStrip(QFrame):
             self.right.setText(pgettext("working for", "{time}").format(time=took))
         self.inline_bar.update()
         self.bar.update()
-        cur = self._current_index()
+        cur = self._meter_i  # also as the step ends (step_finished): its box gets the last count
         f = self.meter.step_fraction() if cur >= 0 else None
         if f is not None and (cur, round(f, 3)) != self._step_frac[:2]:
             self._step_frac = (cur, round(f, 3), "")
