@@ -188,8 +188,10 @@ class SourcesPage(Page):
         a = more.addAction(icon("view-refresh"), _("Refresh the services"), self.refresh_services)
         a.setToolTip(_("Asks every service for its list of repositories again, now. It asks for the administrator "
                        "password.") + "\nzypper -n -v refresh-services")
-        a = more.addAction(icon("edit-clear"), _("Clean the cache…"), self.clean_cache)
-        a.setToolTip(_("Delete the packages and lists zypper downloaded. A question comes first.")
+        a = more.addAction(icon("edit-clear"), _("Prepare the clean-up"), self.clean_cache)
+        a.setToolTip(_("Prepares cleaning zypper's cache in the bar at the bottom: the downloaded packages and the "
+                       "copies of the repositories' lists go, and nothing installed changes. It is done with the "
+                       "other prepared changes, when you press “Do it now…”, which asks first.")
                      + "\nzypper -v -n clean --all")
         more.addSeparator()
         self.a_unused = more.addAction(icon("edit-delete"), _("Delete the unused keys…"), self.delete_unused_keys)
@@ -1040,9 +1042,11 @@ class SourcesPage(Page):
         FindRepoDialog(self.ctx, term="", parent=self).exec()
 
     def clean_cache(self):
-        rp = self._rp()
-        if rp is not None:
-            rp.clean_cache()
+        """(2.0.1) Prepares cleaning zypper's cache in the bar at the bottom, as Computer and the search do: it runs
+        with the other prepared changes, after “Do it now…” and its question."""
+        from ..txqueue import Action
+        if not any(a.target == "clean" for a in self.ctx.queue.of("maintenance")):
+            self.ctx.queue.add(Action("maintenance", "clean"))
 
     def show_hidden_yum(self):
         rp = self._rp()

@@ -8,16 +8,16 @@ drop-in (/etc/zypp/zypp.conf.d/50-zypp-desk.conf); the root helper writes it whe
 
 import os
 
-from PySide6.QtCore import QEvent, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from .. import question, zyppconf
 from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Card, button, error_box, heading, mono, muted
+from ..ui import Card, Switch, button, error_box, heading, mono, muted  # (others import Switch from here)
 from ..wheelguard import guard as wheel_guard
 
 GREY = "#7f8c8d"
@@ -126,46 +126,6 @@ class Pill(QLabel):
         self.setStyleSheet("QLabel {{ color: {c}; background: {bg}; border-radius: 7px; padding: 2px 8px; }}"
                            .format(c=color, bg=_rgba(color, 0.14)))
         self.show()
-
-
-class Switch(QCheckBox):
-    """A QCheckBox drawn as an on/off switch (keeps QCheckBox's signals and accessibility)."""
-
-    W, H = 42, 24
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # the focus ring only shows when moving with the keyboard
-        self.setFixedSize(self.W, self.H)
-
-    def sizeHint(self):
-        return QSize(self.W, self.H)
-
-    def hitButton(self, pos):
-        return self.rect().contains(pos)
-
-    def paintEvent(self, _event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        track = QRectF(1.5, 2.5, self.W - 3, self.H - 5)
-        on = self.isChecked()
-        color = QColor(GREEN) if on else QColor(127, 140, 141, 120)
-        if not self.isEnabled():
-            color.setAlpha(60)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(color)
-        r = track.height() / 2
-        p.drawRoundedRect(track, r, r)
-        d = track.height() - 4
-        x = track.right() - 2 - d if on else track.left() + 2
-        p.setBrush(QColor(255, 255, 255, 255 if self.isEnabled() else 170))
-        p.drawEllipse(QRectF(x, track.top() + 2, d, d))
-        if self.hasFocus():
-            p.setPen(QPen(self.palette().highlight().color(), 1.5))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRoundedRect(track.adjusted(-1, -1, 1, 1), r + 1, r + 1)
-        p.end()
 
 
 class SettingRow(QWidget):

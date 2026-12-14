@@ -200,8 +200,10 @@ MAINTENANCE_BUTTONS = {
               "on purpose (unless it is locked).")),
     "purge": (_("Simulate removing old kernels"), _("Remove the old kernels…"),
               _("Shows which kernels stay and which go, and asks first.")),
-    "clean": (None, _("Clean the cache…"),
-              _("Shows how much room it frees, and asks first. Nothing installed changes.")),
+    "clean": (None, _("Prepare the clean-up"),
+              _("Prepares cleaning zypper's cache in the bar at the bottom: the downloaded packages and the "
+                "copies of the repositories' lists go, and nothing installed changes. It is done with the "
+                "other prepared changes, when you press “Do it now…”, which asks first.")),
     "cleanlocks": (None, _("Clean the useless locks…"),
                    _("Asks first, then removes the locks that match no package.")),
     "ps": (None, _("Find the programs to restart"),
@@ -359,7 +361,10 @@ class MaintenancePage(Page):
                 b.setToolTip(_("Shows in the terminal what it would do, without changing anything. It asks for the "
                                "administrator password.") + "\n" + sim_step.display())
                 row.addWidget(b)
-            b = button(run_label, "system-run", lambda _c=False, k=key, a=run, t=title: self._run(k, a, t))
+            if key == "clean":  # (2.0.1) one rule for the cache: it is prepared in the bar at the bottom
+                b = button(run_label, "edit-clear", lambda _c=False: self._prepare_clean())
+            else:
+                b = button(run_label, "system-run", lambda _c=False, k=key, a=run, t=title: self._run(k, a, t))
             b.setToolTip(run_tip + "\n" + maintenance_step(run).display())
             row.addWidget(b)
             card.lay.addLayout(row)
@@ -381,7 +386,7 @@ class MaintenancePage(Page):
                 self._ask_then_run(st, title, self._purge_question(st, plan, snapshots))
             run_async(lambda: (kernel_plan(), diskspace.snapshots_in_use()), on_done=asked)
             return
-        if key == "clean":
+        if key == "clean":  # (the search's “Do it now…”; the page's own button prepares it: _prepare_clean)
             run_clean_cache(self, st, title)
             return
         if key == "cleanlocks":
@@ -623,9 +628,16 @@ class MaintenancePage(Page):
         elif href == "act:flatpak":
             self.ctx.go("flatpak")
         elif href == "act:clean":
-            run_clean_cache(self)
+            self._prepare_clean()
         elif href == "act:purge":
             self._maintenance("purge")
+
+    def _prepare_clean(self):
+        """(2.0.1) Cleaning zypper's cache is prepared in the bar at the bottom, as Computer and the search do: it
+        runs with the other prepared changes, after “Do it now…” and its question."""
+        from ..txqueue import Action
+        if not any(a.target == "clean" for a in self.ctx.queue.of("maintenance")):
+            self.ctx.queue.add(Action("maintenance", "clean"))
 
     def _maintenance(self, key):
         """Run one of the maintenance commands above, with its question."""

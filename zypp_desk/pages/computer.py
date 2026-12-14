@@ -17,6 +17,8 @@ what is no longer needed (one zypper and libsolv) and fwupd's list.
 import shutil
 import time
 
+import shiboken6
+
 from PySide6.QtCore import QLocale, QProcess, Qt, QTime, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu,
@@ -33,8 +35,7 @@ from ..txqueue import Action
 from ..ui import Card, ElidedLabel, Page, button, heading, icon, muted
 from . import computer_facts as facts
 from .drivers import pill
-from .system import (MAINTENANCE, MAINTENANCE_BUTTONS, clear_layout, keyboard_links, maintenance_step, nice_bytes,
-                     run_clean_cache)
+from .system import MAINTENANCE, MAINTENANCE_BUTTONS, clear_layout, keyboard_links, maintenance_step, nice_bytes
 
 GiB = 1024 ** 3
 SEVERITY = {"high": RED, "medium": ORANGE, "low": GREY, "ok": GREEN}
@@ -278,6 +279,7 @@ class ComputerPage(Page):
         right_col.addStretch(1)
         body.addLayout(right_col, 3)
 
+        self.b_clean = None  # the button of the row of the downloaded packages (made again with the row)
         ctx.queue.changed.connect(self._queue_changed)
         self._render()
 
@@ -429,6 +431,7 @@ class ComputerPage(Page):
     def _queue_changed(self):
         self._render_locks()
         self._render_langs()
+        self._show_clean_state(self.b_clean)
 
     # ------------------------------------------------------------ drawing
     def _render(self):
@@ -532,8 +535,11 @@ class ComputerPage(Page):
 
     def _cache_row(self):
         c = self.facts.get("cache")
-        b = button(_("Clean it…"), None, self.clean_cache)
-        b.setToolTip(MAINTENANCE_BUTTONS["clean"][2] + "\n" + maintenance_step(["clean", "--all"]).display())
+        # it prepares the cleaning in the bar at the bottom, as “What do you want to do?” does (one rule for both);
+        # “Do it now…” there asks first
+        b = button(_("Prepare the clean-up"), None, self.clean_cache)
+        self.b_clean = b
+        self._show_clean_state(b)
         if c is None:
             return StateRow("package-x-generic", _("Downloaded packages"),
                             _("Looking…") if "quick" in self.busy else _("It could not be read."), GREY, [b])
@@ -913,7 +919,28 @@ class ComputerPage(Page):
                 return
 
     def clean_cache(self):
-        run_clean_cache(self)  # measures, asks, and runs 'zypper clean --all' (as Maintenance)
+        """Prepares cleaning zypper's cache (Action("maintenance", "clean"), as the search's “Prepare it”): it runs
+        with the other prepared changes, after “Do it now…” and its question."""
+        if not self.clean_prepared():
+            self.ctx.queue.add(Action("maintenance", "clean"))
+
+    def clean_prepared(self):
+        return any(a.target == "clean" for a in self.ctx.queue.of("maintenance"))
+
+    def _show_clean_state(self, b):
+        """The button of the downloaded packages: “Prepare the clean-up”, or “Prepared ✓” (off) while it is in the
+        bar at the bottom, whose ✕ takes it out. Changed in place: the rows are not drawn again for it."""
+        if b is None or not shiboken6.isValid(b):
+            return
+        prepared = self.clean_prepared()
+        b.setText(_("Prepared ✓") if prepared else _("Prepare the clean-up"))
+        b.setEnabled(not prepared)
+        b.setToolTip((_("The clean-up is in the bar at the bottom: “Do it now…” there asks first, and its ✕ takes it "
+                        "out.") if prepared else
+                      _("Prepares cleaning zypper's cache in the bar at the bottom: the downloaded packages and the "
+                        "copies of the repositories' lists go, and nothing installed changes. It is done with the "
+                        "other prepared changes, when you press “Do it now…”, which asks first."))
+                     + "\n" + maintenance_step(["clean", "--all"]).display())
 
     def take_snapshot(self):
         hp = self.ctx.pages.get("history")
@@ -973,6 +1000,11 @@ class ComputerPage(Page):
         v.addStretch(1)  # "▸ Show all" makes the card taller: the room it needs is taken from below
         for lbl in card.findChildren(QLabel):
             if lbl.textFormat() == Qt.TextFormat.RichText:
+                # the downloaded packages: prepared in the bar at the bottom, as the row's button does (Maintenance's
+                # card would ask and clean at once); Maintenance does nothing with a link it does not know
+                if 'href="act:clean"' in lbl.text():
+                    lbl.setText(lbl.text().replace('href="act:clean"', 'href="prepare:clean"'))
+                lbl.linkActivated.connect(lambda href: self.clean_cache() if href == "prepare:clean" else None)
                 lbl.linkActivated.connect(lambda _href: dlg.accept())
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, dlg)
         bb.rejected.connect(dlg.reject)

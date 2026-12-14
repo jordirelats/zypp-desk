@@ -10,11 +10,10 @@ import os
 import subprocess
 from pathlib import Path
 
-from PySide6.QtCore import QLocale, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPalette
-from PySide6.QtWidgets import QAbstractButton, QComboBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QLocale, Qt, Signal
+from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from .. import backend, host, question, tray
+from .. import backend, host, question, tray, ui
 from ..i18n import _, ngettext
 from ..runner import Step
 from ..style import GREEN, ORANGE, dot
@@ -29,42 +28,12 @@ TIMER_COMMANDS = ("zypper --non-interactive --quiet refresh",
                   "fwupdmgr refresh --assume-yes")
 
 
-class Switch(QAbstractButton):
-    """An on/off switch like Plasma's (a pill with a knob): green when on."""
+class Switch(ui.Switch):
+    """The window's switch (ui.Switch: one size and look everywhere), made with its state: Switch(checked, parent)."""
 
     def __init__(self, checked=False, parent=None):
         super().__init__(parent)
-        self.setCheckable(True)
         self.setChecked(checked)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setFixedSize(QSize(38, 22))
-
-    def paintEvent(self, _ev):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(1, 2, 36, 20)
-        pal = self.palette()
-        if self.isChecked():
-            track = QColor(GREEN)
-        else:
-            track = pal.color(QPalette.ColorRole.PlaceholderText)
-            track.setAlpha(110)
-        if not self.isEnabled():
-            track.setAlpha(60)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(track)
-        p.drawRoundedRect(r, 10, 10)
-        if self.hasFocus():
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(pal.color(QPalette.ColorRole.Highlight))
-            p.drawRoundedRect(r.adjusted(-1, -1, 1, 1), 11, 11)
-        x = r.right() - 18 if self.isChecked() else r.left() + 2
-        knob = QRectF(x, r.top() + 2, 16, 16)
-        p.setPen(QColor(0, 0, 0, 40))
-        p.setBrush(QColor("white"))
-        p.drawEllipse(knob)
-        p.end()
 
 
 class _ClickLabel(QLabel):

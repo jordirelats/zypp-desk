@@ -16,7 +16,7 @@ or press Enter, one search at a time (backend.ZYPPER_SLOTS limits the window's z
 import html
 
 from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPalette
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget,
                                QListWidgetItem, QPushButton, QStackedWidget, QStyle, QStyledItemDelegate,
                                QVBoxLayout, QWidget)
@@ -25,7 +25,7 @@ from .. import backend, finder
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, PURPLE, RED
 from ..tasks import run_async
-from ..ui import Card, FlowLayout, RoomSplitter, button, heading, icon, mono, muted
+from ..ui import Card, FlowLayout, RoomSplitter, button, heading, icon, mono, muted, paint_switch
 from .pkgdetails import PackageDetails
 
 ROW_ROLE = Qt.ItemDataRole.UserRole + 21
@@ -96,7 +96,7 @@ class ResultDelegate(QStyledItemDelegate):
 
     @staticmethod
     def switch_rect(rect):
-        return QRect(rect.right() - 52, rect.center().y() - 11, 38, 22)
+        return QRect(rect.right() - 54, rect.center().y() - 12, 40, 24)
 
     def _frame(self, p, r, row, pal):
         """The piece of the card this row is: its background and its border, rounded at the ends of the group."""
@@ -184,7 +184,8 @@ class ResultDelegate(QStyledItemDelegate):
             ic.paint(p, QRect(r.left() + 12 + (28 - size) // 2, r.center().y() - size // 2, size, size))
         # the right end: a switch, the pills and the state, "Enter", "›"
         if t == "option":
-            self._switch(p, self.switch_rect(r), self.panel.option_on(row["opt"]), pal)
+            paint_switch(p, self.switch_rect(r), self.panel.option_on(row["opt"]), pal,
+                         hover=bool(option.state & QStyle.StateFlag.State_MouseOver))
             right = self.switch_rect(r).left() - 10
         elif t == "online":
             p.setPen(pal.placeholderText().color())
@@ -246,23 +247,6 @@ class ResultDelegate(QStyledItemDelegate):
         p.setPen(pal.placeholderText().color())
         p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
         return box.left() - 8
-
-    @staticmethod
-    def _switch(p, rect, on, pal):
-        """The switch of an option, as Settings draws it (notifysettings.Switch): green when on."""
-        rr = QRectF(rect).adjusted(1, 2, -1, -2)
-        if on:
-            track = QColor(GREEN)
-        else:
-            track = pal.color(QPalette.ColorRole.PlaceholderText)
-            track.setAlpha(110)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(track)
-        p.drawRoundedRect(rr, rr.height() / 2, rr.height() / 2)
-        x = rr.right() - 18 if on else rr.left() + 2
-        p.setPen(QColor(0, 0, 0, 40))
-        p.setBrush(QColor("white"))
-        p.drawEllipse(QRectF(x, rr.top() + 2, 16, 16))
 
 
 class ResultList(QListWidget):

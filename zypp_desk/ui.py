@@ -3,10 +3,14 @@
 
 import html
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QFontDatabase, QIcon, QPainter, QPalette, QPen
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFrame, QHBoxLayout, QLabel, QLayout, QListView,
-                               QMessageBox, QPushButton, QSizePolicy, QSplitter, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPalette, QPen
+from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication, QFrame, QHBoxLayout, QLabel, QLayout,
+                               QListView, QMessageBox, QPushButton, QSizePolicy, QSplitter, QSplitterHandle,
+                               QToolButton, QVBoxLayout, QWidget)
+
+from .i18n import _
+from .style import GREEN
 
 
 def icon(*names):
@@ -113,6 +117,91 @@ class Chip(QToolButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
 
+# ------------------------------------------------------------------ the on/off switch
+SWITCH_TRACK = QSize(36, 20)  # Plasma's size; the widget is 2 px larger on each side, for the light around it
+
+
+def paint_switch(p, rect, on, pal, enabled=True, hover=False, down=False, focus=False):
+    """An on/off switch like Plasma's, in the middle of rect: a pill, green when on, with a white knob. Under the
+    mouse the knob gets a ring of the highlight colour and the pill a soft one around it; while pressed the knob
+    grows a little; with the keyboard focus, a ring of the highlight colour. The window's switches (Switch) and
+    the ones a list draws in its rows use this, so that they all look the same."""
+    w, h = SWITCH_TRACK.width(), SWITCH_TRACK.height()
+    c = QRectF(rect).center()
+    r = QRectF(c.x() - w / 2, c.y() - h / 2, w, h)
+    radius = h / 2
+    hi = pal.color(QPalette.ColorRole.Highlight)
+    lit = enabled and (hover or down)
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if on:
+        track = QColor(GREEN).darker(112) if (down and enabled) else QColor(GREEN)
+    else:
+        track = pal.color(QPalette.ColorRole.PlaceholderText)
+        track.setAlpha(150 if lit else 110)
+    if not enabled:
+        track.setAlpha(60)
+    if lit and not focus:  # the soft ring around the pill (the focus ring takes its place)
+        ring = QColor(hi)
+        ring.setAlpha(110 if down else 80)
+        p.setPen(QPen(ring, 2))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(r.adjusted(-1, -1, 1, 1), radius + 1, radius + 1)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(track)
+    p.drawRoundedRect(r, radius, radius)
+    if focus:
+        p.setPen(QPen(hi, 1.5))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(r.adjusted(-1, -1, 1, 1), radius + 1, radius + 1)
+    d = h - 2 if (down and enabled) else h - 4  # the knob: 16 px, 18 while pressed
+    cx = r.right() - h / 2 if on else r.left() + h / 2
+    knob = QRectF(cx - d / 2, c.y() - d / 2, d, d)
+    p.setPen(QPen(hi, 1.5) if lit else QPen(QColor(0, 0, 0, 40), 1))
+    p.setBrush(QColor(255, 255, 255, 255 if enabled else 170))
+    p.drawEllipse(knob)
+    p.restore()
+
+
+class Switch(QAbstractButton):
+    """An on/off switch, the only one of the window (Settings, History, the search, the test of the servers): a
+    checkable button drawn as Plasma's switch (paint_switch). One size everywhere, and it lights up under the mouse
+    and while pressed. The whole widget is the button; Space turns it on and off, and a screen reader hears a
+    check box (Qt says so of every checkable button). The focus ring only shows when moving with the keyboard
+    (Tab). Not a QCheckBox, as it was in zyppconf.py: Plasma's style puts its own focus circle where a check box has
+    its box, and it showed half inside the pill."""
+
+    W, H = SWITCH_TRACK.width() + 4, SWITCH_TRACK.height() + 4
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setFixedSize(self.W, self.H)
+
+    def sizeHint(self):
+        return QSize(self.W, self.H)
+
+    def minimumSizeHint(self):
+        return QSize(self.W, self.H)
+
+    def enterEvent(self, ev):
+        super().enterEvent(ev)
+        self.update()
+
+    def leaveEvent(self, ev):
+        super().leaveEvent(ev)
+        self.update()
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        paint_switch(p, self.rect(), self.isChecked(), self.palette(), enabled=self.isEnabled(),
+                     hover=self.underMouse(), down=self.isDown(), focus=self.hasFocus())
+        p.end()
+
+
 class FlowLayout(QLayout):
     """Widgets in a row that wraps onto the next line when there is no room (chips, the buttons of a card):
     the window can be narrow, and German and French words are long. Hidden widgets take no room. right: each line
@@ -195,11 +284,83 @@ class FlowLayout(QLayout):
         return y - rect.y()
 
 
+class RoomHandle(QSplitterHandle):
+    """The handle of a RoomSplitter: the room between the list and the card, with three dots in its middle, which
+    take the highlight colour (and the room a soft tint of it) while the mouse is over it or drags it. Qt gives it
+    the resizing cursor. Before, it was 1 px of Plasma's style with nothing drawn: nobody knew it was there."""
+
+    def __init__(self, orientation, parent):
+        super().__init__(orientation, parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setToolTip(_("Drag to give the list or the card more room."))
+        self._dragging = False
+
+    def enterEvent(self, ev):
+        super().enterEvent(ev)
+        self.update()
+
+    def leaveEvent(self, ev):
+        super().leaveEvent(ev)
+        self.update()
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._dragging = True
+            self.update()
+        super().mousePressEvent(ev)
+
+    def mouseReleaseEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._dragging = False
+            self.update()
+        super().mouseReleaseEvent(ev)
+
+    def lit(self):
+        """The mouse is over it, or drags it."""
+        return self._dragging or self.underMouse()
+
+    def paintEvent(self, _ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.contentsRect())
+        hi = self.palette().color(QPalette.ColorRole.Highlight)
+        if self.lit():
+            band = QColor(hi)
+            band.setAlpha(110 if self._dragging else 70)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(band)
+            p.drawRoundedRect(r, 4, 4)
+            color = QColor(hi)
+        else:
+            color = self.palette().color(QPalette.ColorRole.PlaceholderText)
+            color.setAlpha(190)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(color)
+        c = r.center()
+        for k in (-6, 0, 6):  # the three dots, across the length of the room
+            at = QPointF(c.x(), c.y() + k) if self.orientation() == Qt.Orientation.Horizontal else \
+                QPointF(c.x() + k, c.y())
+            p.drawEllipse(at, 1.5, 1.5)
+        p.end()
+
+
 class RoomSplitter(QSplitter):
     """A list | card split that takes the height that is left. A page sits in a scroll area that asks it how
     tall it would like to be: if the splitter said "as tall as the whole list", the page would scroll and the
     buttons under the list would go below the window (a 1100×700 window with the terminal open). The list
-    scrolls by itself instead."""
+    scrolls by itself instead.
+
+    Between the two, HANDLE px of room with a handle that shows (RoomHandle): the room is where the mouse takes it
+    (Plasma's style gives 1 px, and Qt 5 px to take it)."""
+
+    HANDLE = 9
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.setHandleWidth(self.HANDLE)
+
+    def createHandle(self):
+        return RoomHandle(self.orientation(), self)
 
     def sizeHint(self):
         s = super().sizeHint()

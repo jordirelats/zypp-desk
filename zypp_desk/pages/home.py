@@ -336,9 +336,9 @@ class HomePage(Page):
         self.b_disk.hide()
         self.b_repo = button(_("Add a repository…"), "list-add", self._add_repo)
         self.b_repo.setToolTip(_("Opens Sources › Repositories and its “Add a repository…”."))
-        self.b_undo = button(_("Undo the last change…"), "edit-undo", self._undo_last)
-        self.b_undo.hide()
-        for b in (self.run_btn, self.b_online, self.b_disk, self.b_repo, self.b_undo):
+        # (no “Undo the last change…” here: each row of “Last changes” has its own “Undo…”, which says which change
+        # it undoes; two ways of doing the same were one too many)
+        for b in (self.run_btn, self.b_online, self.b_disk, self.b_repo):
             self.sugg.addWidget(b)
         lay.addWidget(sugg)
         lay.addSpacing(10)
@@ -664,11 +664,6 @@ class HomePage(Page):
             elif item.widget():
                 item.widget().deleteLater()
         self._undo_links = {}
-        self._last_op = next((o for o in ops if not o.get("undone_by")), None)
-        self.b_undo.setVisible(self._last_op is not None)
-        if self._last_op is not None:
-            self.b_undo.setToolTip(_("Undo the change of {when}, after a question.").format(
-                when=when_text(self._last_op["time"])))
         self.last.setVisible(bool(ops))
         hist = self.cards["history"]
         hist.set(_("Last change {when}").format(when=when_text(ops[0]["time"])) if ops else _("No changes yet"))
@@ -714,10 +709,6 @@ class HomePage(Page):
     def _undo(self, op, busy=None):
         from .operations import undo
         undo(self.ctx, op, self, busy=busy)
-
-    def _undo_last(self):
-        if getattr(self, "_last_op", None) is not None:
-            self._undo(self._last_op, self.b_undo)
 
     def _add_repo(self):
         self.ctx.go("repos")
