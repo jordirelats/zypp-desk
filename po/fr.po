@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-14 13:22+0100\n"
+"POT-Creation-Date: 2026-12-14 13:49+0100\n"
 "PO-Revision-Date: 2026-11-25 12:41+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: French\n"
@@ -2945,14 +2945,16 @@ msgstr ""
 msgid "An app that is no longer maintained: {name}"
 msgstr "Une application qui n'est plus maintenue : {name}"
 
-#: zypp_desk/health.py:860 zypp_desk/health.py:928
+#: zypp_desk/health.py:860 zypp_desk/health.py:928 zypp_desk/pages/apps.py:1899
+#: zypp_desk/pages/apps.py:2207 zypp_desk/pages/locks.py:413
+#: zypp_desk/pages/sources_card.py:360
 #, python-brace-format
-msgid "Show {name} in Applications"
-msgstr "Afficher {name} dans Applications"
+msgid "Show {name} in Programs"
+msgstr "Afficher {name} dans Programmes"
 
 #: zypp_desk/health.py:861 zypp_desk/health.py:929
-msgid "Show the app in Applications"
-msgstr "Afficher l'application dans Applications"
+msgid "Show the app in Programs"
+msgstr "Afficher l'application dans Programmes"
 
 #: zypp_desk/health.py:925
 #, python-brace-format
@@ -5656,7 +5658,6 @@ msgstr ""
 "({command})."
 
 #: zypp_desk/pages/apps.py:1107 zypp_desk/pages/apps.py:1351
-#: zypp_desk/pages/programlist.py:305
 msgid "Remove it…"
 msgstr "Supprimer…"
 
@@ -6731,25 +6732,19 @@ msgstr ""
 "Aller à la page Flatpak avec {name} sélectionnée : sa taille, son "
 "environnement d'exécution et ses permissions."
 
-#: zypp_desk/pages/apps.py:1899 zypp_desk/pages/apps.py:2207
-#: zypp_desk/pages/locks.py:413 zypp_desk/pages/sources_card.py:360
-#, python-brace-format
-msgid "Show {name} in Packages"
-msgstr "Afficher {name} dans Paquets"
-
 #: zypp_desk/pages/apps.py:1900 zypp_desk/pages/apps.py:2207
-#: zypp_desk/pages/sources_card.py:351 zypp_desk/pages/sources_card.py:361
-msgid "Show it in Packages"
-msgstr "Afficher dans Paquets"
+msgctxt "app"
+msgid "Show it in Programs"
+msgstr "Afficher dans Programmes"
 
 #: zypp_desk/pages/apps.py:1902 zypp_desk/pages/apps.py:2210
 #, python-brace-format
 msgid ""
-"Go to Packages and search for {package}: its versions, dependencies and "
+"Go to Programs and search for {package}: its versions, dependencies and "
 "files."
 msgstr ""
-"Aller dans Paquets et chercher {package} : ses versions, ses dépendances et "
-"ses fichiers."
+"Aller dans Programmes et chercher {package} : ses versions, ses dépendances "
+"et ses fichiers."
 
 #: zypp_desk/pages/apps.py:1908
 msgid "install"
@@ -7724,17 +7719,17 @@ msgid_plural "{n} packages that nothing needs"
 msgstr[0] "{n} paquet dont rien n'a besoin"
 msgstr[1] "{n} paquets dont rien n'a besoin"
 
-#: zypp_desk/pages/computer.py:617
-msgid "Show them in Packages"
-msgstr "Les afficher dans Paquets"
+#: zypp_desk/pages/computer.py:617 zypp_desk/pages/findpanel.py:1210
+msgid "Show them in Programs"
+msgstr "Les afficher dans Programmes"
 
 #: zypp_desk/pages/computer.py:618
 msgid ""
-"Opens Packages with the packages that nothing needs any more (zypper "
+"Opens Programs with the packages that nothing needs any more (zypper "
 "packages --unneeded)."
 msgstr ""
-"Ouvre Paquets avec les paquets dont plus rien n'a besoin (zypper packages --"
-"unneeded)."
+"Ouvre Programmes avec les paquets dont plus rien n'a besoin (zypper packages "
+"--unneeded)."
 
 #: zypp_desk/pages/computer.py:629
 msgid "Show them in History"
@@ -9542,10 +9537,6 @@ msgid "Programs shows every package found for “{text}”, each with its card."
 msgstr ""
 "Programmes montre tous les paquets trouvés pour « {text} », chacun avec sa "
 "fiche."
-
-#: zypp_desk/pages/findpanel.py:1210
-msgid "Show them in Programs"
-msgstr "Les afficher dans Programmes"
 
 #: zypp_desk/pages/findpanel.py:1211
 msgid "Opens Programs with this search."
@@ -15291,8 +15282,8 @@ msgid "Unlock"
 msgstr "Déverrouiller"
 
 #: zypp_desk/pages/locks.py:316 zypp_desk/pages/locks.py:414
-msgid "Show in Packages"
-msgstr "Afficher dans Paquets"
+msgid "Show in Programs"
+msgstr "Afficher dans Programmes"
 
 #: zypp_desk/pages/locks.py:373
 msgid ""
@@ -15376,10 +15367,10 @@ msgstr ""
 "Il sera déverrouillé quand vous appuierez sur « Faire maintenant… ». D'ici "
 "là, rien ne change."
 
-#: zypp_desk/pages/locks.py:415
+#: zypp_desk/pages/locks.py:415 zypp_desk/pages/system.py:669
 #, python-brace-format
-msgid "Opens Packages, searched for {name}."
-msgstr "Ouvre Paquets en y cherchant {name}."
+msgid "Opens Programs, searched for {name}."
+msgstr "Ouvre Programmes en y cherchant {name}."
 
 #: zypp_desk/pages/locks.py:427
 #, python-brace-format
@@ -18143,11 +18134,11 @@ msgstr ""
 
 #: zypp_desk/pages/prepared.py:223
 msgid ""
-"Makes the prepared changes: Zypp Desk asks first, then runs their commands "
-"with one password."
+"Makes the prepared changes: Zypp Desk asks first, and the question says how "
+"many times it will ask for the administrator password."
 msgstr ""
-"Effectue les modifications préparées : Zypp Desk demande d'abord, puis "
-"exécute leurs commandes avec un seul mot de passe."
+"Effectue les modifications préparées : Zypp Desk demande d'abord, et la "
+"question indique combien de fois il demandera le mot de passe administrateur."
 
 #: zypp_desk/pages/prepared.py:261
 #, python-brace-format
@@ -18177,10 +18168,10 @@ msgid "Show them ▴"
 msgstr "Les afficher ▴"
 
 #: zypp_desk/pages/prepared.py:350
-msgid "They run in this order when you press “Do it now…”, with one password."
+msgid "They run in this order when you press “Do it now…”."
 msgstr ""
 "Elles s'exécutent dans cet ordre quand vous appuyez sur « Faire "
-"maintenant… », avec un seul mot de passe."
+"maintenant… »."
 
 #: zypp_desk/pages/prepared.py:462
 msgctxt "prepared"
@@ -18413,6 +18404,11 @@ msgstr ""
 #: zypp_desk/pages/programlist.py:313
 msgid "Download it…"
 msgstr "Le télécharger…"
+
+#: zypp_desk/pages/programlist.py:305
+msgctxt "program"
+msgid "Remove it…"
+msgstr ""
 
 #: zypp_desk/pages/programlist.py:363
 msgid "the newest"
@@ -22991,6 +22987,11 @@ msgstr[1] "{n} paquets installés viennent d'ici."
 msgid "…and {n} more."
 msgstr "…et {n} de plus."
 
+#: zypp_desk/pages/sources_card.py:351 zypp_desk/pages/sources_card.py:361
+msgctxt "package"
+msgid "Show it in Programs"
+msgstr "Afficher dans Programmes"
+
 #: zypp_desk/pages/sources_card.py:353
 msgid "Choose a package in the list first."
 msgstr "Choisissez d'abord un paquet dans la liste."
@@ -22998,11 +22999,11 @@ msgstr "Choisissez d'abord un paquet dans la liste."
 #: zypp_desk/pages/sources_card.py:362
 #, python-brace-format
 msgid ""
-"Opens Packages with {name}: its versions, its files, what it needs. It "
+"Opens Programs with {name}: its versions, its files, what it needs. It "
 "changes nothing."
 msgstr ""
-"Ouvre Paquets avec {name} : ses versions, ses fichiers, ce dont il a besoin. "
-"Rien ne change."
+"Ouvre Programmes avec {name} : ses versions, ses fichiers, ce dont il a "
+"besoin. Rien ne change."
 
 #: zypp_desk/pages/sources_card.py:378
 msgid "No key of yours signs the data of this repository that zypper keeps."
@@ -23805,11 +23806,6 @@ msgstr ""
 "Demande d'abord, puis prépare la suppression du micrologiciel que cet "
 "ordinateur n'utilise pas."
 
-#: zypp_desk/pages/system.py:669
-#, python-brace-format
-msgid "Opens Applications, searched for {name}."
-msgstr "Ouvre Applications en y cherchant {name}."
-
 #: zypp_desk/pages/system.py:672
 msgid ""
 "Shows which packages can go back to their repository's vendor, and asks "
@@ -23832,11 +23828,11 @@ msgstr ""
 
 #: zypp_desk/pages/system.py:679
 msgid ""
-"Opens Packages with the packages that no repository has (zypper packages --"
+"Opens Programs with the packages that no repository has (zypper packages --"
 "orphaned)."
 msgstr ""
-"Ouvre Paquets avec les paquets qu'aucun dépôt ne propose (zypper packages --"
-"orphaned)."
+"Ouvre Programmes avec les paquets qu'aucun dépôt ne propose (zypper packages "
+"--orphaned)."
 
 #: zypp_desk/pages/system.py:738
 msgid ""
@@ -32087,6 +32083,77 @@ msgstr ""
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Seul zypper s'exécute ici : « {word} » n'est pas une commande zypper."
+
+#, python-brace-format
+#~ msgid "Show {name} in Applications"
+#~ msgstr "Afficher {name} dans Applications"
+
+#~ msgid "Show the app in Applications"
+#~ msgstr "Afficher l'application dans Applications"
+
+#, python-brace-format
+#~ msgid "Show {name} in Packages"
+#~ msgstr "Afficher {name} dans Paquets"
+
+#~ msgid "Show it in Packages"
+#~ msgstr "Afficher dans Paquets"
+
+#, python-brace-format
+#~ msgid ""
+#~ "Go to Packages and search for {package}: its versions, dependencies and "
+#~ "files."
+#~ msgstr ""
+#~ "Aller dans Paquets et chercher {package} : ses versions, ses dépendances "
+#~ "et ses fichiers."
+
+#~ msgid "Show them in Packages"
+#~ msgstr "Les afficher dans Paquets"
+
+#~ msgid ""
+#~ "Opens Packages with the packages that nothing needs any more (zypper "
+#~ "packages --unneeded)."
+#~ msgstr ""
+#~ "Ouvre Paquets avec les paquets dont plus rien n'a besoin (zypper packages "
+#~ "--unneeded)."
+
+#~ msgid "Show in Packages"
+#~ msgstr "Afficher dans Paquets"
+
+#, python-brace-format
+#~ msgid "Opens Packages, searched for {name}."
+#~ msgstr "Ouvre Paquets en y cherchant {name}."
+
+#~ msgid ""
+#~ "Makes the prepared changes: Zypp Desk asks first, then runs their "
+#~ "commands with one password."
+#~ msgstr ""
+#~ "Effectue les modifications préparées : Zypp Desk demande d'abord, puis "
+#~ "exécute leurs commandes avec un seul mot de passe."
+
+#~ msgid ""
+#~ "They run in this order when you press “Do it now…”, with one password."
+#~ msgstr ""
+#~ "Elles s'exécutent dans cet ordre quand vous appuyez sur « Faire "
+#~ "maintenant… », avec un seul mot de passe."
+
+#, python-brace-format
+#~ msgid ""
+#~ "Opens Packages with {name}: its versions, its files, what it needs. It "
+#~ "changes nothing."
+#~ msgstr ""
+#~ "Ouvre Paquets avec {name} : ses versions, ses fichiers, ce dont il a "
+#~ "besoin. Rien ne change."
+
+#, python-brace-format
+#~ msgid "Opens Applications, searched for {name}."
+#~ msgstr "Ouvre Applications en y cherchant {name}."
+
+#~ msgid ""
+#~ "Opens Packages with the packages that no repository has (zypper packages "
+#~ "--orphaned)."
+#~ msgstr ""
+#~ "Ouvre Paquets avec les paquets qu'aucun dépôt ne propose (zypper packages "
+#~ "--orphaned)."
 
 #~ msgid ""
 #~ "Look at the simulation: change the queue (lock or remove the package that "

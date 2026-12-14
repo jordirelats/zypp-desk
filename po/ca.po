@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-14 13:22+0100\n"
+"POT-Creation-Date: 2026-12-14 13:49+0100\n"
 "PO-Revision-Date: 2026-11-25 15:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Catalan\n"
@@ -2420,14 +2420,16 @@ msgstr "Protegeix-la i desa'n una còpia des d'Aplicacions, perquè no la perdis
 msgid "An app that is no longer maintained: {name}"
 msgstr "Una aplicació que ja no es manté: {name}"
 
-#: zypp_desk/health.py:860 zypp_desk/health.py:928
+#: zypp_desk/health.py:860 zypp_desk/health.py:928 zypp_desk/pages/apps.py:1899
+#: zypp_desk/pages/apps.py:2207 zypp_desk/pages/locks.py:413
+#: zypp_desk/pages/sources_card.py:360
 #, python-brace-format
-msgid "Show {name} in Applications"
-msgstr "Mostra {name} a Aplicacions"
+msgid "Show {name} in Programs"
+msgstr "Mostra {name} a Programes"
 
 #: zypp_desk/health.py:861 zypp_desk/health.py:929
-msgid "Show the app in Applications"
-msgstr "Mostra l'aplicació a Aplicacions"
+msgid "Show the app in Programs"
+msgstr "Mostra l'aplicació a Programes"
 
 #: zypp_desk/health.py:925
 #, python-brace-format
@@ -4713,7 +4715,6 @@ msgid "Opens it in {browser} now, as its menu entry does ({command})."
 msgstr "L'obre ara a {browser}, com fa el seu accés del menú ({command})."
 
 #: zypp_desk/pages/apps.py:1107 zypp_desk/pages/apps.py:1351
-#: zypp_desk/pages/programlist.py:305
 msgid "Remove it…"
 msgstr "Treu-la…"
 
@@ -5577,21 +5578,15 @@ msgstr "Mostra {name} a Flatpak"
 msgid "Go to the Flatpak page with {name} selected: its size, runtime and permissions."
 msgstr "Ves a la pàgina Flatpak amb {name} seleccionada: la mida, l'entorn d'execució i els permisos."
 
-#: zypp_desk/pages/apps.py:1899 zypp_desk/pages/apps.py:2207
-#: zypp_desk/pages/locks.py:413 zypp_desk/pages/sources_card.py:360
-#, python-brace-format
-msgid "Show {name} in Packages"
-msgstr "Mostra {name} a Paquets"
-
 #: zypp_desk/pages/apps.py:1900 zypp_desk/pages/apps.py:2207
-#: zypp_desk/pages/sources_card.py:351 zypp_desk/pages/sources_card.py:361
-msgid "Show it in Packages"
-msgstr "Mostra-la a Paquets"
+msgctxt "app"
+msgid "Show it in Programs"
+msgstr "Mostra-la a Programes"
 
 #: zypp_desk/pages/apps.py:1902 zypp_desk/pages/apps.py:2210
 #, python-brace-format
-msgid "Go to Packages and search for {package}: its versions, dependencies and files."
-msgstr "Ves a Paquets i busca {package}: les versions, les dependències i els fitxers."
+msgid "Go to Programs and search for {package}: its versions, dependencies and files."
+msgstr "Ves a Programes i busca {package}: les versions, les dependències i els fitxers."
 
 #: zypp_desk/pages/apps.py:1908
 msgid "install"
@@ -6393,13 +6388,13 @@ msgid_plural "{n} packages that nothing needs"
 msgstr[0] "{n} paquet que cap altre no necessita"
 msgstr[1] "{n} paquets que cap altre no necessita"
 
-#: zypp_desk/pages/computer.py:617
-msgid "Show them in Packages"
-msgstr "Mostra'ls a Paquets"
+#: zypp_desk/pages/computer.py:617 zypp_desk/pages/findpanel.py:1210
+msgid "Show them in Programs"
+msgstr "Mostra'ls a Programes"
 
 #: zypp_desk/pages/computer.py:618
-msgid "Opens Packages with the packages that nothing needs any more (zypper packages --unneeded)."
-msgstr "Obre Paquets amb els paquets que ja no necessita res (zypper packages --unneeded)."
+msgid "Opens Programs with the packages that nothing needs any more (zypper packages --unneeded)."
+msgstr "Obre Programes amb els paquets que ja no necessita res (zypper packages --unneeded)."
 
 #: zypp_desk/pages/computer.py:629
 msgid "Show them in History"
@@ -7818,10 +7813,6 @@ msgstr[1] "{n} paquets més"
 #, python-brace-format
 msgid "Programs shows every package found for “{text}”, each with its card."
 msgstr "Programes ensenya tots els paquets trobats per a «{text}», cadascun amb la seva fitxa."
-
-#: zypp_desk/pages/findpanel.py:1210
-msgid "Show them in Programs"
-msgstr "Mostra'ls a Programes"
 
 #: zypp_desk/pages/findpanel.py:1211
 msgid "Opens Programs with this search."
@@ -12325,8 +12316,8 @@ msgid "Unlock"
 msgstr "Desbloqueja"
 
 #: zypp_desk/pages/locks.py:316 zypp_desk/pages/locks.py:414
-msgid "Show in Packages"
-msgstr "Mostra a Paquets"
+msgid "Show in Programs"
+msgstr "Mostra a Programes"
 
 #: zypp_desk/pages/locks.py:373
 msgid "It will be locked when you press “Do it now…”. Until then, nothing changes."
@@ -12388,10 +12379,10 @@ msgstr "Es queda bloquejat: el desbloqueig surt dels canvis preparats, ara matei
 msgid "It is unlocked when you press “Do it now…”. Until then, nothing changes."
 msgstr "Es desbloquejarà quan premis «Fes-ho ara…». Fins aleshores, res no canvia."
 
-#: zypp_desk/pages/locks.py:415
+#: zypp_desk/pages/locks.py:415 zypp_desk/pages/system.py:669
 #, python-brace-format
-msgid "Opens Packages, searched for {name}."
-msgstr "Obre Paquets i hi busca {name}."
+msgid "Opens Programs, searched for {name}."
+msgstr "Obre Programes i hi busca {name}."
 
 #: zypp_desk/pages/locks.py:427
 #, python-brace-format
@@ -14563,8 +14554,8 @@ msgid "zypper --dry-run of the prepared changes: what would be installed, update
 msgstr "zypper --dry-run dels canvis preparats: què s'instal·laria, s'actualitzaria o es trauria, sense canviar res (amb la contrasenya d'administrador)."
 
 #: zypp_desk/pages/prepared.py:223
-msgid "Makes the prepared changes: Zypp Desk asks first, then runs their commands with one password."
-msgstr "Fa els canvis preparats: Zypp Desk primer pregunta, i després executa les seves ordres amb una sola contrasenya."
+msgid "Makes the prepared changes: Zypp Desk asks first, and the question says how many times it will ask for the administrator password."
+msgstr "Fa els canvis preparats: Zypp Desk pregunta abans, i la pregunta diu quantes vegades demanarà la contrasenya d'administrador."
 
 #: zypp_desk/pages/prepared.py:261
 #, python-brace-format
@@ -14594,8 +14585,8 @@ msgid "Show them ▴"
 msgstr "Mostra'ls ▴"
 
 #: zypp_desk/pages/prepared.py:350
-msgid "They run in this order when you press “Do it now…”, with one password."
-msgstr "Es faran en aquest ordre quan premis «Fes-ho ara…», amb una sola contrasenya."
+msgid "They run in this order when you press “Do it now…”."
+msgstr "Es faran en aquest ordre quan premis «Fes-ho ara…»."
 
 #: zypp_desk/pages/prepared.py:462
 msgctxt "prepared"
@@ -14791,6 +14782,11 @@ msgstr "Mostra cada problema amb les solucions que ofereix zypper. No canvia res
 #: zypp_desk/pages/programlist.py:313
 msgid "Download it…"
 msgstr "Baixa'l…"
+
+#: zypp_desk/pages/programlist.py:305
+msgctxt "program"
+msgid "Remove it…"
+msgstr ""
 
 #: zypp_desk/pages/programlist.py:363
 msgid "the newest"
@@ -18195,14 +18191,19 @@ msgstr[1] "{n} paquets que tens instal·lats vénen d'aquí."
 msgid "…and {n} more."
 msgstr "…i {n} més."
 
+#: zypp_desk/pages/sources_card.py:351 zypp_desk/pages/sources_card.py:361
+msgctxt "package"
+msgid "Show it in Programs"
+msgstr "Mostra'l a Programes"
+
 #: zypp_desk/pages/sources_card.py:353
 msgid "Choose a package in the list first."
 msgstr "Primer tria un paquet de la llista."
 
 #: zypp_desk/pages/sources_card.py:362
 #, python-brace-format
-msgid "Opens Packages with {name}: its versions, its files, what it needs. It changes nothing."
-msgstr "Obre Paquets amb {name}: les seves versions, els seus fitxers, què necessita. No canvia res."
+msgid "Opens Programs with {name}: its versions, its files, what it needs. It changes nothing."
+msgstr "Obre Programes amb {name}: les seves versions, els seus fitxers, què necessita. No canvia res."
 
 #: zypp_desk/pages/sources_card.py:378
 msgid "No key of yours signs the data of this repository that zypper keeps."
@@ -18859,11 +18860,6 @@ msgstr "Obre Controladors: a «No cal en aquest ordinador» hi ha el firmware qu
 msgid "Asks first, then prepares the removal of the firmware this computer does not use."
 msgstr "Primer pregunta i després prepara que es tregui el firmware que aquest ordinador no fa servir."
 
-#: zypp_desk/pages/system.py:669
-#, python-brace-format
-msgid "Opens Applications, searched for {name}."
-msgstr "Obre Aplicacions i hi busca {name}."
-
 #: zypp_desk/pages/system.py:672
 msgid "Shows which packages can go back to their repository's vendor, and asks before preparing the change."
 msgstr "Mostra quins paquets poden tornar al proveïdor del seu repositori, i pregunta abans de preparar el canvi."
@@ -18877,8 +18873,8 @@ msgid "Opens Signing keys, where each key says which repositories use it."
 msgstr "Obre Claus de signatura, on cada clau diu quins repositoris la fan servir."
 
 #: zypp_desk/pages/system.py:679
-msgid "Opens Packages with the packages that no repository has (zypper packages --orphaned)."
-msgstr "Obre Paquets amb els paquets que no té cap repositori (zypper packages --orphaned)."
+msgid "Opens Programs with the packages that no repository has (zypper packages --orphaned)."
+msgstr "Obre Programes amb els paquets que no té cap repositori (zypper packages --orphaned)."
 
 #: zypp_desk/pages/system.py:738
 msgid "Your repositories only have older versions of them: leave them as they are for now."
@@ -25417,6 +25413,54 @@ msgstr "No cal sudo: Zypp Desk mateix demana la contrasenya d'administrador quan
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Aquí només s'executa zypper: «{word}» no és cap ordre de zypper."
+
+#, python-brace-format
+#~ msgid "Show {name} in Applications"
+#~ msgstr "Mostra {name} a Aplicacions"
+
+#~ msgid "Show the app in Applications"
+#~ msgstr "Mostra l'aplicació a Aplicacions"
+
+#, python-brace-format
+#~ msgid "Show {name} in Packages"
+#~ msgstr "Mostra {name} a Paquets"
+
+#~ msgid "Show it in Packages"
+#~ msgstr "Mostra-la a Paquets"
+
+#, python-brace-format
+#~ msgid "Go to Packages and search for {package}: its versions, dependencies and files."
+#~ msgstr "Ves a Paquets i busca {package}: les versions, les dependències i els fitxers."
+
+#~ msgid "Show them in Packages"
+#~ msgstr "Mostra'ls a Paquets"
+
+#~ msgid "Opens Packages with the packages that nothing needs any more (zypper packages --unneeded)."
+#~ msgstr "Obre Paquets amb els paquets que ja no necessita res (zypper packages --unneeded)."
+
+#~ msgid "Show in Packages"
+#~ msgstr "Mostra a Paquets"
+
+#, python-brace-format
+#~ msgid "Opens Packages, searched for {name}."
+#~ msgstr "Obre Paquets i hi busca {name}."
+
+#~ msgid "Makes the prepared changes: Zypp Desk asks first, then runs their commands with one password."
+#~ msgstr "Fa els canvis preparats: Zypp Desk primer pregunta, i després executa les seves ordres amb una sola contrasenya."
+
+#~ msgid "They run in this order when you press “Do it now…”, with one password."
+#~ msgstr "Es faran en aquest ordre quan premis «Fes-ho ara…», amb una sola contrasenya."
+
+#, python-brace-format
+#~ msgid "Opens Packages with {name}: its versions, its files, what it needs. It changes nothing."
+#~ msgstr "Obre Paquets amb {name}: les seves versions, els seus fitxers, què necessita. No canvia res."
+
+#, python-brace-format
+#~ msgid "Opens Applications, searched for {name}."
+#~ msgstr "Obre Aplicacions i hi busca {name}."
+
+#~ msgid "Opens Packages with the packages that no repository has (zypper packages --orphaned)."
+#~ msgstr "Obre Paquets amb els paquets que no té cap repositori (zypper packages --orphaned)."
 
 #~ msgid "Look at the simulation: change the queue (lock or remove the package that clashes) and simulate again."
 #~ msgstr "Mira la simulació: canvia la cua (bloqueja o treu el paquet que xoca) i torna a simular."

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-14 13:22+0100\n"
+"POT-Creation-Date: 2026-12-14 13:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2647,13 +2647,15 @@ msgstr ""
 msgid "An app that is no longer maintained: {name}"
 msgstr ""
 
-#: zypp_desk/health.py:860 zypp_desk/health.py:928
+#: zypp_desk/health.py:860 zypp_desk/health.py:928 zypp_desk/pages/apps.py:1899
+#: zypp_desk/pages/apps.py:2207 zypp_desk/pages/locks.py:413
+#: zypp_desk/pages/sources_card.py:360
 #, python-brace-format
-msgid "Show {name} in Applications"
+msgid "Show {name} in Programs"
 msgstr ""
 
 #: zypp_desk/health.py:861 zypp_desk/health.py:929
-msgid "Show the app in Applications"
+msgid "Show the app in Programs"
 msgstr ""
 
 #: zypp_desk/health.py:925
@@ -5121,7 +5123,6 @@ msgid "Opens it in {browser} now, as its menu entry does ({command})."
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1107 zypp_desk/pages/apps.py:1351
-#: zypp_desk/pages/programlist.py:305
 msgid "Remove it…"
 msgstr ""
 
@@ -6080,21 +6081,15 @@ msgid ""
 "permissions."
 msgstr ""
 
-#: zypp_desk/pages/apps.py:1899 zypp_desk/pages/apps.py:2207
-#: zypp_desk/pages/locks.py:413 zypp_desk/pages/sources_card.py:360
-#, python-brace-format
-msgid "Show {name} in Packages"
-msgstr ""
-
 #: zypp_desk/pages/apps.py:1900 zypp_desk/pages/apps.py:2207
-#: zypp_desk/pages/sources_card.py:351 zypp_desk/pages/sources_card.py:361
-msgid "Show it in Packages"
+msgctxt "app"
+msgid "Show it in Programs"
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1902 zypp_desk/pages/apps.py:2210
 #, python-brace-format
 msgid ""
-"Go to Packages and search for {package}: its versions, dependencies and "
+"Go to Programs and search for {package}: its versions, dependencies and "
 "files."
 msgstr ""
 
@@ -6971,13 +6966,13 @@ msgid_plural "{n} packages that nothing needs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/computer.py:617
-msgid "Show them in Packages"
+#: zypp_desk/pages/computer.py:617 zypp_desk/pages/findpanel.py:1210
+msgid "Show them in Programs"
 msgstr ""
 
 #: zypp_desk/pages/computer.py:618
 msgid ""
-"Opens Packages with the packages that nothing needs any more (zypper "
+"Opens Programs with the packages that nothing needs any more (zypper "
 "packages --unneeded)."
 msgstr ""
 
@@ -8572,10 +8567,6 @@ msgstr[1] ""
 #: zypp_desk/pages/findpanel.py:1209
 #, python-brace-format
 msgid "Programs shows every package found for “{text}”, each with its card."
-msgstr ""
-
-#: zypp_desk/pages/findpanel.py:1210
-msgid "Show them in Programs"
 msgstr ""
 
 #: zypp_desk/pages/findpanel.py:1211
@@ -13634,7 +13625,7 @@ msgid "Unlock"
 msgstr ""
 
 #: zypp_desk/pages/locks.py:316 zypp_desk/pages/locks.py:414
-msgid "Show in Packages"
+msgid "Show in Programs"
 msgstr ""
 
 #: zypp_desk/pages/locks.py:373
@@ -13705,9 +13696,9 @@ msgid ""
 "It is unlocked when you press “Do it now…”. Until then, nothing changes."
 msgstr ""
 
-#: zypp_desk/pages/locks.py:415
+#: zypp_desk/pages/locks.py:415 zypp_desk/pages/system.py:669
 #, python-brace-format
-msgid "Opens Packages, searched for {name}."
+msgid "Opens Programs, searched for {name}."
 msgstr ""
 
 #: zypp_desk/pages/locks.py:427
@@ -16129,8 +16120,8 @@ msgstr ""
 
 #: zypp_desk/pages/prepared.py:223
 msgid ""
-"Makes the prepared changes: Zypp Desk asks first, then runs their commands "
-"with one password."
+"Makes the prepared changes: Zypp Desk asks first, and the question says how "
+"many times it will ask for the administrator password."
 msgstr ""
 
 #: zypp_desk/pages/prepared.py:261
@@ -16161,7 +16152,7 @@ msgid "Show them ▴"
 msgstr ""
 
 #: zypp_desk/pages/prepared.py:350
-msgid "They run in this order when you press “Do it now…”, with one password."
+msgid "They run in this order when you press “Do it now…”."
 msgstr ""
 
 #: zypp_desk/pages/prepared.py:462
@@ -16372,6 +16363,11 @@ msgstr ""
 #: zypp_desk/pages/programlist.py:225 zypp_desk/pages/programlist.py:307
 #: zypp_desk/pages/programlist.py:313
 msgid "Download it…"
+msgstr ""
+
+#: zypp_desk/pages/programlist.py:305
+msgctxt "program"
+msgid "Remove it…"
 msgstr ""
 
 #: zypp_desk/pages/programlist.py:363
@@ -20293,6 +20289,11 @@ msgstr[1] ""
 msgid "…and {n} more."
 msgstr ""
 
+#: zypp_desk/pages/sources_card.py:351 zypp_desk/pages/sources_card.py:361
+msgctxt "package"
+msgid "Show it in Programs"
+msgstr ""
+
 #: zypp_desk/pages/sources_card.py:353
 msgid "Choose a package in the list first."
 msgstr ""
@@ -20300,7 +20301,7 @@ msgstr ""
 #: zypp_desk/pages/sources_card.py:362
 #, python-brace-format
 msgid ""
-"Opens Packages with {name}: its versions, its files, what it needs. It "
+"Opens Programs with {name}: its versions, its files, what it needs. It "
 "changes nothing."
 msgstr ""
 
@@ -21023,11 +21024,6 @@ msgid ""
 "use."
 msgstr ""
 
-#: zypp_desk/pages/system.py:669
-#, python-brace-format
-msgid "Opens Applications, searched for {name}."
-msgstr ""
-
 #: zypp_desk/pages/system.py:672
 msgid ""
 "Shows which packages can go back to their repository's vendor, and asks "
@@ -21046,7 +21042,7 @@ msgstr ""
 
 #: zypp_desk/pages/system.py:679
 msgid ""
-"Opens Packages with the packages that no repository has (zypper packages --"
+"Opens Programs with the packages that no repository has (zypper packages --"
 "orphaned)."
 msgstr ""
 
