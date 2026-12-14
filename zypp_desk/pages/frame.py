@@ -1,0 +1,469 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The frame of the window (the redesign of 2.0): no sidebar. At the top one row with the name, back and forward,
+the computer, the places ("What do you want to do?", Programs, Updates, Sources, Computer, History) and, at the
+right, Settings and Help. Under it, how the computer is now, in short chips, and "Show the terminal". Each place
+holds one page or more (its sections), chosen in a row of tabs at the top of the place.
+
+In a narrow window the places show only their icons (their names in the tooltips), and then the name of the program
+goes too: the row never makes the window wider."""
+
+import shutil
+
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QFontMetrics
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
+
+from .. import APP_ID, host
+from ..i18n import _
+from ..style import BLUE, GREEN, ORANGE, RED
+from ..ui import icon
+
+# (key, name, icon, its sections: the pages it holds, in order; Alt+n). The first is the start, and the search.
+PLACES = [
+    ("home", _("What do you want to do?"), "edit-find", ["home"], "0"),
+    ("programs", _("Programs"), "system-software-install", ["apps", "packages", "flatpak", "scripts"], "1"),
+    ("updates", _("Updates"), "system-software-update", ["updates"], "2"),
+    ("sources", _("Sources"), "repository", ["repos", "keys", "services", "websources"], "3"),
+    ("computer", _("Computer"), "computer", ["maintenance", "drivers", "locks", "locales"], "4"),
+    ("history", _("History"), "view-history", ["history"], "5"),
+]
+# at the right of the row, as icons
+CORNER = [
+    ("settings", _("Settings"), "configure", ["settings", "expert"], None),
+    ("help", _("Help"), "help-contents", ["help", "about"], None),
+]
+PLACE_OF = {page: key for key, _n, _i, pages, _a in PLACES + CORNER for page in pages}
+SECTIONS = {key: pages for key, _n, _i, pages, _a in PLACES + CORNER}
+NAMES = {key: name for key, name, _i, _p, _a in PLACES + CORNER}
+ICONS = {key: ic for key, _n, ic, _p, _a in PLACES + CORNER}
+
+PLACE_STYLE = (
+    "QFrame#place { border: 1px solid rgba(127,140,141,0.40); border-radius: 15px; background: palette(base); }"
+    "QFrame#place:hover { background: rgba(39,174,96,0.10); }"
+    "QFrame#place:focus { border: 2px solid palette(highlight); }"
+    "QFrame#place[current=\"true\"] { background: rgba(39,174,96,0.18); border: 1px solid rgba(39,174,96,0.80); }"
+    "QFrame#place[home=\"true\"] { border-color: rgba(29,153,243,0.55); }"
+    "QFrame#place[home=\"true\"][current=\"true\"] { background: rgba(29,153,243,0.14);"
+    " border: 1px solid rgba(29,153,243,0.85); }")
+BADGE_STYLE = f"background: {GREEN}; color: white; border-radius: 9px; padding: 0px 6px; font-weight: 600;"
+NAV_STYLE = ("QToolButton { border: 1px solid rgba(127,140,141,0.35); border-radius: 6px; padding: 3px; }"
+             "QToolButton:hover { background: rgba(39,174,96,0.10); }"
+             "QToolButton:disabled { border-color: rgba(127,140,141,0.18); }")
+CORNER_STYLE = ("QToolButton { border: 1px solid rgba(127,140,141,0.40); border-radius: 8px; padding: 4px; }"
+                "QToolButton:hover { background: rgba(39,174,96,0.10); }"
+                "QToolButton:checked { background: rgba(39,174,96,0.18); border-color: rgba(39,174,96,0.80); }")
+CHIP_STYLE = ("QLabel { border: 1px solid rgba(127,140,141,0.30); border-radius: 11px; padding: 1px 9px;"
+              " background: palette(base); }")
+GAP = 6
+
+
+class PlaceButton(QFrame):
+    """A place in the top row: its icon, its name and, for Updates, how many there are. A click (or Enter, Space)
+    opens it. compact: only the icon, the name in the tooltip."""
+    clicked = Signal()
+
+    def __init__(self, key, name, icon_name, shortcut, parent=None):
+        super().__init__(parent)
+        self.key = key
+        self.name = name
+        self.setObjectName("place")
+        self.setProperty("home", key == "home")
+        self.setStyleSheet(PLACE_STYLE)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setFixedHeight(32)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(9, 0, 9, 0)
+        h.setSpacing(6)
+        self.pic = QLabel(self)
+        self.pic.setPixmap(icon(icon_name, "folder").pixmap(18, 18))
+        self.pic.setStyleSheet("border: none; background: transparent;")
+        h.addWidget(self.pic)
+        self.label = QLabel(name, self)
+        self.label.setStyleSheet("border: none; background: transparent;")
+        h.addWidget(self.label)
+        self.badge = QLabel(self)
+        self.badge.setStyleSheet(BADGE_STYLE)
+        self.badge.setFixedHeight(18)
+        self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.badge.hide()
+        h.addWidget(self.badge)
+        tip = name + (f" (Alt+{shortcut})" if shortcut else "")
+        if key == "home":
+            tip = _("{name}: the start, and the search of programs, packages and tasks (Ctrl+K)").format(name=name)
+        self.setToolTip(tip)
+        self.compact = False
+        self.current = False
+
+    def set_current(self, on):
+        if on == self.current:
+            return
+        self.current = on
+        self.setProperty("current", on)
+        f = self.label.font()
+        f.setBold(on)
+        self.label.setFont(f)
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def set_badge(self, text):
+        self.badge.setText(str(text) if text else "")
+        self.badge.setVisible(bool(text))
+        if text:
+            self.badge.setMinimumWidth(18)
+        self.updateGeometry()
+
+    def set_compact(self, on):
+        self.compact = on
+        self.label.setVisible(not on)
+
+    def full_width(self):
+        """The width it needs with its name (the label may be hidden now)."""
+        m = self.layout().contentsMargins()
+        f = self.label.font()
+        f.setBold(True)  # the widest it gets: its name in bold when it is the current place
+        w = m.left() + m.right() + 18 + self.layout().spacing() + QFontMetrics(f).horizontalAdvance(self.name) + 2
+        if self.badge.isVisibleTo(self):
+            w += self.layout().spacing() + self.badge.sizeHint().width()
+        return w
+
+    def compact_width(self):
+        m = self.layout().contentsMargins()
+        w = m.left() + m.right() + 18
+        if self.badge.isVisibleTo(self):
+            w += self.layout().spacing() + self.badge.sizeHint().width()
+        return w
+
+    def mouseReleaseEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton and self.rect().contains(ev.position().toPoint()):
+            self.clicked.emit()
+        super().mouseReleaseEvent(ev)
+
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+            return
+        super().keyPressEvent(ev)
+
+
+def _corner_button(name, icon_name, parent):
+    b = QToolButton(parent)
+    b.setIcon(icon(icon_name, "configure"))
+    b.setIconSize(QSize(20, 20))
+    b.setCheckable(True)
+    b.setAutoRaise(False)
+    b.setStyleSheet(CORNER_STYLE)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    b.setFixedSize(34, 32)
+    return b
+
+
+class TopBar(QFrame):
+    """The row at the top: the name, ‹ ›, the computer, the places, Settings and Help."""
+    place_chosen = Signal(str)
+    back = Signal()
+    forward = Signal()
+
+    def __init__(self, win, switcher, parent=None):
+        super().__init__(parent)
+        self.setObjectName("topbar")
+        self.setStyleSheet("QFrame#topbar { background: palette(base); border-bottom: 1px solid "
+                           "rgba(127,140,141,0.30); }")
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(12, 8, 10, 8)
+        h.setSpacing(GAP)
+        self.logo = QLabel(self)
+        self.logo.setPixmap(icon(APP_ID, "system-software-install").pixmap(24, 24))
+        h.addWidget(self.logo)
+        self.brand = QLabel("Zypp Desk", self)
+        f = self.brand.font()
+        f.setBold(True)
+        f.setPointSizeF(f.pointSizeF() * 1.1)
+        self.brand.setFont(f)
+        h.addWidget(self.brand)
+        h.addSpacing(4)
+        self.b_back = QToolButton(self)
+        self.b_back.setIcon(icon("go-previous"))
+        self.b_back.setToolTip(_("Back (Alt+←)"))
+        self.b_fwd = QToolButton(self)
+        self.b_fwd.setIcon(icon("go-next"))
+        self.b_fwd.setToolTip(_("Forward (Alt+→)"))
+        for b, sig in ((self.b_back, self.back), (self.b_fwd, self.forward)):
+            b.setStyleSheet(NAV_STYLE)
+            b.setIconSize(QSize(16, 16))
+            b.setFixedSize(28, 28)
+            b.setEnabled(False)
+            b.clicked.connect(sig.emit)
+            h.addWidget(b)
+        h.addSpacing(4)
+        self.switcher = switcher
+        h.addWidget(switcher)
+        h.addSpacing(4)
+        self.places = {}
+        for key, name, ic, _pages, alt in PLACES:
+            b = PlaceButton(key, name, ic, alt, self)
+            b.clicked.connect(lambda k=key: self.place_chosen.emit(k))
+            h.addWidget(b)
+            self.places[key] = b
+        h.addStretch(1)
+        self.corner = {}
+        for key, name, ic, _pages, _alt in CORNER:
+            b = _corner_button(name, ic, self)
+            b.setToolTip(_("Help (F1)") if key == "help" else name)
+            b.clicked.connect(lambda _c=False, k=key: self.place_chosen.emit(k))
+            h.addWidget(b)
+            self.corner[key] = b
+        self._compact = None
+
+    def set_current(self, place):
+        for k, b in self.places.items():
+            b.set_current(k == place)
+        for k, b in self.corner.items():
+            b.setChecked(k == place)
+
+    def set_history(self, can_back, can_fwd):
+        self.b_back.setEnabled(can_back)
+        self.b_fwd.setEnabled(can_fwd)
+
+    def set_badge(self, place, text):
+        b = self.places.get(place)
+        if b is not None:
+            b.set_badge(text)
+            self._fit()
+
+    # ------------------------------------------------ a narrow window: icons only
+    def _need(self, compact, brand=True):
+        lay = self.layout()
+        m = lay.contentsMargins()
+        fixed = (self.logo.sizeHint().width() + (self.brand.sizeHint().width() + GAP if brand else 0) + 4
+                 + 2 * 28 + 4 + self.switcher.sizeHint().width() + 4
+                 + sum(b.width() for b in self.corner.values()))
+        places = sum(b.compact_width() if compact else b.full_width() for b in self.places.values())
+        n = 2 + 2 + 1 + len(self.places) + len(self.corner)  # the widgets between which the layout puts a gap
+        return m.left() + m.right() + fixed + places + GAP * n
+
+    def _fit(self):
+        room = self.width()
+        if room <= 0:
+            return
+        compact = room < self._need(False)
+        brand = room >= self._need(compact, brand=True) if compact else True
+        key = (compact, brand)
+        if key == self._compact:
+            return
+        self._compact = key
+        for b in self.places.values():
+            b.set_compact(compact and b.key != "home")
+        if compact and room < self._need(True) + self.places["home"].full_width() - self.places["home"].compact_width():
+            self.places["home"].set_compact(True)
+        self.brand.setVisible(brand)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._compact = None
+        self._fit()
+
+    def minimumSizeHint(self):
+        return QSize(0, super().minimumSizeHint().height())
+
+
+def dot(color, text):
+    """A chip's text: a coloured dot, then the words (escaped)."""
+    import html
+    return f'<span style="color:{color}">●</span>&nbsp;{html.escape(text)}'
+
+
+class TextLabel(QLabel):
+    """A label whose text() is the plain words, also when it shows them as a chip with a dot (tests and the
+    window's title read it)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._plain = ""
+
+    def text(self):  # noqa: D401
+        return self._plain
+
+    def set_plain(self, color, text, tip=""):
+        self._plain = text
+        if not text:
+            self.hide()
+            return
+        super().setText(dot(color, text))
+        self.setToolTip(tip or text)
+        self.show()
+
+    def setText(self, text):  # (as a QLabel: the words, with the usual green dot)
+        self.set_plain(GREEN, text)
+
+
+def _chip(parent):
+    lbl = TextLabel(parent)
+    lbl.setStyleSheet(CHIP_STYLE)
+    lbl.setTextFormat(Qt.TextFormat.RichText)
+    lbl.hide()
+    return lbl
+
+
+class StatusLine(QFrame):
+    """How the computer is now, in short chips (the package manager, restart, repositories, room on the disk), and
+    "Show the terminal" at the right."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("statusline")
+        self.setStyleSheet("QFrame#statusline { background: palette(window); border-bottom: 1px solid "
+                           "rgba(127,140,141,0.25); }")
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(12, 4, 10, 4)
+        h.setSpacing(6)
+        self.manager = _chip(self)  # the package manager free or in use; "Working · 2 min" while a run works
+        self.restart = _chip(self)
+        self.repos = _chip(self)
+        self.disk = _chip(self)
+        self.again = _chip(self)  # a newer Zypp Desk on disk: open the window again
+        self.chips = [self.manager, self.restart, self.repos, self.disk, self.again]
+        for c in self.chips:
+            h.addWidget(c)
+        h.addStretch(1)
+        self.term = QToolButton(self)
+        self.term.setCheckable(True)
+        self.term.setAutoRaise(True)
+        self.term.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.term.setStyleSheet("QToolButton { color: palette(placeholder-text); border: none; padding: 2px 4px; }"
+                                "QToolButton:hover { color: palette(text); }")
+        self.term.toggled.connect(self._term_text)
+        self._term_text(False)
+        h.addWidget(self.term)
+
+    def _term_text(self, on):
+        self.term.setText(_("Hide the terminal ▾") if on else _("Show the terminal ▴"))
+        self.term.setToolTip(_("zypper's own output, under the page: what it says, line by line."))
+
+    def set_chip(self, chip, color, text, tip=""):
+        chip.set_plain(color, text, tip)
+        self._fit()
+
+    def show_disk(self):
+        """The fuller of / and /home, in short (this computer only: another one's disk is not read from here)."""
+        if host.is_remote():
+            self.disk.hide()
+            return
+        worst = None
+        for path in ("/", "/home"):
+            try:
+                u = shutil.disk_usage(path)
+            except OSError:
+                continue
+            pc = round(100 * u.used / u.total) if u.total else 0
+            if worst is None or pc > worst[1]:
+                worst = (path, pc, u.free)
+        if worst is None:
+            self.disk.hide()
+            return
+        path, pc, free = worst
+        gib = free / 1024 ** 3
+        text = _("{path} {pct}% full · {free} GiB free").format(path=path, pct=pc, free=f"{gib:.0f}")
+        self.set_chip(self.disk, ORANGE if pc >= 85 else GREEN, text)
+        self._fit()
+
+    def _fit(self):
+        """The chips that fit, in order; the others hide (the window is never made wider by them)."""
+        lay = self.layout()
+        m = lay.contentsMargins()
+        room = self.width() - m.left() - m.right() - self.term.sizeHint().width() - lay.spacing()
+        used = 0
+        for c in self.chips:
+            if not c.text():
+                c.hide()
+                continue
+            w = c.sizeHint().width() + lay.spacing()
+            if used + w <= room:
+                used += w
+                c.show()
+            else:
+                c.hide()
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._fit()
+
+
+SECTION_STYLE = ("QToolButton { border: 1px solid rgba(127,140,141,0.45); border-radius: 14px; padding: 3px 12px;"
+                 " background: palette(base); }"
+                 "QToolButton:hover { background: rgba(29,153,243,0.10); }"
+                 "QToolButton:checked { background: #1d99f3; color: white; border-color: #1d99f3; }"
+                 "QToolButton:disabled { color: palette(placeholder-text); }")
+
+
+class Sections(QWidget):
+    """The sections of a place, as pills in one line that wraps: the current one blue. chosen(key)."""
+    chosen = Signal(str)
+
+    def __init__(self, win, parent=None):
+        super().__init__(parent)
+        self.win = win
+        from ..ui import FlowLayout
+        self.flow = FlowLayout(self, spacing=6)
+        self.buttons = {}
+        self.badges = {}
+        self.place = None
+
+    def set_place(self, place, current):
+        if place != self.place:
+            self.place = place
+            while self.flow.count():
+                w = self.flow.takeAt(0).widget()
+                if w:
+                    w.setParent(None)
+                    w.deleteLater()
+            self.buttons = {}
+            for key in SECTIONS.get(place, ()):
+                page = self.win.pages[key]
+                b = QToolButton(self)
+                b.setCheckable(True)
+                b.setAutoExclusive(False)
+                b.setStyleSheet(SECTION_STYLE)
+                b.setCursor(Qt.CursorShape.PointingHandCursor)
+                b.setIcon(icon(page.icon_name, "folder"))
+                b.setIconSize(QSize(16, 16))
+                b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+                b.clicked.connect(lambda _c=False, k=key: self.chosen.emit(k))
+                if key in getattr(self.win, "unavailable", ()):
+                    b.setEnabled(False)
+                    b.setToolTip(_("Not from afar yet: open the window of {computer} instead (the first way of "
+                                   "“Another computer…”).").format(computer=self.win.computer))
+                self.flow.addWidget(b)
+                self.buttons[key] = b
+                self._label(key)
+            self.flow.invalidate()
+        for k, b in self.buttons.items():
+            b.setChecked(k == current)
+
+    def _label(self, key):
+        b = self.buttons.get(key)
+        if b is None:
+            return
+        title = self.win.pages[key].title
+        n = self.badges.get(key)
+        b.setText(f"{title} ({n})" if n else title)
+        if b.isEnabled():
+            b.setToolTip(title)
+
+    def set_badge(self, key, text):
+        self.badges[key] = text
+        self._label(key)
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, w):
+        return self.flow.heightForWidth(w)
+
+    def sizeHint(self):
+        return self.flow.sizeHint()
+
+    def minimumSizeHint(self):
+        return self.flow.minimumSize()

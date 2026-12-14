@@ -115,13 +115,14 @@ class Chip(QToolButton):
 class FlowLayout(QLayout):
     """Widgets in a row that wraps onto the next line when there is no room (chips, the buttons of a card):
     the window can be narrow, and German and French words are long. Hidden widgets take no room. right: each line
-    keeps to the right (a row of buttons whose last one is the green one)."""
+    keeps to the right (a row of buttons whose last one is the green one); center: each line in the middle."""
 
-    def __init__(self, parent=None, spacing=6, right=False):
+    def __init__(self, parent=None, spacing=6, right=False, center=False):
         super().__init__(parent)
         self._items = []
         self._spacing = spacing
         self._right = right
+        self._center = center
         self.setContentsMargins(0, 0, 0, 0)
 
     def addItem(self, item):
@@ -150,7 +151,7 @@ class FlowLayout(QLayout):
         self._arrange(rect, apply=True)
 
     def sizeHint(self):
-        if self._right:  # a row of buttons: one line when there is room for it, wrapped only when there is not
+        if self._right or self._center:  # a row of buttons: one line when there is room for it, wrapped only when there is not
             shown = [it for it in self._items if not it.isEmpty()]
             if shown:
                 return QSize(sum(it.sizeHint().width() for it in shown) + self._spacing * (len(shown) - 1),
@@ -181,7 +182,8 @@ class FlowLayout(QLayout):
             lines.append((cur, width))
         y = rect.y()
         for n, (items, width) in enumerate(lines):
-            x = rect.x() + (max(0, rect.width() - width) if self._right else 0)
+            room = max(0, rect.width() - width)
+            x = rect.x() + (room if self._right else room // 2 if self._center else 0)
             line = max(it.sizeHint().height() for it in items)
             for it in items:
                 hint = it.sizeHint()

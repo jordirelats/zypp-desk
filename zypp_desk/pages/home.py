@@ -1,17 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Home: a friendly start. A big search field and tiles that say what there is to do."""
+"""“What do you want to do?”: the start of the window (the redesign of 2.0). A big search field, what is worth
+doing now, the places with how each one is, and the last changes."""
 
 import html
 
 from PySide6.QtCore import QEvent, QLocale, Qt, QTimer, Signal
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
+from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QSizePolicy, QVBoxLayout,
+                               QWidget)
 
-from .. import backend, flatpak, host, langcheck, routine, websources
+from .. import APP_ID, backend, flatpak, host, langcheck, routine, websources
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Page, button, heading, icon, muted
+from ..ui import Card, FlowLayout, Page, button, heading, icon, muted
 from .markbar import queue_label
 
 
@@ -78,23 +80,108 @@ class Tile(QFrame):
         super().keyPressEvent(ev)
 
 
+class PlaceCard(QFrame):
+    """A place of "Or go straight to": its icon, Alt+n, its name and how it is, in one line."""
+    clicked = Signal()
+
+    def __init__(self, icon_name, title, alt, parent=None):
+        super().__init__(parent)
+        self.setObjectName("tile")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(14, 12, 14, 12)
+        v.setSpacing(4)
+        top = QHBoxLayout()
+        pic = QLabel(self)
+        pic.setPixmap(icon(icon_name, "folder").pixmap(26, 26))
+        top.addWidget(pic)
+        top.addStretch(1)
+        key = QLabel(f"Alt+{alt}", self)
+        key.setStyleSheet("color: palette(placeholder-text); border: 1px solid rgba(127,140,141,0.4);"
+                          " border-radius: 4px; padding: 0px 4px;")
+        kf = key.font()
+        kf.setPointSizeF(kf.pointSizeF() * 0.8)
+        key.setFont(kf)
+        top.addWidget(key, 0, Qt.AlignmentFlag.AlignTop)
+        v.addLayout(top)
+        self.title = QLabel(title, self)
+        f = self.title.font()
+        f.setBold(True)
+        self.title.setFont(f)
+        v.addWidget(self.title)
+        self.small = muted("…", self)
+        self.small.setWordWrap(True)
+        v.addWidget(self.small)
+        self.setToolTip(_("Opens {place} (Alt+{n})").format(place=title, n=alt))
+
+    def set(self, text, color=None):
+        self.small.setText(text)
+        self.small.setStyleSheet(f"color: {color}; font-weight: 600;" if color else "color: palette(placeholder-text);")
+
+    def mouseReleaseEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+        super().mouseReleaseEvent(ev)
+
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+            return
+        super().keyPressEvent(ev)
+
+
+class SearchField(QLineEdit):
+    """The big search, with "Ctrl+K" at its right end."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.hint = QLabel("Ctrl+K", self)
+        self.hint.setStyleSheet("color: palette(placeholder-text); border: 1px solid rgba(127,140,141,0.4);"
+                                " border-radius: 4px; padding: 0px 4px; background: transparent;")
+        hf = self.hint.font()
+        hf.setPointSizeF(hf.pointSizeF() * 0.8)
+        self.hint.setFont(hf)
+        self.setTextMargins(0, 0, self.hint.sizeHint().width() + 8, 0)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        hs = self.hint.sizeHint()
+        self.hint.move(self.width() - hs.width() - 18, (self.height() - hs.height()) // 2)
+
+
 class HomePage(Page):
+    """"What do you want to do?": the start of the window, and its search. Under the search, what is worth doing
+    now; then the five places with how each one is, and the last changes Zypp Desk made (with Undo)."""
     key = "home"
-    title = _("Home")
-    icon_name = "go-home"
+    title = _("What do you want to do?")
+    icon_name = "edit-find"
 
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
-        lay = QVBoxLayout(self)
-        # room enough for a 1100×700 window with the terminal open
-        lay.setContentsMargins(22, 16, 22, 12)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(22, 18, 22, 12)
+        outer.addStretch(1)
+        col = QWidget(self)
+        col.setMaximumWidth(1240)
+        col.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        outer.addWidget(col, 40)
+        outer.addStretch(1)
+        lay = QVBoxLayout(col)
+        lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(12)
-        hello = heading(_("Hello! What would you like to do?"), 1.7)
+        logo = QLabel(col)
+        logo.setPixmap(icon(APP_ID, "system-software-install").pixmap(56, 56))
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(logo)
+        hello = heading(_("What do you want to do?"), 1.7)
+        hello.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(hello)
-        self.product = muted("", self)
+        self.product = muted("", col)
+        self.product.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self.product)
         # the language of the computer missing from zypper's languages: its translations never arrive (langcheck)
-        self.lang_note = QFrame(self)
+        self.lang_note = QFrame(col)
         self.lang_note.setObjectName("langnote")
         self.lang_note.setStyleSheet("QFrame#langnote { background: rgba(29, 153, 243, 0.08); border: 1px solid "
                                      "rgba(29, 153, 243, 0.35); border-radius: 10px; }")
@@ -118,101 +205,111 @@ class HomePage(Page):
         lay.addWidget(self.lang_note)
         ctx.queue.changed.connect(self._lang_refresh)
 
-        self.search = QLineEdit(self)
+        self.search = SearchField(col)
         self.search.setObjectName("bigsearch")
-        self.search.setPlaceholderText(_("Search programs to install, for example krita or vlc…"))
+        self.search.setMaximumWidth(820)
+        self.search.setPlaceholderText(_("A program or a package: “vlc”, “krita”, “libreoffice”…"))
         self.search.addAction(icon("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
         self.search.returnPressed.connect(self._search)
+        self.search.setToolTip(_("Enter searches the packages of your repositories; “Search online…” looks further."))
         srow = QHBoxLayout()
-        srow.addWidget(self.search, 1)
-        online = button(_("Search online…"), "internet-services", self._search_online)
-        online.setMinimumHeight(40)
-        online.setToolTip(_("Look for it in the openSUSE Build Service, in Fedora COPR and on Flathub"))
-        srow.addWidget(online)
+        srow.addStretch(1)
+        srow.addWidget(self.search, 30)
+        srow.addStretch(1)
         lay.addLayout(srow)
 
-        grid = QGridLayout()
-        grid.setSpacing(12)
-        self.t_updates = Tile("system-software-update", _("System updates"), GREEN)
-        self.t_updates.clicked.connect(lambda: ctx.go("updates"))
-        self.t_updates.setToolTip(_("Opens Updates, to choose what to update."))
-        # the routine updates everything (as Updates' "Update everything…", which asks first when some rows are
-        # unticked there): the one green button of this page
+        # what is worth doing now: the routine (the one green button), and the others when they apply
+        sugg = QWidget(col)
+        self.sugg = FlowLayout(sugg, spacing=8, center=True)
         self.run_btn = button(_("Update everything…"), "media-playback-start", self._update_everything,
                               primary=True)
         self._routine_tip()
-        self.t_updates.extra.addWidget(self.run_btn)
-        self.t_updates.extra.addStretch(1)
-        self.t_flatpak = Tile("flatpak-discover", _("Flatpak apps"), BLUE)
-        self.t_flatpak.clicked.connect(lambda: ctx.go("flatpak"))
-        self.t_flatpak.setToolTip(_("Opens Flatpak."))
-        self.t_web = Tile("internet-web-browser", _("Programs from the web"), ORANGE)
-        self.t_web.clicked.connect(lambda: ctx.go("websources"))
-        self.t_web.setToolTip(_("Opens Programs from the web."))
-        self.t_restart = Tile("system-reboot", _("Restart"), PURPLE)
-        self.t_restart.clicked.connect(lambda: ctx.go("maintenance"))
-        self.t_restart.setToolTip(_("Opens Maintenance, where “Find the programs to restart” and “Ask if a restart "
-                                    "is needed” say more."))
-        self.t_repos = Tile("repository", _("Repositories"), BLUE)
-        self.t_repos.clicked.connect(lambda: ctx.go("repos"))
-        self.t_repos.setToolTip(_("Opens Repositories."))
-        self.t_maint = Tile("tools", _("Maintenance"), GREEN)
-        self.t_maint.clicked.connect(lambda: ctx.go("maintenance"))
-        self.t_maint.setToolTip(_("Opens Maintenance: the health check and the maintenance tasks."))
-        self.t_maint.set(_("Keep it tidy"), _("Old kernels, cache, broken dependencies…"))
-        self.tiles = [self.t_updates, self.t_flatpak, self.t_web, self.t_restart, self.t_repos, self.t_maint]
-        if host.is_remote():
-            # the programs from the web are this computer's (Web sources): a window that looks after another
-            # computer leaves their tile out
-            self.tiles.remove(self.t_web)
-            self.t_web.setParent(self)  # kept (nothing else changes), never shown
-            self.t_web.hide()
+        self.b_online = button(_("Search online…"), "internet-services", self._search_online)
+        self.b_online.setToolTip(_("Look for it in the openSUSE Build Service, in Fedora COPR and on Flathub"))
+        self.b_disk = button("", "drive-harddisk", lambda: ctx.go("maintenance"))
+        self.b_disk.setToolTip(_("Opens Maintenance: emptying the cache and removing old kernels give room back."))
+        self.b_disk.hide()
+        self.b_repo = button(_("Add a repository…"), "list-add", self._add_repo)
+        self.b_repo.setToolTip(_("Opens Sources › Repositories and its “Add a repository…”."))
+        self.b_undo = button(_("Undo the last change…"), "edit-undo", self._undo_last)
+        self.b_undo.hide()
+        for b in (self.run_btn, self.b_online, self.b_disk, self.b_repo, self.b_undo):
+            self.sugg.addWidget(b)
+        lay.addWidget(sugg)
+        lay.addSpacing(10)
+
+        go_lbl = QLabel(_("OR GO STRAIGHT TO"), col)
+        gf = go_lbl.font()
+        gf.setPointSizeF(gf.pointSizeF() * 0.85)
+        gf.setBold(True)
+        go_lbl.setFont(gf)
+        go_lbl.setStyleSheet("color: palette(placeholder-text);")
+        lay.addWidget(go_lbl)
+        from .frame import PLACES
+        self.cards = {}
+        grid = QGridLayout()
+        grid.setSpacing(12)
+        for i, (key, name, ic, _pages, alt) in enumerate(PLACES[1:]):
+            c = PlaceCard(ic, name, alt, col)
+            c.clicked.connect(lambda k=key: ctx.go_place(k))
+            grid.addWidget(c, 0, i)
+            grid.setColumnStretch(i, 1)
+            self.cards[key] = c
         self.grid = grid
-        self._cols = 0
-        self._place_tiles(3)
+        self._cols = 5
         lay.addLayout(grid)
+
+        # the last changes Zypp Desk made, with Undo
+        self.last = Card(parent=col)
+        lv = self.last.lay
+        lv.setContentsMargins(16, 12, 16, 10)
+        lv.setSpacing(6)
+        lh = QHBoxLayout()
+        lt = QLabel(_("Last changes"), self.last)
+        f = lt.font()
+        f.setBold(True)
+        lt.setFont(f)
+        lh.addWidget(lt)
+        lh.addStretch(1)
+        all_hist = QLabel(f'<a href="history">{html.escape(_("All the history ›"))}</a>', self.last)
+        all_hist.linkActivated.connect(lambda _k: ctx.go("history"))
+        lh.addWidget(all_hist)
+        lv.addLayout(lh)
+        self.last_rows = QVBoxLayout()
+        self.last_rows.setSpacing(4)
+        lv.addLayout(self.last_rows)
+        self.last.hide()
+        lay.addWidget(self.last)
         lay.addStretch(1)
         # "Move to another computer": save this computer's software in a file, or open one from another computer
-        move = QLabel(self)
+        move = QLabel(col)
         move.setTextFormat(Qt.TextFormat.RichText)
-        move.setWordWrap(True)  # in one line it made the page wider than a 1,020 px window in German
+        move.setWordWrap(True)
+        move.setAlignment(Qt.AlignmentFlag.AlignCenter)
         move.setText(html.escape(_("Moving to another computer?")) + " " + " · ".join(
             f'<a href="{key}">{html.escape(text)}</a>' for key, text in
             (("export", _("Save this computer's software…")), ("import", _("Open another computer's file…")))))
         move.linkActivated.connect(self._move)
         lay.addWidget(move)
-        lay.addWidget(muted(_("Every change waits in the queue at the bottom until you apply it. You can always see "
-                              "the exact zypper command and what zypper answers.")))
 
-    # ------------------------------------------------ the tiles: three columns, or two in a narrow window
-    def _place_tiles(self, cols):
-        for t in self.tiles:
-            self.grid.removeWidget(t)
-        for i, t in enumerate(self.tiles):
-            self.grid.addWidget(t, i // cols, i % cols)
-        for c in range(3):
+    # ------------------------------------------------ the cards: five in a row, or three in a narrow window
+    def _place_cards(self, cols):
+        cards = list(self.cards.values())
+        for c in cards:
+            self.grid.removeWidget(c)
+        for i, c in enumerate(cards):
+            self.grid.addWidget(c, i // cols, i % cols)
+        for c in range(5):
             self.grid.setColumnStretch(c, 1 if c < cols else 0)
         self._cols = cols
 
-    def _fit_columns(self):
-        """Three columns when they fit the room the page has, else two: the tile with "Update everything (97)…"
-        alone needs some 270 px, and three columns made the page wider than a 940 px window."""
-        room = self.parentWidget().width() if self.parentWidget() is not None else self.width()
-        m = self.layout().contentsMargins()
-        need = sum(max(t.minimumSizeHint().width() for t in self.tiles[c::3]) for c in range(3)) \
-            + 2 * max(0, self.grid.horizontalSpacing()) + m.left() + m.right()
-        cols = 3 if room >= need else 2
-        if cols != self._cols:
-            self._place_tiles(cols)
-
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
-        self._fit_columns()
-
-    def event(self, ev):
-        if ev.type() == QEvent.Type.LayoutRequest:  # a tile's text changed: it may need more room now
-            QTimer.singleShot(0, self, self._fit_columns)
-        return super().event(ev)
+        room = self.width() - 44
+        need = 5 * 150 + 4 * 12
+        cols = 5 if room >= need else 3
+        if cols != self._cols:
+            self._place_cards(cols)
 
     # ------------------------------------------------ the language of the computer
     def _lang_name(self, code):
@@ -299,65 +396,97 @@ class HomePage(Page):
     def reload(self):
         run_async(backend.system_info, on_done=self._info)
         run_async(langcheck.missing_system_language, on_done=self._lang_checked)
-        # the numbers of updates are the ones of the Updates page (and of its entry in the sidebar): it counts,
+        # the numbers of updates are the ones of the Updates page (and of its place in the top row): it counts,
         # this page shows them
         updates = self.ctx.pages["updates"]
         if not getattr(self, "_listening", False):
             self._listening = True
             updates.counted.connect(self._counted)
         self._fp_apps = None
-        self._fp_updates = None
+        self._web_n = None
         updates.load_updates()
         if flatpak.available():
-            def fp():
-                apps = flatpak.installed()
-                return apps, flatpak.eol_apps(apps[:40])
-            run_async(fp, on_done=self._flatpak)
-        else:
-            self.t_flatpak.set(_("Not installed"), _("Install Flatpak from here"))
-        if host.is_remote():
-            return  # no tile of the programs from the web (see __init__)
-        sources = [s for s in websources.load() if s.get("type") != "manual"]
-        if sources:
-            run_async(lambda: [self._check_one(s) for s in sources], on_done=self._web)
-        else:
-            self.t_web.set(_("None yet"), _("Follow programs you download from GitHub"))
+            run_async(flatpak.installed, on_done=self._flatpak)
+        if not host.is_remote():
+            self._web_n = len([s for s in websources.load() if s.get("type") != "manual"])
+            from .workstrip import enabled_repos
+            n = len(set(enabled_repos().values()))  # read from the .repo files: at once, without zypper
+            self.cards["sources"].set(ngettext("{n} repository enabled", "{n} repositories enabled", n).format(n=n))
+        self._programs_text()
+        self._disk()
+        self._last_changes()
+
+    def activated(self):
+        super().activated()
+        self._disk()
+        self._last_changes()
 
     def _info(self, info, err):
         if err:
             return
         self.product.setText(_("{product} · {arch}").format(product=info["product"] or "openSUSE", arch=info["arch"]))
-        if info["needs_reboot"]:
-            self.t_restart.set(_("Needed"), _("An update asks to restart the computer"), RED)
+        self.cards["sources"].set(ngettext("{n} repository enabled", "{n} repositories enabled",
+                                           info["repos_enabled"]).format(n=info["repos_enabled"]))
+        self._restart = info["needs_reboot"]
+        self._computer_text()
+
+    def _computer_text(self):
+        parts = [_("Restart needed") if getattr(self, "_restart", False) else _("No restart needed")]
+        disk = getattr(self, "_disk_pc", None)
+        if disk:
+            parts.append(_("{path} {pct}% full").format(path=disk[0], pct=disk[1]))
+        self.cards["computer"].set(" · ".join(parts), RED if getattr(self, "_restart", False) else None)
+
+    def _disk(self):
+        """The fuller of / and /home: over 85 % full, a suggestion to give room back."""
+        import shutil
+        worst = None
+        if not host.is_remote():
+            for path in ("/", "/home"):
+                try:
+                    u = shutil.disk_usage(path)
+                except OSError:
+                    continue
+                pc = round(100 * u.used / u.total) if u.total else 0
+                if worst is None or pc > worst[1]:
+                    worst = (path, pc)
+        self._disk_pc = worst
+        if worst and worst[1] >= 85:
+            self.b_disk.setText(_("Give room back on the disk ({pct}%)…").format(pct=worst[1]))
+            self.b_disk.show()
         else:
-            self.t_restart.set(_("Not needed"), _("Nothing asks to restart the computer"), PURPLE)
-        self.t_repos.set(ngettext("{n} enabled", "{n} enabled", info["repos_enabled"]).format(n=info["repos_enabled"]),
-                         ngettext("of {total} · {locks} lock", "of {total} · {locks} locks", info["locks"])
-                         .format(total=info["repos_total"], locks=info["locks"]))
+            self.b_disk.hide()
+        self._computer_text()
+
+    def _programs_text(self):
+        parts = []
+        pkgs = getattr(self.ctx, "_pkgs", None)
+        if pkgs:
+            parts.append(ngettext("{n} package", "{n} packages", len(pkgs)).format(n=QLocale().toString(len(pkgs))))
+        if self._fp_apps is not None:
+            parts.append(ngettext("{n} Flatpak app", "{n} Flatpak apps", len(self._fp_apps))
+                         .format(n=len(self._fp_apps)))
+        if self._web_n:
+            parts.append(ngettext("{n} from the web", "{n} from the web", self._web_n).format(n=self._web_n))
+        self.cards["programs"].set(" · ".join(parts) or _("Installed programs and packages"))
+
+    def _flatpak(self, apps, err):
+        if err or apps is None:
+            return
+        self._fp_apps = apps
+        self._programs_text()
 
     def _counted(self, c):
-        """What the Updates page found: the same total as its list and its entry in the sidebar."""
-        if "flatpak" not in c.get("pending", ()):
-            self._fp_updates = c.get("flatpak", 0)
-            self._render_flatpak()
+        """What the Updates page found: the same total as its list and its place in the top row."""
         if c.get("busy"):
             return  # the total shows once every part has answered
         n = c.get("total", 0)
         self._routine_tip(self._everything_count(c))
-        since = _("Since the last refresh. Your routine refreshes first.")
-        self.t_updates.setToolTip(_("Opens Updates, to choose what to update.") + "\n" + since)
         if c.get("errors") and not n:
-            self.t_updates.set("?", "; ".join(str(v) for v in c["errors"].values())[:80])
+            self.cards["updates"].set("; ".join(str(v) for v in c["errors"].values())[:80], ORANGE)
             return
-        if not n:
-            self.t_updates.set(_("Up to date"), since, GREEN)
-            return
-        parts = [text.format(n=c[key]) for key, text in (
-            ("repo", ngettext("{n} package", "{n} packages", c.get("repo", 0))),
-            ("flatpak", ngettext("{n} Flatpak app", "{n} Flatpak apps", c.get("flatpak", 0))),
-            ("web", ngettext("{n} program from the web", "{n} programs from the web", c.get("web", 0))),
-            ("firmware", ngettext("{n} firmware", "{n} firmware", c.get("firmware", 0)))) if c.get(key)]
-        self.t_updates.set(ngettext("{n} update", "{n} updates", n).format(n=n), " · ".join(parts), GREEN)
+        self.cards["updates"].set(ngettext("{n} to update", "{n} to update", n).format(n=QLocale().toString(n))
+                                  if n else _("Up to date"), GREEN if n else None)
 
     def _everything_count(self, c):
         """What "Update everything" does, as Updates counts it ("run": it changes with the ticks): every row of the
@@ -371,49 +500,76 @@ class HomePage(Page):
         except (AttributeError, TypeError):
             return c.get("total", 0)
 
-    def _flatpak(self, res, err):
-        if err or not res:
-            return
-        self._fp_apps = res
-        self._render_flatpak()
-
-    def _render_flatpak(self):
-        if not getattr(self, "_fp_apps", None) or not flatpak.available():
-            return
-        apps, eol = self._fp_apps
-        n_up = self._fp_updates
-        if eol:
-            # an app that is no longer maintained gets no security fixes: say it here, not only in Flatpak
-            names = ", ".join(a["name"] for a in apps if a["application"] in eol)
-            self.t_flatpak.set(ngettext("{n} app", "{n} apps", len(apps)).format(n=len(apps)),
-                               ngettext("{n} is no longer maintained: {names}", "{n} are no longer maintained: {names}",
-                                        len(eol)).format(n=len(eol), names=names)[:90], BLUE, small_color=ORANGE)
-            return
-        self.t_flatpak.set(ngettext("{n} app", "{n} apps", len(apps)).format(n=len(apps)),
-                           _("Looking…") if n_up is None else
-                           ngettext("{n} update waiting", "{n} updates waiting", n_up).format(n=n_up) if n_up
-                           else _("All up to date"))
+    # ------------------------------------------------ the last changes
+    def _last_changes(self):
+        from .. import operations
+        from .operations import names_text, when_text
+        try:
+            ops = operations.load_all()[:3]
+        except Exception:  # an unreadable folder: no card
+            ops = []
+        while self.last_rows.count():
+            item = self.last_rows.takeAt(0)
+            lay = item.layout()
+            if lay is not None:
+                while lay.count():
+                    w = lay.takeAt(0).widget()
+                    if w:
+                        w.deleteLater()
+            elif item.widget():
+                item.widget().deleteLater()
+        self._last_op = next((o for o in ops if not o.get("undone_by")), None)
+        self.b_undo.setVisible(self._last_op is not None)
+        if self._last_op is not None:
+            self.b_undo.setToolTip(_("Undo the change of {when}, after a question.").format(
+                when=when_text(self._last_op["time"])))
+        self.last.setVisible(bool(ops))
+        hist = self.cards["history"]
+        hist.set(_("Last change {when}").format(when=when_text(ops[0]["time"])) if ops else _("No changes yet"))
+        for op in ops:
+            row = QHBoxLayout()
+            row.setSpacing(14)
+            w1 = muted(when_text(op["time"]), self.last)
+            w1.setWordWrap(False)
+            w1.setMinimumWidth(130)
+            row.addWidget(w1)
+            names = [it[0] for key in ("changed", "installed", "removed") for it in op.get(key) or []]
+            text = self._what(op) + (" · " + names_text(names) if names else "")
+            w2 = QLabel(text, self.last)
+            w2.setTextFormat(Qt.TextFormat.PlainText)
+            w2.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            w2.setToolTip(text)
+            row.addWidget(w2, 1)
+            if op.get("undone_by"):
+                row.addWidget(muted(_("undone"), self.last))
+            else:
+                u = QLabel(f'<a href="undo">{html.escape(_("Undo…"))}</a>', self.last)
+                u.linkActivated.connect(lambda _k, o=op: self._undo(o))
+                row.addWidget(u)
+            self.last_rows.addLayout(row)
 
     @staticmethod
-    def _check_one(source):
-        try:
-            found = websources.check(source)
-        except Exception:  # a site that does not answer must not hide the others
-            found = {}
-        found["package"] = source["package"]
-        return found
+    def _what(op):
+        n_up, n_in, n_rm = (len(op.get(k) or []) for k in ("changed", "installed", "removed"))
+        parts = []
+        if n_up:
+            parts.append(ngettext("{n} updated", "{n} updated", n_up).format(n=n_up))
+        if n_in:
+            parts.append(ngettext("{n} installed", "{n} installed", n_in).format(n=n_in))
+        if n_rm:
+            parts.append(ngettext("{n} removed", "{n} removed", n_rm).format(n=n_rm))
+        return ", ".join(parts) or op.get("title", "")
 
-    def _web(self, res, err):
-        if err or res is None:
-            self.t_web.set("?", str(err or "")[:80])
-            return
-        web = self.ctx.pages["websources"]
-        web.set_badge_from(res)  # the sidebar shows it before Web sources is opened
-        newer = [r for r in res if web.counts_as_new(r)]
-        if newer:
-            self.t_web.set(ngettext("{n} new version", "{n} new versions", len(newer)).format(n=len(newer)),
-                           ", ".join(r["package"] for r in newer)[:80], ORANGE)
-        else:  # green, as the other tiles say "up to date"; orange is for new versions
-            self.t_web.set(_("All up to date"),
-                           ngettext("{n} program followed", "{n} programs followed", len(res)).format(n=len(res)),
-                           GREEN)
+    def _undo(self, op):
+        from .operations import undo
+        undo(self.ctx, op, self)
+
+    def _undo_last(self):
+        if getattr(self, "_last_op", None) is not None:
+            self._undo(self._last_op)
+
+    def _add_repo(self):
+        self.ctx.go("repos")
+        add = getattr(self.ctx.pages.get("repos"), "add_repo", None)
+        if add is not None:
+            add()

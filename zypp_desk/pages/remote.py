@@ -120,9 +120,10 @@ def back_home(win):
 
 # ------------------------------------------------------------------ the switcher at the top of the sidebar
 class Switcher(QFrame):
-    """Which computer this window looks after. A click (or Space, Enter) opens the menu."""
+    """Which computer this window looks after. A click (or Space, Enter) opens the menu. compact: one line (the top
+    row of the window), the second line in the tooltip."""
 
-    def __init__(self, win, parent=None):
+    def __init__(self, win, parent=None, compact=False):
         super().__init__(parent)
         self.win = win
         self.setObjectName("switcher")
@@ -138,10 +139,12 @@ class Switcher(QFrame):
                                "QFrame#switcher:hover { background: rgba(39,174,96,0.10); }"
                                "QFrame#switcher:focus { border: 2px solid palette(highlight); }")
         h = QHBoxLayout(self)
-        h.setContentsMargins(8, 5, 8, 5)
-        h.setSpacing(8)
+        h.setContentsMargins(8, 0 if compact else 5, 8, 0 if compact else 5)
+        h.setSpacing(6 if compact else 8)
+        if compact:
+            self.setFixedHeight(32)
         pic = QLabel(self)
-        pic.setPixmap(icon("computer-laptop", "computer").pixmap(26, 26))
+        pic.setPixmap(icon("computer-laptop", "computer").pixmap(18 if compact else 26, 18 if compact else 26))
         h.addWidget(pic)
         v = QVBoxLayout()
         v.setSpacing(0)
@@ -157,10 +160,12 @@ class Switcher(QFrame):
         f.setBold(True)
         self.name_lbl.setFont(f)
         v.addWidget(self.name_lbl)
-        v.addWidget(_small(sub))
+        if not compact:
+            v.addWidget(_small(sub))
         h.addLayout(v, 1)
         h.addWidget(QLabel("▾", self))
-        self.setToolTip(_("Which computer you look after. Click to choose another computer at home (over SSH)."))
+        tip = _("Which computer you look after. Click to choose another computer at home (over SSH).")
+        self.setToolTip(f"{name} ({sub})\n{tip}" if compact else tip)
 
     def mouseReleaseEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton:

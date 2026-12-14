@@ -325,7 +325,6 @@ def main(argv=None):
         QTimer.singleShot(3000, lambda: ensure_tray(win.settings))
     if args.screenshot:
         QCursor.setPos(-1000, -1000)  # no hover highlight in the picture
-        win.sidebar.viewport().setAttribute(Qt.WidgetAttribute.WA_Hover, False)
 
         def shot():
             win.grab().save(args.screenshot)

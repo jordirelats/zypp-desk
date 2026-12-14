@@ -36,6 +36,7 @@ zypp_desk/pages/drivers.py
 zypp_desk/pages/expert.py
 zypp_desk/pages/findrepo.py
 zypp_desk/pages/flatpak.py
+zypp_desk/pages/frame.py
 zypp_desk/pages/help.py
 zypp_desk/pages/history.py
 zypp_desk/pages/home.py
@@ -50,6 +51,7 @@ zypp_desk/pages/notifysettings.py
 zypp_desk/pages/operations.py
 zypp_desk/pages/packages.py
 zypp_desk/pages/pkgdetails.py
+zypp_desk/pages/prepared.py
 zypp_desk/pages/problems.py
 zypp_desk/pages/remote.py
 zypp_desk/pages/removedlg.py

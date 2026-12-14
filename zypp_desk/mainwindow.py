@@ -1,23 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The main window: sidebar, page header, pages, terminal panel and the queue bar."""
+"""The main window: the places at the top, the page with its sections, the terminal panel and the prepared
+changes at the bottom (pages/frame.py, pages/prepared.py)."""
 
 import os
 import re
 import shutil
-import time
 
 import shiboken6
 from pathlib import Path
 
 from PySide6.QtCore import QLocale, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QListWidget,
-                               QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter,
-                               QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+                               QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import (APP_NAME, VERSION, appicons, backend, finished, host, operations, pkagent, protect, question,
                repostate, websources)
-from .i18n import _, ngettext, pgettext
+from .i18n import _, ngettext
 from .pages.apps import AppsPage
 from .pages.flatpak import FlatpakPage
 from .pages.keys import KeysPage
@@ -44,25 +43,7 @@ from .terminal import TerminalPanel
 from .style import ORANGE
 from .txqueue import (PKG_KINDS, REVIEW_GROUP_FROM, Action, Needs, TxQueue, describe_actions, grouped,
                       installed_names, is_file_target, pkg_ident, quoted, repo_info, repo_name, step_actions)
-from .ui import FlowLayout, button, error_box, icon, info_box, mono, muted
-
-SIDEBAR = [
-    (None, ["home", "apps", "packages", "updates", "flatpak"]),
-    (_("Sources"), ["repos", "keys", "services", "websources", "scripts"]),
-    (_("System"), ["locks", "locales", "history", "maintenance", "drivers", "settings", "expert"]),
-]
-# Help and About are small buttons under the list (and F1 opens Help): with them in the list, it did not fit a
-# window lower than ~850 px, and Help was hidden below the fold
-SIDEBAR_FOOT = ["help", "about"]
-# the heights of a row and of a group's header, from roomy to tight: the first that lets every row be seen
-ROW_HEIGHTS = ((38, 32), (36, 30), (34, 28), (32, 26), (30, 24))
-FOOT_STYLE = ("QToolButton { border: none; border-radius: 8px; padding: 4px 8px; }"
-              "QToolButton:hover { background: rgba(39, 174, 96, 0.10); }"
-              "QToolButton:checked { background: rgba(39, 174, 96, 0.22); }")
-# the queue bar: the commands in a dark box, like a terminal; with an empty queue, what to do in plain grey text
-CMD_STYLE = "background: #2a2e32; color: #e6e9ec; border-radius: 4px; padding: 4px 8px;"
-HINT_STYLE = "color: palette(placeholder-text); padding: 4px 0px;"
-
+from .ui import FlowLayout, error_box, icon, info_box, mono
 
 def version_on_disk():
     """The VERSION of the Zypp Desk files on disk now (updating the package replaces them), or None."""
@@ -85,43 +66,6 @@ def and_list(names):
 def number(n):
     """A count in the user's own format: '1.803' in Catalan, '1,803' in English."""
     return QLocale().toString(int(n))
-
-
-class QueueBar(QFrame):
-    """The bar of the queue at the bottom; fit() is called when its width changes (its buttons get shorter labels in
-    a narrow window)."""
-
-    fit = None
-
-    def resizeEvent(self, ev):
-        super().resizeEvent(ev)
-        if self.fit:
-            self.fit()
-
-
-class Sidebar(QListWidget):
-    """The list of places. Its rows get lower when the window does, so that every place shows without scrolling
-    (1100×700, or a 1080p laptop at 125 %); only below that does it scroll."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._heights = None
-
-    def resizeEvent(self, ev):
-        super().resizeEvent(ev)
-        self.fit_rows()
-
-    def fit_rows(self):
-        items = [self.item(i) for i in range(self.count())]
-        headers = [it for it in items if it.data(Qt.ItemDataRole.UserRole) is None]
-        rows = len(items) - len(headers)
-        room = self.viewport().height()
-        heights = next((rh for rh in ROW_HEIGHTS if rows * rh[0] + len(headers) * rh[1] <= room), ROW_HEIGHTS[-1])
-        if heights == self._heights:
-            return
-        self._heights = heights
-        for it in items:
-            it.setSizeHint(QSize(0, heights[1] if it.data(Qt.ItemDataRole.UserRole) is None else heights[0]))
 
 
 class ElidedLabel(QLabel):
@@ -523,7 +467,6 @@ class MainWindow(QMainWindow):
         self._job_timer.setSingleShot(True)
         self._job_timer.setInterval(finished.QUIET_MS)
         self._job_timer.timeout.connect(self._job_check)
-        self._q_cmd_hint = None  # the queue bar shows the hint of an empty queue (True) or commands (False)
         self._terminal_used = False
         self._idle_title = None  # the window's title before a run: it says the progress while the run works
         self.icon_catalog = {}
@@ -551,93 +494,39 @@ class MainWindow(QMainWindow):
         # when what is known about the programs from the web changes, the list of updates looks again
         self.pages["websources"].sources_changed.connect(self.pages["updates"]._web_changed)
 
-        # ------------------------------------------------ sidebar
-        self.sidebar = Sidebar(self)
-        self.sidebar.setIconSize(QSize(22, 22))
-        self.sidebar.setFrameShape(QFrame.Shape.NoFrame)
-        self.sidebar.setObjectName("sidebar")
-        self._rows = {}
-        for group, keys in SIDEBAR:
-            if group:
-                hdr = QListWidgetItem(group)
-                hdr.setFlags(Qt.ItemFlag.NoItemFlags)
-                hdr.setSizeHint(QSize(0, ROW_HEIGHTS[0][1]))  # fixed heights: the highlight never covers the next row
-                f = hdr.font()
-                f.setPointSizeF(f.pointSizeF() * 0.9)
-                hdr.setFont(f)
-                self.sidebar.addItem(hdr)
-            for k in keys:
-                p = self.pages[k]
-                it = QListWidgetItem(icon(p.icon_name, "application-vnd.flatpak.ref", "package-x-generic"), p.title)
-                it.setData(Qt.ItemDataRole.UserRole, k)
-                it.setSizeHint(QSize(0, ROW_HEIGHTS[0][0]))
-                it.setToolTip(p.title)  # a long name (German) is shortened with "…"
-                self.sidebar.addItem(it)
-                self._rows[k] = it
+        # ------------------------------------------------ the frame (2.0): no sidebar. At the top the places, under
+        # them how the computer is; in a place, its sections; at the bottom the prepared changes, always in sight
+        from .pages import frame
+        self.frame = frame
         # way 2: the pages about files of this computer do not apply to the other one (grey, with the reason)
         self.unavailable = {"websources", "scripts"} if self.remote_mode == "ssh" else set()
-        for k in self.unavailable:
-            it = self._rows[k]
-            it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsEnabled & ~Qt.ItemFlag.ItemIsSelectable)
-            it.setToolTip(_("Not from afar yet: open the window of {computer} instead (the first way of “Another "
-                            "computer…”).").format(computer=self.computer))
-        self.sidebar.currentItemChanged.connect(lambda cur, _p: cur and self.go(cur.data(Qt.ItemDataRole.UserRole)))
-        # Help and About: small buttons under the list, always in sight
-        foot = QHBoxLayout()
-        foot.setContentsMargins(2, 0, 2, 0)
-        foot.setSpacing(2)
-        self.foot = {}
-        for k in SIDEBAR_FOOT:
-            p = self.pages[k]
-            b = QToolButton(self)
-            b.setText(p.title)
-            b.setIcon(icon(p.icon_name, "help-about", "help-contents"))
-            b.setIconSize(QSize(18, 18))
-            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-            b.setCheckable(True)
-            b.setStyleSheet(FOOT_STYLE)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.clicked.connect(lambda _c=False, key=k: self.go(key))
-            foot.addWidget(b)
-            self.foot[k] = b
-        foot.addStretch(1)
-        self.foot["help"].setToolTip(_("Help (F1)"))
-        self.foot["about"].setToolTip(_("About Zypp Desk: its version, who made it and its license"))
-        line = QFrame(self)
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setStyleSheet("color: rgba(127, 140, 141, 0.35);")
-        self.status_lbl = muted("", self)
-        self.term_toggle = QCheckBox(_("Show the terminal"), self)
+        self.switcher = remotepage.Switcher(self, compact=True)
+        self.topbar = frame.TopBar(self, self.switcher, self)
+        self.topbar.place_chosen.connect(self.go_place)
+        self.topbar.back.connect(self.go_back)
+        self.topbar.forward.connect(self.go_forward)
+        self.statusline = frame.StatusLine(self)
+        self.status_lbl = self.statusline.manager
+        self.term_toggle = self.statusline.term
         self.term_toggle.setChecked(self.settings["show_terminal"])
         self.term_toggle.toggled.connect(self._toggle_terminal)
-        side = QWidget(self)
-        side.setFixedWidth(240)
-        sv = QVBoxLayout(side)
-        sv.setContentsMargins(6, 8, 6, 8)
-        sv.setSpacing(4)
-        # which computer this window looks after, and the way to another one (pages/remote.py)
-        self.switcher = remotepage.Switcher(self, side)
-        sv.addWidget(self.switcher)
-        sv.addSpacing(2)
-        sv.addWidget(self.sidebar, 1)
-        sv.addWidget(line)
-        sv.addLayout(foot)
-        sv.addSpacing(2)
-        sv.addWidget(self.status_lbl)
-        sv.addWidget(self.term_toggle)
+        self._current = None
+        self._history, self._ahead = [], []  # the pages seen before and after, for ‹ and ›
+        self._last_in_place = {}  # the section last open in each place: a place opens where you left it
 
-        # ------------------------------------------------ header, terminal, queue bar
-        # the page's buttons are one row at the right when there is room; when there is not, they wrap onto a
-        # second line (still at the right) instead of making the window wider than asked or shortening the title
-        # to "R…" (Repositories, Flatpak and Programs from the web made a 940 px window 1,044–1,261 px wide). The
-        # title keeps its whole text (go() sets its minimum), up to a cap; only a very long one gives way ("…")
+        # ------------------------------------------------ header, terminal
+        # a place with several sections: their pills at the left; with one, its title. The page's buttons at the
+        # right; when there is no room, the pills and the buttons wrap onto more lines instead of making the
+        # window wider
         self.page_title = ElidedLabel(self)
         f = self.page_title.font()
         f.setBold(True)
-        f.setPointSizeF(f.pointSizeF() * 1.35)
+        f.setPointSizeF(f.pointSizeF() * 1.25)
         self.page_title.setFont(f)
         self.page_icon = QLabel(self)
-        header = QWidget(self)
+        self.sections = frame.Sections(self)
+        self.sections.chosen.connect(self.go)
+        header = self.header = QWidget(self)
         header.setObjectName("pageheader")
         header.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.actions_host = QWidget(header)
@@ -646,6 +535,7 @@ class MainWindow(QMainWindow):
         hh.setContentsMargins(14, 8, 10, 8)
         hh.addWidget(self.page_icon)
         hh.addWidget(self.page_title, 1)
+        hh.addWidget(self.sections, 1)
         hh.addWidget(self.actions_host)
 
         self.split = QSplitter(Qt.Orientation.Vertical, self)
@@ -656,106 +546,55 @@ class MainWindow(QMainWindow):
         self.terminal.hide_requested.connect(lambda: self.term_toggle.setChecked(False))
         self.terminal.setVisible(self.settings["show_terminal"])
 
-        self.q_title = QLabel(_("Queue"), self)
-        f = self.q_title.font()
-        f.setBold(True)
-        self.q_title.setFont(f)
-        # a long summary (German, many changes) is shortened with "…" instead of widening the window
-        self.q_summary = ElidedLabel(self, cap=300)
-        self.q_cmd = ElidedLabel(self)
-        self.q_cmd.setFont(mono())
-        self.q_cmd.setStyleSheet(CMD_STYLE)
-        # the summary gives way first; the command shrinks to a short start (all of it in its tooltip) so that the
-        # bar, whose buttons say "the queue", does not make the window wider
-        self.q_cmd.setMinimumWidth(110)
-        self.q_cmd.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        # every button of the bar says it acts on the queue (the pages have their own Simulate and Clear buttons)
-        self.b_review = button(_("Review the queue…"), "view-list-details", self.review_queue)
-        self.b_review.setToolTip(_("See every change in the queue, in the order it runs, and take some out."))
-        self.b_clear = button(_("Empty the queue"), "edit-clear", self.queue.clear)
-        self.b_clear.setToolTip(_("Take every change out of the queue. Nothing on the computer changes."))
-        self.b_sim = button(_("Simulate the queue"), "media-playback-start", lambda: self.simulate_queue())
-        self.b_sim.setToolTip(_("zypper --dry-run of the queue: what would be installed, updated or removed, without "
-                                "changing anything (with the administrator password)."))
-        self.b_apply = button(_("Apply the queue…"), "dialog-ok-apply", lambda: self.apply_queue(), primary=True)
-        self.b_apply.setToolTip(_("Make the changes in the queue: Zypp Desk asks first, then runs the commands shown "
-                                  "on the left."))
-        # while something runs: stop it, at once and safely (zypper finishes the package it is on)
-        self.b_stop = button(_("Stop now"), "process-stop", self.stop_now)
-        self.b_stop.setObjectName("stopnow")
-        self.b_stop.setStyleSheet("QPushButton#stopnow { background: #da4453; color: white; font-weight: bold;"
-                                  " border: 1px solid #b8303f; border-radius: 6px; padding: 4px 12px; }"
-                                  "QPushButton#stopnow:disabled { background: rgba(246,116,0,0.15); color: #a65200;"
-                                  " border-color: #f67400; }")
-        self.b_stop.setToolTip(_("Stops the command that is running, safely: zypper finishes the package it is "
-                                 "installing or removing and does no more. The commands after it do not run. What "
-                                 "was already done stays done, and “Undo…” can put the packages back."))
-        self.b_stop.hide()
-        # in a narrow window (or a language with long words) the labels get short: the bar is titled "Queue" on the
-        # left, and each tooltip says the rest. Each button's minimum is its short label, so the window can shrink.
-        self._qbar_labels = [(self.b_review, _("Review the queue…"), pgettext("queue bar", "Review…")),
-                             (self.b_clear, _("Empty the queue"), pgettext("queue bar", "Empty")),
-                             (self.b_sim, _("Simulate the queue"), pgettext("queue bar", "Simulate")),
-                             (self.b_apply, _("Apply the queue…"), pgettext("queue bar", "Apply…"))]
-        self._qbar_full = {}
-        for b, full, short in self._qbar_labels:
-            b.setText(short)
-            b.setMinimumWidth(b.sizeHint().width())
-            b.setText(full)
-            self._qbar_full[b] = b.sizeHint().width()
-        qbar = QueueBar(self)
-        qbar.setObjectName("queuebar")
-        self.qbar = qbar
-        qbar.fit = self._fit_qbar
-        qh = QHBoxLayout(qbar)
-        qh.setContentsMargins(10, 6, 10, 6)
-        qh.addWidget(self.q_title)
-        qh.addWidget(self.q_summary)
-        qh.addWidget(self.q_cmd, 1)
-        qh.addWidget(self.b_stop)
-        for b in (self.b_review, self.b_clear, self.b_sim, self.b_apply):
-            qh.addWidget(b)
-
-        right = QWidget(self)
-        rv = QVBoxLayout(right)
+        central = QWidget(self)
+        rv = QVBoxLayout(central)
         rv.setContentsMargins(0, 0, 0, 0)
         rv.setSpacing(0)
+        self.setCentralWidget(central)
+        rv.addWidget(self.topbar)
         # another computer: which one, always in sight
-        self.remote_band = remotepage.RemoteBand(self, right) if self.remote_mode else None
+        self.remote_band = remotepage.RemoteBand(self, central) if self.remote_mode else None
         if self.remote_band is not None:
             rv.addWidget(self.remote_band)
+        rv.addWidget(self.statusline)
         rv.addWidget(header)
         # while something runs: what it does, its phases and how long, also with the terminal hidden; at the top,
         # with boxes like the routine's on Updates (hidden there while the routine's own boxes show the run)
-        self.workstrip = WorkStrip(self.runner, right)
+        self.workstrip = WorkStrip(self.runner, central)
         self.workstrip.progress.connect(self._work_progress)
         rv.addWidget(self.workstrip)
         # after a change that touched packages: what it did, "Show what it did" and "Undo…"
         from .pages.operations import OperationBand
-        self.op_band = OperationBand(self, right)
+        self.op_band = OperationBand(self, central)
         rv.addWidget(self.op_band)
         rv.addWidget(self.split, 1)
-        rv.addWidget(qbar)
-
-        central = QWidget(self)
-        ch = QHBoxLayout(central)
-        ch.setContentsMargins(0, 0, 0, 0)
-        ch.setSpacing(0)
-        ch.addWidget(side)
-        ch.addWidget(right, 1)
-        self.setCentralWidget(central)
+        # the prepared changes (the queue), at the bottom from side to side (pages/prepared.py)
+        from .pages.prepared import PreparedBar
+        self.prepared = PreparedBar(self, central)
+        rv.addWidget(self.prepared)
+        self.qbar = self.prepared
+        self.q_title, self.q_summary = self.prepared.q_title, self.prepared.q_summary
+        self.b_review, self.b_sim, self.b_apply = self.prepared.b_review, self.prepared.b_sim, self.prepared.b_apply
+        self.b_stop, self.b_clear = self.prepared.b_stop, self.prepared.sheet.b_clear
 
         # ------------------------------------------------ wiring
         self.runner.output.connect(self.terminal.view.feed)
         self.runner.note.connect(self._note)
         self.runner.finished.connect(self._finished)
         self.runner.password_needed.connect(self._remote_password)
-        if self.remote_mode == "ssh":
-            self.q_title.setText(_("Queue for {computer}").format(computer=self.computer))
         self.queue.changed.connect(self._queue_changed)
         self._queue_changed()
         QShortcut(QKeySequence("Ctrl+F"), self, activated=lambda: self.go("packages"))
         QShortcut(QKeySequence(QKeySequence.StandardKey.HelpContents), self, activated=lambda: self.go("help"))
+        # the places: Alt+0 ("What do you want to do?"), Alt+1…5; Ctrl+K the search; Alt+← and Alt+→ back and
+        # forward
+        for key, _name, _ic, _pages, alt in frame.PLACES:
+            QShortcut(QKeySequence(f"Alt+{alt}"), self, activated=lambda k=key: self.go_place(k))
+        QShortcut(QKeySequence("Ctrl+K"), self, activated=self.focus_search)
+        QShortcut(QKeySequence("Alt+Left"), self, activated=self.go_back)
+        QShortcut(QKeySequence("Alt+Right"), self, activated=self.go_forward)
+        QShortcut(QKeySequence(QKeySequence.StandardKey.Back), self, activated=self.go_back)
+        QShortcut(QKeySequence(QKeySequence.StandardKey.Forward), self, activated=self.go_forward)
         self.status_timer = QTimer(self)
         self.status_timer.timeout.connect(self.update_status)
         self.status_timer.start(30000)
@@ -763,7 +602,7 @@ class MainWindow(QMainWindow):
         run_async(appicons.load_catalog, on_done=self._catalog_loaded)
         self._refresh_pkgs()  # (update_status already started it: then nothing more)
         run_async(websources.clean_downloads, on_done=lambda _r, _e: None)
-        self.sidebar.setCurrentItem(self._rows["home"])
+        self.go("home")
         self.terminal.view.note(_("zypper's own output appears here while it works."), "info")
         # way 1: from afar nobody else can ask for the administrator password: this window's own agent asks. Here,
         # the same when the desktop has no agent of its own (IceWM, Sway…: pkagent.session_agent, in a thread)
@@ -792,19 +631,27 @@ class MainWindow(QMainWindow):
                    and all(any(s is r for r in shown) for s in steps))
         self.workstrip.set_covered(covered)
 
-    def go(self, key, run_routine=False):
+    def go(self, key, run_routine=False, _nav=False):
         if key in getattr(self, "unavailable", ()):
             return
         page = self.pages[key]
-        row = self._rows.get(key)
-        if row is not None:
-            if self.sidebar.currentItem() is not row:
-                self.sidebar.setCurrentItem(row)
-        elif self.sidebar.currentItem() is not None:  # Help or About: a button under the list, not a row
-            self.sidebar.setCurrentRow(-1)
-            self.sidebar.clearSelection()
-        for k, b in self.foot.items():
-            b.setChecked(k == key)
+        frame = self.frame
+        place = frame.PLACE_OF.get(key, "home")
+        if not _nav and self._current is not None and self._current != key:
+            self._history.append(self._current)
+            del self._history[:-60]
+            self._ahead.clear()
+        self._current = key
+        self._last_in_place[place] = key
+        self.topbar.set_current(place)
+        self.topbar.set_history(bool(self._history), bool(self._ahead))
+        several = len(frame.SECTIONS.get(place, ())) > 1
+        self.sections.set_place(place, key)
+        self.sections.setVisible(several)
+        # "What do you want to do?" says it in big letters itself: no header there
+        self.page_title.setVisible(not several and key != "home")
+        self.page_icon.setVisible(not several and key != "home")
+        self.header.setVisible(key != "home")
         self.stack.setCurrentWidget(self._wrap[key])
         self._cover_strip()
         self.page_title.set_full_text(page.title)
@@ -812,7 +659,7 @@ class MainWindow(QMainWindow):
         # the whole title, unless it is very long: the buttons wrap first
         cap = self.page_title.fontMetrics().averageCharWidth() * 24
         self.page_title.setMinimumWidth(min(self.page_title.sizeHint().width(), cap))
-        self.page_icon.setPixmap(icon(page.icon_name, "application-vnd.flatpak.ref", "package-x-generic").pixmap(28, 28))
+        self.page_icon.setPixmap(icon(page.icon_name, "application-vnd.flatpak.ref", "package-x-generic").pixmap(24, 24))
         while self.actions_box.count():
             w = self.actions_box.takeAt(0).widget()
             if w:
@@ -827,6 +674,40 @@ class MainWindow(QMainWindow):
             # the tray and the command line: the same as the green button, which asks first when some rows of
             # Updates are unticked (the routine updates everything)
             (getattr(page, "update_everything", None) or page.run_routine)()
+
+    def go_place(self, place):
+        """A place of the top row: the section last open in it, else its first one."""
+        keys = [k for k in self.frame.SECTIONS.get(place, ()) if k not in self.unavailable]
+        if not keys:
+            return
+        key = self._last_in_place.get(place)
+        self.go(key if key in keys else keys[0])
+
+    def go_back(self):
+        while self._history:
+            key = self._history.pop()
+            if key in self.pages and key not in self.unavailable:
+                if self._current is not None:
+                    self._ahead.append(self._current)
+                self.go(key, _nav=True)
+                return
+
+    def go_forward(self):
+        while self._ahead:
+            key = self._ahead.pop()
+            if key in self.pages and key not in self.unavailable:
+                if self._current is not None:
+                    self._history.append(self._current)
+                self.go(key, _nav=True)
+                return
+
+    def focus_search(self):
+        """Ctrl+K: "What do you want to do?" with its search field ready to type in."""
+        self.go("home")
+        field = getattr(self.pages["home"], "search", None)
+        if field is not None:
+            field.setFocus(Qt.FocusReason.ShortcutFocusReason)
+            field.selectAll()
 
     def handle_request(self, req):
         """What the command line asked for, from this start or from a later one (app.py forwards it)."""
@@ -875,11 +756,11 @@ class MainWindow(QMainWindow):
             self.pages["packages"].refresh_icons()
 
     def set_badge(self, key, text):
-        """A number after a section's name in the sidebar (for example, new versions found)."""
-        page = self.pages[key]
-        row = self._rows.get(key)
-        if row is not None:
-            row.setText(f"{page.title}  ({text})" if text else page.title)
+        """A number after a section's name (for example, new versions found); the updates' also on their place in
+        the top row."""
+        self.sections.set_badge(key, text)
+        if key == "updates":
+            self.topbar.set_badge("updates", text)
 
     def show_terminal(self):
         """Bring the terminal in (a download or a run writes there)."""
@@ -1032,6 +913,9 @@ class MainWindow(QMainWindow):
         self._pkgs_loading = False
         if snap is not None and not self._recording:  # else the list after a run is on its way: newer
             self._pkgs, self._pkgs_stamp = snap, stamp
+            home = self.pages.get("home")
+            if home is not None and home.loaded:  # "What do you want to do?" counts the packages
+                home._programs_text()
 
     def _recorded(self, op, outcome, after, stamp=None):
         """After a run that may have changed packages: keep what it did, and say it with "Undo…"."""
@@ -1163,29 +1047,16 @@ class MainWindow(QMainWindow):
         box.show()
 
     def _set_busy(self, busy):
-        # "Stop now" takes room in the bar: while it shows, the command of the queue may shrink to nothing, so that
-        # the window does not get wider during a run (the work strip above says what runs). Showing a button lays
-        # the window out at once, so the command gives way before the button shows, and takes its room back after
-        # the button hides.
+        self.prepared.set_busy(busy)
         if busy:
-            self.q_cmd.setMinimumWidth(0)
-        self.b_stop.setVisible(busy)
-        if busy:
-            self.b_stop.setEnabled(True)
-            self.b_stop.setText(_("Stop now"))
-        else:
-            self.q_cmd.setMinimumWidth(110)
-        self._fit_qbar()
-        for b in (self.b_sim, self.b_apply, self.b_clear):
-            b.setEnabled(not busy and len(self.queue) > 0)
-        self._paint_apply()
-        self.status_lbl.setText(_("Working…") if busy else self.status_lbl.text())
+            self.statusline.set_chip(self.status_lbl, self.frame.BLUE, _("Working…"))
         if not busy:
             self.workstrip.end()
             if self._idle_title is not None:  # the title it had before the run
                 self.setWindowTitle(self._idle_title)
                 self._idle_title = None
             self._queue_changed()  # the queue may have changed while it ran
+            self.update_status()  # the status line says how the computer is again, not "Working…"
 
     def _work_progress(self, what, status, _fraction):
         """The work strip, once a second: the progress in the window's title (seen from the task bar and from
@@ -1196,32 +1067,12 @@ class MainWindow(QMainWindow):
             self._idle_title = self.windowTitle()
         parts = [APP_NAME, self.computer if self.remote_mode == "ssh" else None, what]
         self.setWindowTitle(" — ".join(p for p in parts if p))
-        self.status_lbl.setText(status)
+        self.statusline.set_chip(self.status_lbl, self.frame.BLUE, status)
 
     # ------------------------------------------------ queue
     def _queue_changed(self):
-        n = len(self.queue)
-        parts = self.queue.summary()
-        if n and not (self.queue.of("install", "remove")
-                      or any(a.kind.startswith("flatpak-") for a in self.queue.actions)):
-            # only changes of other kinds: "1 change", not "1 other change" (there is no other)
-            parts = [ngettext("{n} change", "{n} changes", n).format(n=n)]
-        self.q_summary.set_full_text(" · ".join(parts) if parts else _("empty"))
-        self.q_summary.setToolTip(" · ".join(parts))
-        preview = self.queue.preview()
-        hint = not preview
-        if hint != self._q_cmd_hint:
-            # an empty queue has no command: what to do, in plain grey text, not in the dark box of the commands
-            self._q_cmd_hint = hint
-            self.q_cmd.setFont(QApplication.font() if hint else mono())
-            self.q_cmd.setStyleSheet(HINT_STYLE if hint else CMD_STYLE)
-        preview = preview or _("Nothing to do yet: choose packages, locks or repository changes.")
-        self.q_cmd.set_full_text(preview)  # shortened with "…" to the width it gets, also after a resize
-        self.q_cmd.setToolTip(preview)  # a tool tip that looks like markup would be shown as markup: never is
-        busy = self.working()
-        for b in (self.b_review, self.b_clear, self.b_sim, self.b_apply):
-            b.setEnabled(n > 0 and not busy)
-        self._paint_apply()
+        """The bar at the bottom draws the prepared changes again itself (a moment later, once)."""
+        self.prepared._redraw.start()
 
     def stop_now(self):
         """"Stop now": zypper finishes the package it is on and does no more (runner.stop_now). While the list
@@ -1245,36 +1096,10 @@ class MainWindow(QMainWindow):
             text = _("Stopping: the command ends as soon as it can, and nothing after it runs.")
         self.terminal.view.note(text, "info")
 
-    def _fit_qbar(self):
-        """Full labels ("Review the queue…") when they fit in the bar, short ones ("Review…") when they do not."""
-        lay = self.qbar.layout()
-        if lay is None:
-            return
-        m = lay.contentsMargins()
-        need = (m.left() + m.right() + lay.spacing() * max(0, lay.count() - 1) + self.q_title.sizeHint().width()
-                + self.q_summary.minimumSizeHint().width() + self.q_cmd.minimumWidth() + sum(self._qbar_full.values())
-                + (self.b_stop.sizeHint().width() if self.b_stop.isVisibleTo(self.qbar) else 0))
-        full = self.qbar.width() >= need
-        for b, long_text, short in self._qbar_labels:
-            want = long_text if full else short
-            if b.text() != want:
-                b.setText(want)
-
-    def _paint_apply(self):
-        """The "Apply the queue…" button is green only when it can be pressed: an empty queue has nothing to do."""
-        on = self.b_apply.isEnabled()
-        if bool(self.b_apply.property("primary")) != on:
-            self.b_apply.setProperty("primary", on)
-            self.b_apply.style().unpolish(self.b_apply)
-            self.b_apply.style().polish(self.b_apply)
-
     def review_queue(self):
-        dlg = QueueDialog(self.queue, self, self.icon_catalog)
-        dlg.exec()
-        want = dlg.apply_requested
-        dlg.deleteLater()
-        if want and len(self.queue):
-            self.apply_queue()
+        """Every prepared change, with its command (the sheet that opens up from the bar at the bottom)."""
+        if len(self.queue):
+            self.prepared.sheet.open_sheet()
 
     def _drop_stale_removals(self):
         """Removals of packages that are no longer installed leave the queue, and the terminal says so: zypper
@@ -1665,8 +1490,12 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------ status
     def update_status(self):
-        run_async(lambda: (backend.zypp_lock(), backend.run_c(["needs-rebooting"]).returncode),
-                  on_done=self._status_loaded)
+        def look():
+            from .pages.workstrip import enabled_repos
+            repos = None if host.is_remote() else len(set(enabled_repos().values()))
+            return backend.zypp_lock(), backend.run_c(["needs-rebooting"]).returncode, repos
+        run_async(look, on_done=self._status_loaded)
+        self.statusline.show_disk()
         # packages changed outside Zypp Desk (a terminal, a key imported): the list is read again now, in a
         # thread, so that the next run does not have to wait for it
         if not self.working() and self._pkgs_stamp != operations.rpmdb_stamp():
@@ -1675,12 +1504,16 @@ class MainWindow(QMainWindow):
     def _status_loaded(self, res, err):
         if err or not res or self.working():
             return
-        lock, nr = res
-        lines = [_("Package manager in use by {proc}").format(proc=lock) if lock else _("Package manager free"),
-                 _("Restart needed") if nr == 102 else _("No restart needed")]
-        if self._told_version:
-            lines.append(_("Open the window again for {version}").format(version=self._told_version))
-        self.status_lbl.setText("\n".join(lines))
+        lock, nr, repos = res
+        fr, sl = self.frame, self.statusline
+        sl.set_chip(self.status_lbl, fr.ORANGE if lock else fr.GREEN,
+                    _("Package manager in use by {proc}").format(proc=lock) if lock else _("Package manager free"))
+        sl.set_chip(sl.restart, fr.RED if nr == 102 else fr.GREEN,
+                    _("Restart needed") if nr == 102 else _("No restart needed"))
+        sl.set_chip(sl.repos, fr.GREEN, ngettext("{n} repository enabled", "{n} repositories enabled", repos or 0)
+                    .format(n=repos) if repos else "")
+        sl.set_chip(sl.again, fr.ORANGE, _("Open the window again for {version}").format(version=self._told_version)
+                    if self._told_version else "")
 
     def _warn_old_helper(self):
         """The helper is from another version than this window (updated from the source, install.sh not run
