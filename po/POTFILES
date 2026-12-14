@@ -8,6 +8,7 @@ zypp_desk/apps.py
 zypp_desk/backend.py
 zypp_desk/bridge.py
 zypp_desk/cleandeps.py
+zypp_desk/contextmenu.py
 zypp_desk/devel.py
 zypp_desk/diskspace.py
 zypp_desk/distro.py
