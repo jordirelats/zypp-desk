@@ -19,11 +19,12 @@ header's "More ▾". Everything is read in threads when the page opens (reload);
 to pause, and only one runs at a time; the card asks zypper only once the selection stops moving."""
 
 import html
+import time
 
 from PySide6.QtCore import QProcess, Qt, QTimer
 from PySide6.QtGui import QActionGroup
-from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu,
-                               QPushButton, QToolButton, QVBoxLayout)
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem,
+                               QMenu, QPushButton, QToolButton, QVBoxLayout)
 
 from .. import apps, appicons, backend, finished, flatpak, host, protect, repoprio, webapps, websources
 from ..i18n import _, ngettext
@@ -178,7 +179,8 @@ class ProgramsPage(Page):
         self.list.setStyleSheet("QListWidget { background: palette(base); } QListWidget::item { border: none; }")
         self.list.currentItemChanged.connect(lambda _c, _p: self._card_timer.start())
         self.list.itemClicked.connect(self._clicked)
-        self.list.itemActivated.connect(self._clicked)
+        self.list.itemActivated.connect(self._activated)
+        self._last_click = (None, 0.0)
         self.markbar = MarkBar(self.mark_action, self.unmark_all, self, to_queue=False)
 
         left = Card(None, self)
@@ -1282,13 +1284,34 @@ class ProgramsPage(Page):
 
     # ------------------------------------------------------------ the card
     def _clicked(self, item):
-        e = self.row(item.data(ROW_ROLE)) if item is not None else None
+        """A click on a link row ("Also online…", "and N more…"). The second click of a double click does nothing
+        more."""
+        key = item.data(ROW_ROLE) if item is not None else None
+        last, at = self._last_click
+        if key is not None and key == last and time.monotonic() - at < QApplication.doubleClickInterval() / 1000:
+            return
+        self._follow(item)
+
+    def _activated(self, item):
+        """Enter on a row. A click activates it too (the second click of a double click, or Plasma's single click
+        setting): that click already followed it."""
+        key = item.data(ROW_ROLE) if item is not None else None
+        last, at = self._last_click
+        if key is not None and key == last and time.monotonic() - at < QApplication.doubleClickInterval() / 1000:
+            return
+        self._follow(item)
+
+    def _follow(self, item):
+        key = item.data(ROW_ROLE) if item is not None else None
+        e = self.row(key) if item is not None else None
         if not e:
             return
         if e["t"] == ONLINE:
             self.search_online()
         elif e["t"] == LINK and e.get("go"):
             e["go"]()
+        # when it is done: a window it opened may have stayed open longer than a double click
+        self._last_click = (key, time.monotonic())
 
     def _show_current(self, force=False):
         e = self._current_entry()
@@ -1546,7 +1569,7 @@ class ProgramsPage(Page):
             m = QMenu(b)
             for inst_key in ("system", "user"):
                 m.addAction(installation_label(inst_key), lambda k=inst_key: self.ctx.queue.add(
-                    Action("flatpak-install", app, remote=remote, installation=k)))
+                    Action("flatpak-install", app, remote=remote, installation=k, name=name)))
             b.setMenu(m)
             btns.append(b)
         if inst and self.local:

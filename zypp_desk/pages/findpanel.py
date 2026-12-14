@@ -704,6 +704,10 @@ class FoundDetails(PackageDetails):
 
 
 # ------------------------------------------------------------------ the panel
+USER_FOCUS = (Qt.FocusReason.MouseFocusReason, Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason,
+              Qt.FocusReason.ShortcutFocusReason)
+
+
 class FindPanel(QWidget):
     """The search's results and the card of the one chosen. `field` is the search field of the start: the panel
     follows its text and takes its keys (↑ ↓ Enter Esc). active(bool): there is something to show (the start hides
@@ -867,7 +871,9 @@ class FindPanel(QWidget):
 
     def eventFilter(self, obj, ev):
         if obj is self.field:
-            if ev.type() == QEvent.Type.FocusIn:
+            # the person goes into the field (a click, Tab, Ctrl+K): the catalogue is read now, ready for the first
+            # letters; not when the window puts the keyboard there by itself as it opens (every start would read it)
+            if ev.type() == QEvent.Type.FocusIn and ev.reason() in USER_FOCUS:
                 self.preload()
             elif ev.type() == QEvent.Type.KeyPress and self.is_active:
                 k = ev.key()
