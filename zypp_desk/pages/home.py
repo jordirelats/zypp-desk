@@ -4,9 +4,10 @@ doing now, the places with how each one is, and the last changes."""
 
 import html
 
-from PySide6.QtCore import QEvent, QLocale, Qt, QTimer, Signal
-from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QSizePolicy, QVBoxLayout,
-                               QWidget)
+from PySide6.QtCore import QEvent, QLocale, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QAccessible, QAccessibleActionInterface, QColor, QPainter, QPainterPath
+from PySide6.QtWidgets import (QAccessibleWidget, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QSizePolicy,
+                               QToolButton, QVBoxLayout, QWidget)
 
 from .. import APP_ID, backend, flatpak, host, langcheck, routine, websources
 from ..i18n import _, ngettext
@@ -17,7 +18,84 @@ from ..ui import Card, FlowLayout, Page, button, heading, icon, muted
 from .markbar import prepares_line
 
 
-class Tile(QFrame):
+class CardButton:
+    """What makes a card (a QFrame) work as a button: a click counts only when the button is pressed and released
+    on it (let go outside, and nothing happens), Enter or Space, a darker fill while it is pressed, and, for a screen
+    reader, a button with a name and a description (_ButtonAccessible). Mixed in before QFrame."""
+
+    _down = False
+
+    def _set_down(self, on):
+        if on != self._down:
+            self._down = on
+            self.update()
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._set_down(True)
+        super().mousePressEvent(ev)
+
+    def mouseMoveEvent(self, ev):
+        if ev.buttons() & Qt.MouseButton.LeftButton and self._down != self.rect().contains(ev.position().toPoint()):
+            self._down = not self._down  # (pressed, and the pointer went out or came back)
+            self.update()
+        super().mouseMoveEvent(ev)
+
+    def mouseReleaseEvent(self, ev):
+        was = self._down
+        self._set_down(False)
+        if ev.button() == Qt.MouseButton.LeftButton and was and self.rect().contains(ev.position().toPoint()):
+            self.clicked.emit()
+        super().mouseReleaseEvent(ev)
+
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+            return
+        super().keyPressEvent(ev)
+
+    def focusOutEvent(self, ev):
+        self._set_down(False)
+        super().focusOutEvent(ev)
+
+    def paintEvent(self, ev):
+        super().paintEvent(ev)
+        if self._down:  # pressed: the card a little darker, under its texts
+            p = QPainter(self)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            path = QPainterPath()
+            path.addRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 13, 13)
+            p.fillPath(path, QColor(127, 140, 141, 46))
+            p.end()
+
+
+class _ButtonAccessible(QAccessibleWidget):
+    """A card, for a screen reader: a button (its accessible name and description), that “press” opens."""
+
+    def __init__(self, widget):
+        super().__init__(widget, QAccessible.Role.Button)
+
+    def actionNames(self):
+        press = QAccessibleActionInterface.pressAction()
+        return [press] + [a for a in super().actionNames() if a != press]
+
+    def doAction(self, name):
+        if name == QAccessibleActionInterface.pressAction():
+            self.widget().clicked.emit()
+            return
+        super().doAction(name)
+
+
+def _accessible(classname, obj):
+    if classname in ("Tile", "PlaceCard") and isinstance(obj, CardButton):
+        return _ButtonAccessible(obj)
+    return None
+
+
+QAccessible.installFactory(_accessible)
+
+
+class Tile(CardButton, QFrame):
     clicked = Signal()
 
     def __init__(self, icon_name, title, color, parent=None):
@@ -25,6 +103,7 @@ class Tile(QFrame):
         self.setObjectName("tile")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # Tab reaches it; Enter or Space opens it
+        self.setAccessibleName(title)
         self.color = color
         h = QHBoxLayout(self)
         h.setContentsMargins(16, 14, 16, 14)
@@ -67,20 +146,10 @@ class Tile(QFrame):
         # a warning in the small line shows in its colour; otherwise the usual grey
         self.small.setStyleSheet(f"color: {small_color}; font-weight: 600;" if small_color
                                  else "color: palette(placeholder-text);")
-
-    def mouseReleaseEvent(self, ev):
-        if ev.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit()
-        super().mouseReleaseEvent(ev)
-
-    def keyPressEvent(self, ev):
-        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-            self.clicked.emit()
-            return
-        super().keyPressEvent(ev)
+        self.setAccessibleDescription(" · ".join(x for x in (big, small) if x and x != "…"))
 
 
-class PlaceCard(QFrame):
+class PlaceCard(CardButton, QFrame):
     """A place of "Or go straight to": its icon, Alt+n, its name and how it is, in one line."""
     clicked = Signal()
 
@@ -89,6 +158,7 @@ class PlaceCard(QFrame):
         self.setObjectName("tile")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName(title)
         v = QVBoxLayout(self)
         v.setContentsMargins(14, 12, 14, 12)
         v.setSpacing(4)
@@ -114,21 +184,13 @@ class PlaceCard(QFrame):
         self.small.setWordWrap(True)
         v.addWidget(self.small)
         self.setToolTip(_("Opens {place} (Alt+{n})").format(place=title, n=alt))
+        self.setAccessibleDescription(self.toolTip())
 
     def set(self, text, color=None):
         self.small.setText(text)
         self.small.setStyleSheet(f"color: {color}; font-weight: 600;" if color else "color: palette(placeholder-text);")
-
-    def mouseReleaseEvent(self, ev):
-        if ev.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit()
-        super().mouseReleaseEvent(ev)
-
-    def keyPressEvent(self, ev):
-        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-            self.clicked.emit()
-            return
-        super().keyPressEvent(ev)
+        # how the place is, then where the card goes: what the screen reader says after its name
+        self.setAccessibleDescription(" · ".join(x for x in (text, self.toolTip()) if x and x != "…"))
 
 
 class SearchField(QLineEdit):
@@ -145,6 +207,9 @@ class SearchField(QLineEdit):
         hf = self.hint.font()
         hf.setPointSizeF(hf.pointSizeF() * 0.8)
         self.hint.setFont(hf)
+        self.hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)  # (the ✕ next to it gets the clicks)
+        self.setClearButtonEnabled(True)  # ✕ at the right end, while there is text: back to the start
+        self.textChanged.connect(lambda _t: QTimer.singleShot(0, self._place_hint))  # (the ✕ shows or hides)
         self.setTextMargins(0, 0, self.hint.sizeHint().width() + 8, 0)
 
     def set_hint(self, text=None):
@@ -152,17 +217,36 @@ class SearchField(QLineEdit):
         self.hint.setStyleSheet(self.PLAIN if text else self.KEY)
         self.hint.setText(text or "Ctrl+K")
         self.hint.adjustSize()
-        self.setTextMargins(0, 0, self.hint.sizeHint().width() + 8, 0)
         self._place_hint()
+
+    def _clear_width(self):
+        """The room the ✕ takes at the right end while it shows (while there is text; it fades in and out)."""
+        if not self.text():
+            return 0
+        right = [b for b in self.findChildren(QToolButton) if b.x() > self.width() // 2]
+        return max((self.width() - b.x() for b in right), default=0)
 
     def _place_hint(self):
         hs = self.hint.sizeHint()
         self.hint.resize(hs)
-        self.hint.move(self.width() - hs.width() - 18, (self.height() - hs.height()) // 2)
+        clear = self._clear_width()
+        self.setTextMargins(0, 0, hs.width() + 8 + (4 if clear else 0), 0)
+        self.hint.move(self.width() - hs.width() - max(18, clear + 6), (self.height() - hs.height()) // 2)
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
         self._place_hint()
+
+
+LINKS = Qt.TextInteractionFlag.LinksAccessibleByMouse | Qt.TextInteractionFlag.LinksAccessibleByKeyboard
+
+
+def _link_label(text, parent):
+    """A link in a line (“Undo…”): the mouse and the keyboard (Tab reaches it, Enter opens it)."""
+    w = QLabel(f'<a href="go">{html.escape(text)}</a>', parent)
+    w.setTextFormat(Qt.TextFormat.RichText)
+    w.setTextInteractionFlags(LINKS)
+    return w
 
 
 class HomePage(Page):
@@ -226,6 +310,7 @@ class HomePage(Page):
 
         self.search = SearchField(col)
         self.search.setObjectName("bigsearch")
+        self.search.setAccessibleName(_("What do you want to do?"))
         self.search.setMaximumWidth(820)
         self.search.setPlaceholderText(_("A program, a package or a task: “vlc”, “clean”, “add a repository”…"))
         self.search.addAction(icon("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
@@ -291,7 +376,8 @@ class HomePage(Page):
         lt.setFont(f)
         lh.addWidget(lt)
         lh.addStretch(1)
-        all_hist = QLabel(f'<a href="history">{html.escape(_("All the history ›"))}</a>', self.last)
+        all_hist = _link_label(_("All of History ›"), self.last)
+        all_hist.setAccessibleName(_("All of History ›").rstrip(" ›"))
         all_hist.linkActivated.connect(lambda _k: ctx.go("history"))
         lh.addWidget(all_hist)
         lv.addLayout(lh)
@@ -309,6 +395,7 @@ class HomePage(Page):
         move.setText(html.escape(_("Moving to another computer?")) + " " + " · ".join(
             f'<a href="{key}">{html.escape(text)}</a>' for key, text in
             (("export", _("Save this computer's software…")), ("import", _("Open another computer's file…")))))
+        move.setTextInteractionFlags(LINKS)  # Tab reaches each link, Enter opens it
         move.linkActivated.connect(self._move)
         lay.addWidget(move)
         self._search_room(lay, srow)
@@ -351,6 +438,12 @@ class HomePage(Page):
         self.below.setVisible(not on)
         self.search.setMaximumWidth(16777215 if on else 820)
         self.search.set_hint(_("↑ ↓ to choose · Enter to do it · Esc to go back") if on else None)
+
+    def clear_search(self):
+        """Back to the start: the search empties and keeps the keyboard (the place “What do you want to do?”
+        chosen again while it is open: MainWindow.go_place)."""
+        self.search.clear()
+        self.search.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
     # ------------------------------------------------ the cards: five in a row, or three in a narrow window
     def _place_cards(self, cols):
@@ -570,6 +663,7 @@ class HomePage(Page):
                         w.deleteLater()
             elif item.widget():
                 item.widget().deleteLater()
+        self._undo_links = {}
         self._last_op = next((o for o in ops if not o.get("undone_by")), None)
         self.b_undo.setVisible(self._last_op is not None)
         if self._last_op is not None:
@@ -595,8 +689,13 @@ class HomePage(Page):
             if op.get("undone_by"):
                 row.addWidget(muted(_("undone"), self.last))
             else:
-                u = QLabel(f'<a href="undo">{html.escape(_("Undo…"))}</a>', self.last)
-                u.linkActivated.connect(lambda _k, o=op: self._undo(o))
+                u = _link_label(_("Undo…"), self.last)
+                # for a screen reader, which change: the three links say the same
+                u.setAccessibleName(_("Undo the change of {when}: {what}").format(when=when_text(op["time"]),
+                                                                                   what=self._what(op)))
+                u.setToolTip(_("Undo the change of {when}, after a question.").format(when=when_text(op["time"])))
+                self._undo_links[op.get("id")] = u  # (the slot does not hold its own label)
+                u.linkActivated.connect(lambda _k, o=op: self._undo(o, self._undo_links.get(o.get("id"))))
                 row.addWidget(u)
             self.last_rows.addLayout(row)
 
@@ -612,13 +711,13 @@ class HomePage(Page):
             parts.append(ngettext("{n} removed", "{n} removed", n_rm).format(n=n_rm))
         return ", ".join(parts) or op.get("title", "")
 
-    def _undo(self, op):
+    def _undo(self, op, busy=None):
         from .operations import undo
-        undo(self.ctx, op, self)
+        undo(self.ctx, op, self, busy=busy)
 
     def _undo_last(self):
         if getattr(self, "_last_op", None) is not None:
-            self._undo(self._last_op)
+            self._undo(self._last_op, self.b_undo)
 
     def _add_repo(self):
         self.ctx.go("repos")

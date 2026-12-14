@@ -7,15 +7,19 @@ the card of the chosen row: a task's own card (what it does, the command, whethe
 and “Do it now…”), an option's, or the package card of pkgdetails for a program or a package.
 
 ↑ ↓ choose (the field keeps the keyboard), Enter does what is chosen (the first row when nothing is), Esc goes back
-to the start and empties the field. While typing, nothing runs zypper: the packages are searched once you stop
-(PACKAGE_PAUSE_MS) or press Enter, one search at a time (backend.ZYPPER_SLOTS limits the window's zypper)."""
+to the start and empties the field (from the list, the card or the field). Enter and a double click never run
+anything and never change anything: they open a program or a page, prepare a change in the bar at the bottom, or,
+for a task that does something now, take the keyboard to its button on the card, which is the only way to do it
+(finder.Task.default). While typing, nothing runs zypper: the packages are searched once you stop (PACKAGE_PAUSE_MS)
+or press Enter, one search at a time (backend.ZYPPER_SLOTS limits the window's zypper)."""
 
 import html
 
 from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPalette
-from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-                               QStackedWidget, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget,
+                               QListWidgetItem, QPushButton, QStackedWidget, QStyle, QStyledItemDelegate,
+                               QVBoxLayout, QWidget)
 
 from .. import backend, finder
 from ..i18n import _, ngettext
@@ -48,6 +52,17 @@ def _icon(spec, fallback="package-x-generic"):
             return ic
         return icon(fallback)
     return icon(*[s for s in spec.split("|") if s], fallback)
+
+
+def keyboard_to(w):
+    """The keyboard on w, with the focus frame. A button made just now is not shown until the event loop runs, and
+    until then it cannot take the keyboard (Qt gives it later, without the frame): it is shown first, unless it
+    was hidden on purpose or its parent is not shown."""
+    hidden = w.isHidden() and w.testAttribute(Qt.WidgetAttribute.WA_WState_ExplicitShowHide)
+    parent = w.parentWidget()
+    if not hidden and not w.isVisible() and parent is not None and parent.isVisible():
+        w.show()
+    w.setFocus(Qt.FocusReason.TabFocusReason)
 
 
 def _place_name(page_key):
@@ -269,6 +284,16 @@ class ResultList(QListWidget):
         self.viewport().setAutoFillBackground(False)
         self._press = None
 
+    def mouseMoveEvent(self, ev):
+        """The hand over the rows that open with one click (“Also online…”, “and N more packages…”): links."""
+        item = self.itemAt(ev.position().toPoint())
+        row = item.data(ROW_ROLE) if item is not None else None
+        if row and row.get("type") in ("more", "online"):
+            self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
+        else:
+            self.viewport().unsetCursor()
+        super().mouseMoveEvent(ev)
+
     def mousePressEvent(self, ev):
         self._press = ev.position().toPoint()
         super().mousePressEvent(ev)
@@ -288,6 +313,8 @@ class ResultList(QListWidget):
             self.panel.activate(row)
 
     def mouseDoubleClickEvent(self, ev):
+        """As Enter: a program opens in Programs, a page opens, a change is prepared; a task that does something now
+        only gets its button on the card the keyboard (FindPanel.activate): a double click never runs it."""
         item = self.itemAt(ev.position().toPoint())
         row = item.data(ROW_ROLE) if item is not None else None
         if row and row.get("type") not in ("option", "more", "online", "header", "gap", "note"):
@@ -358,6 +385,8 @@ class TaskCard(QWidget):
         super().__init__(panel)
         self.panel = panel
         self.task = None
+        self.target_btn = None  # the button that does the task: where Enter takes the keyboard (FindPanel.focus_card)
+        self.prep_btn = self.now_btn = None
         v = QVBoxLayout(self)
         v.setContentsMargins(6, 4, 6, 4)
         v.setSpacing(12)
@@ -393,6 +422,11 @@ class TaskCard(QWidget):
         v.addWidget(self.note)
 
     def _clear(self, lay):
+        focus = QApplication.focusWidget()
+        if focus is not None and self.isAncestorOf(focus):
+            # the keyboard leaves first (to the list): a widget with the keyboard that goes away makes Qt look for
+            # the next one, in the middle of taking it out
+            self.panel.list.setFocus(Qt.FocusReason.OtherFocusReason)
         while lay.count():
             it = lay.takeAt(0)
             w = it.widget()
@@ -407,6 +441,9 @@ class TaskCard(QWidget):
         self.grid.addWidget(widget, n, 1)
 
     def show_task(self, task, line=""):
+        # the card is drawn again (the list was filled again): the keyboard on one of its buttons stays there
+        had = QApplication.focusWidget()
+        self._had = had.text() if isinstance(had, QPushButton) and self.btn_host.isAncestorOf(had) else None
         self.task = task
         self.pic.setPixmap(_icon(task.icon, "system-run").pixmap(48, 48))
         self.title.setText(task.title)
@@ -429,7 +466,11 @@ class TaskCard(QWidget):
             n += 1
         place = _place_name(task.page) if task.page else ""
         page = self.panel.ctx.pages.get(task.page) if task.page else None
-        if place and page is not None and getattr(page, "title", ""):
+        if task.card and page is not None:  # on a card of Settings: “Settings › The routine”
+            w = QLabel(finder.card_where(self.panel.ctx, task.card), self)
+            w.setTextFormat(Qt.TextFormat.PlainText)
+            self._row(n, _("Where"), w)
+        elif place and page is not None and getattr(page, "title", ""):
             w = QLabel(f"{place} › {page.title}" if place != page.title else place, self)
             w.setTextFormat(Qt.TextFormat.PlainText)
             self._row(n, _("Where"), w)
@@ -449,15 +490,20 @@ class TaskCard(QWidget):
 
     def _buttons(self, task):
         """Open its page (when it has one), prepare it, do it now (green when it changes the computer; the page's
-        own question comes first). A grey line says what the buttons do."""
+        own question comes first, when it has one). A grey line says what the buttons do, and what “Do it now”
+        does first (task.note): it is the only way to do the task (Enter only brings the keyboard here)."""
+        had, self._had = getattr(self, "_had", None), None  # (show_task: the button that had the keyboard)
         self._clear(self.btns)
         ctx = self.panel.ctx
         notes = []
+        made = []
+        self.target_btn = None
         if task.buttons:
             for label, ic, key in task.buttons:
                 b = button(label, ic.split("|")[0], lambda _c=False, k=key: self.panel.download(task.program, k))
                 b.setToolTip(task.what)
                 self.btns.addWidget(b)
+                made.append(b)
             notes.append(_("Nothing is installed and nothing is prepared: the file goes to the folder you choose."))
         if task.open:
             page = ctx.pages.get(task.open)
@@ -466,23 +512,45 @@ class TaskCard(QWidget):
                        lambda _c=False, k=task.open: self.panel.open_page(k))
             b.setToolTip(_("Opens {place}, where the rest of it is.").format(place=name))
             self.btns.addWidget(b)
+            made.append(b)
         if task.prepare:
-            b = button(task.prepare_label, "list-add" if task.prepare_label == _("Prepare it") else None,
-                       lambda _c=False: self.panel.run_task(task, "prepare"))
+            b = button(task.prepare_label, "list-add" if task.prepare_label == _("Prepare it") else None)
+            self.prep_btn = b  # (the slot does not hold its own button: a cycle the garbage collector cannot see)
+            b.clicked.connect(lambda _c=False: self.panel.run_task(task, "prepare", self.prep_btn))
             b.setToolTip(task.what or task.prepare_label)
             self.btns.addWidget(b)
+            made.append(b)
             notes.append(prepared_line())
         if task.now:
-            b = button(task.now_label, None, lambda _c=False: self.panel.run_task(task, "now"), primary=task.green)
+            b = button(task.now_label, None, primary=task.green)
+            self.now_btn = b
+            b.clicked.connect(lambda _c=False: self.panel.run_task(task, "now", self.now_btn))
             b.setToolTip((task.what + "\n" if task.what else "") + (task.command or ""))
             self.btns.addWidget(b)
-            if task.green:
+            made.append(b)
+            if task.note:  # what it does first, as it is (“Update everything” asks only when rows are unticked)
+                notes = ([prepared_line()] if task.prepare else []) + [task.note]
+            elif task.green:
                 notes = [_("“Prepare it” puts it with the other prepared changes; “Do it now” asks first, then does "
                            "it.")] if task.prepare else [_("It asks first: nothing changes until you answer.")]
+            if not task.opens:
+                self.target_btn = b
+        if self.target_btn is None and task.buttons and made:
+            self.target_btn = made[0]
         if not notes and task.open:
             notes.append(_("Nothing changes until you choose something there."))
         self.note.setText(" ".join(dict.fromkeys(notes)))
         self.note.setVisible(bool(notes))
+        # the keyboard: from the list of results to these buttons, left to right (they are made again for each task,
+        # and new widgets go to the end of the window's Tab chain)
+        prev = self.panel.list
+        for b in made:
+            QWidget.setTabOrder(prev, b)
+            prev = b
+        if had is not None:
+            again = next((b for b in made if b.text() == had), self.target_btn)
+            if again is not None:
+                keyboard_to(again)
 
 
 class OptionCard(QWidget):
@@ -512,6 +580,7 @@ class OptionCard(QWidget):
         top.addLayout(names, 1)
         self.switch = Switch(self)
         self.switch.toggled.connect(self._switched)
+        QWidget.setTabOrder(panel.list, self.switch)
         top.addWidget(self.switch, 0, Qt.AlignmentFlag.AlignTop)
         v.addLayout(top)
         self.tip = QLabel(self)
@@ -536,6 +605,7 @@ class OptionCard(QWidget):
         self.switch.blockSignals(True)
         self.switch.setChecked(self.panel.option_on(opt))
         self.switch.blockSignals(False)
+        self.switch.setAccessibleName(opt.title)
         self.switch.setToolTip(_("On: a click turns it off.") if self.switch.isChecked() else
                                _("Off: a click turns it on."))
         tip = finder.option_tip(self.panel.ctx, opt)
@@ -593,7 +663,44 @@ class NoteCard(QWidget):
 
 class FoundDetails(PackageDetails):
     """The package card (pkgdetails) of a program or a package found: its buttons prepare the change in the bar at
-    the bottom, and the card's grey line under them says so (PackageDetails.prep_line)."""
+    the bottom, and the card's grey line under them says so (PackageDetails.prep_line). For a Flatpak app of the
+    catalogue (FindPanel._show_flatpak) whose change is prepared, its “Leave as it is” takes that change out, as it
+    does for a package."""
+
+    flatpak_app = None  # the Flatpak app the card shows (its prepared change), or None
+
+    def load(self, d, overrides=None):
+        self.flatpak_app = None
+        super().load(d, overrides)
+
+    def show_simple(self, title, summary, qicon, info_html, tabs=()):
+        self.flatpak_app = None
+        super().show_simple(title, summary, qicon, info_html, tabs)
+
+    def keep_flatpak(self, app):
+        """The card of a Flatpak app whose change is prepared: “Leave as it is”."""
+        self.flatpak_app = app
+        self.set_buttons(None)
+
+    def _flatpak_actions(self):
+        app = self.flatpak_app
+        q = self.ctx.queue
+        return [a for k in ("flatpak-install", "flatpak-uninstall", "flatpak-update") for a in q.of(k)
+                if app and a.target == app]
+
+    def set_buttons(self, d):
+        super().set_buttons(d)
+        if d is None and self.flatpak_app and self._flatpak_actions():
+            self.b_keep.setToolTip(_("Takes the change of {name} out of the prepared changes: nothing will be done to "
+                                     "it.").format(name=self.d_name.text() or self.flatpak_app))
+            self.b_keep.setVisible(True)
+            self._prep_line()
+
+    def unqueue_current(self):
+        if self.current is None and self.flatpak_app:
+            self.ctx.queue.discard_actions(self._flatpak_actions())
+            return
+        super().unqueue_current()
 
 
 # ------------------------------------------------------------------ the panel
@@ -627,6 +734,7 @@ class FindPanel(QWidget):
         self._inst_cache = (None, {})
         self._filled_text = None
         self._figs_asked = set()
+        self.busy_button = None  # while a task's button runs it: that button (operations.undo says it is looking)
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -668,7 +776,7 @@ class FindPanel(QWidget):
         self._refill_timer = QTimer(self)
         self._refill_timer.setSingleShot(True)
         self._refill_timer.setInterval(0)
-        self._refill_timer.timeout.connect(lambda: self._fill(keep=True))
+        self._refill_timer.timeout.connect(self._refill)
 
         field.textChanged.connect(self._typed)
         field.installEventFilter(self)
@@ -774,10 +882,17 @@ class FindPanel(QWidget):
                     return True
         return super().eventFilter(obj, ev)
 
+    def keyPressEvent(self, ev):
+        """Esc from anywhere in the results (the list, the card and its buttons): back to the start."""
+        if ev.key() == Qt.Key.Key_Escape and self.is_active:
+            self.escape()
+            return
+        super().keyPressEvent(ev)
+
     def escape(self):
         """Back to the start: the field empties (and keeps the keyboard)."""
         self.field.clear()
-        self.field.setFocus()
+        self.field.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
     # ------------------------------------------------------------ looking
     def _installed(self):
@@ -871,6 +986,14 @@ class FindPanel(QWidget):
             self._fill(keep=True)
 
     # ------------------------------------------------------------ the list
+    def _refill(self):
+        """The same text, again: the queue or the locks changed. The tasks of the program follow (“Install X” goes
+        once it is prepared)."""
+        if not self.is_active:
+            return
+        self._program_tasks()
+        self._fill(keep=True)
+
     def _fill(self, keep=False):
         """The rows, in groups. keep: the same text (the packages arrived, the queue changed): the chosen row stays
         chosen; else the first row is chosen."""
@@ -879,6 +1002,11 @@ class FindPanel(QWidget):
         same = keep and self._filled_text == self.text
         cur = self.current_row()
         cur_key = cur.get("key") if cur and same else None
+        # a task of the program that went (“Install X”, once it is prepared): its program is chosen, and its card
+        # says what is prepared, with “Leave as it is”
+        then_key = None
+        if cur_key and cur.get("type") == "task" and cur["task"].program and self.subject:
+            then_key = ("program", self.subject["kind"], self.subject["package"])
         rows = []
 
         def group(title, items):
@@ -924,16 +1052,23 @@ class FindPanel(QWidget):
         self.list.blockSignals(True)
         try:
             self.list.clear()
-            choose = None
+            choose = then_item = None
             for row in rows:
                 it = QListWidgetItem(self.list)
                 it.setData(ROW_ROLE, row)
+                if row["type"] != "gap":  # what a screen reader says of the row (the delegate draws it)
+                    it.setData(Qt.ItemDataRole.AccessibleTextRole, self.row_name(row))
                 if row["type"] in ("header", "gap", "note"):
                     it.setFlags(Qt.ItemFlag.NoItemFlags)
                 else:
                     it.setToolTip(self._row_tip(row))
+                    it.setData(Qt.ItemDataRole.AccessibleDescriptionRole, self.row_description(row))
                     if choose is None and (cur_key is None or row.get("key") == cur_key):
                         choose = it
+                    if then_key and row.get("key") == then_key:
+                        then_item = it
+            if choose is None:
+                choose = then_item
             if choose is None:
                 choose = next((self.list.item(i) for i in range(self.list.count())
                                if self.list.item(i).flags() & Qt.ItemFlag.ItemIsSelectable), None)
@@ -1156,21 +1291,44 @@ class FindPanel(QWidget):
         how = self._row_how(row)
         return "\n".join(x for x in (title, sub, how) if x)
 
+    def row_name(self, row):
+        """The row in words, for a screen reader: its title and its line (a group's title, a grey line)."""
+        if row.get("type") in ("header", "note"):
+            return row.get("text", "")
+        title, sub = self.row_texts(row)
+        return ", ".join(x for x in (title, sub) if x)
+
+    def row_description(self, row):
+        """How the row is (where it comes from, installed, prepared; an option on or off) and what Enter does."""
+        t = row.get("type")
+        parts = []
+        if t in ("program", "package"):
+            pill = self.row_pill(row)[0]
+            state = self.row_state(row)[0]
+            parts += [x for x in (pill, state) if x]
+        elif t == "option":
+            parts.append(_("Switched on") if self.option_on(row["opt"]) else _("Switched off"))
+        parts.append(self._row_how(row))
+        return ". ".join(x for x in parts if x)
+
     def _row_how(self, row):
         t = row["type"]
         if t in ("program", "package"):
             return _("Enter or a double click: open it in Programs, with every place it comes from.")
         if t == "task":
             task = row["task"]
-            what = {"now": task.now_label, "prepare": task.prepare_label}.get(task.default(), "")
-            if task.default() == "open":
+            how = task.default()
+            if how == "card":  # it does something now: only its button on the card does it
+                label = task.now_label if task.now else (task.buttons[0][0] if task.buttons else "")
+                return _("Enter or a double click takes you to “{what}” on the card: only that button does it.").format(
+                    what=label.rstrip("…").rstrip())
+            what = {"now": task.now_label, "prepare": task.prepare_label}.get(how, "")
+            if how == "open":
                 page = self.ctx.pages.get(task.open)
                 what = _("Open {place}").format(place=getattr(page, "title", "") or task.open)
-            if task.default() == "button":
-                what = task.buttons[0][0]
             return _("Enter or a double click: {what}").format(what=what.rstrip("…").rstrip()) if what else ""
         if t == "option":
-            return _("A click on the switch, Space or Enter turns it on or off.")
+            return _("A click on the switch or Space turns it on or off; Enter takes you to its switch on the card.")
         if t == "more":
             return _("Opens Programs with every package found.")
         if t == "online":
@@ -1256,7 +1414,8 @@ class FindPanel(QWidget):
         self.details.show_simple(p.get("shown_name") or p["name"], p.get("summary") or "",
                                  self.row_icon(dict(type="program", prog=p)), body)
         q = self.ctx.queue.flatpak_state(p["package"])
-        if q:
+        if q:  # prepared already: “Leave as it is”, as on a package's card
+            self.details.keep_flatpak(p["package"])
             return
         task = next((t for t in finder.program_tasks(self.ctx, p, (), q) if t.id in ("p_install", "p_uninstall")),
                     None)
@@ -1301,6 +1460,10 @@ class FindPanel(QWidget):
         self.activate(row)
 
     def activate(self, row):
+        """Enter, a double click, or a click on a link row (“Also online…”, “and N more…”). It never runs anything
+        and never changes anything: a program opens in Programs, a page opens, a change is prepared (after the
+        page's question when it has one); a task that does something now (finder.Task.default: 'card') and an
+        option only get the keyboard on their button or switch on the card, which is the only way to do them."""
         t = row.get("type")
         if t in ("program", "package"):
             self.open_programs(self._name_of(row))
@@ -1309,22 +1472,53 @@ class FindPanel(QWidget):
             how = task.default()
             if how == "open":
                 self.open_page(task.open)
-            elif how == "button":
-                self.download(task.program, task.buttons[0][2])
-            elif how:
+            elif how == "card":
+                self.focus_card(row)
+            elif how in ("now", "prepare"):  # ('now': only when it opens a page, a list or a window)
                 self.run_task(task, how)
         elif t == "option":
-            self.toggle_option(row["opt"])
+            self.focus_card(row)
         elif t == "more":
             self.open_programs(self.text)
         elif t == "online":
             from .findrepo import FindRepoDialog
             FindRepoDialog(self.ctx, term=self.text, parent=self).exec()  # (it deletes itself when it closes)
 
-    def run_task(self, task, how):
+    def _show_row(self, row):
+        """Choose this row (its card shows), when it is not the chosen one. (An item gives a copy of its row: rows
+        are compared by what they hold.)"""
+        cur = self.list.currentItem()
+        if cur is not None and cur.data(ROW_ROLE) == row:
+            return
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            if it.data(ROW_ROLE) == row:
+                self.list.setCurrentItem(it)
+                return
+
+    def focus_card(self, row):
+        """The keyboard on the button that does the task (or on the option's switch), on its card. Nothing runs:
+        Space or a click on that button does it."""
+        self._show_row(row)
+        if row.get("type") == "option":
+            target = self.option_card.switch
+        else:
+            if self.cards.currentWidget() is not self.task_card or self.task_card.task is not row.get("task"):
+                self.task_card.show_task(row["task"], self.task_line(row["task"]))
+                self.cards.setCurrentWidget(self.task_card)
+            target = self.task_card.target_btn
+        if target is not None:
+            keyboard_to(target)
+
+    def run_task(self, task, how, sender=None):
+        """A button of the task's card (or Enter, for a change that is only prepared, or a page that opens)."""
         fn = task.now if how == "now" else task.prepare
-        if fn is not None:
-            fn(self.ctx, self)
+        self.busy_button = sender if isinstance(sender, QPushButton) else None
+        try:
+            if fn is not None:
+                fn(self.ctx, self)
+        finally:
+            self.busy_button = None
         if self.is_active:
             self._refill_timer.start()
 

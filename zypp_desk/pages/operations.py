@@ -10,8 +10,8 @@ whole queue is simulated: nothing changes until it is applied, as for any other 
 import datetime
 
 from PySide6.QtCore import QDate, QLocale, Qt, QTime
-from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit,
-                               QSplitter, QToolButton, QVBoxLayout)
+from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+                               QPlainTextEdit, QSplitter, QToolButton, QVBoxLayout)
 
 from .. import operations
 from ..i18n import _, ngettext
@@ -160,7 +160,7 @@ class OperationBand(QFrame):
 
     def _undo(self):
         if self.op:
-            undo(self.ctx, self.op, self)
+            undo(self.ctx, self.op, self, busy=self.b_undo)
 
 
 class OperationsDialog(QDialog):
@@ -243,17 +243,56 @@ class OperationsDialog(QDialog):
             undo(self.ctx, op, self.parent())
 
 
-def undo(ctx, op, parent=None):
-    """What undoing means now (in a thread: zypper and rpm), then the question; yes puts it in the queue and the
-    whole queue is simulated."""
+_looking = set()  # the changes whose undoing is being worked out: a second click waits for the first
+
+
+def undo(ctx, op, parent=None, busy=None):
+    """What undoing means now (in a thread: zypper and rpm, some seconds), then the question; yes puts it in the
+    queue and the whole queue is simulated. Meanwhile it shows that it is looking: the waiting cursor, and the
+    button or link that asked (busy) says “Looking at what undoing it means now…” and cannot be pressed again."""
+    if op.get("id") in _looking:
+        return
+    _looking.add(op.get("id"))
+    looking = _("Looking at what undoing it means now…")
     if getattr(ctx, "terminal", None) is not None:
-        ctx.terminal.view.note(_("Looking at what undoing it means now…"), "info")
-    run_async(operations.undo_plan, op, on_done=lambda plan, err: _ask(ctx, op, plan, err, parent))
+        ctx.terminal.view.note(looking, "info")
+    was = _busy_on(busy, looking)
+    QApplication.setOverrideCursor(Qt.CursorShape.BusyCursor)
+
+    def done(plan, err):
+        QApplication.restoreOverrideCursor()
+        _looking.discard(op.get("id"))
+        _busy_off(busy, was)
+        _ask(ctx, op, plan, err, parent)
+    run_async(operations.undo_plan, op, on_done=done)
+
+
+def _busy_on(w, text):
+    """The button or link that asked says what is going on, and cannot be pressed meanwhile."""
+    if w is None:
+        return None
+    was = (w.text(), w.isEnabled(), w.accessibleName())
+    w.setText(text)
+    w.setAccessibleName(text)
+    w.setEnabled(False)
+    return was
+
+
+def _busy_off(w, was):
+    import shiboken6
+    if w is None or was is None or not shiboken6.isValid(w):  # (a row made again meanwhile)
+        return
+    w.setText(was[0])
+    w.setEnabled(was[1])
+    w.setAccessibleName(was[2])
 
 
 def _ask(ctx, op, plan, err, parent):
     from .. import question
     from ..ui import info_box
+    import shiboken6
+    if parent is not None and not shiboken6.isValid(parent):
+        parent = None  # (the band or the row that asked is gone)
     if err is not None or plan is None:
         info_box(parent, _("Undo"), _("It could not be worked out: {error}").format(error=err))
         return

@@ -71,7 +71,9 @@ class Task:
     now      does it now: after the page's own question when it changes the computer (green when `green`)
     prepare  prepares it (the bar at the bottom), after the page's own question when there is one
     open     the page it belongs to (its key), for “Open {page}”
-    The first of now, prepare and open is what Enter does."""
+    opens    `now` only opens something (a page, a list, a window): nothing runs and nothing changes
+    note     what its button “Do it now” does first (a question, a simulation, nothing): the card says it
+    Enter and a double click never run anything and never change anything (default())."""
 
     def __init__(self, tid, **kw):
         self.id = tid
@@ -87,6 +89,9 @@ class Task:
         self.now = kw.get("now")
         self.now_label = kw.get("now_label") or _("Do it now…")
         self.green = kw.get("green", False)
+        self.opens = kw.get("opens", False)
+        self.note = kw.get("note", "")
+        self.card = kw.get("card", "")  # the card of Settings it is on (“Where”), when it is there
         self.prepare = kw.get("prepare")
         self.prepare_label = kw.get("prepare_label") or _("Prepare it")
         self.open = kw.get("open")
@@ -98,15 +103,18 @@ class Task:
         self.order = kw.get("order", 0)
 
     def default(self):
-        """What Enter does: 'now', 'prepare', 'button' (the first of `buttons`) or 'open'."""
+        """What Enter and a double click on its row do: 'open' (its page), 'now' when `now` only opens something,
+        'prepare' (the bar at the bottom, after the page's question when it has one) or 'card': a task that does
+        something now (runs a command, downloads, changes the computer) is only done by its button on the card, and
+        Enter or a double click only take the keyboard to that button."""
         if self.prefer_open and self.open:
             return "open"
         if self.now:
-            return "now"
+            return "now" if self.opens else "card"
         if self.prepare:
             return "prepare"
         if self.buttons:
-            return "button"
+            return "card"
         if self.open:
             return "open"
         return None
@@ -274,7 +282,7 @@ def _task_table(_, pgettext):
                    "Repositories, keys, locks and Flatpak apps are not undone."),
             undo=_("The undoing is prepared: nothing changes until you confirm it.")),
         "routine": dict(
-            icon="document-edit", page="updates",
+            icon="document-edit", page="settings",
             title=_("Edit the routine…"),
             summary=_("The steps of “Update everything”"),
             words=pgettext("search words", "routine edit steps update everything dup settings"),
@@ -523,12 +531,25 @@ def _go_then(key, method=None, *a, **k):
 
 
 def _update_everything(ctx, _parent):
-    """The same as Updates' green button: its question when rows are unticked there, then the routine."""
+    """The same as Updates' green button: its question when only some rows are ticked there, else the routine at
+    once (only its button on the card calls it)."""
     ctx.go("updates")
     page = _page(ctx, "updates")
     run = getattr(page, "update_everything", None) or getattr(page, "run_routine", None)
     if run is not None:
         run()
+
+
+def _edit_routine(ctx, parent):
+    """Settings › The routine, where the routine is changed (Updates' own way when Settings has no such card)."""
+    page = _page(ctx, "settings")
+    if page is not None and getattr(page, "routine_card", None) is not None and callable(getattr(page, "show_card",
+                                                                                                 None)):
+        from PySide6.QtCore import QTimer
+        ctx.go("settings")
+        QTimer.singleShot(0, lambda: page.show_card(page.routine_card))  # once the page is shown and laid out
+        return
+    _go_then("updates", "edit_routine")(ctx, parent)
 
 
 def _packages_list(special):
@@ -592,45 +613,54 @@ def last_operation():
     return op
 
 
-
 def _undo_last(ctx, parent):
     op = last_operation()
     if op is not None:
         from .pages.operations import undo
-        undo(ctx, op, parent)
+        undo(ctx, op, parent, busy=getattr(parent, "busy_button", None))  # (the card's button that asked)
 
 
-# what each task does; "avail": when it is there at all (another computer, Flatpak missing…)
+# what each task does; "avail": when it is there at all (another computer, Flatpak missing…). "opens": its `now`
+# only opens a page, a list or a window, and Enter may do it; every other `now` is only done by its button on the card.
+# "note": what that button does first, as the card says it (the green ones without a note: “It asks first”)
 ACTIONS = {
     "update_all": dict(now=_update_everything, now_label=lambda: _("Update everything…"), green=True,
-                       command=lambda ctx: _routine_text(ctx)),
+                       command=lambda ctx: _routine_text(ctx),
+                       note=lambda: _("It starts the routine at once, without a question, unless only some rows of "
+                                      "Updates are ticked.")),
     "update_parts": dict(now=_go_then("updates", "update_in_parts"), now_label=lambda: _("Update in parts…"),
-                         green=True, command=lambda ctx: _routine_text(ctx)),
+                         green=True, command=lambda ctx: _routine_text(ctx),
+                         note=lambda: _("It refreshes the repositories first, then asks in how many parts: nothing "
+                                        "is installed until you answer.")),
     "refresh": dict(now=_go_then("updates", "refresh_and_look"), now_label=lambda: _("Refresh the repositories"),
-                    command="zypper -n -v refresh"),
+                    command="zypper -n -v refresh",
+                    note=lambda: _("It starts at once, without a question. Nothing is installed.")),
     "clean": dict(now=_maintenance("clean", ["clean", "--all"]), prepare=_prepare_maintenance("clean"), green=True,
                   command="zypper clean --all"),
     "purge": dict(now=_maintenance("purge", ["-n", "purge-kernels"]), green=True, command="zypper purge-kernels"),
-    "unneeded": dict(now=_packages_list("unneeded"), now_label=lambda: _("Show them"),
+    "unneeded": dict(now=_packages_list("unneeded"), now_label=lambda: _("Show them"), opens=True,
                      command="zypper packages --unneeded"),
-    "orphans": dict(now=_packages_list("orphaned"), now_label=lambda: _("Show them"),
+    "orphans": dict(now=_packages_list("orphaned"), now_label=lambda: _("Show them"), opens=True,
                     command="zypper packages --orphaned"),
     "flatpak_unused": dict(now=_flatpak_unused, green=True, command="flatpak uninstall --unused",
                            avail=lambda ctx: _flatpak_here()),
-    "web_tidy": dict(now=_web_tidy, now_label=lambda: _("Tidy up old versions…"),
+    "web_tidy": dict(now=_web_tidy, now_label=lambda: _("Tidy up old versions…"), opens=True,
                      avail=lambda ctx: not host.is_remote()),
     "keys_unused": dict(prepare=_keys_unused, open="keys", command="rpmkeys --delete"),
-    "verify": dict(now=_maintenance("verify", ["-n", "verify"]), green=True, command="zypper verify"),
+    "verify": dict(now=_maintenance("verify", ["-n", "verify"]), green=True, command="zypper verify",
+                   note=lambda: _("It simulates first, then asks: nothing changes until you answer.")),
     "inr": dict(now=_maintenance("inr", ["-n", "install-new-recommends"]), green=True,
-                command="zypper install-new-recommends"),
+                command="zypper install-new-recommends",
+                note=lambda: _("It simulates first, then asks: nothing changes until you answer.")),
     "cleanlocks": dict(now=_maintenance("cleanlocks", ["cleanlocks"]), prepare=_prepare_maintenance("cleanlocks"),
                        green=True, command="zypper cleanlocks"),
     "ps": dict(now=_maintenance("ps", ["ps", "-s"]), now_label=lambda: _("Find the programs to restart"),
-               command="zypper ps -s"),
+               command="zypper ps -s", note=lambda: _("It starts at once and only reads: nothing changes.")),
     "reboot": dict(now=_maintenance("reboot", ["needs-rebooting"]),
-                   now_label=lambda: _("Ask if a restart is needed"), command="zypper needs-rebooting"),
+                   now_label=lambda: _("Ask if a restart is needed"), command="zypper needs-rebooting",
+                   note=lambda: _("It starts at once and only reads: nothing changes.")),
     "licenses": dict(now=_maintenance("licenses", ["licenses"]), now_label=lambda: _("List the licenses"),
-                     command="zypper licenses"),
+                     command="zypper licenses", note=lambda: _("It starts at once and only reads: nothing changes.")),
     "health": dict(open="maintenance"),
     "add_repo": dict(prepare=_go_then("repos", "add_repo"), prepare_label=lambda: _("Add a repository…"),
                      open="repos", command="zypper addrepo"),
@@ -638,11 +668,11 @@ ACTIONS = {
                        command="rpmkeys --import"),
     "undo_last": dict(prepare=_undo_last, prepare_label=lambda: _("Undo the last change…"),
                       avail=lambda ctx: last_operation() is not None),
-    "routine": dict(now=_go_then("updates", "edit_routine"), now_label=lambda: _("Edit the routine…"),
+    "routine": dict(now=_edit_routine, now_label=lambda: _("Edit the routine…"), opens=True, card="routine_card",
                     command=lambda ctx: _routine_text(ctx)),
-    "export": dict(now=_export, now_label=lambda: _("Save this computer's software…")),
+    "export": dict(now=_export, now_label=lambda: _("Save this computer's software…"), opens=True),
     "import": dict(prepare=_import, prepare_label=lambda: _("Open another computer's file…")),
-    "remote": dict(now=_remote, now_label=lambda: _("Look after another computer…"),
+    "remote": dict(now=_remote, now_label=lambda: _("Look after another computer…"), opens=True,
                    avail=lambda ctx: not host.is_remote()),
     "locales": dict(open="locales"),
     "locks": dict(open="locks", prefer_open=True, prepare=_go_then("locks", "add"),
@@ -694,7 +724,7 @@ def _available(ctx, tid, act):
 def make_task(ctx, tid):
     texts = _tables("tasks")[tid]
     act = dict(ACTIONS.get(tid, {}))
-    for k in ("now_label", "prepare_label"):
+    for k in ("now_label", "prepare_label", "note"):
         if callable(act.get(k)):
             act[k] = act[k]()
     if callable(act.get("command")):
@@ -761,12 +791,13 @@ def program_tasks(ctx, prog, locked=(), queue_state=None):
                 command=f"flatpak uninstall --{inst} {pkg}"))
         elif queue_state != "flatpak-install":
             out.append(task("p_install", prepare=lambda c, p: c.queue.add(_action(
-                "flatpak-install", pkg, remote=prog.get("remote") or "flathub", installation="system")),
+                "flatpak-install", pkg, remote=prog.get("remote") or "flathub", installation="system",
+                name=name)),
                 prepare_label=_("Install {name}").format(name=name),
                 what=_("Prepares the installation of the Flatpak app {name} from {remote}.").format(
                     name=name, remote=prog.get("origin_name") or prog.get("remote") or "Flathub"),
                 command=f"flatpak install --system {prog.get('remote') or 'flathub'} {pkg}"))
-    out.append(task("p_compare", now=lambda c, p, t=pkg: compare(c, p, t),
+    out.append(task("p_compare", now=lambda c, p, t=pkg: compare(c, p, t), opens=True,
                     now_label=_("Compare where {name} is").format(name=name)))
     return out
 
@@ -830,9 +861,14 @@ def option_switch(ctx, opt):
 
 def option_where(ctx, opt):
     """“Settings › The terminal”: the page and the card that have the option."""
+    return card_where(ctx, opt.card)
+
+
+def card_where(ctx, card_key):
+    """“Settings › The routine”: Settings and the card `card_key` of its page."""
     page = _page(ctx, "settings")
     name = getattr(page, "title", "") or _("Settings")
-    card = getattr(page, opt.card, None)
+    card = getattr(page, card_key, None)
     title = ""
     if card is not None:  # the name of its pill in the header of Settings, else its title
         title = next((t for c, t in getattr(page, "places", []) if c is card), "") or getattr(card, "title_text", "")
