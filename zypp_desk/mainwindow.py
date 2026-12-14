@@ -18,10 +18,13 @@ from . import (APP_NAME, VERSION, appicons, backend, finished, host, operations,
                repostate, websources)
 from .i18n import _, ngettext
 from .pages.apps import AppsPage
+from .pages.computer import ComputerPage
 from .pages.flatpak import FlatpakPage
 from .pages.keys import KeysPage
 from .pages.packages import PackagesPage
+from .pages.programs import ProgramsPage
 from .pages.repos import ReposPage
+from .pages.sources import SourcesPage
 from .pages import remote as remotepage
 from .pages.home import HomePage
 from .pages.help import AboutPage, HelpPage
@@ -472,9 +475,10 @@ class MainWindow(QMainWindow):
         self.icon_catalog = {}
 
         # ------------------------------------------------ pages
-        page_classes = [HomePage, AppsPage, PackagesPage, UpdatesPage, FlatpakPage, ReposPage, KeysPage, ServicesPage,
-                        WebSourcesPage, ScriptsPage, LocksPage, LocalesPage, HistoryPage, MaintenancePage,
-                        DriversPage, SettingsPage, ExpertPage, HelpPage, AboutPage]
+        page_classes = [HomePage, ProgramsPage, AppsPage, PackagesPage, UpdatesPage, FlatpakPage, SourcesPage,
+                        ReposPage, KeysPage, ServicesPage, WebSourcesPage, ScriptsPage, ComputerPage, LocksPage,
+                        LocalesPage, HistoryPage, MaintenancePage, DriversPage, SettingsPage, ExpertPage, HelpPage,
+                        AboutPage]
         self.terminal = TerminalPanel(self)
         self.terminal.view.fold = self.settings["fold_repeated_lines"]
         self.pages = {}
@@ -536,6 +540,11 @@ class MainWindow(QMainWindow):
         hh.addWidget(self.page_icon)
         hh.addWidget(self.page_title, 1)
         hh.addWidget(self.sections, 1)
+        # a page's own filters (Page.header_filters: pills such as "All", "Repositories (46)"…) take the place of
+        # its title at the left
+        self.filters_host = QWidget(header)
+        self.filters_box = FlowLayout(self.filters_host, spacing=6)
+        hh.addWidget(self.filters_host, 1)
         hh.addWidget(self.actions_host)
 
         self.split = QSplitter(Qt.Orientation.Vertical, self)
@@ -667,6 +676,18 @@ class MainWindow(QMainWindow):
         for w in page.header_actions():
             self.actions_box.addWidget(w)
         self.actions_box.invalidate()  # (a FlowLayout: the lines are worked out again for the new buttons)
+        while self.filters_box.count():
+            w = self.filters_box.takeAt(0).widget()
+            if w:
+                w.setParent(None)
+        filters = list(page.header_filters())
+        for w in filters:
+            self.filters_box.addWidget(w)
+        self.filters_box.invalidate()
+        self.filters_host.setVisible(bool(filters))
+        if filters:
+            self.page_title.setVisible(False)
+            self.page_icon.setVisible(False)
         # an empty terminal only takes room: it appears the first time something runs, and then stays
         self.terminal.setVisible(self.term_toggle.isChecked() and (self.runner.busy or self._terminal_used))
         page.activated()

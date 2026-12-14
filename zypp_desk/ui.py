@@ -261,6 +261,11 @@ class Page(QWidget):
     def header_actions(self):
         return []
 
+    def header_filters(self):
+        """Widgets for the left of the header, in place of the page's title (filters of the page's own list, as
+        pills). The same widgets every time: they are taken out and put back when the page is shown again."""
+        return []
+
     def activated(self):
         if not self.loaded:
             self.loaded = True

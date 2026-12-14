@@ -21,10 +21,10 @@ from ..ui import icon
 # (key, name, icon, its sections: the pages it holds, in order; Alt+n). The first is the start, and the search.
 PLACES = [
     ("home", _("What do you want to do?"), "edit-find", ["home"], "0"),
-    ("programs", _("Programs"), "system-software-install", ["apps", "packages", "flatpak", "scripts"], "1"),
+    ("programs", _("Programs"), "system-software-install", ["programs", "apps", "packages", "flatpak", "scripts"], "1"),
     ("updates", _("Updates"), "system-software-update", ["updates"], "2"),
-    ("sources", _("Sources"), "repository", ["repos", "keys", "services", "websources"], "3"),
-    ("computer", _("Computer"), "computer", ["maintenance", "drivers", "locks", "locales"], "4"),
+    ("sources", _("Sources"), "repository", ["sources", "repos", "keys", "services", "websources"], "3"),
+    ("computer", _("Computer"), "computer", ["computer", "maintenance", "drivers", "locks", "locales"], "4"),
     ("history", _("History"), "view-history", ["history"], "5"),
 ]
 # at the right of the row, as icons
