@@ -1492,13 +1492,26 @@ class UpdatesPage(Page):
         # that the page never gets wider than the window
         btns = QWidget(self)
         flow = FlowLayout(btns, spacing=6, right=True)
-        for b in (self.edit_btn, self.dup_btn, self.parts_btn, self.stop_btn, self.run_btn):
+        for b in (self.dup_btn, self.parts_btn, self.stop_btn, self.run_btn):
             flow.addWidget(b)
+        # (2.0) the routine is changed in one place, Settings › The routine: a link under the boxes says so; the
+        # button stays (hidden) for what still calls it
+        self.edit_btn.setParent(btns)
+        self.edit_btn.hide()
         head.addWidget(btns, 1)
         rc.lay.addLayout(head)
         # the boxes share the band's width; when they do not fit, they go on to a second row (BandLayout)
         self.strip = BandLayout(spacing=8)
         rc.lay.addLayout(self.strip)
+        self.edit_link = QLabel(self)
+        self.edit_link.setTextFormat(Qt.TextFormat.RichText)
+        self.edit_link.setWordWrap(True)
+        self.edit_link.setText('<span style="color: palette(placeholder-text)">{}</span>'.format(
+            html.escape(_("The steps and their options are changed in {where}.")).format(
+                where='<a href="settings">{}</a>'.format(html.escape(_("⚙ Settings › The routine"))))))
+        self.edit_link.setToolTip(_("Opens Settings at your routine: its steps, and what runs at the end."))
+        self.edit_link.linkActivated.connect(lambda _h: self.edit_routine())
+        rc.lay.addWidget(self.edit_link)
         self.result_lbl = QLabel("", self)
         self.result_lbl.setWordWrap(True)
         self.result_lbl.hide()
@@ -1901,7 +1914,7 @@ class UpdatesPage(Page):
             if getattr(self, "_clean_last", None):  # how the last removal went, as the routine's boxes keep theirs
                 self._clean_box.set_state(*self._clean_last)
         text = self.routine_text()
-        clean = (" " + _("At the end it removes what is no longer needed (Edit the routine… turns it off).")
+        clean = (" " + _("At the end it removes what is no longer needed (Settings › The routine turns it off).")
                  if self._clean_wanted() else "")
         if what:
             self.run_btn.setToolTip(
