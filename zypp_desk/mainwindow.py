@@ -621,6 +621,10 @@ class MainWindow(QMainWindow):
         for key, _name, _ic, _pages, alt in frame.PLACES:
             QShortcut(QKeySequence(f"Alt+{alt}"), self, activated=lambda k=key: self.go_place(k, keyboard=True))
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self.focus_search)
+        # F6 and Shift+F6: from zone to zone (the top row, the page, the status line and terminal, the bar of the
+        # prepared changes), as in Dolphin or a web browser; never a change
+        QShortcut(QKeySequence("F6"), self, activated=lambda: self.jump_zone(True))
+        QShortcut(QKeySequence("Shift+F6"), self, activated=lambda: self.jump_zone(False))
         for keys, slot in (((QKeySequence("Alt+Left"), QKeySequence.StandardKey.Back),
                             lambda: self.go_back(keyboard=True)),
                            ((QKeySequence("Alt+Right"), QKeySequence.StandardKey.Forward),
@@ -839,6 +843,69 @@ class MainWindow(QMainWindow):
             regions.append((wrap, False))
         regions += [(self.statusline, True), (self.terminal, False), (self.prepared, True)]
         return regions
+
+    def _zones(self):
+        """The zones F6 goes through, in order, each a list of (region, by_place) as in _tab_regions: the top row
+        (with the band of another computer), the page (its header, the work strip, the band after a change, the
+        page itself), the status line with the terminal, the bar of the prepared changes. While the sheet of the
+        prepared changes is open: the sheet and the bar."""
+        sheet = self.prepared.sheet
+        if sheet.isVisible():
+            return [[(sheet, False)], [(self.prepared, True)]]
+        top = [(self.topbar, True)]
+        if self.remote_band is not None:
+            top.append((self.remote_band, True))
+        page = [(self.header, True), (self.workstrip, False), (self.op_band, False)]
+        wrap = self._wrap.get(self._current)
+        if wrap is not None:
+            page.append((wrap, False))
+        return [top, page, [(self.statusline, True), (self.terminal, False)], [(self.prepared, True)]]
+
+    def _zone_stops(self, zone, stops):
+        out = []
+        for region, by_place in zone:
+            if region is None or not region.isVisible():
+                continue
+            inside = [w for w in stops if region.isAncestorOf(w)]
+            if by_place:
+                def where(w, r=region):
+                    p = w.mapTo(r, w.rect().center())
+                    return (p.y() // 16, p.x())
+                inside.sort(key=where)
+            out += inside
+        return out
+
+    def jump_zone(self, forward=True):
+        """F6 (Shift+F6 back): the keyboard to the next zone that has something to reach, on its first control (the
+        page: its search or first control, as Alt+1…5 do). It only moves the focus."""
+        try:
+            stops = self._tab_stops()
+            zones = self._zones()
+            lists = [self._zone_stops(z, stops) for z in zones]
+        except RuntimeError:  # (a widget being deleted)
+            return
+        fw = QApplication.focusWidget()
+        here = next((i for i, (z, ws) in enumerate(zip(zones, lists))
+                     if fw is not None and (fw in ws or any(r is not None and r.isVisible() and r.isAncestorOf(fw)
+                                                            for r, _b in z))), None)
+        n = len(zones)
+        start = (here + (1 if forward else -1)) % n if here is not None else (0 if forward else n - 1)
+        for k in range(n):
+            i = (start + (k if forward else -k)) % n
+            if not lists[i]:
+                continue
+            is_page = any(r is self._wrap.get(self._current) for r, _b in zones[i])
+            if is_page and not self.prepared.sheet.isVisible():
+                before = QApplication.focusWidget()
+                self._focus_page(self._current)
+                now = QApplication.focusWidget()
+                if now is not None and now is not before and now.isVisible():
+                    return
+            for w in lists[i]:
+                w.setFocus(Qt.FocusReason.TabFocusReason)
+                now = QApplication.focusWidget()
+                if now is not None and now.isVisible() and now is not fw:
+                    return
 
     def focusNextPrevChild(self, next_):
         """Tab and Shift+Tab follow the screen: the top row, the page's header, the page, "Show the terminal", the
