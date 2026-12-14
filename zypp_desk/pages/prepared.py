@@ -5,7 +5,7 @@ command), "Simulate" and "Do it now…". Empty, it is a thin grey line. While so
 
 Taking out a change that others need asks first (TakeOutDialog), as the review of the queue always did."""
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QLocale, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QFontMetrics, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QToolButton,
                                QVBoxLayout, QWidget)
@@ -448,7 +448,7 @@ class PreparedSheet(QFrame):
             names = question.label("\n".join(more) if len(more) <= 400 else "\n".join(list(more[:400]) + ["…"]),
                                    small=True, selectable=True, font=mono())
             names.setVisible(False)
-            tv.addWidget(question.More(_("▸ Show them ({n})").format(n=len(more)), _("▾ Hide them"), names))
+            tv.addWidget(question.More(_("▸ Show them ({n})").format(n=QLocale().toString(len(more))), _("▾ Hide them"), names))
             tv.addWidget(names)
         h.addLayout(tv, 1)
         if cmds:
