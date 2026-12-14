@@ -857,8 +857,8 @@ def eol_findings(apps, eol, settings):
             parts.append(_("Protect it and save a copy in Applications, so you do not lose it."))
         out.append(finding(LOW if prot and copy else MEDIUM,
                            _("An app that is no longer maintained: {name}").format(name=name), " ".join(parts),
-                           "show-app", _("Show {name} in Applications").format(name=name) if len(name) <= 18
-                           else _("Show the app in Applications"), [message] if message else [],
+                           "show-app", _("Show {name} in Programs").format(name=name) if len(name) <= 18
+                           else _("Show the app in Programs"), [message] if message else [],
                            dict(app=app_id, name=name, protected=prot, copy=copy), weight=1, check="flatpak-eol"))
     return out
 
@@ -925,8 +925,8 @@ def check_duplicates(facts):
     return [finding(LOW, ngettext("{n} app installed twice", "{n} apps installed twice", n).format(n=n),
                     _("{names}: as a package and as a Flatpak app. Two copies take room and show twice in the "
                       "menu; keep the one you use.").format(names=_join(names)),
-                    "duplicates", _("Show {name} in Applications").format(name=names[0]) if len(names[0]) <= 18
-                    else _("Show the app in Applications"),
+                    "duplicates", _("Show {name} in Programs").format(name=names[0]) if len(names[0]) <= 18
+                    else _("Show the app in Programs"),
                     [_("{name}: package {package}, Flatpak {app}").format(name=e["name"], package=e["package"],
                                                                          app=fp["application"]) for e, fp in pairs],
                     dict(names=names, pairs=[(e["package"], fp["application"]) for e, fp in pairs]),

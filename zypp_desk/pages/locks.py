@@ -313,7 +313,7 @@ class LockCard(QWidget):
         v.addLayout(btns)
         self.prep_line = prepares_line(self)
         v.addWidget(self.prep_line)
-        self.b_show = button(_("Show in Packages"), "package-x-generic", self._show, parent=self)
+        self.b_show = button(_("Show in Programs"), "package-x-generic", self._show, parent=self)
         srow = QHBoxLayout()
         srow.addWidget(self.b_show)
         srow.addStretch(1)
@@ -410,9 +410,9 @@ class LockCard(QWidget):
                                    + "\n" + lock_command("unlock", lk))
         set_primary(self.b_main, False)  # it only prepares a change: never the green button
         name = lk["name"]
-        self.b_show.setText(_("Show {name} in Packages").format(name=amp(name)) if len(name) <= 20 and not
-                            pattern else _("Show in Packages"))
-        self.b_show.setToolTip(_("Opens Packages, searched for {name}.").format(name=name))
+        self.b_show.setText(_("Show {name} in Programs").format(name=amp(name)) if len(name) <= 20 and not
+                            pattern else _("Show in Programs"))
+        self.b_show.setToolTip(_("Opens Programs, searched for {name}.").format(name=name))
         self.b_main.show()
         self.prep_line.setVisible(not pend)  # taking a prepared change out acts at once: no grey line
         self.b_show.show()

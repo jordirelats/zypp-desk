@@ -666,7 +666,7 @@ class MaintenancePage(Page):
                          "prepare its removal.")
             return _("Asks first, then prepares the removal of the firmware this computer does not use.")
         if action in ("show-app", "duplicates"):
-            return _("Opens Applications, searched for {name}.").format(
+            return _("Opens Programs, searched for {name}.").format(
                 name=data.get("name") or (data.get("names") or [""])[0])
         if action == "vendor":
             return _("Shows which packages can go back to their repository's vendor, and asks before preparing "
@@ -676,7 +676,7 @@ class MaintenancePage(Page):
         if action == "keys":
             return _("Opens Signing keys, where each key says which repositories use it.")
         if action == "orphans":
-            return _("Opens Packages with the packages that no repository has (zypper packages --orphaned).")
+            return _("Opens Programs with the packages that no repository has (zypper packages --orphaned).")
         if action == "verify":
             return MAINTENANCE_BUTTONS["verify"][2] + "\n" + maintenance_step(["-n", "verify"]).display()
         return ""

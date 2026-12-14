@@ -348,7 +348,7 @@ class SourceCard(QWidget):
         lay.addWidget(lst, 1)
         if len(pkgs) > PACKAGES_SHOWN:
             lay.addWidget(muted(_("…and {n} more.").format(n=len(pkgs) - PACKAGES_SHOWN)))
-        show = button(_("Show it in Packages"), "edit-find", None)
+        show = button(pgettext("package", "Show it in Programs"), "edit-find", None)
         show.setEnabled(False)
         show.setToolTip(_("Choose a package in the list first."))
 
@@ -357,9 +357,9 @@ class SourceCard(QWidget):
             name = it.data(Qt.ItemDataRole.UserRole) if it else ""
             show.setEnabled(bool(name))
             if name:
-                show.setText(_("Show {name} in Packages").format(name=name) if len(name) <= 24 else
-                             _("Show it in Packages"))
-                show.setToolTip(_("Opens Packages with {name}: its versions, its files, what it needs. It changes "
+                show.setText(_("Show {name} in Programs").format(name=name) if len(name) <= 24 else
+                             pgettext("package", "Show it in Programs"))
+                show.setToolTip(_("Opens Programs with {name}: its versions, its files, what it needs. It changes "
                                   "nothing.").format(name=name))
         lst.currentItemChanged.connect(lambda *_a: chosen())
         show.clicked.connect(lambda: lst.currentItem() and page.show_package(lst.currentItem().data(

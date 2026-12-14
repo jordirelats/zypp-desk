@@ -614,8 +614,8 @@ class ComputerPage(Page):
             text = ngettext("{n} package that nothing needs", "{n} packages that nothing needs", n).format(n=n)
         if size:
             text += " · " + nice_bytes(size)
-        b = button(_("Show them in Packages"), None, self.show_unneeded)
-        b.setToolTip(_("Opens Packages with the packages that nothing needs any more (zypper packages --unneeded)."))
+        b = button(_("Show them in Programs"), None, self.show_unneeded)
+        b.setToolTip(_("Opens Programs with the packages that nothing needs any more (zypper packages --unneeded)."))
         return StateRow("edit-clear-all", title, text, GREEN if auto else ORANGE, [b],
                         details=[r["name"] for r in items])
 

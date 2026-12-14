@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, Q
                                QStyle, QStyledItemDelegate, QToolButton, QVBoxLayout, QWidget)
 
 from .. import apps, appicons, appimages, backend, host, webapps
-from ..i18n import _, ngettext
+from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
@@ -1896,10 +1896,10 @@ class AppsPage(Page):
                                   _("Go to the Flatpak page with {name} selected: its size, runtime and "
                                     "permissions.").format(name=name)))
         else:
-            rest.append(self._btn("app_show_packages", self._named(_("Show {name} in Packages"),
-                                                                   _("Show it in Packages"), name),
+            rest.append(self._btn("app_show_packages", self._named(_("Show {name} in Programs"),
+                                                                   pgettext("app", "Show it in Programs"), name),
                                   "package-x-generic", lambda: self._show_in_packages(a),
-                                  _("Go to Packages and search for {package}: its versions, dependencies and "
+                                  _("Go to Programs and search for {package}: its versions, dependencies and "
                                     "files.").format(package=a["package"])))
         self.mine_details.set_buttons(queued + rest, prepares=len(queued))
 
@@ -2204,10 +2204,10 @@ class AppsPage(Page):
         self.disc_details.set_buttons(btns, prepares=prepares)
 
     def _show_packages_btn(self, a):
-        return self._btn("disc_show_packages", self._named(_("Show {name} in Packages"), _("Show it in Packages"),
+        return self._btn("disc_show_packages", self._named(_("Show {name} in Programs"), pgettext("app", "Show it in Programs"),
                                                            a["name"]),
                          "package-x-generic", lambda: self._show_in_packages(a),
-                         _("Go to Packages and search for {package}: its versions, dependencies and files.").format(
+                         _("Go to Programs and search for {package}: its versions, dependencies and files.").format(
                              package=a["package"]))
 
     def _catalogue_rows(self, a, s, installed):
