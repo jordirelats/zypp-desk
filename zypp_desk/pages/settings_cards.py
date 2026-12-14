@@ -555,8 +555,9 @@ class TerminalCard(SettingsCard):
         if toggle is None or toggle is self._hooked:
             return
         self._hooked = toggle
-        toggle.toggled.connect(self._follow)
-        _quietly(self.sw_show, toggle.isChecked())
+        toggle.toggled.connect(self._follow)  # (only a click on it changes the setting)
+        # the setting, not whether the terminal shows now: it is hidden until something runs or it is asked for
+        _quietly(self.sw_show, self.ctx.settings.get("show_terminal", True))
 
     def _follow(self, on):
         if shiboken6.isValid(self):

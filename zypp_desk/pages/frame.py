@@ -10,11 +10,12 @@ goes too: the row never makes the window wider."""
 import shutil
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QFontMetrics
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
+from PySide6.QtGui import QFontMetrics, QPainter
+from PySide6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QSizePolicy, QStyle, QStyleOption,
+                               QToolButton, QWidget)
 
 from .. import APP_ID, host
-from ..i18n import _
+from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..ui import icon
 
@@ -43,41 +44,72 @@ SECTIONS["settings"] = ["settings"]
 NAMES = {key: name for key, name, _i, _p, _a in PLACES + CORNER}
 ICONS = {key: ic for key, _n, ic, _p, _a in PLACES + CORNER}
 
+# the keyboard focus is the same strong ring everywhere (the places, the cards, the green button): 2 px of the
+# highlight colour; where the border is 1 px, the padding gives 1 px back so that nothing moves
 PLACE_STYLE = (
-    "QFrame#place { border: 1px solid rgba(127,140,141,0.40); border-radius: 15px; background: palette(base); }"
-    "QFrame#place:hover { background: rgba(39,174,96,0.10); }"
-    "QFrame#place:focus { border: 2px solid palette(highlight); }"
-    "QFrame#place[current=\"true\"] { background: rgba(39,174,96,0.18); border: 1px solid rgba(39,174,96,0.80); }"
-    "QFrame#place[home=\"true\"] { border-color: rgba(29,153,243,0.55); }"
-    "QFrame#place[home=\"true\"][current=\"true\"] { background: rgba(29,153,243,0.14);"
-    " border: 1px solid rgba(29,153,243,0.85); }")
+    "QAbstractButton#place { border: 1px solid rgba(127,140,141,0.40); border-radius: 15px; background: palette(base); }"
+    "QAbstractButton#place:hover { background: rgba(39,174,96,0.10); }"
+    "QAbstractButton#place:pressed { background: rgba(39,174,96,0.28); }"
+    "QAbstractButton#place[current=\"true\"] { background: rgba(39,174,96,0.18); border: 1px solid rgba(39,174,96,0.80); }"
+    "QAbstractButton#place[home=\"true\"] { border-color: rgba(29,153,243,0.55); }"
+    "QAbstractButton#place[home=\"true\"][current=\"true\"] { background: rgba(29,153,243,0.14);"
+    " border: 1px solid rgba(29,153,243,0.85); }"
+    "QAbstractButton#place[home=\"true\"]:pressed { background: rgba(29,153,243,0.26); }"
+    # after the rules above, so that the place you are in shows the focus too
+    "QAbstractButton#place:focus { border: 2px solid palette(highlight); }")
 BADGE_STYLE = f"background: {GREEN}; color: white; border-radius: 9px; padding: 0px 6px; font-weight: 600;"
 NAV_STYLE = ("QToolButton { border: 1px solid rgba(127,140,141,0.35); border-radius: 6px; padding: 3px; }"
              "QToolButton:hover { background: rgba(39,174,96,0.10); }"
-             "QToolButton:disabled { border-color: rgba(127,140,141,0.18); }")
+             "QToolButton:pressed { background: rgba(39,174,96,0.28); }"
+             "QToolButton:disabled { border-color: rgba(127,140,141,0.18); }"
+             "QToolButton:focus { border: 2px solid palette(highlight); padding: 2px; }")
 CORNER_STYLE = ("QToolButton { border: 1px solid rgba(127,140,141,0.40); border-radius: 8px; padding: 4px; }"
                 "QToolButton:hover { background: rgba(39,174,96,0.10); }"
-                "QToolButton:checked { background: rgba(39,174,96,0.18); border-color: rgba(39,174,96,0.80); }")
+                "QToolButton:pressed { background: rgba(39,174,96,0.28); }"
+                "QToolButton[current=\"true\"] { background: rgba(39,174,96,0.18); border-color: rgba(39,174,96,0.80); }"
+                "QToolButton:focus { border: 2px solid palette(highlight); padding: 3px; }")
 CHIP_STYLE = ("QLabel { border: 1px solid rgba(127,140,141,0.30); border-radius: 11px; padding: 1px 9px;"
-              " background: palette(base); }")
+              " background: palette(base); }"
+              # a chip that opens a place (the disk, restart, the repositories): it reacts like the pills
+              "QLabel[link=\"true\"]:hover { background: rgba(39,174,96,0.10); border-color: rgba(39,174,96,0.60); }")
+TERM_STYLE = ("QToolButton { color: palette(placeholder-text); border: 2px solid transparent; border-radius: 6px;"
+              " padding: 0px 2px; }"
+              "QToolButton:hover { color: palette(text); }"
+              "QToolButton:pressed { color: palette(text); background: rgba(127,140,141,0.20); }"
+              "QToolButton:focus { border-color: palette(highlight); }")
 GAP = 6
 
 
-class PlaceButton(QFrame):
+def paint_styled(widget):
+    """Draw a button of its own with the style sheet's background, border and states (a QAbstractButton draws
+    nothing by itself): pressed while the mouse or Space holds it down."""
+    opt = QStyleOption()
+    opt.initFrom(widget)
+    if getattr(widget, "isDown", None) and widget.isDown():
+        opt.state |= QStyle.StateFlag.State_Sunken
+    p = QPainter(widget)
+    widget.style().drawPrimitive(QStyle.PrimitiveElement.PE_Widget, opt, p, widget)
+    p.end()
+
+
+class PlaceButton(QAbstractButton):
     """A place in the top row: its icon, its name and, for Updates, how many there are. A click (or Enter, Space)
-    opens it. compact: only the icon, the name in the tooltip."""
-    clicked = Signal()
+    opens it. compact: only the icon, the name in the tooltip. A button, so that a screen reader says what it is and
+    its name also when only the icon shows; a click counts only when the mouse is let go on it."""
 
     def __init__(self, key, name, icon_name, shortcut, parent=None):
         super().__init__(parent)
         self.key = key
         self.name = name
+        self.shortcut = shortcut
         self.setObjectName("place")
         self.setProperty("home", key == "home")
         self.setStyleSheet(PLACE_STYLE)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
         self.setFixedHeight(32)
+        self.setAccessibleName(name)
         h = QHBoxLayout(self)
         h.setContentsMargins(9, 0, 9, 0)
         h.setSpacing(6)
@@ -100,6 +132,22 @@ class PlaceButton(QFrame):
         self.setToolTip(tip)
         self.compact = False
         self.current = False
+        self._describe()
+        self._keep_width()
+
+    def _describe(self):
+        """What a screen reader says after the name: where you are, how many updates, the shortcut."""
+        parts = []
+        if self.current:
+            parts.append(_("the place you are in"))
+        n = self.badge.text() if self.badge.isVisibleTo(self) else ""
+        if n:
+            parts.append(ngettext("{n} to update", "{n} to update", int(n)).format(n=n) if n.isdigit() else n)
+        if self.shortcut:
+            parts.append(f"Alt+{self.shortcut}")
+        elif self.key == "home":
+            parts.append("Ctrl+K")
+        self.setAccessibleDescription(" · ".join(parts))
 
     def set_current(self, on):
         if on == self.current:
@@ -111,57 +159,79 @@ class PlaceButton(QFrame):
         self.label.setFont(f)
         self.style().unpolish(self)
         self.style().polish(self)
+        self._describe()
+        self._keep_width()
 
     def set_badge(self, text):
         self.badge.setText(str(text) if text else "")
         self.badge.setVisible(bool(text))
         if text:
             self.badge.setMinimumWidth(18)
+        self._describe()
+        self._keep_width()
         self.updateGeometry()
 
     def set_compact(self, on):
         self.compact = on
         self.label.setVisible(not on)
+        self._keep_width()
+
+    def _keep_width(self):
+        """Never narrower than what it shows: with its name, the width of the name in bold (the place you are in),
+        so that a bigger font does not cut the name ("Actualitzacion")."""
+        self.setMinimumWidth(self.compact_width() if self.compact else self.full_width())
 
     def full_width(self):
-        """The width it needs with its name (the label may be hidden now)."""
+        """The width it needs with its name (the label may be hidden now): the name in bold, the borders of the
+        style sheet and the 2 px of the focus ring."""
         m = self.layout().contentsMargins()
         f = self.label.font()
         f.setBold(True)  # the widest it gets: its name in bold when it is the current place
-        w = m.left() + m.right() + 18 + self.layout().spacing() + QFontMetrics(f).horizontalAdvance(self.name) + 2
+        fm = QFontMetrics(f)
+        text = max(fm.horizontalAdvance(self.name), fm.boundingRect(self.name).width())
+        w = m.left() + m.right() + 18 + self.layout().spacing() + text + 2 + 4
         if self.badge.isVisibleTo(self):
             w += self.layout().spacing() + self.badge.sizeHint().width()
         return w
 
     def compact_width(self):
         m = self.layout().contentsMargins()
-        w = m.left() + m.right() + 18
+        w = m.left() + m.right() + 18 + 4
         if self.badge.isVisibleTo(self):
             w += self.layout().spacing() + self.badge.sizeHint().width()
         return w
 
-    def mouseReleaseEvent(self, ev):
-        if ev.button() == Qt.MouseButton.LeftButton and self.rect().contains(ev.position().toPoint()):
-            self.clicked.emit()
-        super().mouseReleaseEvent(ev)
+    def paintEvent(self, ev):
+        paint_styled(self)
 
     def keyPressEvent(self, ev):
-        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-            self.clicked.emit()
+        # Space presses it like any button (and shows it pressed); Enter too
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not ev.isAutoRepeat():
+            self.animateClick()
             return
         super().keyPressEvent(ev)
 
 
 def _corner_button(name, icon_name, parent):
+    """Settings or Help, at the right of the top row: an icon. Not a checkable button (a screen reader would call it
+    a check box): the place you are in shows with the property "current"."""
     b = QToolButton(parent)
     b.setIcon(icon(icon_name, "configure"))
     b.setIconSize(QSize(20, 20))
-    b.setCheckable(True)
     b.setAutoRaise(False)
     b.setStyleSheet(CORNER_STYLE)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     b.setFixedSize(34, 32)
+    b.setAccessibleName(name)
     return b
+
+
+def set_current_prop(widget, on):
+    if bool(widget.property("current")) == bool(on):
+        return
+    widget.setProperty("current", bool(on))
+    widget.style().unpolish(widget)
+    widget.style().polish(widget)
 
 
 class TopBar(QFrame):
@@ -192,11 +262,16 @@ class TopBar(QFrame):
         self.b_back = QToolButton(self)
         self.b_back.setIcon(icon("go-previous"))
         self.b_back.setToolTip(_("Back (Alt+←)"))
+        self.b_back.setAccessibleName(_("Back"))
+        self.b_back.setAccessibleDescription(_("the page you opened before") + " · Alt+←")
         self.b_fwd = QToolButton(self)
         self.b_fwd.setIcon(icon("go-next"))
         self.b_fwd.setToolTip(_("Forward (Alt+→)"))
+        self.b_fwd.setAccessibleName(_("Forward"))
+        self.b_fwd.setAccessibleDescription(_("the page you came back from") + " · Alt+→")
         for b, sig in ((self.b_back, self.back), (self.b_fwd, self.forward)):
             b.setStyleSheet(NAV_STYLE)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setIconSize(QSize(16, 16))
             b.setFixedSize(28, 28)
             b.setEnabled(False)
@@ -209,7 +284,7 @@ class TopBar(QFrame):
         self.places = {}
         for key, name, ic, _pages, alt in PLACES:
             b = PlaceButton(key, name, ic, alt, self)
-            b.clicked.connect(lambda k=key: self.place_chosen.emit(k))
+            b.clicked.connect(lambda _c=False, k=key: self.place_chosen.emit(k))
             h.addWidget(b)
             self.places[key] = b
         h.addStretch(1)
@@ -217,6 +292,8 @@ class TopBar(QFrame):
         for key, name, ic, _pages, _alt in CORNER:
             b = _corner_button(name, ic, self)
             b.setToolTip(_("Help (F1)") if key == "help" else name)
+            if key == "help":
+                b.setAccessibleDescription("F1")
             b.clicked.connect(lambda _c=False, k=key: self.place_chosen.emit(k))
             h.addWidget(b)
             self.corner[key] = b
@@ -226,7 +303,9 @@ class TopBar(QFrame):
         for k, b in self.places.items():
             b.set_current(k == place)
         for k, b in self.corner.items():
-            b.setChecked(k == place)
+            set_current_prop(b, k == place)
+            b.setAccessibleDescription(", ".join(x for x in (_("the place you are in") if k == place else "",
+                                                               "F1" if k == "help" else "") if x))
 
     def set_history(self, can_back, can_fwd):
         self.b_back.setEnabled(can_back)
@@ -282,14 +361,25 @@ def dot(color, text):
 
 class TextLabel(QLabel):
     """A label whose text() is the plain words, also when it shows them as a chip with a dot (tests and the
-    window's title read it)."""
+    window's title read it). A screen reader hears the plain words, not the dot. set_target(): a click opens a
+    place (the hand, and the hover of the pills)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._plain = ""
+        self._target = None
+        self._target_tip = ""
 
     def text(self):  # noqa: D401
         return self._plain
+
+    def set_target(self, slot, tip=""):
+        """A click on the chip calls slot (None: it is only a label)."""
+        self._target, self._target_tip = slot, tip
+        self.setProperty("link", slot is not None)
+        self.setCursor(Qt.CursorShape.PointingHandCursor if slot is not None else Qt.CursorShape.ArrowCursor)
+        self.style().unpolish(self)
+        self.style().polish(self)
 
     def set_plain(self, color, text, tip=""):
         self._plain = text
@@ -297,8 +387,18 @@ class TextLabel(QLabel):
             self.hide()
             return
         super().setText(dot(color, text))
-        self.setToolTip(tip or text)
+        tip = tip or text
+        self.setToolTip(tip + ("\n" + self._target_tip if self._target is not None and self._target_tip else ""))
+        self.setAccessibleName(text)
+        self.setAccessibleDescription(self._target_tip if self._target is not None else "")
         self.show()
+
+    def mouseReleaseEvent(self, ev):
+        if (self._target is not None and ev.button() == Qt.MouseButton.LeftButton
+                and self.rect().contains(ev.position().toPoint())):
+            self._target()
+            return
+        super().mouseReleaseEvent(ev)
 
     def setText(self, text):  # (as a QLabel: the words, with the usual green dot)
         self.set_plain(GREEN, text)
@@ -338,15 +438,23 @@ class StatusLine(QFrame):
         self.term.setCheckable(True)
         self.term.setAutoRaise(True)
         self.term.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.term.setStyleSheet("QToolButton { color: palette(placeholder-text); border: none; padding: 2px 4px; }"
-                                "QToolButton:hover { color: palette(text); }")
+        self.term.setStyleSheet(TERM_STYLE)
         self.term.toggled.connect(self._term_text)
         self._term_text(False)
         h.addWidget(self.term)
 
     def _term_text(self, on):
+        """The words say what a click does: they follow whether the terminal shows (MainWindow keeps the button
+        checked exactly while it shows)."""
         self.term.setText(_("Hide the terminal ▾") if on else _("Show the terminal ▴"))
+        self.term.setAccessibleName(_("Hide the terminal") if on else _("Show the terminal"))
         self.term.setToolTip(_("zypper's own output, under the page: what it says, line by line."))
+
+    def set_targets(self, open_place):
+        """A click on a chip opens the place where it is looked after: the restart and the disk in Computer, the
+        repositories in Sources (the package manager and "open the window again" are only words)."""
+        for chip, place in ((self.restart, "computer"), (self.disk, "computer"), (self.repos, "sources")):
+            chip.set_target(lambda p=place: open_place(p), _("Click: opens {place}.").format(place=NAMES[place]))
 
     def set_chip(self, chip, color, text, tip=""):
         chip.set_plain(color, text, tip)
@@ -400,8 +508,11 @@ class StatusLine(QFrame):
 SECTION_STYLE = ("QToolButton { border: 1px solid rgba(127,140,141,0.45); border-radius: 14px; padding: 3px 12px;"
                  " background: palette(base); }"
                  "QToolButton:hover { background: rgba(29,153,243,0.10); }"
+                 "QToolButton:pressed { background: rgba(29,153,243,0.26); }"
                  "QToolButton:checked { background: #1d99f3; color: white; border-color: #1d99f3; }"
-                 "QToolButton:disabled { color: palette(placeholder-text); }")
+                 "QToolButton:disabled { color: palette(placeholder-text); }"
+                 "QToolButton:focus { border: 2px solid palette(highlight); padding: 2px 11px; }"
+                 "QToolButton:checked:focus { border-color: #0a5c99; }")
 
 
 class Sections(QWidget):

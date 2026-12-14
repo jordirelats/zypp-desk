@@ -3,10 +3,10 @@
 
 import html
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt
-from PySide6.QtGui import QFontDatabase, QIcon
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLayout, QMessageBox, QPushButton, QSizePolicy,
-                               QSplitter, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QFontDatabase, QIcon, QPainter, QPalette, QPen
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFrame, QHBoxLayout, QLabel, QLayout, QListView,
+                               QMessageBox, QPushButton, QSizePolicy, QSplitter, QToolButton, QVBoxLayout, QWidget)
 
 
 def icon(*names):
@@ -110,6 +110,7 @@ class Chip(QToolButton):
         self.setCheckable(True)
         self.setChecked(checked)
         self.setProperty("chip", True)  # the look is in style.py (QToolButton[chip="true"])
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
 
 
 class FlowLayout(QLayout):
@@ -296,3 +297,105 @@ def row(*widgets, stretch_at=None):
         else:
             h.addWidget(x, 1 if i == stretch_at else 0)
     return w
+
+
+# ------------------------------------------------------------------ the keyboard focus in lists
+class _RowRing(QWidget):
+    """Over a list's viewport: a frame of 2 px of the highlight colour around the current row, while the list has
+    the keyboard focus (the rows are drawn by delegates of their own, which do not show the focus). It lets the
+    mouse through, and it hides when the list is clicked."""
+
+    def __init__(self, view):
+        super().__init__(view)
+        self.view = view
+        self._last = None
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.hide()
+        view.installEventFilter(self)
+        view.viewport().installEventFilter(self)
+
+    def ring_rect(self):
+        view = self.view
+        idx = view.currentIndex()
+        if not idx.isValid():
+            return None
+        r = view.visualRect(idx)
+        if r.isEmpty():
+            return None
+        if not isinstance(view, QListView) or view.viewMode() == QListView.ViewMode.ListMode:
+            r = QRect(0, r.y(), view.viewport().width(), r.height())  # the whole row
+        return r if r.intersects(view.viewport().rect()) else None
+
+    def follow(self):
+        self.setGeometry(self.view.viewport().geometry())
+        self.raise_()
+        self._last = self.ring_rect()
+        self.update()
+
+    def appear(self):
+        self.follow()
+        self.show()
+
+    def eventFilter(self, obj, ev):
+        t = ev.type()
+        if obj is self.view:
+            if t == QEvent.Type.KeyPress and self.view.hasFocus():
+                if not self.isVisible():
+                    self.appear()
+            elif t == QEvent.Type.FocusOut:
+                self.hide()
+            elif t in (QEvent.Type.Resize, QEvent.Type.Show) and self.isVisible():
+                self.follow()
+        else:  # the viewport
+            if t == QEvent.Type.MouseButtonPress:
+                self.hide()
+            elif t == QEvent.Type.Paint and self.isVisible():
+                # the rows moved (scroll, another current row, a new model): draw the frame again, only when it
+                # moves (this frame is not opaque: drawing it paints the viewport under it again)
+                if self.ring_rect() != self._last:
+                    self._last = self.ring_rect()
+                    self.update()
+            elif t == QEvent.Type.Resize and self.isVisible():
+                self.follow()
+        return False
+
+    def paintEvent(self, ev):
+        r = self.ring_rect()
+        self._last = r
+        if r is None:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(self.palette().color(QPalette.ColorRole.Highlight), 2))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(r).adjusted(1.5, 1.5, -1.5, -1.5), 4, 4)
+        p.end()
+
+
+class _FocusRings(QObject):
+    """Shows _RowRing on a list that gets the focus from the keyboard (Tab, a shortcut), not from a click."""
+
+    def __init__(self, app):
+        super().__init__(app)
+        app.focusChanged.connect(self._changed)
+
+    def _changed(self, old, new):
+        if not isinstance(new, QAbstractItemView):
+            return
+        if new.window().windowType() == Qt.WindowType.Popup:  # the list of a combo box or a completer
+            return
+        ring = new.findChild(_RowRing, options=Qt.FindChildOption.FindDirectChildrenOnly)
+        if ring is None:
+            ring = _RowRing(new)
+        if QApplication.mouseButtons() == Qt.MouseButton.NoButton:
+            ring.appear()
+
+
+def install_focus_rings():
+    """Once for the application: lists show where the keyboard is."""
+    app = QApplication.instance()
+    if app is not None and getattr(app, "_zd_focus_rings", None) is None:
+        app._zd_focus_rings = _FocusRings(app)

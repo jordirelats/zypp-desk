@@ -13,8 +13,8 @@ import os
 import time
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
-from PySide6.QtWidgets import (QButtonGroup, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu,
-                               QRadioButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QLineEdit, QMenu, QRadioButton, QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import VERSION, host, question, remote, tasks
 from ..i18n import _
@@ -119,9 +119,10 @@ def back_home(win):
 
 
 # ------------------------------------------------------------------ the switcher at the top of the sidebar
-class Switcher(QFrame):
+class Switcher(QAbstractButton):
     """Which computer this window looks after. A click (or Space, Enter) opens the menu. compact: one line (the top
-    row of the window), the second line in the tooltip."""
+    row of the window), the second line in the tooltip. A button: a screen reader says its name, and a click counts
+    only when the mouse is let go on it."""
 
     def __init__(self, win, parent=None, compact=False):
         super().__init__(parent)
@@ -129,15 +130,18 @@ class Switcher(QFrame):
         self.setObjectName("switcher")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         mode = mode_of(win)
         if mode:
-            self.setStyleSheet(f"QFrame#switcher {{ border: 1px solid rgba({BLUE_RGB},0.7); border-radius: 8px;"
+            self.setStyleSheet(f"QAbstractButton#switcher {{ border: 1px solid rgba({BLUE_RGB},0.7); border-radius: 8px;"
                                f" background: rgba({BLUE_RGB},0.14); }}"
-                               "QFrame#switcher:focus { border: 2px solid palette(highlight); }")
+                               f"QAbstractButton#switcher:pressed {{ background: rgba({BLUE_RGB},0.28); }}"
+                               "QAbstractButton#switcher:focus { border: 2px solid palette(highlight); }")
         else:
-            self.setStyleSheet("QFrame#switcher { border: 1px solid rgba(127,140,141,0.40); border-radius: 8px; }"
-                               "QFrame#switcher:hover { background: rgba(39,174,96,0.10); }"
-                               "QFrame#switcher:focus { border: 2px solid palette(highlight); }")
+            self.setStyleSheet("QAbstractButton#switcher { border: 1px solid rgba(127,140,141,0.40); border-radius: 8px; }"
+                               "QAbstractButton#switcher:hover { background: rgba(39,174,96,0.10); }"
+                               "QAbstractButton#switcher:pressed { background: rgba(39,174,96,0.28); }"
+                               "QAbstractButton#switcher:focus { border: 2px solid palette(highlight); }")
         h = QHBoxLayout(self)
         h.setContentsMargins(8, 0 if compact else 5, 8, 0 if compact else 5)
         h.setSpacing(6 if compact else 8)
@@ -166,16 +170,20 @@ class Switcher(QFrame):
         h.addWidget(QLabel("▾", self))
         tip = _("Which computer you look after. Click to choose another computer at home (over SSH).")
         self.setToolTip(f"{name} ({sub})\n{tip}" if compact else tip)
+        self.setAccessibleName(name)
+        self.setAccessibleDescription(f"{sub}. {tip}")
+        self.clicked.connect(lambda _c=False: self.open_menu())
 
-    def mouseReleaseEvent(self, ev):
-        if ev.button() == Qt.MouseButton.LeftButton:
-            self.open_menu()
+    def paintEvent(self, ev):
+        from .frame import paint_styled
+        paint_styled(self)
 
     def keyPressEvent(self, ev):
-        if ev.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self.open_menu()
-        else:
-            super().keyPressEvent(ev)
+        # Space presses it like any button; Enter too
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not ev.isAutoRepeat():
+            self.click()
+            return
+        super().keyPressEvent(ev)
 
     def build_menu(self):
         win = self.win
@@ -288,17 +296,27 @@ class ConnectDialog(question.Question):
         g.setContentsMargins(0, 0, 0, 0)
         g.setHorizontalSpacing(10)
         g.setVerticalSpacing(6)
-        g.addWidget(QLabel(_("Computer:")), 0, 0)
+        l_addr = QLabel(_("Computer:"))
+        g.addWidget(l_addr, 0, 0)
         addr = QComboBox()
         addr.setEditable(True)
         addr.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         addr.setMinimumWidth(260)
         addr.lineEdit().setPlaceholderText(_("for example ideapad.local"))
+        # a screen reader says what the field is (its label), not only "editable text"
+        l_addr.setBuddy(addr)
+        addr.setAccessibleName(_("Computer"))
+        addr.lineEdit().setAccessibleName(_("Computer"))
+        addr.setAccessibleDescription(_("its name or address on the home network, for example ideapad.local"))
         g.addWidget(addr, 0, 1)
         where = _small("")
         g.addWidget(where, 0, 2)
-        g.addWidget(QLabel(_("User:")), 1, 0)
+        l_user = QLabel(_("User:"))
+        g.addWidget(l_user, 1, 0)
         user = QLineEdit(computer.get("user") or os.environ.get("USER") or "")
+        l_user.setBuddy(user)
+        user.setAccessibleName(_("User"))
+        user.setAccessibleDescription(_("your user on that computer"))
         g.addWidget(user, 1, 1)
         g.addWidget(_small(_("your user on that computer")), 1, 2)
         g.setColumnStretch(2, 1)
@@ -344,8 +362,12 @@ class ConnectDialog(question.Question):
 
     # ------------------------------------------------------------ the fields
     def _fill_addresses(self, computer):
+        """The computers you connected to first, then the hosts of ~/.ssh/config and the ones found on the network
+        (_discovered), in the list. Only a computer you connected to before is written in the field: a host of
+        ~/.ssh/config may be anything (a router, a server at work)."""
         seen = set()
-        for c in remote.known(self.win.settings):
+        known = remote.known(self.win.settings)
+        for c in known:
             if c["address"] not in seen:
                 seen.add(c["address"])
                 self.addr.addItem(icon("computer-laptop"), c["address"], c.get("name") or "")
@@ -353,7 +375,7 @@ class ConnectDialog(question.Question):
             if h not in seen:
                 seen.add(h)
                 self.addr.addItem(icon("network-server"), h, "")
-        self.addr.setCurrentText(computer.get("address") or (self.addr.itemText(0) if self.addr.count() else ""))
+        self.addr.setCurrentText(computer.get("address") or (known[0]["address"] if known else ""))
 
     def _discovered(self, found, error):
         if error or not found:
@@ -363,8 +385,8 @@ class ConnectDialog(question.Question):
         for c in found:
             if c["address"] not in have:
                 self.addr.addItem(icon("network-workgroup", "computer"), c["address"], c["name"])
-        if not current and found:
-            self.addr.setCurrentText(found[0]["address"])
+        if self.addr.currentText() != current:  # the first item of an empty list would take the field
+            self.addr.setEditText(current)
         self._changed()
 
     def address(self):

@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 GREEN = "#27ae60"
 GREEN_DARK = "#1c9450"
 BLUE = "#1d99f3"
+BLUE_DARK = "#0a5c99"
 ORANGE = "#f67400"
 RED = "#da4453"
 PURPLE = "#9b59b6"
@@ -47,8 +48,14 @@ QListWidget#sidebar QScrollBar::add-page:vertical, QListWidget#sidebar QScrollBa
 
 /* small rounded toggle buttons (search options, filters): a border that shows in light and dark */
 QToolButton[chip="true"] {{ border: 1px solid rgba(127, 140, 141, 0.45); border-radius: 10px; padding: 2px 9px; }}
+/* they react to the mouse like the pills of the places' sections: a tint on hover, darker while pressed */
+QToolButton[chip="true"]:hover {{ background: rgba(29, 153, 243, 0.10); }}
+QToolButton[chip="true"]:pressed {{ background: rgba(29, 153, 243, 0.26); }}
 QToolButton[chip="true"]:checked {{ background: palette(highlight); color: palette(highlighted-text);
   border-color: palette(highlight); }}
+/* the keyboard focus: 2 px of the highlight colour, the padding gives 1 px back so that nothing moves */
+QToolButton[chip="true"]:focus {{ border: 2px solid palette(highlight); padding: 1px 8px; }}
+QToolButton[chip="true"]:checked:focus {{ border-color: {BLUE_DARK}; }}
 
 /* cards */
 QFrame#card {{ border: 1px solid rgba(127, 140, 141, 0.35); border-radius: 12px; background: palette(base); }}

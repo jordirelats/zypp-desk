@@ -46,7 +46,7 @@ from .terminal import TerminalPanel
 from .style import ORANGE
 from .txqueue import (PKG_KINDS, REVIEW_GROUP_FROM, Action, Needs, TxQueue, describe_actions, grouped,
                       installed_names, is_file_target, pkg_ident, quoted, repo_info, repo_name, step_actions)
-from .ui import FlowLayout, error_box, icon, info_box, mono
+from .ui import FlowLayout, error_box, icon, info_box, install_focus_rings, mono
 
 def version_on_disk():
     """The VERSION of the Zypp Desk files on disk now (updating the package replaces them), or None."""
@@ -56,6 +56,16 @@ def version_on_disk():
         return None
     m = re.search(r'^VERSION\s*=\s*"([^"]+)"', text, re.M)
     return m[1] if m else None
+
+
+def _unique_keys(*keys):
+    """The key sequences of a shortcut, each one once (a QKeySequence, or a standard key with all its sequences)."""
+    out = []
+    for k in keys:
+        for seq in (QKeySequence.keyBindings(k) if isinstance(k, QKeySequence.StandardKey) else [k]):
+            if not seq.isEmpty() and seq not in out:
+                out.append(seq)
+    return out
 
 
 def and_list(names):
@@ -490,11 +500,14 @@ class MainWindow(QMainWindow):
             sa = QScrollArea(self)
             sa.setWidgetResizable(True)
             sa.setFrameShape(QFrame.Shape.NoFrame)
+            sa.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # not a stop of Tab: the wheel and its bar still scroll it
             sa.setWidget(p)
             self._wrap[cls.key] = sa
             self.stack.addWidget(sa)
         # when what is known about the programs from the web changes, the list of updates looks again
         self.pages["websources"].sources_changed.connect(self.pages["updates"]._web_changed)
+
+        install_focus_rings()  # the lists show the keyboard focus on their current row (ui._RowRing)
 
         # ------------------------------------------------ the frame (2.0): no sidebar. At the top the places, under
         # them how the computer is; in a place, its sections; at the bottom the prepared changes, always in sight
@@ -508,9 +521,13 @@ class MainWindow(QMainWindow):
         self.topbar.back.connect(self.go_back)
         self.topbar.forward.connect(self.go_forward)
         self.statusline = frame.StatusLine(self)
+        self.statusline.set_targets(self.go_place)
         self.status_lbl = self.statusline.manager
+        self._idle_status = None  # what the package manager chip said before a run: back at once when it ends
         self.term_toggle = self.statusline.term
-        self.term_toggle.setChecked(self.settings["show_terminal"])
+        # checked exactly while the terminal shows (its words say what a click does); a click also keeps the choice
+        # in the setting "show_terminal". It shows the first time something runs, or when asked
+        self.term_toggle.setChecked(False)
         self.term_toggle.toggled.connect(self._toggle_terminal)
         self._current = None
         self._history, self._ahead = [], []  # the pages seen before and after, for ‹ and ›
@@ -550,8 +567,12 @@ class MainWindow(QMainWindow):
         self.split.addWidget(self.terminal)
         self.split.setStretchFactor(0, 3)
         self.split.setStretchFactor(1, 2)
+        # neither folds away when the line between them is dragged too far: a terminal folded to 0 px could not
+        # be brought back with "Show the terminal"
+        self.split.setCollapsible(0, False)
+        self.split.setCollapsible(1, False)
         self.terminal.hide_requested.connect(lambda: self.term_toggle.setChecked(False))
-        self.terminal.setVisible(self.settings["show_terminal"])
+        self.terminal.setVisible(False)
 
         central = QWidget(self)
         rv = QVBoxLayout(central)
@@ -595,14 +616,18 @@ class MainWindow(QMainWindow):
                                                                    self.pages["programs"].focus_search()))
         QShortcut(QKeySequence(QKeySequence.StandardKey.HelpContents), self, activated=lambda: self.go("help"))
         # the places: Alt+0 ("What do you want to do?"), Alt+1…5; Ctrl+K the search; Alt+← and Alt+→ back and
-        # forward
+        # forward. One shortcut for each, with every key it has: two shortcuts with the same key (Alt+← is also
+        # the system's "Back") would cancel each other and do nothing
         for key, _name, _ic, _pages, alt in frame.PLACES:
-            QShortcut(QKeySequence(f"Alt+{alt}"), self, activated=lambda k=key: self.go_place(k))
+            QShortcut(QKeySequence(f"Alt+{alt}"), self, activated=lambda k=key: self.go_place(k, keyboard=True))
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self.focus_search)
-        QShortcut(QKeySequence("Alt+Left"), self, activated=self.go_back)
-        QShortcut(QKeySequence("Alt+Right"), self, activated=self.go_forward)
-        QShortcut(QKeySequence(QKeySequence.StandardKey.Back), self, activated=self.go_back)
-        QShortcut(QKeySequence(QKeySequence.StandardKey.Forward), self, activated=self.go_forward)
+        for keys, slot in (((QKeySequence("Alt+Left"), QKeySequence.StandardKey.Back),
+                            lambda: self.go_back(keyboard=True)),
+                           ((QKeySequence("Alt+Right"), QKeySequence.StandardKey.Forward),
+                            lambda: self.go_forward(keyboard=True))):
+            sc = QShortcut(self)
+            sc.setKeys(_unique_keys(*keys))
+            sc.activated.connect(slot)
         self.status_timer = QTimer(self)
         self.status_timer.timeout.connect(self.update_status)
         self.status_timer.start(30000)
@@ -611,6 +636,10 @@ class MainWindow(QMainWindow):
         self._refresh_pkgs()  # (update_status already started it: then nothing more)
         run_async(websources.clean_downloads, on_done=lambda _r, _e: None)
         self.go("home")
+        # at the start the keyboard is in the search of "What do you want to do?" (it says "type a few letters")
+        home_field = getattr(self.pages["home"], "search", None)
+        if home_field is not None:
+            home_field.setFocus(Qt.FocusReason.OtherFocusReason)
         self.terminal.view.note(_("zypper's own output appears here while it works."), "info")
         # way 1: from afar nobody else can ask for the administrator password: this window's own agent asks. Here,
         # the same when the desktop has no agent of its own (IceWM, Sway…: pkagent.session_agent, in a thread)
@@ -687,8 +716,6 @@ class MainWindow(QMainWindow):
         if filters:
             self.page_title.setVisible(False)
             self.page_icon.setVisible(False)
-        # an empty terminal only takes room: it appears the first time something runs, and then stays
-        self.terminal.setVisible(self.term_toggle.isChecked() and (self.runner.busy or self._terminal_used))
         page.activated()
         if run_routine and key == "updates":
             # the tray and the command line: the same as the green button, which asks first when some rows of
@@ -706,31 +733,184 @@ class MainWindow(QMainWindow):
         self.go("programs")
         self.pages["programs"].open_list(key)
 
-    def go_place(self, place):
-        """A place of the top row: the section last open in it, else its first one."""
+    def go_place(self, place, keyboard=False):
+        """A place of the top row: the section last open in it, else its first one. The place you are in, chosen
+        again: the page goes back to its start (its search emptied: clear_search, when it has one). keyboard (a
+        shortcut, or the place pressed with Space or Enter): the focus goes to the first control of the page."""
         keys = [k for k in self.frame.SECTIONS.get(place, ()) if k not in self.unavailable]
         if not keys:
             return
+        fw = QApplication.focusWidget()
+        keyboard = keyboard or (fw is not None and self.topbar.isAncestorOf(fw))
+        again = self._current is not None and self.frame.PLACE_OF.get(self._current) == place
         key = self._last_in_place.get(place)
-        self.go(key if key in keys else keys[0])
+        key = key if key in keys else keys[0]
+        self.go(key)
+        page = self.pages[key]
+        if again and callable(getattr(page, "clear_search", None)):
+            page.clear_search()
+        elif keyboard:
+            self._focus_page(key)
 
-    def go_back(self):
+    def go_back(self, keyboard=False):
         while self._history:
             key = self._history.pop()
             if key in self.pages and key not in self.unavailable:
                 if self._current is not None:
                     self._ahead.append(self._current)
                 self.go(key, _nav=True)
+                if keyboard:
+                    self._focus_page(key, only_if_lost=True)
                 return
 
-    def go_forward(self):
+    def go_forward(self, keyboard=False):
         while self._ahead:
             key = self._ahead.pop()
             if key in self.pages and key not in self.unavailable:
                 if self._current is not None:
                     self._history.append(self._current)
                 self.go(key, _nav=True)
+                if keyboard:
+                    self._focus_page(key, only_if_lost=True)
                 return
+
+    def _focus_page(self, key, only_if_lost=False):
+        """The keyboard on the first control of a page (its search field when it has one). only_if_lost: only when
+        the focus is nowhere useful (no widget, a hidden one, or the page's frame)."""
+        if only_if_lost:
+            fw = QApplication.focusWidget()
+            if fw is not None and fw.isVisible() and fw not in self._wrap.values():
+                return
+        page = self.pages[key]
+        if key == "home":
+            field = getattr(page, "search", None)
+            if field is not None:
+                field.setFocus(Qt.FocusReason.ShortcutFocusReason)
+                return
+        own = getattr(page, "focus_search", None) or getattr(page, "focus_first", None)
+        if callable(own):
+            own()
+            return
+        wrap = self._wrap[key]
+        for w in self._tab_stops():
+            if wrap.isAncestorOf(w):
+                w.setFocus(Qt.FocusReason.TabFocusReason)
+                now = QApplication.focusWidget()
+                if now is not None and now.isVisible() and wrap.isAncestorOf(now):
+                    return
+
+    # ------------------------------------------------ the order of Tab
+    def _tab_stops(self):
+        """Every control of the window that Tab can reach now, in the order of the focus chain (the order they were
+        made): visible, enabled, and taking the focus from Tab. A control that hands its focus to another one (a tab
+        widget to its tab bar) is there too: moving to it may not move the focus, and then Tab goes on to the next.
+        (Never focusProxy() here: with PySide 6.12, calling it on the whole chain made Python's collector crash a
+        moment later.)"""
+        flag = (Qt.FocusPolicy.TabFocus
+                if QApplication.styleHints().tabFocusBehavior() == Qt.TabFocusBehavior.TabFocusAllControls
+                else Qt.FocusPolicy.StrongFocus)
+        fv = flag.value
+        out = []
+        w = self.nextInFocusChain()
+        guard = 0
+        while w is not None and w is not self and guard < 100000:
+            guard += 1
+            # the cheap test first: most of the chain is on the pages that are not shown
+            if w.isVisibleTo(self) and (w.focusPolicy().value & fv) == fv and w.isEnabled() and w.window() is self:
+                out.append(w)
+            w = w.nextInFocusChain()
+        return out
+
+    def _tab_regions(self):
+        """The parts of the window in the order Tab visits them: the top row, the band of another computer, the
+        page's header, the work strip, the band after a change, the page, "Show the terminal" (with the status
+        line), the terminal, the prepared changes. While the sheet of the prepared changes is open: only the sheet
+        and the bar under it (the rest is under its shade). sort: the controls in the order they are on the screen
+        (top to bottom, left to right) instead of the order they were made."""
+        sheet = self.prepared.sheet
+        if sheet.isVisible():
+            return [(sheet, False), (self.prepared, True)]
+        regions = [(self.topbar, True)]
+        if self.remote_band is not None:
+            regions.append((self.remote_band, True))
+        regions += [(self.header, True), (self.workstrip, False), (self.op_band, False)]
+        wrap = self._wrap.get(self._current)
+        if wrap is not None:
+            regions.append((wrap, False))
+        regions += [(self.statusline, True), (self.terminal, False), (self.prepared, True)]
+        return regions
+
+    def focusNextPrevChild(self, next_):
+        """Tab and Shift+Tab follow the screen: the top row, the page's header, the page, "Show the terminal", the
+        terminal, the bar of the prepared changes (and round again). Inside the page, the page's own order. Qt also
+        calls this when the widget with the focus is being hidden or disabled (a page changes, a button greys): then
+        Qt's own way, untouched (the focus chain is changing under it)."""
+        fw = QApplication.focusWidget()
+        if (getattr(self, "_tabbing", False) or not hasattr(self, "prepared")
+                or (fw is not None and (not fw.isVisible() or not fw.isEnabled() or fw.window() is not self))):
+            return super().focusNextPrevChild(next_)
+        self._tabbing = True
+        try:
+            return self._tab_to(next_)
+        finally:
+            self._tabbing = False
+
+    def _tab_to(self, next_):
+        try:
+            stops = self._tab_stops()
+            order = []
+            for region, by_place in self._tab_regions():
+                if region is None or not region.isVisible():
+                    continue
+                inside = [w for w in stops if region.isAncestorOf(w)]
+                if by_place:
+                    def where(w, r=region):
+                        p = w.mapTo(r, w.rect().center())
+                        return (p.y() // 16, p.x())
+                    inside.sort(key=where)
+                order += inside
+        except RuntimeError:  # (a widget being deleted)
+            return super().focusNextPrevChild(next_)
+        if not order:
+            return super().focusNextPrevChild(next_)
+        fw = QApplication.focusWidget()
+        n, d = len(order), (1 if next_ else -1)
+        if fw in order:
+            start = order.index(fw) + d
+        else:
+            # the focus is somewhere Tab does not stop (a click, a hidden page): the next stop in the focus chain
+            # from there that is in the order; else the first (or last) one
+            start = 0 if next_ else n - 1
+            w, step = fw, 0
+            while w is not None and step < 100000:
+                step += 1
+                w = w.nextInFocusChain() if next_ else w.previousInFocusChain()
+                if w is fw or w is None:
+                    break
+                if w in order:
+                    start = order.index(w)
+                    break
+        reason = Qt.FocusReason.TabFocusReason if next_ else Qt.FocusReason.BacktabFocusReason
+        target = None
+        for k in range(n):
+            cand = order[(start + k * d) % n]
+            cand.setFocus(reason)
+            now = QApplication.focusWidget()
+            # a control that hands the focus to the one that already had it, or to a hidden one: the next stop
+            if now is not None and now is not fw and now.isVisible() and now.isEnabled():
+                target = now
+                break
+        if target is None:
+            if fw is not None and fw.isVisible():
+                fw.setFocus(reason)
+            return True
+        # in sight: a control further down a page that scrolls
+        parent = target.parentWidget()
+        while parent is not None and parent is not self:
+            if isinstance(parent, QScrollArea) and parent.widget() is not None and parent.widget().isAncestorOf(target):
+                parent.ensureWidgetVisible(target, 20, 20)
+            parent = parent.parentWidget()
+        return True
 
     def focus_search(self):
         """Ctrl+K: "What do you want to do?" with its search field ready to type in."""
@@ -794,15 +974,40 @@ class MainWindow(QMainWindow):
             self.topbar.set_badge("updates", text)
 
     def show_terminal(self):
-        """Bring the terminal in (a download or a run writes there)."""
+        """Bring the terminal in (a download or a run writes there). The setting does not change: only a click on
+        "Show the terminal" (or the switch in Settings) does."""
         self._terminal_used = True
-        self.term_toggle.setChecked(True)
-        self.terminal.setVisible(True)
+        self._set_terminal(True)
+
+    def _set_terminal(self, on):
+        """Show or hide the terminal, and keep "Show/Hide the terminal" saying what a click does."""
+        t = self.term_toggle
+        if t.isChecked() != on:
+            t.blockSignals(True)
+            t.setChecked(on)
+            t.blockSignals(False)
+        self.statusline._term_text(on)
+        self.terminal.setVisible(on)
+        if on:
+            QTimer.singleShot(0, self._terminal_room)
+
+    def _terminal_room(self):
+        """A terminal that shows has some height (the line between it and the page may have been dragged down)."""
+        if not shiboken6.isValid(self) or not self.terminal.isVisible():
+            return
+        sizes = self.split.sizes()
+        total = sum(sizes)
+        if total and sizes[1] < 90:
+            self.split.setSizes([int(total * 0.62), total - int(total * 0.62)])
 
     def _toggle_terminal(self, on):
+        """A click on "Show/Hide the terminal" (or the switch in Settings, or the terminal's own ✕): shown or
+        hidden now, and remembered."""
         if on:
             self._terminal_used = True  # asked for: show it, even empty
         self.terminal.setVisible(on)
+        if on:
+            QTimer.singleShot(0, self._terminal_room)
         self.settings["show_terminal"] = on
         self.settings.save()
 
@@ -819,9 +1024,10 @@ class MainWindow(QMainWindow):
             return False
         self._job_add(steps, title)
         self._terminal_used = True
-        if not any(s.capture for s in steps):
-            self.term_toggle.setChecked(True)
-        self.terminal.setVisible(self.term_toggle.isChecked())
+        # zypper's output goes to the terminal: it shows (also when you hid it before; the setting stays as it
+        # is); a run whose output is only read by the window shows it only when the setting says so
+        if self.settings["show_terminal"] or not any(s.capture for s in steps):
+            self._set_terminal(True)
         self.terminal.set_title(title)
         self.terminal.notes.hide()
         self._run_start = self.terminal.view.document().blockCount()
@@ -1064,8 +1270,9 @@ class MainWindow(QMainWindow):
         dlg.activateWindow()
 
     def _show_terminal_end(self):
-        self.term_toggle.setChecked(True)
-        self.terminal.setVisible(True)
+        # shown for the end of a run: the toggle follows, the setting stays as the user left it
+        self._terminal_used = True
+        self._set_terminal(True)
         bar = self.terminal.view.verticalScrollBar()
         bar.setValue(bar.maximum())
 
@@ -1091,6 +1298,10 @@ class MainWindow(QMainWindow):
         if busy:
             self.statusline.set_chip(self.status_lbl, self.frame.BLUE, _("Working…"))
         if not busy:
+            # at once what it said before the run ("Working · 8 s" would stay until the status is read again,
+            # in a thread); update_status() below corrects it a moment later if something changed
+            color, text = self._idle_status or (self.frame.GREEN, _("Package manager free"))
+            self.statusline.set_chip(self.status_lbl, color, text)
             self.workstrip.end()
             if self._idle_title is not None:  # the title it had before the run
                 self.setWindowTitle(self._idle_title)
@@ -1360,7 +1571,10 @@ class MainWindow(QMainWindow):
             return self.apply_queue(confirm=True, why="question")
         if not self._files_unchanged(actions):
             return
-        self.run(steps, _("Doing the prepared changes"), on_done=lambda ok: self._applied(ok, actions, steps))
+        # while they are made, the bar says so and they cannot be taken out (taking one out would not stop it)
+        self.prepared.set_doing(actions)
+        if not self.run(steps, _("Doing the prepared changes"), on_done=lambda ok: self._applied(ok, actions, steps)):
+            self.prepared.set_doing(())
 
     def _ask_apply(self, steps, changed=None):
         """The Apply question: each change in words, in the order it runs, what it means
@@ -1550,8 +1764,10 @@ class MainWindow(QMainWindow):
             return
         lock, nr, repos = res
         fr, sl = self.frame, self.statusline
-        sl.set_chip(self.status_lbl, fr.ORANGE if lock else fr.GREEN,
-                    _("Package manager in use by {proc}").format(proc=lock) if lock else _("Package manager free"))
+        self._idle_status = (fr.ORANGE if lock else fr.GREEN,
+                             _("Package manager in use by {proc}").format(proc=lock) if lock
+                             else _("Package manager free"))
+        sl.set_chip(self.status_lbl, *self._idle_status)
         sl.set_chip(sl.restart, fr.RED if nr == 102 else fr.GREEN,
                     _("Restart needed") if nr == 102 else _("No restart needed"))
         sl.set_chip(sl.repos, fr.GREEN, ngettext("{n} repository enabled", "{n} repositories enabled", repos or 0)

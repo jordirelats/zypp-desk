@@ -390,11 +390,12 @@ class PackageDetails(QWidget):
         if pick is not None:
             pick.setFocus(Qt.FocusReason.OtherFocusReason)
         elif f is not None and not f.isVisible():
-            # nothing on the card to go to, and the focus is on a button that hid: the next one that shows
+            # nothing on the card to go to, and the focus is on a button that hid: the next one that shows (a
+            # widget with a focus proxy hands it on by itself; never focusProxy() from Python: with PySide 6.12
+            # it made the collector crash a moment later)
             x = f.nextInFocusChain()
             while x is not None and x is not f:
-                if x.isVisible() and x.isEnabled() and x.focusPolicy() & Qt.FocusPolicy.TabFocus \
-                        and x.focusProxy() is None:
+                if x.isVisible() and x.isEnabled() and x.focusPolicy() & Qt.FocusPolicy.TabFocus:
                     x.setFocus(Qt.FocusReason.TabFocusReason)
                     break
                 x = x.nextInFocusChain()
