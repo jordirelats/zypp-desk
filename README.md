@@ -23,11 +23,15 @@ maintenance — and always see the exact zypper command and its real output.
 > programs' own web sites, locks, services, languages, the history with snapper snapshots and
 > maintenance work, and warnings are explained.
 
-![The home page](docs/screenshots/home.png)
+![What do you want to do?](docs/screenshots/home.png)
 
-| Updates, with your routine and what the new Tumbleweed brings | Packages |
+| One search for programs, tasks and packages | Programs, with the changes prepared in the bar at the bottom |
 | --- | --- |
-| ![Updates](docs/screenshots/updates.png) | ![Packages](docs/screenshots/packages.png) |
+| ![Search](docs/screenshots/search.png) | ![Programs](docs/screenshots/programs.png) |
+
+| The prepared changes, each with its command | Updates, with your routine and what the new Tumbleweed brings |
+| --- | --- |
+| ![Prepared changes](docs/screenshots/prepared.png) | ![Updates](docs/screenshots/updates.png) |
 
 | Discover programs by theme, with ratings and where to install them from | Look after another computer at home |
 | --- | --- |
