@@ -27,6 +27,13 @@ Mon Dec 14 13:55:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     that one time
   * The step's box also fills while the packages download (with
     libzypp's preload, zypper only counts them at the end)
+  * Keyboard, mouse and screen reader: Enter and a double click never
+    make a change (they take you to its button; Space presses it),
+    the wheel only changes a list that has the focus, Tab goes by
+    regions with a clear focus ring, and the places, rows and
+    coloured dots have names for a screen reader
+  * Without a connection, Sources no longer offers to remove the
+    repositories, and openSUSE's are never offered
   * The help is written again for the new window, in English,
     Catalan, German and French
 
