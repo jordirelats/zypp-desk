@@ -5,13 +5,13 @@ msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
 "POT-Creation-Date: 2026-12-14 20:53+0100\n"
-"PO-Revision-Date: 2026-12-14 21:00+0100\n"
+"PO-Revision-Date: 2026-12-14 21:09+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
-"Language-Team: Spanish\n"
-"Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: zypp_desk/app.py:223
@@ -18421,7 +18421,7 @@ msgstr "Refresco"
 
 #: zypp_desk/pages/sources_card.py:309
 msgid "Keep the packages it downloads"
-msgstr "Conservar los paquetes que descarga"
+msgstr "Guardar los paquetes descargados"
 
 #: zypp_desk/pages/sources_card.py:311
 #, python-brace-format
