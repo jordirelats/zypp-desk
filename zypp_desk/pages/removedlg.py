@@ -101,19 +101,19 @@ class RemoveDialog(QDialog):
         btns.addStretch(1)
         cancel = button(_("Cancel"), None, self.reject)
         cancel.setAutoDefault(False)
-        cancel.setToolTip(_("Close this window: nothing goes to the queue."))
+        cancel.setToolTip(_("Close this window: nothing is prepared."))
         btns.addWidget(cancel)
         # the name when it is short; a long one would make the button too wide (the title says it)
         self.sim_btn = button(_("Simulate removing {name}").format(name=d["name"]) if len(d["name"]) <= 20
                               else _("Simulate the removal"), "media-playback-start",
                               lambda: self._queue(simulate=True))
         self.sim_btn.setAutoDefault(False)
-        self.sim_btn.setToolTip(_("Puts the removal of {name} in the queue and simulates the queue (zypper "
+        self.sim_btn.setToolTip(_("Prepares the removal of {name} and simulates the prepared changes (zypper "
                                   "--dry-run): the exact list of what would be removed. Nothing changes.").format(
             name=d["name"]))
         btns.addWidget(self.sim_btn)
-        # it only goes to the queue: never green; Enter takes it (nothing changes on the computer)
-        self.ok_btn = button(_("Put the removal in the queue"), "list-add", lambda: self._queue())
+        # it is only prepared: never green; Enter takes it (nothing changes on the computer)
+        self.ok_btn = button(_("Prepare the removal"), "list-add", lambda: self._queue())
         self.ok_btn.setDefault(True)
         btns.addWidget(self.ok_btn)
         lay.addLayout(btns)
@@ -199,8 +199,8 @@ class RemoveDialog(QDialog):
             q.add(a)
         commands = "\n".join(st.display() for st in q.steps())
         self.cmd.setText(commands)
-        self.ok_btn.setToolTip(_("Puts the removal of {name} in the queue. Nothing changes until you apply the "
-                                 "queue, which runs:").format(name=self.d["name"]) + "\n" + commands)
+        self.ok_btn.setToolTip(_("Prepares the removal of {name}. Nothing changes until you press “Do it now…”, "
+                                 "which runs:").format(name=self.d["name"]) + "\n" + commands)
         if self.deps is None:
             self.total.setText("")
             return

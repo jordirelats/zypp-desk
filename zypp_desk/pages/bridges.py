@@ -2,8 +2,8 @@
 """Bridge packages in the window: the question before making one, and the list in Programs from the web.
 
 ask_bridge() is the question before making a bridge: the program, what it asks for by its Fedora
-names and what openSUSE calls each thing, the bridge Zypp Desk will make, and the commands. It only puts things in
-the queue, so it says so and asks for no password; what else there is to know about the
+names and what openSUSE calls each thing, the bridge Zypp Desk will make, and the commands. It only prepares changes
+in the bar at the bottom, so it says so and asks for no password; what else there is to know about the
 file (not signed, older than yours) goes in the same question, as a warning, instead of a question of its own.
 queue_bridge() writes the bridge (bridge.build_bridge, as the normal user) and puts it in the queue next to
 the program. The queue installs both (TxQueue.package_args); the bridge with --allow-unsigned-rpm: it is made
@@ -39,8 +39,8 @@ def home_short(path):
 
 
 def queue_buttons(yes):
-    """The buttons of a question whose answer only adds to the queue: "Not yet" (Enter) and `yes`, which is never the
-    green one, since green is only for what changes the computer now."""
+    """The buttons of a question whose answer only prepares a change: "Not yet" (Enter) and `yes`, which is never
+    the green one, since green is only for what changes the computer now."""
     return [("no", _("Not yet"), False), ("yes", yes, False)]
 
 
@@ -153,8 +153,8 @@ def commands_for(plan, program_action, settings):
 
 
 def ask_bridge(parent, plan, info, program_action, settings, folder, warnings=()):
-    """The question before making a bridge. True when the answer is "Create the bridge and add both to the
-    queue". warnings: what else to know about the file (not signed, older than yours), said here instead of in a
+    """The question before making a bridge. True when the answer is "Create the bridge and prepare both".
+    warnings: what else to know about the file (not signed, older than yours), said here instead of in a
     question of its own."""
     system, short = system_words(plan)
     maps = list(plan["mapped"]) + list(plan["kept"])
@@ -180,17 +180,17 @@ def ask_bridge(parent, plan, info, program_action, settings, folder, warnings=()
             list=", ".join(plan["available"]))))
     answer = ask_change(
         parent, _title(plan), window_title=_("A program for another system"), icon_name=RPM_ICON, extra=extra,
-        means=_("both packages go to the queue together. Nothing is installed now: zypper installs them when you "
-                "apply the queue."),
+        means=_("both packages are prepared together. Nothing is installed now: zypper installs them when you "
+                "press “Do it now…”."),
         warning="\n\n".join(warnings) or None,
         commands_=commands_for(plan, program_action, settings), password=False, width=780, help_topic="web",
-        buttons=queue_buttons(_("Create the bridge and add both to the queue")))
+        buttons=queue_buttons(_("Create the bridge and prepare both")))
     return answer == "yes"
 
 
 def ask_unmapped(parent, plan, info, warnings=()):
     """A program from the web that asks for things openSUSE has under no name Zypp Desk knows: say which, and
-    let you decide whether it goes to the queue anyway (zypper will say it cannot install it). No bridge.
+    let you decide whether it is prepared anyway (zypper will say it cannot install it). No bridge.
     warnings: what else to know about the file (not signed…)."""
     rows = "\n".join("• {req}: {why}".format(req=r, why=why) for r, why in plan["unmapped"])
     system = system_words(plan)[0]
@@ -206,7 +206,7 @@ def ask_unmapped(parent, plan, info, warnings=()):
         means=_("zypper will not be able to install it as it is. A bridge package cannot help here: openSUSE has "
                 "these things under no name Zypp Desk knows. Look for a version of the program made for openSUSE."),
         warning="\n\n".join(warnings) or None, password=False, width=720, help_topic="web",
-        buttons=queue_buttons(_("Add it to the queue anyway")))
+        buttons=queue_buttons(_("Prepare it anyway")))
     return answer == "yes"
 
 
@@ -269,7 +269,7 @@ class BridgesBox(QFrame):
         v.addWidget(self.scroll)
         self.hide()
         queue = getattr(ctx, "queue", None)
-        if queue is not None:  # "Remove it" becomes "In the queue", and back
+        if queue is not None:  # "Prepare its removal" becomes "Prepared ✓", and back
             queue.changed.connect(self._queue_changed)
 
     def _queue_changed(self):
@@ -365,17 +365,17 @@ class BridgesBox(QFrame):
                               small=True, muted=True))
         h.addLayout(v, 1)
         queued = self.ctx.queue.state_of(b["name"]) == "remove"
-        # it only puts the removal in the queue, and says so; a bridge still needed asks first ("…")
+        # it only prepares the removal, and says so; a bridge still needed asks first ("…")
         if queued:
-            text = _("In the queue ✓")
-            tip = _("Its removal waits in the queue: apply the queue to remove it.")
+            text = _("Prepared ✓")
+            tip = _("Its removal is prepared: press “Do it now…” to remove it.")
         elif state == "needed":
-            text = _("Put its removal in the queue…")
+            text = _("Prepare its removal…")
             tip = _("{program} still needs it: Zypp Desk asks first, because removing the bridge removes {program} "
-                    "too. Nothing is removed until you apply the queue.").format(program=b["program"])
+                    "too. Nothing is removed until you press “Do it now…”.").format(program=b["program"])
         else:
-            text = _("Put its removal in the queue")
-            tip = _("zypper removes {name} when you apply the queue.").format(name=b["name"])
+            text = _("Prepare its removal")
+            tip = _("zypper removes {name} when you press “Do it now…”.").format(name=b["name"])
             if state == "replaceable":
                 tip += " " + _("It installs {list} instead.").format(list=", ".join(b.get("install", [])))
         rm = button(text, "list-remove", lambda _c=False, b=b: self.remove(b))
@@ -385,7 +385,7 @@ class BridgesBox(QFrame):
         return f
 
     def remove(self, b):
-        """Queue the removal of a bridge. One that is still needed takes its program with it: ask first."""
+        """Prepare the removal of a bridge. One that is still needed takes its program with it: ask first."""
         state = b.get("state", "needed")
         actions = [Action("install", p) for p in b.get("install", [])] if state == "replaceable" else []
         actions.append(Action("remove", b["name"], package=b["name"]))
@@ -399,9 +399,9 @@ class BridgesBox(QFrame):
                                                "names.").format(program=b["program"]))],
                 warning=_("{program} still needs it: removing the bridge removes {program} too.").format(
                     program=b["program"]),
-                means=_("both removals go to the queue. Nothing is removed until you apply it."),
+                means=_("both removals are prepared. Nothing is removed until you press “Do it now…”."),
                 commands_=cmds, password=False, help_topic="web",
-                buttons=queue_buttons(_("Put both removals in the queue"))) == "yes"
+                buttons=queue_buttons(_("Prepare both removals"))) == "yes"
             if not ok:
                 return
         with self.ctx.queue.batch():

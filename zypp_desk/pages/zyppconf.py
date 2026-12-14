@@ -2,8 +2,8 @@
 """The card "How zypper works" of the Settings page: a few zypp.conf settings, in plain words.
 
 It shows what libzypp uses now and where each value comes from (zyppconf.py does the reading and merging).
-Changes go to the queue as one 'zypp-conf' action holding the whole content of Zypp Desk's drop-in
-(/etc/zypp/zypp.conf.d/50-zypp-desk.conf); the root helper writes it when the queue is applied.
+Changes are prepared (in the bar at the bottom) as one 'zypp-conf' action holding the whole content of Zypp Desk's
+drop-in (/etc/zypp/zypp.conf.d/50-zypp-desk.conf); the root helper writes it when they are done (“Do it now…”).
 """
 
 import os
@@ -283,8 +283,8 @@ class SettingRow(QWidget):
 
     # ---------------------------------------------------------- where it comes from
     def show_state(self, info, disk, pending):
-        """info: what applies (with the queued drop-in, if any); disk: what applies now; pending: a
-        'zypp-conf' action is in the queue."""
+        """info: what applies (with the prepared drop-in, if any); disk: what applies now; pending: a
+        'zypp-conf' action is prepared."""
         value = self.value()
         locked = info["later"]
         self.control.setEnabled(not locked)
@@ -293,9 +293,9 @@ class SettingRow(QWidget):
                               .format(file=info["file"]))
         self.note.setVisible(locked)
         if value != info["value"]:
-            self.pill.show_as(_("changed"), ORANGE, _("Not saved yet: add the changes to the queue."))
+            self.pill.show_as(_("changed"), ORANGE, _("Not saved yet: prepare the changes."))
         elif pending and info["value"] != disk["value"]:
-            self.pill.show_as(_("in the queue"), BLUE, _("It is written when you apply the queue. Now: {value}")
+            self.pill.show_as(_("prepared"), BLUE, _("It is written when you press “Do it now…”. Now: {value}")
                               .format(value="{} = {}".format(self.spec.key, disk["value"])))
         else:
             src, path = info["source"], info["file"]
@@ -357,7 +357,7 @@ class ZyppConfCard(Card):
             rows.addWidget(_separator(self.rows_box))
         self.rows_box.hide()
         self.lay.addWidget(self.rows_box)
-        # the changes waiting in the queue
+        # the prepared changes
         self.pending_box = QFrame(self)
         self.pending_box.setObjectName("zcpending")
         self.pending_box.setStyleSheet(f"QFrame#zcpending {{ background: {_rgba(BLUE, 0.08)}; "
@@ -367,9 +367,10 @@ class ZyppConfCard(Card):
         self.pending_text = QLabel(self.pending_box)
         self.pending_text.setWordWrap(True)
         pb.addWidget(self.pending_text, 1)
-        self.discard_btn = button(_("Take the values out of the queue"), "edit-undo", self._discard,
+        self.discard_btn = button(_("Take the values out of the prepared changes"), "edit-undo", self._discard,
                                   parent=self.pending_box)
-        self.discard_btn.setToolTip(_("Takes this change out of the queue, now: the file stays as it is."))
+        self.discard_btn.setToolTip(_("Takes this change out of the prepared changes, now: the file stays as it "
+                                      "is."))
         pb.addWidget(self.discard_btn, 0)
         self.pending_box.hide()
         self.lay.addWidget(self.pending_box)
@@ -384,10 +385,10 @@ class ZyppConfCard(Card):
         btns.setContentsMargins(0, 6, 0, 0)
         btns.addStretch(1)
         self.defaults_btn = button(_("Back to the defaults"), "edit-reset", self._defaults, parent=self)
-        # it only puts the change in the queue: never the green button (that one changes the computer now)
-        self.add_btn = button(_("Put the changes in the queue"), "list-add", self._add, parent=self)
-        self.add_btn.setToolTip(_("Puts the values you changed here in the queue. They are written to {file} when "
-                                  "you apply the queue.").format(file=zyppconf.DROPIN))
+        # it only prepares the change: never the green button (that one changes the computer now)
+        self.add_btn = button(_("Prepare the changes"), "list-add", self._add, parent=self)
+        self.add_btn.setToolTip(_("Prepares the values you changed here in the bar at the bottom. They are written "
+                                  "to {file} when you press “Do it now…”.").format(file=zyppconf.DROPIN))
         btns.addWidget(self.defaults_btn)
         btns.addWidget(self.add_btn)
         self.lay.addLayout(btns)
@@ -462,7 +463,7 @@ class ZyppConfCard(Card):
         return dict(a.opts.get("settings") or {}) if a else None
 
     def _shown(self):
-        """What the controls start from: the queued drop-in if there is one, otherwise the disk."""
+        """What the controls start from: the prepared drop-in if there is one, otherwise the disk."""
         pending = self._pending_settings()
         return self.snap.effective(ours=pending) if pending is not None else self.snap.effective()
 
@@ -493,25 +494,25 @@ class ZyppConfCard(Card):
             edited += row.value() != shown[key]["value"]
         dirty = bool(edited)
         self.add_btn.setEnabled(dirty)
-        self.add_btn.setText(ngettext("Put the change in the queue", "Put the {n} changes in the queue",
-                                      edited).format(n=edited) if edited else _("Put the changes in the queue"))
-        # nothing to do when the deletion is already queued, or when there is no file and nothing queued
+        self.add_btn.setText(ngettext("Prepare the change", "Prepare the {n} changes",
+                                      edited).format(n=edited) if edited else _("Prepare the changes"))
+        # nothing to do when the deletion is already prepared, or when there is no file and nothing prepared
         self.defaults_btn.setEnabled(dirty or bool(pending) or (pending is None and self.snap.ours_exists))
-        if self.snap.ours_exists:  # a question follows; the file is deleted when the queue is applied
-            self.defaults_btn.setText(_("Put the defaults in the queue…"))
-            self.defaults_btn.setToolTip(_("Asks first, then puts the deletion of {file} in the queue: openSUSE's "
-                                           "values apply again.").format(file=zyppconf.DROPIN) + "\n"
+        if self.snap.ours_exists:  # a question follows; the file is deleted with “Do it now…”
+            self.defaults_btn.setText(_("Prepare the defaults…"))
+            self.defaults_btn.setToolTip(_("Asks first, then prepares the deletion of {file}: openSUSE's values apply "
+                                           "again.").format(file=zyppconf.DROPIN) + "\n"
                                          + "rm " + zyppconf.DROPIN)
-        else:  # no file of Zypp Desk: the controls go back and what waits in the queue comes out, now
+        else:  # no file of Zypp Desk: the controls go back and what is prepared comes out, now
             self.defaults_btn.setText(_("Back to the defaults"))
             self.defaults_btn.setToolTip(_("Shows openSUSE's values again and takes Zypp Desk's values out of the "
-                                           "queue, now. Nothing on the disk changes."))
+                                           "prepared changes, now. Nothing on the disk changes."))
         if pending is not None:
             self.pending_text.setText(
-                _("Zypp Desk's file will be deleted when you apply the queue.") if not pending else
-                _("These values are in the queue: they are written when you apply it."))
-            self.discard_btn.setText(_("Take the deletion out of the queue") if not pending else
-                                     _("Take the values out of the queue"))
+                _("Zypp Desk's file will be deleted when you press “Do it now…”.") if not pending else
+                _("These values are prepared: they are written when you press “Do it now…”."))
+            self.discard_btn.setText(_("Take the deletion out of the prepared changes") if not pending else
+                                     _("Take the values out of the prepared changes"))
         self.pending_box.setVisible(pending is not None)
 
     def _edited(self):
@@ -523,13 +524,13 @@ class ZyppConfCard(Card):
             return
         was, self._pending_seen = self._pending_seen, now
         if was is not None and now is None:
-            self.reload()  # applied (the file changed) or taken out of the queue: read the disk again
+            self.reload()  # done (the file changed) or taken out of the prepared changes: read the disk again
         else:
             self._reset_controls()
 
     # ---------------------------------------------------------- actions
     def _queue(self, settings):
-        """Put the drop-in's new content in the queue, or nothing if it is what the disk has already."""
+        """Prepare the drop-in's new content, or nothing if it is what the disk has already."""
         on_disk = {k: zyppconf.normalize(k, v) for k, v in self.snap.ours_raw.items()}
         if (settings or self.snap.ours_exists) and settings != on_disk:
             self.ctx.queue.add(Action("zypp-conf", "zypp.conf", settings=dict(settings)))
@@ -554,18 +555,18 @@ class ZyppConfCard(Card):
         if not self.snap:
             return
         if self.snap.ours_exists:
-            # it only puts the deletion in the queue: "Not yet" (Enter), and a button that says so (not green)
-            yes = _("Put it in the queue")
+            # it only prepares the deletion: "Not yet" (Enter), and a button that says so (not green)
+            yes = _("Prepare it")
             if not question.confirm(
                     self, _("Go back to the default settings of zypper?"), yes,
                     buttons=[("no", _("Not yet"), False),
-                             ("yes", yes, True, _("Puts the deletion of {file} in the queue.").format(
-                                 file=zyppconf.DROPIN) + " " + _("Nothing changes until you apply the queue."))],
-                    window_title=_("Put the defaults in the queue"), icon_name="edit-reset|configure",
+                             ("yes", yes, True, _("Prepares the deletion of {file} in the bar at the bottom.").format(
+                                 file=zyppconf.DROPIN) + " " + _("Nothing changes until you press “Do it now…”."))],
+                    window_title=_("Prepare the defaults"), icon_name="edit-reset|configure",
                     items=[("configure", pgettext("change", "Change zypper's settings (zypp.conf)"),
-                            _("Zypp Desk's file ({file}) will be deleted when you apply the queue, and the values of "
-                              "openSUSE and of libzypp apply again.").format(file=zyppconf.DROPIN))],
-                    means=_("it only goes to the queue: nothing changes until you apply it."),
+                            _("Zypp Desk's file ({file}) will be deleted when you press “Do it now…”, and the values "
+                              "of openSUSE and of libzypp apply again.").format(file=zyppconf.DROPIN))],
+                    means=_("it is only prepared: nothing changes until you press “Do it now…”."),
                     commands_=["rm " + zyppconf.DROPIN], password=False, queue=True, help_topic="tray"):
                 return
             self._queue({})

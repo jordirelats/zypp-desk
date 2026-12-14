@@ -691,7 +691,9 @@ def op_title(op):
         title = ngettext("Updated {names}", "Updated {names}", n_up).format(names=names("changed"))
     elif n_rm and not n_new and not n_up:
         return ngettext("Removed {names}", "Removed {names}", n_rm).format(names=names("removed"))
-    elif str(op.get("title") or "") in every_translation("Applying the queue"):
+    # the run of “Do it now…” (2.0: "Doing the prepared changes"; the runs of before keep the old title)
+    elif str(op.get("title") or "") in (every_translation("Doing the prepared changes")
+                                        | every_translation("Applying the queue")):
         return _("Prepared changes applied")
     else:
         return _("Packages changed")

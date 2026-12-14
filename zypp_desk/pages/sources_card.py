@@ -394,7 +394,7 @@ class SourceCard(QWidget):
         class _Key(KeyDetails):
             def show_key(self, key):
                 super().show_key(key)
-                self.q_lbl.hide()  # "To the queue:" is said by the line under the card's buttons now
+                self.prep_line.hide()  # the grey line under the card's own buttons says it already
         view = _Key(kp, None)
         view.show_key(k)
         lay.addWidget(view, 1)

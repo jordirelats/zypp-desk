@@ -5,9 +5,10 @@ go, for example).
 MarkBar is the band under a list that appears when something is ticked: how many, what they are, and buttons.
 paint_check draws the same box the Updates list uses, for lists that paint their own rows.
 
-Also the small pieces the button rules (botons/NORMES.md) use on several pages: queue_label, the "To the queue:"
-in front of buttons that only add to the queue (rule 3); flash_queued, "In the queue ✓" on such a button for a
-moment (rule 6); amp, a name made safe for a button label.
+Also the small pieces the button rules (botons/NORMES.md) use on several pages: prepares_line, the grey line under
+the buttons that only prepare a change (2.0: they are not green and have no label in front); queue_label, what
+was the "To the queue:" in front of them, now an empty label that never shows; flash_queued, "Prepared ✓" on such a
+button for a moment (rule 6); amp, a name made safe for a button label.
 """
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QTimer
@@ -15,8 +16,8 @@ from PySide6.QtGui import QColor, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
 from ..i18n import _
-from ..style import GREEN, ORANGE
-from ..ui import button
+from ..style import GREEN
+from ..ui import button, muted
 
 
 def amp(text):
@@ -24,20 +25,42 @@ def amp(text):
     return (text or "").replace("&", "&&")
 
 
+def PREPARES_TEXT():
+    return _("Each button prepares the change in the bar at the bottom; nothing changes until you confirm it.")
+
+
+def prepares_line(parent=None):
+    """The grey line under a group of buttons that only prepare a change (once per group): what they do."""
+    lbl = muted(PREPARES_TEXT(), parent)
+    lbl.setObjectName("prep_line")
+    return lbl
+
+
+class _NoLabel(QLabel):
+    """A label that never shows, whatever its page does with it (setVisible, show, a layout)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        super().setVisible(False)
+
+    def setVisible(self, visible):
+        super().setVisible(False)
+
+
 def queue_label(parent=None):
-    """'To the queue:' in front of buttons that only add to the queue (the package card has the same)."""
-    lbl = QLabel(_("To the queue:"), parent)
+    """What was "To the queue:" in front of the buttons that only prepare a change. 2.0 has no label there (the
+    grey line under the buttons says it: prepares_line), so this is an empty label that never shows: a page that
+    still puts it in a row of buttons changes nothing."""
+    lbl = _NoLabel(parent)
     lbl.setObjectName("toqueue")
-    lbl.setStyleSheet(f"color: {ORANGE}; font-weight: bold;")
-    lbl.setToolTip(_("These buttons only add to the queue: nothing changes until you apply the queue."))
     return lbl
 
 
 def flash_queued(btn, restore=None, ms=1400):
-    """The button says for a moment that its change went to the queue, then shows its label again (restore()
-    computes it again: the selection may have changed meanwhile)."""
+    """The button says for a moment that its change is prepared, then shows its label again (restore() computes
+    it again: the selection may have changed meanwhile)."""
     text = btn.text()
-    btn.setText(_("In the queue ✓"))
+    btn.setText(_("Prepared ✓"))
     btn.setEnabled(False)
     btn.setProperty("flashing", True)
 
@@ -90,8 +113,8 @@ def paint_check(p, rect, on, palette, some=False):
 class MarkBar(QFrame):
     """'3 marked · 2 to install, 1 you have' and buttons. set_state(count, detail, actions): actions is a list of
     (key, text, enabled, primary) or (key, text, enabled, primary, tooltip); clicking calls on_action(key).
-    Hidden while nothing is marked. to_queue=True: the buttons only add to the queue, and "To the queue:" says so
-    in front of them (they are then never green, rule 2)."""
+    Hidden while nothing is marked. to_queue=True: the buttons only prepare a change, and the grey line under them
+    says so (they are then never green, rule 2)."""
 
     def __init__(self, on_action, on_clear, parent=None, to_queue=False):
         super().__init__(parent)
@@ -115,13 +138,14 @@ class MarkBar(QFrame):
         v.addLayout(top)
         self.row = QHBoxLayout()
         self.clear_btn = button(_("Unmark all"), "edit-clear", on_clear)
-        self.clear_btn.setToolTip(_("Untick every row. Nothing changes in the queue."))
+        self.clear_btn.setToolTip(_("Untick every row. What is prepared stays as it is."))
         self.row.addWidget(self.clear_btn)
         self.row.addStretch(1)
-        self.to_queue = queue_label(self) if to_queue else None
-        if self.to_queue:
-            self.row.addWidget(self.to_queue)
         v.addLayout(self.row)
+        # the buttons only prepare a change: the grey line under them says so (2.0: no label in front of them)
+        self.to_queue = prepares_line(self) if to_queue else None
+        if self.to_queue:
+            v.addWidget(self.to_queue)
         self._buttons = []
         self.setVisible(False)
 

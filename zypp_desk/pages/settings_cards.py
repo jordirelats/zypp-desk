@@ -252,9 +252,9 @@ class InstallCard(SettingsCard):
                 "updating everything”.")
         self.rec_row.set_tip(rec + cmd)
         self.sw_rec.setToolTip(rec + cmd)
-        lic = _("Changes are applied without questions (-n), after the Apply question (and after the simulation, when "
-                "the queue removes packages). If a license must be accepted and this option is off, zypper stops and "
-                "nothing is installed.")
+        lic = _("Changes are made without questions (-n), after the question of “Do it now…” (and after the "
+                "simulation, when the prepared changes remove packages). If a license must be accepted and this "
+                "option is off, zypper stops and nothing is installed.")
         self.lic_row.set_tip(lic + cmd)
         self.sw_lic.setToolTip(lic + cmd)
 
@@ -373,8 +373,8 @@ class DownloadsCard(SettingsCard):
                  "left for the next one. It takes a few seconds and a few MiB of data: on a phone's data you may want "
                  "it off.") + "\n\n" +
                _("It runs before the downloads of the routine, “Update in parts”, “Update everything now”, “Only "
-                 "download the update” and a big “Apply the queue”. The test asks for no password; leaving servers "
-                 "aside asks for the usual one."))
+                 "download the update” and “Do it now…” when the prepared changes are big. The test asks for no "
+                 "password; leaving servers aside asks for the usual one."))
         self.switch = _switch(ctx.settings.get("test_mirrors", True), tip, self)
         row = self.add(OptionRow(_("Test the servers before downloading"), _("and leave the slow ones aside"),
                                  [self.switch], parent=self))
@@ -599,15 +599,17 @@ class AnotherCard(SettingsCard):
                                    "changes on this computer."))
         self.open_btn = button(_("Open another computer's file…"), "document-import", self._import, parent=self)
         self.open_btn.setToolTip(_("Choose a file saved on another computer: Zypp Desk shows what it has. The changes "
-                                   "to the system you choose go to the queue and run when you apply it; the routine, "
-                                   "the protected apps and the programs from the web change as soon as you answer."))
+                                   "to the system you choose are prepared in the bar at the bottom and run when you "
+                                   "press “Do it now…”; the routine, the protected apps and the programs from the web "
+                                   "change as soon as you answer."))
         row = self.add(OptionRow(_("Move to another computer"),
                                  _("the repositories, programs and settings, in a .zdesk file; no passwords or "
                                    "documents"), [self.save_btn, self.open_btn], below=True, parent=self))
         row.set_tip(_("Save in a file the repositories, programs and settings of this computer. On the other "
-                      "computer, open the file with Zypp Desk: the changes to the system go to the queue, for you to "
-                      "look at before applying it; the routine, the protected apps and the programs from the web "
-                      "change as soon as you answer. The file has no passwords or documents."))
+                      "computer, open the file with Zypp Desk: the changes to the system are prepared in the bar at "
+                      "the bottom, for you to look at before you press “Do it now…”; the routine, the protected apps "
+                      "and the programs from the web change as soon as you answer. The file has no passwords or "
+                      "documents."))
 
     def _connect(self):
         from .remote import ConnectDialog

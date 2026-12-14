@@ -100,8 +100,8 @@ def local_files(args):
 
 def changed_since_checked(path):
     """The error of a file whose SHA-256 is not the one Zypp Desk checked (a downloaded program, its signature)."""
-    return OSError(_("{file} changed after it was checked, so it is not installed. Take it out of the queue and "
-                     "download it again.").format(file=path))
+    return OSError(_("{file} changed after it was checked, so it is not installed. Take it out of the prepared "
+                     "changes and download it again.").format(file=path))
 
 
 def upload_files(paths, expected=None):

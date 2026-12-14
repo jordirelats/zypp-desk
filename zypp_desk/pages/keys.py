@@ -19,7 +19,7 @@ from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, Page, RoomSplitter, button, error_box, heading, hline, mono, muted
-from .markbar import queue_label
+from .markbar import prepares_line
 
 GREY = "#7f8c8d"
 AMBER = "#f39c12"
@@ -259,10 +259,8 @@ class KeyDetails(QWidget):
         self.cmd.setFont(mono())
         self.cmd.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         v.addWidget(self.cmd)
-        # “To the queue:” in front of Delete (it only puts the deletion in the queue); Keep takes it out again
+        # Delete only prepares the deletion (the grey line under the buttons says so); Keep takes it out again
         brow = QHBoxLayout()
-        self.q_lbl = queue_label(self)
-        brow.addWidget(self.q_lbl)
         self.b_delete = button(_("Delete this key"), "edit-delete", parent=self)
         self.b_delete.clicked.connect(self._delete)
         self.b_keep = button(_("Keep this key"), "edit-undo", self._keep)
@@ -270,6 +268,8 @@ class KeyDetails(QWidget):
         brow.addWidget(self.b_keep)
         brow.addStretch(1)
         v.addLayout(brow)
+        self.prep_line = prepares_line(self)
+        v.addWidget(self.prep_line)
         self.show_message(_("Loading…"))
 
     def show_message(self, text):
@@ -282,7 +282,7 @@ class KeyDetails(QWidget):
             val.hide()
         self.note.hide()
         self.cmd.setText("")
-        self.q_lbl.hide()
+        self.prep_line.hide()
         self.b_delete.hide()
         self.b_keep.hide()
 
@@ -305,14 +305,14 @@ class KeyDetails(QWidget):
         if k.get("pending"):
             for key in ("created", "expires", "installed", "repos", "packages"):
                 self._row(key, "")
-            self._note(_("It will be imported when you apply the queue. Until then, nothing changes."), "green")
+            self._note(_("It will be imported when you press “Do it now…”. Until then, nothing changes."), "green")
             self.cmd.setText(_("rpm --import (key {keyid}, checked)").format(keyid=k.get("keyid", "")))
             self.cmd.show()
-            self.q_lbl.hide()
+            self.prep_line.hide()
             self.b_delete.hide()
             self.b_keep.setText(_("Do not import key {keyid}").format(keyid=k["keyid"]) if k.get("keyid") else
                                 _("Do not import this key"))
-            self.b_keep.setToolTip(_("Takes its import out of the queue. Nothing else changes."))
+            self.b_keep.setToolTip(_("Takes its import out of the prepared changes. Nothing else changes."))
             self.b_keep.show()
             return
         self._row("created", fmt_date(k.get("created")))
@@ -335,14 +335,14 @@ class KeyDetails(QWidget):
         self.cmd.setVisible(not k.get("shipped"))
         keyid = k.get("keyid") or ""
         if state == "key-remove":
-            self.q_lbl.hide()
+            self.prep_line.hide()
             self.b_delete.hide()
             self.b_keep.setText(_("Keep key {keyid}").format(keyid=keyid) if keyid else _("Keep this key"))
-            self.b_keep.setToolTip(_("Takes its deletion out of the queue: the key stays."))
+            self.b_keep.setToolTip(_("Takes its deletion out of the prepared changes: the key stays."))
             self.b_keep.show()
         else:
             self.b_keep.hide()
-            self.q_lbl.show()
+            self.prep_line.show()
             self.b_delete.show()
             ask = k.get("group") == "vendor"  # probably still needed: a question comes first
             self.b_delete.setText((_("Delete key {keyid}…") if ask else _("Delete key {keyid}")).format(keyid=keyid)
@@ -351,8 +351,8 @@ class KeyDetails(QWidget):
             if k.get("shipped"):
                 tip = _("openSUSE ships this key: it is never deleted from here.")
             else:
-                tip = _("Puts the deletion of the key “{name}” in the queue. Nothing changes until you apply the "
-                        "queue.").format(name=key_title(k))
+                tip = _("Prepares the deletion of the key “{name}” in the bar at the bottom. Nothing changes until "
+                        "you press “Do it now…”.").format(name=key_title(k))
                 if ask:
                     tip += " " + _("A vendor probably still needs it: you are asked first.")
                 if k.get("remove_command"):
@@ -375,7 +375,7 @@ class KeyDetails(QWidget):
                         pgettext("change", "Stop trusting the signing key “{name}”").format(name=key_title(k)),
                         _("Key ID {keyid}").format(keyid=k.get("keyid") or "?"))],
                 warning=self.page.delete_meaning(k)[0],
-                means=_("it only goes to the queue: nothing changes until you apply it."),
+                means=_("it is only prepared: nothing changes until you press “Do it now…”."),
                 password=False, help_topic="repos", queue=True):
             return
         self.page.queue_delete([k])
@@ -431,17 +431,17 @@ class KeysPage(Page):
 
         # the header buttons live as long as the page (the window takes them away and puts them back); without a
         # parent until then, so they never show up inside the page (never show() or hide() them meanwhile)
-        self.h_queue = queue_label()  # both only put something in the queue
         self.b_unused = button("", "edit-delete", self.delete_unused)
-        # not green: importing only goes to the queue (this page changes nothing at once)
+        # not green: importing is only prepared (this page changes nothing at once)
         self.b_import = button(_("Import a key…"), "list-add", self.import_key)
         self.b_import.setToolTip(_("Get a key from a web address, a file or its fingerprint, and look at it first. Its "
-                                   "import goes to the queue (rpm --import): nothing changes until you apply it."))
+                                   "import is prepared in the bar at the bottom (rpm --import): nothing changes until "
+                                   "you press “Do it now…”."))
         self._update_unused_button()
         ctx.queue.changed.connect(self._queue_changed)
 
     def header_actions(self):
-        return [self.h_queue, self.b_unused, self.b_import]
+        return [self.b_unused, self.b_import]
 
     # ------------------------------------------------------------ loading
     def reload(self):
@@ -502,7 +502,7 @@ class KeysPage(Page):
     def delete_meaning(self, k, state=None):
         """A plain sentence about what deleting this key means, and its tone."""
         if state == "key-remove":
-            return _("It will be deleted when you apply the queue. Until then, nothing changes."), "red"
+            return _("It will be deleted when you press “Do it now…”. Until then, nothing changes."), "red"
         if k.get("shipped"):
             return _("openSUSE ships this key with the system, so it stays: Zypp Desk never deletes it. If it "
                      "were deleted, the next update of openSUSE's keys would bring it back."), "grey"
@@ -614,7 +614,7 @@ class KeysPage(Page):
 
     # ------------------------------------------------------------ actions
     def unused(self):
-        """Keys nobody uses that can be deleted (not already waiting in the queue)."""
+        """Keys nobody uses that can be deleted (their deletion not prepared already)."""
         return [k for k in self.keys if k["group"] == "unused" and k.get("fpr") and not k.get("shipped")
                 and k.get("packages") is not None and self.ctx.queue.key_state(k["fpr"]) != "key-remove"]
 
@@ -624,8 +624,8 @@ class KeysPage(Page):
                               if n and not self.busy else _("Delete the unused keys…"))
         self.b_unused.setEnabled(n > 0 and not self.busy)
         self.b_unused.setToolTip(
-            _("Keys no repository uses and that signed none of your packages. Asks first; their deletion goes to the "
-              "queue (rpmkeys --delete, one for each key).") if n else
+            _("Keys no repository uses and that signed none of your packages. Asks first; their deletion is prepared "
+              "in the bar at the bottom (rpmkeys --delete, one for each key).") if n else
             _("Reading the keys…") if self.busy else
             _("No unused key is left to delete."))
 
@@ -641,12 +641,13 @@ class KeysPage(Page):
         if not keys:
             return
         lines = [f"{k['keyid']}  {key_title(k)}" + (" — " + _("expired") if k.get("expired") else "") for k in keys]
-        # it only goes to the queue: not green, and the label says so
-        yes = ngettext("Put the unused key in the queue", "Put the {n} unused keys in the queue",
+        # it is only prepared: not green, and its words say so
+        yes = ngettext("Prepare the deletion of the unused key", "Prepare the deletion of the {n} unused keys",
                        len(keys)).format(n=len(keys))
-        tip = ngettext("Puts the deletion of the key in the queue (rpmkeys --delete).",
-                       "Puts the deletion of the {n} keys in the queue (rpmkeys --delete, one for each key).",
-                       len(keys)).format(n=len(keys)) + " " + _("Nothing changes until you apply the queue.")
+        tip = ngettext("Prepares the deletion of the key in the bar at the bottom (rpmkeys --delete).",
+                       "Prepares the deletion of the {n} keys in the bar at the bottom (rpmkeys --delete, one for each "
+                       "key).", len(keys)).format(n=len(keys))
+        tip += " " + _("Nothing changes until you press “Do it now…”.")
         if confirm(
                 self, ngettext("Delete {n} key that no repository uses and that signed none of your packages?",
                                "Delete these {n} keys that no repository uses and that signed none of your packages?",
@@ -659,9 +660,10 @@ class KeysPage(Page):
                                                    "No repository uses them, and they signed none of your packages.",
                                                    len(keys)),
                         lines)],
-                means=ngettext("no program is removed. It goes to the queue: nothing changes until you apply it.",
-                               "no program is removed. They go to the queue: nothing changes until you apply it.",
-                               len(keys)),
+                means=ngettext("no program is removed. It is only prepared: nothing changes until you press “Do it "
+                               "now…”.",
+                               "no program is removed. They are only prepared: nothing changes until you press “Do it "
+                               "now…”.", len(keys)),
                 password=False, help_topic="repos", queue=True):
             self.queue_delete(keys)
 
@@ -683,7 +685,7 @@ QPushButton[segpos="last"] { border-top-right-radius: 7px; border-bottom-right-r
 
 
 class ImportKeyDialog(QDialog):
-    """Get a key (from a web address, a file or its fingerprint), look at it, and put its import in the queue.
+    """Get a key (from a web address, a file or its fingerprint), look at it, and prepare its import.
 
     url / fingerprint: start fetching at once. hint: who publishes the key (for example a company's name), shown in the
     label of the field where the fingerprint published by the vendor can be pasted to compare.
@@ -837,8 +839,8 @@ class ImportKeyDialog(QDialog):
         cancel = button(_("Cancel"), None, self.reject)
         cancel.setToolTip(_("Close this window without importing anything."))
         cancel.setAutoDefault(False)
-        # it only goes to the queue: not green (the green button is the one that changes the system now)
-        self.b_add = button(_("Put the key in the queue"), "list-add", self.add_to_queue)
+        # it is only prepared: not green (the green button is the one that changes the system now)
+        self.b_add = button(_("Prepare the import of the key"), "list-add", self.add_to_queue)
         self.b_add.setAutoDefault(False)
         foot.addWidget(cancel)
         foot.addWidget(self.b_add)
@@ -1050,11 +1052,11 @@ class ImportKeyDialog(QDialog):
         cmp = self._compared()
         if not k:
             self.cmd.setText("rpm --import")
-            self.b_add.setText(_("Put the key in the queue"))
+            self.b_add.setText(_("Prepare the import of the key"))
             self.b_add.setEnabled(False)
             self.b_add.setToolTip(_("Get the key first: download it, choose its file or look it up."))
             return
-        self.b_add.setText(_("Put key {keyid} in the queue").format(keyid=k["fpr"][-8:]))
+        self.b_add.setText(_("Prepare the import of key {keyid}").format(keyid=k["fpr"][-8:]))
         self.cmd.setText(_("rpm --import (key {keyid}, checked)").format(keyid=k["fpr"][-8:]) if cmp else
                          _("rpm --import (key {keyid})").format(keyid=k["fpr"][-8:]))
         self.cmd.setToolTip(_("Before importing it, Zypp Desk checks as root that the file still holds exactly the "
@@ -1067,8 +1069,8 @@ class ImportKeyDialog(QDialog):
         elif k["revoked"]:
             reason = _("Its owner revoked this key: it must not be used.")
         self.b_add.setEnabled(not reason)
-        self.b_add.setToolTip(reason or (_("Puts the import of this key in the queue. Nothing changes until you apply "
-                                           "the queue.") + "\n" + self.cmd.text()))
+        self.b_add.setToolTip(reason or (_("Prepares the import of this key in the bar at the bottom. Nothing changes "
+                                           "until you press “Do it now…”.") + "\n" + self.cmd.text()))
 
     def add_to_queue(self):
         k = self.found
@@ -1090,7 +1092,7 @@ class ImportKeyDialog(QDialog):
 
 
 def open_import_dialog(ctx, parent=None, **kw):
-    """Open the import dialog (url=, fingerprint=, hint=, for_repo=); True when a key was put in the queue."""
+    """Open the import dialog (url=, fingerprint=, hint=, for_repo=); True when a key's import was prepared."""
     d = ImportKeyDialog(ctx, parent, **kw)
     try:
         return d.exec() == QDialog.DialogCode.Accepted

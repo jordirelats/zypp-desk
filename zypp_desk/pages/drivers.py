@@ -20,7 +20,7 @@ from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue, nice_fpr
 from ..ui import Page, button, error_box, heading, icon, mono, muted
-from .markbar import amp, queue_label
+from .markbar import amp, prepares_line
 
 STATUS = {  # status → (pill text, colour)
     "ok": (lambda: _("All good"), GREEN),
@@ -91,34 +91,33 @@ class DeviceCard(QFrame):
             self.button = QPushButton(self._button_text())
             self.button.setAutoDefault(False)
             self.button.setToolTip(_("Says what it is, where it comes from and what happens with Secure Boot, and "
-                                     "asks before putting it in the queue. Nothing changes until you apply the "
-                                     "queue."))
+                                     "asks before preparing it in the bar at the bottom. Nothing changes until you "
+                                     "confirm it."))
             self.button.clicked.connect(lambda: on_click(self.card))
             right.addWidget(self.button, 0, Qt.AlignmentFlag.AlignRight)
         right.addStretch(1)
         h.addLayout(right)
 
     def _button_text(self):
-        """What the button puts in the queue (after its question): the driver, or the package by name."""
+        """What the button prepares (after its question): the driver, or the package by name."""
         p = self.card["proposal"]
         if p["kind"] == "nvidia":
-            return _("Put NVIDIA's driver in the queue…")
+            return _("Prepare NVIDIA's driver…")
         if p["kind"] == "broadcom":
-            return _("Put Broadcom's driver in the queue…")
+            return _("Prepare Broadcom's driver…")
         names = p.get("packages") or []
         if len(names) == 1 and len(names[0]) <= 26:
-            return _("Put {name} in the queue…").format(name=amp(names[0]))
-        return ngettext("Put the package in the queue…", "Put the {n} packages in the queue…",
-                        len(names)).format(n=len(names))
+            return _("Prepare {name}…").format(name=amp(names[0]))
+        return ngettext("Prepare the package…", "Prepare the {n} packages…", len(names)).format(n=len(names))
 
     def set_queued(self, queued):
         if self.button is None:
             return
         if queued:
-            self.pill.setText(_("In the queue"))
+            self.pill.setText(_("Prepared"))
             self.pill.setStyleSheet(f"color: {GREEN}; background: {_tint(GREEN)}; border-radius: 9px; "
                                     "padding: 1px 9px;")
-            self.button.setText(_("In the queue ✓"))
+            self.button.setText(_("Prepared ✓"))
             self.button.setEnabled(False)
         else:
             text, color = STATUS.get(self.card["status"], STATUS["info"])
@@ -213,7 +212,8 @@ class DriversPage(Page):
         v.setSpacing(10)
         intro = muted(_("The hardware of this computer and the driver each part uses. When a proprietary one works "
                         "better (above all NVIDIA's, and Broadcom's for some Wi-Fi cards), Zypp Desk tells you what "
-                        "it is, where it comes from and what happens with Secure Boot, and puts it in the queue."))
+                        "it is, where it comes from and what happens with Secure Boot, and prepares it in the bar at the "
+                        "bottom."))
         intro.setMaximumWidth(800)  # short lines, as in Settings
         v.addWidget(intro)
         self.status = muted(_("Looking at the hardware…"))
@@ -249,14 +249,16 @@ class DriversPage(Page):
         foot = QHBoxLayout()
         self.total = label("", small=True, muted=True)
         foot.addWidget(self.total, 1)
-        # the removal only goes to the queue (after its question): "To the queue:" says so, and it is not green
-        foot.addWidget(queue_label(self.section), 0, Qt.AlignmentFlag.AlignVCenter)
+        # the removal is only prepared (after its question): it is not green, and the grey line under it says so
         self.b_remove = button(_("Remove the packages…"), slot=lambda: self.remove_ticked())
         self.b_remove.setAutoDefault(False)
-        self.b_remove.setToolTip(_("Asks first, then puts the removal of the ticked packages in the queue. Nothing "
-                                   "changes until you apply the queue."))
+        self.b_remove.setToolTip(_("Asks first, then prepares the removal of the ticked packages in the bar at the "
+                                   "bottom. Nothing changes until you confirm it."))
         foot.addWidget(self.b_remove, 0, Qt.AlignmentFlag.AlignVCenter)
         sv.addLayout(foot)
+        prep_line = prepares_line(self.section)
+        prep_line.setAlignment(Qt.AlignmentFlag.AlignRight)
+        sv.addWidget(prep_line)
         self.section.hide()
         v.addWidget(self.section)
         v.addStretch(1)
@@ -363,7 +365,7 @@ class DriversPage(Page):
             names = [i["package"] for i in gc.group["items"]]
             all_queued = all(n in gone for n in names)
             gc.check.setEnabled(not all_queued)
-            gc.title.setText(gc.group["title"] + ("  —  " + _("in the queue") if all_queued else ""))
+            gc.title.setText(gc.group["title"] + ("  —  " + _("prepared: to be removed") if all_queued else ""))
         self._update_total()
 
     def ticked(self):
@@ -440,18 +442,18 @@ class DriversPage(Page):
                   "other packages you install again from Packages.")
         if locks:
             means += " " + _("The lock can be removed in Locks.")
-        means += " " + _("Everything goes to the queue: nothing changes until you apply it.")
+        means += " " + _("Everything is prepared in the bar at the bottom: nothing changes until you confirm it.")
         answer = ask_change(
             self, _("Remove what this computer does not need?"), window_title=_("Not needed for this computer"),
-            icon_name="cpu|computer", lead=_("Zypp Desk will put this in the queue, in this order:"), items=items,
+            icon_name="cpu|computer", lead=_("Zypp Desk will prepare this, in this order:"), items=items,
             means=means, commands_=self._commands(actions),
             help_topic="drivers", buttons=[("no", _("Not yet"), False),
-                                           ("simulate", _("Put it in the queue and simulate"), False),
-                                           ("yes", _("Put it in the queue"), True)], queue=True)
+                                           ("simulate", _("Prepare it and simulate"), False),
+                                           ("yes", _("Prepare it"), True)], queue=True)
         if answer not in ("yes", "simulate"):
             return
-        self._queue(actions, ngettext("Added to the queue: remove {n} package.", "Added to the queue: remove {n} "
-                                      "packages.", n).format(n=n))
+        self._queue(actions, ngettext("Prepared: remove {n} package.", "Prepared: remove {n} packages.",
+                                      n).format(n=n))
         if answer == "simulate" and hasattr(self.ctx, "simulate_queue"):
             self.ctx.simulate_queue()
 
@@ -562,21 +564,21 @@ class DriversPage(Page):
                   "its code, and NVIDIA's license applies.").format(card=p.get("model") or p["device"])
         if plan.get("legacy"):
             means += " " + _("This old series only works in an X11 session, not in Wayland.")
-        means += " " + _("It goes to the queue: nothing changes until you apply it.")
+        means += " " + _("It is prepared in the bar at the bottom: nothing changes until you confirm it.")
         warning = (_("NVIDIA no longer updates series {series}: it gets no security fixes, and a future kernel may "
                      "not work with it. nouveau, which you have now, keeps working.").format(series=series)
                    if plan.get("legacy") else None)
         answer = ask_change(
             self, _("Install NVIDIA's driver for the {card}?").format(card=p.get("model") or p["device"]),
-            window_title=_("NVIDIA's driver"), icon_name="video-display", lead=_("Zypp Desk will put this in the "
-                                                                                 "queue, in this order:"),
+            window_title=_("NVIDIA's driver"), icon_name="video-display", lead=_("Zypp Desk will prepare this, in "
+                                                                                 "this order:"),
             items=items, extra=[self._secure_boot_box(not plan["compiled"], p.get("secure_boot"))], means=means,
             warning=warning, commands_=self._commands(actions),
             help_topic="drivers", password=False,  # it only goes to the queue: Apply asks for the password
-            buttons=[("no", _("Not yet"), False), ("yes", _("Put it in the queue"), True)], queue=True)
+            buttons=[("no", _("Not yet"), False), ("yes", _("Prepare it"), True)], queue=True)
         if answer != "yes":
             return
-        self._queue(actions, _("Added to the queue: NVIDIA's driver, series {series} ({flavor} kernel).").format(
+        self._queue(actions, _("Prepared: NVIDIA's driver, series {series} ({flavor} kernel).").format(
             series=series, flavor=flavor))
 
     def _broadcom(self, card):
@@ -592,17 +594,18 @@ class DriversPage(Page):
                         "to be shipped as free software."), p["packages"]))
         means = _("after the next restart, the {card} ({chip}) works with Broadcom's driver wl. It switches off the "
                   "free drivers b43, bcma, brcmfmac, brcmsmac and ssb, which no other device of this computer uses. "
-                  "It goes to the queue: nothing changes until you apply it.").format(card=p["device"], chip=p["chip"])
+                  "It is prepared in the bar at the bottom: nothing changes until you confirm it.").format(
+            card=p["device"], chip=p["chip"])
         answer = ask_change(
             self, _("Install Broadcom's Wi-Fi driver?"), window_title=_("Broadcom's driver"),
-            icon_name="network-wireless", lead=_("Zypp Desk will put this in the queue, in this order:"), items=items,
+            icon_name="network-wireless", lead=_("Zypp Desk will prepare this, in this order:"), items=items,
             extra=[self._secure_boot_box(True, p.get("secure_boot"))], means=means,
             commands_=self._commands(actions),
             help_topic="drivers", password=False,  # it only goes to the queue: Apply asks for the password
-            buttons=[("no", _("Not yet"), False), ("yes", _("Put it in the queue"), True)], queue=True)
+            buttons=[("no", _("Not yet"), False), ("yes", _("Prepare it"), True)], queue=True)
         if answer != "yes":
             return
-        self._queue(actions, _("Added to the queue: Broadcom's driver wl."))
+        self._queue(actions, _("Prepared: Broadcom's driver wl."))
 
     def _install(self, card):
         p = card["proposal"]
@@ -626,14 +629,15 @@ class DriversPage(Page):
             self, _("Install {name}?").format(name=names[0]) if len(names) == 1 else ngettext(
                 "Install these {n} packages?", "Install these {n} packages?", len(names)).format(n=len(names)),
             window_title=_("Drivers"), icon_name="cpu|computer",
-            lead=ngettext("Zypp Desk will put this in the queue:", "Zypp Desk will put this in the queue, in this "
-                          "order:", len(items)), items=items,
+            lead=ngettext("Zypp Desk will prepare this:", "Zypp Desk will prepare this, in this order:",
+                          len(items)), items=items,
             means=_("after the next restart (or when you plug the device in again), its driver finds what it needs. "
-                    "It comes from your repositories. It goes to the queue: nothing changes until you apply it."),
+                    "It comes from your repositories. It is prepared in the bar at the bottom: nothing changes "
+                    "until you confirm it."),
             commands_=self._commands(actions),
             help_topic="drivers", password=False,  # it only goes to the queue: Apply asks for the password
-            buttons=[("no", _("Not yet"), False), ("yes", _("Put it in the queue"), True)], queue=True)
+            buttons=[("no", _("Not yet"), False), ("yes", _("Prepare it"), True)], queue=True)
         if answer != "yes":
             return
-        self._queue(actions, ngettext("Added to the queue: install {names}.", "Added to the queue: install {names}.",
+        self._queue(actions, ngettext("Prepared: install {names}.", "Prepared: install {names}.",
                                       len(names)).format(names=drivers.join(names)))

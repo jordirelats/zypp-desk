@@ -10,7 +10,7 @@ with the output in the terminal panel. The ones that change the system go throug
 question of question.py (Enter never starts a change), and always with -n: nobody can answer zypper here.
 'remove' and 'verify' are simulated before that question: zypper takes away, without asking, every package that
 needs what is removed (the command of the 26/11 incident, 'zypper -n remove --no-clean-deps', removed 341), so the
-question shows everything that would go, as Apply the queue does.
+question shows everything that would go, as “Do it now…” does with the prepared changes.
 """
 
 import fnmatch
@@ -394,7 +394,7 @@ class ExpertPage(Page):
         self.b_copy = button(_("Copy this command"), "edit-copy", self.copy_command)
         self.copied = _plain("", muted=True, small=True)
         self.b_sim = button(_("Simulate this command"), "media-playback-start", self.simulate)
-        self.b_queue = button(_("Put this command in the queue"), "list-add", self.put_in_queue)  # never green
+        self.b_queue = button(_("Prepare this command"), "list-add", self.put_in_queue)  # never green
         self.b_run = button(_("Run this command"), "system-run", self.run_form, primary=True)
         # one line when there is room; else they wrap and the green one stays on the right, in sight (the four
         # need about 750 px, and the column has 400 at 940 px)
@@ -403,7 +403,7 @@ class ExpertPage(Page):
             b.setAutoDefault(False)
             brow.addWidget(b)
         cc.lay.addLayout(brow)
-        cc.lay.addWidget(self.copied)  # "Copied.", "1 change in the queue.": under the buttons
+        cc.lay.addWidget(self.copied)  # "Copied.", "1 change prepared in the bar at the bottom.": under the buttons
         right.addWidget(cc)
         self._refresh_command()
 
@@ -784,8 +784,8 @@ class ExpertPage(Page):
             self.b_run.setToolTip(_("Write first what it works on ({what}).").format(
                 what=in_sentence(arg_label(cmd.args_kind))))
         elif change:
-            self.b_run.setToolTip(_("Asks first, then runs it at once as administrator, with the password (not "
-                                    "through the queue): {command}").format(command=shown or "zypper " + cmd.name))
+            self.b_run.setToolTip(_("Asks first, then runs it at once as administrator, with the password (it is "
+                                    "not a prepared change): {command}").format(command=shown or "zypper " + cmd.name))
         elif cmd is not None and cmd.mode == "root":  # with --dry-run: it changes nothing, but needs the password
             self.b_run.setToolTip(_("Runs it at once with --dry-run, as administrator: zypper shows what it would do "
                                     "and changes nothing. It asks for the administrator password: {command}. The "
@@ -801,11 +801,13 @@ class ExpertPage(Page):
                                 "It still asks for the administrator password when the command needs it."))
         # disabled, it says why, as the Run button does (missing arguments, a quote not closed, no command)
         plan, why = self.queue_plan() if ok else (None, problem or self.b_run.toolTip())
-        self.b_queue.setText(_("Put this command in the queue"))
+        self.b_queue.setText(_("Prepare this command"))
         self.b_queue.setEnabled(bool(plan))
         self.b_queue.setToolTip(ngettext(
-            "Puts its change in the queue, to review, simulate and apply with the rest. Nothing changes now.",
-            "Puts its {n} changes in the queue, to review, simulate and apply with the rest. Nothing changes now.",
+            "Prepares its change in the bar at the bottom, to look at, simulate and do with the rest. Nothing changes "
+            "now.",
+            "Prepares its {n} changes in the bar at the bottom, to look at, simulate and do with the rest. Nothing "
+            "changes now.",
             len(plan)).format(n=len(plan)) if plan else (why or ""))
         self._focus = "form"
         self._update_primary()
@@ -863,8 +865,8 @@ class ExpertPage(Page):
             change = parsed.root and not parsed.dry_run
             label = (_("Run “{command}”…") if change else _("Run “{command}”")).format(command=shown)
             if change:
-                tip = _("Asks first, then runs it at once as administrator, with the password (not through the "
-                        "queue): {command}").format(command=parsed.display())
+                tip = _("Asks first, then runs it at once as administrator, with the password (it is not a "
+                        "prepared change): {command}").format(command=parsed.display())
             elif parsed.root:
                 tip = _("Runs it at once with --dry-run, as administrator: zypper shows what it would do and changes "
                         "nothing. It asks for the administrator password: {command}. The output goes to the terminal "
@@ -917,11 +919,11 @@ class ExpertPage(Page):
             command=cmd.name)
 
     def queue_plan(self):
-        """The queue's changes for the form: ([Action], None), or (None, why it cannot go to the queue)."""
+        """The prepared changes of the form: ([Action], None), or (None, why it cannot be prepared)."""
         cmd = self.cmd
         run = self._run_label(cmd)
         if cmd is None or not cmd.queue_kind:
-            return None, _("The queue carries installs, removals, locks, languages and repository changes. For this "
+            return None, _("Installs, removals, locks, languages and repository changes can be prepared. For this "
                            "one, use the button {button}.").format(button=run)
         try:
             globs, opts, args, repo = self.form_state()
@@ -929,13 +931,14 @@ class ExpertPage(Page):
             return None, str(e)
         extra = [o.label for o, _v in globs if not (set(o.flags) & QUEUE_IGNORES_GLOBALS)]
         if extra:
-            return None, _("The queue runs its own commands: these global options do not go with it: {opts}. Use "
-                           "the button {button}.").format(opts=", ".join(extra), button=run)
+            return None, _("The prepared changes run their own commands: these global options do not go with them: "
+                           "{opts}. Use the button {button}.").format(opts=", ".join(extra), button=run)
         carried = QUEUE_CARRIES[cmd.name]
         names = {}
         for o, val in opts:
             if (o.long or o.short) not in carried:
-                return None, _("The queue cannot carry {option}. Use the button {button}, or leave it out.").format(
+                return None, _("A prepared change cannot carry {option}. Use the button {button}, or leave it "
+                               "out.").format(
                     option=o.cli, button=run)
             names[o.long or o.short] = val
         for a, b in OPPOSITES:
@@ -950,13 +953,13 @@ class ExpertPage(Page):
             out = []
             for n in args:
                 if is_file_target(n):
-                    return None, _("A downloaded file goes to the queue from the file itself (open it with Zypp "
-                                   "Desk), which checks it first. Use the button {button} to install it as it "
+                    return None, _("A downloaded file is prepared from the file itself (open it with Zypp Desk), "
+                                   "which checks it first. Use the button {button} to install it as it "
                                    "is.").format(button=run)
                 t = n if typ == "package" else f"{typ}:{n}"
                 if k == "install":
                     if where and typ != "package":
-                        return None, _("The queue installs only packages from one repository. Use the button "
+                        return None, _("From one repository, only packages can be prepared. Use the button "
                                        "{button}.").format(button=run)
                     if where:
                         t = f"{where}:{t}"
@@ -977,7 +980,7 @@ class ExpertPage(Page):
             prio = int(prio)
         if k == "repo-add":
             if len(args) != 2:
-                return None, _("The queue adds a repository from its address and an alias (two words). A .repo file "
+                return None, _("A repository is prepared from its address and an alias (two words). A .repo file "
                                "goes through the button {button} or the Repositories page.").format(button=run)
             url, alias = args
             o = dict(url=url, name=names.get("--name") or alias, autorefresh=bool(names.get("--refresh")))
@@ -1022,11 +1025,11 @@ class ExpertPage(Page):
         with self.ctx.queue.batch():
             for a in plan:
                 self.ctx.queue.add(a)
-        self.copied.setText(ngettext("{n} change in the queue.", "{n} changes in the queue.", len(plan)).format(
-            n=len(plan)))
+        self.copied.setText(ngettext("{n} change prepared in the bar at the bottom.",
+                                     "{n} changes prepared in the bar at the bottom.", len(plan)).format(n=len(plan)))
         # the button shows it too, for a moment
-        self.b_queue.setText(_("In the queue ✓"))
-        QTimer.singleShot(2500, lambda: self.b_queue.setText(_("Put this command in the queue")))
+        self.b_queue.setText(_("Prepared ✓"))
+        QTimer.singleShot(2500, lambda: self.b_queue.setText(_("Prepare this command")))
 
     # ------------------------------------------------------------------ copy, simulate, run
     def copy_command(self):

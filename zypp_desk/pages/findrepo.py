@@ -2,9 +2,9 @@
 """Find software on line: openSUSE Build Service, Fedora COPR, Flathub and the authors' own web sites.
 
 Type a program name and see who publishes it, with how much each source can be trusted. The
-buttons only put changes in the queue (add a repository, install a package or a Flatpak app, import
-the signing key of a repository that was just queued, after its own question); nothing runs until
-Apply. The queue imports keys first, so zypper already trusts the key when it adds the repository.
+buttons only prepare changes in the bar at the bottom (add a repository, install a package or a Flatpak app, import
+the signing key of a repository that was just prepared, after its own question); nothing runs until
+“Do it now…”. The prepared changes import keys first, so zypper already trusts the key when it adds the repository.
 
 As in the other pages, the list is on the left and the card of the selected result on the right: what it
 is, its description and its details. Flathub and COPR send the description with the results; for the Build
@@ -13,12 +13,12 @@ selected).
 
 The authors' web sites (webrepos.py): the repository that the authors of a program publish on their own site, found
 from the package's address, Flathub or GitHub, and checked (its packages must be signed with the key the site
-publishes). Adding it puts three things in the queue, after one question: trust the key, add the repository with
+publishes). Adding it prepares three things, after one question: trust the key, add the repository with
 priority 100 (the other packages that openSUSE also has stay openSUSE's; the package chosen comes from it), and
 install the package. "Authors" (blue) only when the site comes from a trusted reference (webrepos.TRUSTED_ORIGINS);
 a site found by its name only is "Found by name" (orange). Each search of the authors' sites stops the one before
 it, and closing the window stops it too. The same tab also shows the RPM file the authors offer to download
-(row kind "rpm": "Programs from the web" follows it, downloads it, checks it and puts it in the queue) and a Flatpak
+(row kind "rpm": "Programs from the web" follows it, downloads it, checks it and prepares it) and a Flatpak
 app they offer from their own server, not from Flathub (kind "flatpak": a .flatpakref, installed for the user with
 flatpak install --from, after a question); the Flathub app is only in the Flathub tab. Repository rows are kind
 "repo".
@@ -48,7 +48,7 @@ from ..runner import Step
 from ..ui import Card, button, icon, muted, rich_tip
 from .apps import Details
 from .bridges import queue_buttons
-from .markbar import flash_queued, queue_label
+from .markbar import flash_queued, prepares_line
 from .repotools import REPO_ICON, commands_of, personal_project_question, pill, short
 
 OBS_DESC_FIRST = 40  # Build Service results whose description is asked for as soon as they show
@@ -99,8 +99,8 @@ VENDOR_UNCHECKED = (RED, _("Not checked"), _("Its packages could not be checked"
                       "which key it is. Zypp Desk does not add it."))
 RPM_OK = (BLUE, _("Authors"), _("RPM file of the program's authors"),
           _("The authors offer this RPM file on their own web site; openSUSE does not review it. “Programs from the "
-            "web” can follow it: it downloads each new version and checks it before it goes to the queue, and "
-            "Updates says when there is one."))
+            "web” can follow it: it downloads each new version and checks it before preparing it, and Updates "
+            "says when there is one."))
 FLATPAK_OK = (BLUE, _("Authors"), _("Flatpak app from the authors' own server"),
               _("The authors offer this Flatpak app from their own server, not from Flathub. Installing it adds "
                 "their remote, with the key that its .flatpakref file contains, to your user installation: its "
@@ -407,7 +407,11 @@ class ResultPanel(QWidget):
         self.buttons = QHBoxLayout()
         self.buttons.addStretch(1)
         lay.addLayout(self.buttons)
-        self.queue_lbl = queue_label(self)  # in front of the buttons that only put something in the queue
+        # under the buttons that only prepare a change, once (the rules of 2.0): grey, never “To the queue:” in front
+        # of them. Hidden when the result's button acts at once (an authors' Flatpak app)
+        self.queue_lbl = prepares_line(self)
+        self.queue_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
+        lay.addWidget(self.queue_lbl)
 
     def add_address_row(self, owner):
         """The authors' web sites: a web address to look at, when the site found is not the right one."""
@@ -480,8 +484,8 @@ class FindRepoDialog(QDialog):
         top.addWidget(b_search)
         lay.addLayout(top)
         lay.addWidget(muted(_("Looks in the openSUSE Build Service, in Fedora COPR, in Flathub and on the program's "
-                              "own web site. Only the name you type is sent. Nothing changes until you press “Apply "
-                              "the queue…” in the queue bar.")))
+                              "own web site. Only the name you type is sent. Nothing changes until you press “Do it "
+                              "now…” in the bar at the bottom.")))
 
         self.tabs = QTabWidget(self)
         self.obs = ResultPanel("obs", [_("Package"), _("Project"), _("Version"), _("Trust")], self)
@@ -499,28 +503,28 @@ class FindRepoDialog(QDialog):
         self.tabs.addTab(self.vendor, icon("internet-web-browser", "applications-internet"), _("Authors' web sites"))
         lay.addWidget(self.tabs, 1)
 
-        # buttons of each source: the ones after “To the queue:” only put changes in the queue, so none is green;
-        # their labels name the selected result (_selected)
+        # buttons of each source: the ones that only prepare a change are not green, and the grey line under them
+        # says so; their labels name the selected result (_selected)
         self.b_obs_install = button(_("Add the repository and install…"), "list-add", lambda: self.obs_add(True))
         self.b_obs_repo = button(_("Only add the repository…"), "repository", lambda: self.obs_add(False))
         self.b_obs_page = button(_("Open the project page"), "internet-web-browser", self.obs_page)
-        for b in (self.b_obs_page, self.obs.queue_lbl, self.b_obs_repo, self.b_obs_install):
+        for b in (self.b_obs_page, self.b_obs_repo, self.b_obs_install):
             self.obs.buttons.addWidget(b)
         self.b_copr_add = button(_("Add the repository and install…"), "list-add", self.copr_add)
         self.b_copr_page = button(_("Open the project page"), "internet-web-browser", self.copr_page)
-        for b in (self.b_copr_page, self.copr.queue_lbl, self.b_copr_add):
+        for b in (self.b_copr_page, self.b_copr_add):
             self.copr.buttons.addWidget(b)
         self.b_fh_page = button(_("Open on Flathub"), "internet-web-browser", self.flathub_page)
         self.b_fh_go = button(_("Open the Flatpak page"), "go-next", self.go_flatpak)
         self.b_fh_go.setToolTip(_("Close this window and go to Flatpak, where the Flathub remote can be added."))
         self.b_fh_install = button(_("Install"), "list-add", self.flathub_install)
-        for b in (self.b_fh_page, self.b_fh_go, self.flathub.queue_lbl, self.b_fh_install):
+        for b in (self.b_fh_page, self.b_fh_go, self.b_fh_install):
             self.flathub.buttons.addWidget(b)
         self.b_fh_go.hide()
         self.b_web_page = button(_("Open the page it comes from"), "internet-web-browser", self.vendor_page)
         self.b_web_repo = button(_("Only add the repository…"), "repository", lambda: self.vendor_add(False))
         self.b_web_install = button(_("Add the repository and install…"), "list-add", lambda: self.vendor_add(True))
-        for b in (self.b_web_page, self.vendor.queue_lbl, self.b_web_repo, self.b_web_install):
+        for b in (self.b_web_page, self.b_web_repo, self.b_web_install):
             self.vendor.buttons.addWidget(b)
 
         self.notice = muted("", self)
@@ -533,7 +537,7 @@ class FindRepoDialog(QDialog):
         bottom.addWidget(b_help)
         bottom.addWidget(self.notice, 1)
         b_close = button(_("Close"), None, self.accept)
-        b_close.setToolTip(_("Close this window. What you put in the queue stays there."))
+        b_close.setToolTip(_("Closes this window. What you prepared stays in the bar at the bottom."))
         bottom.addWidget(b_close)
         lay.addLayout(bottom)
 
@@ -1119,8 +1123,8 @@ class FindRepoDialog(QDialog):
                            "a new version.").format(where=websources.origin_text(src))
             notes = [follow]
             if not x.get("signers"):
-                notes.append(_("The file is not signed, so rpm cannot confirm who made it: before it goes to the "
-                               "queue, Zypp Desk asks whether to allow it."))
+                notes.append(_("The file is not signed, so rpm cannot confirm who made it: before it is prepared, "
+                               "Zypp Desk asks whether to allow it."))
             elif not self._signer_known(x["signers"]):
                 notes.append(_("The file is signed with a key that this computer does not know yet: zypper refuses "
                                "it until you import the authors' key (Signing keys → Import a key…)."))
@@ -1320,7 +1324,7 @@ class FindRepoDialog(QDialog):
             b.setToolTip(pick)
 
     def _label_buttons(self, panel, r):
-        """Labels and tooltips that name the selected result, say that they only fill the queue, and show the
+        """Labels and tooltips that name the selected result, say that they only prepare a change, and show the
         exact commands. “…” only when a question comes first (a personal project, a signing key to trust)."""
         try:
             self._label_buttons_of(panel, r)
@@ -1328,7 +1332,7 @@ class FindRepoDialog(QDialog):
             pass
 
     def _label_buttons_of(self, panel, r):
-        later = _("Nothing changes until you apply the queue.")
+        later = _("Nothing changes until you press “Do it now…”.")
         s = short(r["name"])
         if panel.kind == "obs":
             have = self._repo_with_url(r["url"])
@@ -1338,7 +1342,7 @@ class FindRepoDialog(QDialog):
             if r["trust"] == online.OFFICIAL:
                 self.b_obs_install.setText(_("Install {name}").format(name=s) if s else _("Install it"))
                 self.b_obs_install.setToolTip(
-                    _("Puts in the queue: install {name} from your openSUSE repositories.").format(name=r["name"])
+                    _("Prepares the installation of {name} from your openSUSE repositories.").format(name=r["name"])
                     + " " + later + "\n" + "\n".join(commands_of([Action("install", r["name"], package=r["name"])])))
                 self.b_obs_repo.setText(_("Only add the repository"))
                 self.b_obs_repo.setToolTip(_("It is already in your openSUSE repositories: no repository needs to be "
@@ -1352,19 +1356,19 @@ class FindRepoDialog(QDialog):
             key = "" if have else " " + _("Then it offers to trust the signing key of the project.")
             if have:
                 text = _("Install {name} from it").format(name=s) if s else _("Install it from this repository")
-                tip = _("Puts in the queue: install {name} from the repository you already have.").format(
+                tip = _("Prepares the installation of {name} from the repository you already have.").format(
                     name=r["name"])
             else:
                 text = (_("Add the repository and install {name}").format(name=s) if s else
                         _("Add the repository and install it"))
-                tip = _("Puts in the queue: add the repository {project} and install {name} from it.").format(
+                tip = _("Prepares adding the repository {project} and installing {name} from it.").format(
                     project=r["project"], name=r["name"])
             self.b_obs_install.setText(text + ("…" if personal or not have else ""))
             self.b_obs_install.setToolTip(tip + key + " " + later + "\n" + "\n".join(commands_of(add + install)))
             self.b_obs_repo.setText(_("Only add the repository") + ("" if have else "…"))
             self.b_obs_repo.setToolTip(
                 _("This repository is already added here.") if have else
-                _("Puts in the queue: add the repository {project}, without installing anything.").format(
+                _("Prepares adding the repository {project}, without installing anything.").format(
                     project=r["project"]) + key + " " + later + "\n" + "\n".join(commands_of(add)))
         elif panel.kind == "copr":
             have = self._repo_with_url(r["url"])
@@ -1375,7 +1379,7 @@ class FindRepoDialog(QDialog):
             self.b_copr_add.setText(_("Add the repository and install {name}…").format(name=s) if s else
                                     _("Add the repository and install it…"))
             self.b_copr_add.setToolTip(
-                _("Asks first, then puts in the queue: add the COPR repository {project} and install {name} from "
+                _("Asks first, then prepares adding the COPR repository {project} and installing {name} from "
                   "it.").format(project=r["project"], name=r["name"]) + " " + later + "\n"
                 + "\n".join(commands_of(add + install)))
             self.b_copr_page.setToolTip(_("Open the page of {project} in the web browser.").format(project=r["project"])
@@ -1399,8 +1403,8 @@ class FindRepoDialog(QDialog):
             else:
                 self.b_web_install.setText(_("Install the Flatpak app…"))
                 self.b_web_install.setToolTip(
-                    _("Asks first, with the exact command, then installs it at once for you only (it does not go "
-                      "through the queue): flatpak adds the authors' remote and installs the app from it.") + "\n"
+                    _("Asks first, with the exact command, then installs it at once for you only (it is not a "
+                      "prepared change): flatpak adds the authors' remote and installs the app from it.") + "\n"
                     + self._ref_step(r).display())
         elif panel.kind == "vendor":
             x = r["repo"]
@@ -1439,7 +1443,7 @@ class FindRepoDialog(QDialog):
                 else:
                     remote, inst = hub["name"], hub.get("installation", "system")
                 self.b_fh_install.setToolTip(
-                    _("Puts in the queue: install the Flatpak app {name} from {remote}.").format(
+                    _("Prepares the installation of the Flatpak app {name} from {remote}.").format(
                         name=r["name"], remote=remote) + " " + later + "\n"
                     + "\n".join(commands_of([Action("flatpak-install", r["app_id"], remote=remote,
                                                     installation=inst)])))
@@ -1452,22 +1456,22 @@ class FindRepoDialog(QDialog):
 
     @staticmethod
     def _vendor_tip(plan, name):
-        """What a button of the authors' sites puts in the queue, from its plan (the key only when rpm does not trust
+        """What a button of the authors' sites prepares, from its plan (the key only when rpm does not trust
         it yet, the repository only when it is not here yet)."""
         kinds = {a.kind for a in plan}
         key, repo, inst = "key-import" in kinds, "repo-add" in kinds, "install" in kinds
         if key and repo and inst:
-            return _("Asks first, then puts in the queue: trust the signing key of the site, add the repository and "
-                     "install {name} from it.").format(name=name)
+            return _("Asks first, then prepares trusting the signing key of the site, adding the repository and "
+                     "installing {name} from it.").format(name=name)
         if repo and inst:
-            return _("Asks first, then puts in the queue: add the repository and install {name} from it.").format(
+            return _("Asks first, then prepares adding the repository and installing {name} from it.").format(
                 name=name)
         if key and repo:
-            return _("Asks first, then puts in the queue: trust the signing key of the site and add the repository, "
+            return _("Asks first, then prepares trusting the signing key of the site and adding the repository, "
                      "without installing anything.")
         if repo:
-            return _("Asks first, then puts in the queue: add the repository, without installing anything.")
-        return _("Asks first, then puts in the queue: install {name} from this repository.").format(name=name)
+            return _("Asks first, then prepares adding the repository, without installing anything.")
+        return _("Asks first, then prepares the installation of {name} from this repository.").format(name=name)
 
     def _selected(self, panel):
         r = panel.current()
@@ -1485,7 +1489,7 @@ class FindRepoDialog(QDialog):
             self.b_web_page.setEnabled(True)
         elif panel.kind == "vendor" and r and kind_of(r) == "flatpak":
             self.b_web_repo.hide()
-            self.vendor.queue_lbl.hide()  # it runs at once after its question: it does not go to the queue
+            self.vendor.queue_lbl.hide()  # it runs at once after its question: it is not a prepared change
             self.b_web_install.setEnabled(not r.get("installed") and r["ref"]["signed"] and not self.ctx.runner.busy)
             self.b_web_page.setEnabled(True)
         elif panel.kind == "vendor":
@@ -1544,7 +1548,7 @@ class FindRepoDialog(QDialog):
             if not r["rpm"]["trusted"] or not r["rpm"].get("signers") or self._rpm_repo_note(r):
                 short_ = severity_label(WARN) + " · " + short_
             if not r["rpm"].get("signers"):
-                extra = "<br>" + html.escape(_("The file is not signed: before it goes to the queue, Zypp Desk asks "
+                extra = "<br>" + html.escape(_("The file is not signed: before it is prepared, Zypp Desk asks "
                                                "whether to allow it."))
             for note in (self._rpm_repo_note(r), file_elsewhere_note(r["rpm"])):
                 if note:
@@ -1584,7 +1588,7 @@ class FindRepoDialog(QDialog):
             return
         if r["trust"] == online.OFFICIAL:
             self._install(r["name"], r["name"])
-            self._queued(_("Added to the queue: install {name}.").format(name=r["name"]))
+            self._queued(_("Prepared in the bar at the bottom: install {name}.").format(name=r["name"]))
             flash_queued(self.b_obs_install, lambda: self._selected(self.obs))
             return
         if r["trust"] == online.PERSONAL and not personal_project_question(
@@ -1597,9 +1601,9 @@ class FindRepoDialog(QDialog):
                                       priority=99, gpg="default"))
         if install:
             self._install(r["name"], f"{alias}:{r['name']}")
-        self._queued(_("Added to the queue: the repository {project} and {name} from it.").format(
+        self._queued(_("Prepared in the bar at the bottom: the repository {project} and {name} from it.").format(
             project=r["project"], name=r["name"]) if install else
-            _("Added to the queue: the repository {project}.").format(project=r["project"]))
+            _("Prepared in the bar at the bottom: the repository {project}.").format(project=r["project"]))
         flash_queued(self.b_obs_install if install else self.b_obs_repo, lambda: self._selected(self.obs))
         if not have:
             self._offer_key(online.obs_key_url(r), alias, r["project"])
@@ -1611,14 +1615,14 @@ class FindRepoDialog(QDialog):
         color, short, title, text = trust_of(r, "copr")
         if not confirm(
                 self, _("Add the repository {project} ({chroot}) and install {name} from it?").format(
-                    project=r["project"], chroot=r["chroot"], name=r["name"]), _("Add them to the queue"),
+                    project=r["project"], chroot=r["chroot"], name=r["name"]), _("Prepare them"),
                 window_title=_("Fedora COPR"), icon_name="dialog-warning" if r.get("tumbleweed") else "dialog-error",
                 items=[(REPO_ICON, pgettext("change", "Add the repository “{name}”").format(
                             name=f"COPR {r['project']} ({r['chroot']})"), r["url"]),
                        ("application-x-rpm|package-x-generic", pgettext("change", "Install {name}").format(
                            name=r["name"]), _("From this repository."))],
                 warning=title + "\n" + text,
-                means=_("it only goes to the queue: nothing changes until you apply it."),
+                means=_("it is only prepared: nothing changes until you press “Do it now…”."),
                 password=False, help_topic="repos", queue=True):
             return
         have = self._repo_with_url(r["url"])
@@ -1629,7 +1633,7 @@ class FindRepoDialog(QDialog):
             self.ctx.queue.add(Action("repo-add", alias, url=r["url"], name=f"COPR {r['project']} ({r['chroot']})",
                                       autorefresh=True, priority=99, gpg="allow-unsigned-repo"))
         self._install(r["name"], f"{alias}:{r['name']}")
-        self._queued(_("Added to the queue: the repository {project} and {name} from it.").format(
+        self._queued(_("Prepared in the bar at the bottom: the repository {project} and {name} from it.").format(
             project=r["project"], name=r["name"]))
         flash_queued(self.b_copr_add, lambda: self._selected(self.copr))
         if not have:
@@ -1677,11 +1681,11 @@ class FindRepoDialog(QDialog):
         if k["known"] or self.ctx.queue.key_state(fpr) == "key-import":
             return
         if packages_only:
-            lead = _("The packages of {project} are signed with this key. Add its import to the queue, so that they "
-                     "can be checked?").format(project=project)
+            lead = _("The packages of {project} are signed with this key. Prepare its import, so that they can be "
+                     "checked?").format(project=project)
         else:
-            lead = _("zypper must trust the signing key of {project} before it can read the repository. Add its "
-                     "import to the queue?").format(project=project)
+            lead = _("zypper must trust the signing key of {project} before it can read the repository. Prepare "
+                     "its import?").format(project=project)
         detail = _("Fingerprint: {fpr}").format(fpr=keys.nice_fpr(fpr))
         if k["uids"]:
             detail += "\n" + _("Name in the key: {uid}").format(uid=k["uids"][0])
@@ -1691,7 +1695,7 @@ class FindRepoDialog(QDialog):
                        _("This key has expired.")) + "\n\n" + warning
         buttons = [("no", _("Not yet"), False)]
         if not k.get("revoked"):
-            buttons.append(("yes", _("Add to the queue"), True))
+            buttons.append(("yes", _("Prepare it"), True))
         answer = ask_change(
             self, _("Trust the signing key of {project}?").format(project=project),
             window_title=_("Import a signing key"),
@@ -1699,8 +1703,8 @@ class FindRepoDialog(QDialog):
             items=[("security-high|object-locked|dialog-password",
                     pgettext("change", "Trust the signing key “{name}”").format(name=k.get("name") or project),
                     detail)],
-            means=_("it is imported first when you apply the queue, before the repository is added. Nothing changes "
-                    "until then."),
+            means=_("it is imported first when you press “Do it now…”, before the repository is added. Nothing "
+                    "changes until then."),
             warning=warning, password=False, buttons=buttons, help_topic="repos", queue=True)
         if answer != "yes":
             return
@@ -1810,7 +1814,7 @@ class FindRepoDialog(QDialog):
         x = r["rpm"]
         s = short(x["name"])
         web = self._web_page()
-        later = _("Nothing is installed until you apply the queue.")
+        later = _("Nothing is installed until you press “Do it now…”.")
         if web is None:
             return (_("Follow {name}…").format(name=s), _("“Programs from the web” is only on this computer: it "
                                                          "cannot install files on another one."), False)
@@ -1821,24 +1825,26 @@ class FindRepoDialog(QDialog):
                       "one.").format(version=have) if self._followed(x["name"]) else
                     _("You already have version {version}.").format(version=have), False)
         if web._in_queue(x["name"]):
-            return (_("{name} is in the queue ✓").format(name=s), _("It waits in the queue: review, simulate and "
-                                                                    "apply the queue at the bottom of the window."),
+            return (_("{name} is prepared ✓").format(name=s), _("It waits in the bar at the bottom of the window, "
+                                                                "where you can see it, simulate it and press “Do it "
+                                                                "now…”."),
                     False)
         size = human_size(x["size"]) if x.get("size") else "?"
         if self._followed(x["name"]):
-            return (_("Put {name} in the queue").format(name=s),
+            return (_("Prepare {name}").format(name=s),
                     _("“Programs from the web” already follows {name}: it downloads the file ({size}), checks it and "
-                      "puts it in the queue (it may ask you about the file first).").format(name=x["name"], size=size)
+                      "prepares it in the bar at the bottom (it may ask you about the file first).").format(
+                        name=x["name"], size=size)
                     + " " + later, True)
-        return (_("Follow {name} and put it in the queue…").format(name=s),
+        return (_("Follow {name} and prepare it…").format(name=s),
                 _("Asks first. Then “Programs from the web” follows {name}: it downloads the file ({size}), checks "
-                  "it and puts it in the queue (it may ask you about the file first).").format(name=x["name"],
-                                                                                             size=size)
+                  "it and prepares it in the bar at the bottom (it may ask you about the file first).").format(
+                    name=x["name"], size=size)
                 + " " + later, True)
 
     def rpm_follow(self, r):
         """Follow the RPM file in “Programs from the web” (after a question, when it is not followed yet; a source
-        marked “Do not follow it” is replaced), and let it download, check and queue it."""
+        marked “Do not follow it” is replaced), and let it download, check and prepare it."""
         web = self._web_page()
         if web is None or not self._rpm_button(r)[2]:
             return
@@ -1846,7 +1852,7 @@ class FindRepoDialog(QDialog):
         name = x["name"]
         if not self._followed(name):
             src = self._rpm_source(r)
-            sig = (_("The file is not signed: before it goes to the queue, Zypp Desk asks whether to allow it.")
+            sig = (_("The file is not signed: before it is prepared, Zypp Desk asks whether to allow it.")
                    if not x.get("signers") else _("The file is signed; rpm checks the signature."))
             items = [("application-x-rpm|package-x-generic", _("{name} {version}, from {site}").format(
                 name=name, version=r["version"], site=r["site"]),
@@ -1861,14 +1867,14 @@ class FindRepoDialog(QDialog):
             if not x["trusted"]:
                 warnings.insert(0, RPM_BY_NAME[2] + "\n" + RPM_BY_NAME[3])
             if not confirm(self, _("Follow {name} in “Programs from the web”?").format(name=name),
-                           _("Follow it and put it in the queue"),
-                           buttons=queue_buttons(_("Follow it and put it in the queue")),
+                           _("Follow it and prepare it"),
+                           buttons=queue_buttons(_("Follow it and prepare it")),
                            window_title=_("An RPM file from the authors"),
                            icon_name="internet-web-browser" if not warnings else "dialog-warning|internet-web-browser",
                            items=items, warning="\n\n".join(warnings) or None,
                            means=_("“Programs from the web” follows {name} from now on: it downloads the file, checks "
-                                   "it and puts it in the queue, and Updates says when there is a new version. "
-                                   "Nothing is installed until you apply the queue.").format(name=name),
+                                   "it and prepares it in the bar at the bottom, and Updates says when there is a new "
+                                   "version. Nothing is installed until you press “Do it now…”.").format(name=name),
                            password=False, help_topic="web"):
                 return
             web.follow_source(src)
@@ -1941,12 +1947,12 @@ class FindRepoDialog(QDialog):
         note = elsewhere_note(x)
         if note:
             warning += "\n\n" + note
-        if not confirm(self, question, _("Add it to the queue") if len(plan) == 1 else _("Add them to the queue"),
+        if not confirm(self, question, _("Prepare it") if len(plan) == 1 else _("Prepare them"),
                        window_title=_("Authors' web sites"),
                        icon_name=("internet-web-browser|applications-internet" if trusted else
                                   "dialog-warning|internet-web-browser"), items=items,
                        lead=lead, warning=warning, commands_=commands_of(plan),
-                       means=_("it only goes to the queue: nothing changes until you apply it."),
+                       means=_("it is only prepared: nothing changes until you press “Do it now…”."),
                        password=False, help_topic="repos", queue=True):
             return
         for a in plan:
@@ -1955,12 +1961,12 @@ class FindRepoDialog(QDialog):
             else:
                 self.ctx.queue.add(a)
         if not adds:
-            self._queued(_("Added to the queue: install {name}.").format(name=r["name"]))
+            self._queued(_("Prepared in the bar at the bottom: install {name}.").format(name=r["name"]))
         elif install:
-            self._queued(_("Added to the queue: the repository of {site} and {name} from it.").format(
+            self._queued(_("Prepared in the bar at the bottom: the repository of {site} and {name} from it.").format(
                 site=site, name=r["name"]))
         else:
-            self._queued(_("Added to the queue: the repository of {site}.").format(site=site))
+            self._queued(_("Prepared in the bar at the bottom: the repository of {site}.").format(site=site))
         flash_queued(self.b_web_install if install else self.b_web_repo, lambda: self._selected(self.vendor))
 
     @staticmethod
@@ -2036,7 +2042,7 @@ class FindRepoDialog(QDialog):
                 return
             remote, inst = hub["name"], hub.get("installation", "system")
         self.ctx.queue.add(Action("flatpak-install", r["app_id"], remote=remote, installation=inst))
-        self._queued(_("Added to the queue: install the Flatpak app {name}.").format(name=r["name"]))
+        self._queued(_("Prepared in the bar at the bottom: install the Flatpak app {name}.").format(name=r["name"]))
         flash_queued(self.b_fh_install, lambda: self._selected(self.flathub))
 
     def obs_page(self):

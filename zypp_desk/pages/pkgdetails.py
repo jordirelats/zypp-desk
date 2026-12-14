@@ -28,6 +28,7 @@ from ..style import GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
 from ..ui import FlowLayout, button, error_box, heading, icon, info_box, mono, muted, plain
+from .markbar import prepares_line
 
 DEP_LABELS = {"Provides": _("Provides"), "Requires": _("Requires"), "Recommends": _("Recommends"),
               "Suggests": _("Suggests"), "Conflicts": _("Conflicts"), "Obsoletes": _("Obsoletes"),
@@ -162,7 +163,7 @@ def table(rows):
 
 
 class _Apart(QWidget):
-    """A button that is not one of the "To the queue:" ones (Download…), with a line before it that sets it apart.
+    """A button that prepares nothing (Download…), with a line before it that sets it apart from those that do.
     The line shows only when something is before it on the same line: when the row of buttons wraps (a narrow card)
     it starts the next line, and a line there would point at nothing. Its room stays the same either way, so the
     row is never laid out again because of it."""
@@ -248,19 +249,15 @@ class PackageDetails(QWidget):
         self.b_custom.hide()
         self._custom_slot = None
         self.b_custom.clicked.connect(lambda: self._custom_slot and self._custom_slot())
-        # Every button after this label only changes the queue: nothing happens to the computer until the queue
-        # is applied. They are never green (the green ones change the system now).
-        self.to_queue = QLabel(_("To the queue:"), self)
-        self.to_queue.setToolTip(_("These buttons only change the queue. Nothing happens to the computer until you "
-                                   "apply the queue."))
-        self.to_queue.setStyleSheet(f"color: {ORANGE}; font-weight: bold;")
-        self.to_queue.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
-        # a host's own button that only queues (the firmware's Update), after the label
+        # The buttons after b_custom only prepare a change (in the bar at the bottom): nothing happens to the
+        # computer until it is confirmed there. They are never green (the green ones change the system now), and a
+        # grey line under them says so once (prep_line).
+        # a host's own button that only prepares a change (the firmware's Update)
         self.b_qcustom = button("", "system-software-update", None)
         self.b_qcustom.hide()
         self.b_qcustom.clicked.connect(self._qcustom_clicked)
         self._custom_queue = False
-        self._flash = QTimer(self)  # "In the queue ✓" for a moment on the host's queue button
+        self._flash = QTimer(self)  # "Prepared ✓" for a moment on the host's button that prepares
         self._flash.setSingleShot(True)
         self._flash.setInterval(1600)
         self._flash.timeout.connect(lambda: self.b_qcustom.setText(self._custom_label))
@@ -270,8 +267,7 @@ class PackageDetails(QWidget):
         self.b_remove = button(_("Remove…"), "edit-delete", self.remove_current)
         self.b_keep = button(_("Leave as it is"), "edit-undo", self.unqueue_current)
         self.b_lock = button(_("Lock"), "object-locked", self.lock_current)
-        self.to_queue.setMinimumHeight(self.b_update.sizeHint().height())  # in line with the buttons
-        # "Download…" acts at once and not on the queue: after a line that ends the "To the queue:" buttons
+        # "Download…" acts at once and prepares nothing: after a line that sets it apart from the buttons that prepare
         self.b_download = button(_("Download…"), "download")
         dl_menu = QMenu(self.b_download)
         dl_menu.setToolTipsVisible(True)
@@ -283,11 +279,15 @@ class PackageDetails(QWidget):
         self.dl_box = _Apart(self.b_download, self)
         self.dl_sep = self.dl_box.line
         self._dl_busy = ""  # "Looking…" or "Downloading…" while a download is under way
-        for b in (self.b_custom, self.to_queue, self.b_qcustom, self.b_install, self.b_update, self.b_remove,
-                  self.b_keep, self.b_lock, self.dl_box):
+        for b in (self.b_custom, self.b_qcustom, self.b_install, self.b_update, self.b_remove, self.b_keep,
+                  self.b_lock, self.dl_box):
             btns.addWidget(b)
         self._queue_btns = (self.b_qcustom, self.b_install, self.b_update, self.b_remove, self.b_keep, self.b_lock)
         v.addWidget(btn_box)
+        # every button that only prepares a change says so once, under the row of buttons (the rules of 2.0)
+        self.prep_line = prepares_line(self)
+        self.prep_line.setTextFormat(Qt.TextFormat.PlainText)
+        v.addWidget(self.prep_line)
         self.tabs = QTabWidget(self)
         self.tabs.setUsesScrollButtons(True)
         # it may get small (a 1100×700 window with the terminal open): the card must not make its page scroll
@@ -340,8 +340,8 @@ class PackageDetails(QWidget):
 
     def set_custom(self, label=None, slot=None, tip=None, queue=False):
         """A main button of the host page (for example 'Download the new version'); None hides it. queue=True: a
-        button that only puts something in the queue (the firmware's 'Update'): it goes after "To the queue:" and
-        is never green. tip: its tooltip (what it does, on what, and the command)."""
+        button that only prepares a change (the firmware's 'Update'): it goes with the other buttons that prepare,
+        over the grey line, and is never green. tip: its tooltip (what it does, on what, and the command)."""
         self._custom_slot = slot
         self._custom_queue = bool(queue and label)
         self._custom_label = label or ""
@@ -359,7 +359,7 @@ class PackageDetails(QWidget):
         if self._custom_slot:
             self._custom_slot()
             # the card of a firmware shows no state: the button says it happened
-            self.b_qcustom.setText(_("In the queue ✓"))
+            self.b_qcustom.setText(_("Prepared ✓"))
             self._flash.start()
 
     def _queue_commands(self, action):
@@ -372,28 +372,32 @@ class PackageDetails(QWidget):
             return ""
 
     def _tips(self, d):
-        """What each button does to this package, and the exact command the queue will run."""
+        """What each button does to this package, and the exact command it becomes once confirmed."""
         name = d["name"]
         target = name if d["kind"] == "package" else f"{d['kind']}:{name}"
-        after = _("Nothing changes until you apply the queue, which runs:")
+        after = _("Nothing changes until you confirm it; then it runs:")
 
         def tip(text, action):
             cmd = self._queue_commands(action)
             return text + ("\n" + after + "\n" + cmd if cmd else "")
 
-        self.b_install.setToolTip(tip(_("Puts {name} in the queue, to be installed.").format(name=name),
-                                      Action("install", target, package=name)))
-        self.b_update.setToolTip(tip(_("Puts {name} in the queue, to be updated.").format(name=name),
+        self.b_install.setToolTip(tip(_("Prepares the installation of {name} in the bar at the bottom.").format(
+            name=name), Action("install", target, package=name)))
+        self.b_update.setToolTip(tip(_("Prepares the update of {name} in the bar at the bottom.").format(name=name),
                                      Action("install", target, package=name)))
-        self.b_remove.setToolTip(_("Asks first whether what only {name} needed goes too, then puts the removal in "
-                                   "the queue (zypper remove, with --clean-deps if you choose it).").format(name=name))
-        self.b_keep.setToolTip(_("Takes {name} out of the queue: nothing will be done to it.").format(name=name))
+        self.b_remove.setToolTip(_("Asks first whether what only {name} needed goes too, then prepares its removal in "
+                                   "the bar at the bottom (zypper remove, with --clean-deps if you choose it).").format(
+            name=name))
+        self.b_keep.setToolTip(_("Takes the change of {name} out of the prepared changes: nothing will be done to "
+                                 "it.").format(name=name))
         if name in self.host.locked_names:
-            self.b_lock.setToolTip(tip(_("Puts the unlocking of {name} in the queue: zypper may then install, "
-                                         "update or remove it again.").format(name=name), Action("unlock", name)))
+            self.b_lock.setToolTip(tip(_("Prepares the unlocking of {name} in the bar at the bottom: zypper may then "
+                                         "install, update or remove it again.").format(name=name),
+                                       Action("unlock", name)))
         else:
-            self.b_lock.setToolTip(tip(_("Puts a lock on {name} in the queue: zypper will then leave it as it is "
-                                         "(no install, update or removal).").format(name=name), Action("lock", name)))
+            self.b_lock.setToolTip(tip(_("Prepares a lock on {name} in the bar at the bottom: zypper will then leave "
+                                         "it as it is (no install, update or removal).").format(name=name),
+                                       Action("lock", name)))
 
     def set_buttons(self, d):
         state = self.ctx.queue.state_of(d["name"]) if d else None
@@ -409,15 +413,24 @@ class PackageDetails(QWidget):
             locked = d["name"] in self.host.locked_names
             self.b_lock.setText(_("Unlock") if locked else _("Lock"))
             self._tips(d)
-        # "To the queue:" only in front of buttons that are there
-        self.to_queue.setVisible(any(not b.isHidden() for b in self._queue_btns))
+        self._prep_line()
         # Download: a package of the repositories (not a host's own item, like a program from the web)
         can_dl = bool(d) and d["kind"] in ("package", "srcpackage") and not custom
         self.dl_box.setVisible(can_dl)
         if can_dl:
             self._download_state(d)
 
-    # ------------------------------------------------------------ download (no queue, no password)
+    def _prepares(self):
+        """Whether a button that only prepares a change is there (a host may add its own: ProgramCard)."""
+        return any(not b.isHidden() for b in self._queue_btns)
+
+    def _prep_line(self):
+        """The grey line under the buttons, only when one of them prepares a change."""
+        line = getattr(self, "prep_line", None)
+        if line is not None:
+            line.setVisible(self._prepares())
+
+    # ------------------------------------------------------------ download (nothing prepared, no password)
     def _download_state(self, d):
         """Download…: what it does, and whether it can (busy, another computer, nothing in a repository)."""
         name = d["name"]
@@ -436,8 +449,8 @@ class PackageDetails(QWidget):
         self.b_download.setText(_("Download…"))
         self.b_download.setEnabled(True)
         self.b_download.setToolTip(_("Downloads {name} or its source to a folder you choose, without installing "
-                                     "anything and without a password (zypper download, as you). It does not go "
-                                     "through the queue.").format(name=name))
+                                     "anything and without a password (zypper download, as you). It is not a "
+                                     "prepared change.").format(name=name))
         in_repo = bool(d.get("best")) or not d.get("versions")  # not known yet (Updates): zypper info will tell
         self.a_dl_rpm.setEnabled(d["kind"] == "package" and in_repo)
         self.a_dl_rpm.setToolTip(_("The .rpm file of {name}, the version shown in Information, from its repository, "
@@ -455,7 +468,7 @@ class PackageDetails(QWidget):
 
     def download_current(self, source):
         """Download the package (or its source) shown: find what to fetch, ask where, then 'zypper download' as
-        the user and move the file there. Nothing is installed, nothing goes to the queue."""
+        the user and move the file there. Nothing is installed, nothing is prepared."""
         d = self.current
         if not d or self._dl_busy or system.is_remote():
             return

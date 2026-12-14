@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Flatpak: installed apps, search, updates and remotes, through the same queue as zypper."""
+"""Flatpak: installed apps, search, updates and remotes, prepared in the same bar at the bottom as zypper's changes."""
 
 import html
 
@@ -14,11 +14,18 @@ from ..runner import Step
 from ..tasks import run_async
 from ..txqueue import Action, flatpak_installation, installation_label
 from ..ui import Card, FlowLayout, Page, RoomSplitter, button, error_box, heading, muted
-from .markbar import amp, flash_queued, queue_label
+from .markbar import amp, flash_queued, prepares_line
 
 FLATHUB = ("flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
 ORANGE = "#f67400"
 NAME_FITS = 22  # a longer name in a button label: "the selected app" instead (the button would get too wide)
+
+
+def prep_line(parent=None):
+    """The grey line under a row of buttons that only prepare a change (the rules of 2.0), at the right like them."""
+    lbl = prepares_line(parent)
+    lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
+    return lbl
 
 # the fields of 'flatpak info' shown, in this order, with words people use
 INFO_ROWS = [
@@ -79,7 +86,7 @@ class AddRemoteDialog(QDialog):
         # not green: a question with the exact command follows, and Enter there is "Not yet"
         self.ok = button(_("Add the remote…"), "list-add", self.accept, parent=self)
         self.ok.setToolTip(_("Asks first, with the exact command (flatpak remote-add), then adds the remote at once. "
-                             "It does not go through the queue."))
+                             "It is not a prepared change."))
         self.ok.setDefault(True)
         btns.addWidget(self.ok)
         lay.addLayout(btns)
@@ -100,15 +107,16 @@ class FlatpakPage(Page):
         self.shown = None  # the details on screen, to draw them again with or without permissions
         self._updates_known = False  # 'flatpak remote-ls --updates' answered: an app without an update is known
         self._want_app = None  # select_app(): the app to select once the list is read
-        self._up_all = None  # the header's "Put every update in the queue" shown now
+        self._up_all = None  # the header's "Prepare every update" shown now
 
         if not flatpak.available():
             lay = QVBoxLayout(self)
             lay.addWidget(muted(_("Flatpak is not installed. Flatpak apps run isolated from the system and come "
                                   "from their own repositories, such as Flathub.")))
-            b = button(_("Put Flatpak in the queue"), "list-add", lambda: ctx.queue.add(Action("install", "flatpak")))
-            b.setToolTip(_("Puts the installation of the flatpak package in the queue (zypper install flatpak). "
-                           "Nothing changes until you apply the queue."))
+            b = button(_("Prepare the installation of Flatpak"), "list-add",
+                       lambda: ctx.queue.add(Action("install", "flatpak")))
+            b.setToolTip(_("Prepares the installation of the flatpak package in the bar at the bottom (zypper install "
+                           "flatpak). Nothing changes until you press “Do it now…”."))
             b.clicked.connect(lambda: flash_queued(b))
             lay.addWidget(b)
             lay.addStretch(1)
@@ -125,7 +133,7 @@ class FlatpakPage(Page):
         self.t_inst.currentItemChanged.connect(lambda cur, _p: self._select("installed", cur))
         self.t_inst.currentItemChanged.connect(lambda _c, _p: self._inst_buttons())
         # the switch above the list, the actions below it: one row of everything was too wide in French.
-        # Both actions only add to the queue: "To the queue:" in front of the row says so (none is green).
+        # Both actions only prepare a change: the grey line under the row says so (none is green).
         # The row keeps to the right and wraps onto a second line only when there is no room for it (German and
         # French, a 1,020 pixel window: visual.md #6 of the review of 0.6.2); so do the rows of the other tabs.
         # "Also delete its data" is not tied to its button: together they would not fit 940 px in Catalan when no
@@ -133,7 +141,6 @@ class FlatpakPage(Page):
         il.addWidget(self.show_runtimes)
         ib_box = QWidget(inst)
         ib = FlowLayout(ib_box, right=True)
-        ib.addWidget(queue_label(self))
         self.up_btn = button(_("Update the selected app"), "system-software-update", self.queue_update)
         ib.addWidget(self.up_btn)
         self.delete_data = QCheckBox(_("Also delete its data"), self)
@@ -144,6 +151,7 @@ class FlatpakPage(Page):
         ib.addWidget(self.un_btn)
         il.addWidget(self.t_inst, 1)
         il.addWidget(ib_box)
+        il.addWidget(prep_line(inst))
         self.tabs.addTab(inst, _("Installed"))
         # search
         srch = QWidget(self)
@@ -167,7 +175,6 @@ class FlatpakPage(Page):
         sl.addWidget(self.t_search, 1)
         sb_box = QWidget(srch)
         sb = FlowLayout(sb_box, right=True)
-        sb.addWidget(queue_label(self))
         self.target = QComboBox(self)
         self.target.addItem(installation_label("system"), "system")
         self.target.addItem(installation_label("user"), "user")
@@ -177,6 +184,7 @@ class FlatpakPage(Page):
         self.inst_btn = button(_("Install the selected app"), "list-add", self.queue_install)
         sb.addWidget(self.inst_btn)
         sl.addWidget(sb_box)
+        sl.addWidget(prep_line(srch))
         self.tabs.addTab(srch, _("Search"))
         # remotes
         rem = QWidget(self)
@@ -186,11 +194,11 @@ class FlatpakPage(Page):
         rl.addWidget(self.t_rem, 1)
         rb_box = QWidget(rem)
         rb = FlowLayout(rb_box, right=True)
-        # a remote changes at once (after its question): these do not go through the queue
+        # a remote changes at once (after its question): these are not prepared changes
         self.rem_add_btn = button(_("Add a remote…"), "list-add", self.add_remote)
         self.rem_add_btn.setToolTip(_("A window asks for its name and address; then a question shows the exact "
-                                      "command (flatpak remote-add) before it is added at once. It does not go "
-                                      "through the queue."))
+                                      "command (flatpak remote-add) before it is added at once. It is not a "
+                                      "prepared change."))
         self.rem_toggle_btn = button(_("Enable or disable a remote…"), "system-run", self.toggle_remote)
         self.rem_remove_btn = button(_("Remove a remote…"), "list-remove", self.remove_remote)
         for b in (self.rem_add_btn, self.rem_toggle_btn, self.rem_remove_btn):
@@ -228,9 +236,10 @@ class FlatpakPage(Page):
         split.setSizes([560, 320])
         split.setChildrenCollapsible(False)
         lay = QVBoxLayout(self)
-        intro = muted(_("Flatpak apps run isolated from the system and update separately from zypper. Changes go "
-                        "to the same queue; for apps for every user it asks for the administrator password, as "
-                        "zypper does. Remotes and unused runtimes change at once, after a question."))
+        intro = muted(_("Flatpak apps run isolated from the system and update separately from zypper. Their changes "
+                        "are prepared in the same bar at the bottom; for apps for every user it asks for the "
+                        "administrator password, as zypper does. Remotes and unused runtimes change at once, after a "
+                        "question."))
         intro.setMaximumWidth(800)  # short lines, as in Settings
         top = QHBoxLayout()
         top.addWidget(intro, 1)
@@ -245,11 +254,11 @@ class FlatpakPage(Page):
     def header_actions(self):
         if not flatpak.available():
             return []
-        self._up_all = button(_("Put every update in the queue"), "system-software-update", self._queue_update_all)
+        self._up_all = button(_("Prepare every update"), "system-software-update", self._queue_update_all)
         self._update_all_label()
         unused = button(_("Remove unused runtimes…"), "edit-clear", self.remove_unused)
         unused.setToolTip(_("Asks first, then uninstalls at once the runtimes and extensions no app uses any more "
-                            "(flatpak uninstall --unused). It does not go through the queue."))
+                            "(flatpak uninstall --unused). It is not a prepared change."))
         fresh = button(_("Refresh the catalogue"), "view-refresh",
                      lambda: self.ctx.run([Step("flatpak", ["update", "--appstream"])], _("Refresh the catalogue"),
                                           on_done=lambda ok: self.reload()))
@@ -273,15 +282,15 @@ class FlatpakPage(Page):
             return
         n = len(self.updates)
         if n:
-            b.setText(ngettext("Put the {n} update in the queue", "Put the {n} updates in the queue", n).format(n=n))
+            b.setText(ngettext("Prepare the {n} update", "Prepare the {n} updates", n).format(n=n))
         else:
-            b.setText(_("Put every update in the queue"))
+            b.setText(_("Prepare every update"))
         b.setEnabled(bool(n) or not self._updates_known)
         if self._updates_known and not n:
             b.setToolTip(_("No Flatpak app or runtime has an update waiting."))
         else:
-            b.setToolTip(_("Puts “flatpak update” in the queue: every app and runtime with an update waiting. "
-                           "Nothing changes until you apply the queue."))
+            b.setToolTip(_("Prepares “flatpak update” in the bar at the bottom: every app and runtime with an update "
+                           "waiting. Nothing changes until you press “Do it now…”."))
 
     def _queue_update_all(self):
         self.ctx.queue.add(Action("flatpak-update", "*"))
@@ -303,7 +312,7 @@ class FlatpakPage(Page):
         """Update X and Uninstall X say the app selected in Installed, live."""
         r = self._current_installed()
         name = self._name(r)
-        nothing_yet = _("Nothing changes until you apply the queue.")
+        nothing_yet = _("Nothing changes until you press “Do it now…”.")
         if not self.up_btn.property("flashing"):
             self.up_btn.setText(_("Update {name}").format(name=name) if name else _("Update the selected app"))
             waiting = bool(r) and (not self._updates_known or self._update_key(r) in self.updates)
@@ -313,15 +322,15 @@ class FlatpakPage(Page):
             elif not waiting:
                 self.up_btn.setToolTip(_("{name} has no update waiting.").format(name=r["name"] or r["application"]))
             else:
-                self.up_btn.setToolTip(_("Puts the update of {name} in the queue ({command}).").format(
+                self.up_btn.setToolTip(_("Prepares the update of {name} in the bar at the bottom ({command}).").format(
                     name=r["name"] or r["application"], command=f"flatpak update {r['application']}")
                     + " " + nothing_yet)
         if not self.un_btn.property("flashing"):
             self.un_btn.setText(_("Uninstall {name}").format(name=name) if name else _("Uninstall the selected app"))
             self.un_btn.setEnabled(bool(r))
             self.un_btn.setToolTip(
-                _("Puts the removal of {name} in the queue ({command}). With “Also delete its data”, its data in "
-                  "your home folder goes too.").format(name=r["name"] or r["application"],
+                _("Prepares the removal of {name} in the bar at the bottom ({command}). With “Also delete its data”, "
+                  "its data in your home folder goes too.").format(name=r["name"] or r["application"],
                                                        command=f"flatpak uninstall --{r['installation']} "
                                                                f"{r['application']}") + " " + nothing_yet
                 if r else _("Choose an app in the list first."))
@@ -335,10 +344,11 @@ class FlatpakPage(Page):
         self.inst_btn.setText(_("Install {name}").format(name=name) if name else _("Install the selected app"))
         self.inst_btn.setEnabled(bool(r))
         if r:
-            self.inst_btn.setToolTip(_("Puts {name} in the queue to be installed ({command}).").format(
+            self.inst_btn.setToolTip(_("Prepares the installation of {name} in the bar at the bottom "
+                                       "({command}).").format(
                 name=r["name"] or r["application"],
                 command=f"flatpak install --{self.target.currentData()} {r['remotes'].split(',')[0]} "
-                        f"{r['application']}") + " " + _("Nothing changes until you apply the queue."))
+                        f"{r['application']}") + " " + _("Nothing changes until you press “Do it now…”."))
         else:
             self.inst_btn.setToolTip(_("Search, then choose an app in the list first."))
 
@@ -359,11 +369,11 @@ class FlatpakPage(Page):
                 tip = _("Asks first, then enables the remote {name} at once ({command}).")
             self.rem_toggle_btn.setToolTip(tip.format(
                 name=r["name"], command=f"flatpak remote-modify {flag} --{r['installation']} {r['name']}") + " "
-                + _("It does not go through the queue."))
+                + _("It is not a prepared change."))
             self.rem_remove_btn.setText(_("Remove {name}…").format(name=name) if name
                                         else _("Remove the selected remote…"))
             self.rem_remove_btn.setToolTip(_("Asks first, then removes the remote {name} at once (flatpak "
-                                             "remote-delete). It does not go through the queue.").format(
+                                             "remote-delete). It is not a prepared change.").format(
                                                  name=r["name"]))
         else:
             self.rem_toggle_btn.setText(_("Enable or disable a remote…"))

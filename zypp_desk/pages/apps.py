@@ -6,7 +6,7 @@ Two tabs:
   a file downloaded from the web; the web apps of the browsers; and the AppImages (appimages.py). Filters by
   origin, updates waiting, and the actions of each program.
 - Discover: the catalogues of the openSUSE repositories and of Flathub, by theme (the freedesktop
-  categories), with installing through the queue.
+  categories), where installing is prepared in the bar at the bottom.
 """
 
 import html
@@ -28,7 +28,7 @@ from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Chip, FlowLayout, Page, button, heading, icon, mono, muted, rich_tip
 from .home import Tile
-from .markbar import MarkBar, amp, check_rect, is_checked, paint_check, queue_label
+from .markbar import MarkBar, amp, check_rect, is_checked, paint_check, prepares_line
 
 MARK_ROLE = Qt.ItemDataRole.UserRole + 7  # True on the rows that can be marked (Discover); QListWidgetItem is
 #                                           user-checkable by default, so its flags cannot tell them apart
@@ -360,6 +360,11 @@ class Details(QFrame):
         lay.addWidget(self.note)
         lay.addSpacing(4)
         lay.addLayout(self.buttons)
+        # once, right under the buttons that only prepare a change, before the others (the rules of 2.0: no
+        # “To the queue:”); set_buttons puts it in its place among the buttons
+        self.prep_line = prepares_line(self)
+        self.prep_line.hide()
+        self.buttons.addWidget(self.prep_line)
         lay.addStretch(1)
         self.clear(_("Choose a program from the list."))
 
@@ -392,14 +397,21 @@ class Details(QFrame):
             w.setVisible(on)
         self.hint.setVisible(not on)
 
-    def set_buttons(self, buttons):
+    def set_buttons(self, buttons, prepares=0):
+        """prepares: how many of the first buttons only prepare a change; the grey line comes right under them,
+        before the buttons that act at once or only go somewhere."""
         while self.buttons.count():
             w = self.buttons.takeAt(0).widget()
-            if w:
+            if w and w is not self.prep_line:
                 w.setParent(None)
                 w.deleteLater()
-        for b in buttons:
+        n = min(max(int(prepares), 0), len(buttons))
+        for b in buttons[:n]:
             self.buttons.addWidget(b)
+        self.buttons.addWidget(self.prep_line)
+        for b in buttons[n:]:
+            self.buttons.addWidget(b)
+        self.prep_line.setVisible(n > 0)
 
     def show_app(self, ic, name, summary, rows, note="", app=None):
         """app: the program's entry, for its rating and screenshots (a package or a Flatpak app; None for the
@@ -1006,7 +1018,7 @@ class AppsPage(Page):
         out = []
         state = self.queue_state(a)
         if state:
-            out.append((_("in the queue"), BLUE, True))
+            out.append((_("prepared"), BLUE, True))
         if a.get("catalogue"):
             if self.is_installed(a):
                 out.append((_("installed"), GREEN, False))
@@ -1048,18 +1060,18 @@ class AppsPage(Page):
                 "install": f"zypper install {a['package']}"}[kind]
 
     def _protect_btn(self, a, guarded):
-        """Protect (asks first) or stop protecting (at once): only a mark in Zypp Desk, never in the queue."""
+        """Protect (asks first) or stop protecting (at once): only a mark in Zypp Desk, never a prepared change."""
         if guarded:
             return self._btn("app_protect", self._named(_("Stop protecting {name}"), _("Stop protecting it"),
                                                         a["name"]),
                              "security-low", lambda: self.toggle_protect(a),
-                             _("Zypp Desk may remove it again. Nothing on the system changes, and nothing goes to "
-                               "the queue."))
+                             _("Zypp Desk may remove it again. Nothing on the system changes, and nothing is "
+                               "prepared."))
         return self._btn("app_protect", self._named(_("Protect {name}…"), _("Protect it…"), a["name"]),
                          "security-high", lambda: self.toggle_protect(a),
-                         _("Asks first, then marks it so that no page of Zypp Desk puts its removal in the queue. "
-                           "zypper can still remove it when another change needs that. Nothing on the system "
-                           "changes, and nothing goes to the queue."))
+                         _("Asks first, then marks it so that no page of Zypp Desk prepares its removal. zypper can "
+                           "still remove it when another change needs that. Nothing on the system changes, and "
+                           "nothing is prepared."))
 
     # ------------------------------------------------------------ web apps of the browsers (webapps.py)
     def _show_webapp(self, a):
@@ -1083,7 +1095,7 @@ class AppsPage(Page):
                                                                  _("Remove it from the menu…"), name),
                                   "edit-delete", lambda: self._remove_orphan(a),
                                   _("Asks first, then moves its menu entry and icons to the trash at once: its "
-                                    "browser is gone. Web apps do not go through the queue.")))
+                                    "browser is gone. It is not a prepared change.")))
         else:
             words = webapps.open_command(a)
             btns.append(self._btn("web_open", self._named(_("Open {name}"), _("Open it"), name),
@@ -1095,7 +1107,7 @@ class AppsPage(Page):
                 btns.append(self._btn("web_remove", self._named(_("Remove {name}…"), _("Remove it…"), name),
                                       "edit-delete", lambda: self._remove_webapp(a),
                                       _("Asks first, then opens the page of apps of {browser}, where the browser "
-                                        "removes it. Web apps do not go through the queue.").format(browser=browser)))
+                                        "removes it. It is not a prepared change.").format(browser=browser)))
                 btns.append(self._btn("web_manage", _("Manage web apps in {browser}").format(browser=amp(browser)),
                                       "internet-web-browser", lambda: self._start(webapps.manage_command(a)),
                                       _("Opens the page of apps of {browser} ({page}), where it installs, removes "
@@ -1142,7 +1154,7 @@ class AppsPage(Page):
             return []  # AppImages are this computer's files (see __init__)
         b = button(_("Add an AppImage…"), "list-add", self.add_appimage)
         b.setToolTip(_("Choose an AppImage file: Zypp Desk asks, then puts it in your AppImage folder and in the menu "
-                       "at once. AppImages are your own files: this does not go through the queue."))
+                       "at once. AppImages are your own files: this is not a prepared change."))
         return [b]
 
     def _scan_appimages(self, select=None):
@@ -1268,9 +1280,9 @@ class AppsPage(Page):
         self.mine_details.show_app(self.app_icon(a), a["name"], a["summary"] or "AppImage", rows, "\n\n".join(notes))
 
         # every action here acts at once (after its question, when it has one): an AppImage is the user's own
-        # file and never goes through the queue. The tooltips say so.
+        # file and is never a prepared change. The tooltips say so.
         name = a["name"]
-        at_once = _("AppImages are your own files: this does not go through the queue.")
+        at_once = _("AppImages are your own files: this is not a prepared change.")
         btns = []
         if a["orphan"]:
             btns.append(self._btn("ai_menu_remove", self._named(_("Remove {name} from the menu…"),
@@ -1690,8 +1702,8 @@ class AppsPage(Page):
                 self, _("Protect {name}?").format(name=a["name"]), _("Yes, protect it"),
                 icon_name="security-high",
                 items=[("security-high", _("Never remove it by mistake"),
-                        _("No page of Zypp Desk puts its removal in the queue until you stop protecting it. "
-                          "zypper can still remove it when another change needs that."))],
+                        _("No page of Zypp Desk prepares its removal until you stop protecting it. zypper can "
+                          "still remove it when another change needs that."))],
                 means=_("nothing changes now: it is only a mark in Zypp Desk. Updates still come, unless it is "
                         "masked in Flatpak."), password=False, help_topic="programs")
             if not ok:
@@ -1823,42 +1835,44 @@ class AppsPage(Page):
         elif a["origin"] == "web":
             note = _("Web sources looks for new versions of this program.")
         if a["kind"] != "webapp" and self.is_protected(a):
-            note = (note + "\n\n" if note else "") + _("Protected: no page of Zypp Desk puts its removal in the "
-                                                       "queue until you stop protecting it.")
+            note = (note + "\n\n" if note else "") + _("Protected: no page of Zypp Desk prepares its removal "
+                                                       "until you stop protecting it.")
         if state:
-            note = (note + "\n\n" if note else "") + _("In the queue: {change}.").format(change=self._state_text(state))
+            note = (note + "\n\n" if note else "") + _("Prepared: {change}.").format(change=self._state_text(state))
         self.mine_details.show_app(self.app_icon(a), a["name"], a["summary"] or "", rows, note, app=a)
 
-        # Updating and removing only add to the queue: "To the queue:" says so in front of them, and none is green
-        # (nothing on this card changes the system at once)
+        # Updating and removing only prepare a change: none is green (nothing on this card changes the system at
+        # once), and the grey line under the buttons says so
         name = a["name"]
-        nothing_yet = _("Nothing changes until you apply the queue.")
+        nothing_yet = _("Nothing changes until you press “Do it now…”.")
         queued = []
         if new and a["origin"] == "web":
             queued.append(self._btn(
                 "app_get_new", self._named(_("Get {name} {version}…"), _("Get the new version…"), name, version=new),
                 "download", lambda _c=False, pkg=a["package"]: self.ctx.pages["websources"].get_new_versions([pkg]),
-                _("Downloads {name} {version} from {site} and checks it, then puts it in the queue (the checks may ask "
-                  "questions).").format(name=name, version=new, site=a["origin_name"] or "?") + " " + nothing_yet))
+                _("Downloads {name} {version} from {site} and checks it, then prepares it in the bar at the bottom "
+                  "(the checks may ask questions).").format(name=name, version=new, site=a["origin_name"] or "?")
+                + " " + nothing_yet))
         elif new and not state:
             queued.append(self._btn(
                 "app_update", self._named(_("Update {name}"), _("Update it"), name), "system-software-update",
                 lambda: self._queue_update(a),
-                _("Puts the update of {name} to {version} in the queue ({command}).").format(
+                _("Prepares the update of {name} to {version} in the bar at the bottom ({command}).").format(
                     name=name, version=new, command=self._queue_cmd(a, "update")) + " " + nothing_yet))
         guarded = self.is_protected(a)
         rest = []
         if state:
-            rest.append(self._btn("app_drop", self._named(_("Drop {name} from the queue"), _("Drop it from the queue"),
-                                                          name),
+            rest.append(self._btn("app_drop", self._named(_("Take {name} out of the prepared changes"),
+                                                          _("Take it out of the prepared changes"), name),
                                   "edit-undo", lambda: self._drop(a),
                                   self._drop_tip(a, state)))
         else:
             rm = self._btn("app_remove", self._named(_("Remove {name}") if a["kind"] == "rpm" else _("Uninstall {name}"),
                                                      _("Remove it") if a["kind"] == "rpm" else _("Uninstall it"), name),
                            "edit-delete", lambda: self._queue_remove(a),
-                           _("Puts the removal of {name} in the queue ({command}).").format(
-                               name=name, command=self._queue_cmd(a, "remove")) + " " + nothing_yet)
+                           _("Prepares the removal of {names} in the bar at the bottom ({command}). “Simulate” there "
+                             "shows what else would go with it.").format(
+                               names=name, command=self._queue_cmd(a, "remove")) + " " + nothing_yet)
             if guarded:
                 rm.setEnabled(False)
                 rm.setToolTip(_("It is protected: stop protecting it first."))
@@ -1869,7 +1883,7 @@ class AppsPage(Page):
                                   "document-save", lambda: self.save_bundle(a),
                                   _("Asks where, then writes the whole app to one .flatpak file at once (flatpak "
                                     "build-bundle), so that it can be installed again even if its remote drops it. "
-                                    "It does not go through the queue.")))
+                                    "It is not a prepared change.")))
         if a["origin"] == "web" and self.local:
             rest.append(self._btn("app_websources", _("Open Web sources"), "internet-web-browser",
                                   lambda: self.ctx.go("websources"),
@@ -1887,7 +1901,7 @@ class AppsPage(Page):
                                   "package-x-generic", lambda: self._show_in_packages(a),
                                   _("Go to Packages and search for {package}: its versions, dependencies and "
                                     "files.").format(package=a["package"])))
-        self.mine_details.set_buttons(([queue_label()] + queued if queued else []) + rest)
+        self.mine_details.set_buttons(queued + rest, prepares=len(queued))
 
     @staticmethod
     def _state_text(state):
@@ -1908,14 +1922,14 @@ class AppsPage(Page):
             self.ctx.queue.add(Action("remove", a["package"]))
 
     def _drop_tip(self, a, state):
-        """What "Drop it from the queue" takes out: for a Flatpak app, "update every Flatpak app" when the queue
-        holds that one (it goes with it)."""
+        """What "Take it out of the prepared changes" takes out: for a Flatpak app, "update every Flatpak app"
+        when that one is prepared (it goes with it)."""
         if a["kind"] == "flatpak" and any(act.kind == "flatpak-update" and act.target == "*"
                                           for act in self.ctx.queue.actions):
-            return _("Takes the update of every Flatpak app out of the queue (it includes {name}). Nothing on the "
-                     "system changes.").format(name=a["name"])
-        return _("Takes the change of {name} out of the queue ({change}). Nothing on the system changes.").format(
-            name=a["name"], change=self._state_text(state))
+            return _("Takes the update of every Flatpak app out of the prepared changes (it includes {name}). "
+                     "Nothing on the system changes.").format(name=a["name"])
+        return _("Takes the change of {name} out of the prepared changes ({change}). Nothing on the system "
+                 "changes.").format(name=a["name"], change=self._state_text(state))
 
     def _drop(self, a):
         """Take this program's install, update or removal out of the queue (locks and the rest stay)."""
@@ -2102,9 +2116,9 @@ class AppsPage(Page):
         for words, pkgs in (("zypper install", rpms), ("flatpak install --system", fps)):
             if pkgs:
                 cmds.append(" ".join([words] + pkgs[:3]) + (" …" if len(pkgs) > 3 else ""))
-        tip = _("Puts {names} in the queue to be installed ({command}).").format(
-            names=names, command="; ".join(cmds)) + " " + _("Nothing changes until you apply the queue.")
-        # only adds to the queue: never green, "To the queue:" in front (the bar was made with to_queue=True)
+        tip = _("Prepares the installation of {names} in the bar at the bottom ({command}).").format(
+            names=names, command="; ".join(cmds)) + " " + _("Nothing changes until you press “Do it now…”.")
+        # only prepares: never green (the bar was made with to_queue=True)
         self.disc_markbar.set_state(n, ngettext("{n} marked", "{n} marked", n).format(n=n), names,
                                     [("install", label, n > 0, False, tip)] if n else [])
 
@@ -2151,26 +2165,27 @@ class AppsPage(Page):
             note = _("Flatpak apps run isolated from the system and bring what they need with them; they take more "
                      "space and are updated apart from zypper.")
         if state:
-            note = (note + "\n\n" if note else "") + _("In the queue: {change}.").format(change=self._state_text(state))
+            note = (note + "\n\n" if note else "") + _("Prepared: {change}.").format(change=self._state_text(state))
         self.disc_details.show_app(self.app_icon(a), a["name"], a["summary"] or "", rows, note, app=a)
-        # installing and removing only add to the queue: "To the queue:" in front, never green
+        # installing and removing only prepare a change: never green, and the grey line under the buttons says so
         name = a["name"]
-        nothing_yet = _("Nothing changes until you apply the queue.")
+        nothing_yet = _("Nothing changes until you press “Do it now…”.")
         btns = []
         if state:
-            btns.append(self._btn("disc_drop", self._named(_("Drop {name} from the queue"), _("Drop it from the queue"),
-                                                           name),
+            btns.append(self._btn("disc_drop", self._named(_("Take {name} out of the prepared changes"),
+                                                           _("Take it out of the prepared changes"), name),
                                   "edit-undo", lambda: self._drop(a),
                                   self._drop_tip(a, state)))
         elif installed:
             inst = next((x for x in self.installed if x["package"] == a["package"] and x["kind"] == a["kind"]), None)
             target = inst or dict(a, installation="system")
-            btns += [queue_label(), self._btn(
+            btns += [self._btn(
                 "disc_remove", self._named(_("Remove {name}") if a["kind"] == "rpm" else _("Uninstall {name}"),
                                            _("Remove it") if a["kind"] == "rpm" else _("Uninstall it"), name),
                 "edit-delete", lambda: self._queue_remove(target),
-                _("Puts the removal of {name} in the queue ({command}).").format(
-                    name=name, command=self._queue_cmd(target, "remove")) + " " + nothing_yet)]
+                _("Prepares the removal of {names} in the bar at the bottom ({command}). “Simulate” there shows what "
+                  "else would go with it.").format(names=name, command=self._queue_cmd(target, "remove"))
+                + " " + nothing_yet)]
         else:
             if a["kind"] == "rpm":
                 def add():
@@ -2179,13 +2194,14 @@ class AppsPage(Page):
                 def add():
                     self.ctx.queue.add(Action("flatpak-install", a["package"], remote=a["remote"],
                                               installation="system"))
-            btns += [queue_label(), self._btn(
+            btns += [self._btn(
                 "disc_install", self._named(_("Install {name}"), _("Install it"), name), "list-add", add,
-                _("Puts {name} in the queue to be installed ({command}).").format(
-                    name=name, command=self._queue_cmd(a, "install")) + " " + nothing_yet)]
+                _("Prepares the installation of {names} in the bar at the bottom ({command}).").format(
+                    names=name, command=self._queue_cmd(a, "install")) + " " + nothing_yet)]
+        prepares = 0 if state else len(btns)  # a prepared one: its button only takes it out, at once
         if a["kind"] == "rpm":
             btns.append(self._show_packages_btn(a))
-        self.disc_details.set_buttons(btns)
+        self.disc_details.set_buttons(btns, prepares=prepares)
 
     def _show_packages_btn(self, a):
         return self._btn("disc_show_packages", self._named(_("Show {name} in Packages"), _("Show it in Packages"),
@@ -2220,14 +2236,14 @@ class AppsPage(Page):
         """The card of a program both in the openSUSE repositories and on a Flatpak remote (the same AppStream id).
 
         Not installed: "Where do you install it from?", one choice per place with its version (the newest one says
-        "newer") and what installing from there means; openSUSE is chosen unless you choose another, and the queue
+        "newer") and what installing from there means; openSUSE is chosen unless you choose another, and the
         button says where from. Installed from one place: the card says it is also in the other, and proposes no
-        change of place. With a change in the queue: what and from where, and the button to drop it."""
+        change of place. With a prepared change: what and from where, and the button to take it out."""
         srcs = self.sources(a)
         have = [s for s in srcs if self._one_installed(s)]
         states = self._source_states(a)
         name = a["name"]
-        nothing_yet = _("Nothing changes until you apply the queue.")
+        nothing_yet = _("Nothing changes until you press “Do it now…”.")
         notes = []
         if len(have) > 1:
             notes.append(_("You have it from more than one place: {places}.").format(
@@ -2238,19 +2254,19 @@ class AppsPage(Page):
                 others=", ".join(self._with_version(s) for s in srcs if s is not have[0])))
         if states:
             s, st = states[0]
-            notes.append(_("In the queue: {change}.").format(change=_("{change}, from {place}").format(
+            notes.append(_("Prepared: {change}.").format(change=_("{change}, from {place}").format(
                 change=self._state_text(st), place=self.source_name(s))))
         shown = states[0][0] if states else have[0] if have else self._chosen_source(a)
         self.disc_details.show_app(self.app_icon(a), name, a["summary"] or "",
                                    self._catalogue_rows(a, shown, bool(have)), "\n\n".join(notes), app=a)
         if states:
             s, st = states[0]
-            btns = [self._btn("disc_drop", self._named(_("Drop {name} from the queue"), _("Drop it from the queue"),
-                                                       name),
+            btns = [self._btn("disc_drop", self._named(_("Take {name} out of the prepared changes"),
+                                                       _("Take it out of the prepared changes"), name),
                               "edit-undo", lambda: self._drop_sources(a), self._drop_tip(s, st))]
         elif have:
-            # installing and removing only add to the queue: "To the queue:" in front, never green
-            btns = [queue_label()]
+            # installing and removing only prepare a change: never green, and the grey line under them says so
+            btns = []
             for i, s in enumerate(have):
                 inst = next((x for x in self.installed if x["package"] == s["package"] and x["kind"] == s["kind"]),
                             None)
@@ -2262,8 +2278,9 @@ class AppsPage(Page):
                                 _("Remove it ({place})") if s["kind"] == "rpm" else _("Uninstall it ({place})"),
                                 name, place=place),
                     "edit-delete", lambda _c=False, t=target: self._queue_remove(t),
-                    _("Puts the removal of {name} in the queue ({command}).").format(
-                        name=name, command=self._queue_cmd(target, "remove")) + " " + nothing_yet))
+                    _("Prepares the removal of {names} in the bar at the bottom ({command}). “Simulate” there "
+                      "shows what else would go with it.").format(names=name, command=self._queue_cmd(target, "remove"))
+                    + " " + nothing_yet))
         else:
             chosen = self._chosen_source(a)
             newest = self._newest(srcs)
@@ -2287,7 +2304,7 @@ class AppsPage(Page):
                     version = version[:19] + "…"
                 card = SourceCard(f"{self.source_name(s)} · {version}" if version else self.source_name(s),
                                   means["rpm" if s["kind"] == "rpm" else "flatpak"], s is newest,
-                                  _("The queue button below then installs it from here ({command}).").format(
+                                  _("The button below then prepares its installation from here ({command}).").format(
                                       command=self._queue_cmd(s, "install")), group, box)
                 card.setProperty("source", self._source_key(s))
                 card.radio.setChecked(s is chosen)
@@ -2295,11 +2312,12 @@ class AppsPage(Page):
                 v.addWidget(card)
             self.disc_details.set_choice([box])
             btns = self._install_from_btns(a, chosen)
+        prepares = 0 if states else len(btns)
         btns.append(self._show_packages_btn(a))
-        self.disc_details.set_buttons(btns)
+        self.disc_details.set_buttons(btns, prepares=prepares)
 
     def _install_from_btns(self, a, s):
-        """'To the queue:' and the button that installs a program in two places from the place chosen."""
+        """The button that prepares the installation of a program in two places from the place chosen."""
         name, place = a["name"], self.source_name(s)
         if s["kind"] == "rpm":
             def add():
@@ -2307,23 +2325,24 @@ class AppsPage(Page):
         else:
             def add():
                 self.ctx.queue.add(Action("flatpak-install", s["package"], remote=s["remote"], installation="system"))
-        return [queue_label(), self._btn(
+        return [self._btn(
             "disc_install", self._named(_("Install {name} ({place})"), _("Install it ({place})"), name,
                                         place=amp(place)),
             "list-add", add,
-            _("Puts {name} in the queue to be installed from {place} ({command}).").format(
+            _("Prepares the installation of {name} from {place} in the bar at the bottom ({command}).").format(
                 name=name, place=place, command=self._queue_cmd(s, "install")) + " "
-            + _("Nothing changes until you apply the queue."))]
+            + _("Nothing changes until you press “Do it now…”."))]
 
     def _choose_source(self, a, s):
-        """Another place chosen on the card: its rows and the queue button change; the screenshots stay."""
+        """Another place chosen on the card: its rows and its button change; the screenshots stay."""
         self._disc_choice[a["package"]] = self._source_key(s)
         d = self.disc_details
         d.set_info(self._catalogue_rows(a, s, False), "")
-        d.set_buttons(self._install_from_btns(a, s) + [self._show_packages_btn(a)])
+        btns = self._install_from_btns(a, s)
+        d.set_buttons(btns + [self._show_packages_btn(a)], prepares=len(btns))
 
     def _drop_sources(self, a):
-        """Take the change of a program in two places out of the queue, whichever place it was from."""
+        """Take the change of a program in two places out of the prepared changes, whichever place it was from."""
         with self.ctx.queue.batch():
             for s, _st in self._source_states(a):
                 self._drop(s)

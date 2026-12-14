@@ -289,8 +289,8 @@ class MirrorsCard(Card):
                               "that slows down in the middle is left for the next one. It takes a few seconds and a "
                               "few MiB of data: on a phone's data you may want it off."), self))
         txt.addWidget(muted(_("It runs before the downloads of the routine, “Update in parts”, “Update everything "
-                              "now”, “Only download the update” and a big “Apply the queue”. The test asks for no "
-                              "password; leaving servers aside asks for the usual one."), self))
+                              "now”, “Only download the update” and many prepared changes (“Do it now…”). The test "
+                              "asks for no password; leaving servers aside asks for the usual one."), self))
         row.addLayout(txt, 1)
         self.switch = Switch(self)
         self.switch.setChecked(bool(ctx.settings.get("test_mirrors", True)))

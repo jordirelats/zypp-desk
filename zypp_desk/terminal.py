@@ -314,7 +314,7 @@ class TerminalPanel(QWidget):
         self.only.toggled.connect(self.view.set_only_problems)
         flow.addWidget(self.only)
         self.only.setToolTip(_("Show only the lines with a warning or an error."))
-        # each says it acts on the terminal: the queue bar under it has its own "Empty the queue"
+        # each says it acts on the terminal: the bar of prepared changes under it has its own "Take them all out"
         for text, slot, tip in (
                 (_("Copy the output"), self.copy_all, _("Copy everything the terminal shows.")),
                 (_("Save the output…"), self.save, _("Save everything the terminal shows in a text file.")),

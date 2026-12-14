@@ -511,8 +511,9 @@ def _remove_solution(names):
 
 def _discard_solution(names):
     return dict(number=0, text=_("Do not install {name}").format(name=", ".join(names)),
-                detail=_("{name} leaves the queue; the rest goes ahead.").format(name=", ".join(names)),
-                detail_now=_("{name} leaves the queue; the rest goes ahead.").format(name=", ".join(names)),
+                detail=_("{name} leaves the prepared changes; the rest goes ahead.").format(name=", ".join(names)),
+                detail_now=_("{name} leaves the prepared changes; the rest goes ahead.").format(
+                    name=", ".join(names)),
                 raw="", actions=[dict(kind="discard", target=n, of="install") for n in names], possible=True,
                 recommended=False, synthesized=True)
 
@@ -916,8 +917,8 @@ def keep_summary(groups, keeps):
             else:
                 back.append(ngettext("the other one", "the other {n}", n).format(n=n))
     if all_disc:
-        lines.append(ngettext("{names}: leaves the queue.", "{names}: leave the queue.", len(all_disc)).format(
-            names=_who(sorted(all_disc))))
+        lines.append(ngettext("{names}: leaves the prepared changes.", "{names}: leave the prepared changes.",
+                              len(all_disc)).format(names=_who(sorted(all_disc))))
     if holds:  # never silently: Tumbleweed's own packages stay behind with them
         lines.append(ngettext("{names} (from Tumbleweed): also locked at the version you have, because what is kept "
                               "needs exactly that one.",
@@ -929,8 +930,8 @@ def keep_summary(groups, keeps):
     if all_rms:
         parts.append(ngettext("remove {n} package", "remove {n} packages", len(all_rms)).format(n=len(all_rms)))
     if all_disc:
-        parts.append(ngettext("take {n} package out of the queue", "take {n} packages out of the queue",
-                              len(all_disc)).format(n=len(all_disc)))
+        parts.append(ngettext("take {n} package out of the prepared changes",
+                              "take {n} packages out of the prepared changes", len(all_disc)).format(n=len(all_disc)))
     title = _("Update the rest: {what}").format(what=_join(parts)) if parts else ""
     warning = ""
     if cannot:

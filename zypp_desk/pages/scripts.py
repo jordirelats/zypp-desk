@@ -352,11 +352,11 @@ class ScriptsPage(Page):
         lay.addStretch(1)
 
         # the header button lives as long as the page; without a parent until the window shows it
-        # the page's only green button: it changes the computer now (as you, after a question), not the queue
+        # the page's only green button: it changes the computer now (as you, after a question), it prepares nothing
         self.b_install = button(_("Run an installer…"), None, self.install, primary=True)
         self.b_install.setToolTip(_("Choose the installer of a program you downloaded (a .sh, a .run, or a .tgz or "
                                     ".zip with one inside). Zypp Desk asks first, then runs it at once, as you, in a "
-                                    "terminal window (not through the queue), and notes what it creates."))
+                                    "terminal window (it is not a prepared change), and notes what it creates."))
 
     def header_actions(self):
         return [self.b_install]
@@ -613,8 +613,8 @@ class ScriptsPage(Page):
         return False
 
     def remove_words(self, p):
-        """(label, tooltip) of the button that removes a program: what uninstall() will really do. Nothing here goes
-        through the queue: it acts at once, as you, after a question."""
+        """(label, tooltip) of the button that removes a program: what uninstall() will really do. Nothing here is
+        a prepared change: it acts at once, as you, after a question."""
         name = p["name"]
         if p["state"] == "empty" or p["scope"] == "system":
             return _("How to remove it…"), _(
@@ -624,19 +624,19 @@ class ScriptsPage(Page):
             if self.terminal_argv(["true"]) is None:  # no terminal program: the terminal panel, where nobody types
                 return _("Uninstall it…"), _(
                     "Runs the uninstaller of {name} ({file}) at once, as you, in the terminal below, where nobody "
-                    "can type, after a question. It does not go through the queue. The question also offers to move "
-                    "it to the trash instead.").format(name=name, file=os.path.basename(p["uninstaller"]))
+                    "can type, after a question. It is not a prepared change. The question also offers to move it "
+                    "to the trash instead.").format(name=name, file=os.path.basename(p["uninstaller"]))
             return _("Uninstall it…"), _(
                 "Runs the uninstaller of {name} ({file}) at once, as you, in a terminal window, after a question. "
-                "It does not go through the queue. The question also offers to move it to the trash instead.").format(
+                "It is not a prepared change. The question also offers to move it to the trash instead.").format(
                 name=name, file=os.path.basename(p["uninstaller"]))
         if p["state"] == "missing":
             return _("Move what is left to the trash…"), _(
-                "Moves the menu entries and icons left by {name} to the trash at once, as you, after a question (not "
-                "through the queue). You can bring them back from the trash.").format(name=name)
+                "Moves the menu entries and icons left by {name} to the trash at once, as you, after a question (it "
+                "is not a prepared change). You can bring them back from the trash.").format(name=name)
         return _("Move it to the trash…"), _(
             "{name} has no uninstaller of its own: Zypp Desk moves its folder, menu entries and icons to the trash at "
-            "once, as you, after a question (not through the queue). You can bring them back from the "
+            "once, as you, after a question (it is not a prepared change). You can bring them back from the "
             "trash.").format(name=name)
 
     def uninstall(self, p):

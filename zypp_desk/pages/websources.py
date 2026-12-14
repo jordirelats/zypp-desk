@@ -425,8 +425,8 @@ class TidyDialog(QDialog):
         btns.addWidget(cancel)
         self.go = button(_("Move to the trash"), "user-trash", self.accept, parent=self)
         self.go.setAutoDefault(False)  # Enter must never throw files away: it presses Cancel
-        self.go.setToolTip(_("Moves the ticked files to the trash at once, as you (not through the queue). You can "
-                             "get them back from the trash."))
+        self.go.setToolTip(_("Moves the ticked files to the trash at once, as you: it is not a prepared change. You "
+                             "can get them back from the trash."))
         btns.addWidget(self.go)
         lay.addLayout(btns)
         self._update_total()
@@ -481,12 +481,13 @@ class WebSourcesPage(Page):
         fbar.addWidget(self.folder_lbl, 1)
         self.folder_btn = button(_("Change the folder…"), "folder-open", self.change_folder)
         self.folder_btn.setToolTip(_("Choose another folder for the new versions of the programs from the web. If it "
-                                     "is not a zypper repository yet, Zypp Desk offers to add it to the queue."))
+                                     "is not a zypper repository yet, Zypp Desk offers to prepare adding it in the "
+                                     "bar at the bottom."))
         fbar.addWidget(self.folder_btn)
         # next to the folder it tidies (in the page header it made the window wider in German and French)
         self.tidy_btn = button(_("Tidy up old versions…"), "edit-clear-history", lambda: self.tidy())
         self.tidy_btn.setToolTip(_("Look in the folder for old versions of the programs and choose which files to move "
-                                   "to the trash, as you, at once (not through the queue). The version you have "
+                                   "to the trash, as you, at once: it is not a prepared change. The version you have "
                                    "installed always stays."))
         fbar.addWidget(self.tidy_btn)
 
@@ -500,8 +501,8 @@ class WebSourcesPage(Page):
         self.details = QTextBrowser(self)
         self.details.setOpenExternalLinks(True)
         self.follow_btn = button(_("Follow it…"), "list-add", self.follow)
-        # it only puts the new version in the queue (after downloading and checking it): never the green button
-        self.get_btn = button(_("Put it in the queue"), "download", self.download)
+        # it only prepares the new version (after downloading and checking it): never the green button
+        self.get_btn = button(_("Prepare it"), "download", self.download)
         self.get_btn.setToolTip(_("Choose a program that has a new version."))
         self.follow_btn.hide()
         self.get_btn.setEnabled(False)
@@ -517,7 +518,7 @@ class WebSourcesPage(Page):
         self.h_check.setToolTip(_("Look again for new versions of every program you follow (GitHub, the addresses and "
                                   "the pages), without the answers kept from the last minutes. Nothing is downloaded."))
         queue = getattr(ctx, "queue", None)
-        if queue is not None:  # "Put it in the queue" becomes "In the queue ✓", and back
+        if queue is not None:  # "Prepare it" becomes "Prepared ✓", and back
             queue.changed.connect(self._update_get_btn)
         left = QWidget(self)
         lv = QVBoxLayout(left)
@@ -549,7 +550,7 @@ class WebSourcesPage(Page):
         intro = muted(_("zypper cannot know about new versions of programs you installed from a file "
                         "downloaded from the web. Here are all of them: say where each one is published "
                         "(GitHub, a fixed address or a download page) and Zypp Desk looks for new versions, "
-                        "downloads them, checks them and puts them in the queue."))
+                        "downloads them, checks them and prepares them in the bar at the bottom."))
         intro.setMaximumWidth(800)  # short lines, as in Settings
         top = QHBoxLayout()
         top.addWidget(intro, 1)
@@ -685,12 +686,12 @@ class WebSourcesPage(Page):
                     s["folder"] = short
             websources.save(self.sources)
         if not self._repo_of(short) and question.confirm(
-                self, _("Add {folder} as a zypper repository?").format(folder=short), _("Add it to the queue"),
-                buttons=queue_buttons(_("Add it to the queue")), window_title=self.title, icon_name="folder",
+                self, _("Add {folder} as a zypper repository?").format(folder=short), _("Prepare it"),
+                buttons=queue_buttons(_("Prepare it")), window_title=self.title, icon_name="folder",
                 items=[("folder", pgettext("change", "Add the repository “{name}”").format(
                     name=_("Programs from the web")), "dir:" + d)],
                 means=_("zypper sees every RPM you keep there, and you can install them by name. Nothing changes "
-                        "until you apply the queue."),
+                        "until you press “Do it now…”."),
                 password=False, help_topic="web"):
             aliases = set(self.aliases) | {a.target for a in self.ctx.queue.of("repo-add")}
             alias, n = "web-programs", 2
@@ -891,20 +892,20 @@ class WebSourcesPage(Page):
             text = _("Downloading {name}").format(name=short_v) if short_v else _("Downloading it")
             tip = _("Zypp Desk is downloading and checking the file. The terminal below shows how it goes.")
         elif self._in_queue(name):
-            text = _("{name} is in the queue ✓").format(name=short) if short else _("In the queue ✓")
-            tip = _("The new version of {name} waits in the queue: review, simulate and apply the queue at the "
-                    "bottom of the window.").format(name=name)
+            text = _("{name} is prepared ✓").format(name=short) if short else _("Prepared ✓")
+            tip = _("The new version of {name} is prepared in the bar at the bottom: look at it, simulate it and "
+                    "press “Do it now…” there.").format(name=name)
             worth = False
         elif unknown:
             text = _("Download {name} to see its version").format(name=short) if short else \
                 _("Download it to see its version")
             tip = _("The address does not say the version, and the file changed since last time. Zypp Desk downloads "
-                    "it ({size}) and reads its version: if it is not the one you have, it checks it and puts it in "
-                    "the queue; if it is, the file is deleted.").format(size=fmt_size(f.get("size")) if f.get("size")
+                    "it ({size}) and reads its version: if it is not the one you have, it checks it and prepares "
+                    "it; if it is, the file is deleted.").format(size=fmt_size(f.get("size")) if f.get("size")
                                                                        else "?")
         else:
             # what it would do; when there is nothing to do, a disabled button that says why (the state)
-            text = _("Put {name} in the queue").format(name=short_v) if short_v else _("Put it in the queue")
+            text = _("Prepare {name}").format(name=short_v) if short_v else _("Prepare it")
             if s and s.get("type") == "manual":
                 text = _("{name} is not followed").format(name=short) if short else text
                 tip = _("Zypp Desk does not follow {name}: it does not look for its new versions.").format(name=name)
@@ -923,10 +924,11 @@ class WebSourcesPage(Page):
                 text = _("{name} is up to date").format(name=short) if short else text
                 tip = _("You already have the latest version.")
             elif worth:
-                tip = (_("Downloads {file} ({size}) from {where}, checks its SHA-256 and its signature, and puts it "
-                         "in the queue. Nothing is installed until you apply the queue.") if f.get("sha256") else
-                       _("Downloads {file} ({size}) from {where}, checks its signature and puts it in the queue (it "
-                         "may ask first). Nothing is installed until you apply the queue.")).format(
+                tip = (_("Downloads {file} ({size}) from {where}, checks its SHA-256 and its signature, and "
+                         "prepares it in the bar at the bottom. Nothing is installed until you confirm it.")
+                       if f.get("sha256") else
+                       _("Downloads {file} ({size}) from {where}, checks its signature and prepares it in the bar at "
+                         "the bottom (it may ask first). Nothing is installed until you confirm it.")).format(
                     file=f.get("asset") or name, size=fmt_size(f.get("size")) if f.get("size") else "?",
                     where=websources.origin_text(s))
             else:
@@ -1228,16 +1230,16 @@ class WebSourcesPage(Page):
             # the same program, signed now by another key that rpm also trusts: it may be a renewed key, or not
             if not question.confirm(
                     self, _("{name} {version} is signed with a different key").format(
-                        name=s["package"], version=res["version"]), _("Add it to the queue anyway"),
-                    buttons=queue_buttons(_("Add it to the queue anyway")),
+                        name=s["package"], version=res["version"]), _("Prepare it anyway"),
+                    buttons=queue_buttons(_("Prepare it anyway")),
                     window_title=_("A different signing key"), icon_name="security-low|dialog-warning",
                     items=[(RPM_ICON, "{name} {version}".format(name=s["package"], version=res["version"]),
                             _("Signed now with the key {new}; until now it came signed with {old}.").format(
                                 new=res["signer"], old=pinned))],
                     warning=_("A vendor sometimes renews its key, but a different key can also mean that the file "
                               "does not come from the vendor. Check the vendor's web site before going on."),
-                    means=_("it goes to the queue, and from now on the new key is the one expected for this "
-                            "program. Nothing is installed until you apply the queue."),
+                    means=_("it is prepared in the bar at the bottom, and from now on the new key is the one "
+                            "expected for this program. Nothing is installed until you confirm it."),
                     password=False, help_topic="web"):
                 self._drop(res["path"])
                 view.note(_("Not accepted: the downloaded file was deleted."), "info")
@@ -1296,13 +1298,13 @@ class WebSourcesPage(Page):
         """The question before a file without a signature goes to the queue (when no bridge question says it)."""
         return question.confirm(
             self, _("{name} {version} is not signed").format(name=s["package"], version=pending["version"]),
-            _("Add it to the queue anyway"), buttons=queue_buttons(_("Add it to the queue anyway")),
+            _("Prepare it anyway"), buttons=queue_buttons(_("Prepare it anyway")),
             window_title=_("Package not verified by rpm"),
             icon_name="security-low|dialog-warning",
             items=[(RPM_ICON, "{name} {version}".format(name=s["package"], version=pending["version"]),
                     _("From {where}.").format(where=websources.origin_text(s)))],
             warning=pending["unsigned"],
-            means=_("it only goes to the queue: nothing is installed until you apply it."),
+            means=_("it is only prepared in the bar at the bottom: nothing is installed until you confirm it."),
             password=False, help_topic="web")
 
     def _queue_download(self, s, action, plan, err, pending):
@@ -1334,7 +1336,7 @@ class WebSourcesPage(Page):
                 self._remember_file(s["package"], pending["fingerprint"])
                 view.note(_("Bridge package written: {path}").format(path=written), "ok")
                 self.sources_changed.emit()
-                view.note(_("Added to the queue with its bridge. Simulate it, then apply it."), "info")
+                view.note(_("Prepared with its bridge. Simulate it, then press “Do it now…”."), "info")
                 return
             warnings = []  # said in the question above
         if warnings and not self._ask_unsigned(s, pending):
@@ -1346,4 +1348,4 @@ class WebSourcesPage(Page):
             path=path, folder=s["folder"]), "ok")
         self.ctx.queue.add(action)
         self.sources_changed.emit()
-        view.note(_("Added to the queue. Simulate it, then apply it."), "info")
+        view.note(_("Prepared. Simulate it, then press “Do it now…”."), "info")

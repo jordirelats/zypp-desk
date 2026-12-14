@@ -403,7 +403,7 @@ def _part(desc):
             (m := re.match(r"^do not ask to install a solvable providing (.+)$", d)):
         name = _target(split_solvable(m[1])) if "providing" not in d else _dep_name(m[1])
         return ok(_("Do not install {name}").format(name=name),
-                  _("{name} leaves the queue; the rest goes ahead.").format(name=name),
+                  _("{name} leaves the prepared changes; the rest goes ahead.").format(name=name),
                   dict(kind="discard", target=name, of="install"),
                   now=_("{name} is locked, so the upgrade leaves it out: it will not be installed or changed until "
                         "you unlock it.").format(name=name))
@@ -411,7 +411,8 @@ def _part(desc):
             (m := re.match(r"^do not ask to delete all solvables providing (.+)$", d)):
         name = _target(split_solvable(m[1])) if "providing" not in d else _dep_name(m[1])
         return ok(_("Do not remove {name}").format(name=name),
-                  _("{name} stays installed and its removal leaves the queue; the rest goes ahead.").format(name=name),
+                  _("{name} stays installed and its removal leaves the prepared changes; the rest goes ahead.").format(
+                      name=name),
                   dict(kind="discard", target=name, of="remove"),
                   now=_("{name} stays installed and is locked, so the upgrade cannot remove it until you unlock "
                         "it.").format(name=name))
@@ -743,7 +744,7 @@ def summary_lines(result):
 
 
 class SimulationDialog(QDialog):
-    """What a dry-run says would happen. 'Apply' runs the real command.
+    """What a dry-run says would happen. "Do it now" runs the real command.
 
     When zypper found a problem and offers solutions, "Choose a solution…" opens ProblemDialog; if a solution is
     chosen, the dialog closes with RESOLVE and self.chosen holds the chosen solutions (see problem_items()).
@@ -757,7 +758,7 @@ class SimulationDialog(QDialog):
     red box says so and the queue cannot be applied from here: take out what removes them, or unprotect them."""
 
     RESOLVE = 2
-    TAKE_OUT = 3  # "Take the removals out of the queue"
+    TAKE_OUT = 3  # "Take the removals out"
 
     def __init__(self, result, command, *, can_apply=True, extra_steps=(), parent=None, problem_label=None,
                  problem_note=None, now=False, unasked=(), cleaning=False, queue_count=None, not_simulated=0,
@@ -794,19 +795,19 @@ class SimulationDialog(QDialog):
         f.setPointSizeF(f.pointSizeF() * 1.35)
         title.setFont(f)
         hv.addWidget(title)
-        if queue_count:  # what was simulated is the whole queue, not only what was ticked last
+        if queue_count:  # what was simulated is every prepared change, not only what was ticked last
             if not_simulated:
                 # two sentences: each word agrees with its own number
-                text = ngettext("Simulated: {done} of the {n} changes of the queue.",
-                                "Simulated: {done} of the {n} changes of the queue.", queue_count).format(
+                text = ngettext("Simulated: {done} of the {n} prepared changes.",
+                                "Simulated: {done} of the {n} prepared changes.", queue_count).format(
                     done=queue_count - not_simulated, n=queue_count) + " " + ngettext(
                     "The other {left} cannot be simulated (repositories, signing keys, locks, languages, zypp.conf, "
                     "Flatpak, firmware): it is listed below.",
                     "The other {left} cannot be simulated (repositories, signing keys, locks, languages, zypp.conf, "
                     "Flatpak, firmware): they are listed below.", not_simulated).format(left=not_simulated)
             else:
-                text = ngettext("Simulated: the whole queue, {n} change.",
-                                "Simulated: the whole queue, {n} changes.", queue_count).format(n=queue_count)
+                text = ngettext("Simulated: the prepared change.",
+                                "Simulated: all {n} prepared changes.", queue_count).format(n=queue_count)
             hv.addWidget(question.label(text, muted=True))
         head.addLayout(hv, 1)
         lay.addLayout(head)
@@ -817,21 +818,22 @@ class SimulationDialog(QDialog):
         bv.setSpacing(10)
         if self.protected:
             n = len(self.protected)
-            text = ngettext("You protected {names} in Applications, but zypper would remove it with the changes of "
-                            "the queue: it needs a package that goes, or a change replaces it. Nothing has been "
-                            "removed. Take out of the queue what removes it, or first stop protecting it.",
-                            "You protected {names} in Applications, but zypper would remove them with the changes "
-                            "of the queue: they need a package that goes, or a change replaces them. Nothing has "
-                            "been removed. Take out of the queue what removes them, or first stop protecting them.",
+            text = ngettext("You protected {names} in Applications, but zypper would remove it with the prepared "
+                            "changes: it needs a package that goes, or a change replaces it. Nothing has been "
+                            "removed. Take out of the prepared changes what removes it, or first stop protecting it.",
+                            "You protected {names} in Applications, but zypper would remove them with the prepared "
+                            "changes: they need a package that goes, or a change replaces them. Nothing has been "
+                            "removed. Take out of the prepared changes what removes them, or first stop protecting "
+                            "them.",
                             n).format(names=", ".join(self.protected[:15]) + (" …" if n > 15 else ""))
             bv.addWidget(question.box("error", text, ngettext("{n} protected app would be removed",
                                                                "{n} protected apps would be removed", n).format(n=n)))
         if self.unasked:
             n = len(self.unasked)
             shown = ", ".join(self.unasked[:15]) + (" …" if n > 15 else "")
-            text = _("They need a package of the queue, so zypper would take them away with it: {names}. Nothing has "
-                     "been removed. Usually the right thing is to take that package out of the queue: something "
-                     "you use still needs it.").format(names=shown)
+            text = _("They need a package that the prepared changes remove, so zypper would take them away with it: "
+                     "{names}. Nothing has been removed. Usually the right thing is to take that package out of the "
+                     "prepared changes: something you use still needs it.").format(names=shown)
             if cleaning:
                 text += " " + _("Some of them may be what only the removed packages needed, which you asked to "
                                 "remove too.")
@@ -839,11 +841,11 @@ class SimulationDialog(QDialog):
                                                                "{n} packages you did not choose would be removed too",
                                                                n).format(n=n)))
         if result["problems"]:
-            hint = (_("Choose one of the solutions that zypper offers, or change the queue yourself (for example, "
-                      "lock or remove a package) and simulate again.") if solvable else
-                    _("Change the queue (for example, lock or remove a package) and simulate again."))
+            hint = (_("Choose one of the solutions that zypper offers, or adjust the prepared changes yourself (for "
+                      "example, lock or remove a package) and simulate again.") if solvable else
+                    _("Adjust the prepared changes (for example, lock or remove a package) and simulate again."))
             bv.addWidget(question.box("warn", "\n\n".join(result["problems"][:3]) + "\n\n" + hint, _("Problems")))
-        # the changes of the queue in neutral words (the words of a system update, "old packages", do not fit
+        # the prepared changes in neutral words (the words of a system update, "old packages", do not fit
         # what you chose to remove)
         from .pages.updates import _line
         words = {"to-install": ("list-add", lambda n: ngettext("Install {n} package", "Install {n} packages", n)),
@@ -864,7 +866,7 @@ class SimulationDialog(QDialog):
                 names=shown, n=len(names) - 4) if len(names) > 4 else shown + ".")
             lines = [_("{name}  (protected)").format(name=_line(it))
                      if key == "to-remove" and it["name"] in self.protected else
-                     _("{name}  (not in the queue)").format(name=_line(it))
+                     _("{name}  (not prepared)").format(name=_line(it))
                      if key == "to-remove" and it["name"] in self.unasked else _line(it) for it in items]
             bv.addWidget(question.item(ic, t, detail, more=lines))
         sizes = []
@@ -879,7 +881,7 @@ class SimulationDialog(QDialog):
         extra = [step_text(s) for s in extra_steps if step_text(s)]
         bv.addWidget(question.commands([command], _("The command it will use:")))
         if extra:
-            bv.addWidget(question.commands(extra, _("These commands are also in the queue, but they cannot be "
+            bv.addWidget(question.commands(extra, _("These commands are also prepared, but they cannot be "
                                                     "simulated:")))
         bv.addStretch(1)
         scroll = QScrollArea(self)
@@ -894,29 +896,28 @@ class SimulationDialog(QDialog):
         row = QHBoxLayout()
         row.addWidget(help_button(self, "queue"))
         row.addStretch(1)
-        close = QPushButton(_("Close (the queue stays as it is)"), self)
-        close.setToolTip(_("Nothing changes, and every change stays in the queue: “Apply the queue…” does it "
-                           "later."))
+        close = QPushButton(_("Close (the prepared changes stay)"), self)
+        close.setToolTip(_("Nothing changes, and every change stays prepared: “Do it now…” does it later."))
         close.clicked.connect(self.reject)
         row.addWidget(close)
         if self.unasked or self.protected:
-            # not going ahead must really take them out: closing leaves the queue as it is
-            out = QPushButton(_("Take the removals out of the queue"), self)
+            # not going ahead must really take them out: closing leaves the prepared changes as they are
+            out = QPushButton(_("Take the removals out"), self)
             out.setAutoDefault(False)
-            out.setToolTip(_("Takes every removal out of the queue, so that nothing is removed when the queue is "
-                             "applied. The rest of the queue stays."))
+            out.setToolTip(_("Takes every removal out of the prepared changes, so that nothing is removed when you "
+                             "press “Do it now…”. The rest stays prepared."))
             out.clicked.connect(lambda: self.done(self.TAKE_OUT))
             row.addWidget(out)
         if self.unasked:
             # never one click: a question first, with "Not yet" on Enter; the button is not green
             self.apply_btn = QPushButton(ngettext("Remove this one too…", "Remove these {n} too…",
                                                   len(self.unasked)).format(n=len(self.unasked)), self)
-            self.apply_btn.setToolTip(_("Asks first: zypper would also remove these packages that are not in the "
-                                        "queue."))
+            self.apply_btn.setToolTip(_("Asks first: zypper would also remove these packages, which you did not "
+                                        "prepare."))
             self.apply_btn.clicked.connect(self._confirm_unasked)
         else:
             # it applies at once, what this window shows (no other question): no "…"
-            self.apply_btn = QPushButton(_("Apply the queue"), self)
+            self.apply_btn = QPushButton(_("Do it now"), self)
             self.apply_btn.setProperty("primary", not self.protected)  # green only when it can be pressed
             self.apply_btn.setToolTip(_("Makes the changes this window shows, now (with the administrator "
                                         "password)."))
@@ -924,7 +925,7 @@ class SimulationDialog(QDialog):
         self.apply_btn.setAutoDefault(False)  # Enter never applies anything
         self.apply_btn.setEnabled(can_apply and ok and not self.protected)
         if self.protected:
-            self.apply_btn.setToolTip(_("It cannot be applied from here: it would remove an app you protected."))
+            self.apply_btn.setToolTip(_("It cannot be done from here: it would remove an app you protected."))
         row.addWidget(self.apply_btn)
         self.resolve_btn = None
         if solvable:
@@ -948,10 +949,11 @@ class SimulationDialog(QDialog):
                                "Also remove {n} packages you did not choose?", n).format(n=n),
                 ngettext("Yes, remove it too", "Yes, remove these {n} too", n).format(n=n),
                 window_title=_("Simulation"), icon_name="dialog-warning",
-                items=[("dialog-warning", name, _("not in the queue")) for name in self.unasked[:60]]
+                items=[("dialog-warning", name, _("not prepared")) for name in self.unasked[:60]]
                 + ([("dialog-warning", _("… and {n} more").format(n=n - 60), "")] if n > 60 else []),
-                warning=_("They need a package of the queue. Removing them may take away programs you use."),
-                means=_("zypper removes the queue's packages and these ones with them, now."),
+                warning=_("They need a package that the prepared changes remove. Removing them may take away "
+                          "programs you use."),
+                means=_("zypper removes the packages of the prepared changes and these ones with them, now."),
                 help_topic="queue"):
             self.accept()
 

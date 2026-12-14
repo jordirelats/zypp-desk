@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Packages: search with every zypper option, the package card, and adding changes to the queue."""
+"""Packages: search with every zypper option, the package card, and preparing changes in the bar at the bottom."""
 
 
 from PySide6.QtCore import QSize, Qt, QTimer
@@ -258,7 +258,7 @@ class PackagesPage(Page):
 
     # ------------------------------------------------------------ the header: More ▾
     def _make_more(self):
-        """"More ▾" in the header: the -devel or the -debuginfo packages of what you have, to the queue (a question
+        """"More ▾" in the header: the -devel or the -debuginfo packages of what you have, prepared (a question
         first). Made once, without a parent: the window takes it away and puts it back with the page (as
         Repositories does with its own). Never show() or hide() it while it has no parent."""
         more = QToolButton()
@@ -270,24 +270,24 @@ class PackagesPage(Page):
         more.setToolTip(self._more_tip)
         menu = QMenu(more)
         menu.setToolTipsVisible(True)
-        self.a_devel = menu.addAction(icon("list-add"), _("Put the -devel packages of what you have in the queue…"),
+        self.a_devel = menu.addAction(icon("list-add"), _("Prepare the -devel packages of what you have…"),
                                       lambda: self.queue_extras("devel"))
         self.a_devel.setToolTip(_("Looks in your repositories for the -devel package of every package you have (for "
                                   "example glibc-devel for glibc): the files to build programs that use it. A "
-                                  "question says how many first; then they go to the queue (zypper install). "
-                                  "Nothing is installed until you apply the queue."))
+                                  "question says how many first; then they are prepared in the bar at the bottom "
+                                  "(zypper install). Nothing is installed until you press “Do it now…”."))
         self.a_debuginfo = menu.addAction(icon("list-add"),
-                                          _("Put the -debuginfo packages of what you have in the queue…"),
+                                          _("Prepare the -debuginfo packages of what you have…"),
                                           lambda: self.queue_extras("debuginfo"))
         self.a_debuginfo.setToolTip(_("Looks in your repositories for the -debuginfo package of the same version of "
                                       "every package you have: what a debugger (gdb) or a crash report needs. A "
-                                      "question says how many first; then they go to the queue (zypper install). "
-                                      "They are usually in a repository of their own (repo-debug), disabled until "
-                                      "you enable it."))
+                                      "question says how many first; then they are prepared in the bar at the bottom "
+                                      "(zypper install). They are usually in a repository of their own (repo-debug), "
+                                      "disabled until you enable it."))
         more.setMenu(menu)
         self.b_more = more
         self._extras_busy = False
-        self._more_flash = QTimer(self)  # "In the queue ✓" for a moment after the question's yes
+        self._more_flash = QTimer(self)  # "Prepared ✓" for a moment after the question's yes
         self._more_flash.setSingleShot(True)
         self._more_flash.setInterval(1600)
         self._more_flash.timeout.connect(lambda: self.b_more.setText(_("More")))
@@ -300,7 +300,7 @@ class PackagesPage(Page):
         return {"devel": _("-devel packages"), "debuginfo": _("-debuginfo packages")}[kind]
 
     def queue_extras(self, kind):
-        """Look for the -devel (or -debuginfo) packages of what you have; a question; with its yes, to the queue."""
+        """Look for the -devel (or -debuginfo) packages of what you have; a question; with its yes, prepared."""
         if self._extras_busy:
             return
         self._extras_busy = True
@@ -329,12 +329,12 @@ class PackagesPage(Page):
             with self.ctx.queue.batch():
                 for target, name in zip(res["targets"], res["missing"]):
                     self.ctx.queue.add(Action("install", target, package=name))
-            self.b_more.setText(_("In the queue ✓"))  # the press shows (the buttons' rules)
+            self.b_more.setText(_("Prepared ✓"))  # the press shows (the buttons' rules)
             self._more_flash.start()
 
     @staticmethod
     def _extras_none_text(res):
-        """Why nothing goes to the queue, in words."""
+        """Why nothing is prepared, in words."""
         kind, matching, other, off = res["kind"], res["matching"], res["other"], res["off"]
         if kind == "debuginfo" and other:
             return ngettext("None of the same version as the package you have: {n} package you have has a "
@@ -374,11 +374,11 @@ class PackagesPage(Page):
 
     def _ask_extras(self, res):
         """The question of maqueta G: how many, their names folded, a warning (they can take a lot), the command.
-        True with its yes. It only puts them in the queue: not green."""
+        True with its yes. It only prepares them: not green."""
         kind, n, matching = res["kind"], len(res["targets"]), res["matching"]
         if kind == "devel":
-            title = ngettext("Put the -devel package of {n} package in the queue?",
-                             "Put the -devel packages of {n} packages in the queue?", n).format(n=n)
+            title = ngettext("Prepare the -devel package of {n} package?",
+                             "Prepare the -devel packages of {n} packages?", n).format(n=n)
             lead = " ".join([
                 ngettext("Of the packages you have, {n} has a -devel package in your repositories.",
                          "Of the packages you have, {n} have a -devel package in your repositories.",
@@ -393,8 +393,8 @@ class PackagesPage(Page):
                          "in Packages."))
             ic = "applications-development"
         else:
-            title = ngettext("Put the -debuginfo package of {n} package in the queue?",
-                             "Put the -debuginfo packages of {n} packages in the queue?", n).format(n=n)
+            title = ngettext("Prepare the -debuginfo package of {n} package?",
+                             "Prepare the -debuginfo packages of {n} packages?", n).format(n=n)
             parts = [
                 ngettext("Of the packages you have, {n} has a -debuginfo package in your repositories.",
                          "Of the packages you have, {n} have a -debuginfo package in your repositories.",
@@ -414,7 +414,7 @@ class PackagesPage(Page):
                        _("-debuginfo packages are big: they may take a lot of room. If you only need a few, look "
                          "for them in Packages."))
             ic = "text-vnd.kde.kcrash-report|applications-development"
-        yes = ngettext("To the queue: {n} package", "To the queue: {n} packages", n).format(n=n)
+        yes = ngettext("Prepare {n} package", "Prepare {n} packages", n).format(n=n)
         return question.confirm(
             self, title, yes, window_title=self._extras_title(kind), icon_name=ic, lead=lead,
             items=[question.item(ic, what, detail, more=list(res["missing"]))], warning=warning,
@@ -584,7 +584,7 @@ class PackagesPage(Page):
             # the summary column is often cut short; a retracted one says what to do
             tip = rich_tip(d["name"], d["summary"] or "", notes=[
                 _("Its vendor retracted the version you have ({versions}): the card's Versions tab shows the "
-                  "others, and a double-click on one puts it in the queue.").format(
+                  "others, and a double-click on one prepares it.").format(
                     versions=", ".join(d["retracted"]))] if d.get("retracted") else ())
             it.setToolTip(1, tip)
             it.setToolTip(2, tip)
@@ -778,7 +778,7 @@ class PackagesPage(Page):
         if have:
             parts.append(ngettext("{n} you have", "{n} you have", len(have)).format(n=len(have)))
         # only what applies to the ticked ones shows (never "Install the 0"); each says what it acts on, and
-        # none is green: they only add to the queue ("To the queue:" in front of them)
+        # none is green: they only prepare a change (the grey line under them says so)
         actions = []
         for key, group, cmd in (("lock", lockable, "zypper addlock"), ("remove", have, "zypper remove"),
                                 ("install", to_install, "zypper install")):
@@ -809,22 +809,21 @@ class PackagesPage(Page):
         command = " ".join([cmd] + targets[:4]) + (" …" if len(targets) > 4 else "")
         k = len(group)
         if key == "install":
-            text = _("Puts {names} in the queue to be installed ({command}).")
+            text = _("Prepares the installation of {names} in the bar at the bottom ({command}).")
         elif key == "remove":
-            text = ngettext("Puts the removal of {names} in the queue ({command}). “Simulate the queue” shows what "
-                            "else would go with it.",
-                            "Puts the removal of {names} in the queue ({command}). “Simulate the queue” shows what "
-                            "else would go with them.", k)
+            # the same words as Programs (one sentence for one package or several)
+            text = _("Prepares the removal of {names} in the bar at the bottom ({command}). “Simulate” there shows "
+                     "what else would go with it.")
         else:
-            text = ngettext("Puts a lock on {names} in the queue ({command}): then zypper does not install, update "
-                            "or remove it until you unlock it.",
-                            "Puts a lock on {names} in the queue ({command}): then zypper does not install, update "
-                            "or remove them until you unlock them.", k)
-        return text.format(names=names, command=command) + " " + _("Nothing changes until you apply the queue.")
+            text = ngettext("Prepares a lock on {names} in the bar at the bottom ({command}): then zypper does not "
+                            "install, update or remove it until you unlock it.",
+                            "Prepares a lock on {names} in the bar at the bottom ({command}): then zypper does not "
+                            "install, update or remove them until you unlock them.", k)
+        return text.format(names=names, command=command) + " " + _("Nothing changes until you press “Do it now…”.")
 
     def mark_action(self, key):
-        """Every marked package to the queue: install the ones you do not have, remove or lock. Nothing changes until
-        the queue is applied, as with one package."""
+        """Every marked package prepared: install the ones you do not have, remove or lock. Nothing changes until
+        “Do it now…”, as with one package."""
         marked = self.marked()
         with self.ctx.queue.batch():
             for d in marked:

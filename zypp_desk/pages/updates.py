@@ -912,19 +912,19 @@ NAME_MAX = 18
 
 
 def tick_labels(rows):
-    """(simulate, to the queue, only) labels for the ticked rows: "Simulate only digikam", "Put digikam in the
-    queue", "Only digikam"; with several, the count ("Simulate the 3 ticked")."""
+    """(simulate, to the queue, only) labels for the ticked rows: "Simulate only digikam", "Prepare digikam",
+    "Only digikam"; with several, the count ("Simulate the 3 ticked")."""
     n = len(rows)
     if n == 0:
-        return _("Simulate the ticked ones"), _("Put the ticked ones in the queue"), _("Only the ticked ones")
+        return _("Simulate the ticked ones"), _("Prepare the ticked ones"), _("Only the ticked ones")
     if n == 1 and len(rows[0]["name"]) <= NAME_MAX:
         name = rows[0]["name"]
-        return (_("Simulate only {name}").format(name=name), _("Put {name} in the queue").format(name=name),
+        return (_("Simulate only {name}").format(name=name), _("Prepare {name}").format(name=name),
                 _("Only {name}").format(name=name))
     if n == 1:
-        return _("Simulate the ticked one"), _("Put the ticked one in the queue"), _("Only the ticked one")
+        return _("Simulate the ticked one"), _("Prepare the ticked one"), _("Only the ticked one")
     return (ngettext("Simulate the {n} ticked", "Simulate the {n} ticked", n).format(n=_n(n)),
-            ngettext("Put the {n} ticked in the queue", "Put the {n} ticked in the queue", n).format(n=_n(n)),
+            ngettext("Prepare the {n} ticked", "Prepare the {n} ticked", n).format(n=_n(n)),
             ngettext("Only the {n} ticked", "Only the {n} ticked", n).format(n=_n(n)))
 
 
@@ -964,23 +964,23 @@ def whole_question(parent, ticked, beyond, whole, steps, queue_cmds, extra=(), w
         items.append(extras_item(what))
         means = _("“Update everything” runs your routine as it is, which does not look at the ticks, and then, in "
                   "the same run, what you ticked that the routine does not update. To update only what you ticked, "
-                  "choose “{only}”: it goes to the queue, and you are asked before anything changes.").format(
+                  "choose “{only}”: it is prepared, and you are asked before anything changes.").format(
             only=only)
         all_tip = _("Runs your routine now, which updates the whole system, and then what you ticked that it does "
                     "not update:")
     else:
         means = _("“Update everything” runs your routine as it is, and the routine does not look at the ticks. To "
-                  "update only what you ticked, choose “{only}”: it goes to the queue, and you are asked before "
+                  "update only what you ticked, choose “{only}”: it is prepared, and you are asked before "
                   "anything changes.").format(only=only)
         all_tip = _("Runs your routine now, which updates the whole system:")
     run = [st.display() for st in list(steps) + list(extra)]
     cmds = [(_("Yes, update everything:"), run)]
     if queue_cmds:
-        cmds.append((_("{only}, through the queue:").format(only=only), list(queue_cmds)))
+        cmds.append((_("{only}, through the prepared changes:").format(only=only), list(queue_cmds)))
     return question.Question(parent, _("Update the whole system?"), items=items, means=means, commands_=cmds,
                              buttons=[("no", _("Not yet"), False, question.NOT_YET_TIP()),
                                       ("only", only, False,
-                                       _("Puts {names} in the queue, then asks you as usual before anything "
+                                       _("Prepares {names}, then asks you as usual before anything "
                                          "changes.").format(names=names_text(ticked))),
                                       ("all", _("Yes, update everything"), True, all_tip + "\n" + "\n".join(run))],
                              width=680, help_topic="update")
@@ -1602,7 +1602,7 @@ class UpdatesPage(Page):
         # one box over the list, in the column of the rows' boxes, as in a mail program
         self.all_box = AllTicksBox(self.up_list, self)
         self.all_box.setToolTip(_("Tick every row of the list, or untick them all when they all are. Nothing is "
-                                  "queued or run."))
+                                  "prepared or run."))
         self.all_box.clicked.connect(lambda: self.set_all_ticked(self.all_box.checkState() == Qt.CheckState.Checked))
         self.all_box.hide()  # until there is something to tick
         lc.lay.addWidget(self.all_box)
@@ -1623,9 +1623,9 @@ class UpdatesPage(Page):
         lc.lay.addWidget(self.up_list, 1)
         self.up_sim_btn = button(_("Simulate the ticked ones"), "media-playback-start",
                                  lambda: self.queue_ticked(simulate=True))
-        # only to the queue: never the green one (the green one changes the system now)
-        self.up_queue_btn = button(_("Put the ticked ones in the queue"), "list-add", lambda: self.queue_ticked())
-        # "In the queue ✓" for a moment after a press, then the label that follows the ticks again
+        # it only prepares: never the green one (the green one changes the system now)
+        self.up_queue_btn = button(_("Prepare the ticked ones"), "list-add", lambda: self.queue_ticked())
+        # "Prepared ✓" for a moment after a press, then the label that follows the ticks again
         self._flash = QTimer(self)
         self._flash.setSingleShot(True)
         self._flash.setInterval(1600)
@@ -1824,7 +1824,7 @@ class UpdatesPage(Page):
         note = _LaterNote(ngettext("Then the ticked program from the web", "Then the {n} ticked programs from "
                                    "the web", len(web)).format(n=len(web)), ", ".join(web))
         box = ExtraStepBox(number, note, self)
-        box.state_lbl.setText(_("downloaded and checked first; then the usual Apply question"))
+        box.state_lbl.setText(_("downloaded and checked first; then the usual “Do it now…” question"))
         self.strip.addWidget(box)
         return box
 
@@ -3107,18 +3107,20 @@ class UpdatesPage(Page):
         what = names_text(rows)
         web = [r for r in rows if r["kind"] == "web"]
         cmds = self._queue_preview(self._ticked_actions(rows))
-        sim_tip = [_("Puts {names} in the queue and simulates the queue (zypper --dry-run): what would be installed, "
-                     "updated or removed. Nothing changes.").format(names=what)]
+        sim_tip = [_("Prepares {names} and simulates the prepared changes (zypper --dry-run): what would be "
+                     "installed, updated or removed. Nothing changes.").format(names=what)]
         if web:
             sim_tip.append(_("Programs from the web are downloaded and checked first: zypper can only simulate "
                              "them with the file."))
         if len(self.ctx.queue):
-            sim_tip.append(_("What the queue holds already is simulated with them."))
-        q_tip = [_("Puts {names} in the queue. Nothing changes until you apply the queue.").format(names=what)]
+            sim_tip.append(_("The changes already prepared are simulated with them."))
+        q_tip = [_("Prepares {names} in the bar at the bottom. Nothing changes until you press “Do it now…”.").format(
+            names=what)]
         if web:
-            q_tip.append(_("Programs from the web are downloaded and checked first, then they join the queue."))
+            q_tip.append(_("Programs from the web are downloaded and checked first, then they join the prepared "
+                           "changes."))
         if cmds:
-            q_tip.append(_("The queue will run:") + "\n" + "\n".join(cmds))
+            q_tip.append(_("“Do it now…” will run:") + "\n" + "\n".join(cmds))
         self.up_sim_btn.setToolTip("\n".join(sim_tip))
         self.up_queue_btn.setToolTip("\n".join(q_tip))
 
@@ -3191,12 +3193,12 @@ class UpdatesPage(Page):
         if row["kind"] == "web":
             overrides = {"from": u["where"],
                          "new": u["new"] or _("the file changed: download it to see its version")}
-            # the card's own main action: download, check, then into the queue (nothing is installed yet)
+            # the card's own main action: download, check, then prepared (nothing is installed yet)
             self.details.set_custom(_("Download the new version"),
                                     lambda n=name: self.ctx.pages["websources"].get_new_versions([n]),
                                     tip=_("Downloads the new version of {name} from {where} and checks it; then it "
-                                          "goes to the queue. Nothing is installed until you apply the "
-                                          "queue.").format(name=name, where=u["where"]))
+                                          "is prepared in the bar at the bottom. Nothing is installed until you "
+                                          "confirm it.").format(name=name, where=u["where"]))
         self.details.load(quick, overrides)
         run_async(backend.search, name, exact=True, on_done=lambda res, err, r=row: self._row_package(r, res, err))
 
@@ -3234,12 +3236,13 @@ class UpdatesPage(Page):
                 run_async(firmware.devices, on_done=lambda res, err, r=row: self._fw_devices_loaded(r, res))
         self.details.show_simple(u["name"], u.get("release_summary") or u.get("vendor") or _("Firmware"),
                                  self.row_icon(row), table(rows) + warn + cmd_html, tabs)
-        # it only goes to the queue: after "To the queue:", never green
+        # it is only prepared: never green
         self.details.set_custom(_("Update"),
                                 lambda: self.ctx.queue.add(Action("firmware", u["id"], name=u["name"],
                                                                   version=u["new_version"])),
-                                tip=_("Puts the update of {name} in the queue. Nothing changes until you apply the "
-                                      "queue, which runs:").format(name=u["name"]) + "\n" + cmd.display(),
+                                tip=_("Prepares the update of {name} in the bar at the bottom. Nothing changes "
+                                      "until you press “Do it now…”, which runs:").format(name=u["name"]) + "\n"
+                                + cmd.display(),
                                 queue=True)
 
     def _fw_devices_loaded(self, row, res):
@@ -3307,18 +3310,19 @@ class UpdatesPage(Page):
                     n += 1
                 else:
                     web.append(row["name"])
-        text = ngettext("{n} update added to the queue: simulate it or apply it below.",
-                        "{n} updates added to the queue: simulate them or apply them below.", n).format(n=n) if n else ""
+        text = ngettext("{n} update prepared: simulate it or do it now in the bar at the bottom.",
+                        "{n} updates prepared: simulate them or do them now in the bar at the bottom.",
+                        n).format(n=n) if n else ""
         if web:
-            text += " " + ngettext("{n} program from the web is being downloaded and checked; it joins the queue "
-                                   "when it is ready (look at the terminal).",
+            text += " " + ngettext("{n} program from the web is being downloaded and checked; it joins the "
+                                   "prepared changes when it is ready (look at the terminal).",
                                    "{n} programs from the web are being downloaded and checked one after the "
-                                   "other; each joins the queue when it is ready (look at the terminal).",
+                                   "other; each joins the prepared changes when it is ready (look at the terminal).",
                                    len(web)).format(n=len(web))
         self._say(text.strip())  # first: the simulation below may write its own message
         if n:  # the button shows it happened; the line under the title says the rest
             self._flash.start()
-            self.up_queue_btn.setText(_("In the queue ✓"))
+            self.up_queue_btn.setText(_("Prepared ✓"))
         if simulate or apply:
             if self.ctx.runner.busy:
                 self._say(_("Wait until the current command finishes."))
@@ -3331,7 +3335,7 @@ class UpdatesPage(Page):
 
     def _simulate_queue(self):
         if not self.ctx.queue.actions:
-            self._say(_("Nothing reached the queue, so there is nothing to simulate."))
+            self._say(_("Nothing was prepared, so there is nothing to simulate."))
             return
         self.ctx.simulate_queue()
 
@@ -3340,7 +3344,7 @@ class UpdatesPage(Page):
         that "Update everything" downloaded after the routine: their installs are not the update itself (when only
         one of them fails, the notice at the end is not red: finished.optional)."""
         if not self.ctx.queue.actions:
-            self._say(_("Nothing reached the queue, so there is nothing to apply."))
+            self._say(_("Nothing was prepared, so there is nothing to do."))
             return
         if extras:
             from ..txqueue import is_file_target

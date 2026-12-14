@@ -592,24 +592,8 @@ class NoteCard(QWidget):
 
 
 class FoundDetails(PackageDetails):
-    """The package card (pkgdetails) of a program or a package found, with the words of 2.0: its buttons prepare the
-    change in the bar at the bottom (no "To the queue:"), and a grey line under them says so."""
-
-    def __init__(self, panel, ctx, parent=None):
-        super().__init__(panel, ctx, parent)
-        content = self.stack.widget(1)
-        lay = content.layout() if content is not None else None
-        self.prep_note = muted(prepared_line(), self)
-        self.prep_note.setTextFormat(Qt.TextFormat.PlainText)
-        if lay is not None:
-            lay.insertWidget(2, self.prep_note)
-
-    def set_buttons(self, d):
-        super().set_buttons(d)
-        self.to_queue.hide()
-        note = getattr(self, "prep_note", None)
-        if note is not None:
-            note.setVisible(any(not b.isHidden() for b in self._queue_btns))
+    """The package card (pkgdetails) of a program or a package found: its buttons prepare the change in the bar at
+    the bottom, and the card's grey line under them says so (PackageDetails.prep_line)."""
 
 
 # ------------------------------------------------------------------ the panel
@@ -1279,7 +1263,7 @@ class FindPanel(QWidget):
         if task is not None:
             self.details.set_custom(task.prepare_label, lambda t=task: self.run_task(t, "prepare"),
                                     task.what + ("\n" + task.command if task.command else ""), queue=True)
-        self.details.prep_note.setVisible(task is not None)
+        # (the card's grey line shows with that button: PackageDetails.set_custom → set_buttons)
 
     def want_figures(self, tid):
         """Work out the figures of a task (the size of the cache…) in a thread, once a minute at most."""

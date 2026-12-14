@@ -68,8 +68,8 @@ def versions_text(items, n=6):
 # what Undo does, the same words in the band and in the window
 def UNDO_TIP():
     return _("Puts back the packages this change removed or updated (when a repository still has them) and removes "
-             "the packages it installed, after a question, through the queue and its simulation. Repositories, "
-             "keys, locks and Flatpak apps are not undone.")
+             "the packages it installed, after a question, through the prepared changes and their simulation. "
+             "Repositories, keys, locks and Flatpak apps are not undone.")
 
 
 def headline(op):
@@ -318,10 +318,10 @@ def _ask(ctx, op, plan, err, parent):
             n=len(downgrade)), names_text(names, 6), [f"{n} {v}" for n, v in downgrade]))
     title = _("Undo the change of {when}?").format(when=when_text(op["time"]))
     if not question.confirm(
-            parent, title, _("Put the undo in the queue"), window_title=_("Undo"), icon_name="edit-undo",
+            parent, title, _("Prepare the undo"), window_title=_("Undo"), icon_name="edit-undo",
             items=items, warning="\n".join(warnings) or None, password=False, help_topic="queue", queue=True,
-            means=_("it goes to the queue, and the whole queue is simulated at once: you see everything that would "
-                    "change, and nothing changes until you apply it.")):
+            means=_("it is prepared, and all the prepared changes are simulated at once: you see everything that "
+                    "would change, and nothing changes until you press “Do it now…”.")):
         return
     with ctx.queue.batch():
         for n in reinstall:

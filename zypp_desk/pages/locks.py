@@ -6,7 +6,7 @@ locked at once, and where a name with wildcards (vlc-*) can be locked as it is.
 The window stays light: each zypper process loads every repository into memory (hundreds of MB), and many of
 them started at once can freeze the computer. So the list needs one zypper search for the summaries of every
 lock, and the card asks zypper about the chosen lock only, once the selection stops moving. Nothing changes the
-system here: locking and unlocking go to the queue.
+system here: locking and unlocking are prepared in the bar at the bottom.
 """
 
 import fnmatch
@@ -25,7 +25,7 @@ from ..style import BLUE, GREEN, ORANGE, PURPLE
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, Page, RoomSplitter, button, heading, icon, mono, muted
-from .markbar import MarkBar, amp, check_rect, flash_queued, is_checked, paint_check, queue_label
+from .markbar import MarkBar, amp, check_rect, flash_queued, is_checked, paint_check, prepares_line
 from .system import ask_clean_locks
 
 GREY = "#7f8c8d"
@@ -303,15 +303,16 @@ class LockCard(QWidget):
         v.addLayout(self.grid)
         v.addSpacing(16)
 
-        # as on the package card (B4): "To the queue:" in front of what only goes to the queue; going to another
+        # as on the package card (B4): what only prepares a change has the grey line under it; going to another
         # page on a line of its own
         btns = QHBoxLayout()
         btns.setSpacing(8)
-        btns.addWidget(queue_label(self))
         self.b_main = button(_("Unlock"), "object-unlocked", self._main, parent=self)
         btns.addWidget(self.b_main)
         btns.addStretch(1)
         v.addLayout(btns)
+        self.prep_line = prepares_line(self)
+        v.addWidget(self.prep_line)
         self.b_show = button(_("Show in Packages"), "package-x-generic", self._show, parent=self)
         srow = QHBoxLayout()
         srow.addWidget(self.b_show)
@@ -339,6 +340,7 @@ class LockCard(QWidget):
         for key in self.ROWS:
             self._row(key, "")
         self.b_main.hide()
+        self.prep_line.hide()
         self.b_show.hide()
         self.cmd.setText("")
 
@@ -359,7 +361,7 @@ class LockCard(QWidget):
             self.icon.setPixmap(self.page.lock_icon(self.entry["lock"]["name"]).pixmap(48, 48))
 
     def show_entry(self, e):
-        """What is known without asking zypper: the lock as it is written and what is queued for it."""
+        """What is known without asking zypper: the lock as it is written and what is prepared for it."""
         self.entry = e
         lk, pend = e["lock"], e["pending"]
         self.refresh_icon()
@@ -368,10 +370,10 @@ class LockCard(QWidget):
         self.summary.show()
         pattern = is_pattern(lk["name"])
         if pend == "lock":
-            self._note(_("It will be locked when you apply the queue. Until then, nothing changes."), "blue",
+            self._note(_("It will be locked when you press “Do it now…”. Until then, nothing changes."), "blue",
                        "object-locked")
         elif pend == "unlock":
-            self._note(_("It will be unlocked when you apply the queue. Then zypper may install, update or remove "
+            self._note(_("It will be unlocked when you press “Do it now…”. Then zypper may install, update or remove "
                          "it again."), "green", "object-unlocked")
         else:
             text = (_("Locked: zypper does not install, remove or update any package whose name matches it until "
@@ -394,24 +396,25 @@ class LockCard(QWidget):
         self._row("versions", _("only {range}").format(range=lk["range"]) if lk.get("range") else "")
         self._row("origin", self.page.origin_text(e))
         if pend == "lock":
-            self.b_main.setText(_("Take the lock out of the queue"))
+            self.b_main.setText(_("Take the lock out of the prepared changes"))
             self.b_main.setIcon(icon("edit-undo"))  # as "Leave as it is" on the package card
-            self.b_main.setToolTip(_("It will not be locked: the lock comes out of the queue, now."))
+            self.b_main.setToolTip(_("It will not be locked: the lock is taken out of the prepared changes, now."))
         elif pend == "unlock":
-            self.b_main.setText(_("Take the unlock out of the queue"))
+            self.b_main.setText(_("Take the unlock out of the prepared changes"))
             self.b_main.setIcon(icon("edit-undo"))
-            self.b_main.setToolTip(_("It stays locked: the unlock comes out of the queue, now."))
+            self.b_main.setToolTip(_("It stays locked: the unlock is taken out of the prepared changes, now."))
         else:
             self.b_main.setText(_("Unlock"))
             self.b_main.setIcon(icon("object-unlocked"))
-            self.b_main.setToolTip(_("It is unlocked when you apply the queue. Until then, nothing changes.") + "\n"
-                                   + lock_command("unlock", lk))
-        set_primary(self.b_main, False)  # it only changes the queue: never the green button
+            self.b_main.setToolTip(_("It is unlocked when you press “Do it now…”. Until then, nothing changes.")
+                                   + "\n" + lock_command("unlock", lk))
+        set_primary(self.b_main, False)  # it only prepares a change: never the green button
         name = lk["name"]
         self.b_show.setText(_("Show {name} in Packages").format(name=amp(name)) if len(name) <= 20 and not
                             pattern else _("Show in Packages"))
         self.b_show.setToolTip(_("Opens Packages, searched for {name}.").format(name=name))
         self.b_main.show()
+        self.prep_line.setVisible(not pend)  # taking a prepared change out acts at once: no grey line
         self.b_show.show()
         self.cmd.setText(lock_command("lock" if pend == "lock" else "unlock", lk))
 
@@ -511,7 +514,7 @@ class LocksPage(Page):
         super().__init__(ctx, parent)
         self.items = []       # backend.locks()
         self.temp = []        # the records of the locks an earlier "leave these as they are" made
-        self.entries = []     # what the list shows: the locks and the locks waiting in the queue
+        self.entries = []     # what the list shows: the locks and the prepared locks
         self.repo_names = {}  # alias -> name
         self.summaries = {}   # (name, kind) -> summary
         self.searched = set()  # the (name, kind) the summaries were looked for
@@ -534,7 +537,7 @@ class LocksPage(Page):
         tb.setSpacing(12)
         self.temp_text = plain_label("", self.temp_band)
         tb.addWidget(self.temp_text, 1)
-        self.temp_btn = button(_("Put the unlocks in the queue"), "object-unlocked", self.unlock_temp,
+        self.temp_btn = button(_("Prepare the unlocks"), "object-unlocked", self.unlock_temp,
                                parent=self.temp_band)
         tb.addWidget(self.temp_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         self.temp_band.setVisible(False)
@@ -579,7 +582,7 @@ class LocksPage(Page):
 
         # the header buttons live as long as the page (the window takes them away and puts them back)
         self.b_lock = button(_("Lock a package…"), "object-locked", self.add)
-        self.b_lock.setToolTip(_("Opens a window to find packages and put their locks in the queue."))
+        self.b_lock.setToolTip(_("Opens a window to find packages and prepare their locks."))
         # it changes the computer now, after its question
         self.b_clean = button(_("Clean the useless locks…"), "edit-clear", self.clean_locks)
         self.b_clean.setToolTip(_("Asks first, then removes now the locks that match no package.") + "\n"
@@ -890,22 +893,23 @@ class LocksPage(Page):
         return [lk for lk in self.items if lk["name"] in temp or lk["spec"] in temp]
 
     def _temp_label(self):
-        """The band's button: how many unlocks it puts in the queue, or that they are there already."""
+        """The band's button: how many unlocks it prepares, or that they are prepared already."""
         if self.temp_btn.property("flashing"):
-            return  # "In the queue ✓" for a moment; it comes back by itself
+            return  # "Prepared ✓" for a moment; it comes back by itself
         locks = self._temp_locks()
         queued = self.ctx.queue.of("unlock")
         left = [lk for lk in locks if not any(self._same(a, lk) for a in queued)]
         if locks and not left:
-            self.temp_btn.setText(_("In the queue ✓"))
+            self.temp_btn.setText(_("Prepared ✓"))
             self.temp_btn.setEnabled(False)
-            self.temp_btn.setToolTip(_("Their unlocks wait in the queue: they are made when you apply it."))
+            self.temp_btn.setToolTip(_("Their unlocks are prepared: they are made when you press “Do it now…”."))
             return
         n = len(left)
-        self.temp_btn.setText(ngettext("Put the unlock in the queue", "Put the {n} unlocks in the queue",
-                                       n).format(n=n) if n else _("Put the unlocks in the queue"))
+        self.temp_btn.setText(ngettext("Prepare the unlock", "Prepare the {n} unlocks",
+                                       n).format(n=n) if n else _("Prepare the unlocks"))
         self.temp_btn.setEnabled(bool(n))
-        self.temp_btn.setToolTip(_("They are unlocked when you apply the queue. Until then, nothing changes.") + "\n"
+        self.temp_btn.setToolTip(_("They are unlocked when you press “Do it now…”. Until then, nothing changes.")
+                                 + "\n"
                                  + "\n".join(lock_command("unlock", lk) for lk in left[:5])
                                  + ("\n…" if n > 5 else ""))
 
@@ -993,7 +997,7 @@ class PickDelegate(QStyledItemDelegate):
             p.setBrush(bg)
             p.drawRoundedRect(r, 9, 9)
         cr = check_rect(r, 10)
-        if row["state"]:  # already locked, or waiting in the queue: ticked, and greyed out
+        if row["state"]:  # already locked, or its lock prepared: ticked, and greyed out
             p.setOpacity(0.4)
             paint_check(p, cr, True, option.palette)
             p.setOpacity(1.0)
@@ -1036,7 +1040,7 @@ class PickDelegate(QStyledItemDelegate):
 
 
 class LockDialog(QDialog):
-    """'Lock a package…': search your repositories, tick one or several, and lock them (they go to the queue).
+    """'Lock a package…': search your repositories, tick one or several, and lock them (their locks are prepared).
     A name with wildcards (vlc-*) is locked as it is, for every package whose name matches, now and later."""
 
     def __init__(self, page, parent=None):
@@ -1097,7 +1101,7 @@ class LockDialog(QDialog):
         bottom.addWidget(b_help)
         bottom.addStretch(1)
         close = button(_("Close"), None, self.reject, parent=self)
-        close.setToolTip(_("Close this window. What you put in the queue stays there."))
+        close.setToolTip(_("Closes this window. What you prepared stays in the bar at the bottom."))
         close.setAutoDefault(False)
         bottom.addWidget(close)
         v.addLayout(bottom)
@@ -1205,11 +1209,12 @@ class LockDialog(QDialog):
         n = len(marked)
         names = [r["name"] for r in marked]
         detail = ", ".join(names[:5]) + (", …" if n > 5 else "")
-        # "To the queue:" in front (MarkBar(to_queue=True)): the lock is made when the queue is applied
+        # only prepared (MarkBar(to_queue=True): the grey line under it): the lock is made with “Do it now…”
         label = (_("Lock {name}").format(name=amp(names[0])) if n == 1 and len(names[0]) <= 24 else
                  ngettext("Lock the marked one", "Lock the {n} marked", n).format(n=n))
-        tip = _("Puts the locks in the queue: nothing changes until you apply it.") + "\n" + "\n".join(
-            Step("zypper", ["-n", "addlock", "--", name]).display() for name in names[:5]) + ("\n…" if n > 5 else "")
+        tip = (_("Prepares the locks in the bar at the bottom: nothing changes until you press “Do it now…”.") + "\n"
+               + "\n".join(Step("zypper", ["-n", "addlock", "--", name]).display() for name in names[:5])
+               + ("\n…" if n > 5 else ""))
         self.markbar.set_state(n, ngettext("{n} marked", "{n} marked", n).format(n=n), detail,
                                [("lock", label, True, False, tip)])
 

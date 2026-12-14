@@ -148,30 +148,31 @@ def _small_button(text):
 
 
 class TakeOutDialog(QDialog):
-    """Taking out a change that others in the queue need: says what would fail, and offers
-    to take them all out, only this one, or to keep it. "Keep it in the queue" is the default (Enter, Escape)."""
+    """Taking out a change that other prepared changes need: says what would fail, and offers
+    to take them all out, only this one, or to keep it. "Keep it prepared" is the default (Enter, Escape)."""
 
     def __init__(self, parent, action, deps, actions, installed=None):
         super().__init__(parent)
         self.result_key = None
         self.setModal(True)
         k = action.kind
-        title = {"key-import": _("Take the key out of the queue?"),
-                 "repo-add": _("Take the repository out of the queue?")}.get(k, _("Take this change out of the queue?"))
+        title = {"key-import": _("Take the key out of the prepared changes?"),
+                 "repo-add": _("Take the repository out of the prepared changes?")}.get(
+            k, _("Take this prepared change out?"))
         self.setWindowTitle(title)
         if k == "key-import":
             repos = [d.opts.get("name") or d.target for d in deps if d.kind == "repo-add"]
             if repos:
-                lead = ngettext("Without this key, zypper will not trust the repository {repos}. These changes in "
-                                "the queue need it:",
-                                "Without this key, zypper will not trust the repositories {repos}. These changes in "
-                                "the queue need it:", len(repos)).format(repos=", ".join(quoted(r) for r in repos))
+                lead = ngettext("Without this key, zypper will not trust the repository {repos}. These prepared "
+                                "changes need it:",
+                                "Without this key, zypper will not trust the repositories {repos}. These prepared "
+                                "changes need it:", len(repos)).format(repos=", ".join(quoted(r) for r in repos))
             else:
-                lead = _("Without this key, what it signed cannot be checked. These changes in the queue need it:")
+                lead = _("Without this key, what it signed cannot be checked. These prepared changes need it:")
         elif k == "repo-add":
-            lead = _("Without this repository, these changes in the queue would fail:")
+            lead = _("Without this repository, these prepared changes would fail:")
         else:
-            lead = _("These changes in the queue need it and would fail without it:")
+            lead = _("These prepared changes need it and would fail without it:")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 18, 20, 14)
         outer.setSpacing(10)
@@ -201,12 +202,12 @@ class TakeOutDialog(QDialog):
                             ngettext("Take all {n} out", "Take all {n} out", total).format(n=total))
         b_one = QPushButton({"key-import": _("Take only the key out"),
                              "repo-add": _("Take only the repository out")}.get(k, _("Take only this one out")))
-        b_keep = QPushButton(_("Keep it in the queue"))
-        b_all.setToolTip(_("Takes it out of the queue, and what needs it too. Nothing has been done yet, so nothing "
-                           "is undone."))
-        b_one.setToolTip(_("Takes only this one out of the queue. What needs it stays, and may then fail when the "
-                           "queue is applied."))
-        b_keep.setToolTip(_("Changes nothing: the queue stays as it is."))
+        b_keep = QPushButton(_("Keep it prepared"))
+        b_all.setToolTip(_("Takes it out of the prepared changes, and what needs it too. Nothing has been done yet, "
+                           "so nothing is undone."))
+        b_one.setToolTip(_("Takes only this one out of the prepared changes. What needs it stays, and may then fail "
+                           "when you press “Do it now…”."))
+        b_keep.setToolTip(_("Changes nothing: the prepared changes stay as they are."))
         for b in (b_all, b_one):
             b.setAutoDefault(False)
         b_keep.setDefault(True)  # the answer that does no harm (not green: it changes nothing)
@@ -239,12 +240,12 @@ class TakeOutDialog(QDialog):
 
 
 class QueueDialog(QDialog):
-    """What is in the queue, change by change: numbered in the order they run, each with
+    """What is in the queue (the prepared changes), change by change: numbered in the order they run, each with
     its own button to take it out, nothing selected, and what each change needs from an earlier one. Many changes
     of one kind (installs, updates, removals…) are one row with "Show them" and one button, so that a queue of
     thousands of packages opens at once. Taking out a change that others need asks first
-    (TakeOutDialog). Close is the default button: Enter never takes anything out of the queue. "Apply…" closes the
-    window and asks the Apply question (apply_requested)."""
+    (TakeOutDialog). Close is the default button: Enter never takes anything out of the queue. "Do it now…" closes
+    the window and asks the Apply question (apply_requested)."""
 
     def __init__(self, queue, parent=None, catalog=None):
         super().__init__(parent)
@@ -255,18 +256,18 @@ class QueueDialog(QDialog):
         # again: that would delete the button whose click is still being handled
         self._holding = 0
         self._pending = False
-        self.setWindowTitle(_("Review the queue"))
+        self.setWindowTitle(_("Prepared changes"))
         self.resize(760, 560)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 18, 20, 14)
         outer.setSpacing(10)
-        title = question.label(_("What is in the queue"), bold=True)
+        title = question.label(_("Prepared changes"), bold=True)
         tf = title.font()
         tf.setPointSizeF(tf.pointSizeF() * 1.35)
         title.setFont(tf)
         outer.addWidget(title)
-        outer.addWidget(question.label(_("Nothing has changed yet. Taking a change out of the queue only leaves it "
-                                         "out: it undoes nothing."), muted=True))
+        outer.addWidget(question.label(_("Nothing has changed yet. Taking out a prepared change only leaves it out: "
+                                         "it undoes nothing."), muted=True))
         self.scroll = QScrollArea(self)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -278,18 +279,16 @@ class QueueDialog(QDialog):
         outer.addWidget(line)
         bh = QHBoxLayout()
         b_help = question.help_button(self, "queue")
-        self.b_empty = QPushButton(_("Empty the queue"), self)
+        self.b_empty = QPushButton(_("Take them all out"), self)
         self.b_empty.setAutoDefault(False)
-        self.b_empty.setToolTip(_("Takes every change out of the queue. Nothing has been done yet, so nothing is "
-                                  "undone."))
+        self.b_empty.setToolTip(_("Takes every change out. Nothing has been done yet, so nothing is undone."))
         self.b_empty.clicked.connect(self.queue.clear)
         self.b_close = QPushButton(_("Close"), self)
         self.b_close.setDefault(True)
-        self.b_close.setToolTip(_("Closes this window. The queue stays as it is."))
+        self.b_close.setToolTip(_("Closes this window. What you prepared stays in the bar at the bottom."))
         self.b_close.clicked.connect(self.reject)
-        self.b_apply = QPushButton(_("Apply the queue…"), self)
-        self.b_apply.setToolTip(_("Asks first, then makes the changes of the queue (with the administrator "
-                                  "password)."))
+        self.b_apply = QPushButton(_("Do it now…"), self)
+        self.b_apply.setToolTip(_("Asks first, then makes the prepared changes (with the administrator password)."))
         self.b_apply.setProperty("primary", True)
         self.b_apply.setAutoDefault(False)
         self.b_apply.clicked.connect(self._apply)
@@ -345,7 +344,7 @@ class QueueDialog(QDialog):
         v.setContentsMargins(0, 0, 4, 0)
         v.setSpacing(10)
         if not acts:
-            v.addWidget(question.label(_("The queue is empty."), muted=True))
+            v.addWidget(question.label(_("No prepared changes."), muted=True))
         for i, (words, members) in enumerate(rows, 1):
             nums = sorted({row_of[id(n)] for a in members for n in links.all_needs(a) if id(n) in row_of} - {i})
             v.addWidget(self._row(i, members, words, nums))
@@ -395,9 +394,8 @@ class QueueDialog(QDialog):
         if nums:
             tv.addWidget(question.label(_steps_list(nums), small=True, color=ORANGE))
         h.addLayout(tv, 1)
-        b = _small_button(_("✕ Take it out of the queue") if len(members) == 1 else
-                          _("✕ Take them out of the queue"))
-        b.setToolTip(_("Takes it out of the queue. Nothing has been done yet, so nothing is undone."))
+        b = _small_button(_("✕ Take it out") if len(members) == 1 else _("✕ Take them out"))
+        b.setToolTip(_("Takes it out of the prepared changes. Nothing has been done yet, so nothing is undone."))
         b.clicked.connect(lambda _c=False, m=members: self.take_out(m))
         h.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
         return f
@@ -1175,8 +1173,8 @@ class MainWindow(QMainWindow):
         if stale:
             self.queue.discard_actions(stale)
             gone = list(dict.fromkeys(gone))
-            self.terminal.view.note(ngettext("{names} is no longer installed: it left the queue.",
-                                             "{names} are no longer installed: they left the queue.",
+            self.terminal.view.note(ngettext("{names} is no longer installed: it left the prepared changes.",
+                                             "{names} are no longer installed: they left the prepared changes.",
                                              len(gone)).format(names=and_list(gone)), "info")
 
     def simulate_queue(self):
@@ -1188,15 +1186,16 @@ class MainWindow(QMainWindow):
         others = [s for s in self.queue.steps() if not s.args[1:2] or s.args[1] not in ("install", "remove")]
         later = self.queue.not_simulable()
         if later:
-            self.terminal.view.note(_("Not simulated, because their repository is only added or enabled when the "
-                                      "queue is applied: {list}").format(list=", ".join(a.target for a in later)),
+            self.terminal.view.note(_("Not simulated, because their repository is only added or enabled when you "
+                                      "press “Do it now…”: {list}").format(list=", ".join(a.target for a in later)),
                                     "info")
         if not sims:
-            info_box(self, _("Simulate the queue"),
+            info_box(self, _("Simulate the prepared changes"),
                      _("Changes to repositories, signing keys, locks, languages, zypp.conf, Flatpak apps and "
                        "firmware cannot be simulated. These commands will run:") + "\n\n" + preview)
             return
-        self.run(sims, _("Simulation of the queue"), on_done=lambda ok: self._simulated(sims, others, snapshot, preview))
+        self.run(sims, _("Simulation of the prepared changes"),
+                 on_done=lambda ok: self._simulated(sims, others, snapshot, preview))
 
     def _unasked_removals(self, res):
         """The packages a simulation would remove that are not in the queue: zypper takes away what needs a package
@@ -1230,7 +1229,7 @@ class MainWindow(QMainWindow):
             self.terminal.view.note(line, "error" if res["problems"] and line.startswith(_("Problem: {text}").split("{")[0]) else "ok")
         dlg = SimulationDialog(res, preview, extra_steps=others, parent=self,
                                problem_note=_("A lock or an unlock you choose runs at once (a simulation only knows "
-                                              "the locks that exist); the rest goes to the queue."),
+                                              "the locks that exist); the rest is prepared."),
                                unasked=self._unasked_removals(res),
                                protected=protect.protected_rpms(
                                    self.settings, [it["name"] for it in res.get("groups", {}).get("to-remove", [])]),
@@ -1246,8 +1245,9 @@ class MainWindow(QMainWindow):
         elif rc == getattr(SimulationDialog, "TAKE_OUT", 3):
             gone = self.queue.of("remove")
             self.queue.discard_actions(gone)
-            self.terminal.view.note(ngettext("{n} removal taken out of the queue: nothing will be removed.",
-                                             "{n} removals taken out of the queue: nothing will be removed.",
+            self.terminal.view.note(ngettext("{n} removal taken out of the prepared changes: nothing will be removed.",
+                                             "{n} removals taken out of the prepared changes: nothing will be "
+                                             "removed.",
                                              len(gone)).format(n=len(gone)), "info")
         elif rc == getattr(SimulationDialog, "RESOLVE", 2):
             # the problem window already showed what runs now and asked: no second question
@@ -1298,11 +1298,11 @@ class MainWindow(QMainWindow):
         removals): what each one does in words, what it means, the commands underneath."""
         acts = [a for st in steps for a in step_actions(st)]
         items = question_items(describe_actions(acts, in_transaction=True), self.icon_catalog)
-        means = [_("an upgrade has no queue, so these changes are made now.") if now else
-                 _("locks and unlocks are made now, not in the queue, because a simulation only knows the locks "
-                   "that exist.")]
+        means = [_("an upgrade is not prepared first, so these changes are made now.") if now else
+                 _("locks and unlocks are made now, not prepared, because a simulation only knows the locks that "
+                   "exist.")]
         if queued:
-            means.append(_("The other choices went to the queue."))
+            means.append(_("The other choices are prepared."))
         # a removal written as '!name' says under its own title that it goes only if nothing still needs it
         locked = sum(len(st.args) - st.args.index("--") - 1 for st in steps if "addlock" in st.args and "--" in st.args)
         if locked:
@@ -1342,8 +1342,8 @@ class MainWindow(QMainWindow):
             # 'zypper remove' also takes away, without asking, every installed package that needs one of these
             # (--no-force-resolution does not stop it). So removals are always simulated first: the simulation
             # window shows everything that would go and does not apply more than the queue without a clear yes.
-            self.terminal.view.note(_("The queue removes packages: it is simulated first, so that you see "
-                                      "everything that would be removed."), "info")
+            self.terminal.view.note(_("The prepared changes remove packages: they are simulated first, so that you "
+                                      "see everything that would be removed."), "info")
             self.simulate_queue()
             return
         if expected is not None and actions != expected:
@@ -1352,7 +1352,7 @@ class MainWindow(QMainWindow):
         # the servers tested before the first step that downloads (Settings › Downloads): a help, not a change. In
         # the question too: its commands and how many times it asks for the password count it
         from . import mirrors
-        steps = mirrors.insert_for_queue(steps, self.settings, _("before applying the queue"))
+        steps = mirrors.insert_for_queue(steps, self.settings, _("before doing the prepared changes"))
         if confirm and not self._ask_apply(steps, changed=why):
             return
         if list(self.queue.actions) != actions:
@@ -1360,7 +1360,7 @@ class MainWindow(QMainWindow):
             return self.apply_queue(confirm=True, why="question")
         if not self._files_unchanged(actions):
             return
-        self.run(steps, _("Applying the queue"), on_done=lambda ok: self._applied(ok, actions, steps))
+        self.run(steps, _("Doing the prepared changes"), on_done=lambda ok: self._applied(ok, actions, steps))
 
     def _ask_apply(self, steps, changed=None):
         """The Apply question: each change in words, in the order it runs, what it means
@@ -1371,22 +1371,22 @@ class MainWindow(QMainWindow):
         items = question_items(self.queue.words(), self.icon_catalog)
         extra = []
         if changed == "simulation":
-            extra.append(question.box("info", _("The queue changed after the simulation: this is what it holds "
-                                                 "now.")))
+            extra.append(question.box("info", _("Something was prepared or taken out after the simulation: this is "
+                                                 "what is prepared now.")))
         elif changed:
-            extra.append(question.box("info", _("The queue changed while the question was open: this is what it "
-                                                 "holds now.")))
+            extra.append(question.box("info", _("Something was prepared or taken out while the question was open: "
+                                                 "this is what is prepared now.")))
         # what really happens (runner.py): every step after the first runs only if the one before it succeeded,
         # and Apply takes out of the queue only the changes whose commands all ended well (_applied)
-        means = [_("it is what you put in the queue.")]
+        means = [_("it is what you prepared.")]
         if len(steps) > 1:
-            means.append(_("If a step fails, Zypp Desk stops there: what was done stays done, and the rest stays in "
-                           "the queue."))
+            means.append(_("If a step fails, Zypp Desk stops there: what was done stays done, and the rest stays "
+                           "prepared."))
         else:
-            means.append(_("If it fails, it stays in the queue."))
+            means.append(_("If it fails, it stays prepared."))
         if any(a.kind in PKG_KINDS for a in acts):
-            means.append(_("“Simulate the queue” shows first what else zypper would install or remove with these "
-                           "changes."))
+            means.append(_("“Simulate”, in the bar at the bottom, shows first what else zypper would install or "
+                           "remove with these changes."))
         if any(getattr(s, "mirrors_test", False) for s in steps):
             means.append(_("Before downloading, Zypp Desk tests the servers for a few seconds and does not use the "
                            "slow ones for this download (Settings › Downloads)."))
@@ -1432,7 +1432,7 @@ class MainWindow(QMainWindow):
                     n=n, computer=pc),
                 ngettext("Yes, make the change on {computer}", "Yes, make the {n} changes on {computer}", n).format(
                     n=n, computer=pc),
-                window_title=_("Apply"),
+                window_title=_("Do it now"),
                 lead=_("Zypp Desk will do this, in this order:") if len(items) > 1 else _("Zypp Desk will do this:"),
                 items=items, extra=extra, means=" ".join(means), warning="\n⚠ ".join(warnings) or None,
                 commands_=[s.display() for s in steps], password=password, help_topic="queue",
@@ -1446,7 +1446,7 @@ class MainWindow(QMainWindow):
         return question.confirm(
             self, ngettext("Make this change to the computer?", "Make these {n} changes to the computer?", n).format(n=n),
             ngettext("Yes, make the change", "Yes, make the {n} changes", n).format(n=n),
-            window_title=_("Apply"),
+            window_title=_("Do it now"),
             lead=_("Zypp Desk will do this, in this order:") if len(items) > 1 else _("Zypp Desk will do this:"),
             items=items, extra=extra, means=" ".join(means), warning="\n⚠ ".join(warnings) or None,
             commands_=[s.display() for s in steps], password=password, help_topic="queue", password_text=password_text)
@@ -1460,11 +1460,13 @@ class MainWindow(QMainWindow):
             try:
                 got = websources.sha256_of(a.target)
             except OSError as e:
-                error_box(self, _("Apply"), _("{file} cannot be read any more: {error}").format(file=a.target, error=e))
+                error_box(self, _("Do it now"), _("{file} cannot be read any more: {error}").format(file=a.target,
+                                                                                                   error=e))
                 return False
             if got != want:
-                error_box(self, _("Apply"), _("{file} changed after it was checked, so it is not installed. Take it "
-                                              "out of the queue and download it again.").format(file=a.target))
+                error_box(self, _("Do it now"), _("{file} changed after it was checked, so it is not installed. Take "
+                                                  "it out of the prepared changes and download it again.").format(
+                    file=a.target))
                 return False
         return True
 
@@ -1659,11 +1661,11 @@ class MainWindow(QMainWindow):
         web = self.pages.get("websources")
         if web is not None and web.downloading and QMessageBox.question(
                 self, APP_NAME, _("A program from the web is still downloading. Close anyway? The download stops "
-                                  "and nothing is added to the queue.")) != QMessageBox.StandardButton.Yes:
+                                  "and nothing is prepared.")) != QMessageBox.StandardButton.Yes:
             ev.ignore()
             return
         if self.remote_mode == "ssh" and self.queue.actions and QMessageBox.question(
-                self, APP_NAME, _("The queue holds changes for {computer} that were not applied. Close anyway? They "
+                self, APP_NAME, _("There are prepared changes for {computer} that were not done. Close anyway? They "
                                   "are not made.").format(computer=self.computer)) != QMessageBox.StandardButton.Yes:
             ev.ignore()
             return

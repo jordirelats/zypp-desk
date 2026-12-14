@@ -21,7 +21,6 @@ from PySide6.QtWidgets import QLabel, QStyle, QStyledItemDelegate
 
 from ..i18n import _
 from ..txqueue import Action
-from ..ui import muted
 from .markbar import amp, check_rect, paint_check
 from .pkgdetails import PackageDetails, table
 
@@ -217,16 +216,11 @@ class ProgramCard(PackageDetails):
         self.flow = btn_box.layout()
         content = btn_box.parentWidget()
         v = content.layout()
-        at = v.indexOf(btn_box) + 1
-        # every button that only prepares a change says so once, under the row of buttons (the rules of 2.0)
-        self.prep_line = muted(_("Each button prepares the change in the bar at the bottom; nothing changes until "
-                                 "you confirm it."), self)
-        self.prep_line.setObjectName("prep_line")
-        v.insertWidget(at, self.prep_line)
-        # the rating and the screenshots of a program (pages/appinfo.py): shown only when there are some
+        # under the row of buttons, the card's grey line (prep_line: "Each button prepares the change in the bar at
+        # the bottom…"), then the rating and the screenshots of a program (pages/appinfo.py), only when there are some
         from .appinfo import AppMedia
         self.media = AppMedia(ctx, self)
-        v.insertWidget(at + 1, self.media)
+        v.insertWidget(v.indexOf(self.prep_line) + 1, self.media)
         self.d_state.setTextFormat(Qt.TextFormat.RichText)  # every value in it is escaped (show_state)
         self.b_download.setText(_("Download it…"))
         self.tabs.currentChanged.connect(self._tab_changed)
@@ -288,12 +282,12 @@ class ProgramCard(PackageDetails):
         self.flow.invalidate()
         self._prep_line()
 
-    def _prep_line(self):
+    def _prepares(self):
+        """The package's buttons that prepare a change, or the program's own (the property prepares=True)."""
         if not getattr(self, "_ready", False):
-            return
-        own = any(not b.isHidden() for b in (self.b_install, self.b_update, self.b_remove, self.b_keep, self.b_lock))
+            return super()._prepares()
         mine = any(w.property("prepares") for w in self._mode_btns)
-        self.prep_line.setVisible(self.stack.currentIndex() == 1 and (own or mine))
+        return self.stack.currentIndex() == 1 and (super()._prepares() or mine)
 
     # ------------------------------------------------------------ the words of 2.0
     def _short(self):
@@ -305,7 +299,6 @@ class ProgramCard(PackageDetails):
         super().set_buttons(d)
         if not getattr(self, "_ready", False):
             return
-        self.to_queue.setVisible(False)  # 2.0: the grey line under the buttons says it instead
         name = self._short()
         self.b_install.setText(_("Install {name}").format(name=name) if name else _("Install it"))
         self.b_update.setText(_("Update {name}").format(name=name) if name else _("Update it"))

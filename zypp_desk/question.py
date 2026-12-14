@@ -230,8 +230,8 @@ def commands(cmds, title=None):
 class Question(QDialog):
     """The question. buttons: a list of (key, text, primary) or (key, text, primary, tooltip); exec() returns the key
     of the button pressed (None when the window is closed). The default (Enter) is the first button that is not
-    primary. queue=True: the answer only puts changes in the queue, so it is not green (green is kept for what
-    changes the computer now); Enter still goes to the first button that is not primary."""
+    primary. queue=True: the answer only prepares changes (the bar at the bottom), so it is not green (green is kept
+    for what changes the computer now); Enter still goes to the first button that is not primary."""
 
     def __init__(self, parent, title, *, window_title=None, icon_name="system-software-update", lead=None,
                  items=(), means=None, warning=None, extra=(), commands_=None, commands_title=None, password=True,
@@ -400,11 +400,11 @@ def NOT_YET_TIP():
 
 
 def default_tip(queue, cmds):
-    """The explanation of a button of a question that brings none: a button that only puts changes in the queue
-    says so; one that changes the computer says it does what the question says, with its command (the first three,
-    when there are more; when each button runs its own, they are in the question)."""
+    """The explanation of a button of a question that brings none: a button that only prepares changes says so; one
+    that changes the computer says it does what the question says, with its command (the first three, when there
+    are more; when each button runs its own, they are in the question)."""
     if queue:
-        return _("Only puts it in the queue: nothing changes until you apply the queue.")
+        return _("Only prepares it: nothing changes until you press “Do it now…”.")
     cmds = list(cmds or [])
     if not cmds or isinstance(cmds[0], (tuple, list)):
         return _("Does what this question says.") if not cmds else _(
@@ -474,6 +474,6 @@ def ask_change(parent, title, **kw):
 
 def confirm(parent, title, yes, **kw):
     """The common case: 'Not yet' and one primary button. True when the primary one is pressed. queue=True when
-    the answer only puts changes in the queue (it is then not green)."""
+    the answer only prepares changes (it is then not green)."""
     kw.setdefault("buttons", [("no", _("Not yet"), False), ("yes", yes, True)])
     return ask_change(parent, title, **kw) == "yes"

@@ -477,8 +477,8 @@ class RoutineEditorDialog(QDialog):
         self.list.lay.insertWidget(0, self.empty)
         sv.addWidget(self.scroll, 1)
 
-        # every button after this label only adds a step at the end of the routine: nothing runs (as "To the
-        # queue:" on the package card)
+        # every button after this label only adds a step at the end of the routine: nothing runs (as the buttons
+        # of the package card only prepare a change)
         add_lbl = QLabel(_("+ Add a step:"), steps_page)
         add_lbl.setToolTip(_("These buttons add a step at the end of the routine. Nothing runs now."))
         f = add_lbl.font()

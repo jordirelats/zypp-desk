@@ -1,21 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Open downloaded .rpm files (Dolphin: “Open with Zypp Desk”): what each one is, and install it through the queue.
+"""Open downloaded .rpm files (Dolphin: “Open with Zypp Desk”): what each one is, and prepare its installation.
 
-Nothing is installed here. What goes to the queue is a private copy of the file, in the 0700 download folder
-(localrpm.copy_for_queue), with its SHA-256 (Apply checks it again), like the programs from the web: nobody else
+Nothing is installed here. What is prepared is a private copy of the file, in the 0700 download folder
+(localrpm.copy_for_queue), with its SHA-256 (“Do it now…” checks it again), like the programs from the web: nobody else
 can change it between the check and the moment root installs it. The file itself stays
 where it is. Before that the window says what the file is, who made it, the version you have now,
 whether its signature can be checked and what it needs. Files that must not be installed are refused, with
 the reason: not an RPM package, a source package, another processor, damaged, or a signature that does not
 verify. A file signed with a key that rpm does not know waits until the key is imported; a file without a
-signature goes to the queue only after a clear question.
+signature is prepared only after a clear question.
 
 When the file was built by the openSUSE Build Service, the window offers to add the project's repository (then
 the routine keeps the program up to date) and, when the key is missing, to import the project's key.
 
 A file made for Fedora may ask for things openSUSE has under other names (fontpackages-filesystem is filesystem
-here): bridge.analyse finds them, and adding the file to the queue offers to make a bridge package for it
-(pages/bridges.py), which goes to the queue with it.
+here): bridge.analyse finds them, and preparing the file offers to make a bridge package for it
+(pages/bridges.py), which is prepared with it.
 """
 
 import os
@@ -170,7 +170,7 @@ def verdict(it):
         return GREY, _("you already have it"), False
     sig = info["signature"]
     if sig.startswith("nokey:"):
-        return ORANGE, (_("key in the queue") if it.get("key_queued") else _("key missing")), False
+        return ORANGE, (_("key prepared") if it.get("key_queued") else _("key missing")), False
     if it.get("plan_busy"):
         return GREY, _("looking at what it needs…"), False
     plan = it.get("plan") or {}
@@ -312,11 +312,11 @@ class LocalRpmDialog(QDialog):
         self.summary = muted("", self)
         bottom.addWidget(self.summary, 1)
         self.b_cancel = button(_("Cancel"), None, self.reject)
-        # both buttons only put the files in the queue (nothing is installed here): never the green one
-        self.b_sim = button(_("Put it in the queue and simulate"), "media-playback-start",
+        # both buttons only prepare the files (nothing is installed here): never the green one
+        self.b_sim = button(_("Prepare it and simulate"), "media-playback-start",
                             lambda: self.add_to_queue(simulate=True))
-        self.b_add = button(_("Put it in the queue"), "list-add", lambda: self.add_to_queue())
-        self.b_add.setDefault(True)  # Enter only puts it in the queue (and a file that needs it asks first)
+        self.b_add = button(_("Prepare it"), "list-add", lambda: self.add_to_queue())
+        self.b_add.setDefault(True)  # Enter only prepares it (and a file that needs it asks first)
         for b in (self.b_cancel, self.b_sim, self.b_add):
             bottom.addWidget(b)
         lay.addLayout(bottom)
@@ -546,19 +546,19 @@ class LocalRpmDialog(QDialog):
         self.b_add.setEnabled(ok)
         self.b_sim.setEnabled(ok)
         self.b_cancel.setText(_("Cancel") if ready or reading else _("Close"))
-        self.b_cancel.setToolTip(_("Close this window: nothing goes to the queue."))
+        self.b_cancel.setToolTip(_("Close this window: nothing is prepared."))
         self._label_buttons(ready)
         if self.multi:
             if reading:
                 self.summary.setText(_("Reading the files…"))
             else:
-                self.summary.setText(ngettext("{n} of {total} file can go to the queue.",
-                                              "{n} of {total} files can go to the queue.", len(self.items))
+                self.summary.setText(ngettext("{n} of {total} file can be prepared.",
+                                              "{n} of {total} files can be prepared.", len(self.items))
                                      .format(n=len(ready), total=len(self.items)))
         self._update_copy()
 
     def _asks_first(self, targets):
-        """Whether putting these files in the queue asks a question first (as add_to_queue does): a bridge, a file
+        """Whether preparing these files asks a question first (as add_to_queue does): a bridge, a file
         without a signature, or (several files) an older version."""
         for it in targets:
             info = it.get("info") or {}
@@ -569,31 +569,30 @@ class LocalRpmDialog(QDialog):
         return False
 
     def _label_buttons(self, ready):
-        """The two buttons say which file (by name) or how many go to the queue, and "…" when a question comes
+        """The two buttons say which file (by name) or how many are prepared, and "…" when a question comes
         first."""
         dots = "…" if self._asks_first(ready) else ""
         n = len(ready)
         if self.multi:
             if n and n == len(self.items):
-                add = ngettext("Put the file in the queue", "Put all {n} in the queue", n).format(n=n)
+                add = ngettext("Prepare the file", "Prepare all {n}", n).format(n=n)
             elif n:
-                add = ngettext("Put the {n} that can go in the queue", "Put the {n} that can go in the queue",
-                               n).format(n=n)
+                add = ngettext("Prepare the {n} that is ready", "Prepare the {n} that are ready", n).format(n=n)
             else:
-                add = _("Put them in the queue")
-            sim = ngettext("Put the file in the queue and simulate", "Put them in the queue and simulate", n)
+                add = _("Prepare them")
+            sim = ngettext("Prepare the file and simulate", "Prepare them and simulate", n)
             what = ngettext("{n} file", "{n} files", n).format(n=n)
         else:
             info = (ready[0].get("info") if ready else None) or (self.current() or {}).get("info") or {}
             short = short_name(info.get("name") or "")
-            add = _("Put {name} in the queue").format(name=short) if short else _("Put it in the queue")
-            sim = _("Put it in the queue and simulate")
+            add = _("Prepare {name}").format(name=short) if short else _("Prepare it")
+            sim = _("Prepare it and simulate")
             what = info.get("name") or _("the file")
         self.b_add.setText(add + dots)
         self.b_sim.setText(sim + dots)
-        self.b_add.setToolTip(_("Puts {what} in the queue: a private copy of the file, with its checksum. Nothing is "
-                                "installed until you apply the queue.").format(what=what))
-        self.b_sim.setToolTip(_("Puts {what} in the queue and simulates the whole queue at once (zypper --dry-run): "
+        self.b_add.setToolTip(_("Prepares {what} in the bar at the bottom: a private copy of the file, with its "
+                                "checksum. Nothing is installed until you press “Do it now…”.").format(what=what))
+        self.b_sim.setToolTip(_("Prepares {what} and simulates all the prepared changes at once (zypper --dry-run): "
                                 "it shows what zypper would do, and nothing is installed.").format(what=what))
 
     def add_to_queue(self, simulate=False):
@@ -622,8 +621,8 @@ class LocalRpmDialog(QDialog):
         except localrpm.FileChanged as e:
             QApplication.restoreOverrideCursor()
             error_box(self, self.windowTitle(), _(
-                "{file} changed after Zypp Desk read it, so nothing went to the queue. Close this window and open "
-                "the file again.").format(file=home_short(str(e))))
+                "{file} changed after Zypp Desk read it, so nothing was prepared. Close this window and open the "
+                "file again.").format(file=home_short(str(e))))
             return
         except OSError as e:
             QApplication.restoreOverrideCursor()
@@ -633,7 +632,7 @@ class LocalRpmDialog(QDialog):
         QApplication.restoreOverrideCursor()
         built = {}
         folder = os.path.expanduser(self._bridge_folder())
-        for it in bridged:  # written first: if one cannot be written, nothing goes to the queue
+        for it in bridged:  # written first: if one cannot be written, nothing is prepared
             try:
                 built[id(it)] = bridge.build_bridge(it["plan"], str(websources.download_dir()), web_folder=folder)
             except (OSError, ValueError) as e:
@@ -698,11 +697,11 @@ class LocalRpmDialog(QDialog):
                      _("{name} {version} is older than yours").format(name=i["name"], version=i["evr"]))
         else:
             title = ngettext("{n} file needs your OK", "{n} files need your OK", len(files)).format(n=len(files))
-        yes = _("Add it to the queue anyway") if len(files) == 1 else _("Add them to the queue anyway")
+        yes = _("Prepare it anyway") if len(files) == 1 else _("Prepare them anyway")
         return question.confirm(
             self, title, yes, buttons=bridgeui.queue_buttons(yes), window_title=self.windowTitle(),
             icon_name="security-low|dialog-warning", items=items,
-            means=_("it only goes to the queue: nothing is installed until you apply it."),
+            means=_("it is only prepared: nothing is installed until you press “Do it now…”."),
             warning="\n\n".join(warnings), password=False, help_topic="web")
 
     # ------------------------------------------------------------ OBS repository and key
@@ -908,8 +907,8 @@ class LocalRpmDialog(QDialog):
                 "needs_bridge") else _("The command it will use:")))
             v.addWidget(_CommandView(self._command(it)))
             if not info.get("exposed"):  # the note above says it for a file others can change
-                v.addWidget(muted(_("zypper installs a copy of the file, made when it goes to the queue and kept where "
-                                    "only you can change it. The file itself stays where it is.")))
+                v.addWidget(muted(_("zypper installs a copy of the file, made when it is prepared and kept where only "
+                                    "you can change it. The file itself stays where it is.")))
 
     def _installed_label(self, info):
         c, have = info["compare"], info["installed_evr"]
@@ -1024,11 +1023,11 @@ class LocalRpmDialog(QDialog):
                          "name.", "It asks for {n} things under names openSUSE does not use; openSUSE has them "
                          "under other names.", n)).format(n=n, system=short)
         if plan.get("bridge"):
-            text += " " + _("Your bridge {name} does not cover this version: adding it to the queue offers to make "
-                            "release {release} of it.").format(name=plan["bridge"]["name"], release=plan["release"])
+            text += " " + _("Your bridge {name} does not cover this version: preparing it offers to make release "
+                            "{release} of it.").format(name=plan["bridge"]["name"], release=plan["release"])
         else:
-            text += " " + _("Adding it to the queue offers to make a bridge package ({name}): a small empty package "
-                            "that tells zypper so.").format(name=plan["bridge_name"])
+            text += " " + _("Preparing it offers to make a bridge package ({name}): a small empty package that tells "
+                            "zypper so.").format(name=plan["bridge_name"])
         return [_Note(ORANGE, "dialog-warning", bridgeui._title(plan), text)]
 
     def _notes(self, it):
@@ -1054,12 +1053,12 @@ class LocalRpmDialog(QDialog):
             again.setToolTip(_("Ask rpm again whether it knows the key that signed this file (after you import it)."))
             again.setEnabled(not it["busy"])
             if it["key_queued"]:
-                notes.append(_Note(ORANGE, "security-medium|dialog-warning", _("The key is in the queue"), _(
-                    "Apply the queue first, then open the file again: until the key is imported, nobody can tell "
+                notes.append(_Note(ORANGE, "security-medium|dialog-warning", _("The key is prepared"), _(
+                    "Press “Do it now…” first, then open the file again: until the key is imported, nobody can tell "
                     "whether the file comes from who it says."), [again]))
             else:
-                text = _("Without the key nobody can tell whether the file comes from who it says, so it does not go "
-                         "to the queue until the key is imported.")
+                text = _("Without the key nobody can tell whether the file comes from who it says, so it cannot be "
+                         "prepared until the key is imported.")
                 buttons = []
                 if obs and chk is None:
                     text += " " + _("Looking at the key that {project} publishes…").format(project=obs["project"])
@@ -1088,7 +1087,7 @@ class LocalRpmDialog(QDialog):
         elif sig == "unsigned":
             notes.append(_Note(ORANGE, "security-low|dialog-warning", _("It is not signed"), _(
                 "Nothing confirms who made this file, or that nobody changed it after it was published. Zypp Desk "
-                "asks you before it goes to the queue.")))
+                "asks you before it is prepared.")))
         if info["compare"] == "older":
             notes.append(_Note(ORANGE, "dialog-warning", _("This is an older version"), _(
                 "You have {have}, and this file is {this}. Installing it goes back to the older version (zypper "
@@ -1121,8 +1120,8 @@ class LocalRpmDialog(QDialog):
                 project=project, error=chk.get("error") or "?"))]
         have = self._repo_with_url(obs["url"])
         if have and have.get("queued"):
-            return [_Note(BLUE, "", "", _("The repository of {project} is in the queue: after “Apply the queue…”, "
-                                          "the routine keeps this program up to date.").format(project=project))]
+            return [_Note(BLUE, "", "", _("The repository of {project} is prepared: after “Do it now…”, the routine "
+                                          "keeps this program up to date.").format(project=project))]
         if have:
             return [_Note(BLUE, "", "", _("You already have the repository of {project} (“{name}”): the routine "
                                           "keeps this program up to date from there.").format(
@@ -1133,10 +1132,11 @@ class LocalRpmDialog(QDialog):
                  "routine keeps it up to date.")
         if project.startswith("home:"):
             text += " " + _("It is the personal project of one person: nobody else reviews it.")
-        add = button(_("Put the repository in the queue…") if project.startswith("home:") else
-                     _("Put the repository in the queue"), "list-add", lambda: self.add_repo(it))
-        add.setToolTip(_("Adds the repository of {project} ({url}) to the queue. After you apply the queue, the "
-                         "routine keeps this program up to date.").format(project=project, url=obs["url"]))
+        add = button(_("Prepare the repository…") if project.startswith("home:") else
+                     _("Prepare the repository"), "list-add", lambda: self.add_repo(it))
+        add.setToolTip(_("Prepares adding the repository of {project} ({url}) in the bar at the bottom. After you "
+                         "press “Do it now…”, the routine keeps this program up to date.").format(project=project,
+                                                                                                  url=obs["url"]))
         return [_Note(BLUE, "", "", text, [add])]
 
     def _import_button(self, it):

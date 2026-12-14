@@ -269,7 +269,8 @@ def _task_table(_, pgettext):
             summary="",
             words=pgettext("search words", "undo last change revert back rollback restore"),
             what=_("Puts back the packages this change removed or updated (when a repository still has them) and "
-                   "removes the packages it installed, after a question, through the queue and its simulation. "
+                   "removes the packages it installed, after a question, through the prepared changes and their "
+                   "simulation. "
                    "Repositories, keys, locks and Flatpak apps are not undone."),
             undo=_("The undoing is prepared: nothing changes until you confirm it.")),
         "routine": dict(

@@ -1470,15 +1470,15 @@ def plan(data, here, queued=None, remote_add=False):
         n = len(out["packages_later"])
         out["todo"].append({"kind": "later", "title": ngettext(
             "{n} package from a repository zypper has not read yet", "{n} packages from repositories zypper has "
-            "not read yet", n).format(n=n), "detail": _("After you apply the queue, open this file again: then "
+            "not read yet", n).format(n=n), "detail": _("After you press “Do it now…”, open this file again: then "
                                                          "Zypp Desk finds them.") + " " + ", ".join(
             out["packages_later"][:20]) + (" …" if n > 20 else "")})
     if out["locks_later"]:
         n = len(out["locks_later"])
         out["todo"].append({"kind": "later", "title": ngettext(
             "{n} lock of a package installed now", "{n} locks of packages installed now", n).format(n=n),
-            "detail": _("A lock would stop the install. After you apply the queue, open this file again: then Zypp "
-                        "Desk adds it.") + " " + ", ".join(out["locks_later"][:20]) + (" …" if n > 20 else "")})
+            "detail": _("A lock would stop the install. After you press “Do it now…”, open this file again: then "
+                        "Zypp Desk adds it.") + " " + ", ".join(out["locks_later"][:20]) + (" …" if n > 20 else "")})
     return out
 
 

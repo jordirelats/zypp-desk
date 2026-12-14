@@ -663,14 +663,14 @@ class MaintenancePage(Page):
         if action == "firmware":
             if "drivers" in getattr(self.ctx, "pages", {}):
                 return _("Opens Drivers: under “Not needed for this computer”, the firmware no device here uses, to "
-                         "put in the queue for removal.")
-            return _("Asks first, then puts the firmware this computer does not use in the queue.")
+                         "prepare its removal.")
+            return _("Asks first, then prepares the removal of the firmware this computer does not use.")
         if action in ("show-app", "duplicates"):
             return _("Opens Applications, searched for {name}.").format(
                 name=data.get("name") or (data.get("names") or [""])[0])
         if action == "vendor":
-            return _("Shows which packages can go back to their repository's vendor, and asks before putting them "
-                     "in the queue.")
+            return _("Shows which packages can go back to their repository's vendor, and asks before preparing "
+                     "the change.")
         if action == "repos":
             return _("Opens Repositories, where each repository says how its signatures are checked.")
         if action == "keys":
@@ -696,7 +696,7 @@ class MaintenancePage(Page):
                                                     "keys": "security-high"}[key]
 
     def _health_act(self, f):
-        """A finding's button: it opens the right place, or asks and puts the changes in the queue."""
+        """A finding's button: it opens the right place, or asks and prepares the changes."""
         action, data = f.get("action"), f.get("data") or {}
         if action == "firmware":
             if "drivers" in getattr(self.ctx, "pages", {}):
@@ -1212,7 +1212,7 @@ def health_row(severity, title, text="", details=(), action=None, parent=None):
 
 
 def firmware_question(plan, changes, snapshots=None):
-    """The question before the firmware this computer does not use goes into the queue (question.confirm's
+    """The question before the removal of the firmware this computer does not use is prepared (question.confirm's
     arguments). changes: health.firmware_changes(plan). snapshots: snapper keeps a snapshot of / before each change
     (None: look now), and with it the files removed: the space comes back only when those snapshots go."""
     from .. import health
@@ -1243,11 +1243,12 @@ def firmware_question(plan, changes, snapshots=None):
     warning = None
     if plan.get("lock") and not locks:
         warning = _("Zypp Desk could not tell which repository has kernel-firmware-all, so it is not locked: the "
-                    "next kernel update may install all the firmware again. Lock it in Locks after applying.")
-    return dict(title=_("Keep only the firmware this computer needs?"), yes=_("Put it in the queue"),
+                    "next kernel update may install all the firmware again. Lock it in Locks once the changes are "
+                    "done.")
+    return dict(title=_("Keep only the firmware this computer needs?"), yes=_("Prepare it"),
                 icon_name="cpu|computer", window_title=_("Firmware"),
-                lead=_("Nothing changes yet: the queue shows the exact zypper commands, and Simulate shows what they "
-                       "would do."),
+                lead=_("Nothing changes yet: the bar at the bottom shows the exact zypper commands, and “Simulate” "
+                       "there shows what they would do."),
                 items=items, warning=warning, password=False, help_topic="drivers",
                 means=_("the devices of this computer keep working. A device you plug in later may need firmware "
                         "that is gone: each firmware package says which devices it is for, so “Install new "
@@ -1282,7 +1283,7 @@ def vendor_question(packages):
                       ngettext("Leave {n} package as it is", "Leave {n} packages as they are", len(left)).format(
                           n=len(left)),
                       _("Your repositories only have older versions of them."), [vendor_line(p) for p in left]))
-    return dict(title=_("Switch these packages to their repository's vendor?"), yes=_("Put it in the queue"),
+    return dict(title=_("Switch these packages to their repository's vendor?"), yes=_("Prepare it"),
                 icon_name="system-software-update", items=items, password=False, help_topic="health",
                 lead=_("Nothing changes yet: Simulate shows what else would change with them."),
                 means=_("the programs stay; only the place their updates come from changes. The version of the "

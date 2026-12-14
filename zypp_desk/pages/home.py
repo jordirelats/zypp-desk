@@ -14,7 +14,7 @@ from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, FlowLayout, Page, button, heading, icon, muted
-from .markbar import queue_label
+from .markbar import prepares_line
 
 
 class Tile(QFrame):
@@ -209,10 +209,14 @@ class HomePage(Page):
         self.lang_text = QLabel(self.lang_note)
         self.lang_text.setWordWrap(True)
         self.lang_text.setTextFormat(Qt.TextFormat.PlainText)
-        ln.addWidget(self.lang_text, 1)
-        # it only puts the language in the queue: it says so, and it is not the green button
-        self.lang_queue = queue_label(self.lang_note)
-        ln.addWidget(self.lang_queue, 0, Qt.AlignmentFlag.AlignVCenter)
+        texts = QVBoxLayout()
+        texts.setSpacing(4)
+        texts.addWidget(self.lang_text)
+        # its button only prepares the language: it is not the green button, and a grey line under the text says so
+        self.lang_prep = prepares_line(self.lang_note)
+        self.lang_prep.setTextFormat(Qt.TextFormat.PlainText)
+        texts.addWidget(self.lang_prep)
+        ln.addLayout(texts, 1)
         self.lang_btn = button("", "list-add", self._add_language)
         ln.addWidget(self.lang_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         self.lang_note.hide()
@@ -385,20 +389,21 @@ class HomePage(Page):
         name = self._lang_name(code)
         queued = any(a.target == code for a in self.ctx.queue.of("locale-add"))
         if queued:
-            self.lang_text.setText(_("{language} is in the queue: apply it to install the translations of your "
+            self.lang_text.setText(_("{language} is prepared: press “Do it now…” to install the translations of your "
                                      "programs.").format(language=name))
             self.lang_btn.hide()
-            self.lang_queue.hide()
+            self.lang_prep.hide()
         else:
             self.lang_text.setText(_("This computer is in {language}, but zypper was never asked for it, so the "
                                      "translations of your programs into {language} are not installed and parts of "
                                      "them show in English.").format(language=name))
             self.lang_btn.setText(_("Add {language}").format(language=name))
-            self.lang_btn.setToolTip(_("Puts {language} in the queue. When you apply it, zypper installs the "
-                                       "translations of your programs.").format(language=name) + "\n"
+            self.lang_btn.setToolTip(_("Prepares {language} in the bar at the bottom. When you press “Do it now…”, "
+                                       "zypper installs the translations of your programs.").format(language=name)
+                                     + "\n"
                                      + f"zypper -n addlocale -- {code}")
             self.lang_btn.show()
-            self.lang_queue.show()
+            self.lang_prep.show()
         self.lang_note.show()
 
     def _routine_tip(self, n=None):

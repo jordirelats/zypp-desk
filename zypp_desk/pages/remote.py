@@ -105,8 +105,8 @@ class RemoteBand(QFrame):
                                   "to {computer}: the commands go there over SSH ({dest}).").format(
                 computer=name, dest=host.target()["dest"]))
             b = button(_("Back to this computer"), "go-previous", lambda: back_home(win))
-            b.setToolTip(_("Leaves {computer} and looks after this computer again. If the queue holds changes for "
-                           "{computer}, it asks first.").format(computer=name))
+            b.setToolTip(_("Leaves {computer} and looks after this computer again. If there are prepared changes "
+                           "for {computer}, it asks first.").format(computer=name))
         lay.addWidget(b)
         self.button = b
 
@@ -485,15 +485,15 @@ class ConnectDialog(question.Question):
                     b = button(_("Install it from this window…"), "list-add",
                                lambda: self._waypipe_there())
                     b.setToolTip(_("Opens a window of this computer that works on {computer}, with waypipe looked "
-                                   "up in Packages. Nothing is installed until you apply the queue.").format(
+                                   "up in Packages. Nothing is installed until you press “Do it now…”.").format(
                         computer=name))
                     widgets.append(_note("warn", None, _("{computer} does not have waypipe.").format(computer=name),
                                          [b]))
                 elif missing == "waypipe_local":
                     if mode_of(self.win) is None:
-                        b = button(_("To the queue: install waypipe"), "list-add", self._waypipe_here)
-                        b.setToolTip(_("Puts “install waypipe” in this computer's queue. Nothing is installed until "
-                                       "you apply the queue."))
+                        b = button(_("Prepare the installation of waypipe"), "list-add", self._waypipe_here)
+                        b.setToolTip(_("Prepares the installation of waypipe on this computer, in the bar at the "
+                                       "bottom. Nothing is installed until you press “Do it now…”."))
                         widgets.append(_note("warn", None, _("This computer does not have waypipe."), [b]))
                     else:
                         widgets.append(_note("warn", None, _("This computer does not have waypipe.")))
@@ -780,7 +780,7 @@ def _password_question(win, title, label, lead, info, commands, commands_title, 
         win, title, window_title=_("Password"), icon_name="dialog-password", lead=lead,
         extra=[field, question.box("info", info)], commands_=cmds, commands_title=commands_title if cmds else None,
         password=False, width=620,
-        buttons=[("no", _("Cancel"), False, _("Does nothing. What was in the queue stays there.")),
+        buttons=[("no", _("Cancel"), False, _("Does nothing. What was prepared stays prepared.")),
                  ("yes", _("Continue"), True, yes_tip)])
     for b in dlg.buttons.values():  # Enter in the field answers; no button takes it first
         b.setDefault(False)

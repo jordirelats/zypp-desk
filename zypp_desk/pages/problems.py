@@ -64,9 +64,9 @@ def _link(text, parent=None):
 
 
 def _queue_label(n):
-    """The apply button when the chosen solutions only go to the queue."""
-    return ngettext("Put the solution in the queue and simulate again",
-                    "Put the {n} solutions in the queue and simulate again", n).format(n=n)
+    """The apply button when the chosen solutions are only prepared (the queue)."""
+    return ngettext("Prepare the solution and simulate again",
+                    "Prepare the {n} solutions and simulate again", n).format(n=n)
 
 
 def _kind_name(target):
@@ -165,12 +165,12 @@ def queue_lines(sol, now=False, queue=None, locks=None):
 
 def plan_lines(solutions, now=False, queue=None, locks=None):
     """What these solutions do, one line per command, exactly as it will run:
-    'Runs now: zypper -n addlock -- vlc', 'To the queue: zypper -n install -- fighter '!codecs'',
-    'Out of the queue: zypper -n install -- fighter'.
+    'Runs now: zypper -n addlock -- vlc', 'Prepared: zypper -n install -- fighter '!codecs'',
+    'Leaves the prepared changes: zypper -n install -- fighter'.
 
-    queue: the window's TxQueue, if known. 'To the queue' then shows the package command that the queue will
+    queue: the window's TxQueue, if known. 'Prepared' then shows the package command that the queue will
     run with this solution in it (the queue's own code, with the user's settings: installs and removals go
-    together as one transaction); 'Out of the queue', the queued command that leaves."""
+    together as one transaction); 'Leaves the prepared changes', the queued command that leaves."""
     steps, add, discard = solution_plan(solutions, now, locks)
     lines = [_("Runs now: {command}").format(command=st.display()) for st in steps]
     settings = getattr(queue, "settings", None) or {}
@@ -180,14 +180,15 @@ def plan_lines(solutions, now=False, queue=None, locks=None):
             for a in (queue.of(*PKG_KINDS) if queue is not None else []) + add:
                 q.add(_copy(a))
         mine = {a.target for a in add} | {"!" + a.target for a in add}
-        lines += [_("To the queue: {command}").format(command=st.display()) for st in q.steps()
+        lines += [_("Prepared: {command}").format(command=st.display()) for st in q.steps()
                   if mine & set(st.args)]
     for d in discard:
         leaving = queued_matches(queue, d) or [Action(d.get("of") or "install", d["target"])]
         for a in leaving:
             q = TxQueue(settings)
             q.add(_copy(a))
-            lines += [_("Out of the queue: {command}").format(command=st.display()) for st in q.steps()]
+            lines += [_("Leaves the prepared changes: {command}").format(command=st.display())
+                      for st in q.steps()]
     return lines
 
 
@@ -593,7 +594,7 @@ class ProblemDialog(QDialog):
         self.cancel = QPushButton(_("Cancel"), self)
         self.cancel.clicked.connect(self.reject)
         self.cancel.setDefault(True)  # Enter never starts a change
-        self.cancel.setToolTip(_("Close this window: nothing changes, and the queue stays as it is."))
+        self.cancel.setToolTip(_("Close this window: nothing changes, and the prepared changes stay as they are."))
         bottom.addWidget(self.cancel)
         # green only while the chosen answer changes the computer now (_set_apply); an answer that only changes
         # the queue is never green
@@ -767,8 +768,8 @@ class ProblemDialog(QDialog):
         else:
             self.groups.append(None)
             if bad:
-                text = _("None of the solutions that zypper offers can be chosen here. You can change the queue "
-                         "yourself (for example, lock or remove a package) and simulate again.")
+                text = _("None of the solutions that zypper offers can be chosen here. You can adjust the prepared "
+                         "changes yourself (for example, lock or remove a package) and simulate again.")
             else:
                 text = _("zypper shows the solutions of one problem at a time. Solve the one before and simulate "
                          "again: if this problem is still there, its solutions will appear.")
@@ -908,10 +909,10 @@ class ProblemDialog(QDialog):
         if steps and not (add or discard):
             return _("Do it now and simulate again")
         if steps:
-            return _("Do it now, change the queue, simulate again")  # some of it runs now, the rest is queued
+            return _("Do it now, adjust the prepared changes, simulate again")  # some runs now, the rest is queued
         if add and not discard:
             return _queue_label(len(chosen))
-        return _("Change the queue and simulate again")  # something leaves the queue
+        return _("Adjust the prepared changes and simulate again")  # something leaves the queue
 
     def _set_apply(self, text, enabled, solutions=(), tip=None):
         """The apply button: its text, and green only when the answer changes the computer now (a lock, or the
@@ -933,7 +934,8 @@ class ProblemDialog(QDialog):
                 lines = plan_lines(list(solutions), self.now, self.queue, self.locks) if solutions else []
             except Exception:
                 lines = []
-            tip = "\n".join(lines) + ("\n" + _("Then the update or the queue is simulated again.") if lines else "")
+            tip = "\n".join(lines) + ("\n" + _("Then the update or the prepared changes are simulated again.")
+                                      if lines else "")
         self.apply.setToolTip(tip)
         self.password.setVisible(now)
 

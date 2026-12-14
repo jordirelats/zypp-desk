@@ -176,8 +176,8 @@ def _rules():
          _("A dependency problem"),
          _("What you asked for needs something that is missing, or clashes with something you have. zypper "
            "stops so it does not break anything."),
-         _("Look at the simulation: change the queue (lock or remove the package that clashes) and simulate "
-           "again.")),
+         _("Look at the simulation: adjust the prepared changes (lock or remove the package that clashes) and "
+           "simulate again.")),
         (r"(scriptlet failed|%post.*failed|ha fallat un script|warning: %(post|pre|postun|preun))", WARN,
          _("A package's install script failed"),
          _("The package was installed, but the small program that sets it up afterwards reported an error. "

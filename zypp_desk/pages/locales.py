@@ -4,8 +4,8 @@
 zypper installs the translation packages (-lang, dictionaries, l10n) of the programs you have into the "requested"
 languages (/var/lib/zypp/RequestedLocales). The list on the left is 'zypper locales -a'; the card on the right
 tells what one language means for this computer ('zypper locales -p', asked only for the selected language, once the
-selection stops moving). Ticking and unticking only queue 'zypper addlocale' / 'removelocale':
-nothing runs until the queue is applied.
+selection stops moving). Ticking and unticking only prepare 'zypper addlocale' / 'removelocale' in the bar at the
+bottom: nothing runs until “Do it now…” is pressed there.
 """
 
 import gettext
@@ -29,7 +29,7 @@ from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, Page, RoomSplitter, button, heading, hline, icon, muted
 from .history import INFO_BOX, command_label, plain_label
-from .markbar import amp, check_rect, paint_check, queue_label
+from .markbar import amp, check_rect, paint_check, prepares_line
 
 LOCALE_CONF = Path("/etc/locale.conf")
 ENGLISH = "en"  # the programs are written in it: always there, it needs no translation packages
@@ -376,7 +376,7 @@ class LocalesPage(Page):
         lay = QVBoxLayout(self)
         lay.setSpacing(10)
         intro = muted(_("The languages you want the translations of your programs in. Tick or untick them; the "
-                        "changes go to the queue."))
+                        "changes are prepared in the bar at the bottom."))
         intro.setMaximumWidth(800)  # short lines, as in Settings
         lay.addWidget(intro)
 
@@ -400,8 +400,8 @@ class LocalesPage(Page):
         self.filters.setExclusive(True)
         self.b_have = self._filter_button(_("The ones you have"), "have", bar)
         self.b_all = self._filter_button(pgettext("languages", "All"), "all", bar)
-        self.b_have.setToolTip(_("Shows the languages zypper installs translations for, and the changes in the "
-                                 "queue."))
+        self.b_have.setToolTip(_("Shows the languages zypper installs translations for, and the prepared "
+                                 "changes."))
         self.b_all.setToolTip(_("Shows every language zypper knows, to add one."))
         self.b_have.setChecked(True)
         bh.addWidget(self.b_have)
@@ -459,13 +459,13 @@ class LocalesPage(Page):
         self.c_means.setStyleSheet(INFO_BOX)
         right.lay.addWidget(self.c_means)
         brow = QHBoxLayout()
-        # adding or removing a language only puts it in the queue: "To the queue:" says so, and it is never green
-        self.c_queue = queue_label(right)
-        brow.addWidget(self.c_queue)
+        # adding or removing a language is only prepared: it is never green, and the grey line under it says so
         self.c_button = button("", "list-add", self._card_button)
         brow.addWidget(self.c_button)
         brow.addStretch(1)
         right.lay.addLayout(brow)
+        self.c_queue = prepares_line(right)
+        right.lay.addWidget(self.c_queue)
         self.c_command = command_label("", right)
         right.lay.addWidget(self.c_command)
         right.lay.addStretch(1)
@@ -830,29 +830,29 @@ class LocalesPage(Page):
             self.c_queue.hide()
         else:
             name = amp(e["native"]) if len(e["native"]) <= 22 else ""
-            if kind:  # it acts on the queue itself: no "To the queue:" in front
-                self.c_button.setText(_("Take {language} out of the queue").format(language=name) if name else
-                                      _("Take it out of the queue"))
+            if kind:  # it acts on the prepared changes themselves, now: no grey line under it
+                self.c_button.setText(_("Take {language} out of the prepared changes").format(language=name) if name
+                                      else pgettext("language", "Take it out of the prepared changes"))
                 self.c_button.setIcon(icon("edit-undo"))
-                self.c_button.setToolTip(_("Nothing changes for this language: the change comes out of the queue, "
-                                           "now."))
+                self.c_button.setToolTip(_("Nothing changes for this language: its change is taken out of the prepared "
+                                           "changes, now."))
                 cmd_kind = kind
             elif requested:
                 self.c_button.setText(pgettext("language", "Remove {language}").format(language=name) if name else
                                       pgettext("language", "Remove it"))
                 self.c_button.setIcon(icon("list-remove"))
-                self.c_button.setToolTip(_("Puts its removal in the queue: once you apply it, zypper removes its "
-                                           "translations and no longer installs them.") + "\n"
+                self.c_button.setToolTip(_("Prepares its removal in the bar at the bottom: once you press “Do it "
+                                           "now…”, zypper removes its translations and no longer installs them.") + "\n"
                                          + self.command("locale-remove", code))
                 cmd_kind = "locale-remove"
             else:
                 self.c_button.setText(pgettext("language", "Add {language}").format(language=name) if name else
                                       pgettext("language", "Add it"))
                 self.c_button.setIcon(icon("list-add"))
-                self.c_button.setToolTip(_("Puts it in the queue: zypper installs its translations when you apply "
-                                           "it.") + "\n" + self.command("locale-add", code))
+                self.c_button.setToolTip(_("Prepares it in the bar at the bottom: zypper installs its translations "
+                                           "when you press “Do it now…”.") + "\n" + self.command("locale-add", code))
                 cmd_kind = "locale-add"
-            self.c_button.setProperty("primary", False)  # it only changes the queue: never the green button
+            self.c_button.setProperty("primary", False)  # it only prepares a change: never the green button
             self.c_button.style().unpolish(self.c_button)
             self.c_button.style().polish(self.c_button)
             self.c_button.show()
@@ -867,9 +867,9 @@ class LocalesPage(Page):
         if code == ENGLISH:
             return _("always there: the programs are written in English")
         if kind == "locale-add":
-            return _("you do not have it; it is in the queue to be added")
+            return _("you do not have it; it is prepared to be added")
         if kind == "locale-remove":
-            return _("you have it; it is in the queue to be removed")
+            return _("you have it; it is prepared to be removed")
         return pgettext("language", "you have it") if requested else _("you do not have it")
 
     def _package_rows(self, code, requested):
@@ -916,8 +916,8 @@ class LocalesPage(Page):
             return _("The programs are written in English: it is always there and needs no translation packages.")
         window = _("The language of the window does not change: that is chosen in the settings of your desktop.")
         if kind == "locale-add":
-            text = _("When the queue is applied, zypper installs the translations of the programs you have into it, "
-                     "and from then on those of the programs you install.") + " " + window
+            text = _("When you press “Do it now…”, zypper installs the translations of the programs you have into "
+                     "it, and from then on those of the programs you install.") + " " + window
         elif is_system and requested:
             text = _("It is the language of the computer: zypper installs the translations into it for the programs "
                      "you have and for those you install. It cannot be unticked here.") + " " + window
@@ -928,7 +928,7 @@ class LocalesPage(Page):
             text = _("zypper installs the translations into it for the programs you have and for those you install. "
                      "If you untick it, they are removed; the programs stay, in your other languages.")
         elif requested:
-            text = _("When the queue is applied, the translations into it are removed; the programs stay, in your "
+            text = _("When you press “Do it now…”, the translations into it are removed; the programs stay, in your "
                      "other languages.")
         else:
             text = _("If you tick it, zypper installs the translations of the programs you have into it, and from now "

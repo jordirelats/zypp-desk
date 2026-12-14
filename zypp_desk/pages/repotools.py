@@ -114,8 +114,8 @@ class PriorityStepper(QWidget):
 
     def _tips(self):
         name = self.repo_name or _("this repository")
-        later = _("The change goes to the queue a moment after your last click; nothing changes until you apply "
-                  "the queue.")
+        later = _("The change is prepared in the bar at the bottom a moment after your last click; nothing "
+                  "changes until you confirm it.")
         minus = _("Make the number of “{name}” lower: it wins over repositories with a higher number.").format(
             name=name) + " " + later
         plus = _("Make the number of “{name}” higher: it gives way to repositories with a lower number.").format(
@@ -234,8 +234,8 @@ class ProposeOrderDialog(QDialog):
         cancel = button(_("Cancel"), None, self.reject)
         cancel.setToolTip(_("Close this window and leave every priority as it is."))
         btns.addWidget(cancel)
-        # it only goes to the queue: not green (the green button is the one that changes the system now)
-        self.ok = button(_("Put the changes in the queue"), "list-add", self.accept)
+        # it is only prepared: not green (the green button is the one that changes the system now)
+        self.ok = button(_("Prepare the changes"), "list-add", self.accept)
         btns.addWidget(self.ok)
         lay.addLayout(btns)
         self._update()
@@ -251,8 +251,8 @@ class ProposeOrderDialog(QDialog):
     def _update(self):
         ch = self.chosen()
         self.ok.setEnabled(bool(ch))
-        self.ok.setText(ngettext("Put {n} change in the queue", "Put the {n} changes in the queue", len(ch)).format(
-            n=len(ch)) if ch else _("Put the changes in the queue"))
+        self.ok.setText(ngettext("Prepare {n} change", "Prepare the {n} changes", len(ch)).format(
+            n=len(ch)) if ch else _("Prepare the changes"))
         if ch:
             from ..txqueue import TxQueue
             r, p = ch[0]
@@ -262,10 +262,10 @@ class ProposeOrderDialog(QDialog):
             self.cmd.setText(q.steps()[0].display() + (" … " + ngettext(
                 "(and {n} more)", "(and {n} more)", more).format(n=more) if more else ""))
             self.ok.setToolTip(ngettext(
-                "Puts the new priority of {n} repository in the queue (zypper modifyrepo --priority). Nothing "
-                "changes until you apply the queue.",
-                "Puts the new priorities of {n} repositories in the queue (zypper modifyrepo --priority). Nothing "
-                "changes until you apply the queue.", len(ch)).format(n=len(ch)))
+                "Prepares the new priority of {n} repository in the bar at the bottom (zypper modifyrepo "
+                "--priority). Nothing changes until you confirm it.",
+                "Prepares the new priorities of {n} repositories in the bar at the bottom (zypper modifyrepo "
+                "--priority). Nothing changes until you confirm it.", len(ch)).format(n=len(ch)))
         else:
             self.cmd.setText(_("Nothing to change."))
             self.ok.setToolTip(_("Tick a kind with changes first."))
@@ -370,8 +370,8 @@ class ChangeUrlDialog(QDialog):
         cancel.setToolTip(_("Close this window and keep the address as it is."))
         cancel.setAutoDefault(False)
         btns.addWidget(cancel)
-        # it only goes to the queue: not green (the green button is the one that changes the system now)
-        self.ok = button(_("Put the new address in the queue"), "list-add", self._accept)
+        # it is only prepared: not green (the green button is the one that changes the system now)
+        self.ok = button(_("Prepare the new address"), "list-add", self._accept)
         btns.addWidget(self.ok)
         lay.addLayout(btns)
         self._edited()
@@ -431,10 +431,10 @@ class ChangeUrlDialog(QDialog):
                  and self._answer[0] == u)
         self.ok.setEnabled(ready)
         ask = ready and self._answer[1] != "ok"  # an address that does not answer: a question comes first
-        self.ok.setText(_("Put the new address in the queue…") if ask else _("Put the new address in the queue"))
+        self.ok.setText(_("Prepare the new address…") if ask else _("Prepare the new address"))
         if ready:
-            tip = _("Puts the new address of “{name}” in the queue, with the commands shown above. Nothing changes "
-                    "until you apply the queue.").format(name=self.repo["name"])
+            tip = _("Prepares the new address of “{name}” in the bar at the bottom, with the commands shown above. "
+                    "Nothing changes until you confirm it.").format(name=self.repo["name"])
             if ask:
                 tip += " " + _("The address does not answer: you are asked first.")
         elif self.repo.get("service"):
@@ -481,13 +481,13 @@ class ChangeUrlDialog(QDialog):
         if not self.ok.isEnabled() or not self._answer or self._answer[0] != u:
             return
         if self._answer[1] != "ok" and not confirm(
-                self, _("The new address does not answer"), _("Add it to the queue anyway"),
+                self, _("The new address does not answer"), _("Prepare it anyway"),
                 window_title=_("Change the address…"), icon_name="network-disconnect|dialog-warning",
                 items=[(REPO_ICON, pgettext("change", "Change the address of the repository “{name}”").format(
                     name=self.repo["name"]), _("New address: {url}").format(url=u))],
                 warning=_("The new address does not answer ({why}).").format(why=self._answer[2]) + " " + _(
                     "Until it answers, zypper cannot read this repository, and refreshing it fails."),
-                means=_("it only goes to the queue: nothing changes until you apply it."),
+                means=_("it is only prepared in the bar at the bottom: nothing changes until you confirm it."),
                 password=False, help_topic="repos", queue=True):
             return
         try:
@@ -650,11 +650,12 @@ class YumBanner(QFrame):
         self.b_later = button(_("Do not add it"), None, lambda: self.dismiss.emit(self.entry))
         self.b_later.setToolTip(_("Hide this message. Nothing is changed. Repositories → More → “Show the hidden "
                                   "repositories for Fedora” shows it again."))
-        # it only goes to the queue: not green, and it says so (the page's green button is “Search online…”)
-        self.b_add = button(_("Put it in the queue…"), "list-add", lambda: self.add.emit(self.entry))
-        self.b_add.setToolTip(_("Puts in the queue: add “{name}” to zypper (the command shown here), with its signing "
-                                "key when rpm does not have it yet. A question comes first when there is a key to "
-                                "trust or something to warn about. Nothing changes until you apply the queue.").format(
+        # it is only prepared: not green, and it says so (the page's green button is “Search online…”)
+        self.b_add = button(_("Prepare it…"), "list-add", lambda: self.add.emit(self.entry))
+        self.b_add.setToolTip(_("Prepares adding “{name}” to zypper in the bar at the bottom (the command shown "
+                                "here), with its signing key when rpm does not have it yet. A question comes first "
+                                "when there is a key to trust or something to warn about. Nothing changes until you "
+                                "confirm it.").format(
             name=entry.get("name") or who))
         for b in (self.b_later, self.b_add):
             b.setAutoDefault(False)
@@ -664,7 +665,7 @@ class YumBanner(QFrame):
     def set_busy(self, busy):
         self.b_add.setEnabled(not busy)
         self.b_later.setEnabled(not busy)
-        self.b_add.setText(_("Checking its key…") if busy else _("Put it in the queue…"))
+        self.b_add.setText(_("Checking its key…") if busy else _("Prepare it…"))
 
 
 def yum_question(entry, prep, action, key_path):
@@ -730,13 +731,12 @@ def yum_question(entry, prep, action, key_path):
     n = len(imports) + 1
     return {
         "title": _("Add the repository of {who} to zypper?").format(who=who),
-        "yes": _("Add to the queue"),
+        "yes": _("Prepare it"),
         "icon_name": "folder-cloud|repository|folder-download",
-        "lead": ngettext("Zypp Desk will put this in the queue:", "Zypp Desk will put this in the queue, in this "
-                         "order:", n),
+        "lead": ngettext("Zypp Desk will prepare this:", "Zypp Desk will prepare this, in this order:", n),
         "items": items,
-        "means": _("{who} will update with the rest of the system. Nothing changes now: it happens when you apply "
-                   "the queue.").format(who=who),
+        "means": _("{who} will update with the rest of the system. Nothing changes now: it happens when you press "
+                   "“Do it now…”.").format(who=who),
         "warning": "\n\n".join(warnings),
         "commands_": commands_of(imports + [action]),
         "password": False,  # it only goes to the queue
@@ -753,10 +753,10 @@ def personal_project_question(parent, project, url, install=None):
         items.append(("application-x-rpm|package-x-generic", pgettext("change", "Install {name}").format(name=install),
                       _("From this repository.")))
     return confirm(
-        parent, _("Add the personal project {project}?").format(project=project), _("Add it to the queue"),
+        parent, _("Add the personal project {project}?").format(project=project), _("Prepare it"),
         window_title=_("Personal project"), icon_name="im-user|user-identity|dialog-warning", items=items,
         warning=_("{project} belongs to one person and nobody else reviews it. It can bring anything, and it can "
                   "stop being updated at any time. Add it only if you trust this person, or if nothing better "
                   "exists.").format(project=project),
-        means=_("it only goes to the queue: nothing changes until you apply it."),
+        means=_("it is only prepared in the bar at the bottom: nothing changes until you confirm it."),
         password=False, help_topic="repos", queue=True)
