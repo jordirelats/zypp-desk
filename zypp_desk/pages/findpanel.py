@@ -1401,7 +1401,8 @@ class FindPanel(QWidget):
         if p["kind"] == "rpm":
             d = self._package_of(p["package"]) or finder.package_dict(p)
             self.details.set_custom(None)
-            self.details.load(d)
+            # the program's name for the title and the buttons, as its row says it ("Kdenlive" for kdenlive)
+            self.details.load(d, {"title": p["name"]} if p.get("name") else None)
             return
         self._show_flatpak(p)
 
