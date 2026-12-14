@@ -18438,7 +18438,7 @@ msgstr "Herunterladen …"
 #: zypp_desk/pages/programlist.py:305
 msgctxt "program"
 msgid "Remove it…"
-msgstr ""
+msgstr "Entfernen …"
 
 #: zypp_desk/pages/programlist.py:363
 msgid "the newest"
