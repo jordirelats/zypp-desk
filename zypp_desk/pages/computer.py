@@ -313,16 +313,35 @@ class ComputerPage(Page):
                     s.setToolTip(_("Shows in the terminal what it would do, without changing anything. It asks for "
                                    "the administrator password.") + "\n" + st.display())
                     self.task_actions["sim-" + key] = s
-        self.snap_section = menu.addSection(_("Snapshots"))
-        self.a_take = menu.addAction(icon("camera-photo"), _("Take a snapshot…"), self.take_snapshot)
-        self.a_take.setToolTip(_("Asks first, then saves the system as it is now in a snapshot, which snapper keeps "
-                                 "until you delete it."))
-        self.a_limits = menu.addAction(icon("configure"), _("How many are kept…"), self.snapshot_limits)
-        self.a_limits.setToolTip(_("Shows how many snapshots snapper keeps before it deletes the oldest ones, and "
-                                   "lets you change it."))
-        for a in (self.snap_section, self.a_take, self.a_limits):
+        sec = menu.addSection(_("Snapshots"))
+        take = menu.addAction(icon("camera-photo"), _("Take a snapshot…"), self.take_snapshot)
+        take.setToolTip(_("Asks first, then saves the system as it is now in a snapshot, which snapper keeps "
+                          "until you delete it."))
+        limits = menu.addAction(icon("configure"), _("How many are kept…"), self.snapshot_limits)
+        limits.setToolTip(_("Shows how many snapshots snapper keeps before it deletes the oldest ones, and "
+                            "lets you change it."))
+        for name, a in (("snap_section", sec), ("snap_take", take), ("snap_limits", limits)):
+            a.setObjectName(name)
             a.setVisible(False)  # only where snapper looks after / (computer_facts.snapshots)
         return menu
+
+    # Asked of the menu each time, never kept: with PySide6 6.12 a kept Python object of a menu entry was seen dead
+    # while the entry itself was still there (pkgdetails' "Download it…" entries had the same).
+    def _menu_action(self, name):
+        m = self.b_more.menu()
+        return next((a for a in m.actions() if a.objectName() == name), None) if m is not None else None
+
+    @property
+    def snap_section(self):
+        return self._menu_action("snap_section")
+
+    @property
+    def a_take(self):
+        return self._menu_action("snap_take")
+
+    @property
+    def a_limits(self):
+        return self._menu_action("snap_limits")
 
     def _busy_changed(self):
         busy = bool(self.busy & {"quick", "health"})
@@ -370,7 +389,8 @@ class ComputerPage(Page):
         self.facts = res if res and not err else dict(errors={"all": str(err or "")})
         snaps = self.facts.get("snapshots") or {}
         for a in (self.snap_section, self.a_take, self.a_limits):
-            a.setVisible(bool(snaps.get("root_config")))
+            if a is not None:
+                a.setVisible(bool(snaps.get("root_config")))
         self.checked_at = QTime.currentTime()
         self._busy_changed()
         self._render()

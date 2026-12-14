@@ -400,9 +400,20 @@ class ProgramsPage(Page):
 
         self.kind_menu, self.kind_group = radio(_("Kind"), KIND_LABELS, "package")
         self.status_menu, self.status_group = radio(_("Status"), STATUS_LABELS, "all")
-        self.repo_menu, self.repo_group = radio(_("Repository"), [("", _("All repositories"))], "")
+        repo_sub, _group = radio(_("Repository"), [("", _("All repositories"))], "")
+        repo_sub.setObjectName("repo_menu")
         self.opts_btn.setMenu(menu)
         self._show_options()
+
+    # Asked of the menu each time, never kept: with PySide6 6.12 the kept Python object of this submenu was seen
+    # dead while the submenu itself was still there.
+    @property
+    def repo_menu(self):
+        return self.opts_btn.menu().findChild(QMenu, "repo_menu")
+
+    @property
+    def repo_group(self):
+        return self.repo_menu.findChild(QActionGroup)
 
     @staticmethod
     def _chosen(group, default):
@@ -493,17 +504,19 @@ class ProgramsPage(Page):
             return
         self.repos = {r["name"]: r for r in res}
         keep = self._repo()
-        for a in list(self.repo_group.actions())[1:]:
-            self.repo_group.removeAction(a)
-            self.repo_menu.removeAction(a)
+        menu, group = self.repo_menu, self.repo_group
+        for a in list(group.actions())[1:]:
+            group.removeAction(a)
+            menu.removeAction(a)
+            a.deleteLater()
         for r in sorted((r for r in res if r["enabled"]), key=lambda r: r["name"].lower()):
-            a = self.repo_menu.addAction(r["name"])
+            a = menu.addAction(r["name"])
             a.setCheckable(True)
             a.setData(r["alias"])
             a.setChecked(r["alias"] == keep)
-            self.repo_group.addAction(a)
-        if self.repo_group.checkedAction() is None:
-            self.repo_group.actions()[0].setChecked(True)
+            group.addAction(a)
+        if group.checkedAction() is None:
+            group.actions()[0].setChecked(True)
         self.list.viewport().update()
 
     def _locks_loaded(self, res, err):
