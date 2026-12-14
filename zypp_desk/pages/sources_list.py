@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Sources (2.0): the list at the left. Rows in groups (openSUSE · 4, Companies and projects · 15…), each with a dot
+(works, does not answer, disabled), its name in bold, its server in grey, and pills at the right ("signed ✓", the
+priority, "Prepared: …"). A group title can say "and 12 more ›": a click shows them all.
+
+The rows are plain dicts (made by the page); this file only draws them."""
+
+from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
+from PySide6.QtWidgets import QFrame, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate
+
+ROW_ROLE = Qt.ItemDataRole.UserRole
+LINK = "#2980b9"
+
+
+class RowDelegate(QStyledItemDelegate):
+    def sizeHint(self, option, index):
+        row = index.data(ROW_ROLE) or {}
+        return QSize(200, 30 if row.get("kind") == "header" else 34)
+
+    def paint(self, p, option, index):
+        row = index.data(ROW_ROLE)
+        if not row:
+            return super().paint(p, option, index)
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = option.palette
+        r = option.rect
+        small = QFont(option.font)
+        small.setPointSizeF(option.font.pointSizeF() * 0.86)
+        sfm = QFontMetrics(small)
+        if row.get("kind") == "header":
+            # a band in the colour of the page's background, the title in small grey capitals
+            p.fillRect(r, QColor(127, 140, 141, 18))
+            p.setPen(QColor(127, 140, 141, 60))
+            p.drawLine(r.left(), r.top(), r.right(), r.top())
+            f = QFont(small)
+            f.setBold(True)
+            f.setCapitalization(QFont.Capitalization.AllUppercase)
+            f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
+            p.setFont(f)
+            right = r.right() - 12
+            more = row.get("more_text") or ""
+            if more:
+                p.setFont(small)
+                mw = sfm.horizontalAdvance(more)
+                p.setPen(QColor(LINK))
+                p.drawText(QRect(right - mw, r.top(), mw, r.height()), Qt.AlignmentFlag.AlignVCenter, more)
+                right -= mw + 12
+                p.setFont(f)
+            p.setPen(pal.placeholderText().color())
+            p.drawText(QRect(r.left() + 12, r.top(), max(10, right - r.left() - 12), r.height()),
+                       Qt.AlignmentFlag.AlignVCenter, QFontMetrics(f).elidedText(
+                           row.get("title") or "", Qt.TextElideMode.ElideRight, max(10, right - r.left() - 12)))
+            p.restore()
+            return
+        if option.state & QStyle.StateFlag.State_Selected:
+            p.fillRect(r, QColor(39, 174, 96, 58))
+        elif option.state & QStyle.StateFlag.State_MouseOver:
+            p.fillRect(r, QColor(39, 174, 96, 20))
+        p.setPen(QColor(127, 140, 141, 40))
+        p.drawLine(r.left(), r.bottom(), r.right(), r.bottom())
+        # the dot
+        dot = QColor(row.get("dot") or "#95a5a6")
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(dot)
+        cy = r.center().y()
+        p.drawEllipse(r.left() + 12, cy - 4, 9, 9)
+        # the pills, from the right
+        right = r.right() - 10
+        for text, color in reversed(row.get("pills") or []):
+            text = sfm.elidedText(text, Qt.TextElideMode.ElideRight, 210)
+            pw = sfm.horizontalAdvance(text) + 16
+            if right - pw < r.left() + 140:
+                break
+            pr = QRect(right - pw, cy - 10, pw, 20)
+            fill = QColor(color)
+            fill.setAlpha(34)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(fill)
+            p.drawRoundedRect(pr, 10, 10)
+            p.setPen(QColor(color))
+            p.setFont(small)
+            p.drawText(pr, Qt.AlignmentFlag.AlignCenter, text)
+            right = pr.left() - 6
+        if row.get("arrow"):
+            p.setFont(option.font)
+            p.setPen(pal.placeholderText().color())
+            p.drawText(QRect(right - 14, r.top(), 14, r.height()), Qt.AlignmentFlag.AlignCenter, "›")
+            right -= 20
+        # the name in bold, then the server in grey
+        x = r.left() + 30
+        room = max(20, right - x - 8)
+        bold = QFont(option.font)
+        bold.setBold(True)
+        bold.setItalic(bool(row.get("italic")))
+        bold.setStrikeOut(bool(row.get("strike")))
+        bfm = QFontMetrics(bold)
+        title = bfm.elidedText(row.get("title") or "", Qt.TextElideMode.ElideRight, int(room * 0.7))
+        p.setFont(bold)
+        p.setPen(QColor(row["title_color"]) if row.get("title_color") else pal.text().color())
+        tw = bfm.horizontalAdvance(title)
+        p.drawText(QRect(x, r.top(), tw + 2, r.height()), Qt.AlignmentFlag.AlignVCenter, title)
+        sub = row.get("sub") or ""
+        if sub and room - tw - 8 > 30:
+            p.setFont(option.font)
+            p.setPen(pal.placeholderText().color())
+            p.drawText(QRect(x + tw + 8, r.top(), room - tw - 8, r.height()), Qt.AlignmentFlag.AlignVCenter,
+                       QFontMetrics(option.font).elidedText(sub, Qt.TextElideMode.ElideRight, room - tw - 8))
+        p.restore()
+
+
+class SourceList(QListWidget):
+    """The rows of the page; header_clicked(group) when a group title with "more" is clicked."""
+    header_clicked = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setItemDelegate(RowDelegate(self))
+        self.setMouseTracking(True)
+        self.setUniformItemSizes(False)
+        self.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.setStyleSheet("QListWidget { background: transparent; }")
+        self.itemClicked.connect(self._clicked)
+        self.items = {}
+
+    def fill(self, rows, current=None):
+        """Show these rows; the one with the key current stays selected. Returns its item, or None."""
+        self.blockSignals(True)
+        self.clear()
+        self.items = {}
+        chosen = None
+        for row in rows:
+            it = QListWidgetItem(row.get("title") or "")  # read by screen readers, and to find a row by typing
+            it.setData(ROW_ROLE, row)
+            if row.get("tip"):
+                it.setToolTip(row["tip"])
+            if row.get("kind") == "header":
+                it.setFlags(Qt.ItemFlag.ItemIsEnabled if row.get("more_text") else Qt.ItemFlag.NoItemFlags)
+            else:
+                it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+                self.items[row["key"]] = it
+                if row["key"] == current:
+                    chosen = it
+            self.addItem(it)
+        if chosen is not None:
+            self.setCurrentItem(chosen)
+            chosen.setSelected(True)
+        self.blockSignals(False)
+        return chosen
+
+    def current_row(self):
+        it = self.currentItem()
+        row = it.data(ROW_ROLE) if it is not None and it.isSelected() else None
+        return row if row and row.get("kind") != "header" else None
+
+    def _clicked(self, it):
+        row = it.data(ROW_ROLE) or {}
+        if row.get("kind") == "header" and row.get("more_text"):
+            self.header_clicked.emit(row.get("group") or "")
