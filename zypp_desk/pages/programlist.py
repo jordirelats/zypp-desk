@@ -19,7 +19,7 @@ from PySide6.QtCore import QEvent, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette
 from PySide6.QtWidgets import QLabel, QStyle, QStyledItemDelegate
 
-from ..i18n import _
+from ..i18n import _, pgettext
 from ..txqueue import Action
 from .markbar import amp, check_rect, paint_check
 from .pkgdetails import PackageDetails, table
@@ -302,7 +302,7 @@ class ProgramCard(PackageDetails):
         name = self._short()
         self.b_install.setText(_("Install {name}").format(name=name) if name else _("Install it"))
         self.b_update.setText(_("Update {name}").format(name=name) if name else _("Update it"))
-        self.b_remove.setText(_("Remove {name}…").format(name=name) if name else _("Remove it…"))
+        self.b_remove.setText(_("Remove {name}…").format(name=name) if name else pgettext("program", "Remove it…"))
         if not self._dl_busy:
             self.b_download.setText(_("Download it…"))
         self._prep_line()

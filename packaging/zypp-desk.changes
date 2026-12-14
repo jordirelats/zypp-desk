@@ -1,4 +1,36 @@
 -------------------------------------------------------------------
+Mon Dec 14 13:55:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.0.0: a new window, without the sidebar, and the queue becomes the
+  prepared changes
+  * The places are at the top: “What do you want to do?”, Programs,
+    Updates, Sources, Computer and History (Alt+0 to Alt+5), with
+    back and forward, the computer it looks after, ⚙ Settings and
+    ? Help. The line under them says how the computer is
+  * “What do you want to do?” is the start and the search (Ctrl+K):
+    it finds programs, packages and tasks (“clean”, “remove vlc”,
+    “add a repository”), and shows the last changes with “Undo…”
+  * Programs is one list of what you have or search, with filters
+    (apps, packages, Flatpak, own installers) and more lists.
+    Sources has every repository, Flatpak remote, signing key,
+    service and program from the web. Computer shows maintenance,
+    drivers, locks and languages as cards. History has the changes
+    of Zypp Desk and the snapshots together, and says what was undone
+  * The changes wait in a green bar at the bottom of the window,
+    always in sight: each one with ✕, “Show them” for the commands,
+    “Simulate” and “Do it now…”. Buttons say “Prepare” and nothing
+    changes until you confirm it. Cleaning the cache and the useless
+    locks can be prepared too
+  * The routine is changed in Settings › The routine, with “Never an
+    older version” (--no-allow-downgrade). The window of the full
+    update starts with the routine's options, and its boxes are for
+    that one time
+  * The step's box also fills while the packages download (with
+    libzypp's preload, zypper only counts them at the end)
+  * The help is written again for the new window, in English,
+    Catalan, German and French
+
+-------------------------------------------------------------------
 Fri Dec 11 15:05:48 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 1.3.1: what Zypp Desk is doing shows at the top, and the search of

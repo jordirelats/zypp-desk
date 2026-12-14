@@ -6,19 +6,22 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 1.3.** Looking after another computer at home over SSH, screenshots
-> and ratings of programs, installing a program from openSUSE or Flathub, what a new Tumbleweed brings
-> and its new bugs, Leap and Slowroll, drivers and what the hardware does not need, a health check,
-> moving to another computer, AppImages, searching, package details, the change queue with
-> simulation and solutions to dependency problems (grouped by cause when there are many), questions
-> in plain words with the exact commands underneath, routines (written or built step by step), big
-> upgrades that ask whether it is worth waiting, upgrades in the parts you choose (also when the
-> disk is nearly full), your applications by origin, discovering programs by theme, Flatpak apps,
-> firmware updates, download servers tested before each download, programs downloaded from the web, bridge packages for RPMs made for Fedora,
-> repositories with a health check and priorities (and the ones Fedora packages leave where zypper
-> does not look), signing keys, `zypp.conf`, a tray icon that tells you about updates, searching the
-> openSUSE Build Service, Fedora COPR, Flathub and the programs' own web sites, locks, services,
-> languages, the history with snapper snapshots and maintenance work, and warnings are explained.
+> **Status: 2.0.** A new window without a sidebar: the places are at the top, one search finds
+> programs, packages and tasks, and the changes you prepare wait in a bar at the bottom. Looking
+> after another computer at home over SSH, screenshots and ratings of programs, installing a
+> program from openSUSE or Flathub, what a new Tumbleweed brings and its new bugs, Leap and
+> Slowroll, drivers and what the hardware does not need, a health check, moving to another
+> computer, AppImages, searching, package details, the prepared changes with simulation and
+> solutions to dependency problems (grouped by cause when there are many), questions in plain
+> words with the exact commands underneath, routines (written or built step by step), big upgrades
+> that ask whether it is worth waiting, upgrades in the parts you choose (also when the disk is
+> nearly full), your applications by origin, discovering programs by theme, Flatpak apps, firmware
+> updates, download servers tested before each download, programs downloaded from the web, bridge
+> packages for RPMs made for Fedora, repositories with a health check and priorities (and the ones
+> Fedora packages leave where zypper does not look), signing keys, `zypp.conf`, a tray icon that
+> tells you about updates, searching the openSUSE Build Service, Fedora COPR, Flathub and the
+> programs' own web sites, locks, services, languages, the history with snapper snapshots and
+> maintenance work, and warnings are explained.
 
 ![The home page](docs/screenshots/home.png)
 
@@ -52,11 +55,17 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
 
 ## Ideas behind it
 
+- **Everything at the top, the changes at the bottom.** The places are in one row at the top of
+  the window: “What do you want to do?”, Programs, Updates, Sources, Computer and History
+  (Alt+0 to Alt+5), with ⚙ Settings and ? Help beside them. “What do you want to do?” is also the
+  search (Ctrl+K): it finds programs, packages and tasks such as “clean” or “add a repository”.
 - **Nothing is hidden.** Every change shows the exact `zypper` command it will run, and a
   terminal panel shows zypper's own output as it happens, coloured like Konsole, with repeated
   lines folded and a filter for warnings and errors.
-- **A queue of changes.** Packages, locks, repositories and languages go to a queue. The queue
-  can be simulated (`--dry-run`) and then applied at once, with one password.
+- **Prepared changes.** The buttons that install, remove, lock or add something only prepare the
+  change: it waits in a green bar at the bottom of the window, always in sight, where it can be
+  taken out, simulated (`--dry-run`) and done when you press “Do it now…”, with the password asked
+  for as few times as possible. “Stop now” stops it, and “Undo…” prepares the opposite.
 - **Routines.** Write your update routine the way you type it, for example
   `zypper -v ref ; zypper -v dup -d -l && zypper -v dup ; flatpak update -y`, and run it with one
   click, step by step.
@@ -67,7 +76,7 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
 - **Screenshots and ratings.** The card of a program shows its screenshots (from the AppStream
   catalogues: the program's own site, or Flathub) and its rating and reviews from ODRS, the service
   Discover and GNOME Software use. Settings can turn it off.
-- **Flatpak too.** Installed apps, search, updates and remotes, through the same queue. A program
+- **Flatpak too.** Installed apps, search, updates and remotes, prepared like the rest. A program
   that is both in openSUSE and on Flathub shows once, and you choose where it comes from.
 - **What a new Tumbleweed brings.** Before you update: the packages that change, the most important
   first, and the bugs reported since it came out.
@@ -77,18 +86,18 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
   one program of a project that publishes several, by the beginning of its tags), a
   fixed download address or a download page (a .zip with the RPM inside works too). Zypp Desk
   finds new versions, downloads them over https only, checks the SHA-256 when it is published,
-  the package name and the signature, and queues them.
+  the package name and the signature, and prepares them.
 - **Repositories that work.** Enabled ones first, a check that tells which ones no longer answer,
   a list or a cards view, the Flatpak remotes next to them, and a search in the openSUSE Build
   Service, Fedora COPR and Flathub for what your repositories do not have — with a plain word on
   how far each source can be trusted, and a card beside the list with what each result is. It
   also reads the program's own web site for the repository its authors publish (Kopia, Brave,
-  Visual Studio Code…), checks that its packages are signed with the site's key, and queues the
+  Visual Studio Code…), checks that its packages are signed with the site's key, and prepares the
   key, the repository and the package after one question.
 - **Where you look for it.** In Plasma, System Settings › System › Software and updates opens it.
-- **Another computer at home.** The top of the sidebar says which computer the window looks after.
+- **Another computer at home.** The top of the window says which computer it looks after.
   Over SSH, with your key, it can open the other computer's own Zypp Desk here (with `waypipe`), or
-  work on it from this window: the lists, the queue and the changes are then the other computer's.
+  work on it from this window: the lists and the prepared changes are then the other computer's.
   It finds the computers of the home network, checks the connection and the other computer's key,
   and can put your key there. From afar, Zypp Desk itself asks for the other computer's root password.
 - **Told when there is something new.** Without Discover nobody tells you about updates: a tray
@@ -101,7 +110,7 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
 - **Questions in plain words.** Every question that changes the system says what will be done,
   what it means for you and, underneath, the exact commands. Enter never starts a change.
 - **Problems in plain words.** When a simulation finds a dependency problem, zypper's solutions
-  are explained and you choose one; it goes to the queue and the queue is simulated again. Many
+  are explained and you choose one; it is prepared and everything is simulated again. Many
   problems are first grouped by cause (a repository not yet rebuilt for the new Tumbleweed,
   packages that no longer exist, locks).
 - **Big upgrades and a full disk.** A big upgrade asks whether it is worth waiting, and can only
@@ -118,11 +127,11 @@ The window has a **Help** section (F1) in English, Catalan, German and French.
   proprietary driver when it works better (NVIDIA, some Broadcom Wi-Fi cards), with what happens with
   Secure Boot; missing firmware; and the firmware, microcode and drivers for hardware the computer
   does not have, which can go (kernel-firmware-all alone brings firmware for every possible device).
-- **A health check.** Maintenance says what is worth a look: apps no longer maintained, packages
+- **A health check.** Computer says what is worth a look: apps no longer maintained, packages
   from another vendor, weak repositories, expired keys, packages no repository has, apps installed
   twice, and what takes most room.
 - **Moving to another computer.** One file with your repositories and their keys, your programs and
-  your settings; opened on the new computer, everything goes to the queue for you to review.
+  your settings; opened on the new computer, everything is prepared for you to review.
 - **Every zypper command.** Languages, locks, programs installed with their own `.sh` installer,
   and an Expert section with every zypper command, on a form or typed as in a terminal.
 - **Warnings explained.** After every run, each message is shown with how serious it is, what it
