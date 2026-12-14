@@ -220,8 +220,8 @@ class PreparedBar(QFrame):
                                 "removed, without changing anything (with the administrator password)."))
         h.addWidget(self.b_sim)
         self.b_apply = button(_("Do it now…"), "dialog-ok-apply", lambda: win.apply_queue(), primary=True)
-        self.b_apply.setToolTip(_("Makes the prepared changes: Zypp Desk asks first, then runs their commands with "
-                                  "one password."))
+        self.b_apply.setToolTip(_("Makes the prepared changes: Zypp Desk asks first, and the question says how many "
+                                  "times it will ask for the administrator password."))
         h.addWidget(self.b_apply)
         self.sheet = PreparedSheet(win, self, parent=win.centralWidget() or win)
         self.sheet.hide()
@@ -347,7 +347,7 @@ class PreparedSheet(QFrame):
         f.setPointSizeF(f.pointSizeF() * 1.2)
         t.setFont(f)
         head.addWidget(t)
-        note = QLabel(_("They run in this order when you press “Do it now…”, with one password."), self)
+        note = QLabel(_("They run in this order when you press “Do it now…”."), self)
         note.setStyleSheet("color: palette(placeholder-text);")
         note.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         head.addWidget(note, 1)
