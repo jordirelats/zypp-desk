@@ -1,0 +1,428 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The pieces of Programs (the redesign of 2.0): the rows of its one list, and the card on the right.
+
+- ProgramDelegate draws a row of the list: the heading of a group (PROGRAMS, PACKAGES…), a program or a package (its
+  icon, its name in bold and what it is; at the right where it comes from, as a pill, and its state under it:
+  Installed, Prepared…), the row "Also online" at the end of a search, a link and a grey hint. What each row says
+  comes from the page (ProgramsPage.row_*): the list keeps only the number of the row.
+- ProgramCard is the package card (pkgdetails.PackageDetails: Information, Versions, Dependencies, Files, Changes)
+  with the words of 2.0 (its buttons prepare the change in the bar at the bottom: no "To the queue:"), and room for
+  the buttons of the program (Open, Protect…). What is not an RPM package (a Flatpak app, an AppImage, a web app)
+  shows on it with show_other().
+- CardAdapter lets the Applications page (pages/apps.py) draw an AppImage or a web app on this card: it writes into
+  the adapter as into its own card, and the buttons it makes do what they did there.
+"""
+
+import html
+
+from PySide6.QtCore import QEvent, QRect, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette
+from PySide6.QtWidgets import QLabel, QStyle, QStyledItemDelegate
+
+from ..i18n import _
+from ..txqueue import Action
+from ..ui import muted
+from .markbar import amp, check_rect, paint_check
+from .pkgdetails import PackageDetails, table
+
+ROW_ROLE = Qt.ItemDataRole.UserRole + 11  # the number of the row in ProgramsPage.rows
+
+# the kinds of rows
+HEAD, APP, PKG, ONLINE, HINT, LINK = "head", "app", "pkg", "online", "hint", "link"
+NAME_FITS = 14  # a longer name in a button label: "Remove it…" instead (the name is right above, in the title)
+
+
+# ------------------------------------------------------------------ the rows
+class ProgramDelegate(QStyledItemDelegate):
+    """A row of the list, drawn from what the page says of it (row_icon, row_pill, row_state…)."""
+
+    def __init__(self, page):
+        super().__init__(page)
+        self.page = page
+
+    def _entry(self, index):
+        return self.page.row(index.data(ROW_ROLE))
+
+    def sizeHint(self, option, index):
+        e = self._entry(index)
+        fm = option.fontMetrics
+        t = e["t"] if e else HINT
+        if t == HEAD:
+            return QSize(200, max(28, int(fm.height() * 1.9)))
+        if t == HINT:
+            lines = max(1, min(4, len(e.get("text", "")) // 48 + 1)) if e else 1
+            return QSize(200, fm.height() * lines + 26)
+        return QSize(200, max(52, fm.height() * 2 + 20))
+
+    def paint(self, p, option, index):
+        e = self._entry(index)
+        if not e:
+            return
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        t = e["t"]
+        if t == HEAD:
+            self._head(p, option, index, e)
+        elif t == HINT:
+            self._hint(p, option, e)
+        else:
+            self._item(p, option, e)
+        p.restore()
+
+    @staticmethod
+    def _grey(option):
+        return option.palette.color(QPalette.ColorRole.PlaceholderText)
+
+    def _head(self, p, option, index, e):
+        r = option.rect
+        p.fillRect(r, QColor(127, 140, 141, 22))
+        line = QColor(127, 140, 141, 70)
+        p.setPen(line)
+        if index.row() > 0:
+            p.drawLine(r.topLeft(), r.topRight())
+        p.drawLine(r.bottomLeft(), r.bottomRight())
+        f = QFont(option.font)
+        f.setBold(True)
+        f.setPointSizeF(option.font.pointSizeF() * 0.82)
+        f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
+        p.setFont(f)
+        p.setPen(self._grey(option))
+        text = e["text"].upper()
+        if e.get("count") is not None:
+            text += f"  ·  {e['count']}"
+        fm = QFontMetrics(f)
+        p.drawText(r.adjusted(12, 0, -10, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                   fm.elidedText(text, Qt.TextElideMode.ElideRight, max(20, r.width() - 22)))
+
+    def _hint(self, p, option, e):
+        r = option.rect.adjusted(14, 6, -14, -6)
+        f = QFont(option.font)
+        f.setItalic(True)
+        p.setFont(f)
+        p.setPen(self._grey(option))
+        p.drawText(r, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
+                   e.get("text", ""))
+
+    def _item(self, p, option, e):
+        page = self.page
+        r = option.rect.adjusted(4, 2, -4, -2)
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        if selected:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(39, 174, 96, 60))
+            p.drawRoundedRect(r, 9, 9)
+        elif option.state & QStyle.StateFlag.State_MouseOver:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(39, 174, 96, 24))
+            p.drawRoundedRect(r, 9, 9)
+        shift = 0
+        if page.markable(e):
+            paint_check(p, check_rect(r), page.is_marked(e), option.palette)
+            shift = 26
+        ic = page.row_icon(e)
+        if ic is not None and not ic.isNull():
+            ic.paint(p, QRect(r.left() + 10 + shift, r.top() + (r.height() - 32) // 2, 32, 32))
+
+        small = QFont(option.font)
+        small.setPointSizeF(option.font.pointSizeF() * 0.86)
+        sfm = QFontMetrics(small)
+        right = r.right() - 8
+        col = 0
+        t = e["t"]
+        if t in (ONLINE, LINK):
+            big = QFont(option.font)
+            big.setPointSizeF(option.font.pointSizeF() * 1.3)
+            p.setFont(big)
+            p.setPen(self._grey(option))
+            p.drawText(QRect(right - 16, r.top(), 16, r.height()), Qt.AlignmentFlag.AlignCenter, "›")
+            col = 20
+        else:
+            pill = page.row_pill(e)
+            state = page.row_state(e)
+            cap = int(r.width() * 0.36)  # the name and what it is come first
+            pw = min(sfm.horizontalAdvance(pill[0]) + 16, cap) if pill else 0
+            sw = min(sfm.horizontalAdvance("● " + state[0]) + 2, cap) if state else 0
+            col = max(pw, sw)
+            p.setFont(small)
+            if pill:
+                text, color = pill
+                y = r.top() + 7 if state else r.center().y() - 10
+                br = QRect(right - pw, y, pw, 20)
+                c = QColor(color)
+                bg = QColor(c)
+                bg.setAlpha(36)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(bg)
+                p.drawRoundedRect(br, 10, 10)
+                p.setPen(c.darker(118) if option.palette.color(QPalette.ColorRole.Base).lightness() > 128
+                         else c.lighter(135))
+                p.drawText(br, Qt.AlignmentFlag.AlignCenter, sfm.elidedText(text, Qt.TextElideMode.ElideRight, pw - 10))
+            if state:
+                text, color = state
+                y = r.bottom() - 6 - sfm.height() if pill else r.center().y() - sfm.height() // 2
+                p.setPen(QColor(color) if color else self._grey(option))
+                p.drawText(QRect(right - sw, y, sw, sfm.height()),
+                           Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                           sfm.elidedText("● " + text, Qt.TextElideMode.ElideRight, sw))
+
+        tx = r.left() + 52 + shift
+        tw = max(30, right - col - 10 - tx)
+        title, line = page.row_texts(e)
+        bold = QFont(option.font)
+        bold.setBold(True)
+        bfm = QFontMetrics(bold)
+        p.setFont(bold)
+        if t in (ONLINE, LINK):
+            p.setPen(option.palette.color(QPalette.ColorRole.Link))
+        else:
+            p.setPen(option.palette.color(QPalette.ColorRole.Text))
+        top = r.top() + (r.height() - bfm.height() - option.fontMetrics.height() - 2) // 2
+        p.drawText(QRect(tx, top, tw, bfm.height()), Qt.AlignmentFlag.AlignLeft,
+                   bfm.elidedText(title, Qt.TextElideMode.ElideRight, tw))
+        p.setFont(option.font)
+        p.setPen(QColor(e["line_color"]) if e.get("line_color") else self._grey(option))
+        fm = option.fontMetrics
+        p.drawText(QRect(tx, top + bfm.height() + 2, tw, fm.height()), Qt.AlignmentFlag.AlignLeft,
+                   fm.elidedText(line, Qt.TextElideMode.ElideRight, tw))
+
+    def editorEvent(self, event, model, option, index):
+        """A click on the box (or Space on the row) ticks it; a click elsewhere chooses the row."""
+        e = self._entry(index)
+        if not e or not self.page.markable(e):
+            return False
+        toggle = False
+        if event.type() == QEvent.Type.MouseButtonRelease and check_rect(option.rect.adjusted(4, 2, -4, -2)) \
+                .adjusted(-5, -5, 5, 5).contains(event.position().toPoint()):
+            toggle = True
+        elif event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Select):
+            toggle = True
+        if toggle:
+            self.page.toggle_mark(e)
+            return True
+        return False
+
+
+# ------------------------------------------------------------------ the card
+class ProgramCard(PackageDetails):
+    """The card of the row chosen. A package (or a program that is one): the package card with the words of 2.0 and
+    the program's own buttons after its own (set_mode_buttons). Anything else: show_other()."""
+
+    def __init__(self, page, ctx, parent=None):
+        super().__init__(page, ctx, parent)  # (it calls set_buttons and clear: they wait for _ready)
+        self.page = page
+        self.entry = None  # the program shown (an app dict of apps.py), or None for a package
+        self.mode = "none"  # "package", "other" or "none"
+        self._mode_btns = []
+        btn_box = self.b_lock.parentWidget()
+        self.flow = btn_box.layout()
+        content = btn_box.parentWidget()
+        v = content.layout()
+        at = v.indexOf(btn_box) + 1
+        # every button that only prepares a change says so once, under the row of buttons (the rules of 2.0)
+        self.prep_line = muted(_("Each button prepares the change in the bar at the bottom; nothing changes until "
+                                 "you confirm it."), self)
+        self.prep_line.setObjectName("prep_line")
+        v.insertWidget(at, self.prep_line)
+        # the rating and the screenshots of a program (pages/appinfo.py): shown only when there are some
+        from .appinfo import AppMedia
+        self.media = AppMedia(ctx, self)
+        v.insertWidget(at + 1, self.media)
+        self.d_state.setTextFormat(Qt.TextFormat.RichText)  # every value in it is escaped (show_state)
+        self.b_download.setText(_("Download it…"))
+        self.tabs.currentChanged.connect(self._tab_changed)
+        self._ready = True
+        self.set_buttons(None)
+
+    # ------------------------------------------------------------ what it shows
+    def show_package(self, d, entry=None, overrides=None):
+        """A package as backend.search gives it; entry: the program it is (an app dict), or None."""
+        self.entry = entry
+        self.mode = "package"
+        self.set_mode_buttons([])
+        self.load(d, overrides)
+        self.media.show_for(entry if entry and entry.get("kind") == "rpm" else None)
+
+    def load(self, d, overrides=None):
+        super().load(d, overrides)
+        self._program_title()
+
+    def refine(self, d):
+        super().refine(d)
+        self._program_title()
+
+    def _program_title(self):
+        """A program shows with its own name and what it is ('VLC media player'), not its package's ('vlc'): the
+        package's name is in the line under them."""
+        if self.entry and self.current:
+            self.d_name.setText(self.entry.get("name") or self.current["name"])
+            if self.entry.get("summary"):
+                self.d_summary.setText(self.entry["summary"])
+
+    def show_other(self, entry, title, summary, qicon, info_html, tabs=(), buttons=(), media_app=None):
+        """Something that is not an RPM package: its Information (and other tabs), and its buttons."""
+        self.entry = entry
+        self.mode = "other"
+        self.show_simple(title, summary, qicon, info_html, tabs)
+        self.set_mode_buttons(list(buttons))
+        self.media.show_for(media_app)
+
+    def clear(self, hint=None):
+        if getattr(self, "_ready", False):
+            self.entry = None
+            self.mode = "none"
+            self.set_mode_buttons([])
+            self.media.show_for(None)
+        super().clear(hint)
+
+    def set_mode_buttons(self, widgets):
+        """The program's own buttons, after the package's (Open, Protect…), or the buttons of a Flatpak app or an
+        AppImage. A widget with the property prepares=True only prepares a change (the grey line says so)."""
+        for w in self._mode_btns:
+            self.flow.removeWidget(w)
+            w.setParent(None)
+            w.deleteLater()
+        self._mode_btns = []
+        for w in widgets:
+            self.flow.addWidget(w)
+            self._mode_btns.append(w)
+        self.flow.invalidate()
+        self._prep_line()
+
+    def _prep_line(self):
+        if not getattr(self, "_ready", False):
+            return
+        own = any(not b.isHidden() for b in (self.b_install, self.b_update, self.b_remove, self.b_keep, self.b_lock))
+        mine = any(w.property("prepares") for w in self._mode_btns)
+        self.prep_line.setVisible(self.stack.currentIndex() == 1 and (own or mine))
+
+    # ------------------------------------------------------------ the words of 2.0
+    def _short(self):
+        """The name for a button: the program's ('VLC') or the package's, when it fits."""
+        name = (self.entry or {}).get("name") or (self.current or {}).get("name") or ""
+        return amp(name) if name and len(name) <= NAME_FITS else None
+
+    def set_buttons(self, d):
+        super().set_buttons(d)
+        if not getattr(self, "_ready", False):
+            return
+        self.to_queue.setVisible(False)  # 2.0: the grey line under the buttons says it instead
+        name = self._short()
+        self.b_install.setText(_("Install {name}").format(name=name) if name else _("Install it"))
+        self.b_update.setText(_("Update {name}").format(name=name) if name else _("Update it"))
+        self.b_remove.setText(_("Remove {name}…").format(name=name) if name else _("Remove it…"))
+        if not self._dl_busy:
+            self.b_download.setText(_("Download it…"))
+        self._prep_line()
+
+    def _download_state(self, d):
+        super()._download_state(d)
+        if not self._dl_busy and self.b_download.isEnabled():
+            self.b_download.setText(_("Download it…"))
+
+    def _tips(self, d):
+        """What each button does to this package, in the words of 2.0, and the command it becomes."""
+        super()._tips(d)
+        name = d["name"]
+        target = name if d["kind"] == "package" else f"{d['kind']}:{name}"
+        after = _("Nothing changes until you confirm it; then it runs:")
+
+        def tip(text, action):
+            cmd = self._queue_commands(action)
+            return text + ("\n" + after + "\n" + cmd if cmd else "")
+
+        self.b_install.setToolTip(tip(_("Prepares the installation of {name} in the bar at the bottom.").format(
+            name=name), Action("install", target, package=name)))
+        self.b_update.setToolTip(tip(_("Prepares the update of {name} in the bar at the bottom.").format(name=name),
+                                     Action("install", target, package=name)))
+        self.b_remove.setToolTip(_("Asks first whether what only {name} needed goes too, then prepares its removal in "
+                                   "the bar at the bottom (zypper remove, with --clean-deps if you choose it).").format(
+            name=name))
+        self.b_keep.setToolTip(_("Takes the change of {name} out of the prepared changes: nothing will be done to "
+                                 "it.").format(name=name))
+        if name in self.host.locked_names:
+            self.b_lock.setToolTip(tip(_("Prepares the unlocking of {name} in the bar at the bottom: zypper may then "
+                                         "install, update or remove it again.").format(name=name),
+                                       Action("unlock", name)))
+        else:
+            self.b_lock.setToolTip(tip(_("Prepares a lock on {name} in the bar at the bottom: zypper will then leave "
+                                         "it as it is (no install, update or removal).").format(name=name),
+                                       Action("lock", name)))
+
+    def show_state(self, d):
+        """Under the name, in one line: the state, the version, where it comes from, and whether it is the newest."""
+        installed = bool(d.get("installed"))
+        text, color = (self.page.prepared_text(d["name"], installed) or self.page.plain_state(d["name"], installed)
+                       or (_("Not installed"), None))
+        e = html.escape
+        parts = [f"<span style='color:{color or '#7f8c8d'}'>●&nbsp;{e(text)}</span>"]
+        inst = d.get("installed") or {}
+        best = d.get("best") or {}
+        version = inst.get("edition") or best.get("edition") or ""
+        title = (self.entry or {}).get("name") or ""
+        if title and title.lower() != d["name"].lower():
+            version = f"{d['name']} {version}".strip()  # the package of a program: its name, then its version
+        if version:
+            parts.append(e(version))
+        pill = self.page.repo_pill((inst or best).get("repo", "")) if (inst or best) else None
+        if pill:
+            parts.append(f"<span style='color:{pill[1]}'>{e(pill[0])}</span>")
+        if inst and best and inst.get("edition") == best.get("edition") and d["name"] not in self.host.updates:
+            parts.append(e(_("the newest")))
+        also = self.page.also_on(self.entry) if self.entry else ""
+        if also:
+            parts.append(e(_("also on {places}").format(places=also)))
+        self.d_state.setText(" · ".join(parts))
+        self.d_state.setStyleSheet("")
+
+    def _fill_versions(self, d):
+        super()._fill_versions(d)
+        n = len(d.get("versions") or ())
+        self.tabs.setTabText(1, _("Versions ({n})").format(n=n) if n else _("Versions"))
+
+    def _tab_changed(self, i):
+        """Versions of a program shown from the list of what you have: asked for only when its tab is opened."""
+        d = self.current
+        if i == 1 and d and not d.get("versions") and not d.get("_asked"):
+            d["_asked"] = True
+            self.page.ask_versions(d["name"])
+
+
+class CardAdapter:
+    """What the Applications page writes into its card (show_app, set_info, set_buttons…), drawn on a ProgramCard:
+    AppsPage._show_appimage and _show_webapp, with every button they make, without a copy of them here."""
+
+    def __init__(self, card, entry):
+        self.card, self.entry = card, entry
+        self._rows, self._note = [], ""
+
+    def font(self):  # AppsPage._named measures a label with it
+        return self.card.font()
+
+    def _html(self):
+        notes = "".join(f"<p>{html.escape(n)}</p>" for n in (self._note or "").split("\n\n") if n.strip())
+        return table(self._rows) + notes
+
+    def show_app(self, ic, name, summary, rows, note="", app=None):
+        self._rows, self._note = list(rows), note
+        self.card.show_other(self.entry, name, summary, ic, self._html(), media_app=app)
+
+    def set_info(self, rows, note=""):
+        self._rows, self._note = list(rows), note
+        self.card.t_info.setHtml(self._html())
+
+    def set_buttons(self, buttons):
+        # "To the queue:" is not said any more (2.0): the buttons that prepare a change say it in their tooltip
+        shown = []
+        for b in buttons:
+            if isinstance(b, QLabel) and b.objectName() == "toqueue":
+                b.deleteLater()
+                continue
+            shown.append(b)
+        self.card.set_mode_buttons(shown)
+
+    def set_choice(self, widgets):
+        for w in widgets:
+            w.deleteLater()
+
+    def clear(self, text=""):
+        self.card.clear(text)

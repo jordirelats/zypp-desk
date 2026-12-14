@@ -1,10 +1,106 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Programs (redesign 2.0): one list of what you search or have — repositories, Flatpak, the web, AppImage — and its card. Being made (phase 2)."""
+"""Programs (the redesign of 2.0): one list of what you have or look for, and the card of what is chosen.
 
-from PySide6.QtWidgets import QVBoxLayout
+Without a search, the list is what you have, in groups: the programs of your repositories (with their icons), the
+Flatpak apps, the programs from the web, the web apps of your browsers and the AppImages. With a search, two groups:
+PROGRAMS (the applications that match, installed or not, from the repositories and from Flatpak) and PACKAGES
+(zypper search, with the options of "Search in ▾"), and at the end "Also online", which opens Find software on line.
+The filters are pills in the header (All, Applications, Packages, Flatpak, From the web, AppImage) with "More lists
+▾": the orphaned, unneeded, recommended, suggested and retracted packages, and the programs with an update.
 
-from ..i18n import _
-from ..ui import Page, muted
+The card on the right (programlist.ProgramCard) is the package card of Packages for a package or a program that is
+one; a Flatpak app shows its details and its permissions; an AppImage or a web app, what the Applications page says
+of it, with its buttons. Every button that changes the system prepares the change in the bar at the bottom (the
+prepared changes); nothing changes until it is confirmed there.
+
+The pages this one takes the place of (Applications, Packages, Flatpak, Own installers) stay in the window: what is
+not here (the themes of Discover, Flatpak runtimes and remotes, installers of their own) opens them, from the
+header's "More ▾". Everything is read in threads when the page opens (reload); a zypper search waits for the typing
+to pause, and only one runs at a time; the card asks zypper only once the selection stops moving."""
+
+import html
+
+from PySide6.QtCore import QProcess, Qt, QTimer
+from PySide6.QtGui import QActionGroup
+from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+                               QPushButton, QToolButton, QVBoxLayout)
+
+from .. import apps, appicons, backend, finished, flatpak, host, protect, repoprio, webapps, websources
+from ..i18n import _, ngettext
+from ..runner import Step
+from ..style import BLUE, GREEN, ORANGE, PURPLE
+from ..tasks import run_async
+from ..txqueue import Action, flatpak_installation, installation_label
+from ..ui import Card, Chip, ElidedLabel, Page, RoomSplitter, button, icon, rich_tip, tool
+from .apps import matches
+from .flatpak import INFO_ROWS, nice_size
+from .markbar import MarkBar, amp
+from .packages import KIND_LABELS, STATUS_LABELS, OptionsButton, PackagesPage
+from .pkgdetails import NO_REPO, table
+from .programlist import (APP, HEAD, HINT, LINK, NAME_FITS, ONLINE, PKG, ROW_ROLE, CardAdapter, ProgramCard,
+                          ProgramDelegate)
+
+GREY = "#7f8c8d"
+MAX_PROGRAMS = 40  # programs shown for a search; "write more of the name" for the rest
+ICONS_AT_ONCE = 400  # the icons of so many installed packages are looked for after a search (one rpm call)
+
+FILTERS = (("all", _("All")), ("apps", _("Applications")), ("packages", _("Packages")), ("flatpak", "Flatpak"),
+           ("web", _("From the web")), ("appimage", "AppImage"))
+FILTER_TIPS = {
+    "all": _("Show the programs and the packages"),
+    "apps": _("Show only the programs: from the repositories, Flatpak, the web, web apps and AppImages"),
+    "packages": _("Show only the packages of the search"),
+    "flatpak": _("Show only the Flatpak apps"),
+    "web": _("Show only the programs that come from no repository you have now: files downloaded from the web, a "
+             "local folder, or a repository that is gone; and the web apps of your browsers"),
+    "appimage": _("Show only the AppImages"),
+}
+# "More lists ▾": the lists of zypper (as the tabs of Packages had them), and the programs with an update
+LISTS = (("orphaned", _("Orphaned")), ("unneeded", _("Unneeded")), ("recommended", _("Recommended")),
+         ("suggested", _("Suggested")), ("retracted", _("Retracted")), ("updates", _("With updates")))
+LIST_TIPS = {
+    "orphaned": _("Show the orphaned packages: installed, but in no repository (zypper packages --orphaned). It only "
+                  "shows them."),
+    "unneeded": _("Show the unneeded packages: nothing requires them any more (zypper packages --unneeded). It only "
+                  "shows them."),
+    "recommended": _("Show the recommended packages that are not installed (zypper packages --recommended). It only "
+                     "shows them."),
+    "suggested": _("Show the suggested packages that are not installed (zypper packages --suggested). It only shows "
+                   "them."),
+    "retracted": _("Show the installed packages that their vendor retracted: an update that turned out to be bad "
+                   "(zypper search marks them with an R). It only shows them."),
+    "updates": _("Show only the programs with a new version waiting"),
+}
+LIST_WHAT = {
+    "orphaned": _("Orphaned packages (installed, but in no repository)"),
+    "unneeded": _("Unneeded packages (nothing requires them any more)"),
+    "recommended": _("Recommended packages that are not installed"),
+    "suggested": _("Suggested packages that are not installed"),
+    "retracted": _("Retracted packages (their vendor withdrew the version you have)"),
+    "updates": _("Programs with updates"),
+}
+SEARCH_OPTIONS = (
+    ("descriptions", _("Summary and description"), _("Also look in the summary and the description, not only the name")),
+    ("provides", _("Provides"), _("Packages that provide this name (a library, a command, a capability)")),
+    ("requires", _("Requires"), _("Packages that need this name")),
+    ("recommends", _("Recommends"), _("Packages that recommend this name")),
+    ("files", _("Files"), _("Packages that contain a file with this name or path")),
+    ("exact", _("Exact match"), _("Only the exact name, not names that contain it")),
+    ("case", _("Case-sensitive"), _("Tell capitals and small letters apart")),
+)
+
+
+def _read_updates():
+    """The updates waiting: (zypper list-updates, flatpak's). Runs zypper and flatpak: call it in a thread."""
+    try:
+        rpm = backend.list_updates()
+    except backend.ZypperError:
+        rpm = []
+    try:
+        fp = flatpak.updates() if flatpak.available() else []
+    except Exception:  # noqa: BLE001 (flatpak that does not answer: no Flatpak updates shown)
+        fp = []
+    return rpm, fp
 
 
 class ProgramsPage(Page):
@@ -14,6 +110,1491 @@ class ProgramsPage(Page):
 
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
+        # False in a window that looks after another computer (host.py): the web apps of the browsers and the
+        # AppImages are this user's files on this computer (as on the Applications page)
+        self.local = not host.is_remote()
+        self.installed = None  # apps.installed(): None until it is read
+        self.load_error = ""
+        self.repos = {}  # repository name → its dict (backend.repos)
+        self.updates = {}  # package → its update (zypper list-updates): the package card reads it as its host's
+        self.fp_updates = set()  # (installation, app ID) with an update waiting
+        self.web_new = {}  # program from the web → its new version (where Web sources looks)
+        self.locked_names = set()
+        self.catalogue = None  # the programs of the catalogues (apps.catalogue), read at the first search
+        self.catalogue_loading = False
+        self.catalogue_raw = None
+        self._by_appstream = {}  # AppStream id → its entries in the catalogues ("also on Flathub")
+        self._appstream_of = {}  # (kind, package) → its AppStream id
+        self.rpm_names, self.flatpak_ids = set(), set()
+        self.results, self.results_key, self.search_error = [], None, ""
+        self._by_name = {}  # the packages of the search, by name
+        self._searching = None  # the key of the search running now
+        self._search_again = False
+        self.search_id = 0
+        self.filter = "all"
+        self.list_key = None  # a list of "More lists ▾" shown instead of the search
+        self.list_results, self.list_error, self.list_needed = None, "", {}
+        self.list_id = 0
+        self.rows = []
+        self.marking = False
+        self.marks = {}  # package name → dict(name, kind, installed): the ticked ones
+        self.desktop = {}  # installed package → its icon (appicons.desktop_icons)
+        self._icons_asked = set()  # (asked once: a package without a .desktop file has none the next time either)
+        self._icons = {}  # (PackagesPage.pkg_icon's cache)
+        self._open_words = {}  # package or app ID → the command that opens it ([] when nothing does)
+        self._shown_key, self._shown_obj, self._card_sig = None, None, None
+        self._seen_lists = None
+        self._stale_states = False
+
+        # ------------------------------------------------ the left: the search, the list
+        self.term = QLineEdit(self)
+        self.term.setPlaceholderText(_("Search programs and packages"))
+        self.term.setClearButtonEnabled(True)
+        self.term.addAction(icon("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
+        self.term.setMinimumWidth(120)
+        self.term.setToolTip(_("Programs show as you type; the packages of your repositories when you stop typing "
+                               "or press Enter (zypper search). It only shows: nothing is installed or removed."))
+        self.term.textChanged.connect(self._text_changed)
+        self.term.returnPressed.connect(lambda: self._start_search(now=True))
+        self.opts_btn = OptionsButton(self)
+        self.opts_btn.setIcon(icon("view-filter", "edit-find"))
+        self._build_options()
+
+        self.info = ElidedLabel("", self)
+        self.info.setStyleSheet("color: palette(placeholder-text);")
+        self.mark_all_btn = tool(_("Mark all"), "edit-select-all", self.toggle_mark_all)
+        self.mark_all_btn.setToolTip(_("Tick every row that can be ticked, to do the same with all of them. Nothing "
+                                       "changes until you choose what to do with them."))
+        self.mark_btn = tool(_("Mark several"), "checkbox", None)
+        self.mark_btn.setCheckable(True)
+        self.mark_btn.setToolTip(_("Show a box on each package, to install, remove or lock several at once."))
+        self.mark_btn.toggled.connect(self._marking_toggled)
+
+        self.list = QListWidget(self)
+        self.list.setItemDelegate(ProgramDelegate(self))
+        self.list.setMouseTracking(True)
+        self.list.setFrameShape(QFrame.Shape.NoFrame)
+        self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.list.setStyleSheet("QListWidget { background: palette(base); } QListWidget::item { border: none; }")
+        self.list.currentItemChanged.connect(lambda _c, _p: self._card_timer.start())
+        self.list.itemClicked.connect(self._clicked)
+        self.list.itemActivated.connect(self._clicked)
+        self.markbar = MarkBar(self.mark_action, self.unmark_all, self, to_queue=False)
+
+        left = Card(None, self)
+        left.lay.setContentsMargins(10, 10, 10, 10)
+        left.lay.setSpacing(6)
+        top = QHBoxLayout()
+        top.setSpacing(6)
+        top.addWidget(self.term, 1)
+        top.addWidget(self.opts_btn)
+        left.lay.addLayout(top)
+        line = QHBoxLayout()
+        line.setSpacing(4)
+        line.addWidget(self.info, 1)
+        line.addWidget(self.mark_all_btn)
+        line.addWidget(self.mark_btn)
+        left.lay.addLayout(line)
+        left.lay.addWidget(self.list, 1)
+        left.lay.addWidget(self.markbar)
+        left.setMinimumWidth(280)
+
+        # ------------------------------------------------ the right: the card
+        self.card = ProgramCard(self, ctx, self)
+        right = Card(None, self)
+        right.lay.setContentsMargins(12, 12, 12, 10)
+        right.lay.addWidget(self.card)
+        right.setMinimumWidth(340)
+
+        split = RoomSplitter(Qt.Orientation.Horizontal, self)
+        split.addWidget(left)
+        split.addWidget(right)
+        split.setStretchFactor(0, 2)
+        split.setStretchFactor(1, 3)
+        split.setSizes([440, 820])
+        split.setChildrenCollapsible(False)
         lay = QVBoxLayout(self)
-        lay.addWidget(muted("…"))
-        lay.addStretch(1)
+        lay.setContentsMargins(12, 10, 12, 8)
+        lay.addWidget(split, 1)
+
+        # ------------------------------------------------ the header: the filters and "More ▾"
+        self._build_filters()
+        self._build_more()
+
+        # ------------------------------------------------ timers
+        self._fill_timer = QTimer(self)  # programs as you type
+        self._fill_timer.setSingleShot(True)
+        self._fill_timer.setInterval(150)
+        self._fill_timer.timeout.connect(self._fill)
+        self._search_timer = QTimer(self)  # zypper only when the typing pauses
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(700)
+        self._search_timer.timeout.connect(self._start_search)
+        self._card_timer = QTimer(self)  # the card asks zypper only when the selection stops moving
+        self._card_timer.setSingleShot(True)
+        self._card_timer.setInterval(250)
+        self._card_timer.timeout.connect(self._show_current)
+        self._queue_timer = QTimer(self)
+        self._queue_timer.setSingleShot(True)
+        self._queue_timer.timeout.connect(self._queue_redraw)
+        # what the Applications page does to AppImages and web apps (look for a new version, put in the menu…)
+        # happens there, in threads: while this page is in front, it looks every moment whether its lists or the
+        # AppImage on the card changed (a few comparisons, nothing is read)
+        self._watch_timer = QTimer(self)
+        self._watch_timer.setInterval(700)
+        self._watch_timer.timeout.connect(self._watch)
+        ctx.queue.changed.connect(self._queue_changed)
+        self._fill()
+
+    # ------------------------------------------------------------ the header
+    def _build_filters(self):
+        """The pills of the list, made once without a parent: the window takes them away and puts them back with
+        the page (never show() or hide() them while they have no parent)."""
+        self.filter_group = QButtonGroup(self)
+        self.filter_group.setExclusive(True)
+        self.chips = {}
+        for key, label in FILTERS:
+            if key == "appimage" and not self.local:
+                continue  # the AppImages are this computer's (see __init__)
+            c = Chip(label, key == "all")
+            c.setObjectName(f"filter_{key}")
+            c.setToolTip(FILTER_TIPS[key])
+            self.filter_group.addButton(c)
+            c.toggled.connect(lambda on, k=key: on and self._filter_chosen(k))
+            self.chips[key] = c
+        self.lists_btn = Chip(_("More lists") + " ▾")
+        self.lists_btn.setObjectName("filter_lists")
+        self.lists_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.lists_btn.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")  # (▾ says it)
+        self.lists_btn.setToolTip(_("Other lists of packages: orphaned, unneeded, recommended, suggested and "
+                                    "retracted; and the programs with an update. They only show."))
+        self.filter_group.addButton(self.lists_btn)
+        menu = QMenu(self.lists_btn)
+        menu.setToolTipsVisible(True)
+        self.list_actions = {}
+        for key, label in LISTS:
+            if key == "updates":
+                menu.addSeparator()
+            a = menu.addAction(label, lambda k=key: self.open_list(k))
+            a.setToolTip(LIST_TIPS[key])
+            self.list_actions[key] = a
+        self.lists_btn.setMenu(menu)
+
+    def header_filters(self):
+        return list(self.chips.values()) + [self.lists_btn]
+
+    def _build_more(self):
+        """"More ▾": what the pages of before did that has no place on this one (Discover by theme, Flatpak runtimes
+        and remotes, installers of their own…). Made once, without a parent (as the filters)."""
+        more = QToolButton()
+        more.setText(_("More"))
+        more.setIcon(icon("application-menu", "overflow-menu", "open-menu-symbolic"))
+        more.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        more.setObjectName("programs_more")
+        more.setToolTip(_("Less common things to do with programs and packages"))
+        m = QMenu(more)
+        m.setToolTipsVisible(True)
+        self.more_actions = {}
+
+        def add(key, text, icon_name, slot, tip):
+            a = m.addAction(icon(icon_name), text, slot)
+            a.setToolTip(tip)
+            self.more_actions[key] = a
+            return a
+
+        add("discover", _("Discover by theme"), "applications-all", self.discover,
+            _("Programs to install, by theme, from the openSUSE repositories and your Flatpak remotes"))
+        add("online", _("Search online…"), "internet-services", self.search_online,
+            _("Look for it in the openSUSE Build Service, in Fedora COPR and on Flathub"))
+        if self.local:
+            m.addSeparator()
+            add("appimage", _("Add an AppImage…"), "list-add", self.add_appimage,
+                _("Choose an AppImage file: Zypp Desk asks, then puts it in your AppImage folder and in the menu at "
+                  "once. AppImages are your own files: this is not a prepared change."))
+            add("scripts", _("Own installers"), "application-x-shellscript", lambda: self.ctx.go("scripts"),
+                _("Programs that are not RPM packages or Flatpaks: they install with their own installer. Opens their "
+                  "page: where they are, how much room they take, and removing them."))
+            add("run_installer", _("Run an installer…"), "system-run", self.run_installer,
+                _("Opens the page of own installers and chooses the installer of a program you downloaded; Zypp "
+                  "Desk asks first, then runs it at once, as you, in a terminal window."))
+        m.addSeparator()
+        if flatpak.available():
+            add("flatpak", _("Flatpak runtimes and remotes…"), "flatpak-discover", lambda: self.ctx.go("flatpak"),
+                _("Opens the Flatpak page: the apps with their runtimes, the search of flatpak and the remotes."))
+            add("unused", _("Remove unused runtimes…"), "edit-clear",
+                lambda: self.ctx.pages["flatpak"].remove_unused(),
+                _("Asks first, then uninstalls at once the runtimes and extensions no app uses any more (flatpak "
+                  "uninstall --unused). It is not a prepared change."))
+            add("fp_catalogue", _("Refresh the Flatpak catalogue"), "view-refresh", self.refresh_flatpak_catalogue,
+                _("Downloads again the list of apps of every remote now (flatpak update --appstream). Nothing is "
+                  "installed or updated."))
+            add("fp_updates", _("Prepare every Flatpak update"), "system-software-update",
+                lambda: self.ctx.queue.add(Action("flatpak-update", "*")),
+                _("Prepares “flatpak update” in the bar at the bottom: every app and runtime with an update waiting. "
+                  "Nothing changes until you confirm it."))
+        else:
+            add("fp_install", _("Prepare the installation of Flatpak"), "list-add",
+                lambda: self.ctx.queue.add(Action("install", "flatpak")),
+                _("Prepares the installation of the flatpak package in the bar at the bottom (zypper install "
+                  "flatpak). Flatpak apps run isolated from the system and come from their own repositories, such "
+                  "as Flathub."))
+        m.addSeparator()
+        add("devel", _("Prepare the -devel packages of what you have…"), "applications-development",
+            lambda: self.ctx.pages["packages"].queue_extras("devel"),
+            _("Looks in your repositories for the -devel package of every package you have (for example glibc-devel "
+              "for glibc): the files to build programs that use it. A question says how many first."))
+        add("debuginfo", _("Prepare the -debuginfo packages of what you have…"), "tools-report-bug",
+            lambda: self.ctx.pages["packages"].queue_extras("debuginfo"),
+            _("Looks in your repositories for the -debuginfo package of the same version of every package you have: "
+              "what a debugger (gdb) or a crash report needs. A question says how many first."))
+        more.setMenu(m)
+        self.b_more = more
+
+    def header_actions(self):
+        return [self.b_more]
+
+    # ------------------------------------------------------------ the options of the search ("Search in ▾")
+    def _build_options(self):
+        menu = QMenu(self.opts_btn)
+        menu.setToolTipsVisible(True)
+        always = menu.addAction(_("Name (always)"))
+        always.setCheckable(True)
+        always.setChecked(True)
+        always.setEnabled(False)
+        self.opts = {}
+        for key, label, tip in SEARCH_OPTIONS:
+            if key == "exact":
+                menu.addSeparator()
+            a = menu.addAction(label)
+            a.setCheckable(True)
+            a.setToolTip(tip)
+            a.toggled.connect(self._options_changed)
+            self.opts[key] = a
+        menu.addSeparator()
+
+        def radio(title, items, default):
+            sub = menu.addMenu(title)
+            group = QActionGroup(sub)
+            group.setExclusive(True)
+            for value, label in items:
+                a = sub.addAction(label)
+                a.setCheckable(True)
+                a.setData(value)
+                a.setChecked(value == default)
+                group.addAction(a)
+            group.triggered.connect(self._options_changed)
+            return sub, group
+
+        self.kind_menu, self.kind_group = radio(_("Kind"), KIND_LABELS, "package")
+        self.status_menu, self.status_group = radio(_("Status"), STATUS_LABELS, "all")
+        self.repo_menu, self.repo_group = radio(_("Repository"), [("", _("All repositories"))], "")
+        self.opts_btn.setMenu(menu)
+        self._show_options()
+
+    @staticmethod
+    def _chosen(group, default):
+        a = group.checkedAction()
+        return a.data() if a is not None and a.data() is not None else default
+
+    def _kind(self):
+        return self._chosen(self.kind_group, "package")
+
+    def _status(self):
+        return self._chosen(self.status_group, "all")
+
+    def _repo(self):
+        return self._chosen(self.repo_group, "") or ""
+
+    def _show_options(self):
+        """The button says where it looks; its tooltip, everything chosen (as on the Packages page)."""
+        on = [k for k, a in self.opts.items() if a.isChecked()]
+        extra = [g.checkedAction().text() for g, default in ((self.kind_group, "package"),
+                                                              (self.status_group, "all"), (self.repo_group, ""))
+                 if g.checkedAction() is not None and g.checkedAction().data() != default]
+        n = len(on) + len(extra)
+        if not n:
+            text = _("Search in: name")
+        elif on == ["descriptions"] and not extra:
+            text = _("Search in: name and description")
+        else:
+            text = _("Search in: name + {n}").format(n=n)
+        self.opts_btn.setText(text)
+        chosen = [_("Name (always)")] + [self.opts[k].text() for k in on] + extra
+        self.opts_btn.setToolTip(rich_tip(_("Where and how the search looks"), ", ".join(chosen) + ".",
+                                          notes=[_("Changing an option looks again at once.")]))
+
+    def _options_changed(self, *_args):
+        self._show_options()
+        self.results_key = None
+        self._fill()
+        if self.term.text().strip():
+            self._start_search(now=True)
+
+    def _search_key(self):
+        term = self.term.text().strip()
+        return (term, self._kind(), self._status(), self._repo(),
+                tuple(sorted(k for k, a in self.opts.items() if a.isChecked())))
+
+    # ------------------------------------------------------------ loading
+    def reload(self):
+        self.load_error = ""
+        run_async(apps.installed, on_done=self._installed_loaded)
+        run_async(backend.repos, on_done=self._repos_loaded)
+        run_async(backend.locks, on_done=self._locks_loaded)
+        run_async(_read_updates, on_done=self._updates_loaded)
+        ap = self.ctx.pages.get("apps")
+        if self.local and ap is not None:
+            # the AppImages and the web apps are read by the Applications page, whose buttons act on them: one list
+            ap._scan_appimages()
+            run_async(webapps.scan, on_done=ap._webapps_loaded)
+            if websources.load():
+                run_async(apps.web_updates, on_done=self._web_updates_loaded)
+        if self.catalogue is not None:
+            run_async(apps.installed_names, on_done=self._names_loaded)
+        if self.list_key and self.list_key != "updates":
+            self.open_list(self.list_key)
+        elif self.term.text().strip():
+            self.results_key = None  # the same search again: what was just installed or removed shows as it is
+            self._start_search(now=True)
+        self._fill()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        self._watch_timer.start()
+        if self._stale_states:
+            self._stale_states = False
+            self._queue_timer.start(0)
+
+    def hideEvent(self, ev):
+        super().hideEvent(ev)
+        self._watch_timer.stop()
+
+    def _installed_loaded(self, res, err):
+        if err:
+            self.load_error = str(err)
+        self.installed = res or []
+        self._fill()
+
+    def _repos_loaded(self, res, err):
+        if err or res is None:
+            return
+        self.repos = {r["name"]: r for r in res}
+        keep = self._repo()
+        for a in list(self.repo_group.actions())[1:]:
+            self.repo_group.removeAction(a)
+            self.repo_menu.removeAction(a)
+        for r in sorted((r for r in res if r["enabled"]), key=lambda r: r["name"].lower()):
+            a = self.repo_menu.addAction(r["name"])
+            a.setCheckable(True)
+            a.setData(r["alias"])
+            a.setChecked(r["alias"] == keep)
+            self.repo_group.addAction(a)
+        if self.repo_group.checkedAction() is None:
+            self.repo_group.actions()[0].setChecked(True)
+        self.list.viewport().update()
+
+    def _locks_loaded(self, res, err):
+        if err or res is None:
+            return
+        self.locked_names = {lk["name"] for lk in res}
+        self._queue_redraw()
+
+    def _updates_loaded(self, res, err):
+        if err or not res:
+            return
+        rpm, fp = res
+        self.updates = {u["name"]: u for u in rpm}
+        self.fp_updates = {(flatpak_installation(u.get("installation")), u.get("application") or "") for u in fp}
+        self.list.viewport().update()
+        if self.list_key == "updates":
+            self._fill()
+        self._queue_redraw()
+
+    def _web_updates_loaded(self, res, err):
+        if res:
+            self.web_new = dict(res)
+            self.list.viewport().update()
+
+    def _load_catalogue(self):
+        if self.catalogue is not None or self.catalogue_loading:
+            return
+        self.catalogue_loading = True
+        run_async(apps.installed_names, on_done=self._names_loaded)
+        ap = self._apps_page()
+        if ap is not None and ap.catalogue:
+            self._catalogue_loaded(ap.catalogue, None)  # Discover read them already: the same entries, not twice
+            return
+        run_async(apps.catalogue, on_done=self._catalogue_loaded)
+
+    def _catalogue_loaded(self, res, err):
+        self.catalogue_loading = False
+        self.catalogue_raw = res or []  # as apps.catalogue() gives it (a program in both places: one entry, "alts")
+        entries = []
+        for a in res or []:
+            a["catalogue"] = True
+            entries.append(a)
+            for alt in a.get("alts") or ():
+                alt["catalogue"] = True
+                entries.append(alt)
+        self.catalogue = entries
+        self._by_appstream, self._appstream_of = {}, {}
+        for a in entries:
+            if a.get("appstream"):
+                self._by_appstream.setdefault(a["appstream"], []).append(a)
+                self._appstream_of.setdefault((a["kind"], a["package"]), a["appstream"])
+        if self.term.text().strip():
+            self._fill()
+        if self.card.mode == "package" and self.card.current and self.card.entry:
+            self.card.show_state(self.card.current)  # "also on Flathub (3.0.21)", now that the catalogues say it
+
+    def _names_loaded(self, res, err):
+        if res:
+            self.rpm_names, self.flatpak_ids = res
+            self._queue_redraw()  # (what is installed: the rows and the card)
+
+    # ------------------------------------------------------------ the filters, the lists
+    def _filter_chosen(self, key):
+        self.filter = key
+        if self.list_key:
+            self.list_key = None
+            self.lists_btn.setText(_("More lists") + " ▾")
+            self.marking = self.mark_btn.isChecked()
+            self.marks.clear()
+        self._fill()
+
+    def open_list(self, key):
+        """One of "More lists ▾" in the list (only shows; the boxes tick several to do the same with them)."""
+        self.list_key = key
+        label = dict(LISTS)[key]
+        self.lists_btn.setText(label + " ▾")
+        self.lists_btn.setChecked(True)
+        self.marks.clear()
+        self.marking = key != "updates"
+        self.list_results, self.list_error, self.list_needed = None, "", {}
+        self.list_id += 1
+        lid = self.list_id
+        if key == "retracted":
+            run_async(backend.retracted, repo=self._repo() or None,
+                      on_done=lambda res, err: self._list_loaded(lid, key, res, err))
+        elif key != "updates":
+            run_async(backend.search, "", special=key, repo=self._repo() or None,
+                      on_done=lambda res, err: self._list_loaded(lid, key, res, err))
+        self._fill()
+
+    def _list_loaded(self, lid, key, res, err):
+        if lid != self.list_id or self.list_key != key:
+            return
+        self.list_results = res or []
+        self.list_error = str(err)[:200] if err else ""
+        self._want_icons(self.list_results)
+        if key == "orphaned" and self.list_results:
+            # "orphaned" only means that no repository has it any more: something installed may still need it
+            # (removing it would take that away too), so those cannot be ticked (as on the Packages page)
+            self.list_needed = None
+            run_async(backend.needed_by, [d["name"] for d in self.list_results if d["installed"]],
+                      on_done=lambda r, e, i=lid: self._needed_loaded(i, r or {}))
+        self._fill()
+
+    def _needed_loaded(self, lid, needed):
+        if lid != self.list_id:
+            return
+        self.list_needed = needed
+        for name in needed:
+            self.marks.pop(name, None)
+        self._fill()
+
+    # ------------------------------------------------------------ the search
+    def _text_changed(self, text):
+        if self.list_key:
+            self.chips["all"].setChecked(True)  # (leaves the list)
+        if text.strip():
+            self._load_catalogue()
+        self._fill_timer.start()
+        if len(text.strip()) >= 2:
+            self._search_timer.start()
+        else:
+            self._search_timer.stop()
+
+    def search(self, text):
+        """Show Programs with this search ("What do you want to do?" opens it so): the programs at once, the
+        packages of the repositories a moment later."""
+        text = (text or "").strip()
+        if self.filter not in ("all", "apps", "packages") or self.list_key:
+            self.chips["all"].setChecked(True)
+        self.term.setText(text)
+        self._fill()
+        if text:
+            self._start_search(now=True)
+
+    def focus_search(self):
+        self.term.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.term.selectAll()
+
+    def _start_search(self, now=False):
+        self._search_timer.stop()
+        key = self._search_key()
+        if not key[0]:
+            return
+        if key == self._searching or (key == self.results_key and not now):
+            return
+        if self._searching is not None:  # one at a time: this one when the one running ends
+            self._search_again = True
+            return
+        self._searching = key
+        self.search_id += 1
+        sid = self.search_id
+        term, kind, status, repo, on = key
+        opts = {k: (k in on) for k in self.opts}
+        self._fill()
+        run_async(backend.search, term, kind=kind, status=status, repo=repo or None, **opts,
+                  on_done=lambda res, err: self._searched(sid, key, res, err))
+
+    def _searched(self, sid, key, res, err):
+        self._searching = None
+        if self._search_again:
+            self._search_again = False
+            QTimer.singleShot(0, self._start_search)
+        if sid != self.search_id:
+            return
+        self.results = res or []
+        self.results_key = key
+        self.search_error = str(err)[:200] if err else ""
+        term = key[0].lower()
+
+        def rank(d):
+            # the name you typed first, then the names that start with it, then what you have; the debugging
+            # packages last ("vlc", "vlc-codecs", "libvlc5"… "libvlc5-debuginfo")
+            n = d["name"].lower()
+            debug = n.endswith(("-debuginfo", "-debugsource"))
+            return n != term, debug, not n.startswith(term), not d.get("installed"), n
+        self.results.sort(key=rank)
+        self._by_name = {d["name"]: d for d in self.results if d["kind"] == "package"}
+        self._want_icons(self.results)
+        self._fill()
+        cur = self.card.current
+        if self.card.mode == "package" and cur and self._by_name.get(cur["name"]) not in (None, cur):
+            self.card.refine(self._by_name[cur["name"]])  # its versions, now that the search knows them
+
+    def _want_icons(self, results):
+        names = [d["name"] for d in results if d.get("installed") and d["name"] not in self._icons_asked]
+        names = names[:ICONS_AT_ONCE]
+        if names:
+            self._icons_asked.update(names)
+            run_async(appicons.desktop_icons, names, on_done=self._desktop_icons_loaded)
+
+    def _desktop_icons_loaded(self, icons, err):
+        if icons:
+            self.desktop.update(icons)
+            self.list.viewport().update()
+            self.card.refresh_icon()
+
+    def refresh_icons(self):
+        """The icons of the packages, once the window has read the catalogue of icons (MainWindow._catalog_loaded)."""
+        self.list.viewport().update()
+        self.card.refresh_icon()
+
+    def search_online(self):
+        try:
+            from .findrepo import FindRepoDialog
+        except ImportError:
+            return
+        # the dialog deletes itself when it closes (WA_DeleteOnClose)
+        FindRepoDialog(self.ctx, term=self.term.text().strip(), parent=self).exec()
+
+    # ------------------------------------------------------------ the rows
+    def row(self, i):
+        return self.rows[i] if isinstance(i, int) and 0 <= i < len(self.rows) else None
+
+    def _apps_page(self):
+        return self.ctx.pages.get("apps")
+
+    def _have_apps(self):
+        """The programs you have: of the repositories and Flatpak (read here), the web apps and the AppImages (read
+        by the Applications page)."""
+        ap = self._apps_page()
+        extra = (list(ap.webapps) + list(ap.appimages)) if (ap is not None and self.local) else []
+        return list(self.installed or []) + extra
+
+    def _wanted(self, a):
+        """Whether a program shows with the filter chosen."""
+        f = self.filter
+        if f in ("all", "apps"):
+            return True
+        if f == "flatpak":
+            return a["kind"] == "flatpak"
+        if f == "web":
+            return a.get("origin") in ("web", "webapp")
+        if f == "appimage":
+            return a["kind"] == "appimage"
+        return False
+
+    def _build_rows(self):
+        term = self.term.text().strip()
+        if self.list_key:
+            return self._list_rows()
+        if term:
+            return self._search_rows(term)
+        return self._mine_rows()
+
+    def _mine_rows(self):
+        rows = []
+        if self.filter == "packages":
+            return [dict(t=HINT, text=_("Write in the field above what you are looking for: the packages of your "
+                                        "repositories show here. “More lists ▾” shows the orphaned, unneeded… "
+                                        "packages."))]
+        if self.installed is None:
+            return [dict(t=HINT, text=_("Looking at what is installed… it takes a few seconds the first time."))]
+        if self.load_error:
+            rows.append(dict(t=HINT, text=_("Could not read the installed programs: {error}").format(
+                error=self.load_error)))
+        have = self._have_apps()
+        groups = (("repo", _("From the repositories"), [a for a in have if a["kind"] == "rpm" and
+                                                         a["origin"] == "repo"]),
+                  ("flatpak", "Flatpak", [a for a in have if a["kind"] == "flatpak"]),
+                  ("web", _("From the web"), [a for a in have if a["kind"] == "rpm" and a["origin"] == "web"]),
+                  ("webapp", _("Web apps"), [a for a in have if a["kind"] == "webapp"]),
+                  ("appimage", "AppImage", [a for a in have if a["kind"] == "appimage"]))
+        for _key, title, items in groups:
+            items = [a for a in items if self._wanted(a)]
+            if not items:
+                continue
+            rows.append(dict(t=HEAD, text=title, count=len(items)))
+            rows += [dict(t=APP, a=a) for a in items]
+        if not any(r["t"] == APP for r in rows):
+            rows.append(dict(t=HINT, text=_("Nothing here.")))
+        if self.local and self.filter in ("all", "apps"):
+            rows.append(dict(t=LINK, title=_("Own installers"), icon="application-x-shellscript",
+                             line=_("Programs installed with an installer of their own (a .sh, a .run…)"),
+                             go=lambda: self.ctx.go("scripts")))
+        return rows
+
+    def _installed_app(self, a):
+        if a["kind"] == "rpm":
+            return not a.get("catalogue") or a["package"] in self.rpm_names
+        if a["kind"] == "flatpak":
+            return not a.get("catalogue") or a["package"] in self.flatpak_ids
+        return True
+
+    def _programs(self, term):
+        """The programs that match a search: what you have, then the catalogues (each place on a row of its own)."""
+        t = term.lower()
+        have = [a for a in self._have_apps() if matches(a, t)]
+        seen = {(a["kind"], a["package"]) for a in have}
+        found = []
+        for a in self.catalogue or ():
+            k = (a["kind"], a["package"])
+            if k not in seen and matches(a, t):
+                seen.add(k)
+                found.append(a)
+        status = self._status()
+
+        def rank(a):
+            name, pkg = a["name"].lower(), a["package"].lower()
+            exact = t in (name, pkg, pkg.rsplit(".", 1)[-1])
+            return (not exact, not self._installed_app(a), not name.startswith(t), name)
+        out = []
+        for a in sorted(have + found, key=rank):
+            if status == "installed" and not self._installed_app(a):
+                continue
+            if status == "not-installed" and self._installed_app(a):
+                continue
+            out.append(a)
+        return out
+
+    def _search_rows(self, term):
+        rows = []
+        f = self.filter
+        programs_too = self._kind() == "package" and not self._repo()
+        shown_pkgs = set()
+        if f != "packages" and programs_too:
+            progs = [a for a in self._programs(term) if self._wanted(a)]
+            more = max(0, len(progs) - MAX_PROGRAMS)
+            progs = progs[:MAX_PROGRAMS]
+            names = {}
+            for a in progs:
+                names[a["name"].lower()] = names.get(a["name"].lower(), 0) + 1
+            rows.append(dict(t=HEAD, text=_("Programs"), count=len(progs) + more))
+            for a in progs:
+                rows.append(dict(t=APP, a=a, dup=a["kind"] == "flatpak" and names[a["name"].lower()] > 1))
+                if a["kind"] == "rpm":
+                    shown_pkgs.add(a["package"])
+            if more:
+                rows.append(dict(t=HINT, text=ngettext("And {n} more program: write more of the name to find it.",
+                                                       "And {n} more programs: write more of the name to find them.",
+                                                       more).format(n=more)))
+            if not progs:
+                rows.append(dict(t=HINT, text=_("Reading the catalogues of the repositories and of your Flatpak "
+                                                "remotes…") if self.catalogue is None else
+                                 _("No program has this name.")))
+        if f in ("all", "packages"):
+            if f == "packages":
+                shown_pkgs = set()
+            if self.results_key == self._search_key():
+                pkgs = [d for d in self.results if d["name"] not in shown_pkgs or d["kind"] != "package"]
+                rows.append(dict(t=HEAD, text=_("Packages"), count=len(pkgs)))
+                rows += [dict(t=PKG, d=d) for d in pkgs]
+                if self.search_error:
+                    rows.append(dict(t=HINT, text=_("The search failed: {error}").format(error=self.search_error)))
+                elif not pkgs:
+                    rows.append(dict(t=HINT, text=_("Nothing was found.") if not self.results else
+                                     _("No other package has this name.")))
+            else:
+                rows.append(dict(t=HEAD, text=_("Packages"), count=None))
+                rows.append(dict(t=HINT, text=_("Searching the packages of your repositories…") if len(term) >= 2
+                                 else _("Write one more letter, or press Enter, to search the packages.")))
+        rows.append(dict(t=ONLINE, title=_("Also online: {term}").format(term=term),
+                         line=_("OBS, Fedora COPR, Flathub and the web sites of the authors, with what is good and "
+                                "not so good about each place")))
+        return rows
+
+    def _list_rows(self):
+        key = self.list_key
+        what = LIST_WHAT[key]
+        if key == "updates":
+            have = [a for a in self._have_apps() if self._app_update(a)]
+            rows = [dict(t=HEAD, text=what, count=len(have))]
+            rows += [dict(t=APP, a=a) for a in have]
+            if not have:
+                rows.append(dict(t=HINT, text=_("No program has a new version waiting.")))
+            return rows
+        if self.list_results is None:
+            return [dict(t=HEAD, text=what, count=None), dict(t=HINT, text=_("Searching…"))]
+        rows = [dict(t=HEAD, text=what, count=len(self.list_results))]
+        for d in self.list_results:
+            e = dict(t=PKG, d=d)
+            who = (self.list_needed or {}).get(d["name"])
+            if who:
+                more = len(who) - 3
+                shown = (ngettext("{names} and {n} more", "{names} and {n} more", more).format(
+                    names=", ".join(who[:3]), n=more) if more > 0 else
+                    _("{list} and {last}").format(list=", ".join(who[:-1]), last=who[-1]) if len(who) > 1 else who[0])
+                e.update(checkable=False, line=_("Still needed by {names}").format(names=shown), line_color=ORANGE)
+            elif key == "orphaned" and self.list_needed is None and d["installed"]:
+                e["checkable"] = False  # not until it is known which of them other packages still need
+            rows.append(e)
+        if self.list_error:
+            rows.append(dict(t=HINT, text=_("The search failed: {error}").format(error=self.list_error)))
+        elif not self.list_results:
+            rows.append(dict(t=HINT, text=_("No retracted packages: the vendor of every package you have still "
+                                            "stands by the version you have.") if key == "retracted" else
+                             _("Nothing was found.")))
+        return rows
+
+    @staticmethod
+    def _key(e):
+        if e["t"] == APP:
+            a = e["a"]
+            return (APP, a["kind"], a["package"], a.get("installation") or "", bool(a.get("catalogue")))
+        if e["t"] == PKG:
+            return (PKG, e["d"]["kind"], e["d"]["name"])
+        return None
+
+    def _current_entry(self):
+        it = self.list.currentItem()
+        return self.row(it.data(ROW_ROLE)) if it is not None else None
+
+    def _fill(self):
+        self._fill_timer.stop()
+        cur = self._current_entry()
+        keep = self._key(cur) if cur else self._shown_key
+        self.rows = self._build_rows()
+        self.list.setUpdatesEnabled(False)
+        self.list.blockSignals(True)
+        try:
+            self.list.clear()
+            pick = first = None
+            for i, e in enumerate(self.rows):
+                it = QListWidgetItem()
+                it.setData(ROW_ROLE, i)
+                t = e["t"]
+                if t in (APP, PKG):
+                    it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+                    title, line = self.row_texts(e)
+                    pkg = e["a"]["package"] if t == APP else e["d"]["name"]
+                    it.setToolTip(rich_tip(title, line, "", [pkg] if pkg != title and t == APP and
+                                           e["a"]["kind"] in ("rpm", "flatpak") else []))
+                    first = first or it
+                    if keep is not None and self._key(e) == keep:
+                        pick = it
+                    it.setText(title)  # (typing on the list finds a row; screen readers read it)
+                elif t in (ONLINE, LINK):
+                    it.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                    it.setText(self.row_texts(e)[0])
+                    it.setToolTip(e.get("line", ""))
+                else:
+                    it.setFlags(Qt.ItemFlag.NoItemFlags)
+                self.list.addItem(it)
+        finally:
+            self.list.blockSignals(False)
+            self.list.setUpdatesEnabled(True)
+        target = pick or first
+        if target is not None:
+            self.list.setCurrentItem(target)
+            if pick is not None:
+                self.list.scrollToItem(pick)
+            self._card_timer.start()
+        else:
+            self._shown_key = self._shown_obj = None
+            self.card.clear(_("Choose a program from the list."))
+        self._show_info()
+        self._show_marking()
+        ap = self._apps_page()
+        if ap is not None:
+            self._seen_lists = (id(ap.webapps), id(ap.appimages))
+
+    def _show_info(self):
+        """The grey line over the list: what is being looked for, or what the list is."""
+        term = self.term.text().strip()
+        text = ""
+        if self.list_key and self.list_key != "updates":
+            if self.list_results is None:
+                text = _("Searching…")
+            else:
+                n = len(self.list_results)
+                text = LIST_WHAT[self.list_key] + " · " + ngettext("{n} found", "{n} found", n).format(n=n)
+                if self.list_key == "orphaned" and self.list_needed is None and any(
+                        d["installed"] for d in self.list_results):
+                    text += " · " + _("Looking which of them other packages still need…")
+                elif self.list_needed:
+                    k = len(self.list_needed)
+                    text += " · " + ngettext("{n} is still needed by other packages: it cannot be ticked",
+                                             "{n} are still needed by other packages: they cannot be ticked",
+                                             k).format(n=k)
+        elif term and self._searching is not None:
+            text = _("Searching the packages of your repositories…")
+        elif term and self.results_key == self._search_key() and not self.results and not self.search_error:
+            text = _("Not found in your repositories. “Search online…” looks for it in the openSUSE Build Service, "
+                     "in Fedora COPR and on Flathub.")
+        self.info.set_full_text(text)
+        self.info.setToolTip(text)
+
+    # ------------------------------------------------------------ what a row says (ProgramDelegate)
+    def row_texts(self, e):
+        t = e["t"]
+        if t == APP:
+            a = e["a"]
+            name = a["name"] + (" (Flatpak)" if e.get("dup") else "")
+            if a["kind"] == "appimage":
+                return name, self._apps_page().appimage_line(a)
+            if a["kind"] == "webapp":
+                return name, a.get("summary") or a.get("host") or _("Web app of {browser}").format(
+                    browser=a["origin_name"])
+            return name, a.get("summary") or a["package"]
+        if t == PKG:
+            return e["d"]["name"], e.get("line") or e["d"].get("summary") or ""
+        return e.get("title", ""), e.get("line", "")
+
+    def row_icon(self, e):
+        t = e["t"]
+        if t == APP:
+            return self._apps_page().app_icon(e["a"])
+        if t == PKG:
+            return PackagesPage.pkg_icon(self, e["d"])
+        if t == ONLINE:
+            return icon("internet-services", "applications-internet", "globe")
+        if t == LINK:
+            return icon(e.get("icon") or "go-next")
+        return None
+
+    def pkg_icon(self, d):
+        """(The package card asks its host for this.)"""
+        a = self.card.entry if self.card.entry and self.card.entry.get("package") == d.get("name") else None
+        if a is not None:
+            return self._apps_page().app_icon(a)
+        return PackagesPage.pkg_icon(self, d)
+
+    def repo_pill(self, name):
+        """Where a package comes from, as a pill: openSUSE (green), another repository (purple, by its name), a
+        local folder (grey) or none (orange)."""
+        if not name or name in NO_REPO:
+            return _("No repository"), ORANGE
+        r = self.repos.get(name)
+        prio = repoprio.proposal(r) if r is not None else None
+        if prio == 99:
+            return "openSUSE", GREEN
+        if prio == 120:
+            return name, GREY
+        return name, PURPLE
+
+    def row_pill(self, e):
+        t = e["t"]
+        if t == PKG:
+            d = e["d"]
+            ref = d.get("installed") or d.get("best") or (d["versions"][0] if d.get("versions") else None)
+            return self.repo_pill(ref["repo"] if ref else "")
+        if t != APP:
+            return None
+        a = e["a"]
+        k = a["kind"]
+        if k == "rpm":
+            if a.get("catalogue"):
+                return "openSUSE", GREEN
+            if a["origin"] == "web":
+                return self._apps_page().origin_badge(a)
+            return self.repo_pill(a.get("origin_name"))
+        if k == "flatpak":
+            name = a.get("origin_name") or a.get("remote") or "Flatpak"
+            return (name.capitalize() if name == "flathub" else name), BLUE
+        return self._apps_page().origin_badge(a)
+
+    def prepared_text(self, name, installed):
+        """What the prepared changes will do to this package, in words, or None."""
+        q = self.ctx.queue
+        st = q.state_of(name)
+        if st == "install":
+            return (_("Prepared: to be updated") if installed else _("Prepared")), BLUE
+        if st == "remove":
+            return _("Prepared: to be removed"), BLUE
+        for a in q.of("lock", "unlock"):
+            if a.target == name:
+                return (_("Prepared: to be locked") if a.kind == "lock" else _("Prepared: to be unlocked")), BLUE
+        return None
+
+    def plain_state(self, name, installed, newer=False):
+        if name in self.locked_names:
+            return _("Locked"), GREY
+        if installed and (newer or name in self.updates):
+            return _("Update available"), GREEN
+        if installed:
+            return _("Installed"), GREEN
+        return None
+
+    def _fp_update(self, a):
+        return (flatpak_installation(a.get("installation")), a["package"]) in self.fp_updates
+
+    def _app_update(self, a):
+        """The new version waiting for a program you have, or None."""
+        k = a["kind"]
+        if k == "rpm":
+            if not self._installed_app(a):
+                return None
+            if a.get("origin") == "web":
+                found = getattr(self.ctx.pages.get("websources"), "found", {}).get(a["package"]) or {}
+                if found.get("newer"):
+                    return found.get("version") or "?"
+                return self.web_new.get(a["package"])
+            up = self.updates.get(a["package"])
+            return up["edition"] if up else None
+        if k == "flatpak":
+            return "?" if self._installed_app(a) and self._fp_update(a) else None
+        if k == "appimage":
+            return self._apps_page().update_of(a)
+        return None
+
+    def row_state(self, e):
+        t = e["t"]
+        if t == PKG:
+            d = e["d"]
+            inst = bool(d.get("installed"))
+            return self.prepared_text(d["name"], inst) or self.plain_state(d["name"], inst)
+        if t != APP:
+            return None
+        a = e["a"]
+        k = a["kind"]
+        if k == "rpm":
+            inst = self._installed_app(a)
+            return (self.prepared_text(a["package"], inst) or
+                    self.plain_state(a["package"], inst, newer=bool(self._app_update(a))))
+        if k == "flatpak":
+            inst = self._installed_app(a)
+            st = self.ctx.queue.flatpak_state(a["package"], flatpak_installation(a.get("installation"))
+                                              if inst else None)
+            if st == "flatpak-uninstall" and inst:
+                return _("Prepared: to be removed"), BLUE
+            if st == "flatpak-install" and not inst:
+                return _("Prepared"), BLUE
+            if st == "flatpak-update" and inst and self._fp_update(a):
+                return _("Prepared: to be updated"), BLUE
+            if inst and self._fp_update(a):
+                return _("Update available"), GREEN
+            return (_("Installed"), GREEN) if inst else None
+        if a.get("orphan"):
+            return _("Not working"), ORANGE
+        if k == "appimage" and self._app_update(a):
+            return _("Update available"), GREEN
+        return None
+
+    def also_on(self, a):
+        """The other places that have this program ("Flathub (3.0.21)"), from the catalogues; '' when none."""
+        if not a or not self._by_appstream:
+            return ""
+        sid = a.get("appstream") or self._appstream_of.get((a["kind"], a["package"])) or ""
+        out = []
+        for s in self._by_appstream.get(sid, ()):
+            if s["kind"] == a["kind"] and (s["kind"] == "rpm" or s["package"] == a["package"]):
+                continue
+            place = "openSUSE" if s["kind"] == "rpm" else (s.get("origin_name") or s.get("remote") or "Flatpak")
+            out.append(f"{place} ({s['release']})" if s.get("release") else place)
+        return ", ".join(dict.fromkeys(out))
+
+    # ------------------------------------------------------------ marking several (pages/markbar.py)
+    def _marking_toggled(self, on):
+        if self.list_key and self.list_key != "updates":
+            return
+        self.marking = on
+        if not on:
+            self.marks.clear()
+        self.list.viewport().update()
+        self._show_marking()
+
+    def _mark_info(self, e):
+        if e["t"] == PKG:
+            d = e["d"]
+            return dict(name=d["name"], kind=d["kind"], installed=bool(d.get("installed")))
+        a = e["a"]
+        return dict(name=a["package"], kind="package", installed=self._installed_app(a))
+
+    def markable(self, e):
+        if not self.marking or not e or e.get("checkable") is False:
+            return False
+        return e["t"] == PKG or (e["t"] == APP and e["a"]["kind"] == "rpm")
+
+    def is_marked(self, e):
+        return self._mark_info(e)["name"] in self.marks
+
+    def toggle_mark(self, e):
+        info = self._mark_info(e)
+        if info["name"] in self.marks:
+            del self.marks[info["name"]]
+        else:
+            self.marks[info["name"]] = info
+        self.list.viewport().update()
+        self._show_marking()
+
+    def _markable_rows(self):
+        return [e for e in self.rows if self.markable(e)]
+
+    def toggle_mark_all(self):
+        rows = self._markable_rows()
+        on = not (rows and all(self.is_marked(e) for e in rows))
+        for e in rows:
+            info = self._mark_info(e)
+            if on:
+                self.marks[info["name"]] = info
+            else:
+                self.marks.pop(info["name"], None)
+        self.list.viewport().update()
+        self._show_marking()
+
+    def unmark_all(self):
+        self.marks.clear()
+        self.list.viewport().update()
+        self._show_marking()
+
+    def _show_marking(self):
+        listing = bool(self.list_key and self.list_key != "updates")
+        self.mark_btn.blockSignals(True)
+        self.mark_btn.setChecked(self.marking)
+        self.mark_btn.blockSignals(False)
+        self.mark_btn.setEnabled(not listing)
+        rows = self._markable_rows()
+        self.mark_all_btn.setVisible(self.marking and bool(rows))
+        self.mark_all_btn.setText(_("Unmark all") if rows and all(self.is_marked(e) for e in rows) else _("Mark all"))
+        marked = list(self.marks.values())
+        n = len(marked)
+        to_install = [d for d in marked if not d["installed"]]
+        have = [d for d in marked if d["installed"]]
+        lockable = [d for d in marked if d["kind"] == "package" and d["name"] not in self.locked_names]
+        parts = []
+        if to_install:
+            parts.append(ngettext("{n} to install", "{n} to install", len(to_install)).format(n=len(to_install)))
+        if have:
+            parts.append(ngettext("{n} you have", "{n} you have", len(have)).format(n=len(have)))
+        actions = []
+        for key, group, cmd in (("lock", lockable, "zypper addlock"), ("remove", have, "zypper remove"),
+                                ("install", to_install, "zypper install")):
+            if group:
+                actions.append((key, PackagesPage._mark_label(key, group, n), True, False,
+                                self._mark_tip(key, group, cmd)))
+        self.markbar.set_state(n, ngettext("{n} marked", "{n} marked", n).format(n=n), ", ".join(parts), actions)
+
+    @staticmethod
+    def _mark_tip(key, group, cmd):
+        targets = [d["name"] if d["kind"] == "package" else f"{d['kind']}:{d['name']}" for d in group]
+        names = ", ".join(d["name"] for d in group[:3]) + (", …" if len(group) > 3 else "")
+        command = " ".join([cmd] + targets[:4]) + (" …" if len(targets) > 4 else "")
+        text = {"install": _("Prepares the installation of {names} in the bar at the bottom ({command})."),
+                "remove": _("Prepares the removal of {names} in the bar at the bottom ({command}). “Simulate” there "
+                            "shows what else would go with it."),
+                "lock": _("Prepares a lock on {names} in the bar at the bottom ({command}): then zypper leaves it as "
+                          "it is until you unlock it.")}[key]
+        return text.format(names=names, command=command) + " " + _("Nothing changes until you confirm it.")
+
+    def mark_action(self, key):
+        """Every ticked package to the prepared changes: install the ones you do not have, remove or lock."""
+        with self.ctx.queue.batch():
+            for d in list(self.marks.values()):
+                target = d["name"] if d["kind"] == "package" else f"{d['kind']}:{d['name']}"
+                if key == "install" and not d["installed"]:
+                    self.ctx.queue.add(Action("install", target, package=d["name"]))
+                elif key == "remove" and d["installed"]:
+                    self.ctx.queue.add(Action("remove", target, package=d["name"]))
+                elif key == "lock" and d["kind"] == "package" and d["name"] not in self.locked_names:
+                    self.ctx.queue.add(Action("lock", d["name"]))
+        self.unmark_all()
+
+    # ------------------------------------------------------------ the card
+    def _clicked(self, item):
+        e = self.row(item.data(ROW_ROLE)) if item is not None else None
+        if not e:
+            return
+        if e["t"] == ONLINE:
+            self.search_online()
+        elif e["t"] == LINK and e.get("go"):
+            e["go"]()
+
+    def _show_current(self, force=False):
+        e = self._current_entry()
+        if e is None or e["t"] not in (APP, PKG):
+            return
+        key = self._key(e)
+        obj = e["a"] if e["t"] == APP else e["d"]
+        if key == self._shown_key and not force:
+            if obj is not self._shown_obj:
+                self._shown_obj = obj
+                if e["t"] == PKG and self.card.current and self.card.current["name"] == obj["name"]:
+                    if bool(obj.get("installed")) != bool(self.card.current.get("installed")):
+                        self.card.show_package(obj)  # installed or removed meanwhile: its files, its changes
+                    else:
+                        self.card.refine(obj)  # the same package, from a newer search: no need to ask zypper again
+                elif e["t"] == APP and obj["kind"] == "rpm":
+                    cur = self.card.current
+                    if self.card.mode != "package" or not cur or bool(cur.get("installed")) != \
+                            self._installed_app(obj):
+                        self._show_app(obj)
+                    else:
+                        self.card.entry = obj
+                        self.card.refresh()
+                elif e["t"] == APP:
+                    self._show_app(obj)  # a Flatpak app, an AppImage, a web app: read again
+            return
+        self._shown_key, self._shown_obj = key, obj
+        if e["t"] == PKG:
+            self.card.show_package(e["d"])
+        else:
+            self._show_app(e["a"])
+
+    def _show_app(self, a):
+        k = a["kind"]
+        if k == "rpm":
+            self.card.show_package(self._pkg_dict(a), entry=a)
+            self.card.set_mode_buttons(self._rpm_buttons(a))
+        elif k == "flatpak":
+            self._show_flatpak(a)
+        elif k in ("appimage", "webapp"):
+            self._via_apps(a)
+
+    def _pkg_dict(self, a):
+        """The package of a program as backend.search gives it: the search's when it has it, else what is known."""
+        d = self._by_name.get(a["package"])
+        if d is not None:
+            return d
+        inst = None
+        if self._installed_app(a) and not a.get("catalogue"):
+            inst = dict(edition=a.get("version") or "", arch="", repo=a.get("origin_name") or "", status="installed")
+        return dict(name=a["package"], kind="package", summary=a.get("summary") or "", status="", versions=[],
+                    installed=inst, best=None, updatable=False)
+
+    def ask_versions(self, name):
+        """The versions of a package shown without a search (its card's Versions tab asks for them)."""
+        run_async(backend.search_exact, [name], on_done=lambda res, err, n=name: self._versions_loaded(n, res))
+
+    def _versions_loaded(self, name, res):
+        d = next((x for x in res or () if x["name"] == name and x["kind"] == "package"), None)
+        if d is not None and self.card.current and self.card.current["name"] == name:
+            self._by_name.setdefault(name, d)
+            self.card.refine(d)
+
+    def is_protected(self, a):
+        return bool(a) and protect.is_protected(self.ctx.settings, a["kind"], a["package"])
+
+    @staticmethod
+    def _named(named, plain, name, **kw):
+        """A label with the program's name when it is short ('Open VLC'), else without it ('Open it'): the name is
+        right above, in the card's title."""
+        return named.format(name=amp(name), **kw) if len(name) <= NAME_FITS else plain.format(**kw)
+
+    @staticmethod
+    def _btn(obj, text, icon_name, slot, tip, prepares=False):
+        b = button(text, icon_name, slot)
+        b.setObjectName(obj)  # tests find a button by this name, whatever its label says
+        b.setToolTip(tip)
+        b.setProperty("prepares", prepares)
+        b.setAutoDefault(False)
+        return b
+
+    def _after_action(self):
+        """After a button of the card that may have changed something at once (protect, a menu entry…)."""
+        QTimer.singleShot(0, lambda: (self.list.viewport().update(), self._show_current(force=True)))
+
+    def _protect_button(self, a):
+        """Protect or stop protecting: the button of the Applications page, which asks first."""
+        guarded = self.is_protected(a)
+        b = self._apps_page()._protect_btn(a, guarded)
+        b.setText(self._named(_("Stop protecting {name}"), _("Stop protecting it"), a["name"]) if guarded else
+                  self._named(_("Protect {name}…"), _("Protect it…"), a["name"]))  # (the names as on this card)
+        b.clicked.connect(self._after_action)
+        return b
+
+    def _open_button(self, a, words):
+        b = self._btn("prog_open", self._named(_("Open {name}"), _("Open it"), a["name"]), "media-playback-start",
+                      lambda: self._start(words),
+                      _("Starts {name} now, as its menu entry does ({command}).").format(
+                          name=a["name"], command=" ".join(words)))
+        return b
+
+    @staticmethod
+    def _start(words):
+        if words:
+            QProcess.startDetached(words[0], words[1:])
+
+    def _rpm_buttons(self, a):
+        """The buttons of a program after those of its package: Open, the new version from the web, Protect."""
+        btns = []
+        installed = self._installed_app(a)
+        name = a["name"]
+        if self.local and installed:
+            words = self._open_words.get(a["package"])
+            if words is None:
+                run_async(finished.openable, [a["package"]],
+                          on_done=lambda res, err, p=a["package"]: self._openable(p, res))
+            elif words:
+                btns.append(self._open_button(a, words))
+        if self.local and a.get("origin") == "web":
+            new = self._app_update(a)
+            if new and new != "?":
+                btns.append(self._btn(
+                    "prog_get_new", self._named(_("Get {name} {version}…"), _("Get the new version…"), name,
+                                                version=new),
+                    "download", lambda _c=False, p=a["package"]: self.ctx.pages["websources"].get_new_versions([p]),
+                    _("Downloads {name} {version} from {site} and checks it, then prepares it in the bar at the bottom "
+                      "(the checks may ask questions).").format(name=name, version=new, site=a["origin_name"] or "?"),
+                    prepares=True))
+            btns.append(self._btn("prog_websources", _("Open Web sources"), "internet-web-browser",
+                                  lambda: self.ctx.go("websources"),
+                                  _("Go to Web sources, where Zypp Desk looks for new versions of the programs from "
+                                    "the web.")))
+        if installed and not a.get("catalogue"):
+            btns.append(self._protect_button(a))
+        return btns
+
+    def _openable(self, package, res):
+        words = []
+        for o in res or ():
+            if o.get("package") == package:
+                words = o.get("words") or []
+                break
+        self._open_words[package] = words
+        e = self._current_entry()
+        if words and e and e["t"] == APP and e["a"].get("package") == package and self.card.mode == "package":
+            self.card.set_mode_buttons(self._rpm_buttons(e["a"]))
+
+    # ------------------------------------------------------------ a Flatpak app
+    def _show_flatpak(self, a, details=None):
+        app = a["package"]
+        inst = self._installed_app(a)
+        installation = a.get("installation") or "system"
+        remote = a.get("origin_name") or a.get("remote") or ""
+        e = html.escape
+        tabs = []
+        if details:
+            f = details.get("fields") or {}
+            rows = []
+            for key, label in INFO_ROWS:
+                val = f.get(key)
+                if not val:
+                    continue
+                if key in ("Installed Size", "Download Size"):
+                    val = nice_size(val)
+                elif key == "Installation":
+                    val = installation_label(val)
+                elif key == "Runtime":
+                    val = val.split("/")[0] + " " + val.rsplit("/", 1)[-1]
+                elif key == "Date":
+                    val = val.split(" ")[0]
+                rows.append((label, e(val)))
+            body = table(rows)
+            if details.get("eol"):
+                msg, rebase = details["eol"]
+                body = (f"<p style='background:rgba(246,116,0,0.15); border-left:4px solid {ORANGE}; padding:6px'>"
+                        f"<b>{e(_('This app is no longer maintained.'))}</b> "
+                        + e(_("It gets no more updates, not even for security problems. Look for another app that "
+                              "does the same.")) + (f"<br><i>{e(msg)}</i>" if msg else "")
+                        + (f"<br>{e(_('It was replaced by {app}.').format(app=rebase))}" if rebase else "") + "</p>"
+                        + body)
+            if details.get("perms"):
+                tabs.append((_("Permissions"), f"<p>{e(_('What this app may use outside its sandbox.'))}</p>"
+                                               f"<pre>{e(details['perms'])}</pre>"))
+        else:
+            rows = [(_("Comes from"), e(_("Flatpak, from the remote {remote}").format(remote=remote))),
+                    (_("App ID"), e(app))]
+            if inst:
+                rows.append((_("Installation"), e(installation_label(installation))))
+            version = a.get("version") or a.get("release") or ""
+            if version:
+                rows.append((_("Version"), e(version)))
+            body = table(rows)
+            if inst:
+                body += f"<p><i>{e(_('Loading…'))}</i></p>"
+        if inst and self._fp_update(a):
+            body += f"<p><b style='color:{GREEN}'>{e(_('An update is waiting.'))}</b></p>"
+        body += f"<p>{e(_('Flatpak apps run isolated from the system and bring what they need with them; they take more space and are updated apart from zypper.'))}</p>"
+        title = a["name"]
+        summary = a.get("summary") or ""
+        self.card.show_other(a, title, summary, self._apps_page().app_icon(a), body, tabs, self._flatpak_buttons(a),
+                             media_app=a)
+        if inst and details is None:
+            run_async(flatpak.details, app, installation,
+                      on_done=lambda res, err, x=a: self._flatpak_details(x, res, err))
+
+    def _flatpak_details(self, a, res, err):
+        if err or not res or self.card.entry is not a:
+            return
+        self._show_flatpak(a, details=res)
+
+    def _flatpak_buttons(self, a):
+        app, name = a["package"], a["name"]
+        inst = self._installed_app(a)
+        installation = flatpak_installation(a.get("installation")) if inst else None
+        state = self.ctx.queue.flatpak_state(app, installation)
+        if state == "flatpak-update" and not (inst and self._fp_update(a)):
+            state = None
+        btns = []
+        ap = self._apps_page()
+        if state:
+            btns.append(self._btn("prog_keep", _("Leave as it is"), "edit-undo",
+                                  lambda: (ap._drop(a), self._after_action()),
+                                  _("Takes the change of {name} out of the prepared changes: nothing will be done to "
+                                    "it.").format(name=name), prepares=True))
+        elif inst:
+            if self._fp_update(a):
+                btns.append(self._btn(
+                    "prog_fp_update", self._named(_("Update {name}"), _("Update it"), name), "system-software-update",
+                    lambda: self.ctx.queue.add(Action("flatpak-update", app, installation=installation)),
+                    _("Prepares the update of {name} in the bar at the bottom ({command}).").format(
+                        name=name, command=f"flatpak update {app}") + " " + _("Nothing changes until you confirm it."),
+                    prepares=True))
+            un = self._btn("prog_fp_uninstall", self._named(_("Uninstall {name}"), _("Uninstall it"), name),
+                           "edit-delete", None,
+                           _("Prepares the removal of {name} in the bar at the bottom ({command}); the menu says "
+                             "whether its data in your home folder goes too.").format(
+                               name=name, command=f"flatpak uninstall --{installation} {app}") + " "
+                           + _("Nothing changes until you confirm it."), prepares=True)
+            m = QMenu(un)
+            m.addAction(_("Uninstall it, keep its data"), lambda: self.ctx.queue.add(
+                Action("flatpak-uninstall", app, installation=installation, delete_data=False)))
+            m.addAction(_("Uninstall it and delete its data"), lambda: self.ctx.queue.add(
+                Action("flatpak-uninstall", app, installation=installation, delete_data=True)))
+            un.setMenu(m)
+            if self.is_protected(a):
+                un.setEnabled(False)
+                un.setToolTip(_("It is protected: stop protecting it first."))
+            btns.append(un)
+        else:
+            remote = a.get("remote") or a.get("origin_name") or "flathub"
+            b = self._btn("prog_fp_install", self._named(_("Install {name}"), _("Install it"), name), "list-add",
+                          None, _("Prepares the installation of {name} in the bar at the bottom ({command}); the menu "
+                                  "says for whom.").format(name=name, command=f"flatpak install {remote} {app}")
+                          + " " + _("Nothing changes until you confirm it."), prepares=True)
+            m = QMenu(b)
+            for inst_key in ("system", "user"):
+                m.addAction(installation_label(inst_key), lambda k=inst_key: self.ctx.queue.add(
+                    Action("flatpak-install", app, remote=remote, installation=k)))
+            b.setMenu(m)
+            btns.append(b)
+        if inst and self.local:
+            btns.append(self._open_button(a, ["flatpak", "run", app]))
+        if inst:
+            btns.append(self._protect_button(a))
+            if self.local:
+                btns.append(self._btn("prog_save_copy", self._named(_("Save a copy of {name}…"), _("Save a copy…"),
+                                                                    name),
+                                      "document-save", lambda: ap.save_bundle(a),
+                                      _("Asks where, then writes the whole app to one .flatpak file at once (flatpak "
+                                        "build-bundle), so that it can be installed again even if its remote drops "
+                                        "it. It is not a prepared change.")))
+            btns.append(self._btn("prog_show_flatpak", self._named(_("Show {name} in Flatpak"),
+                                                                   _("Show it in Flatpak"), name),
+                                  "flatpak-discover", lambda: ap._show_in_flatpak(a),
+                                  _("Go to the Flatpak page with {name} selected: its size, runtime and "
+                                    "permissions.").format(name=name)))
+        return btns
+
+    # ------------------------------------------------------------ an AppImage, a web app: the Applications page's card
+    def _via_apps(self, a):
+        """The Applications page draws its own card of an AppImage or a web app, with its buttons, on this one."""
+        ap = self._apps_page()
+        saved = ap.mine_details
+        ap.mine_details = CardAdapter(self.card, a)
+        try:
+            (ap._show_appimage if a["kind"] == "appimage" else ap._show_webapp)(a)
+        finally:
+            ap.mine_details = saved
+        for b in self.card._mode_btns:
+            if isinstance(b, QPushButton):
+                b.clicked.connect(self._after_action)
+        self._card_sig = self._sig(a)
+
+    def _sig(self, a):
+        """What the card of an AppImage depends on in the Applications page (busy, what was found, protected)."""
+        ap = self._apps_page()
+        if a.get("kind") != "appimage":
+            return (id(ap.webapps),)
+        p = a.get("path")
+        found = ap._ai_found.get(p) or {}
+        return (ap._ai_busy.get(p), tuple(sorted((k, str(v)) for k, v in found.items())), ap._ai_errors.get(p),
+                self.is_protected(a), id(ap.appimages))
+
+    def _watch(self):
+        ap = self._apps_page()
+        if ap is None or not self.isVisible():
+            return
+        # "Prepare the -devel packages…" looks on the Packages page, which says "Looking…" on its own button: here too
+        busy = bool(getattr(self.ctx.pages.get("packages"), "_extras_busy", False))
+        if busy != (not self.b_more.isEnabled()):
+            self.b_more.setEnabled(not busy)
+            self.b_more.setText(_("Looking…") if busy else _("More"))
+        if (id(ap.webapps), id(ap.appimages)) != self._seen_lists:
+            self._fill()  # (keeps the selection; the card is drawn again from the new list below)
+        e = self._current_entry()
+        if e and e["t"] == APP and e["a"]["kind"] in ("appimage", "webapp") and self.card.mode != "package":
+            if self._sig(e["a"]) != self._card_sig:
+                self._shown_obj = e["a"]
+                self._via_apps(e["a"])
+
+    def add_appimage(self):
+        ap = self._apps_page()
+        if ap is not None:
+            ap.add_appimage()  # (then the Applications page reads the AppImages again: this list follows)
+
+    # ------------------------------------------------------------ More ▾
+    def discover(self):
+        ap = self._apps_page()
+        self.ctx.go("apps")
+        if ap is not None:
+            ap.show_discover()
+
+    def run_installer(self):
+        self.ctx.go("scripts")
+        self.ctx.pages["scripts"].install()
+
+    def refresh_flatpak_catalogue(self):
+        def done(_ok):
+            self.catalogue = None  # read again at the next search
+        self.ctx.run([Step("flatpak", ["update", "--appstream"])], _("Refresh the Flatpak catalogue"), on_done=done)
+
+    # ------------------------------------------------------------ the prepared changes changed
+    def _queue_changed(self):
+        if self.isVisible():
+            self._queue_timer.start(0)
+        else:
+            self._stale_states = True
+
+    def _queue_redraw(self):
+        self.list.viewport().update()
+        if self.card.mode == "package":
+            self.card.refresh()
+        elif self.card.mode == "other" and self.card.entry is not None and self.card.entry.get("kind") == "flatpak":
+            self.card.set_mode_buttons(self._flatpak_buttons(self.card.entry))
+        self._show_marking()
