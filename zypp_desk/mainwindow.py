@@ -894,6 +894,13 @@ class MainWindow(QMainWindow):
             i = (start + (k if forward else -k)) % n
             if not lists[i]:
                 continue
+            # the bar: on "Show them ▴" (never on the ✕ of a chip, where Space would take a change out)
+            if zones[i] == [(self.prepared, True)]:
+                b = getattr(self.prepared, "b_review", None)
+                if b is not None and b.isVisible() and b.isEnabled():
+                    b.setFocus(Qt.FocusReason.TabFocusReason)
+                    if QApplication.focusWidget() is b:
+                        return
             is_page = any(r is self._wrap.get(self._current) for r, _b in zones[i])
             if is_page and not self.prepared.sheet.isVisible():
                 before = QApplication.focusWidget()
