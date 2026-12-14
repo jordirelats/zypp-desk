@@ -17,10 +17,11 @@ import fnmatch
 import os
 import re
 import shlex
+import time
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QPalette
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import backend, question, zyppcmds
@@ -333,7 +334,8 @@ class ExpertPage(Page):
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.currentItemChanged.connect(self._picked)
         self.list.itemClicked.connect(self._clicked)
-        self.list.itemActivated.connect(self._clicked)
+        self.list.itemActivated.connect(self._activated)
+        self._last_click = (None, 0.0)
         lv.addWidget(self.list)
         outer.addWidget(left)
 
@@ -494,6 +496,25 @@ class ExpertPage(Page):
         return False
 
     def _clicked(self, item):
+        """A click on "All (N)" / "Fewer commands". The second click of a double click does nothing more."""
+        key = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        last, at = self._last_click  # (the list is filled again after a toggle: rows are compared by what they hold)
+        now = time.monotonic()
+        self._last_click = (key, now)
+        if key == last and now - at < QApplication.doubleClickInterval() / 1000:
+            return
+        self._toggle(item)
+
+    def _activated(self, item):
+        """Enter on a row. A click activates too (the second click of a double click, or Plasma's single click
+        setting): that click already did it."""
+        key = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        last, at = self._last_click
+        if key == last and time.monotonic() - at < QApplication.doubleClickInterval() / 1000:
+            return
+        self._toggle(item)
+
+    def _toggle(self, item):
         if item is not None and item.data(Qt.ItemDataRole.UserRole) == TOGGLE:
             self.show_all = not self.show_all
             self._fill_list()
