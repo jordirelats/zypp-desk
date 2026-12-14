@@ -27,8 +27,8 @@ zypper's own output, and the panel next to it explains its warnings: how serious
 (Alt+1), <a href="page:updates">Updates</a> (Alt+2, with the number of updates), <a href="page:sources">Sources</a>
 (Alt+3), <a href="page:computer">Computer</a> (Alt+4) and <a href="page:history">History</a> (Alt+5). In a narrow
 window they show only their icons; their names are in the tooltips.</li>
-<li>At the right, ⚙ opens <a href="page:settings">Settings</a>: every option of Zypp Desk is there, and only there.
-? opens this <a href="page:help">Help</a> (F1) and <a href="page:about">About</a>.</li>
+<li>At the right, two icons: the first opens <a href="page:settings">Settings</a>, where every option of Zypp Desk
+is, and only there; the second opens this <a href="page:help">Help</a> (F1) and <a href="page:about">About</a>.</li>
 </ul>
 <p>Under it, a line says how the computer is now: whether the package manager is free or in use, whether a restart is
 needed, how many repositories are enabled and how full the disk is. Some places have their sections or filters as
@@ -135,7 +135,7 @@ starts with the options of your routine; what you change there is for that time 
 the name of what you ticked, such as <b>Only digikam</b>, prepares only that and asks you before doing it; and
 <b>Yes, update everything</b> runs the routine.</p>
 <h3>Changing the routine</h3>
-<p>The routine is changed in one place: ⚙ <a href="page:settings">Settings</a> › <b>The routine</b> (the link under
+<p>The routine is changed in one place: <a href="page:settings">Settings</a> › <b>The routine</b> (the link under
 the boxes takes you there). It shows the steps as boxes. The dotted ones are switched on and off in their own box:
 <b>And the Flatpak apps</b>, <b>Remove what is no longer needed</b> and <b>Say what must be restarted</b>. Under them,
 <b>Allow going back to an older version</b> (when it is off, the update keeps the version you have; in the editor this
@@ -167,7 +167,7 @@ unlock it. Updates also says, in an orange band, which packages stay at their ve
 today's lists. For that download it leaves aside the servers that do not answer, do not have today's files yet or are
 much slower than the fastest one. A box says what it found, with <b>Show them</b>. Then it sets a minimum speed for
 that download only: a server that stays slower is left for the next one, and if every server is that slow, Zypp
-Desk downloads once more without a minimum. The test needs no password. In ⚙ <a href="page:settings">Settings</a>,
+Desk downloads once more without a minimum. The test needs no password. In <a href="page:settings">Settings</a>,
 on the card <b>Downloads</b>: <b>Test the servers before downloading</b>, <b>Show the last test…</b>, <b>Test them
 now…</b> and <b>Minimum speed</b> (<b>Automatic</b>, unless zypp.conf has a minimum of its own).</p>
 <h3>A big update</h3>
@@ -417,7 +417,7 @@ pass, before it shows you anything.</p>
 <h2>Another computer at home</h2>
 <p>Zypp Desk can look after another computer of your home network through SSH, without opening anything to the
 internet. Click <b>This computer ▾</b> in the top row and choose <b>Another computer…</b>, or one you connected to
-before; ⚙ <a href="page:settings">Settings</a> › <b>Another computer</b> has it too. The question <b>Look after
+before; <a href="page:settings">Settings</a> › <b>Another computer</b> has it too. The question <b>Look after
 another computer</b> asks which computer (its name on the home network, for example <code>ideapad.local</code>),
 your user on it, and how you want to work on it:</p>
 <ul>
@@ -455,7 +455,8 @@ either computer; if there are prepared changes that were not done, Zypp Desk ask
 <h2>How this computer is</h2>
 <p><a href="page:computer">Computer</a> (Alt+4) shows how this computer is, one row for each thing, each with a
 coloured dot and its button: the system disk (<b>See what takes room…</b>), your home folder, the packages zypper
-downloaded (<b>Clean it…</b>), the kernels, whether a restart is needed, the packages no longer needed (<b>Show them in Programs</b>) and the snapshots. On the right are the cards of the drivers, the locks and the languages.
+downloaded (<b>Clean it…</b>), the kernels, whether a restart is needed, the packages no longer needed (<b>Show them
+in Programs</b>) and the snapshots. On the right are the cards of the drivers, the locks and the languages.
 <b>More tasks</b> has the usual maintenance tasks (see When something goes wrong), and <b>Check again</b> looks
 again, for example after you have installed or removed something.</p>
 <p>Under those rows, Zypp Desk looks at the software of this computer and tells you what is worth a look, the most
@@ -592,7 +593,7 @@ what is new at once, without the password, and always answers: what is new, or t
 were asked less than ten minutes ago, it counts with the lists already there. It never installs anything by
 itself.</p>
 <p>To keep the count up to date, Zypp Desk has a timer that refreshes the repositories every six hours. It comes
-turned <b>off</b>: turn it on in ⚙ <a href="page:settings">Settings</a>, on the card <b>Notifications</b>, with
+turned <b>off</b>: turn it on in <a href="page:settings">Settings</a>, on the card <b>Notifications</b>, with
 <b>Refresh the lists every six hours</b> (it asks for the administrator password). That card also turns the icon off
 or changes how often it counts, says whether to count firmware, and has the big notice at the end of a change. With
 the timer on, <b>Download the updates ahead</b>, on the card <b>Downloads</b>, also downloads the next update in
@@ -629,7 +630,7 @@ the program's own web site.</li>
 trash.</li>
 </ul>
 <h3>Expert</h3>
-<p><a href="page:expert">Expert</a> is for those who know zypper: ⚙ Settings › <b>For experts</b> › <b>Open
+<p><a href="page:expert">Expert</a> is for those who know zypper: Settings › <b>For experts</b> › <b>Open
 Expert</b>. It has every zypper command, with the options that zypper's own help gives (in English). On the left are
 the most used commands by group; on the right, the form of the chosen command and the exact command it will run. You
 can also type a line as you would in a terminal, for example <code>zypper se vlc</code>; you do not need
