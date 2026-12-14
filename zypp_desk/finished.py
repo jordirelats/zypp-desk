@@ -171,6 +171,19 @@ def _flatpak_changed(st):
     return list(dict.fromkeys(found)) or None
 
 
+def _flatpak_label(ident):
+    """What the notice calls a Flatpak app or runtime: the name of an app's menu entry ("Audacity") when it is
+    installed on this computer, else its ID (and a runtime always: 'org.kde.Platform//6.11')."""
+    if "//" in ident or host.is_remote():
+        return ident
+    from .txqueue import Action, flatpak_app_name
+    for inst in ("user", "system"):
+        name = flatpak_app_name(Action("flatpak-install", ident, installation=inst))
+        if name:
+            return name
+    return ident
+
+
 def _uname_form(evr):
     """A kernel package's edition as the running kernel says it: '0:7.3.7-1.2' → '7.3.7-1' (uname -r without the
     flavor drops the last number of the release)."""
@@ -593,6 +606,8 @@ def summary(job, finished_at=None, computer=None, explain=True):
     changed, installed, removed = job.packages()
     req = job.requested(gone=(kind == "remove"))
     fp = job.flatpak_names()
+    fp_ids = {_flatpak_id(x) for x in fp}
+    fp = list(dict.fromkeys(_flatpak_label(x) for x in fp))
     fw = job.firmware()
     anything = bool(changed or installed or removed or fp or fw or job.unknown)
     # Flatpak › "Remove unused runtimes" only: nobody chose these runtimes by name
@@ -604,6 +619,8 @@ def summary(job, finished_at=None, computer=None, explain=True):
     single = None
     if outcome in ("done", "partial") and kind in ("install", "remove") and len(req) == 1:
         single = req[0]
+        if _flatpak_id(single) in fp_ids:
+            single = _flatpak_label(_flatpak_id(single))
     if outcome in ("done", "partial"):
         if not anything:
             title = _("Everything was already up to date") if kind == "update" else _("Nothing needed changing")
