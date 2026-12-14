@@ -10,7 +10,7 @@ from functools import cmp_to_key
 from pathlib import Path
 
 from PySide6.QtCore import QLocale, QPoint, Qt
-from PySide6.QtWidgets import (QCheckBox, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QTreeWidget,
+from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QScrollArea, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import APP_ID, backend, diskspace, host, question, repostate, zyppconf
@@ -992,160 +992,133 @@ class RpmFilesCard(Card):
 
 
 class SettingsPage(Page):
+    """Settings (redesign 2.0, ⚙ at the top right): the routine at the top, then the cards Notifications,
+    Installing and removing, Downloads, The terminal, Another computer and For experts. Each option of Zypp Desk is
+    only here. The pills of the header take you to a card. The cards are in settings_routine.py and
+    settings_cards.py."""
     key = "settings"
     title = _("Settings")
     icon_name = "configure"
-    COLUMN = 800  # one width for every card, short lines
 
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
-        s = ctx.settings
-        # a window that looks after another computer (host.py): the tray icon, its notifications and the program
-        # that opens .rpm files belong to this computer's desktop, so their cards are left out
+        from .settings_cards import (AnotherCard, DownloadsCard, ExpertsCard, InstallCard, NotificationsCard,
+                                     TerminalCard)
+        from .settings_parts import CardGrid, pill, small
+        from .settings_routine import RoutineCard
+        # a window that looks after another computer (host.py): the tray icon, its notifications, the timer, the
+        # test of the servers and the program that opens .rpm files belong to this computer, so they are left out
         here = not host.is_remote()
-        column = QWidget(self)
-        column.setMaximumWidth(self.COLUMN)
-        col = QVBoxLayout(column)
-        col.setContentsMargins(0, 0, 0, 0)
-        col.setSpacing(10)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(14, 10, 14, 14)
+        lay.setSpacing(12)
+        self.routine_card = RoutineCard(ctx, self)
+        lay.addWidget(self.routine_card)
+        self.grid = CardGrid(min_width=330, spacing=12, parent=self)
+        self.notify_card = NotificationsCard(ctx, here, self.grid)
+        self.notify = self.notify_card if here else None  # the tray's part: None from afar
+        self.install = InstallCard(ctx, here, self.grid)
+        self.downloads = DownloadsCard(ctx, self.grid) if here else None
+        self.mirrors_card = self.downloads  # (the name of 1.3.1)
+        self.terminal_card = TerminalCard(ctx, self.grid)
+        self.another = AnotherCard(ctx, self.grid)
+        self.experts = ExpertsCard(ctx, self.grid)
+        self.zconf = self.experts.zconf
+        self.media_card = self.install.media_row
+        self.rpm = self.install.rpm_row
+        for card in (self.notify_card, self.install, self.downloads, self.terminal_card, self.another,
+                     self.experts):
+            if card is not None:
+                self.grid.add(card)
+        lay.addWidget(self.grid)
+        lay.addStretch(1)
 
-        # ------------------------------------------------ the band: when applying the queue
-        band = Card(None, column)
-        band.lay.setContentsMargins(16, 10, 16, 10)
-        band.lay.setSpacing(4)
-        from ..tray import FlowLayout
-        flow = FlowLayout(spacing=14)
-        self.no_rec = QCheckBox(_("Without recommended packages"), band)
-        self.no_rec.setChecked(s["apply_no_recommends"])
-        self.no_rec.setToolTip(_("Recommended packages add optional parts (plugins, codecs, translations). "
-                                 "Ticked, the queue installs only what is needed: --no-recommends."))
-        self.lic = QCheckBox(_("Accept licenses without asking"), band)
-        self.lic.setChecked(s["apply_accept_licenses"])
-        self.lic.setToolTip(_("Changes are applied without questions (-n), after the Apply question (and after "
-                              "the simulation, when the queue removes packages). If a license must be accepted and "
-                              "this option is off, zypper stops and nothing is installed."))
-        title = heading(_("When applying the queue"), 1.0, band)
-        title.setMinimumHeight(self.no_rec.sizeHint().height())
-        title.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
-        for w in (title, self.no_rec, self.lic):
-            flow.addWidget(w)
-        band.lay.addLayout(flow)
-        bottom = QHBoxLayout()
-        self.band_cmd = QLabel(band)  # the exact options the queue adds
-        self.band_cmd.setFont(mono())
-        self.band_cmd.setWordWrap(True)
-        self.band_cmd.setTextFormat(Qt.TextFormat.PlainText)
-        self.band_cmd.setStyleSheet("color: palette(placeholder-text);")
-        bottom.addWidget(self.band_cmd, 1)
-        jump = QLabel(band)  # links to the other cards, which are further down ("Terminal · Notifications ▸")
-        jump.setTextFormat(Qt.TextFormat.RichText)
-        jump.setText(" · ".join(f'<a href="{key}">{html.escape(text)}</a>' for key, text in
-                                (("notify", _("Notifications")), ("terminal", _("Terminal")))
-                                if here or key != "notify") + " ▸")
-        jump.linkActivated.connect(self._jump)
-        bottom.addWidget(jump, 0, Qt.AlignmentFlag.AlignBottom)
-        band.lay.addLayout(bottom)
-        col.addWidget(band)
+        # the header: a pill per card, and at the right that each option is only here
+        self.places = [(self.routine_card, _("The routine"))] + [
+            (c, c.title_text) for c in (self.notify_card, self.install, self.downloads, self.terminal_card,
+                                        self.another, self.experts) if c is not None]
+        self.pills = [pill(text, _("Shows the card “{card}”.").format(card=text), lambda _c=False, w=card:
+                           self.show_card(w), self) for card, text in self.places]
+        self.only_here = small(muted(_("Each option is only here"), self, wrap=False))
+        self.only_here.setToolTip(_("Each option of Zypp Desk is on this page, and only here."))
 
-        # ------------------------------------------------ the cards
-        # the servers tested before a download (mirrors.py): only here, where the downloads are tested
-        self.mirrors_card = None
-        if here:
-            from .mirrorsdlg import MirrorsCard
-            self.mirrors_card = MirrorsCard(ctx, column)
-            col.addWidget(self.mirrors_card)
-        from .zyppconf import ZyppConfCard
-        self.zconf = ZyppConfCard(ctx, column)
-        col.addWidget(self.zconf)
-        self.notify = None
-        if here:
-            from .notifysettings import NotifyCard
-            self.notify = NotifyCard(ctx, column)
-            col.addWidget(self.notify)
-        self.terminal_card = c2 = Card(_("Terminal"), column)
-        self.fold = QCheckBox(_("Fold a line repeated many times in a row into one"), c2)
-        self.fold.setChecked(s["fold_repeated_lines"])
-        self.after = QCheckBox(_("After the routine, check what must be restarted (zypper ps)"), c2)
-        self.after.setChecked(s["after_routine_check_restart"])
-        c2.lay.addWidget(self.fold)
-        c2.lay.addWidget(self.after)
-        col.addWidget(c2)
-        from .appinfo import media_card
-        self.media_card = media_card(ctx, column)
-        col.addWidget(self.media_card)
-        self.rpm = None
-        if here:
-            self.rpm = RpmFilesCard(column)
-            col.addWidget(self.rpm)
-        col.addWidget(self._move_card(column))
-        col.addStretch(1)
+        self.install.sw_rec.toggled.connect(self._recommends)
+        self.routine_card.changed.connect(self._show_recommends)
+        if self.downloads is not None:
+            self.downloads.ahead_done = self.notify_card._timer_tip if here else (lambda: None)
+        self._show_recommends()
 
-        lay = QHBoxLayout(self)
-        lay.addWidget(column, 1)
-        lay.addStretch(0)
-        for cb, key in ((self.no_rec, "apply_no_recommends"), (self.lic, "apply_accept_licenses"),
-                        (self.fold, "fold_repeated_lines"), (self.after, "after_routine_check_restart")):
-            cb.toggled.connect(lambda on, k=key: self._set(k, on))
-        self._show_band_cmd()
+    def header_filters(self):
+        return self.pills
 
-    def _move_card(self, parent):
-        """Move to another computer: this computer's software saved in a file, which Zypp Desk opens on the other
-        one and puts in the queue (pages/migrate.py)."""
-        from .migrate import open_export, open_import
-        card = Card(_("Move to another computer"), parent)
-        card.lay.addWidget(muted(_("Save in a file the repositories, programs and settings of this computer. On the "
-                                   "other computer, open the file with Zypp Desk: the changes to the system go to "
-                                   "the queue, for you to look at before applying it; the routine, the protected "
-                                   "apps and the programs from the web change as soon as you answer. The file has "
-                                   "no passwords or documents.")))
-        row = QHBoxLayout()
-        b = button(_("Save this computer's software…"), "document-export", lambda: open_export(self.ctx, self))
-        b.setToolTip(_("Opens a window to choose what goes in the file and where to save it. Nothing changes on this "
-                       "computer."))
-        row.addWidget(b)
-        b = button(_("Open another computer's file…"), "document-import", lambda: open_import(self.ctx, self))
-        b.setToolTip(_("Choose a file saved on another computer: Zypp Desk shows what it has. The changes to the "
-                       "system you choose go to the queue and run when you apply it; the routine, the protected apps "
-                       "and the programs from the web change as soon as you answer."))
-        row.addWidget(b)
-        row.addStretch(1)
-        card.lay.addLayout(row)
-        return card
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        # "Each option is only here" gives way when the pills would need a second line for it
+        need = sum(p.sizeHint().width() + 6 for p in self.pills) + self.only_here.sizeHint().width() + 40
+        self.only_here.setVisible(self.width() >= need)
 
-    def activated(self):
-        super().activated()
-        if self.mirrors_card is not None:  # a download may have tested the servers since
-            self.mirrors_card.refresh()
+    def header_actions(self):
+        return [self.only_here]
 
-    def reload(self):
-        if self.notify is not None:
-            self.notify.reload()
-        self.zconf.reload()
-        if self.rpm is not None:
-            self.rpm.reload()
-
-    def _show_band_cmd(self):
-        opts = (["--no-recommends"] if self.no_rec.isChecked() else []) + \
-               (["--auto-agree-with-licenses"] if self.lic.isChecked() else [])
-        self.band_cmd.setText(" ".join(["zypper", "-n", "install", *opts, "--", "…"]))
-
-    def _jump(self, key):
-        """Scroll the page so that the card is at the top (the band's links)."""
-        target = {"notify": self.notify, "terminal": self.terminal_card}.get(key)
+    def show_card(self, card):
+        """A pill: the page scrolls so that the card is at the top, and the card says "here" for a moment."""
         sa = self.parentWidget()
         while sa is not None and not isinstance(sa, QScrollArea):
             sa = sa.parentWidget()
-        if target is None or sa is None or sa.widget() is None:
-            return
-        sa.verticalScrollBar().setValue(target.mapTo(sa.widget(), QPoint(0, 0)).y() - 8)
+        if sa is not None and sa.widget() is not None:
+            # the card's top where the first card's is (the page's top margin): the routine scrolls back to 0
+            y = card.mapTo(sa.widget(), QPoint(0, 0)).y() - self.layout().contentsMargins().top()
+            sa.verticalScrollBar().setValue(max(0, y))
+        if hasattr(card, "flash"):
+            card.flash()
+        else:  # the routine's card
+            from .settings_parts import FLASH_STYLE
+            from PySide6.QtCore import QTimer
+            card.setStyleSheet(FLASH_STYLE)
+            QTimer.singleShot(1300, lambda: card.setStyleSheet(""))
 
-    def _set(self, key, value):
-        self.ctx.settings[key] = value
-        self.ctx.settings.save()
-        if key in ("apply_no_recommends", "apply_accept_licenses"):
-            self._show_band_cmd()
-        if key == "fold_repeated_lines":
-            self.ctx.terminal.view.fold = value
+    def activated(self):
+        super().activated()
+        # every time: the routine may have changed (Updates, a .zdesk), a download may have tested the servers,
+        # and "Show the terminal" may have been pressed
+        self.routine_card.refresh()
+        self._show_recommends()
+        self.terminal_card.sync()
+        if self.downloads is not None:
+            self.downloads.refresh()
+
+    def reload(self):
+        self.notify_card.reload()
+        self.install.reload()
+        if self.downloads is not None:
+            self.downloads.reload()
+        self.zconf.reload()
+        run_async(_only_requires, on_done=self._only_requires_read)
+
+    def _only_requires_read(self, value, err):
+        self.install.only_requires = value if err is None else None
+        self._show_recommends()
+
+    # ------------------------------------------------------------------ recommended packages: one option
+    def _recommends(self, on):
+        """Recommended packages too (on) or not, for everything Zypp Desk installs: the prepared changes, the
+        window of "Simulate updating everything" and the routine's steps (--no-recommends)."""
+        s = self.ctx.settings
+        s["apply_no_recommends"] = not on
+        s["dup_no_recommends"] = not on
+        s.save()
+        self.routine_card.set_recommends(on)
+        self.install.show_tips()
+        self._show_recommends()
+
+    def _show_recommends(self):
+        from .settings_routine import items_of
+        self.install.show_recommends(items_of(self.routine_card.text()))
+
+
+def _only_requires():
+    """zypp.conf's solver.onlyRequires as libzypp reads it now ("true": recommended packages are never installed)."""
+    return zyppconf.Snapshot().effective()["solver.onlyRequires"]["value"]
 
 
 # ============================================================ health check rows (Maintenance)

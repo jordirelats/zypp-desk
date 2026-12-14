@@ -1,0 +1,1043 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""What the search of “What do you want to do?” finds besides the packages: the tasks of Zypp Desk, the options of
+Settings and the programs of the catalogues. pages/findpanel.py shows them.
+
+A task is something you may want to do (“Clean the package cache”, “Add a repository…”): its words, its icon, the
+page it belongs to, what it does, its command, whether it can be undone, and how it is done. A task never does the
+work itself: it calls what the page of that work already does (its questions, its checks), so that a task and its
+page always do the same thing.
+
+The search compares what you type, without accents or capitals, with the start of the words of each title and of
+its search words, in the language of the window and in English: the tables are read twice, once with the
+translations and once with the English text (_task_table(_, pgettext) is called with both), so that “clean” also
+finds “Neteja la memòria cau de paquets”.
+
+Nothing here runs zypper: the programs come from the AppStream catalogues the window already reads (apps.catalogue,
+read once, in a thread), and what is installed from the list of packages the window keeps (MainWindow._pkgs)."""
+
+import re
+import time
+import unicodedata
+
+from . import host
+from .i18n import _
+from .i18n import _ as _tr  # (the tables are read with it: a test can give them another language)
+from .i18n import ngettext
+from .i18n import pgettext as _ptr
+
+MIN_LETTERS = 2  # shorter than this, a word finds too much to be of use
+MAX_TASKS = 6
+MAX_OPTIONS = 3
+MAX_PROGRAMS = 5
+FIGURES_TTL = 60  # seconds a figure of a task card (the size of the cache…) is shown again without looking
+
+
+# ------------------------------------------------------------------ words
+def fold(text):
+    """'Neteja la memòria cau' → 'neteja la memoria cau': lower case, without accents; every other sign is a space."""
+    text = unicodedata.normalize("NFKD", str(text or "")).casefold()
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.sub(r"[^\w]+", " ", text).strip()
+
+
+def words_of(*texts):
+    out = []
+    for t in texts:
+        out += fold(t).split()
+    return out
+
+
+def match_score(query_words, title_words, other_words):
+    """How well the words typed find a title: 0 when one of them starts no word; more when they start words of the
+    title (rather than search words), and more again when the title starts with the first of them."""
+    if not query_words:
+        return 0
+    score = 0
+    for q in query_words:
+        if any(w.startswith(q) for w in title_words):
+            score += 3
+        elif any(w.startswith(q) for w in other_words):
+            score += 1
+        else:
+            return 0
+    if title_words and title_words[0].startswith(query_words[0]):
+        score += 2
+    return score
+
+
+# ------------------------------------------------------------------ the tasks
+class Task:
+    """One thing to do. Texts are already translated. The callables take (ctx, parent):
+    now      does it now: after the page's own question when it changes the computer (green when `green`)
+    prepare  prepares it (the bar at the bottom), after the page's own question when there is one
+    open     the page it belongs to (its key), for “Open {page}”
+    The first of now, prepare and open is what Enter does."""
+
+    def __init__(self, tid, **kw):
+        self.id = tid
+        self.icon = kw.get("icon", "system-run")
+        self.page = kw.get("page")  # the page it belongs to: its place says where it is
+        self.title = kw.get("title", "")
+        self.summary = kw.get("summary", "")
+        self.what = kw.get("what", "")
+        self.command = kw.get("command", "")
+        self.undo = kw.get("undo", "")
+        self.title_words = kw.get("title_words", [])
+        self.words = kw.get("words_list", [])
+        self.now = kw.get("now")
+        self.now_label = kw.get("now_label") or _("Do it now…")
+        self.green = kw.get("green", False)
+        self.prepare = kw.get("prepare")
+        self.prepare_label = kw.get("prepare_label") or _("Prepare it")
+        self.open = kw.get("open")
+        self.prefer_open = kw.get("prefer_open", False)  # a page first: Enter opens it
+        self.figures = kw.get("figures")  # () → [(big, small)…], in a thread
+        self.sub = kw.get("sub")  # (ctx) → a short line of numbers, or ""
+        self.buttons = kw.get("buttons")  # [(label, icon, fn(ctx, parent), tip)] instead of now/prepare
+        self.program = kw.get("program")  # the program the task is about (TASKS WITH …)
+        self.order = kw.get("order", 0)
+
+    def default(self):
+        """What Enter does: 'now', 'prepare', 'button' (the first of `buttons`) or 'open'."""
+        if self.prefer_open and self.open:
+            return "open"
+        if self.now:
+            return "now"
+        if self.prepare:
+            return "prepare"
+        if self.buttons:
+            return "button"
+        if self.open:
+            return "open"
+        return None
+
+
+def _task_table(_, pgettext):
+    """The tasks' texts: called with the translations and with English (str), see the module's docstring. The search
+    words are not shown: translators add the words people would type in their language."""
+    return {
+        "update_all": dict(
+            icon="system-software-update", page="updates",
+            title=_("Update everything…"),
+            summary=_("Your update routine: every package, and what is ticked in Updates"),
+            words=pgettext("search words", "update upgrade everything all routine dup system new versions"),
+            what=_("Runs your update routine on the Updates page: it updates every package, and the Flatpak apps, "
+                   "firmware and programs from the web that are ticked there."),
+            undo=_("Mostly: History keeps what it changed, with “Undo…”. A version no repository has any more "
+                   "cannot come back.")),
+        "update_parts": dict(
+            icon="system-software-update", page="updates",
+            title=_("Update in parts…"),
+            summary=_("The same update in 2, 3 or 4 parts, for a disk that is nearly full"),
+            words=pgettext("search words", "update upgrade parts pieces small disk space full"),
+            what=_("Like “Update everything…”, but split into parts that are checked one by one before they run."),
+            undo=_("Mostly: History keeps what it changed, with “Undo…”. A version no repository has any more "
+                   "cannot come back.")),
+        "refresh": dict(
+            icon="view-refresh", page="updates",
+            title=_("Refresh the repositories"),
+            summary=_("Ask every repository what is new"),
+            words=pgettext("search words", "refresh repositories lists metadata new download"),
+            what=_("Asks every repository for its newest list of packages, then looks for updates again. Nothing is "
+                   "installed."),
+            undo=_("Nothing to undo: nothing is installed.")),
+        "clean": dict(
+            icon="edit-clear-all", page="maintenance",
+            title=_("Clean the package cache"),
+            summary=_("The packages zypper downloaded and installed already"),
+            words=pgettext("search words", "clean empty cache free space room disk tidy delete downloaded"),
+            what=_("Deletes from /var/cache/zypp the packages already installed and the copies of the repositories' "
+                   "lists. Your programs do not change."),
+            undo=_("No need: what is needed again is downloaded again.")),
+        "purge": dict(
+            icon="preferences-system-linux|computer", page="maintenance",
+            title=_("Remove old kernels"),
+            summary=_("Keeps the one you use and the ones zypp.conf says"),
+            words=pgettext("search words", "old kernels linux clean remove boot space free tidy"),
+            what=_("Keeps the kernels set in zypp.conf (multiversion.kernels; on Tumbleweed /usr/etc/zypp/zypp.conf "
+                   "and /etc/zypp/zypp.conf.d) and removes the rest."),
+            undo=_("Only by installing that version again, if a repository still has it.")),
+        "unneeded": dict(
+            icon="edit-clear", page="packages",
+            title=_("Remove what is no longer needed"),
+            summary=_("Packages that came in as a dependency and that nothing needs"),
+            words=pgettext("search words", "unneeded clean remove tidy no longer needed dependencies leftovers"),
+            what=_("Shows the packages zypper says nothing needs any more: you choose which go, and their removal is "
+                   "prepared."),
+            undo=_("Yes: History keeps what it changed, with “Undo…”.")),
+        "orphans": dict(
+            icon="package-x-generic", page="packages",
+            title=_("Packages that no repository has"),
+            summary=_("Installed, but in none of your repositories (orphaned)"),
+            words=pgettext("search words", "orphaned orphans packages no repository leftover clean old"),
+            what=_("Shows the installed packages that no repository has any more. They are never updated."),
+            undo=_("Nothing changes.")),
+        "flatpak_unused": dict(
+            icon="flatpak-discover|application-vnd.flatpak.ref", page="flatpak",
+            title=_("Remove the Flatpak runtimes no app uses"),
+            summary=_("Runtimes and extensions left behind by apps you removed"),
+            words=pgettext("search words", "flatpak runtimes unused clean remove space free tidy"),
+            what=_("Uninstalls the runtimes and extensions that no Flatpak app uses any more, of the system and of "
+                   "your user. Your apps stay."),
+            undo=_("No need: an app that needs one again brings it back.")),
+        "web_tidy": dict(
+            icon="edit-clear-history", page="websources",
+            title=_("Tidy up old versions of the programs from the web"),
+            summary=_("Old files of the programs you follow on the web"),
+            words=pgettext("search words", "tidy clean old versions web downloads files trash"),
+            what=_("Looks in the folder of the programs from the web for old versions, and lets you choose which "
+                   "files go to the trash."),
+            undo=_("Yes: the files go to the trash.")),
+        "keys_unused": dict(
+            icon="security-low|dialog-warning", page="keys",
+            title=_("Delete the keys no source uses"),
+            summary=_("Signing keys no repository uses and that signed none of your packages"),
+            words=pgettext("search words", "keys signing gpg unused delete clean old trust"),
+            what=_("Stops trusting the signing keys that no repository uses and that signed none of your packages. "
+                   "It asks first, then prepares their deletion."),
+            undo=_("Yes: a key can be imported again from its source.")),
+        "verify": dict(
+            icon="tools", page="maintenance",
+            title=_("Check dependencies"),
+            summary=_("Fix installed packages whose dependencies are broken"),
+            words=pgettext("search words", "check verify dependencies broken fix repair"),
+            what=_("Looks for installed packages whose dependencies are broken and proposes how to fix them."),
+            undo=_("Yes: History keeps what it changed, with “Undo…”.")),
+        "inr": dict(
+            icon="tools", page="maintenance",
+            title=_("Install new recommended packages"),
+            summary=_("What your programs recommend and is missing"),
+            words=pgettext("search words", "recommended recommends install new missing plugins translations codecs"),
+            what=_("Installs every package your programs recommend that is not installed: new ones, and also ones "
+                   "you removed. It may add many packages."),
+            undo=_("Yes: History keeps what it changed, with “Undo…”.")),
+        "cleanlocks": dict(
+            icon="object-locked", page="maintenance",
+            title=_("Clean useless locks"),
+            summary=_("Locks that no longer match any package"),
+            words=pgettext("search words", "locks clean useless old tidy"),
+            what=_("Removes locks that no longer match any package."),
+            undo=_("No need: they matched no package.")),
+        "ps": dict(
+            icon="system-reboot|view-refresh", page="maintenance",
+            title=_("Programs using deleted files"),
+            summary=_("Which programs to restart after an update"),
+            words=pgettext("search words", "restart programs deleted files libraries running after update"),
+            what=_("Programs that still use libraries replaced by an update and should be restarted."),
+            undo=_("Nothing changes.")),
+        "reboot": dict(
+            icon="system-reboot", page="maintenance",
+            title=_("Is a restart needed?"),
+            summary=_("zypper says whether an update needs a restart"),
+            words=pgettext("search words", "restart reboot needed kernel"),
+            what=_("Asks zypper whether an update requires restarting the computer."),
+            undo=_("Nothing changes.")),
+        "licenses": dict(
+            icon="text-x-generic", page="maintenance",
+            title=_("Licenses report"),
+            summary=_("The licenses of the installed packages"),
+            words=pgettext("search words", "licenses license report legal"),
+            what=_("Lists the licenses of the installed packages."),
+            undo=_("Nothing changes.")),
+        "health": dict(
+            icon="tools", page="maintenance",
+            title=_("Check the computer"),
+            summary=_("What is worth a look, from the most to the least important"),
+            words=pgettext("search words", "check health computer problems review maintenance look"),
+            what=_("Zypp Desk looks at the software of this computer and tells you what is worth a look, from the "
+                   "most to the least important."),
+            undo=_("Nothing changes.")),
+        "add_repo": dict(
+            icon="list-add", page="repos",
+            title=_("Add a repository…"),
+            summary=_("From an address, the openSUSE Build Service or a .repo file"),
+            words=pgettext("search words", "add repository repo source new obs packman address url"),
+            what=_("Opens Sources › Repositories and its “Add a repository…”. The repository is prepared, with its "
+                   "key: nothing changes until you confirm it."),
+            undo=_("Yes: remove the repository in Sources.")),
+        "import_key": dict(
+            icon="document-import|list-add", page="keys",
+            title=_("Import a key…"),
+            summary=_("Trust the signing key of a repository or a program"),
+            words=pgettext("search words", "import key gpg signing trust fingerprint add"),
+            what=_("Reads a key from a file, an address or its fingerprint, shows whose it is, and prepares its "
+                   "import."),
+            undo=_("Yes: delete the key in Sources › Signing keys.")),
+        "undo_last": dict(
+            icon="edit-undo", page="history",
+            title=_("Undo the last change…"),
+            summary="",
+            words=pgettext("search words", "undo last change revert back rollback restore"),
+            what=_("Puts back the packages this change removed or updated (when a repository still has them) and "
+                   "removes the packages it installed, after a question, through the queue and its simulation. "
+                   "Repositories, keys, locks and Flatpak apps are not undone."),
+            undo=_("The undoing is prepared: nothing changes until you confirm it.")),
+        "routine": dict(
+            icon="document-edit", page="updates",
+            title=_("Edit the routine…"),
+            summary=_("The steps of “Update everything”"),
+            words=pgettext("search words", "routine edit steps update everything dup settings"),
+            what=_("The commands “Update everything” runs, one per step, and what it does at the end."),
+            undo=_("Yes: edit it again, or choose one of the proposed routines.")),
+        "export": dict(
+            icon="document-export", page="settings",
+            title=_("Save this computer's software…"),
+            summary=_("For another computer: a .zdesk file"),
+            words=pgettext("search words", "save export move migrate new computer zdesk backup list software"),
+            what=_("Saves in a file the repositories, programs and settings of this computer, to open it with Zypp "
+                   "Desk on another computer. The file has no passwords or documents."),
+            undo=_("Nothing changes on this computer.")),
+        "import": dict(
+            icon="document-import", page="settings",
+            title=_("Open another computer's file…"),
+            summary=_("A .zdesk file saved on another computer"),
+            words=pgettext("search words", "open import move migrate zdesk file another computer restore"),
+            what=_("Shows what the file has. The changes to the system you choose are prepared; the routine, the "
+                   "protected apps and the programs from the web change as soon as you answer."),
+            undo=_("The prepared changes can be taken out before you confirm them.")),
+        "remote": dict(
+            icon="computer-laptop|network-workgroup", page="settings",
+            title=_("Look after another computer"),
+            summary=_("Another computer of your home, over SSH"),
+            words=pgettext("search words", "another computer remote ssh home network laptop look after"),
+            what=_("Choose another computer of your home and the way: its own window shown here, or this window "
+                   "over SSH. The connection is tested first."),
+            undo=_("Nothing changes until you connect.")),
+        "locales": dict(
+            icon="preferences-desktop-locale", page="locales",
+            title=_("Languages"),
+            summary=_("The languages zypper installs the translations of"),
+            words=pgettext("search words", "language languages translations locale add"),
+            undo=_("Yes: a language can be taken out again.")),
+        "locks": dict(
+            icon="object-locked", page="locks",
+            title=_("Locks"),
+            summary=_("Packages zypper leaves as they are"),
+            words=pgettext("search words", "locks lock keep hold freeze version pin"),
+            undo=_("Yes: unlock it in Locks.")),
+        "drivers": dict(
+            icon="cpu|computer", page="drivers",
+            title=_("Drivers"),
+            summary=_("Drivers and firmware of the devices of this computer"),
+            words=pgettext("search words", "drivers nvidia graphics wifi broadcom firmware hardware devices"),
+            undo=""),
+        "flatpak": dict(
+            icon="flatpak-discover|application-vnd.flatpak.ref", page="flatpak",
+            title=_("Flatpak"),
+            summary=_("Flatpak apps, their remotes and their permissions"),
+            words=pgettext("search words", "flatpak flathub remotes runtimes apps permissions"),
+            undo=""),
+        "websources": dict(
+            icon="internet-web-browser", page="websources",
+            title=_("Programs from the web"),
+            summary=_("Programs you downloaded from their authors' sites"),
+            words=pgettext("search words", "web downloads github programs follow rpm sites"),
+            undo=""),
+        "scripts": dict(
+            icon="run-build|system-run", page="scripts",
+            title=_("Own installers"),
+            summary=_("Programs with an installer of their own"),
+            words=pgettext("search words", "installer script own uninstall"),
+            undo=""),
+        "services": dict(
+            icon="repository|folder-download", page="services",
+            title=_("Services"),
+            summary=_("Services that keep a list of repositories"),
+            words=pgettext("search words", "services repository index"),
+            undo=""),
+        "expert": dict(
+            icon="utilities-terminal", page="expert",
+            title=_("Expert"),
+            summary=_("Every zypper command, with its options"),
+            words=pgettext("search words", "expert zypper commands advanced terminal options"),
+            undo=""),
+        "help": dict(
+            icon="help-contents", page="help",
+            title=_("Help"),
+            summary=_("How Zypp Desk works (F1)"),
+            words=pgettext("search words", "help manual guide documentation"),
+            undo=""),
+    }
+
+
+def _program_table(_, pgettext, name):
+    """The tasks about a program found (TASKS WITH …), with its name."""
+    return {
+        "p_install": dict(
+            icon="list-add", title=_("Install {name}").format(name=name),
+            summary=_("prepared in the bar at the bottom"),
+            words=pgettext("search words", "install add get"),
+            undo=_("Yes: remove it again.")),
+        "p_remove": dict(
+            icon="edit-delete", title=_("Remove {name}…").format(name=name),
+            summary=_("and what only it needed"),
+            words=pgettext("search words", "remove uninstall delete"),
+            what=_("Asks whether what only {name} needed goes too, then prepares the removal.").format(name=name),
+            undo=_("Yes: install it again (a repository has it), or History › “Undo…”.")),
+        "p_uninstall": dict(
+            icon="edit-delete", title=_("Uninstall {name}").format(name=name),
+            summary=_("the Flatpak app; its data stays"),
+            words=pgettext("search words", "remove uninstall delete"),
+            undo=_("Yes: install it again from its remote.")),
+        "p_lock": dict(
+            icon="object-locked", title=_("Lock {name}").format(name=name),
+            summary=_("so that it is neither updated nor removed"),
+            words=pgettext("search words", "lock keep hold freeze"),
+            what=_("Prepares a lock on {name}: zypper will then leave it as it is (no install, update or "
+                   "removal).").format(name=name),
+            undo=_("Yes: unlock it in Locks.")),
+        "p_unlock": dict(
+            icon="object-unlocked", title=_("Unlock {name}").format(name=name),
+            summary=_("zypper may install, update or remove it again"),
+            words=pgettext("search words", "unlock lock free"),
+            what=_("Prepares the unlocking of {name}: zypper may then install, update or remove it again.").format(
+                name=name),
+            undo=_("Yes: lock it again.")),
+        "p_download": dict(
+            icon="download", title=_("Download the package of {name}").format(name=name),
+            summary=_("the .rpm or its source, without installing it"),
+            words=pgettext("search words", "download rpm source save file"),
+            what=_("Downloads {name} or its source to a folder you choose, without installing anything and without "
+                   "a password (zypper download, as you).").format(name=name),
+            undo=_("Nothing to undo: nothing is installed.")),
+        "p_compare": dict(
+            icon="internet-services|internet-web-browser", title=_("Compare where {name} is").format(name=name),
+            summary=_("openSUSE, Flathub, the Build Service, COPR, its authors: what each one is good for"),
+            words=pgettext("search words", "compare where sources online flathub obs copr other"),
+            what=_("Looks for {name} in the openSUSE Build Service, Fedora COPR, Flathub and its authors' web site, "
+                   "and says what is good and bad about each place. Only the name is sent.").format(name=name),
+            undo=_("Nothing changes.")),
+    }
+
+
+def _option_table(_, pgettext):
+    """The options of Settings the search finds: setting key → its words, and where its switch is on the Settings
+    page (card and switch: the search's switch moves that one, so that Settings' own code does the rest). The
+    titles are the ones Settings shows; invert: the switch is on when the setting is off."""
+    return {
+        "clean_unneeded": dict(
+            icon="edit-clear-all", default=True, card="routine_card", switch="sw_clean",
+            title=_("At the end of the routine, remove what is no longer needed"),
+            words=pgettext("search words", "clean unneeded remove end update routine tidy automatic")),
+        "after_routine_check_restart": dict(
+            icon="system-reboot", default=True, card="routine_card", switch="sw_restart",
+            title=_("At the end of the routine, say what must be restarted"),
+            words=pgettext("search words", "restart programs routine after check")),
+        "apply_no_recommends": dict(
+            icon="package-x-generic", default=False, invert=True, card="install", switch="sw_rec",
+            title=_("Install recommended packages too"),
+            words=pgettext("search words", "recommended recommends install without plugins codecs translations")),
+        "apply_accept_licenses": dict(
+            icon="text-x-generic", default=False, card="install", switch="sw_lic",
+            title=_("Accept licenses without asking"),
+            words=pgettext("search words", "licenses license accept agree")),
+        "test_mirrors": dict(
+            icon="network-server|folder-download", default=True, card="downloads", switch="switch",
+            title=_("Test the servers before downloading"),
+            words=pgettext("search words", "servers mirrors test slow download speed")),
+        "show_terminal": dict(
+            icon="utilities-terminal", default=True, card="terminal_card", switch="sw_show",
+            title=_("Show what zypper says"),
+            words=pgettext("search words", "terminal show output console zypper")),
+        "fold_repeated_lines": dict(
+            icon="utilities-terminal", default=True, card="terminal_card", switch="sw_fold",
+            title=_("Fold a line repeated many times in a row into one"),
+            words=pgettext("search words", "terminal fold repeated lines output")),
+        "notify_enabled": dict(
+            icon="preferences-desktop-notification", default=True, card="notify_card", switch="sw_notify",
+            title=_("Tell me when there are updates"),
+            words=pgettext("search words", "notify notifications tray icon updates tell")),
+        "finished_notice": dict(
+            icon="preferences-desktop-notification", default=True, card="notify_card", switch="sw_finished",
+            title=_("Show a big notice when an installation or an update ends"),
+            words=pgettext("search words", "notice notification finished done end job window")),
+        "notify_firmware": dict(
+            icon="preferences-desktop-notification", default=True, card="notify_card", switch="sw_fw",
+            title=_("Tell me about firmware too"),
+            words=pgettext("search words", "firmware notify tray tell updates")),
+        "app_media": dict(
+            icon="image-x-generic", default=True, card="install", switch="sw_media",
+            title=_("Show the screenshots and the ratings of the programs"),
+            words=pgettext("search words", "screenshots ratings reviews pictures stars")),
+    }
+
+
+def _english(table, *args):
+    return table(lambda s: s, lambda _c, s: s, *args)
+
+
+def _with_words(texts, english):
+    """The texts, with title_words (the title, in both languages) and words_list (the rest) for match_score."""
+    return dict(texts, title_words=words_of(texts.get("title", ""), english.get("title", "")),
+                words_list=words_of(texts.get("words", ""), english.get("words", ""), texts.get("summary", ""),
+                                    english.get("summary", "")))
+
+
+_cache = {}
+
+
+def _tables(which, *args):
+    """{id: texts with their words} of a table, in the language of the window and in English; the general ones are
+    made once, the ones of a program (args: its name) each time."""
+    fn = {"tasks": _task_table, "options": _option_table, "program": _program_table}[which]
+    if not args and which in _cache:
+        return _cache[which]
+    tr, en = fn(_tr, _ptr, *args), _english(fn, *args)
+    out = {k: _with_words(tr[k], en[k]) for k in tr}
+    if not args:
+        _cache[which] = out
+    return out
+
+
+# ------------------------------------------------------------------ what each task does (the pages' own code)
+def _page(ctx, key):
+    return getattr(ctx, "pages", {}).get(key)
+
+
+def _maintenance(key, args):
+    def run(ctx, _parent):
+        page = _page(ctx, "maintenance")
+        title = _tables("tasks").get(key, {}).get("title", "")
+        page._run(key, list(args), title)
+    return run
+
+
+def _go_then(key, method=None, *a, **k):
+    """Open a page, then call one of its functions (when it has it)."""
+    def run(ctx, _parent):
+        ctx.go(key)
+        page = _page(ctx, key)
+        fn = getattr(page, method, None) if method else None
+        if callable(fn):
+            fn(*a, **k)
+    return run
+
+
+def _update_everything(ctx, _parent):
+    """The same as Updates' green button: its question when rows are unticked there, then the routine."""
+    ctx.go("updates")
+    page = _page(ctx, "updates")
+    run = getattr(page, "update_everything", None) or getattr(page, "run_routine", None)
+    if run is not None:
+        run()
+
+
+def _packages_list(special):
+    def run(ctx, _parent):
+        ctx.go("packages")
+        page = _page(ctx, "packages")
+        if page is not None:
+            page.search(special=special)
+    return run
+
+
+def _flatpak_unused(ctx, _parent):
+    page = _page(ctx, "flatpak")
+    page.remove_unused()
+
+
+def _web_tidy(ctx, _parent):
+    _page(ctx, "websources").tidy()
+
+
+def _keys_unused(ctx, _parent):
+    """The question of Signing keys when its list is read; else the page, which reads it."""
+    page = _page(ctx, "keys")
+    if page is not None and getattr(page, "keys", None) and page.unused():
+        page.delete_unused()
+        return
+    ctx.go("keys")
+
+
+def _import_key(ctx, _parent):
+    _page(ctx, "keys").import_key()
+
+
+def _export(ctx, parent):
+    from .pages.migrate import open_export
+    open_export(ctx, parent)
+
+
+def _import(ctx, parent):
+    from .pages.migrate import open_import
+    open_import(ctx, parent)
+
+
+def _remote(ctx, _parent):
+    from .pages.remote import ConnectDialog
+    ConnectDialog.open(ctx)
+
+
+_last_op = [0.0, None]
+LAST_OP_TTL = 20  # seconds: the files of the changes are read again at most this often
+
+
+def last_operation():
+    """The last change Zypp Desk made that is not undone yet, or None. It reads the files of the changes (kept for a
+    moment: the search asks while you type)."""
+    if time.monotonic() - _last_op[0] < LAST_OP_TTL:
+        return _last_op[1]
+    from . import operations
+    try:
+        op = next((o for o in operations.load_all()[:20] if not o.get("undone_by")), None)
+    except Exception:  # an unreadable folder: no task
+        op = None
+    _last_op[:] = [time.monotonic(), op]
+    return op
+
+
+
+def _undo_last(ctx, parent):
+    op = last_operation()
+    if op is not None:
+        from .pages.operations import undo
+        undo(ctx, op, parent)
+
+
+# what each task does; "avail": when it is there at all (another computer, Flatpak missing…)
+ACTIONS = {
+    "update_all": dict(now=_update_everything, now_label=lambda: _("Update everything…"), green=True,
+                       command=lambda ctx: _routine_text(ctx)),
+    "update_parts": dict(now=_go_then("updates", "update_in_parts"), now_label=lambda: _("Update in parts…"),
+                         green=True, command=lambda ctx: _routine_text(ctx)),
+    "refresh": dict(now=_go_then("updates", "refresh_and_look"), now_label=lambda: _("Refresh the repositories"),
+                    command="zypper -n -v refresh"),
+    "clean": dict(now=_maintenance("clean", ["clean", "--all"]), green=True, command="zypper clean --all"),
+    "purge": dict(now=_maintenance("purge", ["-n", "purge-kernels"]), green=True, command="zypper purge-kernels"),
+    "unneeded": dict(now=_packages_list("unneeded"), now_label=lambda: _("Show them"),
+                     command="zypper packages --unneeded"),
+    "orphans": dict(now=_packages_list("orphaned"), now_label=lambda: _("Show them"),
+                    command="zypper packages --orphaned"),
+    "flatpak_unused": dict(now=_flatpak_unused, green=True, command="flatpak uninstall --unused",
+                           avail=lambda ctx: _flatpak_here()),
+    "web_tidy": dict(now=_web_tidy, now_label=lambda: _("Tidy up old versions…"),
+                     avail=lambda ctx: not host.is_remote()),
+    "keys_unused": dict(prepare=_keys_unused, open="keys", command="rpmkeys --delete"),
+    "verify": dict(now=_maintenance("verify", ["-n", "verify"]), green=True, command="zypper verify"),
+    "inr": dict(now=_maintenance("inr", ["-n", "install-new-recommends"]), green=True,
+                command="zypper install-new-recommends"),
+    "cleanlocks": dict(now=_maintenance("cleanlocks", ["cleanlocks"]), green=True, command="zypper cleanlocks"),
+    "ps": dict(now=_maintenance("ps", ["ps", "-s"]), now_label=lambda: _("Find the programs to restart"),
+               command="zypper ps -s"),
+    "reboot": dict(now=_maintenance("reboot", ["needs-rebooting"]),
+                   now_label=lambda: _("Ask if a restart is needed"), command="zypper needs-rebooting"),
+    "licenses": dict(now=_maintenance("licenses", ["licenses"]), now_label=lambda: _("List the licenses"),
+                     command="zypper licenses"),
+    "health": dict(open="maintenance"),
+    "add_repo": dict(prepare=_go_then("repos", "add_repo"), prepare_label=lambda: _("Add a repository…"),
+                     open="repos", command="zypper addrepo"),
+    "import_key": dict(prepare=_import_key, prepare_label=lambda: _("Import a key…"), open="keys",
+                       command="rpmkeys --import"),
+    "undo_last": dict(prepare=_undo_last, prepare_label=lambda: _("Undo the last change…"),
+                      avail=lambda ctx: last_operation() is not None),
+    "routine": dict(now=_go_then("updates", "edit_routine"), now_label=lambda: _("Edit the routine…"),
+                    command=lambda ctx: _routine_text(ctx)),
+    "export": dict(now=_export, now_label=lambda: _("Save this computer's software…")),
+    "import": dict(prepare=_import, prepare_label=lambda: _("Open another computer's file…")),
+    "remote": dict(now=_remote, now_label=lambda: _("Look after another computer…"),
+                   avail=lambda ctx: not host.is_remote()),
+    "locales": dict(open="locales"),
+    "locks": dict(open="locks", prefer_open=True, prepare=_go_then("locks", "add"),
+                  prepare_label=lambda: _("Lock a package…")),
+    "drivers": dict(open="drivers"),
+    "flatpak": dict(open="flatpak", avail=lambda ctx: _flatpak_here()),
+    "websources": dict(open="websources"),
+    "scripts": dict(open="scripts"),
+    "services": dict(open="services"),
+    "expert": dict(open="expert"),
+    "help": dict(open="help"),
+}
+
+_flatpak_known = {}
+
+
+def _flatpak_here():
+    """Whether the computer the window looks after has flatpak (asked once per computer)."""
+    t = host.target()
+    where = t["dest"] if t else ""
+    if where not in _flatpak_known:
+        from . import flatpak
+        try:
+            _flatpak_known[where] = flatpak.available()
+        except OSError:
+            _flatpak_known[where] = False
+    return _flatpak_known[where]
+
+
+def _routine_text(ctx):
+    from . import routine
+    settings = getattr(ctx, "settings", {}) or {}
+    return str(routine.effective(settings.get("routine") or "") or "")
+
+
+def _available(ctx, tid, act):
+    pages = getattr(ctx, "pages", {})
+    unavailable = getattr(ctx, "unavailable", ()) or ()
+    need = [act.get("open")] if act.get("open") else []
+    page = (_tables("tasks").get(tid) or {}).get("page")
+    if page:
+        need.append(page)
+    if any(p not in pages or p in unavailable for p in need if p not in ("settings", "history")):
+        return False
+    avail = act.get("avail")
+    return avail(ctx) if avail else True
+
+
+def make_task(ctx, tid):
+    texts = _tables("tasks")[tid]
+    act = dict(ACTIONS.get(tid, {}))
+    for k in ("now_label", "prepare_label"):
+        if callable(act.get(k)):
+            act[k] = act[k]()
+    if callable(act.get("command")):
+        act["command"] = act["command"](ctx)
+    return Task(tid, **{**texts, **act})
+
+
+def find_tasks(ctx, text, limit=MAX_TASKS):
+    """The tasks the words typed find, the best first."""
+    q = words_of(text)
+    if not q or len("".join(q)) < MIN_LETTERS:
+        return []
+    found = []
+    for i, (tid, texts) in enumerate(_tables("tasks").items()):
+        score = match_score(q, texts["title_words"], texts["words_list"])
+        if score and _available(ctx, tid, ACTIONS.get(tid, {})):
+            found.append((-score, i, tid))
+    found.sort()
+    return [make_task(ctx, tid) for _s, _i, tid in found[:limit]]
+
+
+# ------------------------------------------------------------------ the tasks with a program
+def program_tasks(ctx, prog, locked=(), queue_state=None):
+    """What can be done with a program found (a row of find_programs): install or remove it, lock it, download its
+    package, compare where it is. queue_state: what is prepared for it ('install', 'remove', None)."""
+    name = prog["name"]
+    pkg = prog["package"]
+    table = _tables("program", name)
+    out = []
+
+    def task(tid, **act):
+        texts = table[tid]
+        return Task(tid, program=prog, **{**texts, **act})
+
+    if prog["kind"] == "rpm":
+        if prog.get("installed"):
+            out.append(task("p_remove", prepare=lambda c, p, d=prog: remove_program(c, p, d),
+                            prepare_label=_("Remove {name}…").format(name=name),
+                            command=f"zypper remove --clean-deps {pkg}"))
+        elif queue_state != "install":
+            out.append(task("p_install", prepare=lambda c, p: c.queue.add(_action("install", pkg)),
+                            prepare_label=_("Install {name}").format(name=name),
+                            what=_("Prepares the installation of {name} (package {package}) from your "
+                                     "repositories.").format(name=name, package=pkg),
+                            command=f"zypper install {pkg}"))
+        if pkg in locked:
+            out.append(task("p_unlock", prepare=lambda c, p: c.queue.add(_action("unlock", pkg)),
+                            prepare_label=_("Unlock {name}").format(name=name), command=f"zypper removelock {pkg}"))
+        else:
+            out.append(task("p_lock", prepare=lambda c, p: c.queue.add(_action("lock", pkg)),
+                            prepare_label=_("Lock {name}").format(name=name), command=f"zypper addlock {pkg}"))
+        if not host.is_remote():
+            out.append(task("p_download", command=f"zypper download {pkg}", buttons=[
+                (_("The package (.rpm)…"), "download", "rpm"),
+                (_("The source (.src.rpm)…"), "text-x-script|text-x-source", "source")]))
+    else:
+        inst = prog.get("installation") or "system"
+        if prog.get("installed"):
+            out.append(task("p_uninstall", prepare=lambda c, p: c.queue.add(_action(
+                "flatpak-uninstall", pkg, installation=inst, delete_data=False)),
+                prepare_label=_("Uninstall {name}").format(name=name),
+                what=_("Prepares the uninstallation of the Flatpak app {name}. Its data in your home folder "
+                         "stays.").format(name=name),
+                command=f"flatpak uninstall --{inst} {pkg}"))
+        elif queue_state != "flatpak-install":
+            out.append(task("p_install", prepare=lambda c, p: c.queue.add(_action(
+                "flatpak-install", pkg, remote=prog.get("remote") or "flathub", installation="system")),
+                prepare_label=_("Install {name}").format(name=name),
+                what=_("Prepares the installation of the Flatpak app {name} from {remote}.").format(
+                    name=name, remote=prog.get("origin_name") or prog.get("remote") or "Flathub"),
+                command=f"flatpak install --system {prog.get('remote') or 'flathub'} {pkg}"))
+    out.append(task("p_compare", now=lambda c, p, t=pkg: compare(c, p, t),
+                    now_label=_("Compare where {name} is").format(name=name)))
+    return out
+
+
+def _action(kind, target, **opts):
+    from .txqueue import Action
+    return Action(kind, target, **opts)
+
+
+def remove_program(ctx, parent, prog):
+    """“Remove X…”: the question of Packages (and what only it needed: --clean-deps), which prepares it."""
+    from PySide6.QtGui import QIcon
+    from .pages.removedlg import RemoveDialog
+    d = prog.get("pkg") or package_dict(prog)
+    qicon = prog.get("qicon") if isinstance(prog.get("qicon"), QIcon) else QIcon.fromTheme("package-x-generic")
+    dlg = RemoveDialog(ctx, d, qicon, d["name"], parent)
+    dlg.exec()
+    dlg.deleteLater()
+
+
+def compare(ctx, parent, term):
+    """The Compare tab of “Search online…”: every place that has it, the safest first."""
+    from .pages.findrepo import FindRepoDialog
+    FindRepoDialog(ctx, term=term, parent=parent).exec()  # (it deletes itself when it closes)
+
+
+def package_dict(prog):
+    """A program of the catalogue as backend.search gives a package (for the card and the questions)."""
+    inst = prog.get("installed")
+    return dict(name=prog["package"], kind="package", summary=prog.get("summary") or "", versions=[],
+                installed=(dict(edition=inst, arch="", repo="", status="installed") if inst else None),
+                best=None, updatable=False)
+
+
+# ------------------------------------------------------------------ the options
+class Option:
+    """An option of Settings, with its switch. on: what the switch shows (for an inverted one, the setting is
+    off)."""
+
+    def __init__(self, key, **kw):
+        self.key = key
+        self.icon = kw.get("icon", "configure")
+        self.default = kw.get("default", True)
+        self.invert = kw.get("invert", False)
+        self.card = kw.get("card", "")
+        self.switch = kw.get("switch", "")
+        self.title = kw.get("title", "")
+        self.title_words = kw.get("title_words", [])
+        self.words = kw.get("words_list", [])
+
+    def value(self, settings):
+        v = bool((settings or {}).get(self.key, self.default))
+        return not v if self.invert else v
+
+
+def option_switch(ctx, opt):
+    """The switch of Settings for this option, when the Settings page has it."""
+    card = getattr(_page(ctx, "settings"), opt.card, None)
+    return getattr(card, opt.switch, None) if card is not None else None
+
+
+def option_where(ctx, opt):
+    """“Settings › The terminal”: the page and the card that have the option."""
+    page = _page(ctx, "settings")
+    name = getattr(page, "title", "") or _("Settings")
+    card = getattr(page, opt.card, None)
+    title = ""
+    if card is not None:  # the name of its pill in the header of Settings, else its title
+        title = next((t for c, t in getattr(page, "places", []) if c is card), "") or getattr(card, "title_text", "")
+    return f"{name} › {title}" if title else name
+
+
+def option_tip(ctx, opt):
+    """What the option does: the explanation of its switch in Settings."""
+    sw = option_switch(ctx, opt)
+    return sw.toolTip() if sw is not None else ""
+
+
+def set_option(ctx, key, on):
+    """Turn an option on or off: with its switch of Settings, so that Settings' own code saves it and does what it
+    changes at once (the terminal, the band of Updates, the other places of the recommended packages…). Without the
+    Settings page (another window, a test), the setting itself."""
+    opt = next((o for o in _options() if o.key == key), None)
+    if opt is None:
+        return
+    on = bool(on)
+    sw = option_switch(ctx, opt)
+    if sw is not None and hasattr(sw, "setChecked"):
+        if bool(sw.isChecked()) != on:
+            sw.setChecked(on)
+        return
+    settings = getattr(ctx, "settings", None)
+    if settings is None:
+        return
+    settings[key] = (not on) if opt.invert else on
+    try:
+        settings.save()
+    except (OSError, AttributeError):
+        pass
+
+
+def _options():
+    return [Option(k, **t) for k, t in _tables("options").items()]
+
+
+def find_options(ctx, text, limit=MAX_OPTIONS):
+    """The options the words typed find. When the Settings page leaves an option out (another computer has no tray
+    icon here…), so does the search."""
+    q = words_of(text)
+    if not q or len("".join(q)) < MIN_LETTERS:
+        return []
+    has_settings = _page(ctx, "settings") is not None
+    found = []
+    for i, opt in enumerate(_options()):
+        score = match_score(q, opt.title_words, opt.words)
+        if not score:
+            continue
+        if has_settings and option_switch(ctx, opt) is None:
+            continue
+        found.append((-score, i, opt))
+    found.sort(key=lambda x: x[:2])
+    return [opt for _s, _i, opt in found[:limit]]
+
+
+# ------------------------------------------------------------------ the programs of the catalogues
+_catalogue = {"where": None, "list": None, "loading": False, "waiters": [], "index": None}
+
+
+def _where():
+    t = host.target()
+    return t["dest"] if t else ""
+
+
+def catalogue_now(ctx):
+    """The catalogue when it is read already (Applications' own, or the one read here), else None."""
+    page = _page(ctx, "apps")
+    cat = getattr(page, "catalogue", None)
+    if cat:
+        if _catalogue["list"] is not None and not _catalogue["loading"]:
+            _catalogue.update(list=None, where=None)  # one copy in memory: Applications' own
+        return cat
+    if _catalogue["list"] is not None and _catalogue["where"] == _where():
+        return _catalogue["list"]
+    return None
+
+
+def load_catalogue(ctx, on_done):
+    """on_done(list) once the catalogue is read: at once when it is (Applications read it, or the search did),
+    else after reading it once, in a thread (a few seconds). Never twice at once."""
+    cat = catalogue_now(ctx)
+    if cat is not None:
+        on_done(cat)
+        return
+    _catalogue["waiters"].append(on_done)
+    if _catalogue["loading"]:
+        return
+    _catalogue["loading"] = True
+    where = _where()
+    from . import apps
+    from .tasks import run_async
+
+    def done(res, err):
+        _catalogue.update(loading=False, where=where, list=list(res or []) if not err else [], index=None)
+        waiters, _catalogue["waiters"] = _catalogue["waiters"], []
+        for fn in waiters:
+            fn(_catalogue["list"])
+    run_async(apps.catalogue, on_done=done)
+
+
+def _index(cat):
+    """The words of every program, made once per catalogue: (entry, title words, other words, folded name)."""
+    idx = _catalogue.get("index")
+    if idx is not None and idx[0] is cat:
+        return idx[1]
+    rows = []
+    for a in cat:
+        for e in [a] + list(a.get("alts") or ()):
+            name = e.get("name") or e.get("package") or ""
+            pkg = e.get("package") or ""
+            tail = pkg.rsplit(".", 1)[-1] if e.get("kind") == "flatpak" else pkg
+            rows.append((e, words_of(name, tail), words_of(e.get("summary") or ""), fold(name), fold(tail)))
+    _catalogue["index"] = (cat, rows)
+    return rows
+
+
+def find_programs(ctx, text, installed_rpms=None, installed_flatpaks=None, limit=MAX_PROGRAMS):
+    """The programs of the catalogue the words typed find, the best first: rows of dict(kind 'rpm'|'flatpak', name,
+    package, summary, icon, remote, origin_name, installed (the edition, or the installation of a Flatpak app, or
+    ''), entry). The exact name first, then the names that start like it, then the installed ones; a summary that
+    has the words only after every name."""
+    cat = catalogue_now(ctx)
+    q = words_of(text)
+    if not cat or not q or len("".join(q)) < MIN_LETTERS:
+        return []
+    whole = fold(text)
+    found = []
+    for i, (e, title_w, other_w, fname, ftail) in enumerate(_index(cat)):
+        score = match_score(q, title_w, [])
+        if not score:
+            if len(q) == 1 and len(q[0]) < 3:
+                continue  # two letters in a summary find half the catalogue
+            score = match_score(q, [], other_w) and 1
+            if not score:
+                continue
+        exact = whole in (fname, ftail)
+        kind = e.get("kind")
+        pkg = e.get("package") or ""
+        inst = (installed_rpms or {}).get(pkg, "") if kind == "rpm" else (installed_flatpaks or {}).get(pkg, "")
+        found.append(((not exact, -score, not inst, kind != "rpm", fname, i),
+                      dict(kind=kind, name=e.get("name") or pkg, package=pkg, summary=e.get("summary") or "",
+                           icon=e.get("icon") or "", remote=e.get("remote") or "",
+                           origin_name=e.get("origin_name") or "", installed=inst,
+                           installation=inst if kind == "flatpak" else "", entry=e)))
+    found.sort(key=lambda x: x[0])
+    out, seen = [], set()
+    for _k, p in found:
+        key = (p["kind"], p["package"])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(p)
+        if len(out) >= limit:
+            break
+    # a program in both places: the Flatpak one says so ("VLC (Flatpak)")
+    names = {fold(p["name"]) for p in out if p["kind"] == "rpm"}
+    for p in out:
+        if p["kind"] == "flatpak" and fold(p["name"]) in names:
+            p["shown_name"] = _("{name} (Flatpak)").format(name=p["name"])
+    return out
+
+
+def installed_rpms(ctx):
+    """{name: edition} of the installed packages, from the list the window keeps (no rpm call); {} when not read."""
+    snap = getattr(ctx, "_pkgs", None) or {}
+    out = {}
+    for v in snap.values():
+        try:
+            name, evr = v[0], v[1]
+        except (IndexError, TypeError):
+            continue
+        out[name] = evr.split(":", 1)[1] if evr.startswith("0:") else evr
+    return out
+
+
+# ------------------------------------------------------------------ figures of the task cards (in a thread)
+_figures = {}
+
+
+def figures(tid):
+    """[(big, small)…] for the card of a task, cheap to work out (a folder's size, rpm's list of kernels); kept for
+    a minute. Call it in a thread."""
+    hit = _figures.get(tid)
+    if hit and time.monotonic() - hit[0] < FIGURES_TTL:
+        return hit[1]
+    from .pages.system import kernel_plan, nice_bytes, zypp_cache_sizes
+    out = []
+    if tid == "clean":
+        sizes = zypp_cache_sizes()
+        out.append((nice_bytes(sizes["packages"] + sizes["metadata"]), _("are freed")))
+        if not host.is_remote():
+            import shutil
+            try:
+                out.append((nice_bytes(shutil.disk_usage("/").free), _("free now on the system disk")))
+            except OSError:
+                pass
+    elif tid == "purge":
+        plan = kernel_plan()
+        if plan:
+            n = len(plan["installed"])
+            out.append((str(n), ngettext("kernel installed", "kernels installed", n)))
+            if plan["remove"] is not None:
+                m = len(plan["remove"])
+                out.append((str(m), ngettext("can go", "can go", m)))
+                if m:
+                    out.append((nice_bytes(plan["size"]), _("are freed")))
+    _figures[tid] = (time.monotonic(), out)
+    return out
+
+
+def figures_known(tid):
+    hit = _figures.get(tid)
+    return hit[1] if hit and time.monotonic() - hit[0] < FIGURES_TTL else None

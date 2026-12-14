@@ -133,7 +133,7 @@ class OperationBand(QFrame):
         close = QToolButton(self)
         close.setText("×")
         close.setAutoRaise(True)
-        close.setToolTip(_("Hide this band (History → “Zypp Desk changes…” still has it)"))
+        close.setToolTip(_("Hide this band (History still has it)"))
         close.clicked.connect(self.hide)
         for w in (self.b_show, self.b_undo, close):
             lay.addWidget(w)

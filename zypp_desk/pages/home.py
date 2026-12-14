@@ -132,22 +132,37 @@ class PlaceCard(QFrame):
 
 
 class SearchField(QLineEdit):
-    """The big search, with "Ctrl+K" at its right end."""
+    """The big search, with "Ctrl+K" at its right end (while the results show, how to move in them)."""
+
+    KEY = ("color: palette(placeholder-text); border: 1px solid rgba(127,140,141,0.4); border-radius: 4px;"
+           " padding: 0px 4px; background: transparent;")
+    PLAIN = "color: palette(placeholder-text); background: transparent;"
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.hint = QLabel("Ctrl+K", self)
-        self.hint.setStyleSheet("color: palette(placeholder-text); border: 1px solid rgba(127,140,141,0.4);"
-                                " border-radius: 4px; padding: 0px 4px; background: transparent;")
+        self.hint.setStyleSheet(self.KEY)
         hf = self.hint.font()
         hf.setPointSizeF(hf.pointSizeF() * 0.8)
         self.hint.setFont(hf)
         self.setTextMargins(0, 0, self.hint.sizeHint().width() + 8, 0)
 
+    def set_hint(self, text=None):
+        """The text at the right end: "Ctrl+K" as a key (None), or a line in grey."""
+        self.hint.setStyleSheet(self.PLAIN if text else self.KEY)
+        self.hint.setText(text or "Ctrl+K")
+        self.hint.adjustSize()
+        self.setTextMargins(0, 0, self.hint.sizeHint().width() + 8, 0)
+        self._place_hint()
+
+    def _place_hint(self):
+        hs = self.hint.sizeHint()
+        self.hint.resize(hs)
+        self.hint.move(self.width() - hs.width() - 18, (self.height() - hs.height()) // 2)
+
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
-        hs = self.hint.sizeHint()
-        self.hint.move(self.width() - hs.width() - 18, (self.height() - hs.height()) // 2)
+        self._place_hint()
 
 
 class HomePage(Page):
@@ -208,10 +223,11 @@ class HomePage(Page):
         self.search = SearchField(col)
         self.search.setObjectName("bigsearch")
         self.search.setMaximumWidth(820)
-        self.search.setPlaceholderText(_("A program or a package: “vlc”, “krita”, “libreoffice”…"))
+        self.search.setPlaceholderText(_("A program, a package or a task: “vlc”, “clean”, “add a repository”…"))
         self.search.addAction(icon("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
-        self.search.returnPressed.connect(self._search)
-        self.search.setToolTip(_("Enter searches the packages of your repositories; “Search online…” looks further."))
+        # (Enter, ↑ ↓ and Esc: the results of the search, FindPanel, take them; see _search_room)
+        self.search.setToolTip(_("Finds programs, packages, tasks and options as you type. ↑ ↓ choose, Enter does "
+                                 "it, Esc goes back."))
         srow = QHBoxLayout()
         srow.addStretch(1)
         srow.addWidget(self.search, 30)
@@ -291,6 +307,46 @@ class HomePage(Page):
             (("export", _("Save this computer's software…")), ("import", _("Open another computer's file…")))))
         move.linkActivated.connect(self._move)
         lay.addWidget(move)
+        self._search_room(lay, srow)
+
+    # ------------------------------------------------ the search: its results take the place of the rest
+    def _search_room(self, lay, srow):
+        """What is above the search field and what is under it go into one widget each, so that the results of the
+        search (findpanel.FindPanel) take their place while the field has text. Their own parts keep showing or
+        hiding as they do."""
+        from .findpanel import FindPanel
+        col = lay.parentWidget()
+        items = []
+        while lay.count():
+            items.append((lay.stretch(0), lay.takeAt(0)))
+        self.above, self.below = QWidget(col), QWidget(col)
+        for w in (self.above, self.below):
+            box = QVBoxLayout(w)
+            box.setContentsMargins(0, 0, 0, 0)
+            box.setSpacing(lay.spacing())
+        box = self.above.layout()
+        for stretch, item in items:
+            if item.layout() is srow:
+                lay.addWidget(self.above)
+                lay.addLayout(srow)
+                box = self.below.layout()
+            elif item.widget() is not None:
+                box.addWidget(item.widget(), stretch, item.alignment())
+            elif item.layout() is not None:
+                box.addLayout(item.layout(), stretch)
+            else:
+                box.addItem(item)
+                box.setStretch(box.count() - 1, stretch)
+        lay.addWidget(self.below, 1)
+        self.finder = FindPanel(self.ctx, self.search, col, flatpaks=lambda: getattr(self, "_fp_apps", None) or [])
+        lay.addWidget(self.finder, 1)
+        self.finder.active.connect(self._searching)
+
+    def _searching(self, on):
+        self.above.setVisible(not on)
+        self.below.setVisible(not on)
+        self.search.setMaximumWidth(16777215 if on else 820)
+        self.search.set_hint(_("↑ ↓ to choose · Enter to do it · Esc to go back") if on else None)
 
     # ------------------------------------------------ the cards: five in a row, or three in a narrow window
     def _place_cards(self, cols):
@@ -382,15 +438,6 @@ class HomePage(Page):
             return
         # the dialog deletes itself when it closes (WA_DeleteOnClose)
         FindRepoDialog(self.ctx, term=self.search.text().strip(), parent=self).exec()
-
-    def _search(self):
-        text = self.search.text().strip()
-        if not text:
-            return
-        page = self.ctx.pages["packages"]
-        self.ctx.go("packages")
-        page.term.setText(text)
-        page.search()
 
     # ------------------------------------------------------------ data
     def reload(self):

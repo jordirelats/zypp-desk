@@ -1,29 +1,44 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""History: what zypper changed, one transaction per row grouped by day, with the snapshots snapper took
-around each one. On the right, the card of the chosen change: what changed, the exact command, and
-(with snapper) comparing the files or undoing it. If the computer was started from an older snapshot, a
-band on top offers to keep it (snapper rollback). With snapper's "root" configuration, the header also offers
-a snapshot made by hand (snapper create, kept until someone deletes it) and how many snapshots are kept
-(snapper get-config / set-config).
+"""History (the redesign of 2.0): one list of the changes, by day, and the card of the chosen one.
 
-zypper's history and snapper's list can only be read by root, so nothing is loaded until asked for.
+The list holds what Zypp Desk changed (operations.py keeps what each change did to the installed packages: it needs
+no password), each with the time, how it went, a title in words, what it did and "Undo…". The pills of the header
+show only the updates, the installs or the removals; with snapper's "root" configuration, also the snapshots. The
+switch at the right adds what was done with zypper outside Zypp Desk: zypper's own history (/var/log/zypp/history),
+which only root can read, so it is read only when asked (one password, with the list of snapshots).
+
+The card of a change made with Zypp Desk: its title, when and how it went, three boxes with how many packages were
+updated, installed and removed, a note when it installed a new kernel, its commands, "Show what it did" (the window
+of Zypp Desk's changes) and "Undo…" (the opposite, prepared in the bar at the bottom). The card of a change of
+zypper's history: what changed, its command and, with snapper, comparing the files or undoing it. The card of a
+snapshot: what it is and, for the pair taken around a change, comparing or undoing. If the computer was started
+from an older snapshot, a band on top offers to keep it (snapper rollback). In Snapshots, the header offers a
+snapshot made by hand (snapper create) and how many snapshots are kept (snapper get-config / set-config).
 """
 
+import gettext
+import os
+import re
+import shlex
+import time
 from datetime import date, datetime, timedelta
+from functools import lru_cache
+from pathlib import Path
 
-from PySide6.QtCore import QDate, QEvent, QLocale, QRect, QSize, Qt, QTimer
+from PySide6.QtCore import QDate, QEvent, QFileSystemWatcher, QLocale, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
-from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
-                               QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
-                               QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QStyle, QStyledItemDelegate,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout,
+                               QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
+                               QSizePolicy, QSpinBox, QStackedWidget, QStyle, QStyledItemDelegate, QToolButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import host, snapper
+from .. import host, i18n, operations, snapper
 from ..i18n import _, ngettext, pgettext
-from ..runner import PKEXEC_CANCELLED, Step
-from ..style import BLUE, ORANGE, RED
+from ..runner import PKEXEC_CANCELLED, Step, zypper_subcommand
+from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
-from ..ui import Card, Page, button, error_box, heading, icon, info_box, mono, muted
+from ..ui import (Card, ElidedLabel, FlowLayout, Page, RoomSplitter, button, error_box, heading, icon, info_box, mono,
+                  muted)
 
 ROW_ROLE = Qt.ItemDataRole.UserRole
 GREY = "#7f8c8d"
@@ -31,7 +46,13 @@ INFO_BOX = ("background: rgba(29, 153, 243, 0.12); border: 1px solid rgba(29, 15
             "border-radius: 10px; padding: 8px 10px;")
 CHANGES_ORDER = ("update", "install", "remove", "downgrade", "reinstall", "radd", "rremove", "ralias", "rurl",
                  "rprio")
-
+# the kernels the computer starts from (a new one needs a restart); not their -devel or -source
+KERNEL_RE = re.compile(r"^kernel-(default|longterm|rt|preempt|vanilla|kvmsmall|64kb|azure|zfcpdump)$")
+NAMES_SHOWN = 4     # names after the counts of a row
+COMMANDS_SHOWN = 4  # commands in the card ("Show what it did" has them all)
+TIP_MAX = 600       # characters of a command in its tooltip (an update in parts names thousands of packages)
+SLACK = 120         # seconds between the end of a run and the moment Zypp Desk kept what it did
+LONGEST_RUN = 12 * 3600  # a run of Zypp Desk is never longer than this (to find its lines in zypper's history)
 
 # ------------------------------------------------------------------ words
 def group_label(kind, n):
@@ -275,93 +296,6 @@ def command_label(text="", parent=None):
     lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
     return lbl
-
-
-# ------------------------------------------------------------------ the list
-class TxDelegate(QStyledItemDelegate):
-    """A row: icon, 'time  Title' with the title in bold, what changed below (monospace, grey), and the
-    snapshots on the right. Day titles are small grey capitals."""
-
-    def __init__(self, page):
-        super().__init__(page)
-        self.page = page
-
-    def sizeHint(self, option, index):
-        v = index.data(ROW_ROLE)
-        return QSize(200, 30 if isinstance(v, str) else 52)
-
-    def paint(self, p, option, index):
-        v = index.data(ROW_ROLE)
-        if v is None:
-            return super().paint(p, option, index)
-        p.save()
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = option.rect.adjusted(4, 2, -4, -2)
-        pal = option.palette
-        if isinstance(v, str):
-            f = QFont(option.font)
-            f.setPointSizeF(option.font.pointSizeF() * 0.85)
-            f.setBold(True)
-            f.setCapitalization(QFont.Capitalization.AllUppercase)
-            f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
-            p.setFont(f)
-            p.setPen(pal.placeholderText().color())
-            p.drawText(r.adjusted(8, 0, 0, -2), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom, v)
-            p.restore()
-            return
-        tx, d = self.page.txs[v], self.page.desc[v]
-        if option.state & QStyle.StateFlag.State_Selected:
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(39, 174, 96, 60))
-            p.drawRoundedRect(r, 10, 10)
-        elif option.state & QStyle.StateFlag.State_MouseOver:
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(127, 140, 141, 30))
-            p.drawRoundedRect(r, 10, 10)
-        self.page.tx_icon(v).paint(p, QRect(r.left() + 10, r.center().y() - 16, 32, 32))
-        tx_left = r.left() + 54
-        # the pill on the right
-        right = r.right() - 8
-        pill = self.page.pill(tx)
-        if pill:
-            text, color = pill
-            small = QFont(option.font)
-            small.setPointSizeF(option.font.pointSizeF() * 0.85)
-            sfm = QFontMetrics(small)
-            pw = sfm.horizontalAdvance(text) + 18
-            pr = QRect(right - pw, r.center().y() - 11, pw, 22)
-            bg = QColor(color)
-            bg.setAlpha(40)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(bg)
-            p.drawRoundedRect(pr, 11, 11)
-            p.setPen(QColor(color))
-            p.setFont(small)
-            p.drawText(pr, Qt.AlignmentFlag.AlignCenter, text)
-            right = pr.left() - 10
-        room = max(20, right - tx_left)
-        # time, then the title in bold
-        dim = pal.placeholderText().color()
-        fm = QFontMetrics(option.font)
-        p.setFont(option.font)
-        p.setPen(dim)
-        time = tx.start.strftime("%H:%M")
-        p.drawText(QRect(tx_left, r.top() + 5, room, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                   time)
-        tw = fm.horizontalAdvance(time + "  ")
-        bold = QFont(option.font)
-        bold.setBold(True)
-        p.setFont(bold)
-        p.setPen(dim if tx.empty else pal.text().color())
-        p.drawText(QRect(tx_left + tw, r.top() + 5, room - tw, 20),
-                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                   QFontMetrics(bold).elidedText(d[0], Qt.TextElideMode.ElideRight, room - tw))
-        m = mono()
-        p.setFont(m)
-        p.setPen(dim)
-        p.drawText(QRect(tx_left, r.top() + 25, room, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                   QFontMetrics(m).elidedText(d[1], Qt.TextElideMode.ElideRight, room))
-        p.restore()
 
 
 # ------------------------------------------------------------------ dialogs
@@ -625,19 +559,425 @@ class LimitsDialog:
         return settings if key == "yes" and settings else None
 
 
+
+# ------------------------------------------------------------------ Zypp Desk's own changes, in words
+@lru_cache(maxsize=None)
+def every_translation(msgid):
+    """These English words and their translation in every language Zypp Desk has: a change keeps the title of its
+    run in the language of that day."""
+    out = {msgid}
+    for d in getattr(i18n, "_LOCALE_DIRS", ()):
+        try:
+            langs = [p.name for p in Path(d).iterdir() if (p / "LC_MESSAGES" / f"{i18n.DOMAIN}.mo").is_file()]
+        except OSError:
+            continue
+        for lang in langs:
+            try:
+                out.add(gettext.translation(i18n.DOMAIN, str(d), languages=[lang]).gettext(msgid))
+            except (OSError, ValueError):
+                continue
+    return frozenset(out)
+
+
+def _routine_prefixes():
+    return {t.split("{text}")[0] for t in every_translation("Routine: {text}")} - {""}
+
+
+def _words(command):
+    try:
+        return shlex.split(command)
+    except ValueError:
+        return command.split()
+
+
+def zypper_calls(op):
+    """[(subcommand, arguments after 'zypper')] of the zypper commands of a change, as they were shown."""
+    out = []
+    for c in op.get("commands") or []:
+        w = _words(str(c))
+        if w and os.path.basename(w[0]) == "zypper":
+            out.append((zypper_subcommand(w[1:]), w[1:]))
+    return out
+
+
+def _named(args):
+    """What an install or a remove names: the words after '--', or the ones that are not options."""
+    _sub, rest = operations.after_subcommand(args)
+    if "--" in rest:
+        return rest[rest.index("--") + 1:]
+    return [a for a in rest if not a.startswith("-")]
+
+
+def op_kind(op):
+    """The run that made a change: 'parts' (an update in parts), 'routine', 'cleanup' (what was no longer needed,
+    removed at the end), 'dup', or '' (a change told by its packages)."""
+    real = [(s, a) for s, a in zypper_calls(op) if not operations.is_dry_run(a) and not operations.is_download_only(a)]
+    if any(s in ("update", "up") and "--download-in-advance" in a for s, a in real):
+        return "parts"
+    title = str(op.get("title") or "")
+    if any(title.startswith(p) for p in _routine_prefixes()):
+        return "routine"
+    if title in every_translation("At the end, remove what is no longer needed") or (
+            real and all(s in ("install", "in") and _named(a) and all(n.startswith("!") for n in _named(a))
+                         for s, a in real)):
+        return "cleanup"
+    if any(s in ("dup", "dist-upgrade") for s, _a in real):
+        return "dup"
+    return ""
+
+
+def op_source(op):
+    """'web' when a change installed a program downloaded from the web of its authors, 'file' for an .rpm file
+    that was opened, '' for the repositories."""
+    src = ""
+    for _s, args in zypper_calls(op):
+        for a in args:
+            if not a.lower().endswith(".rpm"):
+                continue
+            if "/zypp-desk/downloads/" in a and "/zypp-desk/downloads/opened/" not in a:
+                return "web"
+            src = "file"
+    return src
+
+
+def op_counts(op):
+    """(updated, installed, removed) of a change made with Zypp Desk."""
+    return tuple(len(op.get(k) or []) for k in ("changed", "installed", "removed"))
+
+
+def op_names(op):
+    """The names of its packages: the new ones first, then the removed and the updated ones (each once)."""
+    return list(dict.fromkeys(x[0] for k in ("installed", "removed", "changed") for x in op.get(k) or []))
+
+
+def number(n):
+    return QLocale().toString(int(n))  # '2.913' in Catalan
+
+
+def count_text_of(kind, n):
+    """'2.913 updated', '8 new', '4 removed' (kind: changed, installed, removed)."""
+    text = {"changed": ngettext("{n} updated", "{n} updated", n), "installed": ngettext("{n} new", "{n} new", n),
+            "removed": ngettext("{n} removed", "{n} removed", n)}[kind]
+    return text.format(n=number(n))
+
+
+def count_word(kind, n):
+    """The same words without the number, under the big number of a box of the card."""
+    text = {"changed": ngettext("{n} updated", "{n} updated", n), "installed": ngettext("{n} new", "{n} new", n),
+            "removed": ngettext("{n} removed", "{n} removed", n)}[kind]
+    return " ".join(text.replace("{n}", " ").split())
+
+
+def op_title(op):
+    """'Update in parts', 'Update (the routine)', 'Installed bitwarden (from the web)', 'Updated zypp-desk'…"""
+    kind = op_kind(op)
+    if kind == "parts":
+        return _("Update in parts")
+    if kind == "routine":
+        return _("Update (the routine)")
+    if kind == "cleanup":
+        return _("Cleanup at the end")
+    if kind == "dup":
+        return _("Update of the system (dup)")
+    from .operations import names_text
+    n_up, n_new, n_rm = op_counts(op)
+
+    def names(key):
+        return names_text([x[0] for x in op.get(key) or []], 2)
+
+    if n_new and not n_up and not n_rm:
+        title = ngettext("Installed {names}", "Installed {names}", n_new).format(names=names("installed"))
+    elif n_up and not n_new and not n_rm:
+        title = ngettext("Updated {names}", "Updated {names}", n_up).format(names=names("changed"))
+    elif n_rm and not n_new and not n_up:
+        return ngettext("Removed {names}", "Removed {names}", n_rm).format(names=names("removed"))
+    elif str(op.get("title") or "") in every_translation("Applying the queue"):
+        return _("Prepared changes applied")
+    else:
+        return _("Packages changed")
+    src = op_source(op)
+    if src == "web":
+        return _("{title} (from the web)").format(title=title)
+    if src == "file":
+        return _("{title} (from a file)").format(title=title)
+    return title
+
+
+def op_line(op):
+    """What it did, after the title: 'from 1.2.0-32.1 to 1.3.0-33.1', or '75 updated · 3 new · kernel-default, …'."""
+    n_up, n_new, n_rm = op_counts(op)
+    if n_up == 1 and not n_new and not n_rm:
+        _name, old, new, *_rest = op["changed"][0]
+        return _("from {old} to {new}").format(old=operations.plain_evr(old), new=operations.plain_evr(new))
+    parts = [count_text_of(k, n) for k, n in (("changed", n_up), ("installed", n_new), ("removed", n_rm)) if n]
+    names = op_names(op)
+    if n_new or n_rm or len(names) > 1:
+        parts.append(", ".join(names[:NAMES_SHOWN]) + (", …" if len(names) > NAMES_SHOWN else ""))
+    return " · ".join(parts)
+
+
+def outcome_text(outcome):
+    return {"stopped": _("stopped half way"), "failed": _("ended with errors")}.get(outcome, _("it went well"))
+
+
+def outcome_color(outcome):
+    return {"stopped": ORANGE, "failed": RED}.get(outcome, GREEN)
+
+
+def new_kernel(names):
+    return any(KERNEL_RE.match(n) for n in names)
+
+
+def via_word(via):
+    """Who made a change of zypper's history, in one word for the right of its row."""
+    return {"zypp-desk": "Zypp Desk", "terminal": pgettext("who made a change", "terminal"), "yast": "YaST",
+            "packagekit": "Discover", "": "zypper"}.get(via, via)
+
+
+def _epoch(dt):
+    return time.mktime(dt.timetuple())
+
+
+def match_operations(ops, txs):
+    """{change id: [the transactions of zypper's history its run made]}: the transactions Zypp Desk ran (snapper.py
+    knows them by their --userdata or their -n) that changed some of its packages, after the change before it and
+    before the moment it was kept. With them a change knows its snapshots."""
+    out = {}
+    mine = sorted((t for t in txs if t.via == "zypp-desk" and t.changes), key=lambda t: t.start)
+    used = set()
+    prev = None
+    for op in sorted(ops, key=lambda o: o.get("time") or 0):
+        end = float(op.get("time") or 0)
+        low = end - LONGEST_RUN if prev is None else max(prev, end - LONGEST_RUN)
+        names = set(op_names(op))
+        found = []
+        for t in mine:
+            if id(t) in used:
+                continue
+            a, b = _epoch(t.start), _epoch(t.end)
+            if a < low - SLACK or b > end + SLACK:
+                continue
+            if names & {c.name for c in t.changes}:
+                found.append(t)
+        for t in found:
+            used.add(id(t))
+        if found:
+            out[op.get("id")] = found
+        prev = end
+    return out
+
+
+def snapshot_datetime(s):
+    if s is None:
+        return None
+    if s.when is not None:
+        return datetime.fromtimestamp(s.when)
+    return s.naive
+
+
+def snapshot_kind_text(s):
+    """What a single snapshot is, in words."""
+    if s.cleanup == "timeline":
+        return _("taken every hour (timeline)")
+    if not s.cleanup:
+        return _("made by hand: kept until you delete it")
+    return _("snapper deletes it when there are too many")
+
+
+# ------------------------------------------------------------------ the rows
+class Entry:
+    """A row of the list: a change made with Zypp Desk ('op'), a change of zypper's history ('tx') or a snapshot
+    ('snap': a pair taken around a change, or one alone)."""
+
+    __slots__ = ("kind", "key", "when", "title", "line", "right", "right_color", "link", "dot", "hollow", "cats",
+                 "search", "op", "tx", "pre", "post", "snap")
+
+    def __init__(self, kind, key, when, title, line):
+        self.kind, self.key, self.when, self.title, self.line = kind, key, when, title, line
+        self.right, self.right_color, self.link = "", None, False
+        self.dot, self.hollow = GREY, False
+        self.cats = set()
+        self.search = ""
+        self.op = self.tx = self.pre = self.post = self.snap = None
+
+
+class EntryDelegate(QStyledItemDelegate):
+    """A row as in the maquette: the time, a dot (how it went), the title in bold and what it did under it, and at
+    the right "Undo…" (a link), "undone", who made it or the snapshots. The days are small grey capitals."""
+
+    ROW, DAY = 52, 28
+
+    def __init__(self, page):
+        super().__init__(page)
+        self.page = page
+
+    def sizeHint(self, option, index):
+        v = index.data(ROW_ROLE)
+        return QSize(200, self.DAY if isinstance(v, str) else self.ROW)
+
+    @staticmethod
+    def _small(font):
+        f = QFont(font)
+        f.setPointSizeF(font.pointSizeF() * 0.92)
+        return f
+
+    def link_rect(self, rect, e, font):
+        """Where the text at the right of a row is (the link "Undo…" of a change made with Zypp Desk)."""
+        if not e.right:
+            return QRect()
+        fm = QFontMetrics(self._small(font))
+        w = fm.horizontalAdvance(e.right) + 4
+        return QRect(rect.right() - 14 - w, rect.center().y() - 11, w, 22)
+
+    def paint(self, p, option, index):
+        v = index.data(ROW_ROLE)
+        if v is None:
+            return super().paint(p, option, index)
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = option.rect
+        pal = option.palette
+        line = QColor(127, 140, 141, 55)
+        dim = pal.placeholderText().color()
+        if isinstance(v, str):  # a day
+            band = QColor(127, 140, 141, 22)
+            p.fillRect(r, band)
+            p.setPen(line)
+            p.drawLine(r.bottomLeft(), r.bottomRight())
+            f = QFont(option.font)
+            f.setPointSizeF(option.font.pointSizeF() * 0.82)
+            f.setBold(True)
+            f.setCapitalization(QFont.Capitalization.AllUppercase)
+            f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
+            p.setFont(f)
+            p.setPen(dim)
+            p.drawText(r.adjusted(12, 0, -8, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, v)
+            p.restore()
+            return
+        e = self.page.entries[v]
+        if option.state & QStyle.StateFlag.State_Selected:
+            p.fillRect(r, QColor(39, 174, 96, 50))
+        elif option.state & QStyle.StateFlag.State_MouseOver:
+            p.fillRect(r, QColor(127, 140, 141, 22))
+        p.setPen(line)
+        p.drawLine(r.bottomLeft(), r.bottomRight())
+        small = self._small(option.font)
+        sfm = QFontMetrics(small)
+        # the time
+        p.setFont(small)
+        p.setPen(dim)
+        p.drawText(QRect(r.left() + 12, r.top(), 46, r.height()),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, e.when.strftime("%H:%M"))
+        # the dot
+        c = QColor(e.dot)
+        p.setPen(c if e.hollow else Qt.PenStyle.NoPen)
+        p.setBrush(Qt.BrushStyle.NoBrush if e.hollow else c)
+        p.drawEllipse(r.left() + 62, r.center().y() - 4, 8, 8)
+        left = r.left() + 80
+        right = r.right() - 14
+        # at the right
+        if e.right:
+            lr = self.link_rect(r, e, option.font)
+            if e.link:
+                color = pal.link().color()
+                if self.page.hover_link == v:
+                    small.setUnderline(True)
+            else:
+                color = QColor(e.right_color) if e.right_color else dim
+            p.setFont(small)
+            p.setPen(color)
+            p.drawText(lr, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, e.right)
+            small.setUnderline(False)
+            right = lr.left() - 12
+        room = max(20, right - left)
+        bold = QFont(option.font)
+        bold.setBold(True)
+        p.setFont(bold)
+        p.setPen(pal.text().color())
+        p.drawText(QRect(left, r.top() + 6, room, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                   QFontMetrics(bold).elidedText(e.title, Qt.TextElideMode.ElideRight, room))
+        p.setFont(small)
+        p.setPen(dim)
+        p.drawText(QRect(left, r.top() + 26, room, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                   sfm.elidedText(e.line, Qt.TextElideMode.ElideRight, room))
+        p.restore()
+
+
 # ------------------------------------------------------------------ the card
-class TxCard(QWidget):
+class NumberBox(QFrame):
+    """A big number and what it counts under it ('2.913' / 'updated')."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("numbox")
+        self.setStyleSheet("QFrame#numbox { border: 1px solid rgba(127, 140, 141, 0.35); border-radius: 8px;"
+                           " background: palette(base); }")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(10, 8, 10, 8)
+        v.setSpacing(0)
+        self.num = heading("", 1.55, self)
+        self.num.setTextFormat(Qt.TextFormat.PlainText)
+        self.word = muted("", self, wrap=False)
+        f = self.word.font()
+        f.setPointSizeF(f.pointSizeF() * 0.92)
+        self.word.setFont(f)
+        v.addWidget(self.num)
+        v.addWidget(self.word)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setMinimumWidth(70)
+
+    def set(self, n, word):
+        self.num.setText(number(n))
+        self.word.setText(word)
+        self.setToolTip(f"{number(n)} {word}")
+
+
+class CommandLine(ElidedLabel):
+    """A command, in monospace on a light grey band, shortened with "…" (the whole one in its tooltip)."""
+
+    def __init__(self, parent=None):
+        super().__init__("", parent)
+        self.setFont(mono())
+        self.setContentsMargins(7, 3, 7, 3)
+        self.setObjectName("cmdline")
+        self.setStyleSheet("QLabel#cmdline { background: rgba(127, 140, 141, 0.12); border-radius: 4px; }")
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+
+    def set_full_text(self, text):
+        super().set_full_text(text)
+        full = self.full_text()
+        self.setToolTip(full if len(full) <= TIP_MAX else full[:TIP_MAX] + " …")
+
+    def _elide(self):
+        self.setText(self.fontMetrics().elidedText(self.full_text(), Qt.TextElideMode.ElideRight,
+                                                   max(20, self.contentsRect().width())))
+
+
+def small_caps(text, parent=None):
+    lbl = QLabel(text, parent)
+    f = lbl.font()
+    f.setBold(True)
+    f.setPointSizeF(f.pointSizeF() * 0.82)
+    f.setCapitalization(QFont.Capitalization.AllUppercase)
+    f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
+    lbl.setFont(f)
+    lbl.setStyleSheet("color: palette(placeholder-text);")
+    return lbl
+
+
+class EntryCard(QWidget):
+    """The card of the chosen row: the same widgets for every kind of row, shown or hidden (nothing is created or
+    deleted while browsing)."""
+
     def __init__(self, page, parent=None):
         super().__init__(parent)
         self.page = page
-        self.tx = None
-        v = QVBoxLayout(self)
+        self.entry = None
+        v = self.v = QVBoxLayout(self)
         v.setContentsMargins(4, 2, 4, 2)
         v.setSpacing(10)
-        top = QHBoxLayout()
-        self.icon = QLabel(self)
-        self.icon.setFixedSize(48, 48)
-        top.addWidget(self.icon, 0, Qt.AlignmentFlag.AlignTop)
+        self.placeholder = muted(_("Choose a change on the left to see what it did."), self)
+        v.addWidget(self.placeholder)
         names = QVBoxLayout()
         names.setSpacing(2)
         self.title = heading("", 1.3, self)
@@ -647,8 +987,23 @@ class TxCard(QWidget):
         self.how.setTextFormat(Qt.TextFormat.PlainText)
         names.addWidget(self.title)
         names.addWidget(self.how)
-        top.addLayout(names, 1)
-        v.addLayout(top)
+        v.addLayout(names)
+
+        self.boxes_w = QWidget(self)
+        bh = QHBoxLayout(self.boxes_w)
+        bh.setContentsMargins(0, 0, 0, 0)
+        bh.setSpacing(8)
+        self.boxes = [NumberBox(self.boxes_w) for _i in range(3)]
+        for b in self.boxes:
+            bh.addWidget(b, 1)
+        v.addWidget(self.boxes_w)
+
+        self.callout = plain_label("", self)
+        self.callout.setStyleSheet(INFO_BOX)
+        f = self.callout.font()
+        f.setBold(True)
+        self.callout.setFont(f)
+        v.addWidget(self.callout)
 
         self.grid_box = QWidget(self)
         self.grid = QGridLayout(self.grid_box)
@@ -678,29 +1033,66 @@ class TxCard(QWidget):
                                    " padding: 4px 6px; background: palette(base); }")
         v.addWidget(self.changes, 1)  # it takes the room there is, and scrolls when it is not enough
 
-        self.command = command_label("", self)
-        v.addWidget(self.command)
+        self.cmd_title = small_caps(_("The commands"), self)
+        v.addWidget(self.cmd_title)
+        cmds = QVBoxLayout()
+        cmds.setSpacing(4)
+        self.cmd_lines = [CommandLine(self) for _i in range(COMMANDS_SHOWN)]
+        for c in self.cmd_lines:
+            cmds.addWidget(c)
+        v.addLayout(cmds)
+        self.cmd_more = muted("", self)
+        v.addWidget(self.cmd_more)
+
+        snaps = QHBoxLayout()
+        snaps.setSpacing(10)
+        self.snap_line = muted("", self)
+        self.snap_line.setTextFormat(Qt.TextFormat.PlainText)
+        self.snap_link = QLabel(self)
+        self.snap_link.setText(f'<a href="snapshots">{_("Show them in Snapshots ›")}</a>')
+        self.snap_link.setToolTip(_("Shows this change's snapshots, with “Compare the files…” and “Undo this "
+                                    "change…”."))
+        self.snap_link.linkActivated.connect(lambda _h: self.page.show_snapshots_of(self.entry))
+        snaps.addWidget(self.snap_line, 1)
+        snaps.addWidget(self.snap_link)
+        v.addLayout(snaps)
+
         self.note = muted("", self)
         self.note.setTextFormat(Qt.TextFormat.PlainText)
         v.addWidget(self.note)
         self.info = plain_label("", self)
         self.info.setStyleSheet(INFO_BOX)
         v.addWidget(self.info)
-        v.addStretch(0)  # what the list of changes does not need
+        self.stretch = QWidget(self)  # what the list of changes does not need: between the facts and the buttons
+        self.stretch.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+        v.addWidget(self.stretch, 1)
+
+        btns = FlowLayout(spacing=8)  # wraps: in German "Diese Änderung rückgängig machen …" is long
+        # a change made with Zypp Desk
+        self.b_show = button(_("Show what it did"), "view-list-details", self.page.show_operation)
+        self.b_show.setToolTip(_("Shows every package this change installed, removed or updated, and its commands, "
+                                 "in the list of changes made with Zypp Desk. Nothing changes."))
+        self.b_undo = button(_("Undo…"), "edit-undo", self.page.undo_operation)
+        # a change of zypper's history, or a pair of snapshots: snapper
+        self.b_compare = button(_("Compare the files…"), "document-compare", self.page.compare)
+        self.b_snap_undo = button(_("Undo this change…"), "edit-undo", self.page.undo)
+        for b in (self.b_show, self.b_undo, self.b_compare, self.b_snap_undo):
+            btns.addWidget(b)
+        v.addLayout(btns)
+        self.undo_means = muted(_("Undoing prepares the opposite in the prepared changes. Earlier versions that no "
+                                  "repository has any more cannot be brought back."), self)
+        v.addWidget(self.undo_means)
         self.undo_cmd = command_label("", self)
         v.addWidget(self.undo_cmd)
-        btns = QHBoxLayout()
-        self.b_compare = button(_("Compare the files…"), "document-compare", self.page.compare)
-        self.b_undo = button(_("Undo this change…"), "edit-undo", self.page.undo)
-        btns.addWidget(self.b_compare, 1)
-        btns.addWidget(self.b_undo, 1)
-        v.addLayout(btns)
-        self.placeholder = muted(_("Choose a change on the left to see what it did."), self)
-        v.insertWidget(0, self.placeholder)
-        self.show_tx(None)
+        self.parts = (self.title, self.how, self.boxes_w, self.callout, self.grid_box, self.changes, self.cmd_title,
+                      *self.cmd_lines, self.cmd_more, self.snap_line, self.snap_link, self.note, self.info,
+                      self.b_show, self.b_undo, self.b_compare, self.b_snap_undo, self.undo_means,
+                      self.undo_cmd)
+        self.show_entry(None)
 
+    # ---- pieces
     def _kv(self, rows):
-        """Name: value lines (the same labels are reused: nothing is created or deleted while browsing)."""
+        """Name: value lines (the same labels are reused)."""
         while len(self._kv_labels) < len(rows):
             i = len(self._kv_labels)
             key = muted("", self.grid_box, wrap=False)
@@ -715,6 +1107,23 @@ class TxCard(QWidget):
             key.setVisible(i < len(rows))
             value.setVisible(i < len(rows))
         self.grid_box.setVisible(bool(rows))
+
+    def _boxes(self, up, new, gone):
+        for b, (kind, n) in zip(self.boxes, (("changed", up), ("installed", new), ("removed", gone))):
+            b.set(n, count_word(kind, n))
+        self.boxes_w.setVisible(True)
+
+    def _commands(self, commands):
+        commands = [c for c in commands if c]
+        for i, c in enumerate(self.cmd_lines):
+            c.set_full_text(commands[i] if i < len(commands) else "")
+            c.setVisible(i < len(commands))
+        more = len(commands) - COMMANDS_SHOWN
+        self.cmd_more.setText(ngettext("and {n} more: “Show what it did” has them all",
+                                       "and {n} more: “Show what it did” has them all", more).format(n=more)
+                              if more > 0 else "")
+        self.cmd_more.setVisible(more > 0)
+        self.cmd_title.setVisible(bool(commands))
 
     def _fill_changes(self, tx):
         t = self.changes
@@ -762,6 +1171,7 @@ class TxCard(QWidget):
         t.setMinimumHeight(min(rows, 4) * rh + 14)
         t.setMaximumHeight(rows * rh + 14)
         t.setVisible(rows > 0)
+        return rows > 0
 
     def _fit_columns(self):
         w = self.changes.viewport().width()
@@ -772,66 +1182,141 @@ class TxCard(QWidget):
             self._fit_columns()
         return False
 
-    def show_tx(self, tx):
-        self.tx = tx
-        for w in (self.icon, self.title, self.how, self.grid_box, self.changes, self.command, self.note, self.info,
-                  self.undo_cmd, self.b_compare, self.b_undo):
-            w.setVisible(tx is not None)
-        self.placeholder.setVisible(tx is None)
-        if tx is None:
-            return
+    def _snapper_buttons(self, pre, post):
+        """Compare and undo with snapper, for a pair of snapshots (pre, post); hidden without one."""
         page = self.page
-        i = page.txs.index(tx)
-        title, _line, _kind = page.desc[i]
-        self.icon.setPixmap(page.tx_icon(i).pixmap(48, 48))
-        self.title.setText(title)
-        self.how.setText(how_text(tx, when_text(tx.start)))
-        rows = []
-        pre, post = tx.pre, tx.post
-        if pre and post:
-            rows.append((_("Snapshots"), _("#{pre} before · #{post} after").format(pre=pre, post=post)))
-        elif pre:
-            rows.append((_("Snapshots"), _("#{pre} before").format(pre=pre)))
-        if tx.changes:
-            rows.append((_("Packages"), count_text(tx.counts())))
-        if tx.repos:
-            r = tx.repos[0]
-            if len(tx.repos) == 1:
-                rows.append((_("Repository"), r.alias))
-                if r.kind in ("radd", "rurl") and r.detail:
-                    rows.append((_("Address"), r.detail))
-        self._kv(rows)
-        self._fill_changes(tx)
-        self.command.setText(tx.display_command)
-        self.command.setVisible(bool(tx.display_command))
-        if not tx.display_command:
-            self.command.setText("")
-
-        # snapshots
-        note = page.snapshot_note(tx)
-        self.note.setText(note)
-        self.note.setVisible(bool(note))
         can = bool(pre and post and page.info is not None)
+        self.undo_cmd.setText(Step("snapper-undo", [str(pre), str(post)]).display() if can else "")
+        for w in (self.undo_cmd, self.b_compare, self.b_snap_undo):
+            w.setVisible(can)
         if pre and page.info is not None:
             self.info.setText(_("If the computer does not start after a change, choose snapshot #{pre} in the boot "
                                 "menu. Once it has started, “Keep snapshot #{pre}…” will appear here.").format(pre=pre))
             self.info.show()
-        else:
-            self.info.hide()
-        self.undo_cmd.setText(Step("snapper-undo", [str(pre), str(post)]).display() if can else "")
-        for w in (self.undo_cmd, self.b_compare, self.b_undo):
-            w.setVisible(can)
-        if can:
-            self.b_compare.setToolTip(_("Lists the files snapper saw change between #{pre} and #{post}, in a window. "
-                                        "It asks for the administrator password. Nothing changes.").format(
-                pre=pre, post=post) + "\n" + Step("snapper-status", [str(pre), str(post)]).display())
+        if not can:
+            return
+        self.b_compare.setToolTip(_("Lists the files snapper saw change between #{pre} and #{post}, in a window. "
+                                    "It asks for the administrator password. Nothing changes.").format(
+            pre=pre, post=post) + "\n" + Step("snapper-status", [str(pre), str(post)]).display())
         # started from an older snapshot (read-only): nothing can be put back until it is kept or left
         booted_old = snapper.boot_state(page.info) is not None
-        self.b_undo.setEnabled(not booted_old)
-        self.b_undo.setToolTip(_("Not now: the computer is running from an older snapshot (see the band above).")
-                               if booted_old else
-                               _("Asks first, then puts the system files back as they were in snapshot #{pre}, "
-                                 "now.").format(pre=pre) + "\n" + self.undo_cmd.text() if can else "")
+        self.b_snap_undo.setEnabled(not booted_old)
+        self.b_snap_undo.setToolTip(
+            _("Not now: the computer is running from an older snapshot (see the band above).") if booted_old else
+            _("Asks first, then puts the system files back as they were in snapshot #{pre}, now.").format(pre=pre)
+            + "\n" + self.undo_cmd.text())
+
+    # ---- the card of a row
+    def show_entry(self, e):
+        self.entry = e
+        for w in self.parts:
+            w.setVisible(False)
+        self.placeholder.setVisible(e is None)
+        if e is None:
+            return
+        self.title.setText(e.title)
+        self.title.show()
+        self.how.show()
+        self.v.setStretchFactor(self.stretch, 1)
+        if e.kind == "op":
+            self._show_op(e)
+        elif e.kind == "tx":
+            self._show_tx(e)
+        else:
+            self._show_snap(e)
+
+    def _show_op(self, e):
+        op = e.op
+        self.how.setText(f"{when_text(e.when)} · {outcome_text(op.get('outcome'))}")
+        up, new, gone = op_counts(op)
+        self._boxes(up, new, gone)
+        if new_kernel(x[0] for x in op.get("installed") or []):
+            self.callout.setText(_("It installed a new kernel: a restart was needed."))
+            self.callout.show()
+        self._commands(list(op.get("commands") or []))
+        if e.pre:
+            self.snap_line.setText(_("Snapshots") + ": " + (
+                _("#{pre} before · #{post} after").format(pre=e.pre, post=e.post) if e.post
+                else _("#{pre} before").format(pre=e.pre)))
+            self.snap_line.show()
+            self.snap_link.show()
+        undone = bool(op.get("undone_by"))
+        from .operations import UNDO_TIP
+        self.b_undo.setEnabled(not undone)
+        self.b_undo.setToolTip(_("Already undone.") if undone else UNDO_TIP())
+        for w in (self.b_show, self.b_undo, self.undo_means):
+            w.show()
+
+    def _show_tx(self, e):
+        tx, page = e.tx, self.page
+        self.how.setText(how_text(tx, when_text(tx.start)))
+        counts = tx.counts()
+        if tx.changes:
+            self._boxes(counts.get("update", 0) + counts.get("downgrade", 0) + counts.get("reinstall", 0),
+                        counts.get("install", 0), counts.get("remove", 0))
+        if new_kernel(c.name for c in tx.changes if c.kind == "install"):
+            self.callout.setText(_("It installed a new kernel: a restart was needed."))
+            self.callout.show()
+        rows = []
+        if tx.pre and tx.post:
+            rows.append((_("Snapshots"), _("#{pre} before · #{post} after").format(pre=tx.pre, post=tx.post)))
+        elif tx.pre:
+            rows.append((_("Snapshots"), _("#{pre} before").format(pre=tx.pre)))
+        if tx.repos and len(tx.repos) == 1:
+            r = tx.repos[0]
+            rows.append((_("Repository"), r.alias))
+            if r.kind in ("radd", "rurl") and r.detail:
+                rows.append((_("Address"), r.detail))
+        self._kv(rows)
+        if self._fill_changes(tx):
+            self.v.setStretchFactor(self.stretch, 0)  # the list of changes takes the room first
+        self._commands([tx.display_command])
+        note = page.snapshot_note(tx)
+        self.note.setText(note)
+        self.note.setVisible(bool(note))
+        self._snapper_buttons(tx.pre, tx.post)
+
+    def _show_snap(self, e):
+        s = e.snap
+        when = snapshot_datetime(s)
+        how = when_text(when) if when else s.date_text
+        self.how.setText(how + (" · " + s.user if s.user and s.user != "root" else ""))
+        rows = []
+        if e.post is not None or s.type == "pre":
+            rows.append((_("Snapshots"), _("#{pre} before · #{post} after").format(pre=e.pre, post=e.post)
+                         if e.post else _("#{pre} before").format(pre=e.pre)))
+        else:
+            rows.append((_("Snapshot"), f"#{s.number} · {snapshot_kind_text(s)}"))
+        if s.description:
+            rows.append((_("Description"), s.description))
+        if e.tx is not None and e.tx.changes:
+            rows.append((_("Packages"), count_text(e.tx.counts())))
+        if s.used_space is not None:
+            rows.append((_("Room on the disk"), QLocale().formattedDataSize(int(s.used_space), 1)))
+        flags = []
+        if s.active:
+            flags.append(_("the computer runs from it now"))
+        if s.default:
+            flags.append(_("the computer starts from it"))
+        if flags:
+            rows.append((_("Now"), "; ".join(flags)))
+        self._kv(rows)
+        if e.post is None and s.type == "pre":
+            self.note.setText(_("This change did not finish: there is no snapshot from after it, so it cannot be "
+                                "compared or undone from here."))
+            self.note.show()
+        self._snapper_buttons(e.pre, e.post)
+
+
+class _ClickLabel(QLabel):
+    """The words of the switch: a click on them turns it too."""
+
+    clicked = Signal()
+
+    def mouseReleaseEvent(self, ev):
+        if ev.button() == Qt.MouseButton.LeftButton and self.rect().contains(ev.position().toPoint()):
+            self.clicked.emit()
+        super().mouseReleaseEvent(ev)
 
 
 # ------------------------------------------------------------------ the page
@@ -840,21 +1325,95 @@ class HistoryPage(Page):
     title = _("History")
     icon_name = "view-history"
 
+    FILTERS = ("all", "update", "install", "remove", "snapshots")
+
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
-        self.loaded = True  # reading needs the password: only on request
-        self.txs = []        # newest first
-        self.desc = []       # (title, line, icon kind) of each transaction
-        self._search = []    # the words the filter looks in, of each transaction
-        self.info = None     # snapper.SnapperInfo when snapper's list was read
+        self.ops = []             # what Zypp Desk changed (operations.load_all), newest first
+        self._ops_stamp = None
+        self._ops_loading = False
+        self.txs = []             # zypper's history, newest first, once read (it needs the password)
+        self.desc = []            # (title, line, kind) of each transaction
+        self.info = None          # snapper.SnapperInfo when snapper's list was read
         self.snap_state = "unknown"  # absent, ok, none (no root config), failed
         self.snap_error = ""
         self.oldest = None
-        self._icons = {}
+        self.hist_loaded = False  # zypper's history and snapper's list have been read
+        self.hist_time = None
+        self.reading = False
+        self.op_txs = {}          # change id → its transactions of zypper's history
+        self.entries = []
+        self.filter = "all"
         self._filter_text = ""
         self._show_empty = False
+        self._read_error = ""
+        self.hover_link = None
+        self._split_moved = False
+
+        # ------------------------------------------------ the header: the pills, and at the right the switch
+        self.pills = {}
+        self._group = QButtonGroup(self)
+        self._group.setExclusive(True)
+        from .frame import SECTION_STYLE
+        for key, text, tip in (
+                ("all", pgettext("history filter", "All"), _("Every change")),
+                ("update", pgettext("history filter", "Updates"), _("Only the changes that updated packages")),
+                ("install", pgettext("history filter", "Installed"),
+                 _("Only the changes that installed new packages")),
+                ("remove", pgettext("history filter", "Removed"), _("Only the changes that removed packages")),
+                ("snapshots", pgettext("history filter", "Snapshots"),
+                 _("The snapshots snapper took of the system: around each change of packages, by hand and every "
+                   "hour. Reading them asks for the administrator password."))):
+            b = QToolButton()
+            b.setText(text)
+            b.setToolTip(tip)
+            b.setCheckable(True)
+            b.setStyleSheet(SECTION_STYLE)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _c=False, k=key: self.set_filter(k))
+            self._group.addButton(b)
+            self.pills[key] = b
+        self.pills["all"].setChecked(True)
+
+        # one widget at the right of the header (its parts show and hide inside it)
+        self.actions = QWidget()
+        ah = QHBoxLayout(self.actions)
+        ah.setContentsMargins(0, 0, 0, 0)
+        ah.setSpacing(8)
+        from .zyppconf import Switch
+        self.switch_box = QWidget(self.actions)
+        sh = QHBoxLayout(self.switch_box)
+        sh.setContentsMargins(0, 0, 0, 0)
+        sh.setSpacing(8)
+        self.switch_label = _ClickLabel(_("Show also what was done with zypper outside Zypp Desk"), self.switch_box)
+        self.switch_label.setStyleSheet("color: palette(placeholder-text);")
+        self.switch = Switch(self.switch_box)
+        tip = _("Adds zypper's own history (/var/log/zypp/history) to the list: what was done from a terminal, with "
+                "YaST or with Discover, and the older changes Zypp Desk no longer keeps. Only root can read it, so "
+                "it asks for the administrator password once. Nothing changes.")
+        for w in (self.switch_label, self.switch):
+            w.setToolTip(tip)
+        self.switch.setAccessibleName(self.switch_label.text())
+        self.switch_label.clicked.connect(self.switch.toggle)
+        self.switch.toggled.connect(self._switched)
+        sh.addWidget(self.switch_label)
+        sh.addWidget(self.switch)
+        ah.addWidget(self.switch_box)
+        # with snapper's "root" configuration, in Snapshots: both open a question first
+        self.b_take = button(_("Take a snapshot…"), "camera-photo", self.take_snapshot, parent=self.actions)
+        self.b_take.setToolTip(_("Asks first, then saves the system as it is now in a snapshot, which snapper keeps "
+                                 "until you delete it. It asks for the administrator password."))
+        self.b_limits = button(_("How many are kept…"), "configure", self.snapshot_limits, parent=self.actions)
+        self.b_limits.setToolTip(_("Shows how many snapshots snapper keeps before it deletes the oldest ones, and "
+                                   "lets you change it. Reading them asks for the administrator password; nothing "
+                                   "changes until you save."))
+        ah.addWidget(self.b_take)
+        ah.addWidget(self.b_limits)
+        self.b_take.hide()
+        self.b_limits.hide()
 
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 8, 10, 8)
         # ------------------------------------------------ the band: started from an older snapshot
         self.banner = QFrame(self)
         self.banner.setObjectName("bootbanner")
@@ -879,112 +1438,117 @@ class HistoryPage(Page):
         self.banner.hide()
         lay.addWidget(self.banner)
 
-        self.stack = QStackedWidget(self)
-        lay.addWidget(self.stack, 1)
-
-        # with snapper's "root" configuration (header_actions): both open a question first
-        self.b_take = button(_("Take a snapshot…"), "camera-photo", self.take_snapshot)
-        self.b_take.setToolTip(_("Asks first, then saves the system as it is now in a snapshot, which snapper keeps "
-                                 "until you delete it. It asks for the administrator password."))
-        self.b_limits = button(_("How many are kept…"), "configure", self.snapshot_limits)
-        self.b_limits.setToolTip(_("Shows how many snapshots snapper keeps before it deletes the oldest ones, and "
-                                   "lets you change it. Reading them asks for the administrator password; nothing "
-                                   "changes until you save."))
-
-        # ------------------------------------------------ before loading
-        empty = Card(None, self)
-        column = QWidget(empty)
-        column.setMaximumWidth(560)
-        ev = QVBoxLayout(column)
-        ev.setSpacing(10)
-        ei = QLabel(column)
-        ei.setPixmap(icon("view-history").pixmap(64, 64))
-        ei.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        ev.addWidget(ei)
-        et = heading(_("The history needs the administrator password"), 1.2, column)
-        et.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        et.setWordWrap(True)
-        ev.addWidget(et)
-        self.empty_text = muted(self._empty_explanation(), column)
-        self.empty_text.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        ev.addWidget(self.empty_text)
-        self.empty_error = plain_label("", column)
-        self.empty_error.setStyleSheet("color: #da4453;")
-        self.empty_error.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.empty_error.hide()
-        ev.addWidget(self.empty_error)
-        # reading only (the password is asked once): the most common action of this page, nothing changes
-        self.b_load_big = button(_("Load the history"), "view-refresh", self.load, primary=True)
-        self.b_load_big.setToolTip(self._load_tip())
-        # the header's button lives as long as the page (the window takes it away and puts it back)
-        self.b_load = button(_("Load the history"), "view-refresh", self.load)
-        self.b_load.setToolTip(self._load_tip())
-        ev.addWidget(self.b_load_big, 0, Qt.AlignmentFlag.AlignHCenter)
-        middle = QHBoxLayout()
-        middle.addStretch(1)
-        middle.addWidget(column, 3)
-        middle.addStretch(1)
-        empty.lay.addStretch(1)
-        empty.lay.addLayout(middle)
-        empty.lay.addStretch(2)
-        self.stack.addWidget(empty)
-
         # ------------------------------------------------ the list | the card
         lc = Card(None, self)
-        lc.lay.setContentsMargins(12, 10, 12, 10)
-        # the filter over the list it filters, as in Applications, Repositories and Languages (B9)
-        f = QLineEdit(self)
-        f.setPlaceholderText(_("Filter by package or word…"))
-        f.setClearButtonEnabled(True)
-        f.addAction(icon("edit-find", "search"), QLineEdit.ActionPosition.LeadingPosition)
-        f.setToolTip(_("Shows only the changes that touch a package, a repository or a word"))
-        f.textChanged.connect(self._set_filter)
-        lc.lay.addWidget(f)
-        self.list = QListWidget(self)
+        lc.lay.setContentsMargins(0, 0, 0, 0)
+        lc.lay.setSpacing(0)
+        top = QHBoxLayout()
+        top.setContentsMargins(8, 8, 8, 6)
+        self.find = QLineEdit(lc)
+        self.find.setPlaceholderText(_("Filter by package or word…"))
+        self.find.setClearButtonEnabled(True)
+        self.find.addAction(icon("edit-find", "search"), QLineEdit.ActionPosition.LeadingPosition)
+        self.find.setToolTip(_("Shows only the changes that touch a package, a repository or a word"))
+        self.find.textChanged.connect(self._set_filter_text)
+        top.addWidget(self.find)
+        lc.lay.addLayout(top)
+        self.list_stack = QStackedWidget(lc)
+        self.list = QListWidget(lc)
         self.list.setFrameShape(QFrame.Shape.NoFrame)
-        self.list.setItemDelegate(TxDelegate(self))
+        self.list.setItemDelegate(EntryDelegate(self))
         self.list.setMouseTracking(True)
         self.list.setUniformItemSizes(False)
-        self.list.setStyleSheet("QListWidget { background: transparent; }")
+        self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.list.setStyleSheet("QListWidget { background: transparent; } QListWidget::item:selected "
+                                "{ background: transparent; }")
         self.list.currentItemChanged.connect(lambda cur, _p: self._show(cur))
-        lc.lay.addWidget(self.list, 1)
-        self.list_note = muted("", self)
-        self.list_note.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.list_note.hide()
-        lc.lay.addWidget(self.list_note, 1)  # in the place of the list when nothing is shown
-        foot = QHBoxLayout()
-        self.count_lbl = muted("", self, wrap=False)
-        self.empty_box = QCheckBox("", self)
+        self.list.viewport().installEventFilter(self)
+        self.list_stack.addWidget(self.list)
+        # in the place of the list: nothing to show, or the snapshots before reading them
+        note_page = QWidget(lc)
+        nv = QVBoxLayout(note_page)
+        nv.setContentsMargins(24, 24, 24, 24)
+        nv.addStretch(1)
+        self.note_icon = QLabel(note_page)
+        self.note_icon.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        nv.addWidget(self.note_icon)
+        self.note_title = heading("", 1.15, note_page)
+        self.note_title.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.note_title.setWordWrap(True)
+        nv.addWidget(self.note_title)
+        self.note_text = muted("", note_page)
+        self.note_text.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.note_text.setMaximumWidth(520)
+        row = QHBoxLayout()  # centred without an alignment flag: with one, a wrapped label gets too little height
+        row.addStretch(1)
+        row.addWidget(self.note_text, 20)
+        row.addStretch(1)
+        nv.addLayout(row)
+        self.b_read = button(_("Read the snapshots"), "view-refresh", self.load, parent=note_page)
+        self.b_read.setToolTip(_("Reads snapper's list and zypper's history. It asks for the administrator "
+                                 "password. Nothing changes."))
+        nv.addWidget(self.b_read, 0, Qt.AlignmentFlag.AlignHCenter)
+        nv.addStretch(2)
+        self.list_stack.addWidget(note_page)
+        lc.lay.addWidget(self.list_stack, 1)
+        # under the list, only with zypper's history: what changed nothing, when it was read, read it again
+        self.foot = QWidget(lc)
+        fh = QHBoxLayout(self.foot)
+        fh.setContentsMargins(10, 4, 8, 6)
+        self.empty_box = QCheckBox("", self.foot)
+        self.empty_box.setToolTip(_("zypper also writes the commands that changed nothing (a refresh, a "
+                                    "simulation, a download only)."))
         self.empty_box.toggled.connect(self._set_show_empty)
-        foot.addWidget(self.empty_box)
-        foot.addStretch(1)
-        foot.addWidget(self.count_lbl)
-        lc.lay.addLayout(foot)
+        fh.addWidget(self.empty_box)
+        self.foot_note = muted("", self.foot)
+        self.foot_note.setTextFormat(Qt.TextFormat.PlainText)
+        fh.addWidget(self.foot_note, 1)
+        self.b_again = button(_("Load the history again"), "view-refresh", self.load, parent=self.foot)
+        self.b_again.setToolTip(self._load_tip())
+        fh.addWidget(self.b_again)
+        lc.lay.addWidget(self.foot)
+        self.foot.hide()
 
         dc = Card(None, self)
-        dc.lay.setContentsMargins(14, 14, 14, 14)
-        self.card = TxCard(self, dc)
+        dc.lay.setContentsMargins(16, 14, 16, 14)
+        self.card = EntryCard(self, dc)
         dc.lay.addWidget(self.card)
-        split = QSplitter(Qt.Orientation.Horizontal, self)
-        split.addWidget(lc)
-        split.addWidget(dc)
-        split.setStretchFactor(0, 3)
-        split.setStretchFactor(1, 2)
-        split.setSizes([620, 460])
-        split.setChildrenCollapsible(False)
-        self.stack.addWidget(split)
-        # one "Load the history" at a time: while the big one is in the middle of the page, the header has none
-        self.stack.currentChanged.connect(lambda i: self.b_load.setVisible(i != 0))
+        dc.setMinimumWidth(340)
+        self.split = RoomSplitter(Qt.Orientation.Horizontal, self)
+        self.split.addWidget(lc)
+        self.split.addWidget(dc)
+        self.split.setStretchFactor(0, 1)
+        self.split.setStretchFactor(1, 0)
+        self.split.setChildrenCollapsible(False)
+        self.split.splitterMoved.connect(lambda *_a: setattr(self, "_split_moved", True))
+        lay.addWidget(self.split, 1)
+
+        # a change kept while the page is open shows at once
+        self.watcher = QFileSystemWatcher(self)
+        self.watcher.directoryChanged.connect(lambda _p: self._ops_timer.start())
+        self._ops_timer = QTimer(self)
+        self._ops_timer.setSingleShot(True)
+        self._ops_timer.setInterval(400)
+        self._ops_timer.timeout.connect(lambda: self._load_ops(force=True))
 
     # ------------------------------------------------ header
+    def header_filters(self):
+        snaps = snapper.has_root_config()
+        if not snaps and self.filter == "snapshots":
+            self.set_filter("all")
+        return [self.pills[k] for k in self.FILTERS if k != "snapshots" or snaps]
+
     def header_actions(self):
-        from .operations import OperationsDialog
-        ops = button(_("Zypp Desk changes…"), "edit-undo", lambda: OperationsDialog.open(self.ctx, self))
-        ops.setToolTip(_("Every change made with Zypp Desk that installed, removed or updated packages, with what "
-                         "it did and “Undo…”"))
-        self.b_load.setVisible(self.stack.currentIndex() != 0)
-        snaps = [self.b_take, self.b_limits] if snapper.has_root_config() else []
-        return [ops, *snaps, self.b_load]
+        self._show_actions()
+        return [self.actions]
+
+    def _show_actions(self):
+        snaps = self.filter == "snapshots"
+        self.switch_box.setVisible(not snaps)
+        can = snaps and snapper.has_root_config()
+        self.b_take.setVisible(can)
+        self.b_limits.setVisible(can)
+        self.actions.updateGeometry()
 
     @staticmethod
     def _load_tip():
@@ -994,36 +1558,94 @@ class HistoryPage(Page):
             text += " " + _("The list of snapshots is read at the same time.")
         return text
 
-    def _empty_explanation(self):
-        text = _("zypper writes what it changes to /var/log/zypp/history, which only root can read. Nothing is "
-                 "loaded until you ask, and then the password is asked once.")
-        if snapper.snapper_installed():
-            text += " " + _("The list of snapshots is read at the same time.")
-        return text
+    # ------------------------------------------------ Zypp Desk's changes (no password)
+    def activated(self):
+        self.loaded = True
+        self._load_ops()
 
-    # ------------------------------------------------ loading
+    def reload(self):
+        self._load_ops(force=True)
+
+    def _ops_folder_stamp(self):
+        f = operations.folder()
+        try:
+            st = os.stat(f)
+            return (str(f), st.st_mtime_ns, st.st_nlink)
+        except OSError:
+            return (str(f), None, None)
+
+    def _load_ops(self, force=False):
+        stamp = self._ops_folder_stamp()
+        folder = stamp[0]
+        if stamp[1] is not None and folder not in self.watcher.directories():
+            for d in self.watcher.directories():
+                self.watcher.removePath(d)  # another computer: its own folder
+            self.watcher.addPath(folder)
+        if self._ops_loading or (not force and stamp == self._ops_stamp):
+            return
+        self._ops_loading = True
+        run_async(operations.load_all, on_done=lambda ops, err, st=stamp: self._ops_loaded(ops, err, st))
+
+    def _ops_loaded(self, ops, err, stamp):
+        self._ops_loading = False
+        self._ops_stamp = stamp
+        self.ops = [o for o in (ops or []) if isinstance(o.get("time"), (int, float))]
+        self._match()
+        self._fill()
+
+    def _match(self):
+        self.op_txs = match_operations(self.ops, self.txs) if self.txs else {}
+
+    # ------------------------------------------------ zypper's history and the snapshots (the password)
+    def _switched(self, on):
+        if on and not self.hist_loaded and not self.reading:
+            self.load()
+        self._fill()
+
     def load(self):
+        if self.reading:
+            return
         hist = Step("history", [], capture=True)
         steps = [hist]
         snap = None
         if snapper.snapper_installed():
             snap = Step("snapper-list", [], capture=True, cond="always", lang="C")
             steps.append(snap)
-        self.ctx.run(steps, _("Read the history"), on_done=lambda ok: self._read(hist, snap))
+        self.reading = True
+        self._reading_shown()
+        if self.ctx.run(steps, _("Read the history"), on_done=lambda ok: self._read(hist, snap)) is False:
+            self.reading = False  # something else runs: nothing was started
+            self._reading_shown()
+            self._not_read(_("Zypp Desk is busy with something else: try again when it has finished."))
+
+    def _reading_shown(self):
+        self.b_read.setEnabled(not self.reading)
+        self.b_again.setEnabled(not self.reading)
+        if self.reading:
+            self.foot_note.setText(_("Reading zypper's history…"))
+        self._fill()
+
+    def _not_read(self, msg):
+        """It could not be read: the switch goes back off, and the bottom of the list (or the place of the
+        snapshots) says why."""
+        if not self.hist_loaded and self.switch.isChecked():
+            self.switch.blockSignals(True)
+            self.switch.setChecked(False)
+            self.switch.blockSignals(False)
+        self._read_error = msg
+        self._fill()
 
     def _read(self, hist, snap):
+        self.reading = False
+        self.b_read.setEnabled(True)
+        self.b_again.setEnabled(True)
         if hist.code != 0:
             if hist.code in PKEXEC_CANCELLED or hist.state == "skipped":
                 msg = _("The password was not given, so the history was not read.")
             else:
                 msg = _("The history could not be read (exit code {code}): look at the terminal.").format(
                     code=hist.code)
-            if not self.txs:
-                self.empty_error.setText(msg)
-                self.empty_error.show()
-                self.stack.setCurrentIndex(0)
-            else:
-                error_box(self, self.title, msg)
+            self._not_read(msg)
             return
         snap_text = None
         if snap is None:
@@ -1039,29 +1661,140 @@ class HistoryPage(Page):
             else:
                 self.snap_state = "failed"
             self.snap_error = out.splitlines()[-1] if out else ""
+        self.reading = True
         run_async(snapper.load, hist.output, snap_text, on_done=self._parsed)
 
     def _parsed(self, result, err):
+        self.reading = False
         if err:
-            error_box(self, self.title, _("The history could not be read: {error}").format(error=err))
+            self._not_read(_("The history could not be read: {error}").format(error=err))
             return
         txs, info, snap_err = result
-        if self.snap_state == "ok" and info is None:
+        if self.snap_state in ("ok", "unknown") and info is None and snap_err:
             self.snap_state, self.snap_error = "failed", snap_err
+        elif self.snap_state == "unknown" and info is not None:
+            self.snap_state = "ok"
         self.txs = txs
         self.info = info
         self.oldest = snapper.oldest_pre_epoch(info)
         self.desc = [describe(tx) for tx in txs]
-        self._search = [" ".join((d[0], d[1], tx.search_text())).lower() for d, tx in zip(self.desc, txs)]
-        self._icons = {}
-        self.empty_error.hide()
-        self.stack.setCurrentIndex(1)
-        self.b_load.setText(_("Load the history again"))
+        self.hist_loaded = True
+        self.hist_time = datetime.now()
+        self._read_error = ""
+        self._match()
         self._update_banner()
         self._fill()
 
-    # ------------------------------------------------ the list
-    def _set_filter(self, text):
+    # ------------------------------------------------ the rows
+    def _op_entry(self, op):
+        when = datetime.fromtimestamp(op["time"])
+        e = Entry("op", ("op", op.get("id")), when, op_title(op), op_line(op))
+        e.op = op
+        up, new, gone = op_counts(op)
+        e.cats = {k for k, n in (("update", up), ("install", new), ("remove", gone)) if n}
+        e.dot = outcome_color(op.get("outcome"))
+        if op.get("undone_by"):
+            e.right = _("undone")
+        else:
+            e.right, e.link = _("Undo…"), True
+        txs = self.op_txs.get(op.get("id")) or []
+        pres = [t for t in txs if t.pre]
+        if pres:
+            e.pre = pres[0].pre
+            e.post = pres[-1].post if pres[-1].post else None
+        e.search = " ".join([e.title, e.line, *op_names(op), *(op.get("commands") or [])]).lower()
+        return e
+
+    def _tx_entry(self, i):
+        tx = self.txs[i]
+        title, line, _kind = self.desc[i]
+        e = Entry("tx", ("tx", tx.start, tx.cmdline, len(tx.changes)), tx.start, title, line)
+        e.tx = tx
+        counts = tx.counts()
+        if counts.keys() & {"update", "downgrade", "reinstall"}:
+            e.cats.add("update")
+        if "install" in counts:
+            e.cats.add("install")
+        if "remove" in counts:
+            e.cats.add("remove")
+        e.dot, e.hollow = GREY, True
+        e.right = via_word(tx.via)
+        e.search = " ".join((title, line, tx.search_text())).lower()
+        return e
+
+    def _snap_entries(self):
+        info = self.info
+        if info is None:
+            return []
+        by_pre = {t.pre: (i, t) for i, t in enumerate(self.txs) if t.pre}
+        op_of = {}
+        for op in self.ops:
+            for t in self.op_txs.get(op.get("id")) or []:
+                if t.pre:
+                    op_of[t.pre] = op
+        out = []
+        paired = set()
+        for pre, post in info.pairs:
+            paired.add(pre.number)
+            if post is not None:
+                paired.add(post.number)
+            i, tx = by_pre.get(pre.number, (None, None))
+            op = op_of.get(pre.number)
+            title = op_title(op) if op else (self.desc[i][0] if tx is not None else _("Before and after a change"))
+            nums = f"#{pre.number} → #{post.number}" if post else f"#{pre.number} → ?"
+            # the numbers are at the right; snapper's own words for a pair ("zypp(zypper)") say nothing to a person
+            desc = pre.description if not pre.description.startswith("zypp(") else ""
+            line = desc or snapshot_kind_text(pre)
+            when = snapshot_datetime(pre) or datetime.fromtimestamp(0)
+            e = Entry("snap", ("snap", pre.number), when, title, line)
+            e.snap, e.pre, e.post, e.tx = pre, pre.number, post.number if post else None, tx
+            e.dot = BLUE if post else ORANGE
+            e.right, e.right_color = nums, BLUE
+            e.search = " ".join((title, line, tx.search_text() if tx is not None else "")).lower()
+            out.append(e)
+        for s in info.snapshots:
+            if s.number == 0 or s.number in paired or s.type != "single":
+                continue
+            own = s.description if s.description not in ("", "timeline") else ""
+            title = own or _("Snapshot #{n}").format(n=s.number)
+            line = snapshot_kind_text(s)
+            when = snapshot_datetime(s) or datetime.fromtimestamp(0)
+            e = Entry("snap", ("snap", s.number), when, title, line)
+            e.snap, e.pre = s, s.number
+            e.dot = GREEN if s.active else BLUE
+            e.right, e.right_color = f"#{s.number}", BLUE
+            e.search = " ".join((title, line)).lower()
+            out.append(e)
+        return out
+
+    def _build(self):
+        """The rows the pill, the switch and the boxes ask for, newest first."""
+        if self.filter == "snapshots":
+            rows = self._snap_entries()
+        else:
+            rows = [self._op_entry(op) for op in self.ops]
+            if self.switch.isChecked() and self.hist_loaded:
+                shown = {id(t) for ts in self.op_txs.values() for t in ts}
+                rows += [self._tx_entry(i) for i, t in enumerate(self.txs)
+                         if id(t) not in shown and (self._show_empty or not t.empty)]
+            if self.filter != "all":
+                rows = [e for e in rows if self.filter in e.cats]
+        t = self._filter_text.strip().lower()
+        if t:
+            rows = [e for e in rows if t in e.search]
+        rows.sort(key=lambda e: e.when, reverse=True)
+        return rows
+
+    def set_filter(self, key):
+        if key not in self.pills:
+            return
+        self.filter = key
+        if not self.pills[key].isChecked():
+            self.pills[key].setChecked(True)
+        self._show_actions()
+        self._fill()
+
+    def _set_filter_text(self, text):
         self._filter_text = text
         self._fill()
 
@@ -1070,20 +1803,16 @@ class HistoryPage(Page):
         self._fill()
 
     def _fill(self):
-        current = self.card.tx
-        # the same change stays chosen after filtering, and after loading again
-        cur_key = (current.start, current.cmdline, len(current.changes)) if current else None
-        t = self._filter_text.strip().lower()
+        if not hasattr(self, "card"):
+            return
+        current = self.card.entry
+        cur_key = current.key if current else None
+        self.entries = self._build()
         self.list.clear()
         today = date.today()
-        last_day, shown, select = None, 0, None
-        for i, tx in enumerate(self.txs):
-            if tx.empty and not self._show_empty:
-                continue
-            title, line, _kind = self.desc[i]
-            if t and t not in self._search[i]:
-                continue
-            d = tx.start.date()
+        last_day, select = None, None
+        for i, e in enumerate(self.entries):
+            d = e.when.date()
             if d != last_day:
                 hdr = QListWidgetItem()
                 hdr.setData(ROW_ROLE, day_label(d, today))
@@ -1092,22 +1821,13 @@ class HistoryPage(Page):
                 last_day = d
             it = QListWidgetItem()
             it.setData(ROW_ROLE, i)
-            it.setToolTip(f"{title}\n{line}")
+            it.setToolTip(f"{e.title}\n{e.line}")
             self.list.addItem(it)
-            shown += 1
-            if select is None and (current is None or (tx.start, tx.cmdline, len(tx.changes)) == cur_key):
+            if select is None and (cur_key is None or e.key == cur_key):
                 select = it
-        n_empty = sum(1 for tx in self.txs if tx.empty)
-        self.empty_box.setText(ngettext("Also show the command that changed nothing ({n})",
-                                        "Also show the commands that changed nothing ({n})", n_empty).format(n=n_empty))
-        self.empty_box.setVisible(n_empty > 0)
-        self.count_lbl.setText(ngettext("{n} change", "{n} changes", shown).format(n=shown))
-        if not self.txs:
-            self.list_note.setText(_("zypper has not written anything in its history yet."))
-        elif not shown:
-            self.list_note.setText(_("Nothing matches the filter."))
-        self.list_note.setVisible(not shown)
-        self.list.setVisible(bool(shown))
+        self._fill_foot()
+        if not self._note_if_empty():
+            self.list_stack.setCurrentIndex(0)
         if select is None:
             select = next((self.list.item(r) for r in range(self.list.count())
                            if isinstance(self.list.item(r).data(ROW_ROLE), int)), None)
@@ -1115,53 +1835,136 @@ class HistoryPage(Page):
             self.list.setCurrentItem(select)
             self.list.scrollToItem(select)
         else:
-            self.card.show_tx(None)
+            self.card.show_entry(None)
+
+    def _note_if_empty(self):
+        """In the place of the list when it shows nothing: why, and for the snapshots not read yet, the button
+        that reads them. True when the note shows."""
+        snaps = self.filter == "snapshots"
+        self.b_read.setVisible(False)
+        if snaps and not self.hist_loaded:
+            self.note_icon.setPixmap(icon("camera-photo", "view-history").pixmap(48, 48))
+            self.note_title.setText(_("The snapshots need the administrator password"))
+            text = _("snapper's list can only be read by root. Nothing is read until you ask, and then the "
+                     "password is asked once (zypper's history is read at the same time).")
+            err = getattr(self, "_read_error", "")
+            self.note_text.setText(text + ("\n\n" + err if err else ""))
+            self.b_read.setVisible(True)
+            self.b_read.setText(_("Reading…") if self.reading else _("Read the snapshots"))
+        elif self.entries:
+            return False
+        else:
+            self.note_icon.setPixmap(icon("view-history").pixmap(48, 48))
+            self.note_title.setText("")
+            if self._filter_text.strip():
+                text = _("Nothing matches the filter.")
+            elif snaps:
+                text = (self.snapshot_note(None) if self.snap_state != "ok"
+                        else _("snapper has no snapshots of the system yet."))
+            elif self.filter != "all":
+                text = _("No change of this kind yet.")
+            elif self.switch.isChecked() and self.hist_loaded:
+                text = _("zypper has not written anything in its history yet.")
+            else:
+                text = _("Nothing yet: changes made with Zypp Desk will show here.")
+            self.note_text.setText(text)
+        self.note_title.setVisible(bool(self.note_title.text()))
+        self.list_stack.setCurrentIndex(1)
+        return True
+
+    def _fill_foot(self):
+        zypper = self.hist_loaded and (self.switch.isChecked() or self.filter == "snapshots")
+        err = getattr(self, "_read_error", "")
+        n_empty = sum(1 for tx in self.txs if tx.empty) if zypper and self.filter != "snapshots" else 0
+        self.empty_box.setText(ngettext("Also show the command that changed nothing ({n})",
+                                        "Also show the commands that changed nothing ({n})", n_empty).format(
+            n=n_empty))
+        self.empty_box.setVisible(n_empty > 0)
+        if self.reading:
+            self.foot_note.setText(_("Reading zypper's history…"))
+        elif err and self.filter != "snapshots":
+            self.foot_note.setText(err)
+        elif zypper and self.hist_time is not None:
+            self.foot_note.setText(_("zypper's history, read {when}").format(
+                when=when_text(self.hist_time, inside=True)))
+        else:
+            self.foot_note.setText("")
+        self.b_again.setVisible(zypper)
+        self.foot.setVisible(zypper or self.reading or bool(err and self.filter != "snapshots"))
 
     def _show(self, item):
         v = item.data(ROW_ROLE) if item else None
-        if isinstance(v, int):
-            self.card.show_tx(self.txs[v])
+        if isinstance(v, int) and 0 <= v < len(self.entries):
+            self.card.show_entry(self.entries[v])
 
-    def tx_icon(self, i):
-        if i in self._icons:
-            return self._icons[i]
-        tx, (_t, _l, kind) = self.txs[i], self.desc[i]
-        ic = None
-        if kind == "zypp-desk":
-            from ..app import app_icon
-            ic = app_icon()
-        elif kind == "install":
-            names = tx.requested_names or [c.name for c in tx.changes if c.kind == "install"][:1]
-            pkgs = getattr(self.ctx, "pages", {}).get("packages")
-            if names and pkgs is not None and hasattr(pkgs, "pkg_icon"):
-                ic = pkgs.pkg_icon({"name": names[0]})
-            ic = ic if ic is not None and not ic.isNull() else icon("package-x-generic")
-        else:
-            ic = icon(*{"update": ("system-software-update", "update-low"),
-                        "remove": ("edit-delete", "list-remove"),
-                        "repo": ("folder-cloud", "folder-remote", "network-server"),
-                        "key": ("security-high", "dialog-password"),
-                        "language": ("preferences-desktop-locale",)}.get(kind, ("view-history", "system-run")))
-        self._icons[i] = ic
-        return ic
+    def current(self):
+        return self.card.entry
 
-    def pill(self, tx):
-        """(text, colour) on the right of a row, or None when this computer has no snapshots to speak of."""
-        if self.snap_state != "ok" or self.info is None:
-            return None
-        if tx.pre and tx.post:
-            return f"#{tx.pre} → #{tx.post}", BLUE
-        if tx.pre:
-            return f"#{tx.pre} → ?", ORANGE
-        return _("no snapshot"), GREY
+    # ------------------------------------------------ the link "Undo…" of a row
+    def eventFilter(self, obj, ev):
+        if obj is self.list.viewport():
+            t = ev.type()
+            if t in (QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease, QEvent.Type.Leave):
+                hit = None
+                if t != QEvent.Type.Leave:
+                    pos = ev.position().toPoint()
+                    idx = self.list.indexAt(pos)
+                    v = idx.data(ROW_ROLE) if idx.isValid() else None
+                    if isinstance(v, int) and 0 <= v < len(self.entries) and self.entries[v].link:
+                        rect = self.list.itemDelegate().link_rect(self.list.visualRect(idx), self.entries[v],
+                                                                  self.list.font())
+                        if rect.contains(pos):
+                            hit = v
+                if hit != self.hover_link:
+                    self.hover_link = hit
+                    self.list.viewport().setCursor(Qt.CursorShape.PointingHandCursor if hit is not None
+                                                   else Qt.CursorShape.ArrowCursor)
+                    self.list.viewport().update()
+                if t == QEvent.Type.MouseButtonRelease and hit is not None and \
+                        ev.button() == Qt.MouseButton.LeftButton:
+                    self.undo_operation(self.entries[hit].op)
+                    return True
+        return super().eventFilter(obj, ev)
 
+    # ------------------------------------------------ a change made with Zypp Desk
+    def show_operation(self):
+        e = self.card.entry
+        if e is not None and e.op is not None:
+            from .operations import OperationsDialog
+            OperationsDialog.open(self.ctx, self, select=e.op.get("id"))
+
+    def undo_operation(self, op=None):
+        if not isinstance(op, dict):
+            e = self.card.entry
+            op = e.op if e is not None else None
+        if op is None or op.get("undone_by"):
+            return
+        from .operations import undo
+        undo(self.ctx, op, self)
+
+    def show_snapshots_of(self, e):
+        """From a change made with Zypp Desk to its snapshots."""
+        if e is None or not e.pre:
+            return
+        key = ("snap", e.pre)
+        self.set_filter("snapshots")
+        for r in range(self.list.count()):
+            v = self.list.item(r).data(ROW_ROLE)
+            if isinstance(v, int) and self.entries[v].key == key:
+                self.list.setCurrentRow(r)
+                self.list.scrollToItem(self.list.item(r))
+                break
+
+    # ------------------------------------------------ snapshots: the notes of a change
     def snapshot_note(self, tx):
-        """A short grey line in the card about this change's snapshots ('' when there are some)."""
+        """A short grey line about a change's snapshots ('' when there are some); tx None: about this computer."""
         if self.snap_state in ("absent", "none"):
             return _("This computer does not take snapshots: they need Btrfs and snapper.")
         if self.snap_state == "failed":
             msg = _("The list of snapshots could not be read, so the snapshots of this change are not shown.")
             return msg + (f" ({self.snap_error})" if self.snap_error else "")
+        if tx is None:
+            return ""
         if tx.pre and not tx.post:
             return _("This change did not finish: there is no snapshot from after it, so it cannot be compared "
                      "or undone from here.")
@@ -1174,11 +1977,20 @@ class HistoryPage(Page):
         return _("No snapshot was taken for this change.")
 
     # ------------------------------------------------ snapshots: compare, undo, keep
+    def _pair(self):
+        """(pre, post, title, line, when, names of its packages) of the chosen row, when it has both snapshots."""
+        e = self.card.entry
+        if e is None or not (e.pre and e.post):
+            return None
+        tx = e.tx
+        names = sorted({c.name for c in tx.changes if c.kind != "remove"}) if tx is not None else []
+        return e.pre, e.post, e.title, e.line, e.when, names
+
     def compare(self):
-        tx = self.card.tx
-        if not tx or not (tx.pre and tx.post):
+        pair = self._pair()
+        if not pair:
             return
-        pre, post = tx.pre, tx.post
+        pre, post = pair[0], pair[1]
         st = Step("snapper-status", [str(pre), str(post)], capture=True, lang="C")
         self.ctx.run([st], _("Compare snapshots #{pre} and #{post}").format(pre=pre, post=post),
                      on_done=lambda ok: self._compared(st, pre, post))
@@ -1193,11 +2005,10 @@ class HistoryPage(Page):
             return
         FilesDialog(self, pre, post, snapper.parse_status(st.output)).exec()
 
-    def undo_dialog(self, tx, folders=None, outside=None):
+    def undo_dialog(self, pair, folders=None, outside=None):
         """folders: what the snapshots of / do not hold (snapper.outside_root()); outside: {package: [folders]}
         of this change's programs with files there (snapper.outside_snapshots)."""
-        pre, post = tx.pre, tx.post
-        title, line, _kind = self.desc[self.txs.index(tx)]
+        pre, post, title, line, when, _names = pair
         folders = snapper.outside_root() if folders is None else folders
         outside = outside or {}
         paragraphs = [_("snapper puts the system files back as they were before this change, in snapshot #{pre}. "
@@ -1226,26 +2037,28 @@ class HistoryPage(Page):
         return ConfirmDialog(
             self, _("Undo this change"), _("Undo “{title}”?").format(title=title), paragraphs,
             Step("snapper-undo", [str(pre), str(post)]).display(), _("Undo the change"),
-            subtitle=f"{when_text(tx.start)} · {line}", icon_name="edit-undo")
+            subtitle=f"{when_text(when)} · {line}", icon_name="edit-undo")
 
     def undo(self):
-        tx = self.card.tx
-        if not tx or not (tx.pre and tx.post):
+        pair = self._pair()
+        if not pair:
             return
         # first, as the user: which programs of this change live in folders the snapshots do not hold (rpm -q)
-        names = sorted({c.name for c in tx.changes if c.kind != "remove"})
-        was = self.card.b_undo.isEnabled()
-        self.card.b_undo.setEnabled(False)
-        run_async(snapper.outside_snapshots, names, on_done=lambda res, err: self._undo_ask(tx, was, res, err))
+        entry = self.card.entry
+        b = self.card.b_snap_undo
+        was = b.isEnabled()
+        b.setEnabled(False)
+        run_async(snapper.outside_snapshots, pair[5],
+                  on_done=lambda res, err: self._undo_ask(entry, pair, was, res, err))
 
-    def _undo_ask(self, tx, was, res, err):
-        if tx is not self.card.tx:
-            return  # another change was chosen meanwhile (and its card set the button)
-        self.card.b_undo.setEnabled(was)
+    def _undo_ask(self, entry, pair, was, res, err):
+        if self.card.entry is None or self.card.entry.key != entry.key:
+            return  # another row was chosen meanwhile (and its card set the button)
+        self.card.b_snap_undo.setEnabled(was)
         folders, outside = res if err is None and res else (None, {})
-        if self.undo_dialog(tx, folders, outside).exec() != QDialog.DialogCode.Accepted:
+        if self.undo_dialog(pair, folders, outside).exec() != QDialog.DialogCode.Accepted:
             return
-        pre, post = tx.pre, tx.post
+        pre, post = pair[0], pair[1]
         st = Step("snapper-undo", [str(pre), str(post)])
         self.ctx.run([st], _("Undo the change #{pre}..#{post}").format(pre=pre, post=post),
                      on_done=lambda ok: self._undone(st))
@@ -1321,7 +2134,7 @@ class HistoryPage(Page):
         done = (_("Snapshot #{n} has been taken.").format(n=n) if n is not None
                 else _("The snapshot has been taken."))
         info_box(self, _("Take a snapshot"), done + " " + _("snapper will not delete it by itself."))
-        if self.stack.currentIndex() == 1:
+        if self.hist_loaded:
             self.load()  # the list of snapshots again (the password is still remembered)
 
     # ------------------------------------------------ how many snapshots are kept
@@ -1360,3 +2173,14 @@ class HistoryPage(Page):
         if st.code == 0:
             info_box(self, _("How many snapshots are kept"),
                      _("Saved. snapper applies the new numbers at its next cleanup, once a day."))
+
+    # ------------------------------------------------ the width of the card
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if not self._split_moved:
+            m = self.layout().contentsMargins()
+            total = max(0, self.width() - m.left() - m.right() - self.split.handleWidth())
+            card = max(340, min(480, int(total * 0.36)))
+            self.split.setSizes([max(200, total - card), card])
+
+
