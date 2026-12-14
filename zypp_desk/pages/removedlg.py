@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, 
 
 from .. import bridge, cleandeps
 from ..i18n import _, ngettext
+from ..question import enter_presses
 from ..simulation import human_size
 from ..style import ORANGE
 from ..tasks import run_async
@@ -99,7 +100,8 @@ class RemoveDialog(QDialog):
 
         btns = QHBoxLayout()
         btns.addStretch(1)
-        cancel = button(_("Cancel"), None, self.reject)
+        # the same buttons as the questions: "Not yet", then what it does
+        cancel = button(_("Not yet"), None, self.reject)
         cancel.setAutoDefault(False)
         cancel.setToolTip(_("Close this window: nothing is prepared."))
         btns.addWidget(cancel)
@@ -116,6 +118,8 @@ class RemoveDialog(QDialog):
         self.ok_btn = button(_("Prepare the removal"), "list-add", lambda: self._queue())
         self.ok_btn.setDefault(True)
         btns.addWidget(self.ok_btn)
+        # Enter on the other two does what they say, not "Prepare the removal" in their place
+        enter_presses(cancel, self.sim_btn)
         lay.addLayout(btns)
 
         self.deps, self.own = None, 0

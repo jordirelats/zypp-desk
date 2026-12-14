@@ -33,7 +33,8 @@ from ..txqueue import Action
 from ..ui import Card, ElidedLabel, Page, button, heading, icon, muted
 from . import computer_facts as facts
 from .drivers import pill
-from .system import MAINTENANCE, MAINTENANCE_BUTTONS, clear_layout, maintenance_step, nice_bytes, run_clean_cache
+from .system import (MAINTENANCE, MAINTENANCE_BUTTONS, clear_layout, keyboard_links, maintenance_step, nice_bytes,
+                     run_clean_cache)
 
 GiB = 1024 ** 3
 SEVERITY = {"high": RED, "medium": ORANGE, "low": GREY, "ok": GREEN}
@@ -60,10 +61,20 @@ def device_kind_name(kind):
             "reader": pgettext("device", "Card reader")}.get(kind, kind)
 
 
-def dot(color, parent=None):
+def state_word(color):
+    """What the colour of a row's dot means, in words: for a screen reader and in its tooltip (the colour is never
+    the only sign)."""
+    return {GREEN: pgettext("state", "Fine"), ORANGE: pgettext("state", "Worth a look"),
+            RED: pgettext("state", "Needs attention"), GREY: pgettext("state", "For information")}.get(color, "")
+
+
+def dot(color, parent=None, meaning=""):
     d = QLabel(parent)
     d.setFixedSize(10, 10)
     d.setStyleSheet(f"background: {color}; border-radius: 5px;" if color else "background: transparent;")
+    if meaning:
+        d.setAccessibleName(meaning)
+        d.setToolTip(meaning)
     return d
 
 
@@ -125,7 +136,8 @@ class StateRow(QWidget):
             v.addWidget(body)
         h.addLayout(v, 1)
         top = bool(details) or below
-        h.addWidget(dot(color, self), 0, Qt.AlignmentFlag.AlignTop if top else Qt.AlignmentFlag.AlignVCenter)
+        h.addWidget(dot(color, self, state_word(color)), 0,
+                    Qt.AlignmentFlag.AlignTop if top else Qt.AlignmentFlag.AlignVCenter)
         if not below:
             for b in self.buttons:
                 b.setParent(self)
@@ -700,8 +712,11 @@ class ComputerPage(Page):
                                               small=True, muted=True))
             else:
                 self.drv_box.addWidget(grid_w)
-        self.drv_fw.setText(self._firmware_line())
-        self.drv_fw.setVisible(bool(self.drv_fw.text()))
+        line = self._firmware_line()
+        self.drv_fw.setText(line)
+        self.drv_fw.setVisible(bool(line))
+        # its link (to Updates) is a stop of Tab and opens with Enter; without a link it is no stop at all
+        keyboard_links(self.drv_fw, "<a " in line)
 
     def _firmware_line(self):
         """'Firmware: only what this computer uses (kernel-firmware-all locked) · Nothing new for the firmware of

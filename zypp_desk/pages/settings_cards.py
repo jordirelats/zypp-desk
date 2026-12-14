@@ -19,6 +19,7 @@ from ..runner import Step
 from ..style import ORANGE
 from ..tasks import run_async
 from ..ui import FlowLayout, button, error_box, muted
+from ..wheelguard import guard as wheel_guard
 from .settings_parts import OptionRow, SettingsCard, small
 from .zyppconf import Switch
 
@@ -69,6 +70,7 @@ class NotificationsCard(SettingsCard):
             self.interval.setCurrentIndex(tray.INTERVALS.index(min(tray.INTERVALS, key=lambda x: abs(x - cur))))
             self.interval.setToolTip(_("How often the tray icon counts the updates again, with the lists the timer "
                                        "refreshed."))
+            wheel_guard(self.interval)  # the wheel scrolls the page: it changes it only after a click (or Tab)
             self.add(OptionRow(_("Check every"), "", [self.interval], parent=self))
             self.sw_tray = _switch(tray.autostart_enabled(), _("The icon starts when you log in (an entry in your "
                                                                 "Autostart folder). Off: no icon, now either."), self)
@@ -85,8 +87,10 @@ class NotificationsCard(SettingsCard):
             # the package does not turn the timer on by itself (openSUSE's rule for services): it is turned on here
             self.sw_timer = _switch(False, "", self)
             self.sw_timer.setEnabled(False)  # until its state is read
+            # its words do not switch it (as the other rows' do): switching it runs a command as root at once
             self.timer_row = self.add(OptionRow(_("Refresh the lists every six hours"),
-                                                _("Reading the state of the timer…"), [self.sw_timer], parent=self))
+                                                _("Reading the state of the timer…"), [self.sw_timer], parent=self,
+                                                title_toggles=False))
             self._timer_tip()
             self.sw_notify.toggled.connect(lambda on: self._set("notify_enabled", on))
             self.sw_fw.toggled.connect(lambda on: self._set("notify_firmware", on))

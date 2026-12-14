@@ -15,8 +15,10 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
 
 from .. import distro, routine
 from ..i18n import _
+from ..question import enter_presses
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..ui import button, heading, hline, icon, mono, muted, plain, tool
+from ..wheelguard import guard as wheel_guard
 
 MIME = "application/x-zypp-desk-routine-step"
 
@@ -151,6 +153,19 @@ class FlowLayout(QLayout):
         return y + line - rect.y()
 
 
+class FlowBox(QWidget):
+    """The box of the "+ Add a step" buttons: it keeps the height its rows need at its width, so that a low window
+    cannot draw the buttons over the steps (a layout only asks a widget its height for one width)."""
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        lay = self.layout()
+        if lay is not None and lay.hasHeightForWidth():
+            need = lay.heightForWidth(self.width())
+            if need != self.minimumHeight():
+                self.setMinimumHeight(need)
+
+
 class DragHandle(QLabel):
     """The ⋮⋮ on the left of a step: drag it to move the step."""
 
@@ -228,6 +243,9 @@ class StepCard(QWidget):
         f.setBold(True)
         self.combo.setFont(f)
         self.combo.setCurrentIndex(kinds.index(item["kind"]) if item["kind"] in kinds else kinds.index("custom"))
+        self.combo.setAccessibleName(_("Step {n}").format(n=index + 1))
+        # the wheel scrolls the steps: it changes a step only after a click on it (or Tab), never in passing
+        wheel_guard(self.combo)
         self.combo.currentIndexChanged.connect(self._kind_changed)
         body.addWidget(self.combo, 0, Qt.AlignmentFlag.AlignLeft)
 
@@ -266,6 +284,7 @@ class StepCard(QWidget):
             b.setAutoRaise(True)
             b.setEnabled(enabled)
             b.clicked.connect(slot)
+            enter_presses(b)  # Enter does what it says, not "Save the routine"
             tools.addWidget(b)
         h.addLayout(tools)
         h.setAlignment(tools, Qt.AlignmentFlag.AlignTop)
@@ -294,6 +313,7 @@ class StepCard(QWidget):
             b.setToolTip(tip)
             b.setChecked(item["cond"] == cond)
             b.toggled.connect(lambda on, c=cond: on and self._set_cond(c))
+            enter_presses(b)
             group.addButton(b)
             seg.addWidget(b)
         h.addLayout(seg)
@@ -485,13 +505,14 @@ class RoutineEditorDialog(QDialog):
         f.setBold(True)
         add_lbl.setFont(f)
         sv.addWidget(add_lbl)
-        add_box = QWidget(steps_page)
+        add_box = FlowBox(steps_page)
         add_flow = FlowLayout(add_box, hspacing=6, vspacing=6)
         for kind in routine.kinds():
             b = QPushButton(add_title(kind), add_box)
             b.setToolTip(_("Adds this step at the end of the routine. Nothing runs now.") + "\n" + kind_help(kind))
             b.setAutoDefault(False)
             b.clicked.connect(lambda _c=False, k=kind: self.add_step(k))
+            enter_presses(b)
             add_flow.addWidget(b)
         sv.addWidget(add_box)
 
@@ -595,6 +616,8 @@ class RoutineEditorDialog(QDialog):
         save.setToolTip(_("Saves these steps as your routine. Nothing runs now."))
         for b in (usual, cancel):
             b.setAutoDefault(False)
+        # Enter on a button that has the focus does what it says ("Cancel" cancels); elsewhere it saves
+        enter_presses(usual, cancel, self.hand_btn, proposed)
         save.setDefault(True)
         for b in (usual, cancel, save):
             foot.addWidget(b)

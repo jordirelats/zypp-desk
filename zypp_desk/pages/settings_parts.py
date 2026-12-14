@@ -4,7 +4,8 @@ left, with a grey line under it, and its control at the right), a grid of cards 
 the window is narrow, and the pills of the page's header."""
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QToolButton, QVBoxLayout,
+                               QWidget)
 
 from ..ui import Card, FlowLayout, heading, icon, muted
 
@@ -35,9 +36,10 @@ def small(lbl, scale=0.92):
 class OptionRow(QWidget):
     """One option: its name and, under it in grey, what it means; its control (a switch, a list, buttons) at the
     right, or under the words when there are several long buttons (below=True). A click on the name of a switch
-    turns it on or off."""
+    turns it on or off, unless title_toggles=False (a switch that runs something as root at once: only the switch
+    itself). Without a tip, the name says what its first control says."""
 
-    def __init__(self, title, sub="", controls=(), tip="", below=False, parent=None):
+    def __init__(self, title, sub="", controls=(), tip="", below=False, parent=None, title_toggles=True):
         super().__init__(parent)
         self.controls = list(controls)
         h = QHBoxLayout(self)
@@ -66,11 +68,18 @@ class OptionRow(QWidget):
                 h.addWidget(c, 0, Qt.AlignmentFlag.AlignVCenter)
         first = self.controls[0] if self.controls else None
         if first is not None and getattr(first, "isCheckable", lambda: False)():
-            self.title.clicked.connect(lambda: first.click() if first.isEnabled() else None)
-            self.title.setCursor(Qt.CursorShape.PointingHandCursor)
+            if title_toggles:
+                self.title.clicked.connect(lambda: first.click() if first.isEnabled() else None)
+                self.title.setCursor(Qt.CursorShape.PointingHandCursor)
             first.setAccessibleName(title)
+        elif isinstance(first, QComboBox) and not first.accessibleName():
+            first.setAccessibleName(title)  # a list of choices is read with the name of its option
         if tip:
             self.set_tip(tip)
+        elif first is not None and first.toolTip():
+            # the name, which a click on it may switch, says what the control says
+            self.title.setToolTip(first.toolTip())
+            self.sub.setToolTip(first.toolTip())
 
     def set_tip(self, tip):
         self.title.setToolTip(tip)

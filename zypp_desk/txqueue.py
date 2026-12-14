@@ -258,20 +258,24 @@ class Action:
             return _w("preferences-desktop-locale", pgettext("change", "Remove the language {language}").format(
                 language=language_name(t)), _("The translations into it are removed."))
         if k == "flatpak-install":
-            return _w("flatpak-discover", pgettext("change", "Install the Flatpak app {app}").format(app=t),
+            app, id_note = flatpak_words_name(self)
+            return _w("flatpak-discover", pgettext("change", "Install the Flatpak app {app}").format(app=app),
                       _("From {remote}, {installation}.").format(remote=o.get("remote") or "flathub",
-                                                                 installation=installation_label(o.get("installation"))))
+                                                                 installation=installation_label(o.get("installation")))
+                      + id_note)
         if k == "flatpak-uninstall":
-            return _w("flatpak-discover", pgettext("change", "Uninstall the Flatpak app {app}").format(app=t),
+            app, id_note = flatpak_words_name(self)
+            return _w("flatpak-discover", pgettext("change", "Uninstall the Flatpak app {app}").format(app=app),
                       self._twin_note(actions) + (_("Its data in your home folder is deleted too.")
                                                   if o.get("delete_data") else
-                                                  _("Its data stays in your home folder.")))
+                                                  _("Its data stays in your home folder.")) + id_note)
         if k == "flatpak-update":
             if t == "*":
                 return _w("flatpak-discover", pgettext("change", "Update every Flatpak app"),
                           _("And the runtimes they use."))
-            return _w("flatpak-discover", pgettext("change", "Update the Flatpak app {app}").format(app=t),
-                      self._twin_note(actions) + _("And the runtime it uses, if it needs a new one."))
+            app, id_note = flatpak_words_name(self)
+            return _w("flatpak-discover", pgettext("change", "Update the Flatpak app {app}").format(app=app),
+                      self._twin_note(actions) + _("And the runtime it uses, if it needs a new one.") + id_note)
         if k == "maintenance" and t in MAINTENANCE_ARGS:
             title, icon_name, detail = {
                 "clean": (pgettext("change", "Clean the cache"), "edit-clear-all|edit-clear",
@@ -756,6 +760,65 @@ def flatpak_installation(action_or_inst):
     nothing says otherwise."""
     inst = action_or_inst.opts.get("installation") if isinstance(action_or_inst, Action) else action_or_inst
     return "user" if inst == "user" else "system"
+
+
+_flatpak_names = {}  # (installation, app ID) -> the name of its menu entry, once found
+
+
+def flatpak_app_name(action):
+    """The name a person knows a Flatpak app by ("Audacity" for org.audacityteam.Audacity): the one the change was
+    prepared with (name=), else the name of its menu entry when it is installed on this computer; '' when neither
+    is known."""
+    if action.opts.get("name"):
+        return action.opts["name"]
+    app_id = flatpak_app_id(action.target)
+    if not app_id or host.is_remote():
+        return ""
+    inst = flatpak_installation(action)
+    found = _flatpak_names.get((inst, app_id))
+    if found:
+        return found
+    base = (os.path.join(os.path.expanduser("~"), ".local", "share", "flatpak") if inst == "user" else
+            "/var/lib/flatpak")
+    path = os.path.join(base, "exports", "share", "applications", app_id + ".desktop")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read(65536)
+    except OSError:
+        return ""
+    name = _desktop_name(text)
+    if name:
+        _flatpak_names[(inst, app_id)] = name
+    return name
+
+
+def _desktop_name(text):
+    """The Name of a .desktop file's main section, in the language of the window when it has one."""
+    lang = QLocale().name()  # 'ca_ES'
+    wanted = [f"Name[{lang}]", f"Name[{lang.split('_')[0]}]", "Name"]
+    found, main = {}, False
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            if main:
+                break
+            main = line == "[Desktop Entry]"
+            continue
+        if main and "=" in line:
+            key, _sep, value = line.partition("=")
+            key = key.strip()
+            if key in wanted and value.strip():
+                found.setdefault(key, value.strip())
+    return next((found[k] for k in wanted if k in found), "")
+
+
+def flatpak_words_name(action):
+    """(what the title of a Flatpak change calls the app, the note with its ID for the detail): its name when it is
+    known, with ' Flatpak ID: <id>.' after the detail; its ID otherwise (the target, as it was)."""
+    name = flatpak_app_name(action)
+    if not name or name == action.target:
+        return action.target, ""
+    return name, " " + _("Flatpak ID: {id}.").format(id=action.target)
 
 
 # An app ID, as flatpak checks it: the name of the folder that holds its data in a home folder (~/.var/app/<id>)

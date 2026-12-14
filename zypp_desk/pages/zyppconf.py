@@ -18,6 +18,7 @@ from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, button, error_box, heading, mono, muted
+from ..wheelguard import guard as wheel_guard
 
 GREY = "#7f8c8d"
 
@@ -223,6 +224,7 @@ class SettingRow(QWidget):
             self.control = QComboBox(self)
             self.control.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
             self.control.setMinimumWidth(150)
+            wheel_guard(self.control)  # the wheel scrolls the window: it changes it only after a click (or Tab)
             self.control.currentIndexChanged.connect(self._changed)
         self.control.setAccessibleName(title)
         self.control.setToolTip(tip)

@@ -9,7 +9,7 @@ import subprocess
 from functools import cmp_to_key
 from pathlib import Path
 
-from PySide6.QtCore import QLocale, QPoint, Qt
+from PySide6.QtCore import QEvent, QLocale, QObject, QPoint, Qt, QTimer
 from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QScrollArea, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -608,6 +608,7 @@ class MaintenancePage(Page):
         line.setText(" · ".join(link(*e) for e in short + extra))
         for lbl in (line, full):
             lbl.linkActivated.connect(self._room_act)
+            keyboard_links(lbl)  # each name is a stop of Tab and opens with Enter, as with a click
         # "▸ Show all" opens the longer list, as every other fold (question.More)
         toggle = question.More(_("▸ Show all"), _("▾ Show less"), full)
         card.lay.addWidget(line)
@@ -1132,6 +1133,38 @@ def _only_requires():
 # ============================================================ health check rows (Maintenance)
 HEALTH_GREY = "#7f8c8d"
 PLAIN_LINK = 'style="text-decoration: none;"'  # links in a sentence, without the underline
+LINK_KEYS = Qt.TextInteractionFlag.LinksAccessibleByMouse | Qt.TextInteractionFlag.LinksAccessibleByKeyboard
+
+
+class _LinkFocus(QObject):
+    """Tab into a label of links lands on its first link (Shift+Tab on its last): a QLabel alone first stops on
+    itself, with no link chosen, where Enter does nothing."""
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Type.FocusIn and ev.reason() in (Qt.FocusReason.TabFocusReason,
+                                                                Qt.FocusReason.BacktabFocusReason):
+            forward = ev.reason() == Qt.FocusReason.TabFocusReason
+            QTimer.singleShot(0, obj, lambda: obj.hasFocus() and obj.focusNextPrevChild(forward))
+        return False
+
+
+_link_focus = None
+
+
+def keyboard_links(label, on=True):
+    """The links of a rich-text label as stops of Tab, opened with Enter (as with a click). on=False: only the
+    mouse, and no stop of Tab (a label whose text has no link now)."""
+    global _link_focus
+    if not on:
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
+        return label
+    if _link_focus is None:
+        _link_focus = _LinkFocus()
+    label.setTextInteractionFlags(LINK_KEYS)
+    if not label.property("keyboard_links"):
+        label.setProperty("keyboard_links", True)
+        label.installEventFilter(_link_focus)
+    return label
 
 
 def health_check_names():

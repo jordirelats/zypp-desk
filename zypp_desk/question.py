@@ -6,14 +6,16 @@ does not know zypper): the title says what will be done; under it, each change i
 "What it means for you"; a warning when it can hurt; the exact commands underneath, small, as information; the
 password note; and buttons that say what they do.
 
-Enter never starts a change: the default button is the first one that is not primary (usually "Not yet").
+Enter never starts a change: the default button is the first one that is not primary (usually "Not yet"), the
+keyboard focus starts on it, and Enter on another button that would make a change does nothing but say that Space
+chooses it (enter_never).
 Every text is plain text: package and repository names come from the network.
 """
 
-from PySide6.QtCore import QLocale, Qt, QTimer
+from PySide6.QtCore import QEvent, QLocale, QObject, QPoint, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication, QIcon
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
-                               QVBoxLayout, QWidget)
+                               QToolTip, QVBoxLayout, QWidget)
 
 from .i18n import _
 from .style import BLUE, GREEN, ORANGE, RED
@@ -318,11 +320,13 @@ class Question(QDialog):
                 if not queue:
                     b.setProperty("primary", True)
                 b.setAutoDefault(False)  # Enter never starts a change
+                enter_never(b)  # (nor answers "Not yet" for it without a word)
             elif not default_set:
                 b.setDefault(True)
                 default_set = True
             else:
                 b.setAutoDefault(False)
+                enter_never(b)
             b.clicked.connect(lambda _c=False, k=key: self._press(k))
             bh.addWidget(b)
             self.buttons[key] = b
@@ -363,11 +367,26 @@ class Question(QDialog):
         super().showEvent(ev)
         if not self._fitted:
             self._fitted = True
+            # a button inside the body that does not take Enter itself ("Free up space"): Enter on it says so
+            for b in self._body.findChildren(QPushButton):
+                if not b.autoDefault() and not b.isDefault() and b.property("enter_presses") is None:
+                    enter_never(b)
+            QTimer.singleShot(0, self, self._focus_safe)
             scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
             self.resize(min(self._width, scr.width() - 40), self.height())
             # twice: the first pass may measure with a scroll bar that then goes away (wider, so shorter)
             QTimer.singleShot(0, self, self._fit)
             QTimer.singleShot(30, self, self._fit)
+
+    def _focus_safe(self):
+        """The keyboard focus on the safe default button ("Not yet"), where it shows, and not on the text of the
+        question, where it does not; a field the question put the focus in keeps it."""
+        safe = next((b for b in self.buttons.values() if b.isDefault()), None)
+        if safe is None:
+            return
+        fw = self.focusWidget()
+        if fw is None or fw is self or fw in (self._scroll, self._scroll.viewport(), self._body):
+            safe.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _fit(self):
         """As tall as the content, up to most of the screen; then the middle scrolls. Measured from where the
@@ -395,6 +414,55 @@ class Question(QDialog):
         return self.result_key
 
 
+class _EnterKeys(QObject):
+    """Enter on a button that does not take it itself: a QDialog presses its default button instead, without a word
+    (Enter on "Yes, …" answered "Not yet"). A button marked enter_presses is pressed, as with Space (it only opens,
+    shows or moves something); any other one is not, and a short note says that Space chooses it."""
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Type.KeyPress and ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if obj.isEnabled():
+                if obj.property("enter_presses"):
+                    obj.animateClick()  # pressed for a moment, as Space shows it
+                else:
+                    enter_note(obj)
+            return True
+        return False
+
+
+_enter_keys = None
+
+
+def _keys():
+    global _enter_keys
+    if _enter_keys is None:
+        _enter_keys = _EnterKeys()
+    return _enter_keys
+
+
+def enter_presses(*buttons):
+    """Enter presses these buttons when they have the keyboard focus, as Space does: buttons that change nothing
+    (Help, Cancel, a button that opens a window). Without it, Enter on them presses the window's default button."""
+    for b in buttons:
+        b.setProperty("enter_presses", True)
+        b.installEventFilter(_keys())
+
+
+def enter_never(*buttons):
+    """Enter on these buttons does nothing but say that Space chooses them: a button that makes a change, or answers
+    the question with something other than its safe default (Enter never makes a change)."""
+    for b in buttons:
+        b.setProperty("enter_presses", False)
+        b.installEventFilter(_keys())
+
+
+def enter_note(button):
+    """The short note under a button that Enter does not press."""
+    QToolTip.showText(button.mapToGlobal(QPoint(0, button.height())),
+                      _("Nothing was done: Enter never makes a change. To choose this button, press Space."), button,
+                      button.rect(), 5000)
+
+
 def NOT_YET_TIP():
     return _("Closes this question. Nothing changes.")
 
@@ -420,6 +488,7 @@ def help_button(parent, topic):
     hb.setFlat(True)
     hb.setToolTip(_("What this means, in the help, in a small window over this one. Nothing changes."))
     hb.clicked.connect(lambda: show_help(parent, topic))
+    enter_presses(hb)  # it only opens the help: Enter on it does that, not the window's default button
     return hb
 
 
