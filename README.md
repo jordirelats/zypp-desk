@@ -55,7 +55,7 @@ updates. Each user can turn it off in Settings → Notifications; for the whole 
 configuration file: the change survives upgrades). If you had turned the icon off in an earlier
 version, it stays off. After an upgrade the icon restarts itself with the new version.
 
-The window has a **Help** section (F1) in English, Catalan, German and French.
+The window has a **Help** section (F1) in English, Catalan, Spanish, German and French.
 
 ## Ideas behind it
 
@@ -214,8 +214,8 @@ The spec file is `packaging/zypp-desk.spec`.
 
 ## Translations
 
-Source strings are in English. Translations live in `po/`: Catalan, German and French are
-complete, and so is the Help (`zypp_desk/help/`). To add a language, see
+Source strings are in English. Translations live in `po/`: Catalan, Spanish, German and
+French are complete, and so is the Help (`zypp_desk/help/`). To add a language, see
 [TRANSLATING.md](TRANSLATING.md).
 
 ## License

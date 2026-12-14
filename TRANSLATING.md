@@ -4,8 +4,8 @@ Zypp Desk uses **gettext**, the usual format for free software. You do not need 
 
 ## Add a new language
 
-Catalan (`ca`), German (`de`) and French (`fr`) are already there: to improve one of them, edit its
-file in `po/` directly.
+Catalan (`ca`), Spanish (`es`), German (`de`) and French (`fr`) are already there: to improve one of
+them, edit its file in `po/` directly.
 
 1. Copy the template and name it after the language code, for example Italian:
 
@@ -37,7 +37,7 @@ file in `po/` directly.
 ## The Help
 
 The Help is not in `po/`: it is one HTML file per language in `zypp_desk/help/` (`en.html`,
-`ca.html`, `de.html`, `fr.html`). To translate it, copy `en.html` to `zypp_desk/help/it.html` and
+`ca.html`, `es.html`, `de.html`, `fr.html`). To translate it, copy `en.html` to `zypp_desk/help/it.html` and
 translate the text. The window shows the file of your language, or the English one.
 
 - Keep every line `<!-- topic: id | Title -->` and its id; translate only the title after `|`.

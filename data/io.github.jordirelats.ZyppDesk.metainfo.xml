@@ -9,6 +9,7 @@
   <summary xml:lang="ca">Totes les funcions de zypper en una finestra</summary>
   <summary xml:lang="de">Alle Funktionen von zypper in einem Fenster</summary>
   <summary xml:lang="fr">Toutes les fonctions de zypper dans une fenêtre</summary>
+  <summary xml:lang="es">Todas las funciones de zypper en una ventana</summary>
   <description>
     <p>
       Zypp Desk is a graphical front end for zypper, the package manager of openSUSE, that keeps

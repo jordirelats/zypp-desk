@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Warnings explained for people who know nothing about zypper, with how serious they are.
 
-Each rule matches a message in English or in Catalan (zypper writes in the user's language). A
+Each rule matches a message in English, Catalan or Spanish (zypper writes in the user's language). A
 line that looks like a warning or an error but matches no rule is still listed, as "unknown".
 To add a rule: a regular expression, a severity, a title, what it means and what to do.
 """
@@ -29,22 +29,25 @@ def severity_color(sev):
 
 
 # A file that a mirror does not have (yet): libzypp's "File '…' not found on medium '…'" in English, Catalan,
-# German and French, and curl's 404.
-_MISSING_RX = (r"(File '.+' not found on medium|El fitxer .+ no s'ha trobat al mitjà|Datei .+ auf Medium .+ nicht "
+# Spanish, German and French, and curl's 404.
+_MISSING_RX = (r"(File '.+' not found on medium|El fitxer .+ no s'ha trobat al mitjà|No se encuentra el archivo .+ en el medio|Datei .+ auf Medium .+ nicht "
                r"gefunden|Fichier .+ introuvable sur le medium|HTTP response:?\s*404|returned error:?\s*404|"
                r"\b404 Not Found\b)")
 _MISSING = re.compile(_MISSING_RX, re.I)
 # the lines just before it that only say the same ("Problem retrieving the package file…", "Download (curl)
 # error for '…':") are counted with it, not as "A repository did not answer"
 _MISSING_LEAD = re.compile(r"(Problem retrieving the package file|Problema obtenint el fitxer de paquet|"
-                           r"Download \(curl\) error for|Error de baixada \(curl\))", re.I)
+                           r"Problema al obtener el paquete|Download \(curl\) error for|Error de baixada \(curl\)|"
+                           r"Error de descarga \(curl\)|\(curl\) Error de descarga)", re.I)
 
 
 # curl's own words (never translated) when a server stays below zypp.conf's download.min_download_speed; then the
-# timeouts that follow when no server of the list was faster (libzypp's words, in English, Catalan, German, French)
+# timeouts that follow when no server of the list was faster (libzypp's words, in English, Catalan, Spanish, German,
+# French)
 _TOO_SLOW_RX = r"Operation too slow\. Less than \d+ bytes/sec"
 _TOO_SLOW = re.compile(_TOO_SLOW_RX, re.I)
 _TIMEOUT = re.compile(r"(Timeout exceeded when accessing|Timeout reached Curl error|S'ha acabat el temps d'espera|"
+                      r"Se ha superado el tiempo de espera|Se alcanzó el tiempo de espera|"
                       r"Zeitüberschreitung beim Zugriff|Temps maximal dépassé)", re.I)
 
 
@@ -99,52 +102,58 @@ def _rules():
          _("The small program that runs while a package installs uses 'egrep', an old name for a tool. "
            "It still works; the message only says that the name will disappear some day."),
          _("Nothing. It is the package maker's business.")),
-        (r"rmdir: failed to remove .*(No such file|No existeix|no existeix)", NONE,
+        (r"rmdir: failed to remove .*(No such file|No existeix|no existeix|No existe|no existe)", NONE,
          _("An install script tried to delete a folder that was not there"),
          _("While updating, the package tried to tidy up a folder that did not exist. Nothing went wrong."),
          _("Nothing.")),
-        (r"(Package header is not signed|capçalera del paquet no està signada|is not signed|no està signat)", WARN,
+        (r"(Package header is not signed|capçalera del paquet no està signada|Cabecera del paquete sin firmar|"
+         r"is not signed|no està signat|no está firmado)", WARN,
          _("The package is not signed"),
          _("A signature proves who made a package and that nobody changed it. This one has none, so the "
            "system cannot check where it comes from. If you downloaded it from the official web site and the "
            "checksum matched, it is usually fine."),
          _("Install only packages from places you trust.")),
-        (r"(NOKEY|unknown key|clau desconeguda|Signature verification failed|ha fallat la verificació de la "
-         r"signatura|signatures? .*NOT OK|SIGNATURES NO ÉS CORRECTE)", SERIOUS,
+        (r"(NOKEY|unknown key|clau desconeguda|clave desconocida|Signature verification failed|ha fallat la "
+         r"verificació de la signatura|Error de verificación de (la )?firma|signatures? .*NOT OK|"
+         r"SIGNATURES NO ÉS CORRECTE)", SERIOUS,
          _("A signature could not be verified"),
          _("The package or the repository is signed with a key your system does not trust, or the signature "
            "does not match. It can be a key that has not been imported yet, but it can also mean the file was "
            "changed."),
          _("Do not go on until you know why. Import the vendor's key only after checking its fingerprint on "
            "the official web site.")),
-        (r"(key .* has expired|[Kk]ey .*expired|clau .*ha caducat|caducada)", SERIOUS,
+        (r"(key .* has expired|[Kk]ey .*expired|clau .*ha caducat|caducada|clave .*ha caducado)", SERIOUS,
          _("A signing key has expired"),
          _("The key that guarantees a repository is out of date, so nothing from that repository can be "
            "installed or updated until the key is renewed."),
          _("Usually the vendor publishes a renewed key: import it (Signing keys → Import a key…).")),
-        (r"(running programs which still use files|programes en execució que encara usen fitxers)", INFO,
+        (r"(running programs which still use files|programes en execució que encara usen fitxers|"
+         r"programas en ejecución que aún usan archivos)", INFO,
          _("Some open programs still use the old version"),
          _("Programs that were open during the update keep using the old files until they are closed. "
            "Nothing is broken."),
          _("Close and reopen them when it suits you. Restart the computer only if Zypp Desk says so.")),
-        (r"(Cannot read input: bad stream or EOF|No es pot llegir l'entrada|Eingabe kann nicht gelesen werden|"
+        (r"(Cannot read input: bad stream or EOF|No es pot llegir l'entrada|No es posible leer la entrada|"
+         r"Eingabe kann nicht gelesen werden|"
          r"Impossible de lire l'entrée)", WARN,
          _("zypper asked a question that nobody could answer"),
          _("zypper stopped to ask (for example “Continue?”), but it was not running in a terminal, so it could "
            "not read an answer and gave up. Nothing was changed by that command."),
          _("Run it again: Zypp Desk now adds -n so that zypper takes its default answers.")),
         (r"(about to do a distribution upgrade with all enabled repositories|"
-         r"punt de fer una actualització de la distribució)", INFO,
+         r"punt de fer una actualització de la distribució|a punto de realizar una actualización de distribución)", INFO,
          _("Reminder before a distribution upgrade"),
          _("zypper always says this before 'dup': it will use every enabled repository, so they should all be "
            "meant for your version of the system."),
          _("Nothing, if your repositories are the usual ones.")),
-        (r"(excluded from file conflicts? check|excloure .* de la comprovació de conflictes)", INFO,
+        (r"(excluded from file conflicts? check|excloure .* de la comprovació de conflictes|"
+         r"excluir .* de la comprobación de conflictos)", INFO,
          _("Some packages were not checked for file conflicts"),
          _("In a simulation the packages are not downloaded, so zypper cannot look inside them. The real "
            "installation does check them."),
          _("Nothing.")),
-        (r"(System management is locked|gestió del sistema està (blocada|bloquejada))", WARN,
+        (r"(System management is locked|gestió del sistema està (blocada|bloquejada)|"
+         r"gestión del sistema está bloqueada)", WARN,
          _("Another program is using the package manager"),
          _("Only one program at a time can use zypper. It may be Zypp Desk's own refresh in the background "
            "(its timer, when it is on, refreshes the repositories every six hours), or zypper in a terminal."),
@@ -164,13 +173,16 @@ def _rules():
            "may have changed (Repositories → ✎ Address…).")),
         (r"(Problem retrieving|Problema obtenint els fitxers|Download \(curl\) error|Error en baixar|could not be refreshed|"
          r"no s'ha pogut refrescar|No s'han pogut refrescar|Repository .* is invalid|Timeout exceeded|"
+         r"Error al obtener los archivos|Error de descarga|No es posible actualizar (el|los) repositorio|"
+         r"El repositorio .* no es válido|Se ha superado el tiempo de espera|"
          r"Could not resolve host)", WARN,
          _("A repository did not answer"),
          _("The server of a repository did not respond, or there is no Internet connection. zypper uses what "
            "it already knew about that repository."),
          _("Try again later. If it happens every time, that repository may no longer exist: disable it in "
            "Repositories.")),
-        (r"(nothing provides|no hi ha res que proporcioni|conflicts with (?!file)|té conflicte amb (?!el fitxer)|"
+        (r"(nothing provides|no hi ha res que proporcioni|nada proporciona|conflicts with (?!file)|"
+         r"té conflicte amb (?!el fitxer)|"
          r"Problem: |Problema: )",
          SERIOUS,
          _("A dependency problem"),
@@ -184,13 +196,15 @@ def _rules():
            "Sometimes it does not matter; sometimes something stays unconfigured."),
          _("If the program does not work well, reinstall that package.")),
         (r"(Reboot is suggested|reboot is required|Caldrà reiniciar|caldria reiniciar el sistema|reinici suggerit|"
+         r"Es necesario reiniciar|(?<!No )[Ss]e han actualizado bibliotecas o servicios básicos|"
          r"needs to be rebooted|(?<!No )core libraries or services have been updated|"
          r"(?<!No )s'han actualitzat biblioteques o serveis de base)", WARN,
          _("Restart the computer"),
          _("An update changed something basic (for example the kernel or the system libraries) that only "
            "takes effect after a restart."),
          _("Restart when it suits you.")),
-        (r"(Not running as root you are limited|Sense executar com a root|si no ho feu amb privilegis d'administrador)", NONE,
+        (r"(Not running as root you are limited|Sense executar com a root|si no ho feu amb privilegis d'administrador|"
+         r"si no se ejecuta como usuario root)", NONE,
          _("Checked without administrator rights"),
          _("This check ran as your user, so it could only look at your own programs."),
          _("Nothing.")),
@@ -199,7 +213,8 @@ def _rules():
          _("A Flatpak runtime or app has reached its end of life: it will not get security fixes any more."),
          _("Update the app; if it keeps using it, look for a newer version or an alternative.")),
         (r"(File conflicts happen|conflictes entre fitxers .* (detectat|trobat)|conflicts with file|"
-         r"té conflicte amb el fitxer|Detected \d+ file conflicts?|S'ha(n)? detectat \d+ conflictes? de fitxer)",
+         r"té conflicte amb el fitxer|Detected \d+ file conflicts?|S'ha(n)? detectat \d+ conflictes? de fitxer|"
+         r"tiene un conflicto con (el|un) archivo|Se ha(n)? detectado \d+ conflictos?)",
          SERIOUS,
          _("Two packages want the same file"),
          _("Two packages contain a file with the same name. Installing both could overwrite one with the "
@@ -225,8 +240,9 @@ def severity_of_line(line):
 # A line counts as an unknown warning only when it looks like one ("warning: …", "Error: …",
 # "… failed"), not when a package name contains the word (libgpg-error0, perl-Error).
 _WARN_RE = re.compile(r"(^|\s)(warning|warnung|avís|aviso|attention|error|erreur|fehler|err|problem|problema)\s*[:!]"
-                      r"|\bfailed\b|\bha fallat\b", re.I)
-_SKIP_RE = re.compile(r"^(\(\d+/\d+\)|Retrieving|Obtenint|Precarregant|Preloading|Installing|Instal·lant|Removing|"
+                      r"|\bfailed\b|\bha fallat\b|\bha fallado\b", re.I)
+_SKIP_RE = re.compile(r"^(\(\d+/\d+\)|Retrieving|Obtenint|Obteniendo|Recuperando|Precarregant|Precargando|"
+                      r"Preloading|Installing|Instal·lant|Instalando|Removing|Eliminando|Buscando|Comprobando|Cargando|"
                       r"Suprimint|Comprovant|Checking|Loading|Carregant)")
 
 

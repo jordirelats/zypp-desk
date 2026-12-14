@@ -7,6 +7,7 @@
     <comment xml:lang="ca">Llista de programari de Zypp Desk</comment>
     <comment xml:lang="de">Zypp-Desk-Softwareliste</comment>
     <comment xml:lang="fr">Liste de logiciels de Zypp Desk</comment>
+    <comment xml:lang="es">Lista de software de Zypp Desk</comment>
     <sub-class-of type="application/json"/>
     <generic-icon name="package-x-generic"/>
     <glob pattern="*.zdesk"/>
