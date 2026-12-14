@@ -602,7 +602,7 @@ class FlatpakPage(Page):
         # with its branch: an app published in several branches (org.gimp.GIMP.Plugin…) is otherwise ambiguous
         ref = r["application"] + (f"//{r['branch']}" if r.get("branch") and r["branch"] != "stable" else "")
         self.ctx.queue.add(Action("flatpak-install", ref, remote=r["remotes"].split(",")[0],
-                                  installation=self.target.currentData()))
+                                  installation=self.target.currentData(), name=r.get("name") or ""))
         flash_queued(self.inst_btn, self._install_button)
 
     # ------------------------------------------------------------ immediate actions

@@ -863,7 +863,8 @@ class ImportDialog(question.Question):
                 opts["gpg_key_data"] = r["key"]
             acts.append(Action("flatpak-remote-add", r["name"], **opts))
         for f in fps:
-            acts.append(Action("flatpak-install", f["target"], remote=f["remote"], installation=f["installation"]))
+            acts.append(Action("flatpak-install", f["target"], remote=f["remote"], installation=f["installation"],
+                               name=f.get("name") or ""))
         queue = self.ctx.queue
         with queue.batch():
             for a in acts:

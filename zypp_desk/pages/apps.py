@@ -2146,7 +2146,7 @@ class AppsPage(Page):
                     self.ctx.queue.add(Action("install", a["package"]))
                 else:
                     self.ctx.queue.add(Action("flatpak-install", a["package"], remote=a["remote"],
-                                              installation="system"))
+                                              installation="system", name=a["name"]))
         self._disc_unmark_all()
         self._show_catalogue(self.disc_list.currentItem())
 
@@ -2193,7 +2193,7 @@ class AppsPage(Page):
             else:
                 def add():
                     self.ctx.queue.add(Action("flatpak-install", a["package"], remote=a["remote"],
-                                              installation="system"))
+                                              installation="system", name=a["name"]))
             btns += [self._btn(
                 "disc_install", self._named(_("Install {name}"), _("Install it"), name), "list-add", add,
                 _("Prepares the installation of {names} in the bar at the bottom ({command}).").format(
