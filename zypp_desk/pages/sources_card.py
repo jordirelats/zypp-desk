@@ -7,8 +7,8 @@ priority with − and + and the suggested one, who signs it, its key, whether it
 their old page does. Every question and dialog is the one of the old page (the page asks it: see sources.py)."""
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QCheckBox, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-                               QSizePolicy, QTabWidget, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QGridLayout, QHBoxLayout, QLabel, QListWidget,
+                               QListWidgetItem, QSizePolicy, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 from .. import websources
 from ..i18n import _, ngettext, pgettext
@@ -78,6 +78,7 @@ class SourceCard(QWidget):
         self.v.setContentsMargins(4, 2, 4, 2)
         self.v.setSpacing(8)
         self.tabs = None
+        self._menu_n = 0  # (for_menu: the order of the buttons in the menu of the right button)
         kind = (row or {}).get("kind")
         build = {"repo": self._repo, "new": self._new_repo, "remote": self._remote, "web": self._web,
                  "web-all": self._web_all, "service": self._service}.get(kind)
@@ -112,12 +113,33 @@ class SourceCard(QWidget):
         h.addLayout(names, 1)
         self.v.addLayout(h)
 
+    def for_menu(self, b, section=""):
+        """A button of the card that the menu of the right button offers too, in this order (section: a title for
+        the buttons of one installation of a Flatpak remote; "link": the links to the pages of before, at the end)."""
+        b.setProperty("menu_at", self._menu_n)
+        b.setProperty("menu_section", section)
+        self._menu_n += 1
+        return b
+
+    def menu_sections(self):
+        """[(section, [buttons])] of the card shown, in order (looked up each time: the card is made anew)."""
+        found = [b for b in self.body.findChildren(QAbstractButton) if b.property("menu_at") is not None]
+        found.sort(key=lambda b: b.property("menu_at"))
+        out = []
+        for b in found:
+            sec = b.property("menu_section") or ""
+            if out and out[-1][0] == sec:
+                out[-1][1].append(b)
+            else:
+                out.append((sec, [b]))
+        return out
+
     def _buttons(self, buttons, note=""):
         box = QWidget(self.body)
         flow = FlowLayout(box, spacing=6)
         for b in buttons:
             if b is not None:
-                flow.addWidget(b)
+                flow.addWidget(self.for_menu(b))
         self.v.addWidget(box)
         if note:
             self.v.addWidget(muted(note, self.body))
@@ -176,7 +198,7 @@ class SourceCard(QWidget):
         return value
 
     def _bottom_link(self, text, slot, tip=""):
-        self.v.addWidget(link(text, slot, tip, self.body), 0, Qt.AlignmentFlag.AlignLeft)
+        self.v.addWidget(self.for_menu(link(text, slot, tip, self.body), "link"), 0, Qt.AlignmentFlag.AlignLeft)
 
     # ------------------------------------------------------------ a repository
     def _repo(self, row):
@@ -278,7 +300,13 @@ class SourceCard(QWidget):
             from .keys import fmt_date, key_title
             self._kv(g, _("Signed by"), plain(key_title(k) + " ✓", color=GREEN, selectable=True),
                      k.get("email") or "")
-            kid = plain(k.get("keyid") or "", color=BLUE, selectable=True, font=mono())
+            # blue, so a link of its own (the review of 2.0, R-22: it looked like one and only selected its text):
+            # Signing keys, with this key chosen
+            kid = link(k.get("keyid") or "", lambda fpr=k.get("fpr"): page.open_keys(fpr),
+                       _("Opens Signing keys with this key chosen. It changes nothing."), self.body)
+            kid.setObjectName("key_link")
+            kid.setFont(mono())
+            kid.setAccessibleName(_("key ID {id}").format(id=k.get("keyid") or ""))
             self._kv(g, _("Key"), kid)
             if k.get("created"):
                 self._kv(g, _("Since"), fmt_date(k["created"]), _("The day the key was made."))
@@ -440,8 +468,8 @@ class SourceCard(QWidget):
             rem = button(_("Remove…"), "edit-delete", lambda _c=False, x=rm: page.remote_remove(x))
             rem.setToolTip(_("Asks first (it says what came from it), then removes it at once.") + "\n" +
                            Step("flatpak", ["remote-delete", f"--{inst}", "--", rm["name"]]).display())
-            h.addWidget(tog)
-            h.addWidget(rem)
+            h.addWidget(self.for_menu(tog, what))
+            h.addWidget(self.for_menu(rem, what))
             self.v.addWidget(line)
         self.v.addWidget(muted(AT_ONCE(), self.body))
         self._make_tabs("remote", [(_("Information"), lambda lay: self._remote_info(lay, m)),
@@ -580,7 +608,7 @@ class SourceCard(QWidget):
                          _("Prepare the new version"), "download", lambda: page.web_get(name))
             get.setToolTip(_("Downloads the file, checks it and prepares its installation in the bar at the bottom "
                              "(it may ask first). Nothing is installed until you confirm it."))
-            h.addWidget(get)
+            h.addWidget(self.for_menu(get))
         self.v.addWidget(line)
 
     def _web_all(self, row):
@@ -604,8 +632,9 @@ class SourceCard(QWidget):
                           "trash, at once. The version you have installed always stays."))
         self._buttons([add, check, folder, tidy])
         self.v.addWidget(plain(", ".join(names), selectable=True))
-        self.v.addWidget(link(_("Show them one by one ›"), lambda: page.set_filter("web"),
-                              _("The list shows each program from the web.")), 0, Qt.AlignmentFlag.AlignLeft)
+        self.v.addWidget(self.for_menu(link(_("Show them one by one ›"), lambda: page.set_filter("web"),
+                                            _("The list shows each program from the web.")), "link"),
+                         0, Qt.AlignmentFlag.AlignLeft)
         self.v.addStretch(1)
         self._bottom_link(_("All of Programs from the web ›"), lambda: page.open_web(None),
                           _("Opens Programs from the web: what was found for each program, the folder, old versions and "

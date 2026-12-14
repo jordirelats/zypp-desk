@@ -21,12 +21,13 @@ to pause, and only one runs at a time; the card asks zypper only once the select
 import html
 import time
 
-from PySide6.QtCore import QProcess, Qt, QTimer
+from PySide6.QtCore import QPoint, QProcess, Qt, QTimer
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem,
-                               QMenu, QPushButton, QToolButton, QVBoxLayout)
+                               QMenu, QPushButton, QScrollArea, QToolButton, QVBoxLayout)
 
-from .. import apps, appicons, backend, finished, flatpak, host, protect, repoprio, webapps, websources
+from .. import (apps, appicons, backend, contextmenu, finished, flatpak, host, protect, repoprio, webapps,
+               websources)
 from ..i18n import _, ngettext
 from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, PURPLE
@@ -39,7 +40,7 @@ from .markbar import MarkBar, amp
 from .packages import KIND_LABELS, STATUS_LABELS, OptionsButton, PackagesPage
 from .pkgdetails import NO_REPO, table
 from .programlist import (APP, HEAD, HINT, LINK, NAME_FITS, ONLINE, PKG, ROW_ROLE, CardAdapter, ProgramCard,
-                          ProgramDelegate, ProgramList, speak)
+                          ProgramDelegate, ProgramList, settling, speak)
 
 GREY = "#7f8c8d"
 MAX_PROGRAMS = 40  # programs shown for a search; "write more of the name" for the rest
@@ -206,7 +207,17 @@ class ProgramsPage(Page):
         self.card = ProgramCard(self, ctx, self)
         right = Card(None, self)
         right.lay.setContentsMargins(12, 12, 12, 10)
-        right.lay.addWidget(self.card)
+        # the card scrolls inside its own frame, as the list does, when it does not fit (the terminal open, the
+        # screenshots of a program): never the whole page, whose search field and filters would go out of sight
+        # (the review of 2.0, R-24: two scroll bars, and the wheel on the card moved the page)
+        self.card_scroll = QScrollArea(right)
+        self.card_scroll.setObjectName("card_scroll")
+        self.card_scroll.setWidgetResizable(True)
+        self.card_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.card_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.card_scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # not a stop of Tab: the card's buttons are
+        self.card_scroll.setWidget(self.card)
+        right.lay.addWidget(self.card_scroll, 1)
         right.setMinimumWidth(340)
 
         split = RoomSplitter(Qt.Orientation.Horizontal, self)
@@ -1327,6 +1338,41 @@ class ProgramsPage(Page):
         # when it is done: a window it opened may have stayed open longer than a double click
         self._last_click = (key, time.monotonic())
 
+    # ------------------------------------------------------------ the menu of a row (the right button, the menu key)
+    def row_menu(self, pos=None):
+        """The right button on a row (pos: where, in the list's viewport) or the menu key on the row chosen (None):
+        the row is chosen, its card shows at once (not after the usual pause), and a menu offers the buttons of the
+        card, with their words and tooltips (contextmenu.from_buttons: never the green ones). Choosing one presses
+        that button: it prepares the change, or asks first, as on the card."""
+        if QApplication.activePopupWidget() is not None:
+            return  # a menu is open already (the menu key may come as a key and as a context menu event)
+        lst = self.list
+        it = lst.itemAt(pos) if pos is not None else lst.currentItem()
+        e = self.row(it.data(ROW_ROLE)) if it is not None else None
+        if not e or e["t"] not in (APP, PKG):
+            return
+        if lst.currentItem() is not it:
+            lst.setCurrentItem(it)
+        self._card_timer.stop()
+        self._show_current()
+        at = pos if pos is not None else lst.visualItemRect(it).bottomLeft() + QPoint(40, -6)
+        QTimer.singleShot(30, lambda k=self._key(e), p=at: self._open_row_menu(k, p, 0))
+
+    def _open_row_menu(self, key, at, tries):
+        e = self._current_entry()
+        if e is None or self._key(e) != key or not self.isVisible():
+            return  # another row was chosen meanwhile, or the page left
+        # "Open VLC" comes when zypper says which command opens it (finished.openable, in a thread): a moment more
+        a = e["a"] if e["t"] == APP else None
+        waiting = (a is not None and a["kind"] == "rpm" and self.local and self._installed_app(a)
+                   and a["package"] not in self._open_words)
+        buttons = self.card.menu_buttons()
+        if (waiting or settling(buttons)) and tries < 25:
+            QTimer.singleShot(40, lambda: self._open_row_menu(key, at, tries + 1))
+            return
+        menu = contextmenu.from_buttons(self, buttons)
+        contextmenu.show(menu, self.list.viewport(), at)
+
     def _show_current(self, force=False):
         e = self._current_entry()
         if e is None or e["t"] not in (APP, PKG):
@@ -1352,6 +1398,8 @@ class ProgramsPage(Page):
                 elif e["t"] == APP:
                     self._show_app(obj)  # a Flatpak app, an AppImage, a web app: read again
             return
+        if key != self._shown_key:
+            self.card_scroll.verticalScrollBar().setValue(0)  # another program: its card from the top
         self._shown_key, self._shown_obj = key, obj
         if e["t"] == PKG:
             self.card.show_package(e["d"])

@@ -6,8 +6,10 @@ priority, "Prepared: …"). A group title can say "and 12 more ›": a click sho
 The rows are plain dicts (made by the page); this file only draws them."""
 
 from PySide6.QtCore import QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
+from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import QFrame, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate
+
+from .programlist import menu_key
 
 ROW_ROLE = Qt.ItemDataRole.UserRole
 LINK = "#2980b9"
@@ -116,8 +118,10 @@ class RowDelegate(QStyledItemDelegate):
 
 
 class SourceList(QListWidget):
-    """The rows of the page; header_clicked(group) when a group title with "more" is clicked."""
+    """The rows of the page; header_clicked(group) when a group title with "more" is clicked; menu_requested(where)
+    for the right button (a QPoint in the viewport) or the menu key and Shift+F10 (None: the row chosen)."""
     header_clicked = Signal(str)
+    menu_requested = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -173,6 +177,10 @@ class SourceList(QListWidget):
         return None
 
     def keyPressEvent(self, ev):
+        if menu_key(ev):
+            self.menu_requested.emit(None)  # the menu of the row chosen, as the right button gives it
+            ev.accept()
+            return
         key, mods = ev.key(), ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
         if key in (Qt.Key.Key_Home, Qt.Key.Key_End) and not mods:
             # the first or last row that can be chosen (Qt's own stop on the group titles)
@@ -190,6 +198,12 @@ class SourceList(QListWidget):
                 ev.accept()
                 return
         super().keyPressEvent(ev)
+
+    def contextMenuEvent(self, ev):
+        """The right button on a row (menu_requested with where, in the viewport), or the menu key (None): the page
+        chooses the row and opens the menu of its card (the review of 2.0, R-20)."""
+        self.menu_requested.emit(ev.pos() if ev.reason() == QContextMenuEvent.Reason.Mouse else None)
+        ev.accept()
 
     def mouseMoveEvent(self, ev):
         super().mouseMoveEvent(ev)

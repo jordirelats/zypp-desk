@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The pieces of Programs (the redesign of 2.0): the rows of its one list, and the card on the right.
 
+- ProgramList is the list: Home and End, the hand on the links, and the menu of a row (the right button, the menu key
+  or Shift+F10: ProgramsPage.row_menu).
 - ProgramDelegate draws a row of the list: the heading of a group (PROGRAMS, PACKAGES…), a program or a package (its
   icon, its name in bold and what it is; at the right where it comes from, as a pill, and its state under it:
   Installed, Prepared…), the row "Also online" at the end of a search, a link and a grey hint. What each row says
@@ -17,7 +19,7 @@ import html
 import re
 
 from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette
+from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPainter, QPalette
 from PySide6.QtWidgets import QLabel, QListWidget, QStyle, QStyledItemDelegate, QWidget
 
 from ..i18n import _, pgettext
@@ -80,6 +82,21 @@ def keyboard_link(label, name):
         label.installEventFilter(_LinkKeys(label))
 
 
+def menu_key(ev):
+    """Whether a key press asks for the menu of what has the focus: the menu key, or Shift+F10 (as in Plasma). Qt
+    turns only the menu key into a context menu event, and not on every platform: both come here too."""
+    mods = ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+    return ((ev.key() == Qt.Key.Key_Menu and not mods)
+            or (ev.key() == Qt.Key.Key_F10 and mods == Qt.KeyboardModifier.ShiftModifier))
+
+
+def settling(buttons):
+    """Whether some of these buttons were just added to a card in sight and are not shown yet (a layout shows them
+    with a queued call): the menu of the right button waits a moment for them, or it would miss them."""
+    return any(b is not None and b.isHidden() and not b.testAttribute(Qt.WidgetAttribute.WA_WState_ExplicitShowHide)
+               for b in buttons)
+
+
 def first_last(view, last):
     """The first (or last) row of a list that can be chosen: the group titles cannot, and Qt's Home and End stop
     on them."""
@@ -101,6 +118,10 @@ class ProgramList(QListWidget):
         self.setMouseTracking(True)
 
     def keyPressEvent(self, ev):
+        if menu_key(ev):
+            self.page.row_menu(None)  # the menu of the row chosen, as the right button gives it
+            ev.accept()
+            return
         if ev.key() in (Qt.Key.Key_Home, Qt.Key.Key_End) and not ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
             it = first_last(self, ev.key() == Qt.Key.Key_End)
             if it is not None:
@@ -109,6 +130,13 @@ class ProgramList(QListWidget):
             ev.accept()
             return
         super().keyPressEvent(ev)
+
+    def contextMenuEvent(self, ev):
+        """The right button on a row chooses it and opens a menu with the buttons of its card (the review of 2.0,
+        R-20); from the keyboard (the menu key), the menu of the row chosen."""
+        mouse = ev.reason() == QContextMenuEvent.Reason.Mouse
+        self.page.row_menu(ev.pos() if mouse else None)  # (the position in the viewport, as the event gives it)
+        ev.accept()
 
     def mouseMoveEvent(self, ev):
         super().mouseMoveEvent(ev)
@@ -373,6 +401,10 @@ class ProgramCard(PackageDetails):
         self.flow.invalidate()
         self._prep_line()
 
+    def menu_buttons(self):
+        """For the menu of the right button: the package's buttons, then the program's own (Open, Protect…)."""
+        return super().menu_buttons() + [None] + list(self._mode_btns)
+
     def _prepares(self):
         """The package's buttons that prepare a change, or the program's own (the property prepares=True)."""
         if not getattr(self, "_ready", False):
@@ -461,7 +493,9 @@ class ProgramCard(PackageDetails):
     def _fill_versions(self, d):
         super()._fill_versions(d)
         n = len(d.get("versions") or ())
-        self.tabs.setTabText(1, _("Versions ({n})").format(n=n) if n else _("Versions"))
+        self.fit_tabs.label(self.tabs.widget(1), _("Versions ({n})").format(n=n) if n else _("Versions"),
+                            pgettext("tab-short", "Versions ({n})").format(n=n) if n else
+                            pgettext("tab-short", "Versions"))
 
     def _tab_changed(self, i):
         """Versions of a program shown from the list of what you have: asked for only when its tab is opened."""

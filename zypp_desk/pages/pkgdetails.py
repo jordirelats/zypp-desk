@@ -15,11 +15,11 @@ import os
 import re
 from functools import cmp_to_key
 
-from PySide6.QtCore import QLocale, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QLocale, QObject, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QTextOption
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
-                               QMessageBox, QPlainTextEdit, QStackedWidget, QTabWidget, QTextBrowser, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QMessageBox, QPlainTextEdit, QStackedWidget, QTabWidget, QTextBrowser, QToolButton,
+                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import backend, question
 from .. import host as system  # the computer the window looks after ('host' is the page here)
@@ -189,6 +189,140 @@ class _Apart(QWidget):
         self._draw()
 
 
+class FitTabs(QObject):
+    """The tabs of a card, always all in sight (the review of 2.0, R-25: at 940 px, "Files" and "Changes" were only
+    reached with two arrows of 16 px). When their names do not fit the card, shorter ones (pgettext "tab-short":
+    "Info", "Deps."…; the whole name in the tab's tooltip and for screen readers); when not even those fit, the
+    tabs that do not fit go into "More ▾" at the right of the tab bar, and the tab shown always stays in the bar.
+
+    The card says what it wants with label() and want(); this class alone shows and hides the tabs (setTabVisible).
+    Nothing is kept of the menu: it is filled each time it opens."""
+
+    def __init__(self, tabs):
+        super().__init__(tabs)
+        self.tabs = tabs
+        self.labels = {}  # tab page → (name, short name or "")
+        self.off = set()  # tab pages the card does not want now (the RPM tabs of a Flatpak app…)
+        self.level = "long"  # "long", "short" or "more": how the names fit now
+        self._busy = False
+        more = QToolButton(tabs)
+        more.setObjectName("tabs_more")
+        more.setText(pgettext("tab-short", "More") + " ▾")
+        more.setAccessibleName(_("More tabs"))
+        more.setToolTip(_("The tabs that do not fit this narrow card: choose one to see it."))
+        more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        more.setAutoRaise(True)
+        more.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")
+        menu = QMenu(more)
+        menu.aboutToShow.connect(self._fill_menu)
+        more.setMenu(menu)
+        tabs.setCornerWidget(more, Qt.Corner.TopRightCorner)
+        more.hide()
+        tabs.installEventFilter(self)
+        tabs.currentChanged.connect(self._current_changed)
+
+    @property
+    def more(self):
+        return self.tabs.cornerWidget(Qt.Corner.TopRightCorner)
+
+    def label(self, page, name, short=""):
+        """The name of a tab (and a shorter one for a narrow card)."""
+        self.labels[page] = (name, short or "")
+        self.fit()
+
+    def want(self, page, on):
+        if on:
+            self.off.discard(page)
+        else:
+            self.off.add(page)
+
+    def eventFilter(self, obj, ev):
+        if obj is self.tabs and ev.type() in (QEvent.Type.Resize, QEvent.Type.Show):
+            self.fit()
+        return False
+
+    def _texts(self, pages, short):
+        t, bar = self.tabs, self.tabs.tabBar()
+        for p in pages:
+            i = t.indexOf(p)
+            name, small = self.labels.get(p) or (t.tabText(i), "")
+            text = small if short and small else name
+            if t.tabText(i) != text:
+                t.setTabText(i, text)
+            t.setTabToolTip(i, name if text != name else "")
+            bar.setAccessibleTabName(i, name)
+
+    def _need(self, pages):
+        bar = self.tabs.tabBar()
+        return sum(bar.tabSizeHint(self.tabs.indexOf(p)).width() for p in pages)
+
+    def fit(self):
+        if self._busy:
+            return
+        self._busy = True
+        try:
+            t = self.tabs
+            pages = [t.widget(i) for i in range(t.count())]
+            wanted = [p for p in pages if p not in self.off]
+            more = self.more
+            room = t.width() - 6
+            shown, level = wanted, "long"
+            self._texts(wanted, False)
+            if t.isVisible() and t.tabBar().isVisible() and room > 40 and self._need(wanted) > room:
+                self._texts(wanted, True)
+                level = "short"
+                if self._need(wanted) > room:
+                    level = "more"
+                    room -= more.sizeHint().width() + 4
+                    # the tab shown, then the others in their order while they fit: the last ones go into "More"
+                    cur = t.currentWidget()
+                    shown = [cur] if cur in wanted else []
+                    used = self._need(shown)
+                    for p in wanted:
+                        if p in shown:
+                            continue
+                        if used + self._need([p]) > room:
+                            break
+                        shown.append(p)
+                        used += self._need([p])
+            for p in pages:
+                i = t.indexOf(p)
+                if t.isTabVisible(i) != (p in shown):
+                    t.setTabVisible(i, p in shown)
+            if more.isVisibleTo(t) != (level == "more"):
+                more.setVisible(level == "more")
+                QApplication.postEvent(t, QEvent(QEvent.Type.LayoutRequest))  # the bar makes room for it, or takes it
+            self.level = level
+        finally:
+            self._busy = False
+
+    def _current_changed(self, i):
+        # a tab chosen from the code that is in "More ▾" now (Updates keeps the tab that was open): into the bar
+        if i >= 0 and not self.tabs.isTabVisible(i) and self.tabs.widget(i) not in self.off:
+            self.open(self.tabs.widget(i))
+
+    def hidden(self):
+        """The tabs the card wants that are in "More ▾" now."""
+        t = self.tabs
+        return [t.widget(i) for i in range(t.count()) if t.widget(i) not in self.off and not t.isTabVisible(i)]
+
+    def _fill_menu(self):
+        menu = self.more.menu()
+        menu.clear()
+        for p in self.hidden():
+            name = (self.labels.get(p) or (self.tabs.tabText(self.tabs.indexOf(p)), ""))[0]
+            menu.addAction(name, lambda p=p: self.open(p))
+
+    def open(self, page):
+        """Show a tab of "More ▾": it goes to the bar (another one may go into "More ▾" instead)."""
+        i = self.tabs.indexOf(page)
+        if i < 0:
+            return
+        self.tabs.setTabVisible(i, True)
+        self.tabs.setCurrentIndex(i)
+        self.fit()
+
+
 def _browser(parent):
     b = QTextBrowser(parent)
     b.setOpenExternalLinks(True)
@@ -316,6 +450,14 @@ class PackageDetails(QWidget):
         self.tabs.addTab(self.t_deps, _("Dependencies"))
         self.tabs.addTab(self.t_files, _("Files"))
         self.tabs.addTab(self.t_changes, _("Changes"))
+        # a narrow card (940 px, a card made narrower): shorter names, then "More ▾", never arrows (R-25)
+        self.fit_tabs = FitTabs(self.tabs)
+        for page, name, short in ((self.t_info, _("Information"), pgettext("tab-short", "Info")),
+                                  (vers, _("Versions"), pgettext("tab-short", "Versions")),
+                                  (self.t_deps, _("Dependencies"), pgettext("tab-short", "Deps.")),
+                                  (self.t_files, _("Files"), pgettext("tab-short", "Files")),
+                                  (self.t_changes, _("Changes"), pgettext("tab-short", "Changes"))):
+            self.fit_tabs.label(page, name, short)
         v.addWidget(self.tabs, 1)
         self.stack.addWidget(content)
         self.set_buttons(None)
@@ -362,6 +504,12 @@ class PackageDetails(QWidget):
                 continue
             out.extend([w] if isinstance(w, QAbstractButton) else w.findChildren(QAbstractButton))
         return out
+
+    def menu_buttons(self):
+        """The card's buttons for the menu of the right button (contextmenu.from_buttons, which leaves out the hidden
+        and the green ones): the ones that prepare a change, then, apart, "Download it…"."""
+        return [self.b_qcustom, self.b_install, self.b_update, self.b_remove, self.b_keep, self.b_lock, None,
+                self.b_download]
 
     def _note_focus(self):
         """Before the buttons change: remember the one that has the keyboard focus. A button whose change gets
@@ -654,25 +802,26 @@ class PackageDetails(QWidget):
     def _set_tabs(self, rpm, extra=()):
         """The RPM tabs only for RPM packages; extra = [(label, html)] after Information."""
         self.tabs.setVisible(True)
+        fit = self.fit_tabs
         for i in range(1, 1 + RPM_TABS):
-            self.tabs.setTabVisible(i, rpm)
+            fit.want(self.tabs.widget(i), rpm)
         while len(self._extra) < len(extra):
             b = _browser(self)
             self._extra.append(b)
             self.tabs.addTab(b, "")
         for i, b in enumerate(self._extra):
-            idx = self.tabs.indexOf(b)
             if i < len(extra):
                 label, body = extra[i]
-                self.tabs.setTabText(idx, label)
+                fit.labels[b] = (label, "")
                 b.setHtml(body)
-                self.tabs.setTabVisible(idx, True)
+                fit.want(b, True)
             else:
                 b.setHtml("")
-                self.tabs.setTabVisible(idx, False)
+                fit.want(b, False)
         # a single tab needs no tab bar
         bar = rpm or bool(extra)
         self.tabs.tabBar().setVisible(bar)
+        fit.fit()  # (shows the tabs wanted, as many as fit)
         # the hidden bar would still be the tab widget's focus proxy: Tab would stop on it and go nowhere
         self.tabs.setFocusPolicy(Qt.FocusPolicy.TabFocus if bar else Qt.FocusPolicy.NoFocus)
 

@@ -6,16 +6,17 @@ command), "Simulate" and "Do it now…". Empty, it is a thin grey line. While so
 Taking out a change that others need asks first (TakeOutDialog), as the review of the queue always did."""
 
 import shiboken6
-from PySide6.QtCore import QLocale, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QFontMetrics, QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
-                               QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import QEvent, QLocale, QPoint, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QContextMenuEvent, QFontMetrics, QIcon, QKeySequence, QShortcut
+from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea,
+                               QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
-from .. import question
+from .. import contextmenu, question
 from ..i18n import _, ngettext, pgettext
 from ..style import GREEN
 from ..txqueue import GROUP_FROM, REVIEW_GROUP_FROM, Action, TxQueue, grouped, installed_names
 from ..ui import button, icon, mono
+from .programlist import menu_key
 
 BAR_STYLE = ("QFrame#preparedbar { background: rgba(39,174,96,0.10); border-top: 2px solid rgba(39,174,96,0.55); }"
              "QFrame#preparedbar[empty=\"true\"] { background: palette(window); border-top: 1px solid "
@@ -96,9 +97,11 @@ def take_out(parent, queue, members):
 
 class ChangeChip(QFrame):
     """One prepared change in the bar: its icon, its words (shortened) and ✕. A click on its words opens the sheet
-    with this change in sight. doing: "Do it now…" is making it right now: blue, and no ✕."""
+    with this change in sight. doing: "Do it now…" is making it right now: blue, and no ✕. The right button (or the
+    menu key and Shift+F10 on its ✕) asks for its menu: menu_requested(where, in the chip)."""
     remove = Signal()
     opened = Signal()
+    menu_requested = Signal(QPoint)
 
     def __init__(self, ic, title, tip, parent=None, doing=False):
         super().__init__(parent)
@@ -130,6 +133,7 @@ class ChangeChip(QFrame):
                             "undone."))
         self.x.setAccessibleName(_("Take out: {change}").format(change=title))
         self.x.clicked.connect(self.remove.emit)
+        self.x.installEventFilter(self)  # the menu key and Shift+F10 on the ✕, which has the keyboard focus
         h.addWidget(self.x)
         if doing:
             self.x.hide()
@@ -137,6 +141,18 @@ class ChangeChip(QFrame):
             tip += "\n" + _("Being done now: it cannot be taken out.")
         self.setToolTip(tip)
         self.setAccessibleName(title)
+
+    def contextMenuEvent(self, ev):
+        """The right button on the chip (its words, its icon or its ✕), or the menu key: its menu (R-20)."""
+        mouse = ev.reason() == QContextMenuEvent.Reason.Mouse  # (from its words or ✕, Qt gives it in the chip's place)
+        self.menu_requested.emit(ev.pos() if mouse else QPoint(8, 0))
+        ev.accept()
+
+    def eventFilter(self, obj, ev):
+        if obj is self.x and ev.type() == QEvent.Type.KeyPress and menu_key(ev):
+            self.menu_requested.emit(QPoint(8, 0))
+            return True
+        return False
 
     def mousePressEvent(self, ev):
         ev.accept()  # its release comes here: a click on the words opens the sheet
@@ -394,6 +410,7 @@ class PreparedBar(QFrame):
             c = ChangeChip(word_icon(words, self.win.icon_catalog), words["title"], tip, doing=now)
             c.remove.connect(lambda m=members, ch=c: self._remove(m, ch))
             c.opened.connect(lambda m=members: self.sheet.open_sheet(show=m))
+            c.menu_requested.connect(lambda at, m=members, ch=c, d=now: self._chip_menu(m, ch, at, d))
             chips.append(c)
         self.chips.set_chips(chips)
         self._review_text()
@@ -436,6 +453,28 @@ class PreparedBar(QFrame):
         self.b_review.setText(pgettext("prepared", "Hide them ▾") if shown else pgettext("prepared", "Show them ▴"))
         self.b_review.setAccessibleName(pgettext("prepared", "Hide the prepared changes") if shown
                                         else pgettext("prepared", "Show the prepared changes"))
+
+    def _chip_menu(self, members, chip, at, doing):
+        """The menu of a chip (the right button, the menu key): "Show them" opens the sheet at this change, "Take it
+        out" takes it out, as its ✕ does (asking first when others need it)."""
+        if QApplication.activePopupWidget() is not None or not shiboken6.isValid(chip):
+            return  # a menu is open already (the menu key may come as a key and as a context menu event)
+        menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+        a = menu.addAction(icon("view-list-details", "view-list-text"), pgettext("prepared", "Show them"),
+                           lambda m=members: self.sheet.open_sheet(show=m))
+        a.setToolTip(_("Opens the list of every prepared change at this one, with its command."))
+        a = menu.addAction(icon("edit-delete-remove", "list-remove", "edit-delete"),
+                           pgettext("prepared", "Take it out") if len(members) == 1 else
+                           pgettext("prepared", "Take them out"),
+                           lambda m=members, ch=chip: self._remove(m, ch if shiboken6.isValid(ch) else None))
+        if doing:
+            a.setEnabled(False)
+            a.setToolTip(_("Being done now: it cannot be taken out."))
+        else:
+            a.setToolTip(_("Takes it out of the prepared changes. Nothing has been done yet, so nothing is undone."))
+        # upwards, as "Show them ▴": the bar is at the bottom of the window
+        contextmenu.show(menu, chip, QPoint(at.x(), -menu.sizeHint().height()))
 
     def _remove(self, members, chip=None):
         # after the click has been handled: the chip whose ✕ was pressed is deleted when the bar draws again. If its

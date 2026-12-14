@@ -17,12 +17,12 @@ the first time, afterwards only the new and changed ones, and all again with "Ch
 
 from contextlib import contextmanager
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea,
-                               QToolButton, QVBoxLayout)
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton,
+                               QScrollArea, QToolButton, QVBoxLayout)
 
-from .. import backend, flatpak, repocheck, websources, yumrepos
+from .. import backend, contextmenu, flatpak, repocheck, websources, yumrepos
 from .. import keys as keyring
 from ..i18n import _, ngettext
 from ..question import ask_change
@@ -32,6 +32,7 @@ from ..tasks import run_async
 from ..ui import Card, Page, RoomSplitter, button, icon, muted
 from . import sources_data as sd
 from .repos import Checker, check_with_address, checked_as, health_text
+from .programlist import settling
 from .sources_card import GREY, SourceCard
 from .sources_list import ROW_ROLE, SourceList
 
@@ -340,6 +341,7 @@ class SourcesPage(Page):
         self.list = SourceList(left)
         self.list.currentItemChanged.connect(self._row_changed)
         self.list.header_clicked.connect(self._toggle_group)
+        self.list.menu_requested.connect(self.row_menu)
         left.lay.addWidget(self.list, 1)
         self.status = QLabel("", left)
         self.status.setContentsMargins(14, 0, 14, 0)
@@ -877,6 +879,60 @@ class SourcesPage(Page):
             return
         self.current = row["key"]
         self._settle.start()
+
+    def row_menu(self, pos=None):
+        """The right button on a row (pos: where, in the list's viewport) or the menu key on the row chosen (None):
+        the row is chosen, its card shows at once (not after the usual pause), and a menu offers the buttons of the
+        card, with their words and tooltips (contextmenu.from_buttons: never a green one); the buttons of each
+        installation of a Flatpak remote in a submenu of their own; the links to the pages of before last."""
+        if QApplication.activePopupWidget() is not None:
+            return  # a menu is open already (the menu key may come as a key and as a context menu event)
+        lst = self.list
+        it = lst.itemAt(pos) if pos is not None else lst.currentItem()
+        row = it.data(ROW_ROLE) if it is not None else None
+        if not row or row.get("kind") == "header":
+            return
+        if lst.currentItem() is not it or not it.isSelected():
+            lst.setCurrentItem(it)
+            it.setSelected(True)
+        self.current = row["key"]
+        self._settle.stop()
+        self._show_card()
+        at = pos if pos is not None else lst.visualItemRect(it).bottomLeft() + QPoint(40, -6)
+        # the card's buttons show a moment after it is made (a layout shows what it gets with a queued call)
+        QTimer.singleShot(30, lambda k=row["key"], p=at: self._open_row_menu(k, p))
+
+    def _open_row_menu(self, key, at, tries=0):
+        if self.current != key or not self.isVisible() or (self.card.row or {}).get("key") != key:
+            return
+        sections = self.card.menu_sections()
+        if settling([b for _s, btns in sections for b in btns]) and tries < 25:
+            QTimer.singleShot(40, lambda: self._open_row_menu(key, at, tries + 1))
+            return
+        titled = len([s for s, _b in sections if s and s != "link"]) > 1  # a remote for everybody and for you
+        flat = []
+        for sec, btns in sections:
+            if titled and sec and sec != "link":
+                continue
+            if flat:
+                flat.append(None)
+            flat += btns
+        menu = contextmenu.from_buttons(self, flat)
+        if titled:
+            if menu is None:
+                menu = QMenu(self)
+                menu.setToolTipsVisible(True)
+            first = menu.actions()[0] if menu.actions() else None
+            for sec, btns in sections:
+                if not sec or sec == "link":
+                    continue
+                sub = contextmenu.from_buttons(menu, btns)
+                if sub is not None:
+                    sub.setTitle(sec)
+                    menu.insertMenu(first, sub) if first is not None else menu.addMenu(sub)
+            if first is not None:
+                menu.insertSeparator(first)
+        contextmenu.show(menu, self.list.viewport(), at)
 
     def _toggle_group(self, group):
         self.expanded ^= {group}
