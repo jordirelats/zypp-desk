@@ -664,7 +664,10 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------ navigation
     def _cover_strip(self):
         """The band at the bottom is hidden while Updates is in front and the run is the one its boxes show (the
-        routine, in parts): the progress is shown once, up there."""
+        routine, in parts): the progress is shown once, up there (or in the routine's thin bar, while the terminal
+        is open)."""
+        if not hasattr(self, "workstrip") or not hasattr(self, "stack"):
+            return  # (a page folding while the window is still being made)
         up = self.pages.get("updates")
         shown = list(getattr(up, "run_steps", None) or []) if up is not None else []
         steps = self.workstrip.steps if self.workstrip.active else []

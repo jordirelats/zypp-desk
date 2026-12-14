@@ -23,18 +23,20 @@ import re
 import time
 
 import shiboken6
-from PySide6.QtCore import QDateTime, QEvent, QLocale, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import (QDateTime, QEvent, QLocale, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer,
+                            Signal)
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QLayout, QListWidget, QListWidgetItem, QPushButton, QStyle,
-                               QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QLabel, QLayout, QListWidget, QListWidgetItem, QMenu, QPushButton, QSizePolicy,
+                               QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import (appicons, backend, diskspace, distro, firmware, flatpak, heaps, host, mirrors, problemgroups,
-               question, repostate, routine, unneeded, websources, zyppconf)
+from .. import (appicons, backend, contextmenu, diskspace, distro, firmware, flatpak, heaps, host, mirrors,
+               problemgroups, protect, question, repostate, routine, unneeded, websources, zyppconf)
 from ..i18n import _, ngettext, pgettext
 from ..txqueue import Action
 from ..runner import PKEXEC_CANCELLED, Step, helper_version
-from ..simulation import CATEGORIES, disk_text, human_size, parse_dry_run, problems_key, summary_lines
+from ..simulation import (CATEGORIES, SimulationDialog, disk_text, human_size, merge_results, parse_dry_run,
+                          problems_key, summary_lines, why_not_simulated)
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..ui import Card, Chip, ElidedLabel, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted
@@ -48,6 +50,8 @@ from . import workstrip
 FIRMWARE_COLOR = "#16a085"
 ORIGIN_COLORS = {"repo": BLUE, "flatpak": PURPLE, "web": ORANGE, "firmware": FIRMWARE_COLOR}
 ROW_ROLE = Qt.ItemDataRole.UserRole
+ROW_HEIGHT = 54  # a row of the list (UpdateDelegate)
+LIST_MIN_ROWS = 3  # the list always has room for these, also with the terminal open (huma M6)
 # a warning inside the card: a tint of orange, readable in the light and the dark theme
 WARN_HTML = ("<table width='100%' cellpadding='7' cellspacing='0' style='margin-top:8px;"
              "background-color:rgba(246,116,0,0.16)'><tr><td>⚠ {text}</td></tr></table>")
@@ -109,8 +113,6 @@ def flow_texts(system=None):
                            "then the update is simulated again."),
             sim_tip=_("Opens a window that simulates updating the whole system (zypper update --dry-run): what would "
                       "be installed, updated or removed. Nothing changes."),
-            again_tip=_("Look again for updates, as of the last refresh of the repositories. On Leap your routine "
-                        "(zypper patch and zypper update) updates everything at once; here you can pick only some."),
             vendor_tip=_("Let a package move to another vendor, for example from openSUSE to Packman. It starts as "
                          "zypp.conf says (solver.allowVendorChange): the command gets an option only when you choose "
                          "otherwise."))
@@ -127,14 +129,9 @@ def flow_texts(system=None):
                        "the dup is simulated again."),
         sim_tip=_("Opens a window that simulates updating the whole system (zypper dup --dry-run): what would be "
                   "installed, updated or removed. Nothing changes."),
-        again_tip=_("Look again for updates, as of the last refresh of the repositories. On Tumbleweed your routine "
-                    "(zypper dup) updates everything at once; here you can pick only some."),
         vendor_tip=_("Let a package move to another vendor, for example from openSUSE to Packman. It starts as "
                      "zypp.conf says (solver.dupAllowVendorChange): the command gets an option only when you choose "
                      "otherwise."))
-    if system == distro.SLOWROLL:
-        texts["again_tip"] = _("Look again for updates, as of the last refresh of the repositories. On Slowroll your "
-                               "routine (zypper dup) updates everything at once; here you can pick only some.")
     return texts
 
 
@@ -998,7 +995,7 @@ class UpdateDelegate(QStyledItemDelegate):
 
     def sizeHint(self, option, index):
         row = index.data(ROW_ROLE)
-        return QSize(200, 30 if row and row.get("header") else 54)
+        return QSize(200, 30 if row and row.get("header") else ROW_HEIGHT)
 
     @staticmethod
     def check_rect(r):
@@ -1098,8 +1095,10 @@ class UpdateDelegate(QStyledItemDelegate):
         if not row or row.get("header") or row.get("error"):
             return False
         toggle = False
-        if event.type() == QEvent.Type.MouseButtonRelease and self.check_rect(option.rect.adjusted(4, 2, -4, -2)) \
-                .adjusted(-4, -4, 4, 4).contains(event.position().toPoint()):
+        # only the left button ticks: the right one opens the row's menu (UpdatesPage.row_menu)
+        if event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton \
+                and self.check_rect(option.rect.adjusted(4, 2, -4, -2)).adjusted(-4, -4, 4, 4) \
+                .contains(event.position().toPoint()):
             toggle = True
         elif event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Select):
             toggle = True
@@ -1148,6 +1147,7 @@ class StepBox(QFrame):
         f.setBold(True)
         title.setFont(f)
         title.setWordWrap(True)  # German titles are long: they wrap instead of widening the window
+        self.title_lbl = title  # the folded band says the step by its title (UpdatesPage._fold_text)
         if elide:  # one line that ends with "…": long names (org.freedesktop.Platform…) must not widen the band
             cmd = ElidedLabel(getattr(step, "band_cmd", None) or step.display(), self)
         else:
@@ -1458,6 +1458,93 @@ class BandLayout(QLayout):
         return y - rect.y()
 
 
+class _Watch(QObject):
+    """Calls fn when a watched widget is shown or hidden by the program (ShowToParent, HideToParent: also while its
+    parent is hidden, and never when only the window is minimized or a parent folds)."""
+
+    TYPES = (QEvent.Type.ShowToParent, QEvent.Type.HideToParent)
+
+    def __init__(self, fn, parent):
+        super().__init__(parent)
+        self.fn = fn
+
+    def eventFilter(self, obj, ev):
+        if ev.type() in self.TYPES:
+            self.fn()
+        return False
+
+
+class _RowMenu(QObject):
+    """The right button on a row of the list, and the Menu key or Shift+F10 on the current row: the row's menu
+    (UpdatesPage.row_menu)."""
+
+    def __init__(self, page):
+        super().__init__(page)
+        self.page = page
+
+    def eventFilter(self, obj, ev):
+        t = ev.type()
+        lst = self.page.up_list
+        if t == QEvent.Type.ContextMenu:
+            if obj is lst.viewport() and ev.reason() == ev.Reason.Mouse:
+                self.page.row_menu(lst.itemAt(ev.pos()), ev.pos())
+            else:  # from the keyboard: on the current row
+                self.page.row_menu()
+            return True
+        if t == QEvent.Type.KeyPress and obj is lst and (
+                ev.key() == Qt.Key.Key_Menu
+                or (ev.key() == Qt.Key.Key_F10 and ev.modifiers() & Qt.KeyboardModifier.ShiftModifier)):
+            self.page.row_menu()
+            return True
+        return False
+
+
+class TickedSimulationDialog(SimulationDialog):
+    """The simulation of the ticked rows alone (2.0.1, huma M5: "Simulate the 3 ticked" prepared them too, and
+    whoever only wanted to look found 121 changes in the bar at the bottom). Nothing is prepared: the window says
+    so, closes with "Close", and its "Prepare the 3 ticked" closes with PREPARE. A solution chosen for a problem
+    (RESOLVE) prepares them too: its locks run at once and the rest is prepared, as in the queue's simulation."""
+
+    PREPARE = 4
+
+    def __init__(self, result, command, simulated, not_simulated, prepare_label, prepare_tip, parent=None,
+                 protected=()):
+        super().__init__(result, command, can_apply=False, parent=parent, protected=protected,
+                         problem_note=_("Choosing a solution also prepares the ticked updates. A lock or an unlock "
+                                        "you choose runs at once (a simulation only knows the locks that exist); "
+                                        "the rest is prepared."))
+        self.apply_btn.hide()  # nothing is prepared: there is nothing to do from here
+        lay = self.layout()
+        text = ngettext("Simulated: the ticked update, alone. Nothing was prepared.",
+                        "Simulated: the {n} ticked updates, alone. Nothing was prepared.", simulated).format(
+            n=_n(simulated))
+        if not_simulated:
+            text += " " + ngettext("The other one cannot be simulated (a Flatpak app, a firmware update or a "
+                                   "program from the web).",
+                                   "The other {n} cannot be simulated (Flatpak apps, firmware, programs from the "
+                                   "web).", not_simulated).format(n=_n(not_simulated))
+        self.scope_lbl = question.label(text, muted=True)
+        head = lay.itemAt(0).layout() if lay.count() else None
+        col = head.itemAt(1).layout() if head is not None and head.count() > 1 else None
+        if col is not None:  # under the title, as the queue's own "Simulated: all 3 prepared changes."
+            col.addWidget(self.scope_lbl)
+        else:
+            lay.insertWidget(1, self.scope_lbl)
+        for b in self.findChildren(QPushButton):
+            if b.text() == _("Close (the prepared changes stay)"):
+                b.setText(_("Close"))
+                b.setToolTip(_("Nothing changes and nothing is prepared."))
+            elif b.text() == _("Take the removals out"):
+                b.hide()  # nothing was prepared: there is nothing to take out
+        row = lay.itemAt(lay.count() - 1).layout()
+        # it only prepares: never green, and Enter never presses it
+        self.prepare_btn = QPushButton(icon("list-add"), prepare_label, self)
+        self.prepare_btn.setAutoDefault(False)
+        self.prepare_btn.setToolTip(prepare_tip)
+        self.prepare_btn.clicked.connect(lambda: self.done(self.PREPARE))
+        row.insertWidget(row.indexOf(self.apply_btn), self.prepare_btn)
+
+
 class UpdatesPage(Page):
     key = "updates"
     title = _("Updates")
@@ -1483,16 +1570,22 @@ class UpdatesPage(Page):
                           "its default answers (“yes, continue”) and stops without changing anything when you "
                           "would have to choose, for example in a conflict."))
         head.addWidget(info, 0, Qt.AlignmentFlag.AlignTop)
+        self._head_info = info
+        # (2.0.1, huma M6) while the terminal shows, the band and the new Tumbleweed fold into this line: a thin bar
+        # cut in the routine's steps (done ✓, the one that runs filling as far as it has gone), and "Show it ▾"
+        self.fold_lbl = workstrip.PhaseBar(self, labels=True)
+        # the colours of the boxes: done green, the one that runs blue (STATE_STYLE, StepBox.set_fill), failed red
+        self.fold_lbl.run_fill = QColor(61, 174, 233)
+        self.fold_lbl.run_track = QColor(61, 174, 233, 46)
+        self.fold_lbl.run_text = QColor(41, 128, 185)
+        self.fold_lbl.setAccessibleName(_("Your routine, step by step"))
+        self.fold_lbl.hide()
+        head.addWidget(self.fold_lbl, 1, Qt.AlignmentFlag.AlignVCenter)
+        self.fold_btn = button(_("Show it ▾"), None, self._toggle_fold)
+        self.fold_btn.hide()
+        head.addWidget(self.fold_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         self.edit_btn = button(_("Edit the routine…"), "document-edit", self.edit_routine)
         self.edit_btn.setToolTip(_("Change the steps of your routine, in a window. Nothing runs."))
-        self.dup_btn = button(_("Simulate updating everything…"), "system-run", self.open_dup)
-        self.dup_btn.setToolTip(flow_texts()["sim_tip"])  # zypper dup --dry-run (zypper update on Leap)
-        # always there, whatever the free space: the routine's update split into the parts you choose (it asks
-        # first, so it is not green)
-        self.parts_btn = button(_("Update in parts…"), "object-columns", self.update_in_parts)
-        self.parts_btn.setToolTip(_("Refreshes the repositories, simulates the update and lets you choose in how "
-                                    "many parts to do it. Each part is installed whole before the next one. "
-                                    "Nothing changes until you say yes."))
         self.stop_btn = button(_("Stop after this step"), "media-playback-pause", self.stop_after_step)
         self.stop_btn.setToolTip(_("The step that runs now finishes; the steps after it do not run."))
         self.stop_btn.hide()  # it takes the place of Run while the routine runs
@@ -1500,23 +1593,58 @@ class UpdatesPage(Page):
         # asks first when rows are unticked (update_everything)
         self.run_btn = button(_("Update everything…"), "system-software-update", self.update_everything,
                               primary=True)
+        # (2.0.1, huma M5) one green button to update everything; its arrow holds the other two ways, which were
+        # buttons of their own next to it: the dup window ("Simulate it first…", zypper dup --dry-run) and
+        # "Update in parts…" (it asks first, as the green one does)
+        self.more_btn = button("▾", None, self._open_more, primary=True)
+        self.more_btn.setAccessibleName(_("More ways to update everything"))
+        self.more_btn.setToolTip(_("More ways to update everything: simulate it first, or update in parts. Opens a "
+                                   "menu; nothing changes."))
+        # one button in two halves: square where they meet, a light line between them
+        self.run_btn.setStyleSheet("QPushButton { border-top-right-radius: 0px; border-bottom-right-radius: 0px; }")
+        self.more_btn.setStyleSheet("QPushButton { border-top-left-radius: 0px; border-bottom-left-radius: 0px; "
+                                    "border-left: 1px solid rgba(255, 255, 255, 0.55); padding: 6px 9px; }")
+        self.more_menu = QMenu(self)
+        self.more_menu.setToolTipsVisible(True)
+        # (the entries are asked of the menu each time, never kept: dup_act, parts_act)
+        a = self.more_menu.addAction(icon("system-run"), _("Simulate it first…"), self.open_dup)
+        a.setToolTip(flow_texts()["sim_tip"])  # zypper dup --dry-run (zypper update on Leap)
+        # always there, whatever the free space: the routine's update split into the parts you choose (it asks
+        # first)
+        a = self.more_menu.addAction(icon("object-columns"), _("Update in parts…"), self.update_in_parts)
+        a.setToolTip(_("Refreshes the repositories, simulates the update and lets you choose in how many parts to "
+                       "do it. Each part is installed whole before the next one. Nothing changes until you say yes."))
+        self.run_split = QWidget(self)
+        rs = QHBoxLayout(self.run_split)
+        rs.setContentsMargins(0, 0, 0, 0)
+        rs.setSpacing(0)
+        for b in (self.run_btn, self.more_btn):
+            # the same height: the taller one (the icon) sets it for both
+            b.setSizePolicy(b.sizePolicy().horizontalPolicy(), QSizePolicy.Policy.Preferred)
+            rs.addWidget(b)
         self._stop_asked = False
         self._in_pre = False  # the refresh before an update in parts: after it, the update is simulated and asked
         # the buttons keep to the right and go on to a second line when the window is narrow (or in German), so
         # that the page never gets wider than the window
         btns = QWidget(self)
         flow = FlowLayout(btns, spacing=6, right=True)
-        for b in (self.dup_btn, self.parts_btn, self.stop_btn, self.run_btn):
+        for b in (self.stop_btn, self.run_split):
             flow.addWidget(b)
         # (2.0) the routine is changed in one place, Settings › The routine: a link under the boxes says so; the
         # button stays (hidden) for what still calls it
         self.edit_btn.setParent(btns)
         self.edit_btn.hide()
         head.addWidget(btns, 1)
+        self._head, self._head_btns = head, btns
         rc.lay.addLayout(head)
+        # what folds: the boxes, the link to Settings and the line of the last result
+        self.band_body = QWidget(self)
+        body = QVBoxLayout(self.band_body)
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(rc.lay.spacing())
         # the boxes share the band's width; when they do not fit, they go on to a second row (BandLayout)
         self.strip = BandLayout(spacing=8)
-        rc.lay.addLayout(self.strip)
+        body.addLayout(self.strip)
         self.edit_link = QLabel(self)
         self.edit_link.setTextFormat(Qt.TextFormat.RichText)
         self.edit_link.setWordWrap(True)
@@ -1527,19 +1655,26 @@ class UpdatesPage(Page):
         self.edit_link.linkActivated.connect(lambda _h: self.edit_routine())
         # the link is a stop of Tab, and Enter opens it (it only opens Settings)
         keyboard_link(self.edit_link, _("⚙ Settings › The routine").replace("⚙", "").replace("›", ":").strip())
-        rc.lay.addWidget(self.edit_link)
+        body.addWidget(self.edit_link)
         self.result_lbl = QLabel("", self)
         self.result_lbl.setWordWrap(True)
         self.result_lbl.hide()
-        rc.lay.addWidget(self.result_lbl)
+        body.addWidget(self.result_lbl)
+        rc.lay.addWidget(self.band_body)
         lay.addWidget(rc)
 
+        # ------------------------------------------------ the bands under the routine (they fold with it)
+        self.news_host = QWidget(self)
+        news = QVBoxLayout(self.news_host)
+        news.setContentsMargins(0, 0, 0, 0)
+        news.setSpacing(lay.spacing() if lay.spacing() >= 0 else 6)
+
         # ------------------------------------------------ Tumbleweed only: what the new version brings, how it goes
-        self.tw_band = TumbleweedBand(ctx, self)
-        lay.addWidget(self.tw_band)
+        self.tw_band = TumbleweedBand(ctx, self.news_host)
+        news.addWidget(self.tw_band)
 
         # ------------------------------------------------ Leap only: a newer Leap is out (distro.check_new_leap)
-        self.leap_band = QFrame(self)
+        self.leap_band = QFrame(self.news_host)
         self.leap_band.setObjectName("leapband")
         g = QColor(GREEN)
         self.leap_band.setStyleSheet(f"QFrame#leapband {{ background: rgba({g.red()}, {g.green()}, {g.blue()}, 0.08); "
@@ -1569,7 +1704,9 @@ class UpdatesPage(Page):
         lb.addWidget(self.leap_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         self.leap_band.hide()
         self._new_leap_found = None
-        lay.addWidget(self.leap_band)
+        news.addWidget(self.leap_band)
+        self.news_host.hide()  # shown when one of its bands is (_fold_apply)
+        lay.addWidget(self.news_host)
 
         # ------------------------------------------------ below: the list | the package card
         lc = Card(None, self)
@@ -1586,19 +1723,17 @@ class UpdatesPage(Page):
         self.up_count.hide()
         th.addWidget(self.up_count)
         lh.addWidget(title, 0, Qt.AlignmentFlag.AlignTop)
-        again = button(_("Look again"), "view-refresh", lambda: self.load_updates())
-        again.setToolTip(flow_texts()["again_tip"])  # what the routine does on this openSUSE
+        # (2.0.1, huma M5) one button, where there were two ("Look again", which only read what the computer
+        # already knew, and "Refresh the repositories"): a version just published shows only after a refresh, and
+        # the page looks again by itself each time it is opened
+        again = button(_("Refresh"), "view-refresh", self.refresh_and_look)
+        again.setToolTip(_("Asks every repository for what is new (with the administrator password), then looks "
+                           "for updates again. Nothing is installed.") + "\nzypper -n -v refresh")
         self.again_btn = again
-        # "Look again" only reads what the computer already knows; this asks the repositories for what is new
-        # (a version just published does not show until the repositories are refreshed)
-        fresh = button(_("Refresh the repositories"), "download", self.refresh_and_look)
-        fresh.setToolTip(_("Ask every repository for what is new (with the administrator password), then look "
-                           "again: zypper -n -v refresh"))
         # to the right; on to a second line when the card is narrow (a big font, German)
         looks = QWidget(self)
         lf = FlowLayout(looks, spacing=6, right=True)
         lf.addWidget(again)
-        lf.addWidget(fresh)
         lh.addWidget(looks, 1)
         title.setMinimumHeight(again.sizeHint().height())
         lc.lay.addLayout(lh)
@@ -1626,6 +1761,14 @@ class UpdatesPage(Page):
         self.up_list.setItemDelegate(UpdateDelegate(self))
         self.up_list.setMouseTracking(True)
         self.up_list.setStyleSheet("QListWidget { background: transparent; }")
+        # (2.0.1, huma M6) always room for a few rows, also with the terminal open: the page scrolls before the
+        # list shrinks under them (it had one row left, or none in a narrow window)
+        self.up_list.setMinimumHeight(LIST_MIN_ROWS * ROW_HEIGHT + 4)
+        # (2.0.1, ratoli 20) the right button on a row: the buttons of its card, in a menu (contextmenu.py); the
+        # Menu key and Shift+F10 open it on the current row
+        self._row_menu_filter = _RowMenu(self)
+        self.up_list.viewport().installEventFilter(self._row_menu_filter)
+        self.up_list.installEventFilter(self._row_menu_filter)
         # the card is filled only when the selection stops moving: every row asks zypper and rpm several things,
         # and going through 95 rows (ticking them off) froze the whole computer
         self._row_timer = QTimer(self)
@@ -1637,8 +1780,8 @@ class UpdatesPage(Page):
         # the two buttons under the list name what they act on, as the ticks change
         self.up_list.itemChanged.connect(lambda _it: self._update_tick_buttons())
         lc.lay.addWidget(self.up_list, 1)
-        self.up_sim_btn = button(_("Simulate the ticked ones"), "media-playback-start",
-                                 lambda: self.queue_ticked(simulate=True))
+        # (2.0.1, huma M5) it only simulates: nothing goes to the bar at the bottom (its window can prepare them)
+        self.up_sim_btn = button(_("Simulate the ticked ones"), "media-playback-start", self.simulate_ticked)
         # it only prepares: never the green one (the green one changes the system now)
         self.up_queue_btn = button(_("Prepare the ticked ones"), "list-add", lambda: self.queue_ticked())
         # "Prepared ✓" for a moment after a press, then the label that follows the ticks again
@@ -1683,6 +1826,18 @@ class UpdatesPage(Page):
         ctx.runner.step_started.connect(self._step_started)
         ctx.runner.step_finished.connect(self._step_finished)
         ctx.runner.finished.connect(self._any_run_finished)
+        # (2.0.1, huma M6) the band folds while the terminal shows: the terminal, the bands under the routine and
+        # the line of the last result say when they are shown or hidden; while folded, a slow look keeps its short
+        # words up to date (what the boxes and the line say changes in many places)
+        self._folded = self._unfolded = False
+        self._fold_timer = QTimer(self)
+        self._fold_timer.setInterval(150)  # (a step without a count: its piece of the bar keeps moving)
+        self._fold_timer.timeout.connect(self._fold_text)
+        self._watch = _Watch(self._fold_apply, self)
+        term = getattr(ctx, "terminal", None)
+        for wdg in ((term,) if isinstance(term, QWidget) else ()) + (self.tw_band, self.leap_band, self.result_lbl):
+            wdg.installEventFilter(self._watch)
+        self._fold_apply()
         # which openSUSE: on another computer it is read over ssh, in a thread; then the words, the routine and,
         # on Leap, whether a newer Leap is out
         run_async(distro.current, on_done=self._distro_read)
@@ -1705,8 +1860,7 @@ class UpdatesPage(Page):
         was made)."""
         self._system_shown = distro.kind()
         t = flow_texts()
-        self.dup_btn.setToolTip(t["sim_tip"])
-        self.again_btn.setToolTip(t["again_tip"])
+        self.dup_act.setToolTip(t["sim_tip"])
         self.dup_heading.setText(t["heading"])
         self.o_vendor.setToolTip(t["vendor_tip"])
         self.o_from_row.setVisible(self._system_shown != distro.LEAP)
@@ -1834,6 +1988,7 @@ class UpdatesPage(Page):
         self._clean_last = None  # the band is new: the removal's box waits again
         if not custom:
             self._show_extras()
+        self._fold_text()
 
     def _web_box(self, number, web):
         """The dashed box for the ticked programs from the web, downloaded and checked after the run (the last one
@@ -2146,6 +2301,129 @@ class UpdatesPage(Page):
                 and not getattr(self, "_running", False):
             self.show_routine()
 
+    # ------------------------------------------------ (2.0.1, huma M5) the arrow of "Update everything"
+    # Its entries are asked of the menu each time, never kept (as pkgdetails.a_dl_rpm): with PySide6 6.12 a kept
+    # Python object of a menu entry can die while the entry is still there.
+    @property
+    def dup_act(self):
+        """"Simulate it first…": the window of the whole update (zypper dup --dry-run; zypper update on Leap)."""
+        return self.more_menu.actions()[0]
+
+    @property
+    def parts_act(self):
+        """"Update in parts…"."""
+        return self.more_menu.actions()[1]
+
+    def _open_more(self):
+        """The menu of the green button's arrow: "Simulate it first…" and "Update in parts…", under the button,
+        at its right edge. (Each says to wait itself when something runs; during the routine the arrow is hidden
+        with the button.)"""
+        self.more_menu.adjustSize()
+        at = QPoint(self.run_split.width() - self.more_menu.sizeHint().width(), self.run_split.height())
+        self.more_menu.popup(self.run_split.mapToGlobal(at))
+
+    # ------------------------------------------------ (2.0.1, huma M6) the band folds while the terminal shows
+    def _terminal_open(self):
+        t = getattr(self.ctx, "terminal", None)
+        return isinstance(t, QWidget) and shiboken6.isValid(t) and not t.isHidden()
+
+    def _toggle_fold(self):
+        """"Show it ▾" (the whole band, while the terminal shows) and "Fold it ▴" (one line again)."""
+        self._unfolded = not self._unfolded
+        self._fold_apply()
+
+    def _fold_apply(self):
+        """While the terminal shows, the band of the routine (its boxes, the link to Settings, the last result) and
+        the bands under it (the new Tumbleweed, a newer Leap) fold into the band's first line: its title, what they
+        say in short (_fold_text), "Show it ▾" and the green button. The list keeps its room. When the terminal
+        hides, everything is whole again; when it shows again, it folds again."""
+        if getattr(self, "_fold_busy", False) or not shiboken6.isValid(self) or not hasattr(self, "_fold_timer"):
+            return
+        self._fold_busy = True
+        try:
+            term = self._terminal_open()
+            if not term:
+                self._unfolded = False  # the next time the terminal shows, the band folds again
+            folded = term and not self._unfolded
+            self._folded = folded
+            self.band_body.setVisible(not folded)
+            # an empty container would still take the page's spacing
+            self.news_host.setVisible(not folded and (not self.tw_band.isHidden() or not self.leap_band.isHidden()))
+            self.fold_lbl.setVisible(folded)
+            self.fold_btn.setVisible(term)
+            if folded:
+                self.fold_btn.setText(_("Show it ▾"))
+                self.fold_btn.setToolTip(_("Shows the whole band of your routine again, and the bands under it. While "
+                                           "the terminal is open they fold into this line, so that the list keeps "
+                                           "its room. Nothing changes."))
+            else:
+                self.fold_btn.setText(_("Fold it ▴"))
+                self.fold_btn.setToolTip(_("Folds the band of your routine into one line again while the terminal "
+                                           "is open, so that the list has more room. Nothing changes."))
+            self._head.setStretchFactor(self._head_btns, 0 if folded else 1)
+            # one line: the title in the middle of it, as the short words; whole, at the top (the buttons may wrap)
+            align = Qt.AlignmentFlag.AlignVCenter if folded else Qt.AlignmentFlag.AlignTop
+            for wdg in (self.routine_lbl, self._head_info):
+                self._head.setAlignment(wdg, align)
+            if folded:
+                self._fold_text()
+                self._fold_timer.start()
+            else:
+                self._fold_timer.stop()
+        finally:
+            self._fold_busy = False
+
+    def _fold_text(self):
+        """The folded band as a thin bar: one piece for each box of the routine (and the extra ones), with its name
+        under it. Done: green, with ✓; the one that runs: its name in bold with its count, green as far as its box
+        is filled (or a piece that keeps moving); still to come: grey. Its tooltip says it in words, with the new
+        Tumbleweed (or a newer Leap), which folds away too."""
+        if not getattr(self, "_folded", False) or not shiboken6.isValid(self.fold_lbl):
+            return
+        bar = self.fold_lbl
+        boxes = [self.strip.itemAt(i).widget() for i in range(self.strip.count())]
+        boxes = [b for b in boxes if isinstance(b, StepBox) and shiboken6.isValid(b) and not b.isHidden()]
+        running = getattr(self, "_running", False)
+        self._fold_timer.setInterval(150 if running else 800)
+        phases, words = [], []
+        for b in boxes:
+            ph = workstrip.Phase(b.title_lbl.text().replace("\n", " "))
+            state = b.state if b.state in ("running", "done", "failed") else "pending"
+            if state == "running" and not running:
+                state = "pending"
+            ph.state = state
+            said = b.state_lbl.text() if b.state_lbl.textFormat() != Qt.TextFormat.RichText else ""
+            if state == "running":
+                ph.frac = b._fill
+                ph.count = said.replace("\n", " ")
+            phases.append(ph)
+        cur = next((i for i, ph in enumerate(phases) if ph.state == "running"), None)
+        if cur is not None:
+            step = _("Step {i} of {n}: {step}").format(i=cur + 1, n=len(phases), step=phases[cur].name)
+            words.append(f"{step} · {phases[cur].count}" if phases[cur].count else step)
+        elif not self.result_lbl.isHidden() and self.result_lbl.text():
+            words.append(self.result_lbl.text())
+        else:
+            words.append(" → ".join(ph.name for ph in phases) if phases else self.routine_text())
+        if not self.tw_band.isHidden() and self.tw_band.title.text():
+            words.append(self.tw_band.title.text())
+        if not self.leap_band.isHidden() and self.leap_title.text():
+            words.append(self.leap_title.text())
+        text = "\n".join(w.replace("\n", " ") for w in words if w)
+        old = [(p.name, p.state, p.frac, p.count) for p in bar.phases]
+        bar.phases = phases
+        if bar.moving():
+            bar.t += self._fold_timer.interval() / 1000
+        if old != [(p.name, p.state, p.frac, p.count) for p in phases] or bar.moving():
+            bar.update()
+        if text != bar.toolTip():
+            bar.setToolTip(text)
+            bar.setAccessibleDescription(text)
+
+    def fold_words(self):
+        """What the folded bar says, in words (its tooltip): for the tests and the screen reader."""
+        return self.fold_lbl.toolTip()
+
     def edit_routine(self):
         """(2.0) The routine is changed in one place: Settings › The routine."""
         if "settings" in self.ctx.pages and hasattr(self.ctx.pages["settings"], "routine_card"):
@@ -2195,12 +2473,15 @@ class UpdatesPage(Page):
             self._reboot_needed = False
             self.result_lbl.setStyleSheet("")  # orange only after a routine stopped on a problem
         self.run_btn.setVisible(not running)
+        self.run_split.setVisible(not running)  # its arrow too: nothing else to start while the routine runs
         self.stop_btn.setText(_("Stop after this step"))
         self.stop_btn.setStyleSheet("")
         self.stop_btn.setVisible(running)
         self.stop_btn.setEnabled(running)
         self.edit_btn.setEnabled(not running)
-        self.parts_btn.setEnabled(not running)
+        self.parts_act.setEnabled(not running)
+        self.dup_act.setEnabled(not running)
+        self._fold_text()
 
     def stop_after_step(self):
         """'Stop after this step': the runner stops after the step that runs now. The button shows it at once (a
@@ -2456,6 +2737,7 @@ class UpdatesPage(Page):
             pct = _("{pct}%").format(pct=round(100 * frac)).replace(" ", "\u00a0")
             words = f"{text}\u00a0· {pct}" if text else pct
             self.boxes[i].set_fill(frac, words)
+            self._fold_text()
 
     def _routine_space(self, info, err):
         self._routine_asking = False
@@ -2602,6 +2884,7 @@ class UpdatesPage(Page):
             return
         if getattr(self, "_running", False) and i < len(self.boxes):
             self.boxes[i].set_state("running", _("running…"))
+            self._fold_text()
 
     def _info_exit(self, i, st, code):
         """A zypper step of the routine ended with 102 or 103 (routine.info_exit): zypper did its work, so it counts
@@ -2674,6 +2957,7 @@ class UpdatesPage(Page):
             self.boxes[i].set_state("done", _("done (exit code {code})").format(code=code))
         else:
             self.boxes[i].set_state("failed", _("failed (exit code {code})").format(code=code))
+        self._fold_text()
 
     def _routine_done(self, ok, cleaned=False):
         """cleaned: the removal of what is no longer needed has run after the routine (_clean_start), or there
@@ -2719,6 +3003,7 @@ class UpdatesPage(Page):
                                                                      "restarted."))
         self.result_lbl.show()
         self._restore_band()
+        self._fold_text()
         after, self._after_clean = getattr(self, "_after_clean", None), None
         if after is not None:
             after()
@@ -3082,18 +3367,26 @@ class UpdatesPage(Page):
                 out.append(Action("firmware", u["id"], name=u["name"], version=u["new_version"]))
         return out
 
-    def _queue_preview(self, actions):
-        """The commands the queue would run for these changes alone (the queue's own code and settings), a long
-        list of names shortened ('… and 90 more'): for a tooltip or a question."""
-        if not actions:
-            return []
+    def _queue_of(self, actions):
+        """A queue of its own with these changes alone (the queue's own code and settings): the bar at the bottom
+        does not change."""
         from ..txqueue import TxQueue
         q = TxQueue(getattr(self.ctx.queue, "settings", None) or self.ctx.settings)
         with q.batch():
             for a in actions:
                 q.add(a)
+        return q
+
+    def _queue_preview(self, actions):
+        """The commands the queue would run for these changes alone (the queue's own code and settings), a long
+        list of names shortened ('… and 90 more'): for a tooltip or a question."""
+        return self._commands_shown(self._queue_of(actions).steps()) if actions else []
+
+    @staticmethod
+    def _commands_shown(steps):
+        """Commands as a tooltip shows them: a long list of names shortened ('… and 90 more')."""
         out = []
-        for st in q.steps():
+        for st in steps:
             args = list(st.args)
             if "--" in args:
                 i = args.index("--")
@@ -3131,14 +3424,26 @@ class UpdatesPage(Page):
             return
         what = names_text(rows)
         web = [r for r in rows if r["kind"] == "web"]
-        cmds = self._queue_preview(self._ticked_actions(rows))
-        sim_tip = [_("Prepares {names} and simulates the prepared changes (zypper --dry-run): what would be "
-                     "installed, updated or removed. Nothing changes.").format(names=what)]
-        if web:
-            sim_tip.append(_("Programs from the web are downloaded and checked first: zypper can only simulate "
-                             "them with the file."))
-        if len(self.ctx.queue):
-            sim_tip.append(_("The changes already prepared are simulated with them."))
+        acts = self._ticked_actions(rows)
+        q = self._queue_of(acts) if acts else None
+        cmds = self._commands_shown(q.steps()) if q is not None else []
+        repo = [r for r in rows if r["kind"] == "repo"]
+        # (2.0.1, huma M5) it only simulates, the packages of the repositories (zypper cannot simulate the rest):
+        # nothing is prepared
+        self.up_sim_btn.setEnabled(bool(repo))
+        if repo:
+            sim_tip = [_("Simulates updating {names}, alone (zypper --dry-run): what would be installed, updated or "
+                         "removed. Nothing changes and nothing is prepared; the window that shows it can prepare "
+                         "them.").format(names=what)]
+            if len(repo) < n:
+                sim_tip.append(_("Flatpak apps, firmware and programs from the web cannot be simulated: they are "
+                                 "left out."))
+            sims = self._commands_shown(q.simulation_steps())
+            if sims:
+                sim_tip.append(_("It runs:") + "\n" + "\n".join(sims))
+        else:
+            sim_tip = [_("Flatpak apps, firmware and programs from the web cannot be simulated: only the packages "
+                         "of the repositories can.")]
         q_tip = [_("Prepares {names} in the bar at the bottom. Nothing changes until you press “Do it now…”.").format(
             names=what)]
         if web:
@@ -3340,8 +3645,10 @@ class UpdatesPage(Page):
             self.ctx.go("websources")
 
     def refresh_and_look(self):
+        """"Refresh": the repositories, then the list looks again (also when the password was not given: what the
+        computer already knows)."""
         if self.ctx.runner.busy:
-            self.up_lbl.setText(_("Wait until the current command finishes."))
+            self._say(_("Wait until the current command finishes."))
             return
         self.ctx.run([Step("zypper", ["-n", "-v", "refresh"])], _("Refresh every repository"),
                      on_done=lambda ok: self.load_updates())
@@ -3361,10 +3668,9 @@ class UpdatesPage(Page):
         self.up_list.viewport().update()
         self._update_tick_buttons()
 
-    def queue_ticked(self, simulate=False, apply=False):
-        """The ticked rows go to the queue (the programs from the web once downloaded and checked). simulate: then
-        the queue is simulated; apply: then the usual Apply question ("Only digikam" in the question before
-        "Update everything")."""
+    def queue_ticked(self, apply=False):
+        """The ticked rows go to the queue (the programs from the web once downloaded and checked). apply: then the
+        usual Apply question ("Only digikam" in the question before "Update everything")."""
         n, web = 0, []
         with self.ctx.queue.batch():
             for i in range(self.up_list.count()):
@@ -3394,25 +3700,94 @@ class UpdatesPage(Page):
                                    "{n} programs from the web are being downloaded and checked one after the "
                                    "other; each joins the prepared changes when it is ready (look at the terminal).",
                                    len(web)).format(n=len(web))
-        self._say(text.strip())  # first: the simulation below may write its own message
+        self._say(text.strip())  # first: the question below may write its own message
         if n:  # the button shows it happened; the line under the title says the rest
             self._flash.start()
             self.up_queue_btn.setText(_("Prepared ✓"))
-        if simulate or apply:
+        if apply:
             if self.ctx.runner.busy:
                 self._say(_("Wait until the current command finishes."))
                 return
             # it goes on once every program from the web is downloaded, checked and queued
-            self.ctx.pages["websources"].get_new_versions(
-                web, on_finished=self._simulate_queue if simulate else self._apply_queue)
+            self.ctx.pages["websources"].get_new_versions(web, on_finished=self._apply_queue)
         elif web:
             self.ctx.pages["websources"].get_new_versions(web)
 
-    def _simulate_queue(self):
-        if not self.ctx.queue.actions:
-            self._say(_("Nothing was prepared, so there is nothing to simulate."))
+    # ------------------------------------------------ (2.0.1, huma M5) "Simulate the 3 ticked": only a simulation
+    def simulate_ticked(self):
+        """What updating only the ticked rows would do, with nothing prepared: a queue of their own is simulated
+        (the same dry runs the bar's "Simulate it" makes), and its window can prepare them. zypper simulates the
+        packages of the repositories; Flatpak apps, firmware and programs from the web are left out (a program from
+        the web would have to be downloaded first, and downloading it prepares it)."""
+        rows = [row for row, on in self._tick_rows() if on]
+        repo = [r for r in rows if r["kind"] == "repo"]
+        if not repo:
             return
-        self.ctx.simulate_queue()
+        if self.ctx.runner.busy or self._flow_busy():
+            self._say(_("Wait until the current command finishes."))
+            return
+        q = self._queue_of(self._ticked_actions(repo))
+        sims = q.simulation_steps()
+        command = " && ".join(self._commands_shown(q.steps()))  # what "Do it now…" would run once prepared
+        title = ngettext("Simulation of the ticked update", "Simulation of the {n} ticked updates",
+                         len(repo)).format(n=_n(len(repo)))
+        if self.ctx.run(sims, title, on_done=lambda ok: self._ticked_simulated(sims, command, len(repo),
+                                                                              len(rows) - len(repo))):
+            self._say(_("Simulating…"))
+
+    def _ticked_simulated(self, sims, command, simulated, not_simulated):
+        why = why_not_simulated(sims, stopped=getattr(self.ctx.runner, "stopped", False))
+        if why:  # stopped, or no password: zypper's words were cut short, they are not a result
+            self._say(why)
+            return
+        res = merge_results([parse_dry_run(st.output, source="zypper " + (st.args[2] if len(st.args) > 2 else ""))
+                             for st in sims])
+        view = getattr(getattr(self.ctx, "terminal", None), "view", None)
+        if view is not None:
+            for line in summary_lines(res):
+                view.note(line, "error" if res["problems"] and line.startswith(_("Problem: {text}").split("{")[0])
+                          else "ok")
+        self._say(_("Simulated: nothing has been changed, and nothing was prepared."))
+        rows = [row for row, on in self._tick_rows() if on]
+        _sim, prepare, _only = tick_labels(rows)
+        removed = [it["name"] for it in res.get("groups", {}).get("to-remove", [])]
+        dlg = TickedSimulationDialog(
+            res, command, simulated, not_simulated, prepare,
+            _("Prepares {names} in the bar at the bottom, and closes this window. Nothing changes until you press "
+              "“Do it now…”.").format(names=names_text(rows)),
+            parent=self, protected=protect.protected_rpms(self.ctx.settings, removed) if removed else ())
+        rc = dlg.exec()
+        chosen = list(getattr(dlg, "chosen", None) or [])
+        dlg.deleteLater()
+        if rc == TickedSimulationDialog.PREPARE:
+            self.queue_ticked()
+        elif rc == TickedSimulationDialog.RESOLVE and chosen:
+            # the problem window showed what runs now and asked: its locks run at once, the rest is prepared, and
+            # the prepared changes (now with the ticked ones) are simulated again
+            self.queue_ticked()
+            self.ctx.apply_solutions(chosen, then=self.ctx.simulate_queue, confirmed=True)
+
+    # ------------------------------------------------ (2.0.1, ratoli 20) the right button on a row
+    def row_menu(self, item=None, pos=None):
+        """The menu of a row: the row is chosen and its card shown at once, and the card's buttons open in a menu
+        (contextmenu.from_buttons: the same words, icons and tooltips; never the green ones). item None: the current
+        row (the Menu key, Shift+F10); pos: where, in the list's viewport (under the row when None). Nothing on a
+        group title or an empty place. Returns the menu, or None."""
+        lst = self.up_list
+        if item is None:
+            item = lst.currentItem()
+            pos = None
+        row = item.data(ROW_ROLE) if item is not None else None
+        if not row or row.get("header"):
+            return None
+        if lst.currentItem() is not item:
+            lst.setCurrentItem(item)
+        self._show_row(item)  # at once: the buttons are those of this row
+        if pos is None:
+            r = lst.visualItemRect(item)
+            pos = QPoint(r.left() + 48, r.bottom() - 6)
+        menu = contextmenu.from_buttons(self, self.details.card_buttons())
+        return contextmenu.show(menu, lst.viewport(), pos)
 
     def _apply_queue(self, extras=()):
         """The usual Apply question of the window, for what is in the queue now. extras: the programs from the web
@@ -3431,7 +3806,7 @@ class UpdatesPage(Page):
     # ------------------------------------------------ dup simulation, in its own window
     def _build_dup_dialog(self):
         dlg = QDialog(self)
-        dlg.setWindowTitle(_("Simulate updating everything"))  # as the button that opens it
+        dlg.setWindowTitle(_("Simulate updating everything"))  # "Simulate it first…" of the green button's arrow
         dlg.resize(820, 560)
         dl = QVBoxLayout(dlg)
         t = flow_texts()  # on Leap the window simulates 'zypper update' (_apply_system when known later)

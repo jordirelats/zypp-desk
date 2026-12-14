@@ -728,6 +728,8 @@ class PhaseBar(QWidget):
         self.labels = labels
         self.phases = []
         self.t = 0.0  # the time of the moving piece
+        # the colours of the phase in progress: its fill, its track and its name (None: the text's own)
+        self.run_fill, self.run_track, self.run_text = QColor(GREEN), TRACK, None
         f = QFont(self.font())
         f.setPointSizeF(f.pointSizeF() * 0.9)
         self.small = f
@@ -767,7 +769,7 @@ class PhaseBar(QWidget):
             x = i * (seg + gap)
             rect = QRectF(x, y, seg, self.BAR_H)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(TRACK)
+            p.setBrush(self.run_track if ph.state == "running" else TRACK)
             p.drawRoundedRect(rect, r, r)
             fill = None
             if ph.state == "done":
@@ -775,13 +777,13 @@ class PhaseBar(QWidget):
             elif ph.state == "failed":
                 fill = (rect, QColor(RED))
             elif ph.state == "running" and ph.frac is not None:
-                fill = (QRectF(x, y, max(self.BAR_H, seg * ph.frac), self.BAR_H), QColor(GREEN))
+                fill = (QRectF(x, y, max(self.BAR_H, seg * ph.frac), self.BAR_H), self.run_fill)
             elif ph.state == "running":
                 # no count: a piece that goes back and forth, so that it never looks stuck
                 w = max(self.BAR_H * 2, seg * 0.3)
                 k = (self.t % 1.6) / 0.8
                 k = k if k <= 1 else 2 - k
-                fill = (QRectF(x + (seg - w) * k, y, w, self.BAR_H), QColor(GREEN))
+                fill = (QRectF(x + (seg - w) * k, y, w, self.BAR_H), self.run_fill)
             if fill is not None:
                 path = QPainterPath()
                 path.addRoundedRect(rect, r, r)
@@ -798,7 +800,7 @@ class PhaseBar(QWidget):
                 label, color, font = "✗ " + ph.name, QColor(RED), self.small
             elif ph.state == "running":
                 label = ph.name + (" · " + ph.count if ph.count else "")
-                color, font = text, self.bold
+                color, font = self.run_text or text, self.bold
             else:
                 label, color, font = ph.name, grey, self.small
             p.setFont(font)
