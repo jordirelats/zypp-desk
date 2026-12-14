@@ -107,6 +107,7 @@ zypp_desk/unneeded.py
 zypp_desk/webapps.py
 zypp_desk/webrepos.py
 zypp_desk/websources.py
+zypp_desk/wheelguard.py
 zypp_desk/yumrepos.py
 zypp_desk/zyppcmds.py
 zypp_desk/zyppconf.py
