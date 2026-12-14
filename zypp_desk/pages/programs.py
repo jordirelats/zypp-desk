@@ -38,7 +38,7 @@ from .markbar import MarkBar, amp
 from .packages import KIND_LABELS, STATUS_LABELS, OptionsButton, PackagesPage
 from .pkgdetails import NO_REPO, table
 from .programlist import (APP, HEAD, HINT, LINK, NAME_FITS, ONLINE, PKG, ROW_ROLE, CardAdapter, ProgramCard,
-                          ProgramDelegate)
+                          ProgramDelegate, ProgramList, speak)
 
 GREY = "#7f8c8d"
 MAX_PROGRAMS = 40  # programs shown for a search; "write more of the name" for the rest
@@ -170,7 +170,7 @@ class ProgramsPage(Page):
         self.mark_btn.setToolTip(_("Show a box on each package, to install, remove or lock several at once."))
         self.mark_btn.toggled.connect(self._marking_toggled)
 
-        self.list = QListWidget(self)
+        self.list = ProgramList(self, self)
         self.list.setItemDelegate(ProgramDelegate(self))
         self.list.setMouseTracking(True)
         self.list.setFrameShape(QFrame.Shape.NoFrame)
@@ -250,22 +250,32 @@ class ProgramsPage(Page):
     def _build_filters(self):
         """The pills of the list, made once without a parent: the window takes them away and puts them back with
         the page (never show() or hide() them while they have no parent)."""
+        from .frame import SECTION_STYLE
         self.filter_group = QButtonGroup(self)
         self.filter_group.setExclusive(True)
         self.chips = {}
+
+        def pill(c):
+            # the look of the pills of Sources and History: they change under the mouse and show the hand
+            c.setProperty("chip", False)
+            c.setStyleSheet(SECTION_STYLE)
+            c.setCursor(Qt.CursorShape.PointingHandCursor)
+            return c
+
         for key, label in FILTERS:
             if key == "appimage" and not self.local:
                 continue  # the AppImages are this computer's (see __init__)
-            c = Chip(label, key == "all")
+            c = pill(Chip(label, key == "all"))
             c.setObjectName(f"filter_{key}")
             c.setToolTip(FILTER_TIPS[key])
             self.filter_group.addButton(c)
             c.toggled.connect(lambda on, k=key: on and self._filter_chosen(k))
             self.chips[key] = c
-        self.lists_btn = Chip(_("More lists") + " ▾")
+        self.lists_btn = pill(Chip(_("More lists") + " ▾"))
+        self.lists_btn.setAccessibleName(_("More lists"))  # (without the ▾)
         self.lists_btn.setObjectName("filter_lists")
         self.lists_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.lists_btn.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")  # (▾ says it)
+        self.lists_btn.setStyleSheet(SECTION_STYLE + "QToolButton::menu-indicator { image: none; width: 0px; }")
         self.lists_btn.setToolTip(_("Other lists of packages: orphaned, unneeded, recommended, suggested and "
                                     "retracted; and the programs with an update. They only show."))
         self.filter_group.addButton(self.lists_btn)
@@ -515,6 +525,7 @@ class ProgramsPage(Page):
         if res:
             self.web_new = dict(res)
             self.list.viewport().update()
+            self._respeak()
 
     def _load_catalogue(self):
         if self.catalogue is not None or self.catalogue_loading:
@@ -907,6 +918,7 @@ class ProgramsPage(Page):
             for i, e in enumerate(self.rows):
                 it = QListWidgetItem()
                 it.setData(ROW_ROLE, i)
+                speak(it, self._spoken(e))
                 t = e["t"]
                 if t in (APP, PKG):
                     it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
@@ -924,6 +936,7 @@ class ProgramsPage(Page):
                     it.setToolTip(e.get("line", ""))
                 else:
                     it.setFlags(Qt.ItemFlag.NoItemFlags)
+                    it.setText(e.get("text") or "")  # a group title: read by screen readers
                 self.list.addItem(it)
         finally:
             self.list.blockSignals(False)
@@ -970,6 +983,38 @@ class ProgramsPage(Page):
         self.info.setToolTip(text)
 
     # ------------------------------------------------------------ what a row says (ProgramDelegate)
+    def _respeak(self):
+        """The words of every row for a screen reader again, after the prepared changes, what is installed, the
+        locks or the ticks changed (the rows themselves only repaint)."""
+        if getattr(self, "list", None) is None:
+            return
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            speak(it, self._spoken(self.row(it.data(ROW_ROLE))))
+
+    def _spoken(self, e):
+        """What a screen reader says of a row: its name and what it is, then where it comes from, its state (prepared,
+        installed…) and whether it is ticked; the words the row shows, without its dots and arrows."""
+        if not e:
+            return None
+        t = e["t"]
+        if t in (ONLINE, LINK):
+            title, line = self.row_texts(e)
+            return title, line
+        if t not in (APP, PKG):
+            return (e.get("text") or "", "") if t == HEAD else None
+        title, line = self.row_texts(e)
+        said = []
+        pill = self.row_pill(e)
+        if pill and pill[0]:
+            said.append(_("comes from {where}").format(where=pill[0]))
+        state = self.row_state(e)
+        if state and state[0]:
+            said.append(state[0])
+        if self.markable(e):
+            said.append(_("ticked") if self.is_marked(e) else _("not ticked"))
+        return ", ".join(x for x in (title, line) if x), ", ".join(said)
+
     def row_texts(self, e):
         t = e["t"]
         if t == APP:
@@ -1183,6 +1228,7 @@ class ProgramsPage(Page):
         self._show_marking()
 
     def _show_marking(self):
+        self._respeak()  # "ticked", "not ticked"
         listing = bool(self.list_key and self.list_key != "updates")
         self.mark_btn.blockSignals(True)
         self.mark_btn.setChecked(self.marking)
@@ -1593,6 +1639,7 @@ class ProgramsPage(Page):
 
     def _queue_redraw(self):
         self.list.viewport().update()
+        self._respeak()
         if self.card.mode == "package":
             self.card.refresh()
         elif self.card.mode == "other" and self.card.entry is not None and self.card.entry.get("kind") == "flatpak":

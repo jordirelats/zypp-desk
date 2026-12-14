@@ -14,21 +14,108 @@
 """
 
 import html
+import re
 
-from PySide6.QtCore import QEvent, QRect, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette
-from PySide6.QtWidgets import QLabel, QStyle, QStyledItemDelegate
+from PySide6.QtWidgets import QLabel, QListWidget, QStyle, QStyledItemDelegate, QWidget
 
 from ..i18n import _, pgettext
 from ..txqueue import Action
 from .markbar import amp, check_rect, paint_check
-from .pkgdetails import PackageDetails, table
+from .pkgdetails import NAME_FITS, PackageDetails, table  # noqa: F401 (NAME_FITS: Programs takes it from here)
 
 ROW_ROLE = Qt.ItemDataRole.UserRole + 11  # the number of the row in ProgramsPage.rows
 
 # the kinds of rows
 HEAD, APP, PKG, ONLINE, HINT, LINK = "head", "app", "pkg", "online", "hint", "link"
-NAME_FITS = 14  # a longer name in a button label: "Remove it…" instead (the name is right above, in the title)
+
+
+# ------------------------------------------------------------------ what a screen reader says of a row
+A11Y_TEXT = Qt.ItemDataRole.AccessibleTextRole
+A11Y_DESC = Qt.ItemDataRole.AccessibleDescriptionRole
+
+
+def speak(item, said):
+    """Set what a screen reader says of a row drawn by its delegate: said = (name, description), or None. Only
+    when it changes (each change repaints the row). The rows are plain QListWidgetItems: a Python subclass of
+    QListWidgetItem made the window crash in Python's collector."""
+    name, description = said or (None, None)
+    if item.data(A11Y_TEXT) != name:
+        item.setData(A11Y_TEXT, name)
+    if item.data(A11Y_DESC) != description:
+        item.setData(A11Y_DESC, description)
+
+
+class _LinkKeys(QObject):
+    """The keyboard on a label with a link: Tab onto it selects its first link at once (Qt alone needs a second
+    Tab), and Enter or Space opens the link even when none is selected yet."""
+
+    def eventFilter(self, obj, ev):
+        t = ev.type()
+        if t == QEvent.Type.KeyPress and ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) \
+                and not obj.selectedText():
+            m = re.search(r"""<a\s[^>]*href=['"]([^'"]*)['"]""", obj.text())
+            if m:
+                obj.linkActivated.emit(html.unescape(m.group(1)))
+                return True
+        elif t == QEvent.Type.FocusIn and ev.reason() == Qt.FocusReason.TabFocusReason:
+            QTimer.singleShot(0, lambda o=obj: self._first(o))
+        return False
+
+    @staticmethod
+    def _first(label):
+        import shiboken6
+        if shiboken6.isValid(label) and label.hasFocus() and not label.selectedText() and "<a " in label.text():
+            label.focusNextPrevChild(True)  # (with a link to go to, the focus stays on the label)
+
+
+def keyboard_link(label, name):
+    """A label whose link opens with the keyboard: a stop of Tab, Enter or Space opens it; name is what a screen
+    reader says of it (plain words, no arrows)."""
+    label.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse
+                                  | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
+    label.setAccessibleName(name)
+    if not label.findChild(_LinkKeys):
+        label.installEventFilter(_LinkKeys(label))
+
+
+def first_last(view, last):
+    """The first (or last) row of a list that can be chosen: the group titles cannot, and Qt's Home and End stop
+    on them."""
+    rows = range(view.count() - 1, -1, -1) if last else range(view.count())
+    for i in rows:
+        it = view.item(i)
+        if it.flags() & Qt.ItemFlag.ItemIsSelectable and not it.isHidden():
+            return it
+    return None
+
+
+class ProgramList(QListWidget):
+    """The list of Programs: Home and End go to the first and last row that can be chosen, and the rows that are
+    links (“Also online”, “Show it in…”) show the hand."""
+
+    def __init__(self, page, parent=None):
+        super().__init__(parent)
+        self.page = page
+        self.setMouseTracking(True)
+
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key.Key_Home, Qt.Key.Key_End) and not ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
+            it = first_last(self, ev.key() == Qt.Key.Key_End)
+            if it is not None:
+                self.setCurrentItem(it)
+                self.scrollToItem(it)
+            ev.accept()
+            return
+        super().keyPressEvent(ev)
+
+    def mouseMoveEvent(self, ev):
+        super().mouseMoveEvent(ev)
+        idx = self.indexAt(ev.position().toPoint())
+        e = self.page.row(idx.data(ROW_ROLE)) if idx.isValid() else None
+        link = bool(e) and e["t"] in (ONLINE, LINK)
+        self.viewport().setCursor(Qt.CursorShape.PointingHandCursor if link else Qt.CursorShape.ArrowCursor)
 
 
 # ------------------------------------------------------------------ the rows
@@ -271,14 +358,18 @@ class ProgramCard(PackageDetails):
     def set_mode_buttons(self, widgets):
         """The program's own buttons, after the package's (Open, Protect…), or the buttons of a Flatpak app or an
         AppImage. A widget with the property prepares=True only prepares a change (the grey line says so)."""
+        self._note_focus()
         for w in self._mode_btns:
             self.flow.removeWidget(w)
             w.setParent(None)
             w.deleteLater()
         self._mode_btns = []
+        prev = self.b_download  # the last of the package's buttons: Tab goes on to the program's, as they show
         for w in widgets:
             self.flow.addWidget(w)
             self._mode_btns.append(w)
+            QWidget.setTabOrder(prev, w)
+            prev = w
         self.flow.invalidate()
         self._prep_line()
 

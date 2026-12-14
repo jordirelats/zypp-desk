@@ -264,6 +264,13 @@ class SourcesPage(Page):
         remotes = [m for m in self.merged if (self.remote_health(m) or {}).get("state") == "fail"]
         return repos, remotes
 
+    def connection(self):
+        """What the failing addresses say about the connection (repocheck.connection): "offline" when none
+        answered at all, "own" when none of openSUSE's did, "" when the failing ones can be dealt with."""
+        checks = [(r, self.health.get("zypper:" + r["alias"])) for r in self.repos]
+        checks += [(rm, self.health.get(sd.remote_check_key(rm))) for rm in self.remotes]
+        return repocheck.connection(checks, own=lambda r: "alias" in r and sd.group_of(r) == "opensuse")
+
     def _counts(self):
         dr, dm, ds = self._disabled()
         fr, fm = self._failing()
@@ -398,12 +405,34 @@ class SourcesPage(Page):
         self.keys_band.setVisible(bool(left))
         fr = [r for r in self._failing()[0] if r["enabled"]]
         if fr and self._done >= self._total:
-            self.fail_band.title.setText(ngettext("{n} repository does not answer", "{n} repositories do not answer",
-                                                  len(fr)).format(n=len(fr)))
-            self.fail_band.text.setText(", ".join(f"{sd.title_of(r)} ({health_text(self.health['zypper:' + r['alias']])})"
-                                                  for r in fr))
-            self.fail_band.button.setText(ngettext("Disable or remove the one that fails…",
-                                                   "Disable or remove the {n} that fail…", len(fr)).format(n=len(fr)))
+            listed = ", ".join(f"{sd.title_of(r)} ({health_text(self.health['zypper:' + r['alias']])})" for r in fr)
+            conn = self.connection()
+            offered = [r for r in fr if sd.group_of(r) != "opensuse"]  # what Repositories' question offers
+            if conn == "offline":
+                # nothing answered: the repositories are not to blame, and nothing is offered to disable or remove
+                self.fail_band.title.setText(_("This computer seems to have no connection"))
+                self.fail_band.text.setText(_("No repository answered, not even openSUSE's: the problem is the "
+                                              "connection, not the repositories. Do not disable or remove them; "
+                                              "when there is a connection, “{check}” asks them again.").format(
+                    check=self.b_check.text()))
+            elif conn == "own":
+                self.fail_band.title.setText(_("openSUSE's repositories do not answer"))
+                self.fail_band.text.setText(_("Maybe this computer has no connection, or openSUSE's servers do not "
+                                              "answer just now. They are the base of the system: do not disable or "
+                                              "remove them; “{check}” asks them again later.").format(
+                    check=self.b_check.text()) + "\n" + listed)
+            else:
+                self.fail_band.title.setText(ngettext("{n} enabled repository does not answer",
+                                                      "{n} enabled repositories do not answer", len(fr)).format(
+                    n=len(fr)))
+                if len(offered) < len(fr):
+                    listed += "\n" + _("openSUSE's own are not offered to disable or remove: they are the base of "
+                                       "the system.")
+                self.fail_band.text.setText(listed)
+                self.fail_band.button.setText(ngettext("Disable or remove the one that fails…",
+                                                       "Disable or remove the {n} that fail…", len(offered)).format(
+                    n=len(offered)))
+            self.fail_band.button.setVisible(not conn and bool(offered))
         self.fail_band.setVisible(bool(fr) and self._done >= self._total)
         ym = self.yum_missing
         if ym:
@@ -583,10 +612,12 @@ class SourcesPage(Page):
             self.b_check.setEnabled(False)
             return
         self.b_check.setEnabled(True)
-        zypper = [v for k, v in self.health.items() if k.startswith("zypper:")]
-        ok = sum(1 for v in zypper if v["state"] == "ok")
-        bad = sum(1 for v in zypper if v["state"] == "fail")
-        if not zypper:
+        # the repositories and the Flatpak remotes, as the pill "Not answering (n)" counts them
+        fr, fm = self._failing()
+        bad = len(fr) + len(fm)
+        ok = (sum(1 for r in self.repos if self.health.get("zypper:" + r["alias"], {}).get("state") == "ok")
+              + sum(1 for m in self.merged if (self.remote_health(m) or {}).get("state") == "ok"))
+        if not ok and not bad:
             self.status.setText("")
             return
         text = f"<span style='color:{GREEN}'>● " + ngettext("{n} works", "{n} work", ok).format(n=ok) + "</span>"
@@ -648,11 +679,26 @@ class SourcesPage(Page):
         else:
             pills.append((str(prio), GREY))
         tip = [r["name"], o.get("url") or r["url"], health_text(res) if r["enabled"] else _("disabled")]
+        server = sd.host_of(o.get("url") or r["url"])
+        state = self._state_word(res, enabled)
+        # the dot is only a colour: a repository that does not answer, or is disabled, says it in words too
+        sub = f"{state} · {server}" if state in (_("does not answer"), _("disabled")) else server
+        said = [state, _("local folder") if sd.is_folder(r) else _("signed") if sd.signed(r) else _("not signed"),
+                self.prepared_words(r) if not removing else _("Prepared: to be removed"),
+                _("priority {n}").format(n=prio)]
         return {"kind": "repo", "key": "repo:" + r["alias"], "repo": r, "dot": self._dot(res, enabled),
-                "title": sd.title_of(r), "sub": sd.host_of(o.get("url") or r["url"]), "pills": pills,
+                "title": sd.title_of(r), "sub": sub, "pills": pills,
                 "italic": bool(o) or removing, "strike": removing,
                 "title_color": RED if removing else BLUE if o else (GREY if not enabled else None),
-                "tip": "\n".join(tip), "state": (repr(o), removing, (res or {}).get("text"))}
+                "tip": "\n".join(tip), "said": ", ".join(x for x in said if x),
+                "state": (repr(o), removing, (res or {}).get("text"))}
+
+    @staticmethod
+    def _state_word(res, enabled=True):
+        """The dot of a row in words: works, does not answer, not checked yet, disabled."""
+        if not enabled:
+            return _("disabled")
+        return {"ok": _("works"), "fail": _("does not answer")}.get((res or {}).get("state"), _("not checked yet"))
 
     def _new_row(self, a):
         name = a.opts.get("name") or a.target
@@ -672,8 +718,13 @@ class SourcesPage(Page):
         res = self.remote_health(m)
         opts = " ".join(x.get("options") or "" for x in m["installations"])
         pills = [(_("not signed"), ORANGE) if "no-gpg-verify" in opts else (_("signed ✓"), GREEN)]
+        state = self._state_word(res, on)
+        sub = f"{sd.host_of(m['url'])} · {sd.installations_text(m)}"
+        if state in (_("does not answer"), _("disabled")):
+            sub = f"{state} · {sub}"
+        said = [state, _("not signed") if "no-gpg-verify" in opts else _("signed")]
         return {"kind": "remote", "key": sd.remote_key(m), "remote": m, "dot": self._dot(res, on),
-                "title": m["title"], "sub": f"{sd.host_of(m['url'])} · {sd.installations_text(m)}", "pills": pills,
+                "title": m["title"], "sub": sub, "pills": pills, "said": ", ".join(said),
                 "title_color": None if on else GREY, "tip": m["url"], "state": (res or {}).get("text")}
 
     def _web_all_row(self, names):

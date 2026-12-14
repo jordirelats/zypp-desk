@@ -39,7 +39,9 @@ from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..ui import Card, Chip, ElidedLabel, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted
 from .markbar import paint_check
+from . import sources_data
 from .pkgdetails import PackageDetails, table
+from .programlist import first_last, keyboard_link, speak
 from .twnews import TumbleweedBand
 from . import workstrip
 
@@ -1056,17 +1058,29 @@ class UpdateDelegate(QStyledItemDelegate):
         pill = sfm.elidedText(pill, Qt.TextElideMode.ElideMiddle, 230)
         pw = sfm.horizontalAdvance(pill) + 18
         color = QColor("#7f8c8d" if row.get("error") else ORIGIN_COLORS.get(row["kind"], BLUE))
-        pr = QRect(r.right() - 8 - pw, r.center().y() - 11, pw, 22)
+        # what is prepared for it, under the pill, as Programs shows it ("● Prepared: to be updated")
+        state = "" if row.get("error") else self.page.prepared_state(row)
+        sw = min(sfm.horizontalAdvance("● " + state) + 2, int(r.width() * 0.4)) if state else 0
+        if state:
+            pr = QRect(r.right() - 8 - pw, r.top() + 5, pw, 20)
+            p.setFont(small)
+            p.setPen(QColor(BLUE))
+            sr = QRect(r.right() - 8 - sw, r.bottom() - 4 - sfm.height(), sw, sfm.height())
+            p.drawText(sr, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                       sfm.elidedText("● " + state, Qt.TextElideMode.ElideRight, sw))
+        else:
+            pr = QRect(r.right() - 8 - pw, r.center().y() - 11, pw, 22)
         bg = QColor(color)
         bg.setAlpha(40)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(bg)
-        p.drawRoundedRect(pr, 11, 11)
+        p.drawRoundedRect(pr, pr.height() // 2, pr.height() // 2)
         p.setPen(color)
         p.setFont(small)
         p.drawText(pr, Qt.AlignmentFlag.AlignCenter, pill)
         # name and versions
         room = pr.left() - tx - 10
+        low = min(pr.left(), r.right() - 8 - sw) - tx - 10 if state else room  # the versions, left of the state
         bold = QFont(option.font)
         bold.setBold(True)
         p.setFont(bold)
@@ -1075,8 +1089,8 @@ class UpdateDelegate(QStyledItemDelegate):
                    QFontMetrics(bold).elidedText(row["name"], Qt.TextElideMode.ElideRight, room))
         p.setFont(mono())
         p.setPen(pal.placeholderText().color())
-        p.drawText(QRect(tx, r.top() + 26, room, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                   QFontMetrics(mono()).elidedText(row["version"], Qt.TextElideMode.ElideRight, room))
+        p.drawText(QRect(tx, r.top() + 26, low, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                   QFontMetrics(mono()).elidedText(row["version"], Qt.TextElideMode.ElideRight, low))
         p.restore()
 
     def editorEvent(self, event, model, option, index):
@@ -1511,6 +1525,8 @@ class UpdatesPage(Page):
                 where='<a href="settings">{}</a>'.format(html.escape(_("⚙ Settings › The routine"))))))
         self.edit_link.setToolTip(_("Opens Settings at your routine: its steps, and what runs at the end."))
         self.edit_link.linkActivated.connect(lambda _h: self.edit_routine())
+        # the link is a stop of Tab, and Enter opens it (it only opens Settings)
+        keyboard_link(self.edit_link, _("⚙ Settings › The routine").replace("⚙", "").replace("›", ":").strip())
         rc.lay.addWidget(self.edit_link)
         self.result_lbl = QLabel("", self)
         self.result_lbl.setWordWrap(True)
@@ -1655,6 +1671,7 @@ class UpdatesPage(Page):
         lay.addWidget(split, 1)
         ctx.queue.changed.connect(self.details.refresh)
         ctx.queue.changed.connect(self._update_tick_buttons)  # their tooltips say what the queue holds already
+        ctx.queue.changed.connect(lambda: (self.up_list.viewport().update(), self._respeak()))  # "Prepared…"
 
         # ------------------------------------------------ the whole dup, in its own window
         self.dup_dialog = self._build_dup_dialog()
@@ -2423,6 +2440,8 @@ class UpdatesPage(Page):
         if not getattr(lbl, "_linked", False):
             lbl._linked = True
             lbl.linkActivated.connect(lambda _href, st=st: self._show_tested(st))
+            # "Show them" is a stop of Tab, and Enter opens it (it only shows what the test found)
+            keyboard_link(lbl, pgettext("servers", "Show them"))
 
     def _show_tested(self, st):
         from .mirrorsdlg import show_results
@@ -2954,10 +2973,14 @@ class UpdatesPage(Page):
         self.up_list.blockSignals(True)
         self.up_list.clear()
         self.updates = {u["name"]: u for u in (f["repo"] or [])}
+        for u in f["repo"] or ():
+            # the repository by the name Sources gives it (home:someone, openSUSE (oss)), not its alias
+            u["repo_title"] = sources_data.title_of(dict(alias=u["repo"], name=u.get("repo_name") or u["repo"],
+                                                         url=u.get("repo_url") or "")) or u["repo"]
         groups = [
             ("repo", _("Packages from the repositories"),
              [dict(kind="repo", name=u["name"], version=f"{u['old']} → {u['edition']}" if u["old"] else u["edition"],
-                   where=u["repo"], data=u) for u in (f["repo"] or [])]),
+                   where=u["repo_title"], data=u) for u in (f["repo"] or [])]),
             ("flatpak", _("Flatpak apps"),
              [dict(kind="flatpak", name=u.get("application") or "", version=u.get("version") or u.get("branch") or "",
                    where=u.get("origin") or "", data=u) for u in (f["flatpak"] or [])]),
@@ -2975,13 +2998,15 @@ class UpdatesPage(Page):
         for key, label, rows in groups:
             if not rows:
                 continue
-            hdr = QListWidgetItem()
+            hdr = QListWidgetItem(label)  # (the text: read by screen readers)
             hdr.setData(ROW_ROLE, {"header": label})
             hdr.setFlags(Qt.ItemFlag.NoItemFlags)
             self.up_list.addItem(hdr)
             for row in rows:
                 it = QListWidgetItem()
+                it.setText(row["name"])  # typing on the list finds a row
                 it.setData(ROW_ROLE, row)
+                speak(it, self._spoken(row))
                 # the row elides long names and versions: the tooltip has them whole
                 it.setToolTip(f"{row['name']}\n{row['where']}" if row.get("error") else
                               "\n".join(x for x in (row["name"], row["version"], row["where"]) if x))
@@ -3138,6 +3163,56 @@ class UpdatesPage(Page):
             self._desk_icons.update(icons)
             self.up_list.viewport().update()
             self.details.refresh_icon()
+
+    def prepared_state(self, row):
+        """What the prepared changes will do to the package or app of a row, in the words of Programs, or ""."""
+        q = self.ctx.queue
+        k, name = row["kind"], row["name"]
+        if k in ("repo", "web"):
+            st = q.state_of(name)
+            if st == "install":
+                return _("Prepared: to be updated")
+            if st == "remove":
+                return _("Prepared: to be removed")
+            for a in q.of("lock", "unlock"):
+                if a.target == name:
+                    return _("Prepared: to be locked") if a.kind == "lock" else _("Prepared: to be unlocked")
+        elif k == "flatpak":
+            st = q.flatpak_state(name, (row.get("data") or {}).get("installation") or None)
+            if st == "flatpak-update":
+                return _("Prepared: to be updated")
+            if st == "flatpak-uninstall":
+                return _("Prepared: to be removed")
+        elif k == "firmware":
+            fid = (row.get("data") or {}).get("id")
+            if fid and any(a.target == fid for a in q.of("firmware")):
+                return _("Prepared: to be updated")
+        return ""
+
+    def _respeak(self):
+        """The words of every row for a screen reader again, after the prepared changes changed."""
+        for i in range(self.up_list.count()):
+            it = self.up_list.item(i)
+            row = it.data(ROW_ROLE)
+            if row and not row.get("header"):
+                speak(it, self._spoken(row))
+
+    def _spoken(self, row):
+        """What a screen reader says of a row: the name and the versions in words, then where it comes from and
+        what is prepared (the tick is the row's own state)."""
+        if not row or row.get("header"):
+            return None
+        version = row.get("version") or ""
+        if " → " in version:
+            old, new = version.split(" → ", 1)
+            version = _("from {old} to {new}").format(old=old, new=new)
+        if row.get("error"):
+            return row["name"], _("could not check") + (": " + row["where"] if row.get("where") else "")
+        said = [_("comes from {where}").format(where=row["where"])] if row.get("where") else []
+        state = self.prepared_state(row)
+        if state:
+            said.append(state)
+        return ", ".join(x for x in (row["name"], version) if x), ", ".join(said)
 
     def row_icon(self, row):
         if row["kind"] == "firmware":

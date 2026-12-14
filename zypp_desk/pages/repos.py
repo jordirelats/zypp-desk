@@ -9,6 +9,7 @@ a banner on top says so, and adds it to zypper through the queue, with its signi
 "Do not add it" hides a banner; More → "Show the hidden repositories for Fedora" brings them back.
 """
 
+import html
 import threading
 import urllib.parse
 from pathlib import Path
@@ -243,6 +244,7 @@ class RepoCard(QFrame):
         self.setMinimumWidth(CARD_MIN)
         self._name_full = self._url_full = ""
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # Tab stops on it; Enter or Space chooses it
         self.selected = False
         self.failing = False
         v = QVBoxLayout(self)
@@ -289,7 +291,14 @@ class RepoCard(QFrame):
             self.name.setStyleSheet("color: palette(placeholder-text);")
         self.url.setToolTip(url)
         self.facts.setText(facts)
+        self.setAccessibleName(name)
+        self._speak()
         self._elide()
+
+    def _speak(self):
+        """What a screen reader says after the name: the address, how it answered, the facts."""
+        self.setAccessibleDescription(", ".join(x for x in (self._url_full, self.health.text(),
+                                                            self.facts.text()) if x))
 
     def _elide(self):
         room = max(80, self.width() - 28)
@@ -314,6 +323,7 @@ class RepoCard(QFrame):
         self.health.setToolTip(tip)
         self.dot.setToolTip(tip)
         self.failing = state == "fail"
+        self._speak()
         self.restyle()
 
     def restyle(self):
@@ -321,8 +331,10 @@ class RepoCard(QFrame):
                                               "rgba(127, 140, 141, 0.35)")
         bg = "rgba(218, 68, 83, 0.08)" if self.failing else "palette(base)"
         width = 2 if self.selected else 1
+        # with the keyboard focus, the border in the colour of the selection (as the other parts of the window)
         self.setStyleSheet(f"QFrame#repocard {{ border: {width}px solid {border}; border-radius: 14px;"
-                           f" background: {bg}; }}")
+                           f" background: {bg}; }}"
+                           "QFrame#repocard:focus { border: 2px solid palette(highlight); }")
 
     def set_selected(self, on):
         self.selected = on
@@ -332,6 +344,22 @@ class RepoCard(QFrame):
         if ev.button() == Qt.MouseButton.LeftButton:
             self.clicked.emit(self.key)
         super().mouseReleaseEvent(ev)
+
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and not (
+                ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier):
+            self.clicked.emit(self.key)
+            ev.accept()
+            return
+        super().keyPressEvent(ev)
+
+    def focusInEvent(self, ev):
+        super().focusInEvent(ev)
+        p = self.parent()
+        while p is not None and not isinstance(p, QScrollArea):
+            p = p.parent()
+        if p is not None:
+            p.ensureWidgetVisible(self, 12, 12)  # a card reached with Tab comes into sight
 
 
 class CardGrid(QScrollArea):
@@ -766,10 +794,17 @@ class ReposPage(Page):
             self.tree.resizeColumnToContents(COL_HEALTH)
             self.ftree.resizeColumnToContents(FCOL_HEALTH)
             self._fit_columns()
-        if fails:
+        conn = self.connection() if fails and done >= total else ""
+        offered = self._offered()
+        if offered:
             self.fix_btn.setText(ngettext("Disable or remove the one that fails…", "Disable or remove the {n} that "
-                                          "fail…", len(fails)).format(n=len(fails)))
-        self.fix_btn.setVisible(done >= total and bool(fails))
+                                          "fail…", len(offered)).format(n=len(offered)))
+        if conn and done >= total:
+            # nothing answered (or none of openSUSE's): the connection, not the repositories: nothing is offered
+            self.status.setText(self.status.text() + "  &nbsp;" + html.escape(
+                _("This computer seems to have no connection.") if conn == "offline" else
+                _("openSUSE's repositories do not answer: maybe there is no connection.")))
+        self.fix_btn.setVisible(done >= total and bool(offered) and not conn)
         self._update_tab_titles()
 
     def _update_tab_titles(self):
@@ -1254,8 +1289,32 @@ class ReposPage(Page):
         if ok:
             self._queue_change(r, "priority", val)
 
+    def connection(self):
+        """What the failing addresses say about the connection (repocheck.connection): "offline", "own" (none of
+        openSUSE's answered) or ""."""
+        checks = [(r, self.health.get(f"zypper:{r['alias']}")) for r in self.repos]
+        checks += [(rm, self.health.get(self._fkey(rm))) for rm in getattr(self, "remotes", None) or ()
+                   if rm.get("installation") and rm.get("name")]
+        return repocheck.connection(checks, own=lambda r: "alias" in r and repoprio.proposal(r) == 99)
+
+    def _offered(self):
+        """The failing repositories "Disable or remove…" offers. openSUSE's own are the base of the system: never
+        offered (one that fails while the others answer is a passing problem of its server)."""
+        return [r for r in self.repos if self.health.get(f"zypper:{r['alias']}", {}).get("state") == "fail"
+                and repoprio.proposal(r) != 99]
+
     def deal_with_failing(self):
-        failing = [r for r in self.repos if self.health.get(f"zypper:{r['alias']}", {}).get("state") == "fail"]
+        conn = self.connection()
+        if conn:
+            info_box(self, _("Repositories that do not work"),
+                     _("No repository answered, not even openSUSE's: this computer seems to have no connection. "
+                       "Do not disable or remove them; check the addresses again when there is a connection.")
+                     if conn == "offline" else
+                     _("None of openSUSE's repositories answered: maybe this computer has no connection, or "
+                       "openSUSE's servers do not answer just now. They are the base of the system: do not disable "
+                       "or remove them; check the addresses again later."))
+            return
+        failing = self._offered()
         if not failing:
             return
         own = [r for r in failing if not r["service"]]

@@ -28,8 +28,41 @@ TIMEOUT = 15
 USER_AGENT = f"ZyppDesk/{VERSION}"
 
 
-def _result(state, text, detail=""):
-    return {"state": state, "text": text, "detail": detail}
+def _result(state, text, detail="", net=False):
+    """net=True: the server was not reached at all (no name, no route, no answer), which is what happens to every
+    address when this computer has no connection."""
+    out = {"state": state, "text": text, "detail": detail}
+    if net:
+        out["net"] = True
+    return out
+
+
+def on_network(url):
+    """An address that is checked over the network (not a folder of the computer, not a mirror list)."""
+    return urllib.parse.urlsplit((url or "").strip()).scheme.lower() in ("http", "https", "ftp")
+
+
+def answered(res):
+    """A server answered this check: it works, or it said something (even "not found")."""
+    return bool(res) and (res.get("state") == "ok" or (res.get("state") == "fail" and not res.get("net")))
+
+
+def connection(checks, own=lambda r: False):
+    """Whether the failing checks say more about the connection than about the repositories.
+
+    checks: [(repository or remote, its result)]; own(r): one of the system's own repositories (openSUSE's).
+    Returns "offline" when no address on the network answered at all (this computer seems to have no
+    connection), "own" when none of the system's own repositories answered (their servers, or the connection:
+    nothing to disable or remove either), or "" when the failing ones can be dealt with."""
+    net = [(r, res) for r, res in checks if res and res.get("state") in ("ok", "fail") and on_network(r.get("url"))]
+    if not net:
+        return ""
+    if not any(answered(res) for _r, res in net):
+        return "offline"
+    mine = [res for r, res in net if own(r)]
+    if mine and not any(res.get("state") == "ok" for res in mine):
+        return "own"
+    return ""
 
 
 def _releasever():
@@ -89,15 +122,19 @@ def probe(url):
         except urllib.error.URLError as e:
             reason = e.reason
             if isinstance(reason, (socket.timeout, TimeoutError)):
-                return _result("fail", _("no answer in {s} s").format(s=TIMEOUT), url)
+                return _result("fail", _("no answer in {s} s").format(s=TIMEOUT), url, net=True)
             if isinstance(reason, ssl.SSLError):
                 return _result("fail", _("certificate problem"), f"{url}\n→ {reason}")
             if isinstance(reason, socket.gaierror):
-                return _result("fail", _("the server does not exist"), f"{url}\n→ {reason}")
-            return _result("fail", _("does not answer"), f"{url}\n→ {reason}")
+                return _result("fail", _("the server does not exist"), f"{url}\n→ {reason}", net=True)
+            return _result("fail", _("does not answer"), f"{url}\n→ {reason}", net=isinstance(reason, OSError))
         except (socket.timeout, TimeoutError):
-            return _result("fail", _("no answer in {s} s").format(s=TIMEOUT), url)
-        except (OSError, ValueError) as e:
+            return _result("fail", _("no answer in {s} s").format(s=TIMEOUT), url, net=True)
+        except ssl.SSLError as e:
+            return _result("fail", _("certificate problem"), f"{url}\n→ {e}")
+        except OSError as e:
+            return _result("fail", _("does not answer"), f"{url}\n→ {e}", net=True)
+        except ValueError as e:
             return _result("fail", _("does not answer"), f"{url}\n→ {e}")
     return _result("fail", _("does not answer"), url)
 

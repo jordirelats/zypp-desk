@@ -13,6 +13,11 @@ ROW_ROLE = Qt.ItemDataRole.UserRole
 LINK = "#2980b9"
 
 
+def plain(text):
+    """A text of a row without its signs (✓, ›, →), for a screen reader."""
+    return " ".join(text.replace("✓", "").replace("›", "").replace("→", "-").split())
+
+
 class RowDelegate(QStyledItemDelegate):
     def sizeHint(self, option, index):
         row = index.data(ROW_ROLE) or {}
@@ -132,10 +137,19 @@ class SourceList(QListWidget):
         self.items = {}
         chosen = None
         for row in rows:
-            it = QListWidgetItem(row.get("title") or "")  # read by screen readers, and to find a row by typing
+            it = QListWidgetItem(row.get("title") or "")  # to find a row by typing
             it.setData(ROW_ROLE, row)
             if row.get("tip"):
                 it.setToolTip(row["tip"])
+            # what a screen reader says: the name and the server, then the dot and the pills in words
+            spoken = ", ".join(x for x in (row.get("title"), row.get("sub")) if x)
+            if row.get("kind") == "header" and row.get("more_text"):
+                spoken = ", ".join(x for x in (row.get("title"), plain(row["more_text"])) if x)
+            it.setData(Qt.ItemDataRole.AccessibleTextRole, spoken)
+            said = row.get("said")
+            if said is None:
+                said = ", ".join(plain(t) for t, _c in row.get("pills") or ())
+            it.setData(Qt.ItemDataRole.AccessibleDescriptionRole, said)
             if row.get("kind") == "header":
                 it.setFlags(Qt.ItemFlag.ItemIsEnabled if row.get("more_text") else Qt.ItemFlag.NoItemFlags)
             else:
@@ -149,6 +163,40 @@ class SourceList(QListWidget):
             chosen.setSelected(True)
         self.blockSignals(False)
         return chosen
+
+    def _first_last(self, last):
+        rows = range(self.count() - 1, -1, -1) if last else range(self.count())
+        for i in rows:
+            it = self.item(i)
+            if it.flags() & Qt.ItemFlag.ItemIsSelectable and not it.isHidden():
+                return it
+        return None
+
+    def keyPressEvent(self, ev):
+        key, mods = ev.key(), ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+        if key in (Qt.Key.Key_Home, Qt.Key.Key_End) and not mods:
+            # the first or last row that can be chosen (Qt's own stop on the group titles)
+            it = self._first_last(key == Qt.Key.Key_End)
+            if it is not None:
+                self.setCurrentItem(it)
+                self.scrollToItem(it)
+            ev.accept()
+            return
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and not mods:
+            it = self.currentItem()
+            row = it.data(ROW_ROLE) if it is not None else None
+            if row and row.get("kind") == "header" and row.get("more_text"):
+                self.header_clicked.emit(row.get("group") or "")  # "and 12 more ›" by keyboard
+                ev.accept()
+                return
+        super().keyPressEvent(ev)
+
+    def mouseMoveEvent(self, ev):
+        super().mouseMoveEvent(ev)
+        it = self.itemAt(ev.position().toPoint())
+        row = it.data(ROW_ROLE) if it is not None else None
+        link = bool(row) and row.get("kind") == "header" and bool(row.get("more_text"))
+        self.viewport().setCursor(Qt.CursorShape.PointingHandCursor if link else Qt.CursorShape.ArrowCursor)
 
     def current_row(self):
         it = self.currentItem()

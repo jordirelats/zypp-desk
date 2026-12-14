@@ -553,11 +553,43 @@ def patterns(installed_only=False):
                  repo=p.get("repo", ""), visible=p.get("uservisible") == "true") for p in root.iter("pattern")]
 
 
+def repo_names():
+    """{alias: (name, address)} of the repositories, from the .repo files (readable by everyone, no zypper): what a
+    repository shows by (its name, home:someone), where zypper's lists give its alias
+    (https-download.opensuse.org-38a94aa2). A name with a variable in it ($releasever) is left out (the alias says
+    more)."""
+    out = {}
+    files = repo_files()
+    try:
+        texts = host.read_many(files)
+    except OSError:
+        return out
+    for f in files:
+        if texts.get(f) is None:
+            continue
+        cp = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            cp.read_string(decoded(texts[f]), source=f)
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            continue
+        for alias in cp.sections():
+            name = cp[alias].get("name", "").strip()
+            url = cp[alias].get("baseurl", "").strip().split("\n")[0].strip()
+            out.setdefault(alias, (name if name and "$" not in name else alias, url))
+    return out
+
+
 def list_updates():
+    """The updates waiting (zypper list-updates): repo is the alias of the repository; repo_name and repo_url what
+    its .repo file says of it."""
     root, _ = xml(["list-updates"])
-    return [dict(name=u.get("name"), edition=u.get("edition"), old=u.get("edition-old", ""),
-                 arch=u.get("arch"), repo=(u.find("source").get("alias") if u.find("source") is not None else ""))
-            for u in root.iter("update")]
+    out = [dict(name=u.get("name"), edition=u.get("edition"), old=u.get("edition-old", ""),
+                arch=u.get("arch"), repo=(u.find("source").get("alias") if u.find("source") is not None else ""))
+           for u in root.iter("update")]
+    names = repo_names() if out else {}
+    for u in out:
+        u["repo_name"], u["repo_url"] = names.get(u["repo"]) or (u["repo"], "")
+    return out
 
 
 # ------------------------------------------------------------------ system status

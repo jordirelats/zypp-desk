@@ -17,18 +17,18 @@ from functools import cmp_to_key
 
 from PySide6.QtCore import QLocale, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QTextOption
-from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox, QPlainTextEdit,
-                               QStackedWidget, QTabWidget, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
+                               QMessageBox, QPlainTextEdit, QStackedWidget, QTabWidget, QTextBrowser, QTreeWidget,
+                               QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import backend, question
 from .. import host as system  # the computer the window looks after ('host' is the page here)
-from ..i18n import _
+from ..i18n import _, pgettext
 from ..style import GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
 from ..ui import FlowLayout, button, error_box, heading, icon, info_box, mono, muted, plain
-from .markbar import prepares_line
+from .markbar import amp, prepares_line
 
 DEP_LABELS = {"Provides": _("Provides"), "Requires": _("Requires"), "Recommends": _("Recommends"),
               "Suggests": _("Suggests"), "Conflicts": _("Conflicts"), "Obsoletes": _("Obsoletes"),
@@ -37,6 +37,7 @@ DEP_LABELS = {"Provides": _("Provides"), "Requires": _("Requires"), "Recommends"
 NO_REPO = ("(System Packages)", "@System")
 LABEL_CSS = "padding-right:14px;padding-bottom:3px;color:gray;vertical-align:top"
 RPM_TABS = 4  # Versions, Dependencies, Files, Changes (after Information)
+NAME_FITS = 14  # a longer name in a button label: "Remove it…" instead (the name is right above, in the title)
 
 
 def repo_text(repo):
@@ -206,6 +207,7 @@ class PackageDetails(QWidget):
         self._info = None
         self._sig = None
         self._extra = []
+        self._refocus_from = None  # (widget, its object name) that had the focus before the buttons changed
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         self.stack = QStackedWidget(self)
@@ -245,6 +247,7 @@ class PackageDetails(QWidget):
         # the buttons wrap onto a second line when the card is narrow (German, a 1100 pixel window)
         btn_box = QWidget(self)
         btns = FlowLayout(btn_box)
+        self.btn_box, self.btn_flow = btn_box, btns
         self.b_custom = button("", "download", None, primary=True)  # a host's own main action (web downloads)
         self.b_custom.hide()
         self._custom_slot = None
@@ -268,13 +271,12 @@ class PackageDetails(QWidget):
         self.b_keep = button(_("Leave as it is"), "edit-undo", self.unqueue_current)
         self.b_lock = button(_("Lock"), "object-locked", self.lock_current)
         # "Download…" acts at once and prepares nothing: after a line that sets it apart from the buttons that prepare
-        self.b_download = button(_("Download…"), "download")
+        self.b_download = button(_("Download it…"), "download")
         dl_menu = QMenu(self.b_download)
         dl_menu.setToolTipsVisible(True)
-        self.a_dl_rpm = dl_menu.addAction(icon("download"), _("The package (.rpm)…"),
-                                          lambda: self.download_current(False))
-        self.a_dl_src = dl_menu.addAction(icon("text-x-script", "text-x-source"), _("The source (.src.rpm)…"),
-                                          lambda: self.download_current(True))
+        dl_menu.addAction(icon("download"), _("The package (.rpm)…"), lambda: self.download_current(False))
+        dl_menu.addAction(icon("text-x-script", "text-x-source"), _("The source (.src.rpm)…"),
+                          lambda: self.download_current(True))
         self.b_download.setMenu(dl_menu)
         self.dl_box = _Apart(self.b_download, self)
         self.dl_sep = self.dl_box.line
@@ -338,10 +340,70 @@ class PackageDetails(QWidget):
             return _("Installed"), None, "checkmark"
         return _("Not installed"), None, ""
 
+    # ------------------------------------------------------------ the entries of "Download it…"
+    # Asked of the menu each time, never kept: with PySide6 6.12, deleting a program's own buttons on another card
+    # (a Flatpak app's "Install", once its change is prepared) left the kept Python object of this entry dead while
+    # the entry itself was still there, and every later refresh of this card stopped half way.
+    @property
+    def a_dl_rpm(self):
+        return self.b_download.menu().actions()[0]
+
+    @property
+    def a_dl_src(self):
+        return self.b_download.menu().actions()[1]
+
+    # ------------------------------------------------------------ the keyboard focus on the buttons
+    def card_buttons(self):
+        """The buttons of the card in the order they show (the host's own ones of ProgramCard included)."""
+        out = []
+        for i in range(self.btn_flow.count()):
+            w = self.btn_flow.itemAt(i).widget()
+            if w is None:
+                continue
+            out.extend([w] if isinstance(w, QAbstractButton) else w.findChildren(QAbstractButton))
+        return out
+
+    def _note_focus(self):
+        """Before the buttons change: remember the one that has the keyboard focus. A button whose change gets
+        prepared hides, and a program's own buttons are made again: _refocus puts the focus back on the card."""
+        f = QApplication.focusWidget()
+        if self._refocus_from is not None or f is None or not self.btn_box.isAncestorOf(f):
+            return
+        self._refocus_from = (f, f.objectName())
+        # twice: the buttons a layout gets show a moment later (a queued call), and this must come after that
+        QTimer.singleShot(0, lambda: QTimer.singleShot(0, self._refocus))
+
+    def _refocus(self):
+        import shiboken6
+        was, name = self._refocus_from or (None, "")
+        self._refocus_from = None
+        if not shiboken6.isValid(self) or not self.isVisible():
+            return
+        alive = was is not None and shiboken6.isValid(was)
+        f = QApplication.focusWidget()
+        if alive and f is was and was.isVisible():
+            return  # it is still there
+        shown = [b for b in self.card_buttons() if b.isVisible() and b.isEnabled()]
+        keep = [b for b in shown if b is self.b_keep or b.objectName() == "prog_keep"]
+        same = [b for b in shown if name and b.objectName() == name]
+        pick = (same or keep or ([was] if alive and was in shown else []) or shown or [None])[0]
+        if pick is not None:
+            pick.setFocus(Qt.FocusReason.OtherFocusReason)
+        elif f is not None and not f.isVisible():
+            # nothing on the card to go to, and the focus is on a button that hid: the next one that shows
+            x = f.nextInFocusChain()
+            while x is not None and x is not f:
+                if x.isVisible() and x.isEnabled() and x.focusPolicy() & Qt.FocusPolicy.TabFocus \
+                        and x.focusProxy() is None:
+                    x.setFocus(Qt.FocusReason.TabFocusReason)
+                    break
+                x = x.nextInFocusChain()
+
     def set_custom(self, label=None, slot=None, tip=None, queue=False):
         """A main button of the host page (for example 'Download the new version'); None hides it. queue=True: a
         button that only prepares a change (the firmware's 'Update'): it goes with the other buttons that prepare,
         over the grey line, and is never green. tip: its tooltip (what it does, on what, and the command)."""
+        self._note_focus()
         self._custom_slot = slot
         self._custom_queue = bool(queue and label)
         self._custom_label = label or ""
@@ -400,6 +462,7 @@ class PackageDetails(QWidget):
                                        Action("lock", name)))
 
     def set_buttons(self, d):
+        self._note_focus()
         state = self.ctx.queue.state_of(d["name"]) if d else None
         installed = bool(d and d["installed"])
         is_pkg = bool(d and d["kind"] == "package")
@@ -410,8 +473,17 @@ class PackageDetails(QWidget):
         self.b_keep.setVisible(state is not None)
         self.b_lock.setVisible(bool(d) and is_pkg)
         if d:
+            # each button says what it acts on (the name is right above when it is too long for a button)
             locked = d["name"] in self.host.locked_names
-            self.b_lock.setText(_("Unlock") if locked else _("Lock"))
+            name = self._short()
+            if name:
+                self.b_lock.setText((_("Unlock {name}") if locked else _("Lock {name}")).format(name=name))
+            else:
+                self.b_lock.setText(_("Unlock") if locked else _("Lock"))
+            self.b_install.setText(_("Install {name}").format(name=name) if name else _("Install it"))
+            self.b_update.setText(_("Update {name}").format(name=name) if name else _("Update it"))
+            self.b_remove.setText(_("Remove {name}…").format(name=name) if name
+                                  else pgettext("program", "Remove it…"))
             self._tips(d)
         self._prep_line()
         # Download: a package of the repositories (not a host's own item, like a program from the web)
@@ -419,6 +491,11 @@ class PackageDetails(QWidget):
         self.dl_box.setVisible(can_dl)
         if can_dl:
             self._download_state(d)
+
+    def _short(self):
+        """The name for a button ('Remove vlc…'), when it fits; else None ('Remove it…')."""
+        name = (getattr(self, "overrides", None) or {}).get("title") or (self.current or {}).get("name") or ""
+        return amp(name) if name and len(name) <= NAME_FITS else None
 
     def _prepares(self):
         """Whether a button that only prepares a change is there (a host may add its own: ProgramCard)."""
@@ -436,7 +513,7 @@ class PackageDetails(QWidget):
         name = d["name"]
         if system.is_remote():
             # zypper would download on the other computer: the file would not be here. Not offered there.
-            self.b_download.setText(_("Download…"))
+            self.b_download.setText(_("Download it…"))
             self.b_download.setEnabled(False)
             self.b_download.setToolTip(_("Not in a window that looks after another computer: zypper would download "
                                          "the file there, not on this one. Open Zypp Desk on {name} to download it "
@@ -446,7 +523,7 @@ class PackageDetails(QWidget):
             self.b_download.setText(self._dl_busy)
             self.b_download.setEnabled(False)
             return
-        self.b_download.setText(_("Download…"))
+        self.b_download.setText(_("Download it…"))
         self.b_download.setEnabled(True)
         self.b_download.setToolTip(_("Downloads {name} or its source to a folder you choose, without installing "
                                      "anything and without a password (zypper download, as you). It is not a "
@@ -593,7 +670,10 @@ class PackageDetails(QWidget):
                 b.setHtml("")
                 self.tabs.setTabVisible(idx, False)
         # a single tab needs no tab bar
-        self.tabs.tabBar().setVisible(rpm or bool(extra))
+        bar = rpm or bool(extra)
+        self.tabs.tabBar().setVisible(bar)
+        # the hidden bar would still be the tab widget's focus proxy: Tab would stop on it and go nowhere
+        self.tabs.setFocusPolicy(Qt.FocusPolicy.TabFocus if bar else Qt.FocusPolicy.NoFocus)
 
     # ------------------------------------------------------------ showing a package
     def _reset(self):
@@ -637,14 +717,15 @@ class PackageDetails(QWidget):
 
     def load(self, d, overrides=None):
         """Show a package (a dict as backend.search returns it). overrides: what the host knows better than
-        zypper, shown in the table: {"new": new version, "from": where it comes from}."""
+        zypper, shown in the table: {"new": new version, "from": where it comes from, "title": the program's name
+        for the title and the buttons ("Kdenlive" for kdenlive)}."""
         self.stack.setCurrentIndex(1)
         self._set_tabs(True)
         self.current = d
         self.overrides = dict(overrides or {})
         self._info = None
         self._sig = None
-        self.d_name.setText(d["name"])
+        self.d_name.setText(self.overrides.get("title") or d["name"])
         self.d_icon.setPixmap(self.host.pkg_icon(d).pixmap(56, 56))
         self.d_summary.setText(d["summary"])
         self.show_state(d)
@@ -711,9 +792,14 @@ class PackageDetails(QWidget):
         if o.get("from"):
             src = o["from"]
         elif up:
-            src = repo_text(up["repo"])
+            # by the name Sources gives the repository (Updates sets repo_title), not its alias
+            src = repo_text(up.get("repo_title") or up.get("repo_name") or up["repo"])
         elif inst:
-            src = repo_text(inst.get("repo") or info.get("Repository"))
+            where = inst.get("repo")
+            if not where or (where in NO_REPO and info.get("Repository") not in (None, "", *NO_REPO)):
+                where = info.get("Repository") or where  # zypper info says which repository has this version
+            # not known yet while zypper info is read: nothing, rather than "not in any repository" for a moment
+            src = repo_text(where) if where or self._info is not None else ""
         else:
             src = info.get("Repository") or best.get("repo", "")
         rows.append((_("Comes from"), e(src)))

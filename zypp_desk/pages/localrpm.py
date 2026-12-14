@@ -62,7 +62,8 @@ def _label(text, wrap=True, bold=False, color=None, selectable=False):
 
 
 class _Link(QLabel):
-    """An address shown as plain text in the link colour; a click opens it (http and https only)."""
+    """An address shown as plain text in the link colour; a click, or Enter or Space when it has the keyboard focus,
+    opens it (http and https only)."""
 
     def __init__(self, url, parent=None):
         shown = url.split("://", 1)[-1].rstrip("/")
@@ -70,15 +71,30 @@ class _Link(QLabel):
         self.url = url
         self.setTextFormat(Qt.TextFormat.PlainText)
         self.setWordWrap(True)
-        self.setStyleSheet(f"color: {BLUE};")
+        # a thin frame only with the keyboard focus, so that it shows where Tab is
+        self.setStyleSheet(f"QLabel {{ color: {BLUE}; border: 1px solid transparent; border-radius: 3px; }}"
+                           "QLabel:focus { border-color: palette(highlight); }")
         self.setToolTip(url)
-        if url.startswith(("https://", "http://")):
+        if self._web():
             self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            self.setAccessibleName(shown)
+            self.setAccessibleDescription(_("Opens {address} in the web browser.").format(address=url))
+
+    def _web(self):
+        return self.url.startswith(("https://", "http://"))
 
     def mouseReleaseEvent(self, ev):
-        if ev.button() == Qt.MouseButton.LeftButton and self.url.startswith(("https://", "http://")):
+        if ev.button() == Qt.MouseButton.LeftButton and self._web():
             QDesktopServices.openUrl(QUrl(self.url))
         super().mouseReleaseEvent(ev)
+
+    def keyPressEvent(self, ev):
+        if self._web() and ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            QDesktopServices.openUrl(QUrl(self.url))
+            ev.accept()
+            return
+        super().keyPressEvent(ev)
 
 
 class _Note(QFrame):

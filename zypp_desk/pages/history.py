@@ -39,6 +39,7 @@ from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..ui import (Card, ElidedLabel, FlowLayout, Page, RoomSplitter, button, error_box, heading, icon, info_box, mono,
                   muted)
+from .programlist import keyboard_link
 
 ROW_ROLE = Qt.ItemDataRole.UserRole
 GREY = "#7f8c8d"
@@ -1055,6 +1056,8 @@ class EntryCard(QWidget):
         self.snap_link.setToolTip(_("Shows this change's snapshots, with “Compare the files…” and “Undo this "
                                     "change…”."))
         self.snap_link.linkActivated.connect(lambda _h: self.page.show_snapshots_of(self.entry))
+        # a stop of Tab, and Enter opens it (it only shows the snapshots)
+        keyboard_link(self.snap_link, _("Show them in Snapshots ›").rstrip(" ›"))
         snaps.addWidget(self.snap_line, 1)
         snaps.addWidget(self.snap_link)
         v.addLayout(snaps)
@@ -1081,8 +1084,9 @@ class EntryCard(QWidget):
         for b in (self.b_show, self.b_undo, self.b_compare, self.b_snap_undo):
             btns.addWidget(b)
         v.addLayout(btns)
-        self.undo_means = muted(_("Undoing prepares the opposite in the prepared changes. Earlier versions that no "
-                                  "repository has any more cannot be brought back."), self)
+        self.undo_means = muted(_("Undoing puts the opposite in the bar at the bottom, with the other prepared "
+                                  "changes. Earlier versions that no repository has any more cannot be brought "
+                                  "back."), self)
         v.addWidget(self.undo_means)
         self.undo_cmd = command_label("", self)
         v.addWidget(self.undo_cmd)
@@ -1816,14 +1820,16 @@ class HistoryPage(Page):
         for i, e in enumerate(self.entries):
             d = e.when.date()
             if d != last_day:
-                hdr = QListWidgetItem()
+                hdr = QListWidgetItem(day_label(d, today))  # (the text: read by screen readers)
                 hdr.setData(ROW_ROLE, day_label(d, today))
                 hdr.setFlags(Qt.ItemFlag.NoItemFlags)
                 self.list.addItem(hdr)
                 last_day = d
-            it = QListWidgetItem()
+            it = QListWidgetItem(e.title)  # typing on the list finds a row
             it.setData(ROW_ROLE, i)
             it.setToolTip(f"{e.title}\n{e.line}")
+            it.setData(Qt.ItemDataRole.AccessibleTextRole, ", ".join(x for x in (e.title, e.line) if x))
+            it.setData(Qt.ItemDataRole.AccessibleDescriptionRole, self.spoken_state(e))
             self.list.addItem(it)
             if select is None and (cur_key is None or e.key == cur_key):
                 select = it
@@ -1838,6 +1844,26 @@ class HistoryPage(Page):
             self.list.scrollToItem(select)
         else:
             self.card.show_entry(None)
+
+    @staticmethod
+    def spoken_state(e):
+        """What a screen reader says of a row after its title: when, how it went and what is at its right, in words
+        (the row shows them as a coloured dot, "undone", who made it or the numbers of the snapshots)."""
+        said = [when_text(e.when)]
+        if e.kind == "op":
+            said.append(outcome_text(e.op.get("outcome")))
+            if e.op.get("undone_by"):
+                said.append(_("undone"))
+        elif e.kind == "tx":
+            said.append(_("made with {who}").format(who=e.right))
+        elif e.kind == "snap" and e.snap is not None:
+            if e.post is not None:
+                said.append(_("snapshots {before} and {after}").format(before=f"#{e.pre}", after=f"#{e.post}"))
+            elif e.right.endswith("?"):
+                said.append(_("snapshot {n}, without the one after").format(n=f"#{e.pre}"))
+            else:
+                said.append(_("snapshot {n}").format(n=f"#{e.snap.number}"))
+        return ", ".join(x for x in said if x)
 
     def _note_if_empty(self):
         """In the place of the list when it shows nothing: why, and for the snapshots not read yet, the button

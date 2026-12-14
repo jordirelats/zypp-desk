@@ -263,16 +263,27 @@ class ComparePanel(QWidget):
         self.head.setText("")
         self.status.setText(status)
 
-    def show_entries(self, name, entries, waiting):
-        """entries: dicts of FindRepoDialog._compare_entries, safest first. waiting: the tabs still searching."""
+    def show_entries(self, name, entries, waiting, failed=()):
+        """entries: dicts of FindRepoDialog._compare_entries, safest first. waiting: the tabs still searching.
+        failed: the places that could not be asked (no connection, a server that does not answer)."""
         self.clear()
         e = html.escape
+        said = []
         if waiting:
-            self.status.setText(_("Still looking in: {places}.").format(places=", ".join(waiting)))
+            said.append(_("Still looking in: {places}.").format(places=", ".join(waiting)))
+        if failed:
+            said.append(_("Could not ask: {places}.").format(places=", ".join(failed)))
+        self.status.setText(" ".join(said))
         if not entries:
-            self.head.setText(e(_("Not found with exactly this name yet.")) if waiting else
-                              e(_("No place has a program with exactly this name: look at the other tabs, which "
-                                  "also show similar names.")))
+            if failed and not waiting:
+                # nothing can be concluded from places that did not answer: never "no place has it"
+                self.head.setText(e(_("Nothing can be said yet: {places} could not be asked. Maybe this computer "
+                                      "has no connection; search again when it has.").format(
+                    places=", ".join(failed))))
+            else:
+                self.head.setText(e(_("Not found with exactly this name yet.")) if waiting or failed else
+                                  e(_("No place has a program with exactly this name: look at the other tabs, which "
+                                      "also show similar names.")))
             return
         best = entries[0]
         title = sources.family_title(sources.family(best["place"]))
@@ -497,6 +508,7 @@ class FindRepoDialog(QDialog):
         self.compare = ComparePanel(self, self)
         self.tabs.addTab(self.compare, icon("view-list-details", "view-choose"), _("Compare"))
         self._waiting = []
+        self._failed = []  # the places of this search that could not be asked
         self.tabs.addTab(self.obs, icon("repository", "folder-download"), _("openSUSE Build Service"))
         self.tabs.addTab(self.copr, icon("fedora", "folder-download"), _("Fedora COPR"))
         self.tabs.addTab(self.flathub, icon("flatpak-discover", "application-vnd.flatpak.ref"), _("Flathub"))
@@ -648,6 +660,7 @@ class FindRepoDialog(QDialog):
             panel.status.setText(_("Searching…"))
             self.tabs.setTabText(self.tabs.indexOf(panel), label)
         self._waiting = ["obs", "copr", "flathub", "vendor"]
+        self._failed = []
         self.compare.clear(_("Searching…"))
         self.tabs.setCurrentWidget(self.compare)
         pkg = online.package_term(term)  # 'obs studio' is looked for as 'obs-studio'
@@ -791,6 +804,8 @@ class FindRepoDialog(QDialog):
         if panel.kind in self._waiting:
             self._waiting.remove(panel.kind)
         if err:
+            if panel.kind not in self._failed:
+                self._failed.append(panel.kind)
             panel.status.setText(_("Could not search: {error}").format(error=err))
             panel.status.setStyleSheet(f"color: {RED};")
             self._compare_refresh()
@@ -853,6 +868,14 @@ class FindRepoDialog(QDialog):
                                        "{reasons}.").format(sites=", ".join(hosts),
                                                             reasons="; ".join(reasons[:3])
                                                             + (" …" if len(reasons) > 3 else "")))
+            elif hosts and not res.get("pages"):
+                # not one page could be read: nothing can be said about what the site has (no connection?)
+                panel.status.setText(_("Could not read {sites}: maybe this computer has no connection. Search "
+                                       "again when it has.").format(sites=", ".join(hosts)))
+                panel.status.setStyleSheet(f"color: {RED};")
+                self.tabs.setTabText(idx, base)  # not "(0)": nothing was counted
+                if "vendor" not in self._failed:
+                    self._failed.append("vendor")
             elif hosts and res.get("out_of_time"):
                 panel.status.setText(_("The search ran out of time on {sites} before it found a repository. Search "
                                        "again, or write the address of the right page below.").format(
@@ -1028,7 +1051,8 @@ class FindRepoDialog(QDialog):
         entries = self._compare_entries()
         fh = [x for x in entries if x["panel"] is self.flathub]
         name = fh[0]["row"]["name"] if fh else self.term.text().strip()
-        self.compare.show_entries(name, entries, [names[k] for k in self._waiting])
+        self.compare.show_entries(name, entries, [names[k] for k in self._waiting],
+                                  [names[k] for k in self._failed])
 
     def _show_in_tab(self, entry):
         it = entry["item"]
