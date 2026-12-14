@@ -190,6 +190,7 @@ class ProgramsPage(Page):
         top.setSpacing(6)
         top.addWidget(self.term, 1)
         top.addWidget(self.opts_btn)
+        self.opts_btn.keep_room_for(self.term)
         left.lay.addLayout(top)
         line = QHBoxLayout()
         line.setSpacing(4)

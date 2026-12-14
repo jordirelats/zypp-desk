@@ -2,7 +2,7 @@
 """Packages: search with every zypper option, the package card, and preparing changes in the bar at the bottom."""
 
 
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QIcon
 from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLineEdit, QMenu, QSizePolicy, QTabBar,
                                QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -67,13 +67,33 @@ class OptionsButton(QToolButton):
     def minimumSizeHint(self):
         return self._probe_hint(Qt.ToolButtonStyle.ToolButtonIconOnly)
 
+    def keep_room_for(self, partner):
+        """In a row with `partner` (the search field, which takes the stretch): the text only while the field keeps
+        its minimum width; otherwise only the icon, as narrow as that, and the field takes the rest (a button left
+        wide with only its icon made the field narrower than it, in French)."""
+        self._partner = partner
+        partner.installEventFilter(self)
+
+    def eventFilter(self, obj, ev):
+        if obj is getattr(self, "_partner", None) and ev.type() == QEvent.Type.Resize:
+            QTimer.singleShot(0, self, self._fit)
+        return False
+
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
         self._fit()
 
     def _fit(self):
-        st = (Qt.ToolButtonStyle.ToolButtonTextBesideIcon if self.width() >= self.sizeHint().width()
-              else Qt.ToolButtonStyle.ToolButtonIconOnly)
+        text_w = self.sizeHint().width()
+        partner = getattr(self, "_partner", None)
+        if partner is not None:
+            text = self.width() + partner.width() - text_w >= max(partner.minimumWidth(), 60)
+            want = 16777215 if text else self.minimumSizeHint().width()  # (QWIDGETSIZE_MAX)
+            if self.maximumWidth() != want:
+                self.setMaximumWidth(want)
+        else:
+            text = self.width() >= text_w
+        st = Qt.ToolButtonStyle.ToolButtonTextBesideIcon if text else Qt.ToolButtonStyle.ToolButtonIconOnly
         if st != self.toolButtonStyle():
             self.setToolButtonStyle(st)
 
