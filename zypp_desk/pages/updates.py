@@ -1682,7 +1682,7 @@ class UpdatesPage(Page):
         self.o_from_row.setVisible(self._system_shown != distro.LEAP)
         if not self.dup_dialog.isVisible():
             self._vendor_conf = self._read_vendor_conf()
-            self.o_vendor.setChecked(self._vendor_conf)
+            self.o_vendor.setChecked(self._vendor_conf or self._routine_has("vendor-change"))
             self.o_down.blockSignals(True)  # not saved: only what it starts with on this openSUSE
             self.o_down.setChecked(self.ctx.settings["dup_allow_downgrade"] and self._system_shown != distro.LEAP)
             self.o_down.blockSignals(False)
@@ -2117,6 +2117,12 @@ class UpdatesPage(Page):
             self.show_routine()
 
     def edit_routine(self):
+        """(2.0) The routine is changed in one place: Settings › The routine."""
+        if "settings" in self.ctx.pages and hasattr(self.ctx.pages["settings"], "routine_card"):
+            self.ctx.go("settings")
+            sp = self.ctx.pages["settings"]
+            QTimer.singleShot(0, lambda: sp.show_card(sp.routine_card))
+            return
         from .routine_editor import RoutineEditorDialog
         dlg = RoutineEditorDialog(self.routine_text(), self, clean=self._clean_wanted())
         if dlg.exec():
@@ -3344,10 +3350,10 @@ class UpdatesPage(Page):
         self._vendor_conf = self._read_vendor_conf()
         self.o_vendor = QCheckBox(_("Allow a change of vendor (--allow-vendor-change)"), dlg)
         self.o_vendor.setToolTip(t["vendor_tip"])
-        self.o_vendor.setChecked(self._vendor_conf)
+        self.o_vendor.setChecked(self._vendor_conf or self._routine_has("vendor-change"))
         self.o_norec = QCheckBox(_("Without recommended packages (--no-recommends)"), dlg)
         self.o_norec.setToolTip(_("Install only what the packages need, not what they suggest (--no-recommends)."))
-        self.o_norec.setChecked(s["dup_no_recommends"])
+        self.o_norec.setChecked(s["dup_no_recommends"] or self._routine_has("no-recommends"))
         self.o_down = QCheckBox(_("Allow downgrades (--allow-downgrade)"), dlg)
         self.o_down.setToolTip(_("Let zypper install an older version when a repository only has that one "
                                  "(--allow-downgrade)."))
@@ -3431,9 +3437,13 @@ class UpdatesPage(Page):
 
     def open_dup(self):
         if not self.dup_dialog.isVisible():
-            # as the routine and a dup in a terminal do: what zypp.conf says, unless you tick otherwise
+            # as the routine does: what zypp.conf says, or the routine's own option (Settings › The routine);
+            # the boxes are for this time only
             self._vendor_conf = self._read_vendor_conf()
-            self.o_vendor.setChecked(self._vendor_conf)
+            self.o_vendor.setChecked(self._vendor_conf or self._routine_has("vendor-change"))
+            self.o_norec.setChecked(self.ctx.settings["dup_no_recommends"] or self._routine_has("no-recommends"))
+            if distro.kind() != distro.LEAP:
+                self.o_down.setChecked(self.ctx.settings["dup_allow_downgrade"])
             self._show_dup_cmd()
         self.dup_dialog.show()
         self.dup_dialog.raise_()
@@ -3482,11 +3492,17 @@ class UpdatesPage(Page):
         self._show_dup_cmd()
 
     def _save_options(self):
-        # the change of vendor is not kept: it starts from zypp.conf each time (see open_dup)
-        s = self.ctx.settings
-        s["dup_no_recommends"] = self.o_norec.isChecked()
-        s["dup_allow_downgrade"] = self.o_down.isChecked()
-        s.save()
+        # (2.0) the boxes of this window are for this time only: each option is kept only in Settings › The routine
+        # and Settings › Installing and removing, and the window starts from there (open_dup)
+        pass
+
+    def _routine_has(self, opt):
+        """Whether the routine has this option of the editor in its dup steps (Settings › The routine)."""
+        from .settings_routine import has_option, items_of
+        try:
+            return has_option(items_of(self.routine_text()), opt)
+        except Exception:  # a routine the editor cannot split: as zypp.conf says
+            return False
 
     def dup_args(self):
         leap = distro.kind() == distro.LEAP

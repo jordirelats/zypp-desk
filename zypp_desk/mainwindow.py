@@ -742,10 +742,9 @@ class MainWindow(QMainWindow):
         page = req.get("page")
         if page in self.pages:
             self.go(page)
-        if req.get("search"):
-            self.go("packages")
-            self.pages["packages"].term.setText(str(req["search"]))
-            self.pages["packages"].search()
+        if req.get("search"):  # (zypp-desk --search X) the search of "What do you want to do?", with X written
+            self.focus_search()
+            self.pages["home"].search.setText(str(req["search"]))
         if req.get("run_routine"):
             self.go("updates", run_routine=not self.working())
         files = [f for f in req.get("files") or [] if isinstance(f, str)]
@@ -956,6 +955,15 @@ class MainWindow(QMainWindow):
                 self._job_kick()
             return
         saved = operations.save(op["title"], op["commands"], outcome, d)
+        pending = getattr(self, "pending_undo", None)
+        if pending and outcome == "done":
+            touched = {x[0] for kind in ("removed", "installed", "changed") for x in d[kind]}
+            if pending["names"] <= touched:
+                operations.mark_undone(pending["id"], saved["id"])
+                self.pending_undo = None
+                history = self.pages.get("history")
+                if history is not None and history.loaded and hasattr(history, "reload"):
+                    history.reload()
         if job is not None:
             job.add_op(saved, before=op["before"], after=after)
             self._job_kick()

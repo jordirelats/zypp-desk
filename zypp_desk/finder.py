@@ -502,6 +502,14 @@ def _maintenance(key, args):
     return run
 
 
+def _prepare_maintenance(key):
+    """Prepares a maintenance task (txqueue.MAINTENANCE_ARGS): it runs with the other prepared changes."""
+    def prepare(ctx, _parent):
+        from .txqueue import Action
+        ctx.queue.add(Action("maintenance", key))
+    return prepare
+
+
 def _go_then(key, method=None, *a, **k):
     """Open a page, then call one of its functions (when it has it)."""
     def run(ctx, _parent):
@@ -602,7 +610,8 @@ ACTIONS = {
                          green=True, command=lambda ctx: _routine_text(ctx)),
     "refresh": dict(now=_go_then("updates", "refresh_and_look"), now_label=lambda: _("Refresh the repositories"),
                     command="zypper -n -v refresh"),
-    "clean": dict(now=_maintenance("clean", ["clean", "--all"]), green=True, command="zypper clean --all"),
+    "clean": dict(now=_maintenance("clean", ["clean", "--all"]), prepare=_prepare_maintenance("clean"), green=True,
+                  command="zypper clean --all"),
     "purge": dict(now=_maintenance("purge", ["-n", "purge-kernels"]), green=True, command="zypper purge-kernels"),
     "unneeded": dict(now=_packages_list("unneeded"), now_label=lambda: _("Show them"),
                      command="zypper packages --unneeded"),
@@ -616,7 +625,8 @@ ACTIONS = {
     "verify": dict(now=_maintenance("verify", ["-n", "verify"]), green=True, command="zypper verify"),
     "inr": dict(now=_maintenance("inr", ["-n", "install-new-recommends"]), green=True,
                 command="zypper install-new-recommends"),
-    "cleanlocks": dict(now=_maintenance("cleanlocks", ["cleanlocks"]), green=True, command="zypper cleanlocks"),
+    "cleanlocks": dict(now=_maintenance("cleanlocks", ["cleanlocks"]), prepare=_prepare_maintenance("cleanlocks"),
+                       green=True, command="zypper cleanlocks"),
     "ps": dict(now=_maintenance("ps", ["ps", "-s"]), now_label=lambda: _("Find the programs to restart"),
                command="zypper ps -s"),
     "reboot": dict(now=_maintenance("reboot", ["needs-rebooting"]),

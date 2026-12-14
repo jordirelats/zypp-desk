@@ -335,4 +335,7 @@ def _ask(ctx, op, plan, err, parent):
             ctx.queue.add(Action("remove", operations.exact_target(n, v, a), package=n))
         for n, v in downgrade:
             ctx.queue.add(Action("install", f"{n}={v}", oldpackage=True, package=n))
+    # History says "undone" once a run has changed every one of these packages (MainWindow._recorded)
+    ctx.pending_undo = dict(id=op["id"], names=set(reinstall) | set(remove) | {n for n, _v in put_back}
+                            | {n for n, _v, _a in take_away} | {n for n, _v in downgrade})
     ctx.simulate_queue()

@@ -152,6 +152,14 @@ def repo_name(alias, opts=None):
     return (opts or {}).get("name") or repo_info(alias).get("name") or alias
 
 
+# (2.0) the maintenance tasks that can be prepared (Action("maintenance", key)): only the ones that change no
+# package, so that "Simulate" of the prepared changes still shows every package that would change
+MAINTENANCE_ARGS = {
+    "clean": ["clean", "--all"],
+    "cleanlocks": ["cleanlocks"],
+}
+
+
 class Action:
     def __init__(self, kind, target, **opts):
         self.kind = kind  # install, remove, lock, unlock, repo-add, repo-modify, repo-remove, locale-add, locale-remove
@@ -264,6 +272,15 @@ class Action:
                           _("And the runtimes they use."))
             return _w("flatpak-discover", pgettext("change", "Update the Flatpak app {app}").format(app=t),
                       self._twin_note(actions) + _("And the runtime it uses, if it needs a new one."))
+        if k == "maintenance" and t in MAINTENANCE_ARGS:
+            title, icon_name, detail = {
+                "clean": (pgettext("change", "Clean the cache"), "edit-clear-all|edit-clear",
+                          _("Deletes the downloaded packages and lists; they are downloaded again when needed. "
+                            "Nothing installed changes.")),
+                "cleanlocks": (pgettext("change", "Clean the useless locks"), "object-unlocked",
+                               _("Removes the locks that no longer match any package.")),
+            }[t]
+            return _w(icon_name, title, detail)
         if k == "firmware":
             return _w("cpu|computer", pgettext("change", "Update the firmware of {name} to {version}").format(
                 name=o.get("name") or t, version=o.get("version") or "?"),
@@ -1136,6 +1153,9 @@ class TxQueue(QObject):
             nvr = a.opts.get("nvr") or ""
             key = nvr[len("gpg-pubkey-"):] if nvr.startswith("gpg-pubkey-") and rpm_major() < 6 else a.target
             step([a], "key-remove", [a.target], shown=f"rpmkeys --delete {key}")
+        for a in self.of("maintenance"):  # (2.0) tasks of Computer prepared from the search: after every other
+            if a.target in MAINTENANCE_ARGS:  # change, so that the cache is cleaned of what they downloaded
+                step([a], "zypper", ["-v", "-n", *MAINTENANCE_ARGS[a.target]])
         for a in self.of("firmware"):
             # --no-unreported-check: --assume-yes would otherwise say yes to sending reports of earlier updates
             step([a], "fwupdmgr", ["update", a.target, "--assume-yes", "--no-reboot-check", "--no-unreported-check"])

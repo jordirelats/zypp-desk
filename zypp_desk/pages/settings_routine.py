@@ -224,10 +224,11 @@ class RoutineCard(Card):
                                   _("when a repository only has an older one (--allow-downgrade)"), [self.sw_down],
                                   parent=self)
         self.sw_down.setToolTip(_("On: an update of everything may install an older version when a repository only "
-                                  "has that one (zypper dup --allow-downgrade). It is what “Simulate updating "
-                                  "everything” starts with."))
+                                  "has that one, as zypper dup does. Off: the routine's dup steps keep the version "
+                                  "you have (--no-allow-downgrade). “Simulate updating everything” starts the same "
+                                  "way."))
         self.down_row.set_tip(self.sw_down.toolTip())
-        self.sw_down.toggled.connect(lambda on: self._setting("dup_allow_downgrade", on))
+        self.sw_down.toggled.connect(self._down)
         self.sw_vendor = Switch(self)
         self.vendor_row = OptionRow(_("Allow changing vendor"), _("for example, from openSUSE to Packman"),
                                     [self.sw_vendor], parent=self)
@@ -314,7 +315,9 @@ class RoutineCard(Card):
         self.tiles.add(ps)
         self.tiles.relayout()
 
-        self._quietly(self.sw_down, s.get("dup_allow_downgrade", True))
+        down_where = option_steps(items, "no-downgrade")
+        self._quietly(self.sw_down, not has_option(items, "no-downgrade") if down_where
+                      else s.get("dup_allow_downgrade", True))
         where = option_steps(items, "vendor-change")
         self._quietly(self.sw_vendor, has_option(items, "vendor-change"))
         self.sw_vendor.setEnabled(bool(where))
@@ -363,6 +366,12 @@ class RoutineCard(Card):
 
     def _vendor(self, on):
         self._save_routine(with_option(self.text(), "vendor-change", on))
+
+    def _down(self, on):
+        """The routine's dup steps (--no-allow-downgrade when off) and the dup window's own start, together."""
+        self.ctx.settings["dup_allow_downgrade"] = bool(on)
+        self.ctx.settings.save()
+        self._save_routine(with_option(self.text(), "no-downgrade", not on))
 
     def set_recommends(self, on):
         """Settings › Installing and removing: recommended packages too (on), or --no-recommends in every step where

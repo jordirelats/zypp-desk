@@ -72,6 +72,7 @@ def option_label(opt):
         "licenses": _("Accept licenses (-l)"),
         "no-recommends": _("Without recommended packages"),
         "vendor-change": _("Allow a change of vendor"),
+        "no-downgrade": _("Never an older version"),
         "no-refresh": _("Do not refresh again"),
     }[opt]
 
@@ -85,6 +86,8 @@ def option_help(opt):
         "no-recommends": _("Install only what the packages need, not what they suggest (--no-recommends)."),
         "vendor-change": _("Let a package move to another vendor, for example from openSUSE to Packman "
                            "(--allow-vendor-change)."),
+        "no-downgrade": _("Keep the version you have when a repository only has an older one "
+                          "(--no-allow-downgrade)."),
         "no-refresh": _("Install just what the steps before downloaded, without looking at the lists again "
                         "(--no-refresh)."),
     }[opt]

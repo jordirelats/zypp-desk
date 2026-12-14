@@ -349,14 +349,15 @@ OPTIONS = {
     "licenses": ("-l", False),
     "no-recommends": ("--no-recommends", False),
     "vendor-change": ("--allow-vendor-change", False),
+    "no-downgrade": ("--no-allow-downgrade", False),
     "no-refresh": ("--no-refresh", True),
 }
 
 # the options of each kind, in the order they are shown
 KIND_OPTIONS = {
     "refresh": ("verbose", "force"),
-    "download": ("verbose", "licenses", "no-recommends", "vendor-change"),
-    "dup": ("verbose", "licenses", "no-recommends", "vendor-change", "no-refresh"),
+    "download": ("verbose", "licenses", "no-recommends", "vendor-change", "no-downgrade"),
+    "dup": ("verbose", "licenses", "no-recommends", "vendor-change", "no-downgrade", "no-refresh"),
     "update": ("verbose", "licenses", "no-recommends"),
     "patch": ("verbose", "licenses"),
     "download-patch": ("verbose", "licenses"),
@@ -393,7 +394,7 @@ _COMMAND_FLAGS = {
     "refresh": ({"-f": "force", "--force": "force"}, {"f": "force"}),
     "dup": ({"-d": "download-only", "--download-only": "download-only", "--download=only": "download-only",
              "--no-recommends": "no-recommends", "--allow-vendor-change": "vendor-change",
-             **_LICENSES, **_NO_CONFIRM},
+             "--no-allow-downgrade": "no-downgrade", **_LICENSES, **_NO_CONFIRM},
             {"d": "download-only", "l": "licenses", "y": None}),
     # -d: on Leap, "download-update" (on any other system the editor keeps 'up -d' as it is: kinds())
     "update": ({"-d": "download-only", "--download-only": "download-only", "--download=only": "download-only",
