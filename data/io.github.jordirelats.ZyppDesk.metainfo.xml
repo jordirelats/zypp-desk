@@ -77,6 +77,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.1.2" date="2026-12-16">
+      <description>
+        <p>When what you ticked needs other packages, the title, the steps and the button of the window say how many
+          there are in all, as its figures do.</p>
+      </description>
+    </release>
     <release version="2.1.1" date="2026-12-16">
       <description>
         <p>The window of the whole update says how much room it takes on the disk and how much there is, and there you

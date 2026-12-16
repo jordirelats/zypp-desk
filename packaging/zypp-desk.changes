@@ -1,4 +1,15 @@
 -------------------------------------------------------------------
+Wed Dec 16 15:58:59 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.1.2: the button of an update counts what the window counts
+  * When a ticked package needs others, the title, the step, the
+    green button, the boxes at the top and the history say “Update X
+    and 1 more”: they named only what was ticked, and the figures
+    said 2
+  * “The others stay as they are” no longer counts the ones that go
+    with what is ticked
+
+-------------------------------------------------------------------
 Wed Dec 16 14:30:56 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.1.1: the window of the update says the room on the disk
