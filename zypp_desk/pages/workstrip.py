@@ -245,9 +245,9 @@ def final_phase(step):
     """The phase of the full update after the parts (set it as the step's .phase)."""
     sub = _sub(step)
     if sub in ("dup", "dist-upgrade"):
-        return pgettext("phase", "Final (dup)")
+        return updatejob.PhaseName(pgettext("phase", "Final (dup)"), pgettext("phase", "Final"))
     if sub in ("up", "update"):
-        return pgettext("phase", "Final (update)")
+        return updatejob.PhaseName(pgettext("phase", "Final (update)"), pgettext("phase", "Final"))
     return pgettext("phase", "Final")
 
 
@@ -837,6 +837,16 @@ class PhaseBoxes(PhaseBar):
         short = getattr(name, "short", "")
         return name if not short or fm.horizontalAdvance(name) <= width else short
 
+    def room(self):
+        """(the width of a box, the width of its words, whether it has its circle): in a narrow window with many boxes
+        the circle goes, when it is what keeps a name from being whole."""
+        n = max(1, len(self.phases))
+        seg = (self.width() - self.BOX_GAP * (n - 1)) / n
+        full, fm = seg - 2 * self.PAD, QFontMetrics(self.name)
+        words = full - self.BADGE - 8
+        circle = all(fm.horizontalAdvance(self._fits(ph.name, fm, words)) <= words for ph in self.phases)
+        return seg, max(10, words if circle else full), circle
+
     def _height(self):
         return self.PAD * 2 + QFontMetrics(self.name).height() + 2 + QFontMetrics(self.small).height()
 
@@ -856,8 +866,8 @@ class PhaseBoxes(PhaseBar):
         grey = pal.color(QPalette.ColorRole.PlaceholderText)
         mid = pal.color(QPalette.ColorRole.Mid)
         text = pal.color(QPalette.ColorRole.WindowText)
-        W, H = self.width(), self.height() - 1
-        seg = (W - self.BOX_GAP * (n - 1)) / n
+        H = self.height() - 1
+        seg, tw, circle = self.room()
         fm_name, fm_small = QFontMetrics(self.name), QFontMetrics(self.small)
         for i, ph in enumerate(self.phases):
             x = i * (seg + self.BOX_GAP)
@@ -884,16 +894,17 @@ class PhaseBoxes(PhaseBar):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawPath(path)
             # the badge: ✓, ✕, … or the number
-            b = QRectF(x + self.PAD, self.PAD, self.BADGE, self.BADGE)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(border if border is not None else pal.color(QPalette.ColorRole.Highlight))
-            p.drawEllipse(b)
-            p.setPen(QColor("white"))
-            p.setFont(self.number)
-            mark = {"done": "✓", "failed": "✕", "running": "…"}.get(ph.state, str(i + 1))
-            p.drawText(b, int(Qt.AlignmentFlag.AlignCenter), mark)
-            tx = x + self.PAD + self.BADGE + 8
-            tw = max(10, x + seg - self.PAD - tx)
+            tx = x + self.PAD
+            if circle:
+                b = QRectF(tx, self.PAD, self.BADGE, self.BADGE)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(border if border is not None else pal.color(QPalette.ColorRole.Highlight))
+                p.drawEllipse(b)
+                p.setPen(QColor("white"))
+                p.setFont(self.number)
+                mark = {"done": "✓", "failed": "✕", "running": "…"}.get(ph.state, str(i + 1))
+                p.drawText(b, int(Qt.AlignmentFlag.AlignCenter), mark)
+                tx += self.BADGE + 8
             p.setFont(self.name)
             p.setPen(text if ph.state != "pending" else grey)
             p.drawText(QRectF(tx, self.PAD - 1, tw, fm_name.height()),
