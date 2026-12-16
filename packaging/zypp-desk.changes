@@ -16,7 +16,7 @@ Wed Dec 16 08:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     programs from the web and the clean-up are part of the same job
   * The clean-up at the end also removes old libraries that are in no
     repository any more and that nothing needs
-  * Installing and removing a program, from Programs or the search,
+  * Installing and removing a program, and updating a Flatpak app,
     ask in the same window and do it at once; “Add it to the bar”
     still prepares it with other changes. The card of a program has
     one button and “More”

@@ -8,10 +8,11 @@ sur openSUSE. Tout ce que fait Zypp Desk, il le fait en lançant zypper, et il v
 exacte.</p>
 <p>Trois idées le rendent sûr à utiliser :</p>
 <ul>
-<li><b>Rien ne change tant que vous ne le dites pas.</b> Un bouton qui ne fait que préparer une modification la met
-dans la barre verte en bas de la fenêtre, les <b>modifications préparées</b>. Vous pouvez les regarder (<b>Les
-afficher ▴</b>), les essayer (<b>Simuler</b>) et seulement ensuite les rendre réelles (<b>Faire
-maintenant…</b>).</li>
+<li><b>Rien ne change tant que vous ne le dites pas.</b> Un bouton qui met à jour, installe ou supprime quelque
+chose ouvre d'abord une fenêtre qui dit ce qui va se passer, et vous pose la question. Un bouton qui ne fait que
+préparer une modification la met dans la barre verte en bas de la fenêtre, les <b>modifications préparées</b>. Vous
+pouvez les regarder (<b>Les afficher ▴</b>), les essayer (<b>Simuler</b>) et seulement ensuite les rendre réelles
+(<b>Faire maintenant…</b>).</li>
 <li><b>Chaque question dit en termes simples ce qui va se passer</b>, ce que cela signifie pour vous, et, en
 dessous, la commande exacte. Appuyer sur Entrée ne lance jamais une modification : vous devez choisir le bouton qui
 la fait.</li>
@@ -42,13 +43,15 @@ ouvrent les pages complètes ; la flèche de retour vous ramène.</p>
 <p>Le premier lieu est l'accueil et la recherche de tout (Ctrl+K de n'importe où). Tapez quelques lettres : il
 trouve des programmes, des tâches (« nettoyer », « supprimer vlc », « ajouter un dépôt »), les options des
 Paramètres avec leur interrupteur, et, quand vous arrêtez de taper ou appuyez sur Entrée, les paquets de vos
-dépôts. ↑ ↓ choisissent et Échap revient en arrière. Entrée ouvre le programme ou la page choisis ;
-sur une tâche qui change quelque chose, elle vous amène seulement à son bouton. La carte d'une tâche dit ce
-qu'elle fait, sa commande, si elle peut être défaite et où elle se trouve, avec <b>Préparer</b> et <b>Faire
-maintenant…</b>.</p>
+dépôts. ↑ ↓ choisissent et Échap revient en arrière. Entrée ouvre le programme, la page ou la fenêtre de votre
+choix ; sur une tâche qui fait quelque chose tout de suite, elle vous amène seulement à son bouton. La carte d'un
+programme a le même bouton que dans Programmes (<b>Installer VLC…</b> ou <b>Supprimer VLC…</b>). La carte d'une
+tâche dit ce qu'elle fait, sa commande, si elle peut être défaite et où elle se trouve, avec le bouton qui la fait,
+par exemple <b>Tout mettre à jour…</b>. Certaines en ont deux : <b>Préparer</b>, pour la faire en même temps que
+d'autres modifications, et <b>Faire maintenant…</b>.</p>
 <p>Sous le champ de recherche se trouvent ce qui vaut la peine d'être fait maintenant (<b>Tout mettre à jour…</b>,
-<b>Rechercher en ligne…</b>, et de la place sur le disque ou <b>Défaire la dernière modification…</b> quand c'est
-le cas), les cinq lieux sous forme de cartes qui disent comment va chacun, et les <b>Dernières modifications</b>,
+<b>Rechercher en ligne…</b>, <b>Ajouter un dépôt…</b> et, quand le disque est presque plein, de quoi y faire de la
+place), les cinq lieux sous forme de cartes qui disent comment va chacun, et les <b>Dernières modifications</b>,
 chacune avec <b>Défaire…</b>. Dans Plasma, Configuration du système › Système › <b>Logiciels et mises à jour</b>
 ouvre aussi Zypp Desk.</p>
 <h3>Le mot de passe administrateur</h3>
@@ -68,9 +71,13 @@ question de <b>Faire maintenant…</b> dit combien de fois, au plus, il le deman
 
 <!-- topic: queue | Modifications préparées : simuler et faire maintenant -->
 <h2>Modifications préparées : simuler et faire maintenant</h2>
-<p>Installer, supprimer ou verrouiller un paquet, ajouter un dépôt ou importer une clé : chacune de ces actions est
-une <b>modification</b>. Les boutons qui ne font que la préparer la mettent dans la barre verte en bas de la
-fenêtre, et rien n'arrive à l'ordinateur tant que vous ne la confirmez pas là.</p>
+<p>Mettre à jour, et installer ou supprimer un seul programme, se font tout de suite, après une fenêtre qui dit ce
+qui va se passer (voir « Garder le système à jour » et « Installer et supprimer des programmes »). La plupart des
+autres modifications se préparent d'abord : plusieurs programmes que vous avez cochés, un verrou, une langue, un
+dépôt, une clé de signature. Chacune de ces choses est une <b>modification</b>. Les boutons qui ne font que la
+préparer la mettent dans la barre verte en bas de la fenêtre, et rien n'arrive à l'ordinateur tant que vous ne la
+confirmez pas là. Pour installer ou supprimer un programme en même temps que d'autres modifications, choisissez
+<b>L'ajouter à la barre, avec d'autres modifications</b>, dans le menu <b>Plus</b> de sa carte.</p>
 <p>La couleur d'un bouton vous dit ce qu'il fait. Un bouton vert modifie l'ordinateur tout de suite, toujours après
 une question. Un bouton qui ne fait que préparer une modification n'est jamais vert, et une ligne grise en dessous
 le dit : « Chaque bouton prépare le changement dans la barre du bas ; rien ne change tant que vous ne le confirmez
@@ -90,8 +97,10 @@ supprimerait en plus, combien il téléchargerait et s'il y a un problème. S'il
 solution expliquée en termes simples. Seules les modifications de paquets peuvent être simulées : les dépôts, les
 verrous, les langues et les applications Flatpak n'ont pas d'essai à blanc, et ne s'exécutent que lorsque vous les
 faites.</li>
-<li><b>Faire maintenant…</b> vous montre les modifications encore une fois et les exécute. Si une étape échoue,
-Zypp Desk s'arrête là : ce qui a été fait reste fait, et le reste demeure préparé, pour réessayer.</li>
+<li><b>Faire maintenant…</b> vous montre les modifications encore une fois et les exécute. Si certaines mettent à
+jour ce que vous avez, Zypp Desk cherche d'abord ce qu'il y a de nouveau et, à la fin, laisse tout propre, comme le
+fait Mises à jour. Si une étape échoue, il s'arrête là : ce qui a été fait reste fait, et le reste demeure préparé,
+pour réessayer.</li>
 <li>Pendant que quelque chose s'exécute, le bouton rouge <b>Arrêter maintenant</b>, dans la barre, l'arrête sans
 risque : zypper termine le paquet qu'il est en train d'installer ou de supprimer et ne fait rien de plus, et les
 étapes suivantes ne s'exécutent pas. Ce qui a déjà été fait reste fait.</li>
@@ -104,12 +113,12 @@ les suppressions, et le bouton qui les supprime aussi (par exemple <b>Supprimer 
 Dans la liste des paquets orphelins, un paquet dont quelque chose d'installé a encore besoin ne peut pas être
 coché : il dit qui en a besoin.</p>
 <h3>Pendant le travail</h3>
-<p>Pendant que Zypp Desk exécute des commandes, une bande en haut de la page dit en mots ce qu'il fait
-(« Téléchargement des paquets : 494 sur 500 »), depuis combien de temps il travaille, et ses phases sous forme de
-cases, comme les étapes de la routine : un numéro, ✓ quand elle est faite, et la case en cours se remplit de bleu
-au fur et à mesure que zypper compte. Quand zypper n'écrit rien pendant un moment, la bande dit qu'il travaille
-encore, et s'il utilise le processeur. Le titre de la fenêtre et la barre des tâches de Plasma montrent aussi
-l'avancement. Dans Mises à jour, pendant que la routine tourne, ce sont ses propres cases qui le montrent.</p>
+<p>Pendant que Zypp Desk travaille, une bande en haut dit ce qu'il fait (par exemple « Mise à jour de tout
+l'ordinateur ») et depuis combien de temps il travaille. Quand il y a plusieurs étapes, elles s'affichent sous
+forme de cases : un numéro, ✓ quand l'étape est faite, et la case en cours se remplit de bleu au fur et à mesure
+que zypper compte (« téléchargement 494 sur 500 »). La bande est sur toutes les pages, et seulement pendant que
+quelque chose s'exécute. Quand zypper n'écrit rien pendant un moment, la bande dit qu'il travaille encore, et s'il
+utilise le processeur. Le titre de la fenêtre et la barre des tâches de Plasma montrent aussi l'avancement.</p>
 <h3>Quand c'est fini</h3>
 <p>À la fin d'une installation, d'une mise à jour ou d'une suppression, un grand avis dit comment cela s'est
 passé : vert quand tout s'est bien passé, orange quand vous l'avez arrêté ou qu'une étape facultative a échoué,
@@ -131,51 +140,62 @@ porte la mention <b>défaite</b>.</p>
 
 <!-- topic: update | Garder le système à jour -->
 <h2>Garder le système à jour</h2>
-<p>openSUSE Tumbleweed reçoit une nouvelle version à quelques jours d'intervalle. Le lieu
-<a href="page:updates">Mises à jour</a> contient :</p>
+<p>openSUSE Tumbleweed reçoit une nouvelle version à quelques jours d'intervalle. Mettre à jour, c'est renouveler
+ce que vous avez déjà et, à la fin, laisser tout propre. Installer, c'est autre chose : cela ajoute un nouveau
+programme, et se fait dans <a href="page:programs">Programmes</a>. Le lieu <a href="page:updates">Mises à jour</a>
+contient :</p>
 <ul>
-<li><b>Votre routine</b> : les étapes que vous suivez d'habitude pour mettre à jour, sous forme de cases, par
-exemple actualiser les dépôts, télécharger les mises à jour, puis les installer. <b>Tout mettre à jour…</b>, avec
-le nombre de mises à jour (par exemple <b>Tout mettre à jour (97)…</b>), les exécute l'une après l'autre et montre
-chaque étape. Ce que vous avez coché et que la routine ne met pas à jour (applications Flatpak, micrologiciel,
-programmes du web) se fait dans la même exécution, après la routine, dans des cases à bordure pointillée. Pendant
-qu'elle tourne, <b>Arrêter après cette étape</b> laisse finir l'étape en cours et n'exécute aucune des suivantes :
-le bouton affiche alors <b>S'arrêtera après cette étape</b>.</li>
 <li><b>Ce qu'il y a à mettre à jour</b> : les paquets des dépôts, les applications Flatpak, les programmes du web
-et le micrologiciel, chacun avec une case à cocher. La case au-dessus de la liste (par exemple <b>Tous (3 sur 4
-cochés)</b>) les coche ou les décoche tous. La carte de droite vous présente la ligne que vous choisissez. Les deux
-boutons sous la liste n'agissent que sur ce que vous avez coché, et le disent : <b>Simuler les 3 éléments
-cochés</b> et <b>Préparer les 3 éléments cochés</b>, ou <b>Simuler seulement digikam</b> et <b>Préparer
-digikam</b>.</li>
-<li>La liste montre ce que l'ordinateur savait lors de la dernière actualisation des dépôts : <b>Chercher à
-nouveau</b> la relit. <b>Actualiser les dépôts</b> demande d'abord à chaque dépôt ce qu'il y a de nouveau, puis
-cherche à nouveau.</li>
-<li><b>Simuler la mise à jour complète…</b> ouvre la mise à niveau complète (<code>zypper dup</code>) dans sa
-propre fenêtre. Elle commence avec les options de votre routine ; ce que vous y changez ne vaut que pour cette
-fois.</li>
+et le micrologiciel, chacun avec une case à cocher. Au départ, tout est coché. La case au-dessus de la liste (par
+exemple <b>Tous (3 sur 4 cochés)</b>) les coche ou les décoche tous. La carte de droite vous présente la ligne que
+vous choisissez.</li>
+<li>La liste montre ce que l'ordinateur savait lors de la dernière actualisation des dépôts ; une mise à jour
+cherche d'abord ce qu'il y a de nouveau. Quand il n'y a rien à mettre à jour, la page le dit, et <b>Chercher à
+nouveau ›</b> demande à chaque dépôt ce qu'il y a de nouveau, sans mot de passe.</li>
+<li>Un bouton vert, qui met à jour ce qui est coché et le dit : <b>Tout mettre à jour (97)…</b>, <b>Mettre à jour
+seulement les 3 cochés…</b> ou <b>Mettre à jour seulement digikam…</b>. Quand tout est coché, il lance votre
+routine, puis met à jour ce que la routine laisse de côté (applications Flatpak, micrologiciel, programmes du web).
+Quand seules quelques lignes sont cochées, il suit les mêmes étapes pour elles seules, et le reste demeure tel quel
+jusqu'à la prochaine mise à jour complète.</li>
+<li>À côté, le bouton qui essaie la même chose sans rien changer : <b>Simuler la mise à jour…</b>, <b>Simuler la
+mise à jour des 3 cochés…</b> ou <b>Simuler la mise à jour de digikam…</b>. Les applications Flatpak, le
+micrologiciel et les programmes du web ne peuvent pas être simulés.</li>
 </ul>
-<p>Votre routine met à jour tout le système : elle ne regarde pas les cases cochées. Donc, quand certaines lignes
-sont décochées, <b>Tout mettre à jour…</b> demande d'abord <b>Mettre à jour tout le système ?</b> <b>Pas encore</b>
-ne change rien ; le bouton au nom de ce que vous avez coché, comme <b>Seulement digikam</b>, ne prépare que cela et
-vous demande avant de le faire ; et <b>Oui, tout mettre à jour</b> lance la routine.</p>
+<p>Les deux boutons ouvrent une fenêtre avant que quoi que ce soit ne change. Elle dit ce qui sera fait, dans
+l'ordre : chercher ce qu'il y a de nouveau, télécharger, mettre à jour et laisser tout propre. Elle dit ensuite
+combien de paquets <b>sont ajoutés</b>, <b>sont mis à jour</b> et <b>sont supprimés</b>, et s'il faudra redémarrer
+l'ordinateur après. En dessous, <b>▸ Afficher les 42 paquets</b> les liste et <b>▸ Afficher les commandes de
+zypper</b> donne les commandes exactes. <b>Pas encore</b> ne change rien. Le bouton vert, par exemple <b>Tout
+mettre à jour</b>, lance la mise à jour : ses étapes s'affichent en haut de la fenêtre, et <b>Arrêter
+maintenant</b>, en bas, l'arrête sans risque.</p>
+<p>Les chiffres s'affichent sans mot de passe. Une simulation le demande, car elle cherche d'abord ce qu'il y a de
+nouveau et interroge zypper lui-même : c'est sa réponse qui est exacte. Le bouton vert de sa fenêtre fait ce qui a
+été simulé, sans redemander. Dans une fenêtre qui concerne un autre ordinateur, seule la simulation connaît les
+chiffres.</p>
 <h3>Changer la routine</h3>
-<p>La routine se change à un seul endroit : <a href="page:settings">Paramètres</a> › <b>La routine</b> (le lien
-sous les cases vous y mène). Elle montre les étapes sous forme de cases. Celles en pointillés s'activent et se
-désactivent dans leur propre case : <b>Et les applications Flatpak</b>, <b>Retirer ce qui n'est plus nécessaire</b>
-et <b>Dire ce qu'il faut redémarrer</b>. En dessous, <b>Permettre de revenir à une version plus ancienne</b> (quand
-c'est désactivé, la mise à jour garde la version que vous avez ; dans l'éditeur, cette option s'appelle <b>Jamais
-une version plus ancienne</b>) et <b>Permettre de changer de fournisseur</b>. <b>En proposer une…</b> montre
-quelques routines toutes prêtes, la première faite pour cet ordinateur, chacune avec ce qu'elle fait et pourquoi.
-<b>Modifier les étapes…</b> change les étapes avec des boutons, ou sous forme de texte, comme vous le taperiez dans
-un terminal ; rien n'est enregistré tant que vous n'appuyez pas sur <b>Enregistrer la routine</b>.</p>
+<p>Votre routine, ce sont les étapes qui mettent à jour tout le système, par exemple actualiser les dépôts,
+télécharger les mises à jour, puis les installer. Elle se change à un seul endroit :
+<a href="page:settings">Paramètres</a> › <b>La routine</b>. On y voit les étapes sous forme de cases. Celles en
+pointillés s'activent et se désactivent dans leur propre case : <b>Et les applications Flatpak</b>, <b>Retirer ce
+qui n'est plus nécessaire</b> et <b>Dire ce qu'il faut redémarrer</b>. En dessous, <b>Permettre de revenir à une
+version plus ancienne</b> (quand c'est désactivé, la mise à jour garde la version que vous avez ; dans l'éditeur,
+cette option s'appelle <b>Jamais une version plus ancienne</b>) et <b>Permettre de changer de fournisseur</b>.
+<b>En proposer une…</b> montre quelques routines toutes prêtes, la première faite pour cet ordinateur, chacune avec
+ce qu'elle fait et pourquoi. <b>Modifier les étapes…</b> change les étapes avec des boutons, ou sous forme de
+texte, comme vous le taperiez dans un terminal ; rien n'est enregistré tant que vous n'appuyez pas sur
+<b>Enregistrer la routine</b>.</p>
+<p><b>Mettre à jour une fois avec d'autres options…</b>, sur la même carte, ouvre la mise à niveau complète
+(<code>zypper dup</code>) dans sa propre fenêtre. Elle commence avec les options de votre routine ; ce que vous y
+changez ne vaut que pour cette fois.</p>
 <h3>Supprimer ce qui n'est plus nécessaire</h3>
 <p>Une mise à jour laisse des choses derrière elle : des bibliothèques qu'aucun programme n'utilise plus, des
-outils dont un paquet a eu besoin une fois. La case en pointillés <b>À la fin, supprimer ce qui n'est plus
-nécessaire</b> les supprime quand la mise à jour s'est bien passée : les paquets arrivés comme dépendance d'un
-autre et dont plus rien n'a besoin, et ce dont eux seuls avaient besoin. Jamais ce que vous avez installé
-vous-même, rien de verrouillé ni de protégé, aucun noyau. Zypp Desk vérifie d'abord, avec le même solveur que
-zypper, qu'ils n'emportent rien d'autre avec eux. Si la mise à jour échoue ou si vous l'arrêtez, rien n'est
-supprimé.</p>
+outils dont un paquet a eu besoin une fois. La dernière étape d'une mise à jour, <b>Laisser propre</b>, les
+supprime quand la mise à jour s'est bien passée : les paquets arrivés comme dépendance d'un autre et dont plus rien
+n'a besoin, ce dont eux seuls avaient besoin, et les vieilles bibliothèques qui ne sont dans aucun dépôt et dont
+rien n'a besoin. Jamais un programme que vous avez installé vous-même, rien de verrouillé ni de protégé, aucun
+noyau. Zypp Desk vérifie d'abord, avec le même solveur que zypper, qu'ils n'emportent rien d'autre avec eux. Si la
+mise à jour échoue ou si vous l'arrêtez, rien n'est supprimé. Pour désactiver cette étape : Paramètres › <b>La
+routine</b> › <b>Retirer ce qui n'est plus nécessaire</b>.</p>
 <p>Parfois, la mise à jour s'arrête parce qu'un paquet installé n'est plus dans aucun dépôt et « doit être
 remplacé ». Quand plus rien n'en aura besoin après la mise à jour, Zypp Desk ne demande pas : il garde le paquet
 tel quel pendant la mise à jour et le supprime à la fin, avec le reste. Le terminal le dit.</p>
@@ -184,36 +204,37 @@ tel quel pendant la mise à jour et le supprime à la fin, avec le reste. Le ter
 s'arrête donc avant d'installer quoi que ce soit. La fenêtre des solutions s'ouvre alors (voir « Quand quelque
 chose ne va pas »), et <b>Le faire maintenant et continuer la routine</b> applique la solution, simule à nouveau et
 exécute les étapes qui restaient. Si le même problème revient, Zypp Desk s'arrête et le dit, plutôt que de vous
-redemander la même chose.</p>
+redemander la même chose. Quand Zypp Desk peut le savoir à l'avance, la fenêtre qui pose la question dit déjà <b>Il
+y a d'abord un problème à résoudre.</b></p>
 <p>Une solution qui laisse un paquet tel quel le verrouille. Zypp Desk écrit sur le verrou quand et pourquoi il l'a
 posé, et <a href="page:locks">Verrous</a> l'affiche. Quand un problème ultérieur vient d'un tel verrou, la solution
 recommandée est de le déverrouiller. Mises à jour dit aussi, dans une bande orange, quels paquets restent à leur
 version à cause de ces verrous, avec <b>Les voir dans Verrous</b>.</p>
 <h3>Tester les serveurs</h3>
 <p>Chaque dépôt a de nombreux serveurs (miroirs), et un serveur lent peut faire durer un téléchargement des heures.
-Avant que la routine, <b>Mettre à jour par lots…</b> ou un gros <b>Faire maintenant…</b> ne téléchargent quoi que
-ce soit, Zypp Desk demande à chaque serveur un morceau des listes du jour. Pour ce téléchargement, il laisse de
-côté les serveurs qui ne répondent pas, n'ont pas encore les fichiers du jour ou sont beaucoup plus lents que le
-plus rapide. Une case dit ce qu'il a trouvé, avec <b>Les afficher</b>. Ensuite, il fixe une vitesse minimale pour
-ce téléchargement seulement : un serveur qui reste plus lent est abandonné pour le suivant, et si tous les serveurs
-sont aussi lents, Zypp Desk télécharge une fois de plus sans minimum. Le test ne demande pas de mot de passe. Dans
-<a href="page:settings">Paramètres</a>, sur la carte <b>Téléchargements</b> : <b>Tester les serveurs avant de
-télécharger</b>, <b>Afficher le dernier test…</b>, <b>Les tester maintenant…</b> et <b>Vitesse minimale</b>
-(<b>Automatique</b>, sauf si zypp.conf a son propre minimum).</p>
+Avant un gros téléchargement, celui d'une mise à jour ou de <b>Faire maintenant…</b>, Zypp Desk demande à chaque
+serveur un morceau des listes du jour. Pour ce téléchargement, il laisse de côté les serveurs qui ne répondent pas,
+n'ont pas encore les fichiers du jour ou sont beaucoup plus lents que le plus rapide ; le terminal dit lesquels et
+pourquoi. Ensuite, il fixe une vitesse minimale pour ce téléchargement seulement : un serveur qui reste plus lent
+est abandonné pour le suivant, et si tous les serveurs sont aussi lents, Zypp Desk télécharge une fois de plus sans
+minimum. Le test ne demande pas de mot de passe. Dans <a href="page:settings">Paramètres</a>, sur la carte
+<b>Téléchargements</b> : <b>Tester les serveurs avant de télécharger</b>, <b>Afficher le dernier test…</b>, <b>Les
+tester maintenant…</b> et <b>Vitesse minimale</b> (<b>Automatique</b>, sauf si zypp.conf a son propre minimum).</p>
 <h3>Une grosse mise à jour</h3>
-<p>Quand une mise à jour est grosse, ou que le nouveau Tumbleweed est sorti il y a moins d'un jour, Zypp Desk
-demande s'il vaut la peine d'attendre : sa taille, à quel point la version est récente et si l'ordinateur est sur
-batterie. Vous pouvez choisir <b>Tout mettre à jour maintenant</b>, <b>Télécharger seulement la mise à jour</b>
-(l'installer plus tard est alors beaucoup plus rapide) ou <b>Me le rappeler demain</b> : l'icône à côté de
-l'horloge vous préviendra.</p>
+<p><b>Mettre à jour une fois avec d'autres options…</b>, dans Paramètres › <b>La routine</b>, demande aussi s'il
+vaut la peine d'attendre, quand la mise à jour est grosse ou que le nouveau Tumbleweed est sorti il y a moins d'un
+jour : la question dit sa taille, à quel point la version est récente et si l'ordinateur est sur batterie. Vous
+pouvez choisir <b>Tout mettre à jour maintenant</b>, <b>Télécharger seulement la mise à jour</b> (l'installer plus
+tard est alors beaucoup plus rapide) ou <b>Me le rappeler demain</b> : l'icône à côté de l'horloge vous
+préviendra.</p>
 <h3>Ce qu'apporte le nouveau Tumbleweed</h3>
-<p>Sur Tumbleweed, quand vos dépôts ont une version plus récente que la vôtre, une bande sous votre routine dit
-laquelle, depuis quand elle est sortie et comment elle se porte. <b>Ce qu'il apporte…</b> liste tous les paquets
-qui changent, les plus importants d'abord (le noyau, Plasma, Qt, Mesa, Firefox…), d'après la liste qu'openSUSE
-publie avec chaque version. Le point montre les bogues de Tumbleweed signalés dans Bugzilla depuis sa sortie : vert
-quand aucun n'est grave, orange quand certains sont graves, rouge quand certains sont critiques. <b>Nouveaux
-bogues…</b> les liste. Un bogue signalé ne veut pas dire qu'il vous arrivera ; cela vous aide seulement à décider
-s'il vaut mieux mettre à jour maintenant ou attendre un jour. Rien ici ne modifie votre ordinateur.</p>
+<p>Sur Tumbleweed, quand vos dépôts ont une version plus récente que la vôtre, une ligne sous la liste dit
+laquelle : <b>Ce qu'apporte la nouvelle Tumbleweed (20261212) ›</b>. Ce lien liste tous les paquets qui changent,
+les plus importants d'abord (le noyau, Plasma, Qt, Mesa, Firefox…), d'après la liste qu'openSUSE publie avec chaque
+version. Quand des bogues graves ont été signalés dans Bugzilla depuis sa sortie, un second lien, comme <b>2 bugs
+graves signalés ›</b>, en ouvre la liste. Un bogue signalé ne veut pas dire qu'il vous arrivera ; cela vous aide
+seulement à décider s'il vaut mieux mettre à jour maintenant ou attendre un jour. Rien ici ne modifie votre
+ordinateur.</p>
 <h3>Leap et Slowroll</h3>
 <p>Zypp Desk lit quel openSUSE tourne sur votre ordinateur. Tumbleweed et Slowroll se mettent à jour avec
 <code>zypper dup</code> ; Slowroll est comme Tumbleweed, avec une nouvelle version environ une fois par mois. Leap
@@ -223,12 +244,14 @@ bouton explique le passage et demande avant que quoi que ce soit ne change. Fait
 fichiers. Seuls les dépôts dont l'adresse utilise <code>$releasever</code> suivent le passage, et la question vous
 dit lesquels ne le font pas.</p>
 <h3>Mettre à jour par lots</h3>
-<p><b>Mettre à jour par lots…</b> divise une grosse mise à jour en 2, 3 ou 4 lots, quand vous le voulez. Chaque lot
-est entièrement téléchargé avant d'être installé : si un téléchargement échoue, rien de ce lot n'est installé, et
-le système reste tel que le lot précédent l'a laissé. Une mise à niveau normale termine ce qui reste. Avant toute
-installation, Zypp Desk essaie chaque lot avec zypper : un paquet dont la mise à jour demande une décision attend
-cette mise à niveau de la fin. Si la mise à jour ne tient pas sur le disque avec une marge suffisante, Zypp Desk le
-propose de lui-même, après avoir proposé de libérer d'abord de la place.</p>
+<p><b>Le faire plutôt en plusieurs lots…</b>, dans la fenêtre de <b>Tout mettre à jour…</b>, divise une grosse mise
+à jour en 2, 3 ou 4 lots, quand vous le voulez. La recherche de « Que voulez-vous faire ? » le propose aussi :
+<b>Mettre à jour par lots…</b>. Chaque lot est entièrement téléchargé avant d'être installé : si un téléchargement
+échoue, rien de ce lot n'est installé, et le système reste tel que le lot précédent l'a laissé. Une mise à niveau
+normale termine ce qui reste. Avant toute installation, Zypp Desk essaie chaque lot avec zypper : un paquet dont la
+mise à jour demande une décision attend cette mise à niveau de la fin. Si la mise à jour ne tient pas sur le disque
+avec une marge suffisante, Zypp Desk le propose de lui-même, après avoir proposé de libérer d'abord de la
+place.</p>
 
 <!-- topic: programs | Installer et supprimer des programmes -->
 <h2>Installer et supprimer des programmes</h2>
@@ -244,21 +267,29 @@ quand vous vous arrêtez. <b>Rechercher dans : nom ▾</b> cherche aussi dans l
 fournit ou nécessite, ou dans ses fichiers. La dernière ligne, « Aussi sur Internet », le cherche en dehors de vos
 dépôts.</li>
 <li>La carte de droite contient les informations du programme, ses versions (double-cliquez sur l'une d'elles pour
-installer exactement celle-là), ce dont il a besoin, ses fichiers et ses changements, et, quand il en a, ses
+préparer exactement celle-là), ce dont il a besoin, ses fichiers et ses changements, et, quand il en a, ses
 <b>captures d'écran</b> et ses <b>notes</b> d'ODRS, le service qu'utilisent Discover et GNOME Logiciels. <b>Lire
 les avis…</b> montre ce que les gens ont écrit. Vous pouvez les désactiver dans
 <a href="page:settings">Paramètres</a>, sur la carte <b>Installer et retirer</b>.</li>
-<li>Ses boutons préparent la modification : installer, mettre à jour, <b>Supprimer…</b> (qui demande d'abord si ce
-dont seul ce programme avait besoin s'en va aussi, et le liste), <b>Verrouiller</b> (zypper ne le mettra pas à jour
-et ne le supprimera pas tant que vous ne l'aurez pas déverrouillé) et <b>Laisser tel quel</b>, qui retire de
-nouveau la modification. Les boutons disent le nom du programme quand il y a la place, par exemple <b>Supprimer
-vlc…</b>.</li>
-<li><b>En cocher plusieurs</b> affiche une case sur chaque ligne : cochez-en plusieurs et installez-les,
-supprimez-les ou verrouillez-les d'un coup avec la bande sous la liste (par exemple <b>Installer les 3 éléments
-cochés</b>). <b>Tout cocher</b> coche toutes les lignes.</li>
-<li>Les applications Flatpak vont dans les mêmes modifications préparées. Les modifications des applications
-installées pour tous les utilisateurs (l'installation système) demandent le mot de passe administrateur, comme
-zypper ; les vôtres (l'installation utilisateur), non. Leur carte a un onglet avec leurs permissions.</li>
+<li>La carte a un seul bouton : <b>Installer VLC…</b>, ou <b>Supprimer VLC…</b> quand vous l'avez déjà. Il ouvre
+une fenêtre qui dit ce qui va se passer, et quand vous dites oui, c'est fait tout de suite. Installer ajoute le
+programme et ce dont il a besoin ; cela ne met pas le reste à jour. Supprimer demande si ce dont seul ce programme
+avait besoin s'en va aussi, et le liste. zypper vérifie une suppression avant que quoi que ce soit ne parte : si
+autre chose devait partir aussi, Zypp Desk le dit et redemande.</li>
+<li><b>Plus</b>, à côté de ce bouton, contient le reste : <b>Mettre à jour VLC…</b> (seulement ce programme),
+<b>Simuler l'installation de VLC…</b>, <b>Ouvrir VLC</b>, <b>Verrouiller VLC</b> (zypper ne le mettra pas à jour et
+ne le supprimera pas tant que vous ne l'aurez pas déverrouillé) et <b>L'ajouter à la barre, avec d'autres
+modifications</b>, qui ne fait que préparer la modification (voir « Modifications préparées : simuler et faire
+maintenant »). Quand une modification est préparée, le bouton est <b>Laisser tel quel</b>, qui retire de nouveau la
+modification. Quand le nom est trop long, un bouton dit par exemple <b>Supprimer…</b>.</li>
+<li><b>En cocher plusieurs</b> affiche une case sur chaque ligne : cochez-en plusieurs et préparez d'un coup leur
+installation, leur suppression ou leur verrouillage, avec la bande sous la liste (par exemple <b>Installer les 3
+éléments cochés</b>) ; confirmez ensuite dans la barre du bas. <b>Tout cocher</b> coche toutes les lignes.</li>
+<li>Les applications Flatpak s'installent et se désinstallent de la même façon. Leur bouton ouvre d'abord un petit
+menu : pour qui l'installer (pour tous les utilisateurs ou seulement pour vous) ou, pour la désinstaller, si ses
+données s'en vont aussi. Les modifications des applications installées pour tous les utilisateurs (l'installation
+système) demandent le mot de passe administrateur, comme zypper ; les vôtres (l'installation utilisateur), non.
+Leur carte a un onglet avec leurs permissions.</li>
 <li>Les <b>Applications web</b> sont les sites que vos navigateurs ont installés comme applications (Chrome,
 Chromium, Edge, Brave, Vivaldi, Opera, et Firefox avec PWAsForFirefox). Le navigateur les installe et les met à
 jour ; Zypp Desk les ouvre, et pour en supprimer une, il ouvre la page des applications du navigateur lui-même. Si
@@ -295,18 +326,19 @@ routine et utilise les bibliothèques de l'ordinateur : il prend donc moins de 
 s'exécute isolée et apporte tout ce dont elle a besoin : elle prend donc plus de place et se met à jour à part.</p>
 <h3>Pour les développeurs : -devel, -debuginfo, retirés, téléchargement</h3>
 <p><b>Autres listes ▾</b> › <b>Retirés</b> montre les paquets installés dont le fournisseur a retiré la version que
-vous avez, parce que la mise à jour s'est révélée mauvaise. <b>Plus</b> prépare les paquets -devel (pour construire
-des programmes qui utilisent une bibliothèque) ou les paquets -debuginfo (ce dont un débogueur a besoin) des
-paquets que vous avez ; les paquets -debuginfo se trouvent en général dans un dépôt à part (repo-debug), que vous
-activez d'abord. <b>Le télécharger…</b>, sur la carte d'un paquet, enregistre le paquet (.rpm) ou ses sources
-(.src.rpm) dans un dossier de votre choix, sans rien installer et sans mot de passe.</p>
+vous avez, parce que la mise à jour s'est révélée mauvaise. <b>Plus</b>, en haut à droite, prépare les paquets
+-devel (pour construire des programmes qui utilisent une bibliothèque) ou les paquets -debuginfo (ce dont un
+débogueur a besoin) des paquets que vous avez ; les paquets -debuginfo se trouvent en général dans un dépôt à part
+(repo-debug), que vous activez d'abord. <b>Le télécharger…</b>, dans <b>Plus</b> sur la carte d'un paquet,
+enregistre le paquet (.rpm) ou ses sources (.src.rpm) dans un dossier de votre choix, sans rien installer et sans
+mot de passe.</p>
 <h3>Protéger une application</h3>
-<p><b>Protéger…</b>, sur la carte d'une application, sert pour un programme que vous ne voulez jamais perdre par
-erreur : tant qu'elle est protégée, rien dans Zypp Desk ne prépare sa suppression, et une simulation qui la
+<p><b>Protéger…</b>, dans <b>Plus</b> sur la carte d'une application, sert pour un programme que vous ne voulez
+jamais perdre par erreur : tant qu'elle est protégée, rien dans Zypp Desk ne la supprime, et une simulation qui la
 supprimerait s'arrête et le dit. Elle reçoit toujours ses mises à jour. <b>Ne plus protéger</b> retire la marque.
 Une application Flatpak peut disparaître de son dépôt distant quand plus personne ne la maintient : <b>Enregistrer
-une copie…</b> enregistre l'application installée dans un seul fichier <code>.flatpak</code>, pour que vous
-puissiez la réinstaller depuis ce fichier.</p>
+une copie…</b>, dans le même menu, enregistre l'application installée dans un seul fichier <code>.flatpak</code>,
+pour que vous puissiez la réinstaller depuis ce fichier.</p>
 <h3>AppImages</h3>
 <p>Une <b>AppImage</b> est un programme entier dans un seul fichier, que vous téléchargez chez son éditeur et
 ouvrez sans rien installer. zypper ne connaît pas les AppImages ; Zypp Desk les cherche donc dans les dossiers
@@ -316,8 +348,9 @@ elles ne passent jamais par les modifications préparées, et rien ici ne demand
 Zypp Desk lit leur nom, leur version et leur icône sans les exécuter (avec <code>unsquashfs</code>, du paquet
 <code>squashfs</code>).</p>
 <ul>
-<li><b>Ouvrir</b> lance le programme avec votre utilisateur, jamais en tant qu'administrateur : n'ouvrez que des
-AppImages d'éditeurs de confiance. <b>L'ajouter au menu</b> ajoute son entrée de menu.</li>
+<li><b>Ouvrir</b>, sur sa carte, lance le programme avec votre utilisateur, jamais en tant qu'administrateur :
+n'ouvrez que des AppImages d'éditeurs de confiance. Le reste est dans <b>Plus</b> : par exemple, <b>L'ajouter au
+menu</b> ajoute son entrée de menu.</li>
 <li><b>Chercher une nouvelle version</b> demande à GitHub la dernière version publiée. <b>Obtenir la nouvelle
 version…</b> la télécharge à côté de la vôtre, la vérifie, et demande avant qu'elle prenne la place de l'ancienne.
 Tant que la nouvelle n'a pas été ouverte une fois, <b>Revenir à la version précédente…</b> remet l'ancienne.</li>
@@ -328,8 +361,10 @@ Tant que la nouvelle n'a pas été ouverte une fois, <b>Revenir à la version pr
 <h2>Programmes du web et fichiers .rpm</h2>
 <p>Certains programmes ne sont publiés que sous forme de fichiers sur leur site web ou sur GitHub. Zypp Desk les
 suit : il cherche les nouvelles versions, les télécharge, les vérifie (la signature, ou la somme de contrôle que
-publie l'auteur) et les prépare. Une fois qu'ils sont installés, les fichiers vont dans le dossier que vous avez
-choisi, qui peut être un dépôt local de zypper.</p>
+publie l'auteur) et les prépare. Celles qui sont cochées dans <a href="page:updates">Mises à jour</a> sont
+téléchargées, vérifiées et installées dans cette même mise à jour ; il demande avant d'en accepter une sans
+signature. Une fois qu'ils sont installés, les fichiers vont dans le dossier que vous avez choisi, qui peut être un
+dépôt local de zypper.</p>
 <ul>
 <li>Dans <a href="page:sources">Sources</a>, la pastille <b>Programmes du web (3)</b> les liste. La carte de l'un
 d'eux a <b>Chercher une nouvelle version</b>, <b>Modifier…</b> et <b>Ne plus suivre…</b>, et, quand il y en a une
@@ -524,9 +559,9 @@ demande d'abord.</p>
 <h2>État de cet ordinateur</h2>
 <p><a href="page:computer">Ordinateur</a> (Alt+4) montre dans quel état est cet ordinateur, une ligne pour chaque
 chose, chacune avec un point de couleur et son bouton : le disque système (<b>Voir ce qui prend de la place…</b>),
-votre dossier personnel, les paquets que zypper a téléchargés (<b>Le vider…</b>), les noyaux, s'il faut redémarrer,
-les paquets qui ne sont plus nécessaires (<b>Les afficher dans Programmes</b>) et les instantanés. À droite se
-trouvent les cartes des pilotes, des verrous et des langues. <b>Autres tâches</b> contient les tâches de
+votre dossier personnel, les paquets que zypper a téléchargés (<b>Préparer le vidage</b>), les noyaux, s'il faut
+redémarrer, les paquets qui ne sont plus nécessaires (<b>Les afficher dans Programmes</b>) et les instantanés. À
+droite se trouvent les cartes des pilotes, des verrous et des langues. <b>Autres tâches</b> contient les tâches de
 maintenance habituelles (voir « Quand quelque chose ne va pas »), et <b>Vérifier à nouveau</b> regarde de nouveau,
 par exemple après que vous avez installé ou supprimé quelque chose.</p>
 <p>Sous ces lignes, Zypp Desk examine les logiciels de cet ordinateur et vous dit ce qui mérite un coup d'œil, le
@@ -671,10 +706,11 @@ montre combien d'instantanés snapper garde et vous permet de le changer. Les de
 <!-- topic: tray | Notifications et paramètres -->
 <h2>Notifications et paramètres</h2>
 <p>Une petite icône à côté de l'horloge vous prévient quand il y a des mises à jour. Elle démarre quand vous ouvrez
-votre session. Un clic dessus montre combien il y en a, avec <b>Tout mettre à jour…</b> et <b>Rechercher de
-nouvelles mises à jour</b>, qui demande tout de suite aux dépôts ce qu'il y a de nouveau, sans le mot de passe, et
-répond toujours : ce qui est nouveau, ou qu'il n'y a rien de nouveau. Si on le leur a demandé il y a moins de dix
-minutes, l'icône compte avec les listes déjà là. Elle n'installe jamais rien d'elle-même.</p>
+votre session. Un clic dessus montre combien il y en a, avec <b>Tout mettre à jour…</b>, qui ouvre la fenêtre qui
+dit ce que fera la mise à jour et vous pose la question, et <b>Rechercher de nouvelles mises à jour</b>, qui
+demande tout de suite aux dépôts ce qu'il y a de nouveau, sans le mot de passe, et répond toujours : ce qui est
+nouveau, ou qu'il n'y a rien de nouveau. Si on le leur a demandé il y a moins de dix minutes, l'icône compte avec
+les listes déjà là. Elle n'installe jamais rien d'elle-même.</p>
 <p>Pour que le décompte reste à jour, Zypp Desk a un minuteur qui actualise les dépôts toutes les six heures. Il
 est <b>désactivé</b> au départ : activez-le dans <a href="page:settings">Paramètres</a>, sur la carte
 <b>Notifications</b>, avec <b>Actualiser les listes toutes les six heures</b> (il demande le mot de passe
