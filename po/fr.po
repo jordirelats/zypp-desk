@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-16 09:28+0100\n"
+"POT-Creation-Date: 2026-12-16 10:30+0100\n"
 "PO-Revision-Date: 2026-11-25 12:41+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: French\n"
@@ -900,33 +900,33 @@ msgstr "Grave"
 msgid "Unknown message"
 msgstr "Message inconnu"
 
-#: zypp_desk/explain.py:52
+#: zypp_desk/explain.py:55
 msgid "A server sent more slowly than the minimum speed"
 msgstr "Un serveur a envoyé plus lentement que la vitesse minimale"
 
-#: zypp_desk/explain.py:56
+#: zypp_desk/explain.py:59
 msgid "A file was not found on the server"
 msgstr "Un fichier est introuvable sur le serveur"
 
-#: zypp_desk/explain.py:85
+#: zypp_desk/explain.py:88
 #, python-brace-format
 msgid "{n} minute ago"
 msgid_plural "{n} minutes ago"
 msgstr[0] "il y a {n} minute"
 msgstr[1] "il y a {n} minutes"
 
-#: zypp_desk/explain.py:88
+#: zypp_desk/explain.py:91
 #, python-brace-format
 msgid "{n} hour ago"
 msgid_plural "{n} hours ago"
 msgstr[0] "il y a {n} heure"
 msgstr[1] "il y a {n} heures"
 
-#: zypp_desk/explain.py:89
+#: zypp_desk/explain.py:92
 msgid "The mirrors are still copying the new Tumbleweed"
 msgstr "Les miroirs copient encore le nouveau Tumbleweed"
 
-#: zypp_desk/explain.py:90
+#: zypp_desk/explain.py:93
 #, python-brace-format
 msgid ""
 "A new Tumbleweed version came out {ago} and the mirrors (the servers that "
@@ -936,15 +936,15 @@ msgstr ""
 "serveurs qui la distribuent) sont encore en train de la copier : certains "
 "fichiers n'y sont donc pas encore."
 
-#: zypp_desk/explain.py:92
+#: zypp_desk/explain.py:95
 msgid "Try again in an hour."
 msgstr "Réessayez dans une heure."
 
-#: zypp_desk/explain.py:98
+#: zypp_desk/explain.py:101
 msgid "An install script uses an old command"
 msgstr "Un script d'installation utilise une ancienne commande"
 
-#: zypp_desk/explain.py:99
+#: zypp_desk/explain.py:102
 msgid ""
 "The small program that runs while a package installs uses 'egrep', an old "
 "name for a tool. It still works; the message only says that the name will "
@@ -954,16 +954,16 @@ msgstr ""
 "« egrep », l'ancien nom d'un outil. Il fonctionne toujours ; le message "
 "indique seulement que ce nom disparaîtra un jour."
 
-#: zypp_desk/explain.py:101
+#: zypp_desk/explain.py:104
 msgid "Nothing. It is the package maker's business."
 msgstr "Rien. C'est l'affaire de l'auteur du paquet."
 
-#: zypp_desk/explain.py:103
+#: zypp_desk/explain.py:106
 msgid "An install script tried to delete a folder that was not there"
 msgstr ""
 "Un script d'installation a tenté de supprimer un dossier qui n'existait pas"
 
-#: zypp_desk/explain.py:104
+#: zypp_desk/explain.py:107
 msgid ""
 "While updating, the package tried to tidy up a folder that did not exist. "
 "Nothing went wrong."
@@ -971,15 +971,15 @@ msgstr ""
 "Pendant sa mise à jour, le paquet a voulu faire le ménage dans un dossier "
 "qui n'existait pas. Tout s'est bien passé."
 
-#: zypp_desk/explain.py:105 zypp_desk/explain.py:146 zypp_desk/explain.py:196
+#: zypp_desk/explain.py:108 zypp_desk/explain.py:154 zypp_desk/explain.py:210
 msgid "Nothing."
 msgstr "Rien."
 
-#: zypp_desk/explain.py:107
+#: zypp_desk/explain.py:111
 msgid "The package is not signed"
 msgstr "Le paquet n'est pas signé"
 
-#: zypp_desk/explain.py:108
+#: zypp_desk/explain.py:112
 msgid ""
 "A signature proves who made a package and that nobody changed it. This one "
 "has none, so the system cannot check where it comes from. If you downloaded "
@@ -990,15 +990,15 @@ msgstr ""
 "vous l'avez téléchargé depuis le site officiel et que la somme de contrôle "
 "correspond, il n'y a généralement pas de problème."
 
-#: zypp_desk/explain.py:111
+#: zypp_desk/explain.py:115
 msgid "Install only packages from places you trust."
 msgstr "N'installez que des paquets provenant de sources de confiance."
 
-#: zypp_desk/explain.py:114
+#: zypp_desk/explain.py:119
 msgid "A signature could not be verified"
 msgstr "Une signature n'a pas pu être vérifiée"
 
-#: zypp_desk/explain.py:115
+#: zypp_desk/explain.py:120
 msgid ""
 "The package or the repository is signed with a key your system does not "
 "trust, or the signature does not match. It can be a key that has not been "
@@ -1009,7 +1009,7 @@ msgstr ""
 "clé qui n'a pas encore été importée, mais cela peut aussi vouloir dire que "
 "le fichier a été modifié."
 
-#: zypp_desk/explain.py:118
+#: zypp_desk/explain.py:123
 msgid ""
 "Do not go on until you know why. Import the vendor's key only after checking "
 "its fingerprint on the official web site."
@@ -1017,11 +1017,11 @@ msgstr ""
 "Ne continuez pas avant d'en connaître la raison. N'importez la clé du "
 "fournisseur qu'après avoir vérifié son empreinte sur le site officiel."
 
-#: zypp_desk/explain.py:121
+#: zypp_desk/explain.py:126
 msgid "A signing key has expired"
 msgstr "Une clé de signature a expiré"
 
-#: zypp_desk/explain.py:122
+#: zypp_desk/explain.py:127
 msgid ""
 "The key that guarantees a repository is out of date, so nothing from that "
 "repository can be installed or updated until the key is renewed."
@@ -1029,7 +1029,7 @@ msgstr ""
 "La clé qui garantit un dépôt a expiré : rien ne peut être installé ni mis à "
 "jour depuis ce dépôt tant que la clé n'a pas été renouvelée."
 
-#: zypp_desk/explain.py:124
+#: zypp_desk/explain.py:129
 msgid ""
 "Usually the vendor publishes a renewed key: import it (Signing keys → Import "
 "a key…)."
@@ -1037,11 +1037,11 @@ msgstr ""
 "En général, le fournisseur publie une clé renouvelée : importez-la (Clés de "
 "signature → Importer une clé…)."
 
-#: zypp_desk/explain.py:126
+#: zypp_desk/explain.py:132
 msgid "Some open programs still use the old version"
 msgstr "Certains programmes ouverts utilisent encore l'ancienne version"
 
-#: zypp_desk/explain.py:127
+#: zypp_desk/explain.py:133
 msgid ""
 "Programs that were open during the update keep using the old files until "
 "they are closed. Nothing is broken."
@@ -1050,7 +1050,7 @@ msgstr ""
 "d'utiliser les anciens fichiers jusqu'à ce qu'ils soient fermés. Rien n'est "
 "cassé."
 
-#: zypp_desk/explain.py:129
+#: zypp_desk/explain.py:135
 msgid ""
 "Close and reopen them when it suits you. Restart the computer only if Zypp "
 "Desk says so."
@@ -1058,11 +1058,11 @@ msgstr ""
 "Fermez-les et rouvrez-les quand cela vous convient. Ne redémarrez "
 "l'ordinateur que si Zypp Desk vous le demande."
 
-#: zypp_desk/explain.py:132
+#: zypp_desk/explain.py:139
 msgid "zypper asked a question that nobody could answer"
 msgstr "zypper a posé une question à laquelle personne ne pouvait répondre"
 
-#: zypp_desk/explain.py:133
+#: zypp_desk/explain.py:140
 msgid ""
 "zypper stopped to ask (for example “Continue?”), but it was not running in a "
 "terminal, so it could not read an answer and gave up. Nothing was changed by "
@@ -1072,18 +1072,18 @@ msgstr ""
 "mais il ne tournait pas dans un terminal : il n'a pas pu lire de réponse et "
 "a abandonné. Cette commande n'a rien changé."
 
-#: zypp_desk/explain.py:135
+#: zypp_desk/explain.py:142
 msgid ""
 "Run it again: Zypp Desk now adds -n so that zypper takes its default answers."
 msgstr ""
 "Relancez-la : Zypp Desk ajoute maintenant -n pour que zypper prenne ses "
 "réponses par défaut."
 
-#: zypp_desk/explain.py:138
+#: zypp_desk/explain.py:145
 msgid "Reminder before a distribution upgrade"
 msgstr "Rappel avant une mise à niveau de la distribution"
 
-#: zypp_desk/explain.py:139
+#: zypp_desk/explain.py:146
 msgid ""
 "zypper always says this before 'dup': it will use every enabled repository, "
 "so they should all be meant for your version of the system."
@@ -1092,15 +1092,15 @@ msgstr ""
 "dépôts activés, qui doivent donc tous être prévus pour votre version du "
 "système."
 
-#: zypp_desk/explain.py:141
+#: zypp_desk/explain.py:148
 msgid "Nothing, if your repositories are the usual ones."
 msgstr "Rien, si vos dépôts sont les dépôts habituels."
 
-#: zypp_desk/explain.py:143
+#: zypp_desk/explain.py:151
 msgid "Some packages were not checked for file conflicts"
 msgstr "Certains paquets n'ont pas été vérifiés pour les conflits de fichiers"
 
-#: zypp_desk/explain.py:144
+#: zypp_desk/explain.py:152
 msgid ""
 "In a simulation the packages are not downloaded, so zypper cannot look "
 "inside them. The real installation does check them."
@@ -1109,11 +1109,11 @@ msgstr ""
 "peut pas regarder à l'intérieur. La véritable installation, elle, les "
 "vérifie."
 
-#: zypp_desk/explain.py:148
+#: zypp_desk/explain.py:157
 msgid "Another program is using the package manager"
 msgstr "Un autre programme utilise le gestionnaire de paquets"
 
-#: zypp_desk/explain.py:149
+#: zypp_desk/explain.py:158
 msgid ""
 "Only one program at a time can use zypper. It may be Zypp Desk's own refresh "
 "in the background (its timer, when it is on, refreshes the repositories "
@@ -1124,7 +1124,7 @@ msgstr ""
 "quand il est activé, actualise les dépôts toutes les six heures), ou de "
 "zypper dans un terminal."
 
-#: zypp_desk/explain.py:151
+#: zypp_desk/explain.py:160
 msgid ""
 "Wait a moment and try again. At the bottom left, Zypp Desk says which "
 "program is using it."
@@ -1132,7 +1132,7 @@ msgstr ""
 "Attendez un instant et réessayez. En bas à gauche, Zypp Desk indique quel "
 "programme l'utilise."
 
-#: zypp_desk/explain.py:153
+#: zypp_desk/explain.py:162
 msgid ""
 "The download had a minimum speed: the one Zypp Desk sets after testing the "
 "servers, or one in zypp.conf (download.min_download_speed). A server that "
@@ -1145,7 +1145,7 @@ msgstr ""
 "pour le suivant de la liste ; quand tous les serveurs sont plus lents, le "
 "téléchargement s'arrête et rien n'est installé."
 
-#: zypp_desk/explain.py:156
+#: zypp_desk/explain.py:165
 msgid ""
 "Nothing, if the download went on, or if Zypp Desk downloaded once more "
 "without a minimum. If it stopped with a minimum of your own in zypp.conf, "
@@ -1156,7 +1156,7 @@ msgstr ""
 "zypp.conf, votre connexion est peut-être plus lente : baissez-le, ou "
 "supprimez-le, et réessayez."
 
-#: zypp_desk/explain.py:160
+#: zypp_desk/explain.py:169
 msgid ""
 "The server of a repository (one of its mirrors) does not have a file that "
 "the repository's list on your computer names. Usually that mirror is still "
@@ -1167,7 +1167,7 @@ msgstr ""
 "train de copier une nouvelle version, ou votre liste est plus ancienne que "
 "celle du serveur."
 
-#: zypp_desk/explain.py:163
+#: zypp_desk/explain.py:172
 msgid ""
 "Refresh the repositories and try again. If it keeps happening with the same "
 "repository, its address may have changed (Repositories → ✎ Address…)."
@@ -1175,11 +1175,11 @@ msgstr ""
 "Actualisez les dépôts et réessayez. Si cela se reproduit avec le même dépôt, "
 "son adresse a peut-être changé (Dépôts → ✎ Adresse…)."
 
-#: zypp_desk/explain.py:168
+#: zypp_desk/explain.py:179
 msgid "A repository did not answer"
 msgstr "Un dépôt n'a pas répondu"
 
-#: zypp_desk/explain.py:169
+#: zypp_desk/explain.py:180
 msgid ""
 "The server of a repository did not respond, or there is no Internet "
 "connection. zypper uses what it already knew about that repository."
@@ -1187,7 +1187,7 @@ msgstr ""
 "Le serveur d'un dépôt n'a pas répondu, ou il n'y a pas de connexion à "
 "Internet. zypper utilise ce qu'il savait déjà de ce dépôt."
 
-#: zypp_desk/explain.py:171
+#: zypp_desk/explain.py:182
 msgid ""
 "Try again later. If it happens every time, that repository may no longer "
 "exist: disable it in Repositories."
@@ -1195,11 +1195,11 @@ msgstr ""
 "Réessayez plus tard. Si cela se produit à chaque fois, ce dépôt n'existe "
 "peut-être plus : désactivez-le dans Dépôts."
 
-#: zypp_desk/explain.py:176
+#: zypp_desk/explain.py:188
 msgid "A dependency problem"
 msgstr "Un problème de dépendances"
 
-#: zypp_desk/explain.py:177
+#: zypp_desk/explain.py:189
 msgid ""
 "What you asked for needs something that is missing, or clashes with "
 "something you have. zypper stops so it does not break anything."
@@ -1208,7 +1208,7 @@ msgstr ""
 "conflit avec quelque chose que vous avez. zypper s'arrête pour ne rien "
 "casser."
 
-#: zypp_desk/explain.py:179
+#: zypp_desk/explain.py:191
 msgid ""
 "Look at the simulation: adjust the prepared changes (lock or remove the "
 "package that clashes) and simulate again."
@@ -1216,11 +1216,11 @@ msgstr ""
 "Regardez la simulation : ajustez les modifications préparées (verrouillez ou "
 "supprimez le paquet en conflit) et simulez à nouveau."
 
-#: zypp_desk/explain.py:182
+#: zypp_desk/explain.py:194
 msgid "A package's install script failed"
 msgstr "Le script d'installation d'un paquet a échoué"
 
-#: zypp_desk/explain.py:183
+#: zypp_desk/explain.py:195
 msgid ""
 "The package was installed, but the small program that sets it up afterwards "
 "reported an error. Sometimes it does not matter; sometimes something stays "
@@ -1230,15 +1230,15 @@ msgstr ""
 "signalé une erreur. Parfois, ce n'est pas grave ; parfois, quelque chose "
 "reste non configuré."
 
-#: zypp_desk/explain.py:185
+#: zypp_desk/explain.py:197
 msgid "If the program does not work well, reinstall that package."
 msgstr "Si le programme ne fonctionne pas bien, réinstallez ce paquet."
 
-#: zypp_desk/explain.py:189
+#: zypp_desk/explain.py:202
 msgid "Restart the computer"
 msgstr "Redémarrer l'ordinateur"
 
-#: zypp_desk/explain.py:190
+#: zypp_desk/explain.py:203
 msgid ""
 "An update changed something basic (for example the kernel or the system "
 "libraries) that only takes effect after a restart."
@@ -1246,26 +1246,26 @@ msgstr ""
 "Une mise à jour a modifié un élément de base (par exemple le noyau ou les "
 "bibliothèques du système) qui ne prend effet qu'après un redémarrage."
 
-#: zypp_desk/explain.py:192
+#: zypp_desk/explain.py:205
 msgid "Restart when it suits you."
 msgstr "Redémarrez quand cela vous convient."
 
-#: zypp_desk/explain.py:194
+#: zypp_desk/explain.py:208
 msgid "Checked without administrator rights"
 msgstr "Vérifié sans droits d'administrateur"
 
-#: zypp_desk/explain.py:195
+#: zypp_desk/explain.py:209
 msgid ""
 "This check ran as your user, so it could only look at your own programs."
 msgstr ""
 "Cette vérification s'est faite avec votre utilisateur : elle n'a pu examiner "
 "que vos propres programmes."
 
-#: zypp_desk/explain.py:198
+#: zypp_desk/explain.py:212
 msgid "Something no longer gets updates"
 msgstr "Un élément ne reçoit plus de mises à jour"
 
-#: zypp_desk/explain.py:199
+#: zypp_desk/explain.py:213
 msgid ""
 "A Flatpak runtime or app has reached its end of life: it will not get "
 "security fixes any more."
@@ -1273,7 +1273,7 @@ msgstr ""
 "Un environnement d'exécution ou une application Flatpak a atteint sa fin de "
 "vie : plus aucun correctif de sécurité ne sera publié."
 
-#: zypp_desk/explain.py:200
+#: zypp_desk/explain.py:214
 msgid ""
 "Update the app; if it keeps using it, look for a newer version or an "
 "alternative."
@@ -1281,11 +1281,11 @@ msgstr ""
 "Mettez à jour l'application ; si elle continue à l'utiliser, cherchez-en une "
 "version plus récente ou une alternative."
 
-#: zypp_desk/explain.py:204
+#: zypp_desk/explain.py:219
 msgid "Two packages want the same file"
 msgstr "Deux paquets veulent le même fichier"
 
-#: zypp_desk/explain.py:205
+#: zypp_desk/explain.py:220
 msgid ""
 "Two packages contain a file with the same name. Installing both could "
 "overwrite one with the other."
@@ -1293,18 +1293,18 @@ msgstr ""
 "Deux paquets contiennent un fichier portant le même nom. Si vous installez "
 "les deux, l'un pourrait écraser l'autre."
 
-#: zypp_desk/explain.py:207
+#: zypp_desk/explain.py:222
 msgid ""
 "Usually one of them comes from an extra repository: choose one of the two."
 msgstr ""
 "En général, l'un d'eux provient d'un dépôt supplémentaire : choisissez l'un "
 "des deux."
 
-#: zypp_desk/explain.py:267
+#: zypp_desk/explain.py:283
 msgid "A message Zypp Desk does not know yet"
 msgstr "Un message que Zypp Desk ne connaît pas encore"
 
-#: zypp_desk/explain.py:268
+#: zypp_desk/explain.py:284
 msgid ""
 "zypper (or a package) wrote this and Zypp Desk has no explanation for it. It "
 "is not necessarily bad: many messages are only informative."
@@ -1313,7 +1313,7 @@ msgstr ""
 "n'est pas forcément mauvais : beaucoup de messages sont seulement "
 "informatifs."
 
-#: zypp_desk/explain.py:270
+#: zypp_desk/explain.py:286
 msgid ""
 "If something does not work afterwards, search for the exact text on the "
 "Internet."
@@ -12237,11 +12237,11 @@ msgstr "Remerciements"
 
 #: zypp_desk/pages/help.py:232
 msgid ""
-"Catalan, German and French. To add your language, see TRANSLATING.md on the "
-"web site."
+"Catalan, Spanish, German and French. To add your language, see "
+"TRANSLATING.md on the web site."
 msgstr ""
-"Catalan, allemand et français. Pour ajouter votre langue, consultez "
-"TRANSLATING.md sur le site web."
+"Catalan, espagnol, allemand et français. Pour ajouter votre langue, "
+"consultez TRANSLATING.md sur le site web."
 
 #: zypp_desk/pages/help.py:232
 msgid "Translations"
@@ -32744,6 +32744,13 @@ msgstr ""
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Seul zypper s'exécute ici : « {word} » n'est pas une commande zypper."
+
+#~ msgid ""
+#~ "Catalan, German and French. To add your language, see TRANSLATING.md on "
+#~ "the web site."
+#~ msgstr ""
+#~ "Catalan, allemand et français. Pour ajouter votre langue, consultez "
+#~ "TRANSLATING.md sur le site web."
 
 #~ msgid ""
 #~ "each part is downloaded whole before it is installed: if a download "

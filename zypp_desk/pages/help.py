@@ -229,8 +229,8 @@ class AboutPage(Page):
         # credits
         cred = Card(_("Credits"))
         for title, text in (
-            (_("Translations"), _("Catalan, German and French. To add your language, see TRANSLATING.md on the "
-                                  "web site.")),
+            (_("Translations"), _("Catalan, Spanish, German and French. To add your language, see TRANSLATING.md "
+                                  "on the web site.")),
             (_("zypper and libzypp"), _("The package manager of openSUSE, which does all the real work. Zypp Desk "
                                         "only runs it and shows what it says.")),
             (_("RPM"), _("The package format, its database and its signatures.")),

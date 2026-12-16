@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-16 09:28+0100\n"
+"POT-Creation-Date: 2026-12-16 10:30+0100\n"
 "PO-Revision-Date: 2026-11-25 15:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Catalan\n"
@@ -755,262 +755,262 @@ msgstr "Greu"
 msgid "Unknown message"
 msgstr "Missatge desconegut"
 
-#: zypp_desk/explain.py:52
+#: zypp_desk/explain.py:55
 msgid "A server sent more slowly than the minimum speed"
 msgstr "Un servidor ha enviat més a poc a poc que la velocitat mínima"
 
-#: zypp_desk/explain.py:56
+#: zypp_desk/explain.py:59
 msgid "A file was not found on the server"
 msgstr "No s'ha trobat un fitxer al servidor"
 
-#: zypp_desk/explain.py:85
+#: zypp_desk/explain.py:88
 #, python-brace-format
 msgid "{n} minute ago"
 msgid_plural "{n} minutes ago"
 msgstr[0] "fa {n} minut"
 msgstr[1] "fa {n} minuts"
 
-#: zypp_desk/explain.py:88
+#: zypp_desk/explain.py:91
 #, python-brace-format
 msgid "{n} hour ago"
 msgid_plural "{n} hours ago"
 msgstr[0] "fa {n} hora"
 msgstr[1] "fa {n} hores"
 
-#: zypp_desk/explain.py:89
+#: zypp_desk/explain.py:92
 msgid "The mirrors are still copying the new Tumbleweed"
 msgstr "Les rèpliques encara estan copiant la versió nova de Tumbleweed"
 
-#: zypp_desk/explain.py:90
+#: zypp_desk/explain.py:93
 #, python-brace-format
 msgid "A new Tumbleweed version came out {ago} and the mirrors (the servers that share it out) are still copying it, so some files are not there yet."
 msgstr "Una versió nova de Tumbleweed va sortir {ago} i les rèpliques (els servidors que la reparteixen) encara l'estan copiant, i per això alguns fitxers encara no hi són."
 
-#: zypp_desk/explain.py:92
+#: zypp_desk/explain.py:95
 msgid "Try again in an hour."
 msgstr "Torna-ho a provar d'aquí a una hora."
 
-#: zypp_desk/explain.py:98
+#: zypp_desk/explain.py:101
 msgid "An install script uses an old command"
 msgstr "Un script d'instal·lació fa servir una ordre antiga"
 
-#: zypp_desk/explain.py:99
+#: zypp_desk/explain.py:102
 msgid "The small program that runs while a package installs uses 'egrep', an old name for a tool. It still works; the message only says that the name will disappear some day."
 msgstr "El petit programa que s'executa mentre s'instal·la un paquet fa servir «egrep», un nom antic d'una eina. Encara funciona; el missatge només avisa que algun dia aquest nom desapareixerà."
 
-#: zypp_desk/explain.py:101
+#: zypp_desk/explain.py:104
 msgid "Nothing. It is the package maker's business."
 msgstr "Res. És cosa de qui fa el paquet."
 
-#: zypp_desk/explain.py:103
+#: zypp_desk/explain.py:106
 msgid "An install script tried to delete a folder that was not there"
 msgstr "Un script d'instal·lació ha intentat esborrar una carpeta que no hi era"
 
-#: zypp_desk/explain.py:104
+#: zypp_desk/explain.py:107
 msgid "While updating, the package tried to tidy up a folder that did not exist. Nothing went wrong."
 msgstr "En actualitzar-se, el paquet ha intentat endreçar una carpeta que no existia. No ha anat res malament."
 
-#: zypp_desk/explain.py:105 zypp_desk/explain.py:146 zypp_desk/explain.py:196
+#: zypp_desk/explain.py:108 zypp_desk/explain.py:154 zypp_desk/explain.py:210
 msgid "Nothing."
 msgstr "Res."
 
-#: zypp_desk/explain.py:107
+#: zypp_desk/explain.py:111
 msgid "The package is not signed"
 msgstr "El paquet no està signat"
 
-#: zypp_desk/explain.py:108
+#: zypp_desk/explain.py:112
 msgid "A signature proves who made a package and that nobody changed it. This one has none, so the system cannot check where it comes from. If you downloaded it from the official web site and the checksum matched, it is usually fine."
 msgstr "Una signatura demostra qui ha fet un paquet i que ningú no l'ha canviat. Aquest no en té, i el sistema no pot comprovar d'on ve. Si l'has baixat del web oficial i la suma de comprovació coincideix, normalment no hi ha problema."
 
-#: zypp_desk/explain.py:111
+#: zypp_desk/explain.py:115
 msgid "Install only packages from places you trust."
 msgstr "Instal·la només paquets de llocs de confiança."
 
-#: zypp_desk/explain.py:114
+#: zypp_desk/explain.py:119
 msgid "A signature could not be verified"
 msgstr "No s'ha pogut verificar una signatura"
 
-#: zypp_desk/explain.py:115
+#: zypp_desk/explain.py:120
 msgid "The package or the repository is signed with a key your system does not trust, or the signature does not match. It can be a key that has not been imported yet, but it can also mean the file was changed."
 msgstr "El paquet o el repositori està signat amb una clau de la qual el sistema no es fia, o la signatura no coincideix. Pot ser una clau que encara no s'ha importat, però també pot voler dir que algú ha canviat el fitxer."
 
-#: zypp_desk/explain.py:118
+#: zypp_desk/explain.py:123
 msgid "Do not go on until you know why. Import the vendor's key only after checking its fingerprint on the official web site."
 msgstr "No continuïs fins que no sàpigues per què. Importa la clau del proveïdor només després de comprovar-ne l'empremta al web oficial."
 
-#: zypp_desk/explain.py:121
+#: zypp_desk/explain.py:126
 msgid "A signing key has expired"
 msgstr "Ha caducat una clau de signatura"
 
-#: zypp_desk/explain.py:122
+#: zypp_desk/explain.py:127
 msgid "The key that guarantees a repository is out of date, so nothing from that repository can be installed or updated until the key is renewed."
 msgstr "La clau que garanteix un repositori ha caducat, i fins que no es renovi no es pot instal·lar ni actualitzar res d'aquell repositori."
 
-#: zypp_desk/explain.py:124
+#: zypp_desk/explain.py:129
 msgid "Usually the vendor publishes a renewed key: import it (Signing keys → Import a key…)."
 msgstr "Normalment el proveïdor en publica una de renovada: importa-la (Claus de signatura → Importa una clau…)."
 
-#: zypp_desk/explain.py:126
+#: zypp_desk/explain.py:132
 msgid "Some open programs still use the old version"
 msgstr "Alguns programes oberts encara fan servir la versió vella"
 
-#: zypp_desk/explain.py:127
+#: zypp_desk/explain.py:133
 msgid "Programs that were open during the update keep using the old files until they are closed. Nothing is broken."
 msgstr "Els programes que estaven oberts durant l'actualització continuen fent servir els fitxers vells fins que no es tanquin. No s'ha espatllat res."
 
-#: zypp_desk/explain.py:129
+#: zypp_desk/explain.py:135
 msgid "Close and reopen them when it suits you. Restart the computer only if Zypp Desk says so."
 msgstr "Tanca'ls i torna'ls a obrir quan et vagi bé. Reinicia l'ordinador només si Zypp Desk t'ho diu."
 
-#: zypp_desk/explain.py:132
+#: zypp_desk/explain.py:139
 msgid "zypper asked a question that nobody could answer"
 msgstr "zypper ha fet una pregunta que ningú no podia respondre"
 
-#: zypp_desk/explain.py:133
+#: zypp_desk/explain.py:140
 msgid "zypper stopped to ask (for example “Continue?”), but it was not running in a terminal, so it could not read an answer and gave up. Nothing was changed by that command."
 msgstr "zypper s'ha aturat a preguntar (per exemple «Continuo?»), però no s'executava en un terminal, de manera que no ha pogut llegir cap resposta i ho ha deixat córrer. Aquesta ordre no ha canviat res."
 
-#: zypp_desk/explain.py:135
+#: zypp_desk/explain.py:142
 msgid "Run it again: Zypp Desk now adds -n so that zypper takes its default answers."
 msgstr "Torna-la a executar: ara Zypp Desk hi afegeix -n perquè zypper triï les respostes per defecte."
 
-#: zypp_desk/explain.py:138
+#: zypp_desk/explain.py:145
 msgid "Reminder before a distribution upgrade"
 msgstr "Recordatori abans d'actualitzar la distribució"
 
-#: zypp_desk/explain.py:139
+#: zypp_desk/explain.py:146
 msgid "zypper always says this before 'dup': it will use every enabled repository, so they should all be meant for your version of the system."
 msgstr "zypper ho diu sempre abans d'un «dup»: farà servir tots els repositoris actius, i per això tots haurien de ser per a la teva versió del sistema."
 
-#: zypp_desk/explain.py:141
+#: zypp_desk/explain.py:148
 msgid "Nothing, if your repositories are the usual ones."
 msgstr "Res, si els teus repositoris són els de sempre."
 
-#: zypp_desk/explain.py:143
+#: zypp_desk/explain.py:151
 msgid "Some packages were not checked for file conflicts"
 msgstr "No s'ha comprovat si alguns paquets tenen fitxers en conflicte"
 
-#: zypp_desk/explain.py:144
+#: zypp_desk/explain.py:152
 msgid "In a simulation the packages are not downloaded, so zypper cannot look inside them. The real installation does check them."
 msgstr "En una simulació no es baixen els paquets, i zypper no hi pot mirar a dins. La instal·lació de debò sí que ho comprova."
 
-#: zypp_desk/explain.py:148
+#: zypp_desk/explain.py:157
 msgid "Another program is using the package manager"
 msgstr "Un altre programa fa servir el gestor de paquets"
 
-#: zypp_desk/explain.py:149
+#: zypp_desk/explain.py:158
 msgid "Only one program at a time can use zypper. It may be Zypp Desk's own refresh in the background (its timer, when it is on, refreshes the repositories every six hours), or zypper in a terminal."
 msgstr "Només un programa alhora pot fer servir zypper. Pot ser el refresc de Zypp Desk mateix en segon pla (el seu temporitzador, quan està engegat, refresca els repositoris cada sis hores), o zypper en un terminal."
 
-#: zypp_desk/explain.py:151
+#: zypp_desk/explain.py:160
 msgid "Wait a moment and try again. At the bottom left, Zypp Desk says which program is using it."
 msgstr "Espera una estona i torna-ho a provar. A baix a l'esquerra, Zypp Desk diu quin programa el fa servir."
 
-#: zypp_desk/explain.py:153
+#: zypp_desk/explain.py:162
 msgid "The download had a minimum speed: the one Zypp Desk sets after testing the servers, or one in zypp.conf (download.min_download_speed). A server that stays slower is left for the next one of the list; when every server is slower, the download stops and nothing is installed."
 msgstr "La baixada tenia una velocitat mínima: la que posa Zypp Desk després de provar els servidors, o una del zypp.conf (download.min_download_speed). Un servidor que va més a poc a poc es deixa pel següent de la llista; quan tots hi van, la baixada s'atura i no s'instal·la res."
 
-#: zypp_desk/explain.py:156
+#: zypp_desk/explain.py:165
 msgid "Nothing, if the download went on, or if Zypp Desk downloaded once more without a minimum. If it stopped with a minimum of your own in zypp.conf, your connection may be slower than it: lower it, or delete it, and try again."
 msgstr "Res, si la baixada ha continuat, o si Zypp Desk ha tornat a baixar sense mínim. Si s'ha aturat amb un mínim teu al zypp.conf, potser la teva connexió va més a poc a poc: abaixa'l, o esborra'l, i torna-ho a provar."
 
-#: zypp_desk/explain.py:160
+#: zypp_desk/explain.py:169
 msgid "The server of a repository (one of its mirrors) does not have a file that the repository's list on your computer names. Usually that mirror is still copying a new version, or your list is older than the server's."
 msgstr "El servidor d'un repositori (una de les seves rèpliques) no té un fitxer que surt a la llista del repositori que tens a l'ordinador. Normalment és perquè aquella rèplica encara està copiant una versió nova, o perquè la teva llista és més antiga que la del servidor."
 
-#: zypp_desk/explain.py:163
+#: zypp_desk/explain.py:172
 msgid "Refresh the repositories and try again. If it keeps happening with the same repository, its address may have changed (Repositories → ✎ Address…)."
 msgstr "Refresca els repositoris i torna-ho a provar. Si continua passant amb el mateix repositori, potser n'ha canviat l'adreça (Repositoris → ✎ Adreça…)."
 
-#: zypp_desk/explain.py:168
+#: zypp_desk/explain.py:179
 msgid "A repository did not answer"
 msgstr "Un repositori no ha respost"
 
-#: zypp_desk/explain.py:169
+#: zypp_desk/explain.py:180
 msgid "The server of a repository did not respond, or there is no Internet connection. zypper uses what it already knew about that repository."
 msgstr "El servidor d'un repositori no ha respost, o no hi ha connexió a Internet. zypper fa servir el que ja sabia d'aquell repositori."
 
-#: zypp_desk/explain.py:171
+#: zypp_desk/explain.py:182
 msgid "Try again later. If it happens every time, that repository may no longer exist: disable it in Repositories."
 msgstr "Torna-ho a provar més tard. Si passa cada vegada, potser aquell repositori ja no existeix: desactiva'l a Repositoris."
 
-#: zypp_desk/explain.py:176
+#: zypp_desk/explain.py:188
 msgid "A dependency problem"
 msgstr "Un problema de dependències"
 
-#: zypp_desk/explain.py:177
+#: zypp_desk/explain.py:189
 msgid "What you asked for needs something that is missing, or clashes with something you have. zypper stops so it does not break anything."
 msgstr "El que has demanat necessita alguna cosa que no hi és, o xoca amb alguna cosa que tens. zypper s'atura per no espatllar res."
 
-#: zypp_desk/explain.py:179
+#: zypp_desk/explain.py:191
 msgid "Look at the simulation: adjust the prepared changes (lock or remove the package that clashes) and simulate again."
 msgstr "Mira la simulació: ajusta els canvis preparats (bloqueja o treu el paquet que xoca) i torna a simular."
 
-#: zypp_desk/explain.py:182
+#: zypp_desk/explain.py:194
 msgid "A package's install script failed"
 msgstr "Ha fallat l'script d'instal·lació d'un paquet"
 
-#: zypp_desk/explain.py:183
+#: zypp_desk/explain.py:195
 msgid "The package was installed, but the small program that sets it up afterwards reported an error. Sometimes it does not matter; sometimes something stays unconfigured."
 msgstr "El paquet s'ha instal·lat, però el petit programa que el configura després ha donat un error. A vegades no importa; a vegades alguna cosa queda sense configurar."
 
-#: zypp_desk/explain.py:185
+#: zypp_desk/explain.py:197
 msgid "If the program does not work well, reinstall that package."
 msgstr "Si el programa no funciona bé, torna a instal·lar aquest paquet."
 
-#: zypp_desk/explain.py:189
+#: zypp_desk/explain.py:202
 msgid "Restart the computer"
 msgstr "Reinicia l'ordinador"
 
-#: zypp_desk/explain.py:190
+#: zypp_desk/explain.py:203
 msgid "An update changed something basic (for example the kernel or the system libraries) that only takes effect after a restart."
 msgstr "Una actualització ha canviat alguna cosa bàsica (per exemple el nucli o les biblioteques del sistema) que només fa efecte després de reiniciar."
 
-#: zypp_desk/explain.py:192
+#: zypp_desk/explain.py:205
 msgid "Restart when it suits you."
 msgstr "Reinicia quan et vagi bé."
 
-#: zypp_desk/explain.py:194
+#: zypp_desk/explain.py:208
 msgid "Checked without administrator rights"
 msgstr "Comprovat sense permisos d'administrador"
 
-#: zypp_desk/explain.py:195
+#: zypp_desk/explain.py:209
 msgid "This check ran as your user, so it could only look at your own programs."
 msgstr "Aquesta comprovació s'ha fet amb el teu usuari, i només ha pogut mirar els teus programes."
 
-#: zypp_desk/explain.py:198
+#: zypp_desk/explain.py:212
 msgid "Something no longer gets updates"
 msgstr "Hi ha una cosa que ja no rep actualitzacions"
 
-#: zypp_desk/explain.py:199
+#: zypp_desk/explain.py:213
 msgid "A Flatpak runtime or app has reached its end of life: it will not get security fixes any more."
 msgstr "Un entorn d'execució o una aplicació Flatpak ha arribat al final de la seva vida: ja no rebrà correccions de seguretat."
 
-#: zypp_desk/explain.py:200
+#: zypp_desk/explain.py:214
 msgid "Update the app; if it keeps using it, look for a newer version or an alternative."
 msgstr "Actualitza l'aplicació; si el continua fent servir, busca'n una versió més nova o una alternativa."
 
-#: zypp_desk/explain.py:204
+#: zypp_desk/explain.py:219
 msgid "Two packages want the same file"
 msgstr "Dos paquets volen el mateix fitxer"
 
-#: zypp_desk/explain.py:205
+#: zypp_desk/explain.py:220
 msgid "Two packages contain a file with the same name. Installing both could overwrite one with the other."
 msgstr "Dos paquets porten un fitxer amb el mateix nom. Si s'instal·len tots dos, l'un podria sobreescriure l'altre."
 
-#: zypp_desk/explain.py:207
+#: zypp_desk/explain.py:222
 msgid "Usually one of them comes from an extra repository: choose one of the two."
 msgstr "Normalment un dels dos ve d'un repositori addicional: tria'n un."
 
-#: zypp_desk/explain.py:267
+#: zypp_desk/explain.py:283
 msgid "A message Zypp Desk does not know yet"
 msgstr "Un missatge que Zypp Desk encara no coneix"
 
-#: zypp_desk/explain.py:268
+#: zypp_desk/explain.py:284
 msgid "zypper (or a package) wrote this and Zypp Desk has no explanation for it. It is not necessarily bad: many messages are only informative."
 msgstr "Això ho ha escrit zypper (o un paquet), i Zypp Desk no en té cap explicació. No vol dir que sigui dolent: molts missatges només informen."
 
-#: zypp_desk/explain.py:270
+#: zypp_desk/explain.py:286
 msgid "If something does not work afterwards, search for the exact text on the Internet."
 msgstr "Si després alguna cosa no funciona, busca el text exacte a Internet."
 
@@ -9877,8 +9877,8 @@ msgid "Credits"
 msgstr "Agraïments"
 
 #: zypp_desk/pages/help.py:232
-msgid "Catalan, German and French. To add your language, see TRANSLATING.md on the web site."
-msgstr "Català, alemany i francès. Per afegir-hi la teva llengua, mira TRANSLATING.md al web."
+msgid "Catalan, Spanish, German and French. To add your language, see TRANSLATING.md on the web site."
+msgstr "Català, castellà, alemany i francès. Per afegir-hi la teva llengua, mira TRANSLATING.md al web."
 
 #: zypp_desk/pages/help.py:232
 msgid "Translations"
@@ -26014,6 +26014,9 @@ msgstr "No cal sudo: Zypp Desk mateix demana la contrasenya d'administrador quan
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Aquí només s'executa zypper: «{word}» no és cap ordre de zypper."
+
+#~ msgid "Catalan, German and French. To add your language, see TRANSLATING.md on the web site."
+#~ msgstr "Català, alemany i francès. Per afegir-hi la teva llengua, mira TRANSLATING.md al web."
 
 #~ msgid "each part is downloaded whole before it is installed: if a download fails, nothing of that part is installed, and the computer stays as the part before left it. To do it in two goes, press “Stop after this step” while the first part runs: it stops when that part ends. Do the rest another day with “Update everything…”. Until then the computer is half updated: better not leave it like that for many days."
 #~ msgstr "cada tros es baixa sencer abans d'instal·lar-lo: si una baixada falla, d'aquell tros no s'instal·la res, i l'ordinador queda com l'havia deixat el tros d'abans. Per fer-ho en dues vegades, prem «Atura després d'aquest pas» mentre s'executa el primer tros: s'aturarà quan aquell tros acabi. Fes la resta un altre dia amb «Actualitza-ho tot…». Mentrestant l'ordinador queda a mig actualitzar: millor no deixar-ho així gaires dies."
