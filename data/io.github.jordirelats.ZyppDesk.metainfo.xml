@@ -27,37 +27,37 @@
       <li>The history with snapper snapshots, to undo a change</li>
       <li>Repositories with a health check and priorities, signing keys and the settings of zypp.conf</li>
       <li>Bridge packages for RPMs made for Fedora</li>
-      <li>Help in English, Catalan, German and French</li>
+      <li>Help in English, Catalan, Spanish, German and French</li>
     </ul>
   </description>
   <screenshots>
     <screenshot type="default">
       <caption>What do you want to do? The start of the window and its search, with the places at the top</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/e689b8cecea9100c95441000eebbd2691b4636e5/docs/screenshots/home.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/23bff7ac27ba018c2ea31af33cd2690ab4581947/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
       <caption>One search for programs, tasks and packages, with the card of the one you choose</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/e689b8cecea9100c95441000eebbd2691b4636e5/docs/screenshots/search.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/23bff7ac27ba018c2ea31af33cd2690ab4581947/docs/screenshots/search.png</image>
     </screenshot>
     <screenshot>
       <caption>Programs: what you have and what you search, with the changes prepared in the bar at the bottom</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/e689b8cecea9100c95441000eebbd2691b4636e5/docs/screenshots/programs.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/23bff7ac27ba018c2ea31af33cd2690ab4581947/docs/screenshots/programs.png</image>
     </screenshot>
     <screenshot>
-      <caption>The prepared changes, each in words and with its command, before anything is done</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/e689b8cecea9100c95441000eebbd2691b4636e5/docs/screenshots/prepared.png</image>
+      <caption>Updates: one button updates what is ticked, the other simulates it</caption>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/23bff7ac27ba018c2ea31af33cd2690ab4581947/docs/screenshots/updates.png</image>
     </screenshot>
     <screenshot>
-      <caption>Updates: your routine, what the new Tumbleweed brings and the package card</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/e689b8cecea9100c95441000eebbd2691b4636e5/docs/screenshots/updates.png</image>
+      <caption>What an update will do, in steps and figures, before it changes anything</caption>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/23bff7ac27ba018c2ea31af33cd2690ab4581947/docs/screenshots/ask.png</image>
     </screenshot>
     <screenshot>
       <caption>Discover programs by theme, with ratings, screenshots and where to install them from</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/e689b8cecea9100c95441000eebbd2691b4636e5/docs/screenshots/discover.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/23bff7ac27ba018c2ea31af33cd2690ab4581947/docs/screenshots/discover.png</image>
     </screenshot>
     <screenshot>
       <caption>Look after another computer at home through SSH</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/e689b8cecea9100c95441000eebbd2691b4636e5/docs/screenshots/remote.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/23bff7ac27ba018c2ea31af33cd2690ab4581947/docs/screenshots/remote.png</image>
     </screenshot>
   </screenshots>
   <launchable type="desktop-id">io.github.jordirelats.ZyppDesk.desktop</launchable>
