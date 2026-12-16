@@ -1,5 +1,5 @@
 -------------------------------------------------------------------
-Wed Dec 16 20:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Wed Dec 16 13:56:13 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.1.1: the window of the update says the room on the disk
   * Updating the whole computer: its window says how much room the
@@ -9,13 +9,18 @@ Wed Dec 16 20:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
   * Removing a program: one window says everything that goes (what is
     part of it, what only it needed, and, in red, other programs that
     need it) before anything is asked to zypper
+  * An update in parts shows every part at the top from the start,
+    each with its own count, and the steps no longer disappear
+    between one command and the next
   * An update is one job until it ends: the notice at the end is one,
     and counts what really changed
   * What a review with only the mouse, and another with only the
     keyboard, found: the focus always shows and is not lost when a
     list is loaded again, no widget opens as a window for an instant,
     Enter in the search goes to the package, two quick clicks do a
-    thing once, menus keep working after Tab
+    thing once, menus keep working after Tab, and while something
+    is being looked at the keyboard waits where it was
+  * The notice at the end waits while you are typing
   * The search understands “install vlc” and “simulate”
 
 -------------------------------------------------------------------
