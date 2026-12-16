@@ -14,6 +14,7 @@ None of it is needed: without the network, or with the setting off (Settings ›
 """
 
 import hashlib
+import html
 import json
 import os
 import secrets
@@ -67,6 +68,47 @@ def _shots(comp, langs):
     return tuple(out[:MAX_SHOTS])
 
 
+def _about(comp, langs):
+    """The full description of a component, in the language of the window when its authors wrote it so, else in
+    English: (("p" | "li", text), …)."""
+    found = {}
+    for el in comp.findall("description"):
+        found[el.get(apps.XML_LANG)] = el
+    el = next((found[k] for k in (*langs, *(k.replace("_", "-") for k in langs)) if k in found), found.get(None))
+    if el is None:
+        return ()
+    here = {c.get(apps.XML_LANG) for c in el.iter() if c is not el} & {*langs}  # (some catalogues put the language on each part)
+    out = []
+    for c in el.iter():
+        if c.tag not in ("p", "li") or c.get(apps.XML_LANG) not in (here or {None, el.get(apps.XML_LANG)}):
+            continue
+        text = " ".join("".join(c.itertext()).split())
+        if text:
+            out.append((c.tag, text))
+    return tuple(out[:60])
+
+
+def about(kind, ident):
+    """The full description of a program (_about), from the catalogues; () when they have none."""
+    index()
+    with _lock:
+        texts = _index[2] if _index else {}
+    for k in keys_of(dict(kind=kind, id=ident, package=ident)):
+        if texts.get((kind, k)):
+            return texts[(kind, k)]
+    return ()
+
+
+def about_html(parts):
+    out, open_ = [], False
+    for tag, text in parts:
+        if (tag == "li") != open_:
+            out.append("</ul>" if open_ else "<ul style='margin-left:-18px'>")
+            open_ = not open_
+        out.append(f"<{tag}>{html.escape(text)}</{tag}>")
+    return "".join(out) + ("</ul>" if open_ else "")
+
+
 def index():
     """{(kind, id): screenshots} of every program of the catalogues. Read once per computer the window looks after
     (in a thread: it takes a few seconds the first time)."""
@@ -79,21 +121,21 @@ def index():
         with _lock:
             if _index is not None and _index[0] == where:
                 return _index[1]
-        out = {}
+        out, texts = {}, {}
         langs = apps.lang_keys()
         for base in appicons.CATALOG_DIRS:
             for f in appicons.catalogue_files(base / "xml"):
                 try:
                     for comp in apps._components(f):
-                        if comp.get("type") not in ("desktop", "desktop-application"):
-                            continue
-                        shots = _shots(comp, langs)
-                        if not shots:
-                            continue
                         cid = (comp.findtext("id") or "").strip()
-                        for key in {cid, _strip(cid), (comp.findtext("pkgname") or "").strip()}:
-                            if key:
-                                out.setdefault(("rpm", key), shots)
+                        keys = {cid, _strip(cid), (comp.findtext("pkgname") or "").strip()} - {""}
+                        desktop = comp.get("type") in ("desktop", "desktop-application")
+                        said = _about(comp, langs) if desktop or comp.get("type") == "console-application" else ()
+                        for key in keys if said else ():
+                            texts.setdefault(("rpm", key), said)
+                        shots = _shots(comp, langs) if desktop else ()
+                        for key in keys if shots else ():
+                            out.setdefault(("rpm", key), shots)
                 except Exception:  # noqa: BLE001 (a catalogue that cannot be read: no screenshots from it)
                     continue
         try:
@@ -105,13 +147,16 @@ def index():
                 for comp in apps._components(f):
                     if comp.get("type") not in ("desktop", "desktop-application"):
                         continue
+                    said = _about(comp, langs)
+                    if said:
+                        texts.setdefault(("flatpak", apps._flatpak_id(comp)), said)
                     shots = _shots(comp, langs)
                     if shots:
                         out.setdefault(("flatpak", apps._flatpak_id(comp)), shots)
             except Exception:  # noqa: BLE001
                 continue
         with _lock:
-            _index = (where, out)
+            _index = (where, out, texts)
         return out
 
 

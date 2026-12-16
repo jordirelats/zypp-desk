@@ -21,12 +21,12 @@ to pause, and only one runs at a time; the card asks zypper only once the select
 import html
 import time
 
-from PySide6.QtCore import QPoint, QProcess, Qt, QTimer
+from PySide6.QtCore import QDateTime, QLocale, QPoint, QProcess, Qt, QTimer
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem,
                                QMenu, QPushButton, QScrollArea, QToolButton, QVBoxLayout)
 
-from .. import (apps, appicons, backend, contextmenu, finished, flatpak, host, protect, repoprio, webapps,
+from .. import (apps, appicons, backend, contextmenu, finished, flatpak, host, protect, repocontents, repoprio, webapps,
                websources)
 from ..i18n import _, dots, ngettext
 from ..runner import Step
@@ -39,11 +39,12 @@ from . import donow
 from .flatpak import INFO_ROWS, nice_size
 from .markbar import MarkBar, amp
 from .packages import KIND_LABELS, STATUS_LABELS, OptionsButton, PackagesPage
-from .pkgdetails import NO_REPO, table
+from .pkgdetails import ABOUT, NO_REPO, table
 from .programlist import (APP, HEAD, HINT, LINK, NAME_FITS, ONLINE, PKG, ROW_ROLE, CardAdapter, ProgramCard,
                           ProgramDelegate, ProgramList, speak)
 
 GREY = "#7f8c8d"
+MAX_REPO = 500  # packages of a repository shown at once (openSUSE has more than 50,000)
 MAX_PROGRAMS = 40  # programs shown for a search; "write more of the name" for the rest
 ICONS_AT_ONCE = 400  # the icons of so many installed packages are looked for after a search (one rpm call)
 
@@ -306,9 +307,39 @@ class ProgramsPage(Page):
             a.setToolTip(LIST_TIPS[key])
             self.list_actions[key] = a
         self.lists_btn.setMenu(menu)
+        self.repo_btn = pill(Chip(_("By repository") + " ▾"))
+        self.repo_btn.setAccessibleName(_("By repository"))
+        self.repo_btn.setObjectName("filter_repo")
+        self.repo_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.repo_btn.setStyleSheet(SECTION_STYLE + "QToolButton::menu-indicator { image: none; width: 0px; }")
+        self.repo_btn.setToolTip(_("Everything a repository has, also the disabled ones. It only shows: nothing is "
+                                   "enabled or installed."))
+        self.filter_group.addButton(self.repo_btn)
+        self.repo_btn.setMenu(QMenu(self.repo_btn))
 
     def header_filters(self):
-        return list(self.chips.values()) + [self.lists_btn]
+        return list(self.chips.values()) + [self.lists_btn, self.repo_btn]
+
+    def _fill_repo_btn(self, repos):
+        menu = self.repo_btn.menu()
+        menu.clear()
+        by_name = sorted(repos, key=lambda r: r["name"].lower())
+        off = [r for r in by_name if not r["enabled"]]
+        if off:  # first: a long menu would leave them out of sight
+            sub = menu.addMenu(_("Disabled ({n})").format(n=len(off)))
+            menu.addSeparator()
+        for r in by_name:
+            (menu if r["enabled"] else sub).addAction(
+                icon("folder" if r["url"].startswith(("dir:", "file:", "/")) else "repository"), r["name"],
+                lambda r=r: self.open_repo(r))
+
+    def open_repo(self, r):
+        """Every package of a repository in the list, enabled or not; the field above looks in it."""
+        self.list_repo = r
+        self.term.blockSignals(True)
+        self.term.clear()
+        self.term.blockSignals(False)
+        self.open_list("repo")
 
     def _build_more(self):
         """"More ▾": what the pages of before did that has no place on this one (Discover by theme, Flatpak runtimes
@@ -519,6 +550,7 @@ class ProgramsPage(Page):
         if err or res is None:
             return
         self.repos = {r["name"]: r for r in res}
+        self._fill_repo_btn(res)
         keep = self._repo()
         menu, group = self.repo_menu, self.repo_group
         for a in list(group.actions())[1:]:
@@ -601,6 +633,8 @@ class ProgramsPage(Page):
         if self.list_key:
             self.list_key = None
             self.lists_btn.setText(_("More lists") + " ▾")
+            self.repo_btn.setText(_("By repository") + " ▾")
+            self._show_placeholder()
             self.marking = self.mark_btn.isChecked()
             self.marks.clear()
         self._fill()
@@ -608,21 +642,48 @@ class ProgramsPage(Page):
     def open_list(self, key):
         """One of "More lists ▾" in the list (only shows; the boxes tick several to do the same with them)."""
         self.list_key = key
-        label = dict(LISTS)[key]
-        self.lists_btn.setText(label + " ▾")
-        self.lists_btn.setChecked(True)
+        if key == "repo":
+            self.lists_btn.setText(_("More lists") + " ▾")
+            self.repo_btn.setText(self.list_repo["name"] + " ▾")
+            self.repo_btn.setChecked(True)
+        else:
+            self.lists_btn.setText(dict(LISTS)[key] + " ▾")
+            self.lists_btn.setChecked(True)
+            self.repo_btn.setText(_("By repository") + " ▾")
+        self._show_placeholder()
         self.marks.clear()
         self.marking = key != "updates"
         self.list_results, self.list_error, self.list_needed = None, "", {}
         self.list_id += 1
         lid = self.list_id
-        if key == "retracted":
+        self.repo_when = None
+        if key == "repo":
+            self.marking = False
+            run_async(repocontents.packages, self.list_repo,
+                      on_done=lambda res, err: self._repo_listed(lid, res, err))
+        elif key == "retracted":
             run_async(backend.retracted, repo=self._repo() or None,
                       on_done=lambda res, err: self._list_loaded(lid, key, res, err))
         elif key != "updates":
             run_async(backend.search, "", special=key, repo=self._repo() or None,
                       on_done=lambda res, err: self._list_loaded(lid, key, res, err))
         self._fill()
+
+    def _show_placeholder(self):
+        text = (_("Search in {repo}").format(repo=self.list_repo["name"]) if self.list_key == "repo" else
+                _("Search programs and packages"))
+        self.term.setPlaceholderText(text)
+        self.term.setAccessibleName(text)
+
+    def _repo_listed(self, lid, res, err):
+        if lid != self.list_id or self.list_key != "repo":
+            return
+        if res is None and not err:  # no list of it here: downloaded to your folder, the repository stays as it is
+            run_async(lambda r=self.list_repo: repocontents.download(r) and repocontents.packages(r),
+                      on_done=lambda r, e: self._repo_listed(lid, r, e or (None if r else "?")))
+            return
+        self.repo_when = res and res["when"]
+        self._list_loaded(lid, "repo", res and res["packages"], err)
 
     def _list_loaded(self, lid, key, res, err):
         if lid != self.list_id or self.list_key != key:
@@ -648,6 +709,9 @@ class ProgramsPage(Page):
 
     # ------------------------------------------------------------ the search
     def _text_changed(self, text):
+        if self.list_key == "repo":  # looks in it: its list is all here
+            self._fill_timer.start()
+            return
         if self.list_key:
             self.chips["all"].setChecked(True)  # (leaves the list)
         if text.strip():
@@ -675,6 +739,9 @@ class ProgramsPage(Page):
 
     def _start_search(self, now=False):
         self._search_timer.stop()
+        if self.list_key == "repo":
+            self._fill()
+            return
         key = self._search_key()
         if not key[0]:
             return
@@ -891,8 +958,34 @@ class ProgramsPage(Page):
                                 "not so good about each place")))
         return rows
 
+    def _repo_rows(self):
+        what = self.list_repo["name"]
+        if self.list_results is None:
+            return [dict(t=HEAD, text=what, count=None), dict(t=HINT, text=_("Reading what it has…"))]
+        t = self.term.text().strip().lower()
+        found = [d for d in self.list_results if not t or t in d["name"].lower() or t in d["summary"].lower()]
+        if t:
+            found.sort(key=lambda d: (d["name"].lower() != t, not d["name"].lower().startswith(t),
+                                      t not in d["name"].lower()))
+        rows = [dict(t=HEAD, text=what, count=len(found))]
+        if not self.list_repo["enabled"]:
+            for d in found[:MAX_REPO]:
+                d["reader"] = lambda name, _kind, r=self.list_repo: repocontents.packages(r, name)["packages"][0]["info"]
+        rows += [dict(t=PKG, d=d, line=d["best"]["edition"] + " · " + d["summary"], checkable=self.list_repo["enabled"])
+                 for d in found[:MAX_REPO]]
+        if len(found) > MAX_REPO:
+            rows.append(dict(t=HINT, text=_("And {n} more: write part of the name above to find them.").format(
+                n=len(found) - MAX_REPO)))
+        if self.list_error:
+            rows.append(dict(t=HINT, text=_("Its list could not be read: {error}").format(error=self.list_error)))
+        elif not found:
+            rows.append(dict(t=HINT, text=_("Nothing was found.")))
+        return rows
+
     def _list_rows(self):
         key = self.list_key
+        if key == "repo":
+            return self._repo_rows()
         what = LIST_WHAT[key]
         if key == "updates":
             have = [a for a in self._have_apps() if self._app_update(a)]
@@ -992,7 +1085,18 @@ class ProgramsPage(Page):
         """The grey line over the list: what is being looked for, or what the list is."""
         term = self.term.text().strip()
         text = ""
-        if self.list_key and self.list_key != "updates":
+        if self.list_key == "repo":
+            r, res = self.list_repo, self.list_results
+            bits = [] if r["enabled"] else [_("Disabled")]
+            if res is not None:
+                n = sum(1 for d in res if d.get("from_here"))
+                bits.append(ngettext("you have {n} from here", "you have {n} from here", n).format(n=n) if n else
+                            _("you have none from here"))
+            if self.repo_when:
+                bits.append(_("list of {date}").format(date=QLocale().toString(QDateTime.fromSecsSinceEpoch(
+                    int(self.repo_when)).date(), QLocale.FormatType.ShortFormat)))
+            text = " · ".join(bits)
+        elif self.list_key and self.list_key != "updates":
             if self.list_results is None:
                 text = _("Searching…")
             else:
@@ -1096,6 +1200,8 @@ class ProgramsPage(Page):
 
     def row_pill(self, e):
         t = e["t"]
+        if t == PKG and self.list_key == "repo":
+            return None  # (all of them are from it)
         if t == PKG:
             d = e["d"]
             ref = d.get("installed") or d.get("best") or (d["versions"][0] if d.get("versions") else None)
@@ -1164,6 +1270,8 @@ class ProgramsPage(Page):
         if t == PKG:
             d = e["d"]
             inst = bool(d.get("installed"))
+            if self.list_key == "repo" and inst and not d["from_here"]:
+                return self.prepared_text(d["name"], inst) or (_("Yours is from elsewhere"), GREY)
             return self.prepared_text(d["name"], inst) or self.plain_state(d["name"], inst)
         if t != APP:
             return None
@@ -1285,7 +1393,9 @@ class ProgramsPage(Page):
 
     def _show_marking(self):
         self._respeak()  # "ticked", "not ticked"
-        listing = bool(self.list_key and self.list_key != "updates")
+        listing = bool(self.list_key and self.list_key not in ("updates", "repo"))
+        self.mark_btn.setVisible(self.list_key != "repo" or self.list_repo["enabled"])
+        self.opts_btn.setVisible(self.list_key != "repo")  # (it looks in the names and in what they are)
         self.mark_btn.blockSignals(True)
         self.mark_btn.setChecked(self.marking)
         self.mark_btn.blockSignals(False)
@@ -1402,6 +1512,19 @@ class ProgramsPage(Page):
         menu = contextmenu.from_buttons(self, buttons, hidden=True)
         contextmenu.show(menu, self.list.viewport(), at)
 
+    def _card_of_disabled(self, d):
+        """The card of a package of a disabled repository: zypper knows nothing of it, so what it says comes from the
+        list, and the button enables the repository first."""
+        r, name = self.list_repo, d["name"]
+        self.card.set_custom(_("Enable {repo}").format(repo=r["name"]),
+                             lambda: self.ctx.queue.add(Action("repo-modify", r["alias"], enabled=True)),
+                             _("Prepares enabling “{name}”: zypper looks for programs and updates there again.").format(
+                                 name=r["name"]), queue=True)
+        self.card.b_more.hide()
+        self.card.prep_line.setText(_("It is in {repo}, which is disabled. To install it from there, enable the "
+                                      "repository first.").format(repo=r["name"]))
+        self.card.prep_line.show()
+
     def _show_current(self, force=False):
         e = self._current_entry()
         if e is None or e["t"] not in (APP, PKG):
@@ -1431,7 +1554,12 @@ class ProgramsPage(Page):
             self.card_scroll.verticalScrollBar().setValue(0)  # another program: its card from the top
         self._shown_key, self._shown_obj = key, obj
         if e["t"] == PKG:
-            self.card.show_package(e["d"])
+            if self.list_key == "repo" and not self.list_repo["enabled"]:
+                self.card.show_package(e["d"], overrides=dict(here=e["d"]["best"]["edition"], **{
+                    "from": self.list_repo["name"]}))
+                self._card_of_disabled(e["d"])
+            else:
+                self.card.show_package(e["d"])
         else:
             self._show_app(e["a"])
 
@@ -1599,7 +1727,7 @@ class ProgramsPage(Page):
                 body += f"<p><i>{e(_('Loading…'))}</i></p>"
         if inst and self._fp_update(a):
             body += f"<p><b style='color:{GREEN}'>{e(_('An update is waiting.'))}</b></p>"
-        body += f"<p>{e(_('Flatpak apps run isolated from the system and bring what they need with them; they take more space and are updated apart from zypper.'))}</p>"
+        body += ABOUT + f"<p style='color:gray'>{e(_('Flatpak apps run isolated from the system and bring what they need with them; they take more space and are updated apart from zypper.'))}</p>"
         title = a["name"]
         summary = a.get("summary") or ""
         self.card.show_other(a, title, summary, self._apps_page().app_icon(a), body, tabs, self._flatpak_buttons(a),

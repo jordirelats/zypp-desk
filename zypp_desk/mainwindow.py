@@ -724,6 +724,11 @@ class MainWindow(QMainWindow):
         if name:
             self.pages["programs"].search(name)
 
+    def show_repo(self, repo):
+        """Programs with everything a repository has."""
+        self.go("programs")
+        self.pages["programs"].open_repo(repo)
+
     def show_list(self, key):
         """Programs with one of its lists: "orphaned", "unneeded", "recommended", "suggested", "retracted"."""
         self.go("programs")

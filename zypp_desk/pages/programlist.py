@@ -377,7 +377,8 @@ class ProgramCard(PackageDetails):
         """Something that is not an RPM package: its Information (and other tabs), and its buttons."""
         self.entry = entry
         self.mode = "other"
-        self.show_simple(title, summary, qicon, info_html, tabs)
+        self.show_simple(title, summary, qicon, info_html, tabs,
+                         ("flatpak", entry["package"]) if entry.get("kind") == "flatpak" else None)
         self.set_mode_buttons(list(buttons))
         self.media.show_for(media_app)
 
@@ -453,7 +454,8 @@ class ProgramCard(PackageDetails):
             version = f"{d['name']} {version}".strip()  # the package of a program: its name, then its version
         if version:
             parts.append(e(version))
-        pill = self.page.repo_pill((inst or best).get("repo", "")) if (inst or best) else None
+        pill = self.page.repo_pill((inst or best).get("repo", "")) if (inst or best) and \
+            (inst or best).get("repo", "") is not None else None
         if pill:
             parts.append(f"<span style='color:{pill[1]}'>{e(pill[0])}</span>")
         if inst and best and inst.get("edition") == best.get("edition") and d["name"] not in self.host.updates:

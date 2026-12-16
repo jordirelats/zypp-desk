@@ -6,15 +6,17 @@ priority with − and + and the suggested one, who signs it, its key, whether it
 (the card of Signing keys). A Flatpak remote, a program from the web and a service have their own card, with what
 their old page does. Every question and dialog is the one of the old page (the page asks it: see sources.py)."""
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QGridLayout, QHBoxLayout, QLabel, QListWidget,
-                               QListWidgetItem, QSizePolicy, QTabWidget, QToolButton, QVBoxLayout, QWidget)
+import shiboken6
+from PySide6.QtCore import QDateTime, QLocale, Qt, QTimer
+from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QSizePolicy, QTabWidget, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import websources
+from .. import repocontents, websources
 from ..i18n import _, ngettext, pgettext
 from ..question import label as plain
 from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED
+from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import ElidedLabel, FlowLayout, button, heading, icon, mono, muted
 from . import sources_data as sd
@@ -243,11 +245,8 @@ class SourceCard(QWidget):
                                 "stays installed.").format(name=name) + "\n" +
                               commands_of([Action("repo-remove", alias)]))
         self._buttons([toggle, addr, refresh, remove], PREPARES())
-        pkgs = sd.packages_of(r, page.installed)
-        ptitle = (_("Packages from here ({n})").format(n=len(pkgs)) if pkgs is not None and r["enabled"] else
-                  _("Packages from here"))
         self._make_tabs("repo", [(_("Information"), lambda lay: self._repo_info(lay, r)),
-                                 (ptitle, lambda lay: self._repo_packages(lay, r)),
+                                 (_("What it has"), lambda lay: self._repo_contents(lay, r)),
                                  (_("Key"), lambda lay: self._repo_key(lay, r))])
         self._bottom_link(_("All its settings in Repositories ›"), lambda: page.open_repos(alias),
                           _("Opens the table of Repositories with “{name}” chosen: every setting of every repository, "
@@ -347,6 +346,83 @@ class SourceCard(QWidget):
             self._kv(g, _("Service"), plain(_("{service}: the service sets it, and adds it again when it is "
                                               "refreshed").format(service=r["service"]), muted=True))
         lay.addStretch(1)
+
+    def _repo_contents(self, lay, r):
+        """Every package of it, enabled or not, from the list of it that there is here (repocontents)."""
+        said = muted(_("Reading what it has…"))
+        find = QLineEdit()
+        find.setPlaceholderText(_("Search in {repo}").format(repo=r["name"]))
+        find.setClearButtonEnabled(True)
+        find.addAction(icon("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
+        mine = QCheckBox(_("Only what you have"))
+        lst = QTreeWidget()
+        lst.setHeaderLabels([_("Package"), _("Version"), _("You have")])
+        lst.setRootIsDecorated(False)
+        lst.setUniformRowHeights(True)
+        lst.header().setStretchLastSection(False)
+        lst.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        lst.header().setSectionResizeMode(1, QHeaderView.ResizeMode.Interactive)
+        row = QHBoxLayout()
+        row.addWidget(find, 1)
+        row.addWidget(mine)
+        get = button(_("See what it has"), "download", None)
+        show = button(_("Open it in Programs"), "go-next", lambda: self.ctx.show_repo(r))
+        show.setToolTip(_("Opens Programs with everything “{name}” has: what each package is, its size, its web site. "
+                          "It changes nothing.").format(name=r["name"]))
+        lay.addWidget(said)
+        lay.addLayout(row)
+        lay.addWidget(lst, 1)
+        lay.addWidget(get, 0, Qt.AlignmentFlag.AlignLeft)
+        lay.addWidget(show, 0, Qt.AlignmentFlag.AlignLeft)
+        lay.addStretch(0)
+        page, data = self.page, {}
+        parts = [find, mine, lst, show]
+
+        def fill():
+            t = find.text().strip().lower()
+            got = [d for d in data["packages"] if (not mine.isChecked() or d.get("from_here")) and
+                   (not t or t in d["name"].lower() or t in d["summary"].lower())]
+            lst.clear()
+            for d in got[:PACKAGES_SHOWN]:
+                have = d["installed"]
+                it = QTreeWidgetItem(lst, [d["name"], d["best"]["edition"], "" if not have else "✓" if d["from_here"] else
+                                           _("from elsewhere")])
+                it.setToolTip(0, d["summary"])
+            if len(got) > PACKAGES_SHOWN:
+                QTreeWidgetItem(lst, [_("…and {n} more.").format(n=len(got) - PACKAGES_SHOWN)]).setFirstColumnSpanned(True)
+            lst.resizeColumnToContents(2)
+            lst.resizeColumnToContents(1)
+            lst.setColumnWidth(1, min(lst.columnWidth(1), 190))
+
+        def loaded(res, err):
+            if not shiboken6.isValid(said):
+                return
+            for w in parts:
+                w.setVisible(bool(res))
+            get.setVisible(not res)
+            if not res:
+                said.setText(_("zypper has no list of this repository, because it is disabled. Zypp Desk can read it from "
+                               "its address: it stays disabled, zypper does not use it, and no password is needed.")
+                             if not err else _("Its list could not be read: {error}").format(error=err))
+                return
+            data.update(res)
+            n = sum(1 for d in res["packages"] if d.get("from_here"))
+            when = QLocale().toString(QDateTime.fromSecsSinceEpoch(int(res["when"])).date(), QLocale.FormatType.ShortFormat)
+            said.setText(" · ".join([ngettext("{n} package", "{n} packages", len(res["packages"])).format(
+                n=QLocale().toString(len(res["packages"]))), ngettext("you have {n} from here", "you have {n} from here", n)
+                .format(n=n) if n else _("you have none from here"), _("list of {date}").format(date=when)]))
+            fill()
+        find.textChanged.connect(lambda _t: fill())
+        mine.toggled.connect(lambda _on: fill())
+
+        def ask():
+            get.setEnabled(False)
+            get.setText(_("Reading…"))
+            run_async(lambda: repocontents.download(r) and repocontents.packages(r), on_done=loaded)
+        get.clicked.connect(ask)
+        for w in parts + [get]:
+            w.hide()
+        run_async(repocontents.packages, r, on_done=loaded)
 
     def _repo_packages(self, lay, r):
         page = self.page

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFram
                                QMessageBox, QPlainTextEdit, QStackedWidget, QTabWidget, QTextBrowser, QToolButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import backend, contextmenu, question
+from .. import appinfo, backend, contextmenu, question
 from .. import host as system  # the computer the window looks after ('host' is the page here)
 from ..i18n import _, dots, pgettext
 from ..style import GREEN, ORANGE
@@ -58,6 +58,9 @@ def size_text(text):
         return text
     n = int(value * 1024 ** {"": 0, "K": 1, "M": 2, "G": 3, "T": 4}[m.group(2)])
     return QLocale().formattedDataSize(n, 1)
+
+
+ABOUT = "<!--about-->"  # where the full description of a program goes in the text of a card (show_simple)
 
 
 def paragraphs(text):
@@ -582,7 +585,7 @@ class PackageDetails(QWidget):
                     x.setFocus(Qt.FocusReason.TabFocusReason)
                     break
 
-    def set_custom(self, label=None, slot=None, tip=None, queue=False, asks=False):
+    def set_custom(self, label=None, slot=None, tip=None, queue=False, asks=False, install=False):
         """A main button of the host page (for example 'Download the new version'); None hides it. queue=True: a
         button that only prepares a change (the firmware's 'Update'): it goes with the other buttons that prepare,
         over the grey line, and is never green. asks: it opens the window that says what will happen and asks. tip: its
@@ -596,6 +599,11 @@ class PackageDetails(QWidget):
         main.setText(label or "")
         main.setToolTip(tip or "")
         main.setProperty("asks", bool(asks))
+        if self._custom_queue:  # (installing a Flatpak app: green and with its +, as any other program)
+            main.setIcon(icon("list-add" if install else "system-software-update"))
+            main.setProperty("primary", bool(install))
+            main.style().unpolish(main)
+            main.style().polish(main)
         main.setVisible(bool(label))
         other.setText("")
         other.setToolTip("")
@@ -974,7 +982,7 @@ class PackageDetails(QWidget):
                                     "needs."))
         self.stack.setCurrentIndex(0)
 
-    def show_simple(self, title, summary, qicon, info_html, tabs=()):
+    def show_simple(self, title, summary, qicon, info_html, tabs=(), about=None):
         """Something that is not an RPM package (a Flatpak app, a firmware, a site that did not answer):
         Information, plus the host's own tabs [(label, html)]."""
         self._reset()
@@ -985,6 +993,10 @@ class PackageDetails(QWidget):
             self.d_icon.setPixmap(qicon.pixmap(56, 56))
         self.t_info.setHtml(info_html)
         self._set_tabs(False, tabs)
+        self._about_of = about
+        if about:  # (kind, id) of a program of the catalogues: its full description goes where ABOUT is
+            run_async(appinfo.about, *about, on_done=lambda r, _e, a=about: self._about_of == a and r and
+                      self.t_info.setHtml(info_html.replace(ABOUT, appinfo.about_html(r))))
         self.tabs.setCurrentIndex(0)
         if not info_html and not tabs:
             self.tabs.hide()  # nothing to say ("Everything is up to date."): no empty box under the title
@@ -998,6 +1010,9 @@ class PackageDetails(QWidget):
         self.current = d
         self.overrides = dict(overrides or {})
         self._info = None
+        self._about, self._about_of = (), ("rpm", d["name"])
+        if d["kind"] == "package":
+            run_async(appinfo.about, "rpm", d["name"], on_done=lambda r, _e, n=d["name"]: self._about_loaded(n, r))
         self._sig = None
         self.d_name.setText(self.overrides.get("title") or d["name"])
         self.d_icon.setPixmap(self.host.pkg_icon(d).pixmap(56, 56))
@@ -1010,8 +1025,10 @@ class PackageDetails(QWidget):
         self.t_files.setPlainText("")
         self.t_changes.setPlainText("")
         name, kind = d["name"], d["kind"]
-        run_async(backend.info, name, kind, on_done=lambda r, e, n=name: self._info_loaded(n, r, e))
-        run_async(backend.info_deps, name, kind, on_done=lambda r, e, n=name: self._deps_loaded(n, r, e))
+        # "reader": a package of a disabled repository, which zypper does not know (repocontents reads it)
+        run_async(d.get("reader") or backend.info, name, kind, on_done=lambda r, e, n=name: self._info_loaded(n, r, e))
+        if not d.get("reader"):
+            run_async(backend.info_deps, name, kind, on_done=lambda r, e, n=name: self._deps_loaded(n, r, e))
         if d["installed"] and kind == "package":
             run_async(backend.files_of, name, on_done=lambda r, e, n=name: self._text_loaded(n, self.t_files, r))
             run_async(backend.changelog_of, name,
@@ -1056,12 +1073,16 @@ class PackageDetails(QWidget):
         up = self.host.updates.get(d["name"]) if self.updatable(d) else None
         best = d.get("best") or {}
         rows = []
+        if o.get("here"):  # a package of a disabled repository: what is there, then what you have
+            rows.append((_("Repository"), e(o.get("from", ""))))
+            rows.append((_("Version"), e(o["here"])))
         if inst:
-            rows.append((_("You have"), e(inst["edition"])))
+            rows.append((_("You have"), e(inst["edition"]) + (e(" · " + _("from elsewhere")) if inst.get("repo", "")
+                                                              is None else "")))
         new = o.get("new") or (up["edition"] if up else "")
         if new:
             rows.append((_("New version"), f"<b>{e(new)}</b>"))
-        elif not inst:
+        elif not inst and not o.get("here"):
             rows.append((_("Version"), e(info.get("Version") or best.get("edition", ""))))
         if o.get("from"):
             src = o["from"]
@@ -1076,12 +1097,13 @@ class PackageDetails(QWidget):
             src = repo_text(where) if where or self._info is not None else ""
         else:
             src = info.get("Repository") or best.get("repo", "")
-        rows.append((_("Comes from"), e(src)))
+        if not o.get("here"):
+            rows.append((_("Comes from"), e(src)))
         rows.append((_("Vendor"), e(info.get("Vendor", ""))))
         if info.get("Installed Size"):
             rows.append((_("Size on disk"), e(size_text(info["Installed Size"]))))
         rows.append((_("License"), e(info.get("License", ""))))
-        if self._sig:
+        if self._sig and not o.get("here"):  # (the signature of the one you have)
             state, keyid = self._sig
             if state == "checked":
                 sig = (f"<span style='color:{GREEN}'>●&nbsp;{e(_('checked'))}</span> "
@@ -1100,10 +1122,20 @@ class PackageDetails(QWidget):
         elif isinstance(self._info, str):  # the error zypper gave
             body += f"<p>{e(self._info)}</p>"
         else:
-            body += "".join(f"<p>{e(p)}</p>" for p in paragraphs(info.get("Description", "")))
+            # the catalogue of programs usually tells much more than the package; the longer one
+            said = paragraphs(info.get("Description", ""))
+            if sum(len(t) for _k, t in self._about) > sum(map(len, said)):
+                body += appinfo.about_html(self._about)
+            else:
+                body += "".join(f"<p>{e(p)}</p>" for p in said)
         bar = self.t_info.verticalScrollBar().value()
         self.t_info.setHtml(body)
         self.t_info.verticalScrollBar().setValue(bar)  # a late answer must not jump to the top
+
+    def _about_loaded(self, name, parts):
+        if parts and self.current and self.current["name"] == name:
+            self._about = parts
+            self._render_info()
 
     def _info_loaded(self, name, info, err):
         if not self.current or self.current["name"] != name:

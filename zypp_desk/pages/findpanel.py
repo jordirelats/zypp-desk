@@ -27,7 +27,7 @@ from ..style import BLUE, GREEN, PURPLE, RED
 from ..tasks import run_async
 from ..ui import (Card, FlowLayout, RoomSplitter, button, discard, heading, icon, mono, muted, paint_switch,
                   stop_only_if_it_scrolls)
-from .pkgdetails import PackageDetails
+from .pkgdetails import ABOUT, PackageDetails
 
 ROW_ROLE = Qt.ItemDataRole.UserRole + 21
 LOCAL_PAUSE_MS = 250  # programs, tasks and options: once you stop typing for a moment
@@ -671,9 +671,9 @@ class FoundDetails(PackageDetails):
         self.flatpak_app = None
         super().load(d, overrides)
 
-    def show_simple(self, title, summary, qicon, info_html, tabs=()):
+    def show_simple(self, title, summary, qicon, info_html, tabs=(), about=None):
         self.flatpak_app = None
-        super().show_simple(title, summary, qicon, info_html, tabs)
+        super().show_simple(title, summary, qicon, info_html, tabs, about)
 
     def keep_flatpak(self, app):
         """The card of a Flatpak app whose change is prepared: “Leave as it is”."""
@@ -1421,11 +1421,12 @@ class FindPanel(QWidget):
                 (_("App ID"), e(p["package"])),
                 (_("State"), e(st or (_("Installed") if installed else _("Not installed"))))]
         from .pkgdetails import table
-        body = table(rows) + "<p>" + e(_("Flatpak apps run isolated from the system and bring what they need with "
+        body = table(rows) + ABOUT + "<p style='color:gray'>" + e(_("Flatpak apps run isolated from the system and bring what they need with "
                                          "them; they take more space and are updated apart from zypper.")) + "</p>"
         self.details.set_custom(None)
         self.details.show_simple(p.get("shown_name") or p["name"], p.get("summary") or "",
-                                 self.row_icon(dict(type="program", prog=p)), body)
+                                 self.row_icon(dict(type="program", prog=p)), body,
+                                 about=("flatpak", p["package"]))
         q = self.ctx.queue.flatpak_state(p["package"])
         if q:  # prepared already: “Leave as it is”, as on a package's card
             self.details.keep_flatpak(p["package"])
@@ -1434,7 +1435,8 @@ class FindPanel(QWidget):
                     None)
         if task is not None:
             self.details.set_custom(task.now_label, lambda t=task: self.run_task(t, "now"),
-                                    task.what + ("\n" + task.command if task.command else ""), queue=True, asks=True)
+                                    task.what + ("\n" + task.command if task.command else ""), queue=True, asks=True,
+                                    install=task.id == "p_install")
         # (the card's grey line shows with that button: PackageDetails.set_custom → set_buttons)
 
     def want_figures(self, tid):
