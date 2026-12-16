@@ -786,24 +786,24 @@ def _describe(g, items, facts, repos, st):
             rnames = list(dict.fromkeys((repos.get(r.get("repo")) or {}).get("name") or r.get("repo")
                                         for r in recs if r.get("repo")))
             if rnames and all(r.get("caught_up") for r in recs if r.get("repo")):
-                g["advice"] = ngettext("{repo} has published since then: unlock it in Locks and simulate again.",
-                                       "{repo} has published since then: unlock them in Locks and simulate again.",
+                g["advice"] = ngettext("{repo} has published since then: unlock it in Computer › Locks and simulate again.",
+                                       "{repo} has published since then: unlock them in Computer › Locks and simulate again.",
                                        n).format(repo=", ".join(rnames))
             elif rnames:
-                g["advice"] = ngettext("Unlock it in Locks once {repo} has caught up.",
-                                       "Unlock them in Locks once {repo} has caught up.", n).format(
+                g["advice"] = ngettext("Unlock it in Computer › Locks once {repo} has caught up.",
+                                       "Unlock them in Computer › Locks once {repo} has caught up.", n).format(
                     repo=", ".join(rnames))
             else:
-                g["advice"] = ngettext("Unlock it in Locks when you no longer need it.",
-                                       "Unlock them in Locks when you no longer need them.", n)
+                g["advice"] = ngettext("Unlock it in Computer › Locks when you no longer need it.",
+                                       "Unlock them in Computer › Locks when you no longer need them.", n)
         else:
             g["detail"] = ngettext("You locked {names}, so the update cannot change it.",
                                    "You locked {names}, so the update cannot change them.", n).format(
                 names=_who(names))
             g["advice"] = ngettext("Usually: if you locked it on purpose, leave it as it is; if not, unlock it in "
-                                   "Locks.",
+                                   "Computer › Locks.",
                                    "Usually: if you locked them on purpose, leave them as they are; if not, unlock "
-                                   "them in Locks.", n)
+                                   "them in Computer › Locks.", n)
         g["color"] = BLUE
     else:
         n = len(g["items"])
@@ -1029,11 +1029,11 @@ def temp_locks_note(records):
     text = _("Zypp Desk locked {names} on {date} to leave a problem as it was.").format(names=_who(names), date=date)
     caught = list(dict.fromkeys(r["repo_name"] for r in records if r.get("caught_up") and r.get("repo_name")))
     if caught:
-        text += " " + ngettext("{repo} has published since then: you can probably unlock it in Locks.",
-                               "{repo} has published since then: you can probably unlock them in Locks.", n).format(
+        text += " " + ngettext("{repo} has published since then: you can probably unlock it in Computer › Locks.",
+                               "{repo} has published since then: you can probably unlock them in Computer › Locks.", n).format(
             repo=_join(caught))
     else:
-        text += " " + ngettext("You can unlock it in Locks.", "You can unlock them in Locks.", n)
+        text += " " + ngettext("You can unlock it in Computer › Locks.", "You can unlock them in Computer › Locks.", n)
     return text
 
 

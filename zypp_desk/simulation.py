@@ -60,14 +60,30 @@ def cancelled(steps):
     return any(getattr(s, "code", None) in (126, 127) for s in steps)
 
 
+LOCKED_EXIT = 7  # zypper: "System management is locked by the application with pid…"
+_LOCKED_RX = re.compile(r"System management is locked")
+
+
+def locked_text():
+    return _("Another program is using the package manager now: zypper in a terminal, or Zypp Desk's own search for "
+             "updates in the background. Wait a moment and try again. Nothing has changed.")
+
+
+def locked_out(steps):
+    """True when a step did nothing because another program was using the package manager: wait, and try again."""
+    return any(getattr(s, "code", None) == LOCKED_EXIT for s in steps)
+
+
 def why_not_simulated(steps, stopped=False):
     """Why a simulation has nothing to show, or None: "Stop now" was pressed while it ran (stopped: the runner's
-    .stopped), or the administrator password was not given. Then say this, not what zypper printed: it was cut
-    short, so it is neither a result nor a problem."""
+    .stopped), the administrator password was not given, or another program was using the package manager. Then say
+    this, not what zypper printed: it was cut short, so it is neither a result nor a problem."""
     if stopped:
         return _("Stopped as you asked: the simulation did not finish. Nothing has changed.")
     if cancelled(steps):
         return _("Not simulated: the administrator password was not given.")
+    if locked_out(steps):
+        return locked_text()
     return None
 
 
@@ -630,6 +646,9 @@ def parse_dry_run(text, source=""):
     window that shows them."""
     m = re.search(r"<stream>.*</stream>", text, re.S)
     res = dict(groups={}, download=None, disk=None, messages=[], problems=[], problem_items=[], ok=False, raw=text)
+    if _LOCKED_RX.search(text):  # (a dry run answers in English)
+        res["problems"].append(locked_text())
+        return res
     if not m:
         res["problems"].append(text.strip()[-3000:] or _("zypper returned no output."))
         return res
@@ -818,10 +837,10 @@ class SimulationDialog(QDialog):
         bv.setSpacing(10)
         if self.protected:
             n = len(self.protected)
-            text = ngettext("You protected {names} in Applications, but zypper would remove it with the prepared "
+            text = ngettext("You protected {names} in Programs, but zypper would remove it with the prepared "
                             "changes: it needs a package that goes, or a change replaces it. Nothing has been "
                             "removed. Take out of the prepared changes what removes it, or first stop protecting it.",
-                            "You protected {names} in Applications, but zypper would remove them with the prepared "
+                            "You protected {names} in Programs, but zypper would remove them with the prepared "
                             "changes: they need a package that goes, or a change replaces them. Nothing has been "
                             "removed. Take out of the prepared changes what removes them, or first stop protecting "
                             "them.",

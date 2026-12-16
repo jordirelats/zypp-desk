@@ -78,12 +78,20 @@ def installed_from(remote, installation):
 
 def updates():
     """Apps and runtimes with an update waiting, in every installation, each with its "installation" ('system' or
-    'user'): the system's are updated as root, through the helper, and the user's as the user."""
-    out = []
+    'user'): the system's are updated as root, through the helper, and the user's as the user. A runtime with several
+    branches waiting (25.08 and 26.08) is one entry, with both: 'flatpak update ID' updates every branch there is."""
+    out, seen = [], {}
     for inst in ("system", "user"):
         for r in _table(["remote-ls", "--updates", f"--{inst}"], ["application", "version", "branch", "origin"],
                         timeout=180):
-            out.append(dict(r, installation=inst))
+            first = seen.get((inst, r["application"]))
+            if first is None:
+                seen[inst, r["application"]] = first = dict(r, installation=inst)
+                out.append(first)
+                continue
+            for k in ("version", "branch", "origin"):
+                if r.get(k) and r[k] not in (first.get(k) or "").split(", "):
+                    first[k] = ", ".join(x for x in (first.get(k), r[k]) if x)
     if host.is_remote() and out:
         _copy_icons(r["application"] for r in out)
     return out

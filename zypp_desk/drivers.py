@@ -2214,7 +2214,7 @@ def stays(hw):
             names=join(sorted(locked), 5)))
     prot = [n for n in hw.get("protected", ()) if n in hw["installed"] and classify(n)]
     if prot:
-        out.append(_("Protected in Applications: {names}.").format(names=join(sorted(prot), 5)))
+        out.append(_("Protected in Programs: {names}.").format(names=join(sorted(prot), 5)))
     return out
 
 

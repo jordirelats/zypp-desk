@@ -1580,7 +1580,7 @@ class UpdatesPage(Page):
     def update_only(self, names, parent=None):
         """"Update X…" on the card of a program: the window for these packages alone (the ticks stay as they are).
         parent: over which window."""
-        if self._cannot_start():
+        if self._cannot_start(parent):
             return
         self.show_routine()
         rows = [dict(kind="repo", name=n) for n in names]
@@ -1591,7 +1591,7 @@ class UpdatesPage(Page):
 
     def update_flatpak(self, app, title, installation, parent=None):
         """"Update X…" on the card of a Flatpak app, in Programs: the same window, for this app alone."""
-        if self._cannot_start():
+        if self._cannot_start(parent):
             return
         from ..txqueue import TxQueue
         self.show_routine()
@@ -1603,10 +1603,17 @@ class UpdatesPage(Page):
         job.whole = False
         self._ask_job(job, parent)
 
-    def _cannot_start(self):
-        """True when something runs or is being asked already: it says to wait."""
+    def _cannot_start(self, parent=None):
+        """True when something runs or is being asked already: it says to wait (parent: the card of another page where
+        the button is, which says it in a window)."""
+        if self._working_out and parent is not None and not self.ctx.runner.busy:
+            return True  # pressed twice: its window is on its way
         if self.ctx.runner.busy or self._flow_busy() or self._running or self._working_out:
-            self._routine_say(_("Wait until the current command finishes."))
+            if parent is not None:
+                from . import donow
+                donow.tell_wait(parent)
+            else:
+                self._routine_say(_("Wait until the current command finishes."))
             return True
         return False
 
@@ -1633,9 +1640,16 @@ class UpdatesPage(Page):
             self._show_plan(job, parent=parent)
             return
         self._set_working_out(True)
+        thinking = getattr(parent, "set_thinking", None)  # the card where it was pressed says it too
+        if thinking:
+            thinking(True, _("Looking at what will happen…"))
+
+        def ready(facts, err):
+            if thinking:
+                thinking(False)
+            self._plan_ready(job, facts if not err else None, parent)
         kind, names, args = job.question()
-        self._job_async(forecast.figures, kind, names, args, dict(self.ctx.settings), None, job.clean,
-                        on_done=lambda facts, err: self._plan_ready(job, facts if not err else None, parent))
+        self._job_async(forecast.figures, kind, names, args, dict(self.ctx.settings), None, job.clean, on_done=ready)
 
     def _set_working_out(self, on):
         self._working_out = on
@@ -1644,12 +1658,40 @@ class UpdatesPage(Page):
     def _plan_ready(self, job, facts, parent=None):
         self._set_working_out(False)
         if self.ctx.runner.busy:
-            self._routine_say(_("Wait until the current command finishes."))
+            self._cannot_start(parent)  # (it says to wait)
             return
         job.facts = facts
         if facts and facts.get("stuck"):
             job.leave_out(facts["stuck"])
+            if not job.rows:
+                self._only_together(facts["stuck"], parent)
+                return
         self._show_plan(job, parent=parent)
+
+    def _only_together(self, names, parent=None):
+        """Nothing of what was ticked can be updated on its own (its new version needs others that only the whole
+        update changes): there is nothing to do with it alone, so the window says it, and the way that works."""
+        what = names_text([dict(name=x) for x in names])
+        self._dup_asking = True  # nothing else may start while the window is open
+        try:
+            key = question.ask_change(
+                parent or self, ngettext("{names} cannot be updated on its own", "{names} cannot be updated on their own",
+                                         len(names)).format(names=what),
+                lead=ngettext("Its new version needs other packages to change at the same time, and that is only done "
+                              "when everything is updated.",
+                              "Their new versions need other packages to change at the same time, and that is only done "
+                              "when everything is updated.", len(names)),
+                icon_name="system-software-update", password=False,
+                buttons=[("no", _("Not yet"), False, _("Nothing changes.")),
+                         ("all", _("Update everything…"), True,
+                          _("Opens a window that says what will happen, step by step, and asks you. Nothing changes "
+                            "until you say yes."))])
+        finally:
+            self._dup_asking = False
+        if parent is None:
+            self._routine_say(_("Nothing has been changed."))
+        if key == "all":
+            self.update_everything()
 
     def _show_plan(self, job, simulated=False, parent=None):
         from . import plan
@@ -1665,7 +1707,8 @@ class UpdatesPage(Page):
         elif key == "parts":
             self.update_in_parts()
         else:
-            self._routine_say(_("Nothing has been changed."))
+            if parent is None:  # (asked on the card of a program: this page has nothing to say about it)
+                self._routine_say(_("Nothing has been changed."))
             if simulated:  # it looked for what is new: the list may have more
                 self.load_updates()
         self._plan_labels()
@@ -2530,6 +2573,10 @@ class UpdatesPage(Page):
         cur = self.up_list.currentItem()
         if cur and cur.data(ROW_ROLE) and not cur.data(ROW_ROLE).get("header"):
             cur_key = row_key(cur.data(ROW_ROLE))
+        # a row that arrives now (the Flatpak apps a moment later, what a refresh has found) is ticked as the rest is:
+        # someone who unticked everything to update one program does not want it to join on its own
+        on = sum(1 for s in kept.values() if is_checked(s))
+        arrives = Qt.CheckState.Unchecked if kept and on * 2 < len(kept) else Qt.CheckState.Checked
         self.up_list.blockSignals(True)
         self.up_list.clear()
         self.updates = {u["name"]: u for u in (f["repo"] or [])}
@@ -2574,7 +2621,7 @@ class UpdatesPage(Page):
                     it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
                 else:
                     it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
-                    it.setCheckState(kept.get(row_key(row), Qt.CheckState.Checked))
+                    it.setCheckState(kept.get(row_key(row), arrives))
                     total += 1
                 self.up_list.addItem(it)
                 if row_key(row) == cur_key or select is None:

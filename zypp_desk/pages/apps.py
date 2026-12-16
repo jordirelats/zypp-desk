@@ -1828,9 +1828,9 @@ class AppsPage(Page):
         if not self.local:
             pass  # Web sources (what the notes below talk about) is this computer's
         elif a["origin"] == "web" and a["web_kind"] == "manual":
-            note = a["web_note"] or _("Not followed in Web sources.")
+            note = a["web_note"] or _("Not followed in Programs from the web.")
         elif a["origin"] == "web" and not a["web_kind"]:
-            note = _("Nobody looks for new versions of this program. In Web sources you can say where it is "
+            note = _("Nobody looks for new versions of this program. In Programs from the web you can say where it is "
                      "published.")
         elif a["origin"] == "web":
             note = _("Web sources looks for new versions of this program.")

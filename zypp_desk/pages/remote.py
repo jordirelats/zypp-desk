@@ -506,8 +506,8 @@ class ConnectDialog(question.Question):
                 elif missing == "waypipe_remote":
                     b = button(_("Install it from this window…"), "list-add",
                                lambda: self._waypipe_there())
-                    b.setToolTip(_("Opens a window of this computer that works on {computer}, with waypipe looked "
-                                   "up in Packages. Nothing is installed until you press “Do it now…”.").format(
+                    b.setToolTip(_("Opens a window of this computer that works on {computer}, with waypipe already "
+                                   "looked up. Nothing is installed until you say yes.").format(
                         computer=name))
                     widgets.append(_note("warn", None, _("{computer} does not have waypipe.").format(computer=name),
                                          [b]))

@@ -10,7 +10,8 @@ said would go goes, it is done; when something else would go too, the window say
 
 from .. import forecast, protect, question
 from ..i18n import _, ngettext
-from ..simulation import merge_results, parse_dry_run, summary_lines, why_not_simulated
+from ..simulation import (cancelled, locked_out, locked_text, merge_results, parse_dry_run, summary_lines,
+                          why_not_simulated)
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
 from ..updatejob import from_simulation
@@ -31,21 +32,35 @@ def _say(ctx, text, kind="info"):
         view.note(text, kind)
 
 
+def tell_wait(parent):
+    question.confirm(parent, _("Something is running now"), _("OK"), icon_name="dialog-information",
+                     lead=_("Wait until the current command finishes."), password=False,
+                     buttons=[("no", _("OK"), False, _("Closes this window."))])
+
+
 def _wait(ctx, parent):
     """True when something runs: it says to wait."""
     if not ctx.runner.busy and not (hasattr(ctx, "working") and ctx.working()):
         return False
-    question.confirm(parent, _("Something is running now"), _("OK"), icon_name="dialog-information",
-                     lead=_("Wait until the current command finishes."), password=False,
-                     buttons=[("no", _("OK"), False, _("Closes this window."))])
+    tell_wait(parent)
     return True
 
 
-def _simulated(ctx, sims):
-    """What zypper's dry runs say, with its lines in the terminal; None when they did not run (stopped, no password)."""
-    why = why_not_simulated(sims, stopped=bool(getattr(ctx.runner, "stopped", False)))
+def tell_locked(parent):
+    """Another program is using zypper: it only has to wait."""
+    question.confirm(parent, _("The package manager is busy"), _("OK"), icon_name="dialog-information",
+                     lead=locked_text(), password=False, buttons=[("no", _("OK"), False, _("Closes this window."))])
+
+
+def _simulated(ctx, parent, sims):
+    """What zypper's dry runs say, with its lines in the terminal; None when they did not run (stopped, no password,
+    another program using zypper: a window says this one, as nobody pressed anything to make it stop)."""
+    stopped = bool(getattr(ctx.runner, "stopped", False))
+    why = why_not_simulated(sims, stopped=stopped)
     if why:
         _say(ctx, why)
+        if not stopped and locked_out(sims) and not cancelled(sims):
+            tell_locked(parent)
         return None
     res = merge_results([parse_dry_run(st.output, source="zypper " + (st.args[2] if len(st.args) > 2 else ""))
                          for st in sims])
@@ -64,11 +79,15 @@ def _problem(ctx, actions, title):
 
 
 # ------------------------------------------------------------------ install
-def install(ctx, parent, actions, title, source="", simulated=False, then=None):
+def install(ctx, parent, actions, title, source="", simulated=False, then=None, app=False):
     """Install a program. actions: what the bar would hold for it; title: its name for people; source: where it comes
-    from. simulated: zypper simulates it first, and the window shows what it answered. then(): after it was done."""
+    from; app: it has an entry in the menu of the desktop (not just a package). simulated: zypper simulates it first,
+    and the window shows what it answered. then(): after it was done."""
     if _wait(ctx, parent):
         return
+    # the last one pressed is the one that asks: never two windows, one after the other
+    turn = object()
+    ctx.install_turn = turn
     q = _queue(ctx, actions)
     if simulated:
         sims = q.simulation_steps()
@@ -76,18 +95,18 @@ def install(ctx, parent, actions, title, source="", simulated=False, then=None):
             return
 
         def ran(_ok):
-            res = _simulated(ctx, sims)
+            res = _simulated(ctx, parent, sims)
             if res is None:
                 return
             if res["problems"]:
                 _problem(ctx, actions, title)
                 return
-            _ask_install(ctx, parent, q, actions, title, source, from_simulation(res), True, then)
+            _ask_install(ctx, parent, q, actions, title, source, from_simulation(res), True, then, app)
         ctx.run(sims, _("Simulation of the installation of {name}").format(name=title), on_done=ran)
         return
     names = [a.target for a in actions if a.kind == "install"]
     if not names or len(names) != len(actions):  # a Flatpak app, a file: zypper's solver does not know it
-        _ask_install(ctx, parent, q, actions, title, source, None, False, then)
+        _ask_install(ctx, parent, q, actions, title, source, None, False, then, app)
         return
     args = ["--no-recommends"] if ctx.settings.get("apply_no_recommends") else []
     busy = getattr(parent, "set_thinking", None)
@@ -95,21 +114,31 @@ def install(ctx, parent, actions, title, source="", simulated=False, then=None):
         busy(True)
 
     def known(facts, err):
+        if getattr(ctx, "install_turn", None) is not turn:
+            return  # another one was pressed meanwhile: its own answer comes
         if busy:
             busy(False)
-        if ctx.runner.busy:
+        if _wait(ctx, parent):
             return
         if facts and not err and not facts.get("ok"):
             _problem(ctx, actions, title)
             return
-        _ask_install(ctx, parent, q, actions, title, source, None if err else facts, False, then)
+        _ask_install(ctx, parent, q, actions, title, source, None if err else facts, False, then, app)
     run_async(forecast.figures, "install", names, args, dict(ctx.settings), None, False, on_done=known)
 
 
-def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then):
+def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then, app):
     flat = all(a.kind == "flatpak-install" for a in actions)
+    if facts and facts.get("ok") and not any(facts.get(k) for k in ("new", "changed", "removed")):
+        # it arrived meanwhile (a terminal, another window), or it is a group whose packages are all here
+        question.confirm(parent, _("{name} is already installed").format(name=title), _("OK"),
+                         icon_name="dialog-information", password=False,
+                         lead=_("It and everything it needs are already on this computer: there is nothing to do."),
+                         buttons=[("no", _("OK"), False, _("Closes this window."))])
+        ctx.after_change()
+        return
     steps = q.steps()
-    p = plan.install_plan(title, steps, facts, source, flatpak=flat)
+    p = plan.install_plan(title, steps, facts, source, flatpak=flat, app=app or flat)
     dlg = plan.PlanDialog(parent, p, simulated)
     key = dlg.exec()
     dlg.deleteLater()
@@ -134,7 +163,7 @@ def remove(ctx, parent, actions, title, expected, then=None):
     sims = q.simulation_steps()
 
     def ran(_ok):
-        res = _simulated(ctx, sims)
+        res = _simulated(ctx, parent, sims)
         if res is None:
             return
         if res["problems"]:

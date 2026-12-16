@@ -141,10 +141,10 @@ def plan_download(name, kind, source, info=None, best=None):
         name=name, source=f"{sname} {sedition}")
     if off:
         text += " " + _("The sources are in a repository of their own, which is disabled: {names}. Enable it in "
-                        "Repositories, refresh it, and try again.").format(names=", ".join(off))
+                        "Sources, refresh it, and try again.").format(names=", ".join(off))
     else:
         text += " " + _("The sources are usually in a repository of their own (for openSUSE, repo-source): add or "
-                        "enable it in Repositories, refresh it, and try again.")
+                        "enable it in Sources, refresh it, and try again.")
     return dict(problem=text)
 
 
@@ -732,10 +732,14 @@ class PackageDetails(QWidget):
         self.prep_line.setVisible(asks or main is self.b_qcustom)
         self.btn_flow.invalidate()
 
-    def set_thinking(self, on):
-        """The solver is being asked what an installation needs (a second or two): the button says so."""
+    def set_thinking(self, on, text=""):
+        """The solver is being asked what an installation or an update does (a second or two): the button says so, or
+        the grey line under it (text), when what was pressed is in "More"."""
         self.b_install.setEnabled(not on)
-        if on:
+        if on and text:
+            self.prep_line.setText(text)
+            self.prep_line.show()
+        elif on:
             self.b_install.setText(_("Looking at what it needs…"))
         elif self.current:
             self.set_buttons(self.current)
@@ -1140,7 +1144,7 @@ class PackageDetails(QWidget):
             return
         from . import donow
         donow.install(self.ctx, self, [Action("install", self._target(), package=self.current["name"])], self._title(),
-                      self._source(), simulated=simulated)
+                      self._source(), simulated=simulated, app=bool(getattr(self, "entry", None)))
 
     def update_current(self):
         """Update: the window of Updates for this package alone (a compact card), or prepared in the bar."""

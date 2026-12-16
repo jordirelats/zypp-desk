@@ -249,8 +249,9 @@ def _removed_note(replaced, clean, kind):
     if not replaced:
         return ngettext("Nothing needs it any more.", "Nothing needs them any more.", len(clean))
     if not clean:
-        return ngettext("Others take its place.", "Others take their place.", len(replaced))
-    return _("Others take their place, or nothing needs them any more.")
+        return ngettext("The new versions replace it, or do not work with it.",
+                        "The new versions replace them, or do not work with them.", len(replaced))
+    return _("The new versions replace them or do not work with them, or nothing needs them any more.")
 
 
 def _listing(facts, also):
@@ -432,10 +433,11 @@ def update_plan(job, simulated=False):
 
 
 # ------------------------------------------------------------------ an installation, a removal
-def install_plan(title, steps, facts, source="", flatpak=False):
+def install_plan(title, steps, facts, source="", flatpak=False, app=True):
     """A program that is not installed yet: the program, what it needs, and nothing else, unless it cannot be without
     (then the window says it). title: the program's name for people; steps: the commands; source: where it comes from;
-    flatpak: a Flatpak app (zypper has nothing to say about it)."""
+    flatpak: a Flatpak app (zypper has nothing to say about it); app: it has an entry in the menu (a library or a command
+    has none, and the window does not promise it)."""
     f = facts or {}
     known = bool(f.get("ok"))
     needs = max(0, len(f.get("new") or []) - 1)
@@ -453,7 +455,7 @@ def install_plan(title, steps, facts, source="", flatpak=False):
                 sim_title=_("Simulation of the installation of {name}").format(name=title), lead=lead,
                 steps=[(dl, " ".join(x for x in (size + "." if size else "", where) if x)),
                        (_("Install it") if not needs else _("Install it all"),
-                        _("Then {name} is in the menu.").format(name=title))],
+                        _("Then {name} is in the menu.").format(name=title) if app else "")],
                 facts=facts, no_figures=flatpak, notes=notes, commands=[_short_command(st) for st in steps],
                 password=any(st.root for st in steps),
                 yes=_("Install {name}").format(name=title) if len(title) <= 24 else _("Install it"))

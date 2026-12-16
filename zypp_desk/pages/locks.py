@@ -967,7 +967,7 @@ class LocksPage(Page):
         st.state = "failed"
         runner.last_ok = False  # the next steps that need this one to succeed ('&&') are skipped
         runner.note.emit(_("No lock was removed: zypper found none written exactly like this. A lock can be for "
-                           "some versions only, or for one repository: unlock it in Locks, which knows how it "
+                           "some versions only, or for one repository: unlock it in Computer › Locks, which knows how it "
                            "is written."), "error")
 
 

@@ -441,7 +441,7 @@ class DriversPage(Page):
                   "that is gone, this page tells you, and you can put it back with one click; printer drivers and the "
                   "other packages you install again from Packages.")
         if locks:
-            means += " " + _("The lock can be removed in Locks.")
+            means += " " + _("The lock can be removed in Computer › Locks.")
         means += " " + _("Everything is prepared in the bar at the bottom: nothing changes until you confirm it.")
         answer = ask_change(
             self, _("Remove what this computer does not need?"), window_title=_("Not needed for this computer"),

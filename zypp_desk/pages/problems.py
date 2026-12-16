@@ -717,7 +717,7 @@ class ProblemDialog(QDialog):
             title = summ["title"] or self.c_keep.title.text()
             detail = "\n".join("• " + line for line in summ["lines"])
             if summ["locks"]:
-                detail += "\n" + ngettext("You can unlock it later in Locks.", "You can unlock them later in Locks.",
+                detail += "\n" + ngettext("You can unlock it later in Computer › Locks.", "You can unlock them later in Computer › Locks.",
                                           summ["locks"])
             self.c_keep.set_text(title, detail, summ["warning"], plan_lines(can, self.now, self.queue, self.locks))
         else:

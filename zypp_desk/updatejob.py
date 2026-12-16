@@ -129,12 +129,14 @@ class UpdateJob:
         return pre + [sim]
 
     def leave_out(self, names):
-        """Packages that cannot be updated on their own (forecast: stuck) leave the commands: they go with the whole
-        update. The ticks do not change."""
+        """Packages that cannot be updated on their own (forecast: stuck) leave the job: they go with the whole
+        update. What the window, the button and the band count is what will be updated. The ticks do not change."""
         gone = set(names)
         if not gone or self.names is None:
             return
         self.names = [n for n in self.names if n not in gone]
+        self.rows = [r for r in self.rows if r["kind"] != "repo" or r["name"] not in gone]
+        self.whole = False
         for st in list(self.steps):
             if "--" not in st.args:
                 continue

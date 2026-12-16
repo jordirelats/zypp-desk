@@ -1382,7 +1382,7 @@ def plan(data, here, queued=None, remote_add=False):
         if a["eol"]:
             out["todo"].append({"kind": "flatpak-eol", "title": a["name"], "detail": _(
                 "It is no longer maintained (end of life on {remote}), so Zypp Desk does not install it by itself. "
-                "If you saved a copy with “Save a copy…” in Applications, install it from there (flatpak install "
+                "If you saved a copy with “Save a copy…” in Programs, install it from there (flatpak install "
                 "--{installation} <file>).").format(
                     remote=(rf or {}).get("title") or a["remote"] or "?", installation=a["installation"]),
                 "id": a["id"], "remote": (rf or {}).get("title") or a["remote"]})
@@ -1419,7 +1419,7 @@ def plan(data, here, queued=None, remote_add=False):
         where = (rf.get("flatpakrepo") or rf.get("url")) if rf else ""
         out["todo"].append({"kind": "flatpak-remote", "title": _("The Flatpak remote “{name}”").format(name=name)
                             if name != "?" else _("Flatpak apps whose remote the file does not name"),
-                            "detail": (_("Add it in Flatpak → Remotes ({url}), then install: {apps}").format(
+                            "detail": (_("Add it in Sources ({url}), then install: {apps}").format(
                                 url=where, apps=", ".join(names)) if where else
                                 _("It is not in the file. Install by hand: {apps}").format(apps=", ".join(names)))})
     for name in extra_pkgs:  # they go with the Flatpak apps (not in the list of packages to choose from)
@@ -1512,4 +1512,4 @@ def _todo_words(t):
     why = (_("Its address has a user name, a password or a token, which are never written to the file.")
            if t.get("reason") == "secret" else _("Its kind of address cannot go in the file."))
     return {"kind": k, "title": _("The repository “{name}”").format(name=name),
-            "detail": why + " " + _("Add it by hand in Repositories.")}
+            "detail": why + " " + _("Add it by hand in Sources.")}

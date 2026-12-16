@@ -474,7 +474,7 @@ class MaintenancePage(Page):
                                   "after you installed them (translations, plugins…), and also what you removed on "
                                   "purpose, unless it is locked."))] + changes,
                         means=(_("these are the packages the simulation found. To keep one of them out, lock it "
-                                 "first in Locks.") if sim else
+                                 "first in Computer › Locks.") if sim else
                                _("“Simulate installing them” shows first which packages and how much space they "
                                  "take.")),
                         commands_=cmds)
@@ -1279,7 +1279,7 @@ def firmware_question(plan, changes, snapshots=None):
     if locks:
         items.append(("object-locked", pgettext("change", "Lock {name}").format(name=locks[0]), _(
             "The kernel recommends it: without the lock, the next kernel update would install it again, and all the "
-            "firmware with it. The lock appears in Locks, where you can remove it.")))
+            "firmware with it. The lock appears in Computer › Locks, where you can remove it.")))
     kept = list(plan["keep"]) + list(plan["unsure"])
     items.append(("dialog-ok-apply|emblem-ok",
                   ngettext("Keep {n} firmware package", "Keep {n} firmware packages", len(kept)).format(n=len(kept)),
@@ -1288,7 +1288,7 @@ def firmware_question(plan, changes, snapshots=None):
     warning = None
     if plan.get("lock") and not locks:
         warning = _("Zypp Desk could not tell which repository has kernel-firmware-all, so it is not locked: the "
-                    "next kernel update may install all the firmware again. Lock it in Locks once the changes are "
+                    "next kernel update may install all the firmware again. Lock it in Computer › Locks once the changes are "
                     "done.")
     return dict(title=_("Keep only the firmware this computer needs?"), yes=_("Prepare it"),
                 icon_name="cpu|computer", window_title=_("Firmware"),

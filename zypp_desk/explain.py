@@ -157,7 +157,7 @@ def _rules():
          _("Another program is using the package manager"),
          _("Only one program at a time can use zypper. It may be Zypp Desk's own refresh in the background "
            "(its timer, when it is on, refreshes the repositories every six hours), or zypper in a terminal."),
-         _("Wait a moment and try again. At the bottom left, Zypp Desk says which program is using it.")),
+         _("Wait a moment and try again. The line under the places, at the top, says which program is using it.")),
         (_TOO_SLOW_RX, WARN, _too_slow_title(),
          _("The download had a minimum speed: the one Zypp Desk sets after testing the servers, or one in zypp.conf "
            "(download.min_download_speed). A server that stays slower is left for the next one of the list; when "
@@ -180,7 +180,7 @@ def _rules():
          _("The server of a repository did not respond, or there is no Internet connection. zypper uses what "
            "it already knew about that repository."),
          _("Try again later. If it happens every time, that repository may no longer exist: disable it in "
-           "Repositories.")),
+           "Sources.")),
         (r"(nothing provides|no hi ha res que proporcioni|nada proporciona|conflicts with (?!file)|"
          r"té conflicte amb (?!el fitxer)|"
          r"Problem: |Problema: )",

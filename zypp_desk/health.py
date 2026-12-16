@@ -848,13 +848,13 @@ def eol_findings(apps, eol, settings):
         if prot and copy:
             parts.append(_("It is protected and you have a copy."))
         elif prot:
-            parts.append(_("It is protected. Save a copy too (in Applications), to install it again if it "
+            parts.append(_("It is protected. Save a copy too (in Programs), to install it again if it "
                            "disappears."))
         elif copy:
-            parts.append(_("You have a copy. Protect it too (in Applications), so it is never removed by "
+            parts.append(_("You have a copy. Protect it too (in Programs), so it is never removed by "
                            "mistake."))
         else:
-            parts.append(_("Protect it and save a copy in Applications, so you do not lose it."))
+            parts.append(_("Protect it and save a copy in Programs, so you do not lose it."))
         out.append(finding(LOW if prot and copy else MEDIUM,
                            _("An app that is no longer maintained: {name}").format(name=name), " ".join(parts),
                            "show-app", _("Show {name} in Programs").format(name=name) if len(name) <= 18

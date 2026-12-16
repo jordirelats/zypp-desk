@@ -324,7 +324,7 @@ def _task_table(_, pgettext):
             title=_("Locks"),
             summary=_("Packages zypper leaves as they are"),
             words=pgettext("search words", "locks lock keep hold freeze version pin"),
-            undo=_("Yes: unlock it in Locks.")),
+            undo=_("Yes: unlock it in Computer › Locks.")),
         "drivers": dict(
             icon="cpu|computer", page="drivers",
             title=_("Drivers"),
@@ -395,7 +395,7 @@ def _program_table(_, pgettext, name):
             words=pgettext("search words", "lock keep hold freeze"),
             what=_("Prepares a lock on {name}: zypper will then leave it as it is (no install, update or "
                    "removal).").format(name=name),
-            undo=_("Yes: unlock it in Locks.")),
+            undo=_("Yes: unlock it in Computer › Locks.")),
         "p_unlock": dict(
             icon="object-unlocked", title=_("Unlock {name}").format(name=name),
             summary=_("zypper may install, update or remove it again"),
@@ -808,7 +808,7 @@ def _action(kind, target, **opts):
 def install_program(ctx, parent, actions, prog):
     """“Install X…”: the window that says what it needs, and on yes it installs it (pages/donow.py)."""
     from .pages import donow
-    donow.install(ctx, parent, actions, prog["name"], prog.get("origin_name") or "")
+    donow.install(ctx, parent, actions, prog["name"], prog.get("origin_name") or "", app=True)
 
 
 def uninstall_program(ctx, parent, prog, installation):

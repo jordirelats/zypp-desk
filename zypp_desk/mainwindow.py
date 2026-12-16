@@ -25,6 +25,7 @@ from .pages.packages import PackagesPage
 from .pages.programs import ProgramsPage
 from .pages.repos import ReposPage
 from .pages.sources import SourcesPage
+from .pages import donow
 from .pages import remote as remotepage
 from .pages.home import HomePage
 from .pages.help import AboutPage, HelpPage
@@ -40,7 +41,8 @@ from .pages.websources import WebSourcesPage
 from .pages.workstrip import WorkStrip
 from .runner import Runner, helper_path, helper_version
 from .settings import Settings
-from .simulation import SimulationDialog, merge_results, parse_dry_run, summary_lines, why_not_simulated
+from .simulation import (SimulationDialog, locked_out, merge_results, parse_dry_run, summary_lines,
+                         why_not_simulated)
 from .tasks import run_async
 from .terminal import TerminalPanel
 from .style import ORANGE
@@ -1497,6 +1499,9 @@ class MainWindow(QMainWindow):
             return
         if any(st.code in (126, 127) for st in sims):
             return  # the password was not given: nothing was simulated, nothing to show
+        if locked_out(sims):  # not a problem of the changes: it only has to wait
+            donow.tell_locked(self)
+            return
         res = merge_results([parse_dry_run(st.output, source="zypper " + (st.args[2] if len(st.args) > 2 else ""))
                              for st in sims])
         for line in summary_lines(res):
@@ -1580,7 +1585,7 @@ class MainWindow(QMainWindow):
         # a removal written as '!name' says under its own title that it goes only if nothing still needs it
         locked = sum(len(st.args) - st.args.index("--") - 1 for st in steps if "addlock" in st.args and "--" in st.args)
         if locked:
-            means.append(ngettext("You can unlock it later in Locks.", "You can unlock them later in Locks.", locked))
+            means.append(ngettext("You can unlock it later in Computer › Locks.", "You can unlock them later in Computer › Locks.", locked))
         if then:
             title, lead = _("Do this now, then simulate again?"), _("Zypp Desk will do this now, then simulate again:")
         else:

@@ -372,10 +372,10 @@ class PackagesPage(Page):
                     _("No package you have has a -debuginfo package in your enabled repositories."))
             if off:
                 return text + " " + _("They are usually in a repository of their own, which is disabled: {names}. "
-                                      "Enable it in Repositories, refresh it, and look again.").format(
+                                      "Enable it in Sources, refresh it, and look again.").format(
                     names=", ".join(off))
             return text + " " + _("They are usually in a repository of their own (for openSUSE, repo-debug): add "
-                                  "or enable it in Repositories, refresh it, and look again.")
+                                  "or enable it in Sources, refresh it, and look again.")
         if not res["available"]:
             return _("Your enabled repositories have no -devel packages.")
         return _("No package you have has a -devel package in your enabled repositories.")
@@ -407,10 +407,10 @@ class PackagesPage(Page):
                 _("They are the files to build programs that use their libraries.")])
             what = ngettext("{n} -devel package", "{n} -devel packages", n).format(n=n)
             detail = _("Only the ones that belong to a package you have.")
-            warning = (_("It is a lot: it may take several GiB. If you only need a few, look for them in Packages.")
+            warning = (_("It is a lot: it may take several GiB. If you only need a few, look for them in Programs.")
                        if n >= 20 else
                        _("With what they need, they may take a lot of room. If you only need a few, look for them "
-                         "in Packages."))
+                         "in Programs."))
             ic = "applications-development"
         else:
             title = ngettext("Prepare the -debuginfo package of {n} package?",
@@ -430,9 +430,9 @@ class PackagesPage(Page):
             what = ngettext("{n} -debuginfo package", "{n} -debuginfo packages", n).format(n=n)
             detail = _("Only the ones of the same version as the package you have.")
             warning = (_("It is a lot: -debuginfo packages are big, and these may take several GiB. If you only "
-                         "need a few, look for them in Packages.") if n >= 20 else
+                         "need a few, look for them in Programs.") if n >= 20 else
                        _("-debuginfo packages are big: they may take a lot of room. If you only need a few, look "
-                         "for them in Packages."))
+                         "for them in Programs."))
             ic = "text-vnd.kde.kcrash-report|applications-development"
         yes = ngettext("Prepare {n} package", "Prepare {n} packages", n).format(n=n)
         return question.confirm(
