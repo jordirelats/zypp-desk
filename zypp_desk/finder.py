@@ -140,7 +140,8 @@ def _task_table(_, pgettext):
             title=_("Update in parts…"),
             summary=_("The same update in 2, 3 or 4 parts, for a disk that is nearly full"),
             words=pgettext("search words", "update upgrade parts pieces small disk space full"),
-            what=_("Like “Update everything…”, but split into parts that are checked one by one before they run."),
+            what=_("The window of “Update everything…”, with “In 2 parts” chosen: each part is downloaded, installed and "
+                   "cleaned up before the next one, so the disk does not fill up."),
             undo=_("Mostly: History keeps what it changed, with “Undo…”. A version no repository has any more "
                    "cannot come back.")),
         "refresh": dict(
@@ -628,9 +629,7 @@ ACTIONS = {
     "update_all": dict(now=_update_everything, now_label=lambda: _("Update everything…"), green=True, opens=True,
                        command=lambda ctx: _routine_text(ctx)),
     "update_parts": dict(now=_go_then("updates", "update_in_parts"), now_label=lambda: _("Update in parts…"),
-                         green=True, command=lambda ctx: _routine_text(ctx),
-                         note=lambda: _("It refreshes the repositories first, then asks in how many parts: nothing "
-                                        "is installed until you answer.")),
+                         green=True, opens=True, command=lambda ctx: _routine_text(ctx)),
     "refresh": dict(now=_go_then("updates", "refresh_and_look"), now_label=lambda: _("Refresh the repositories"),
                     command="zypper -n -v refresh",
                     note=lambda: _("It starts at once, without a question. Nothing is installed.")),

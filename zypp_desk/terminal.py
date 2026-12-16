@@ -271,16 +271,19 @@ class TerminalView(QPlainTextEdit):
         if self.only_problems and kind not in ("error", "warning", "known-info"):
             self._hide(block)
 
-    def _scroll(self):
-        sb = self.verticalScrollBar()
+    def _to_the_end(self):
+        sb = self.verticalScrollBar()  # asked each time: a scroll bar kept in Python may be gone (PySide 6.12)
         sb.setValue(sb.maximum())
+
+    def _scroll(self):
+        self._to_the_end()
         # the last line's height is only known once it is laid out: once more then, or it shows cut in half
         again = getattr(self, "_scroll_again", None)
         if again is None:
             again = self._scroll_again = QTimer(self)
             again.setSingleShot(True)
             again.setInterval(0)
-            again.timeout.connect(lambda: sb.setValue(sb.maximum()))
+            again.timeout.connect(self._to_the_end)
         again.start()
 
 

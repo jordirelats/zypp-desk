@@ -89,6 +89,8 @@ class UpdateJob:
         self.whole = bool(rows) and len(rows) == total  # every row of the list is ticked
         self.late = []  # the kinds the list had not finished looking for (words): they are not in the job
         self.facts = None  # forecast.figures(), or zypper's own simulation (from_simulation)
+        self.room = None  # diskspace.update_room(): the window of a whole update shows it
+        self.pick = None  # in how many parts the window starts with (None: what is best for the disk)
 
     @property
     def repo_names(self):

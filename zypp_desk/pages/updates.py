@@ -24,8 +24,8 @@ import time
 
 from PySide6.QtCore import (QDateTime, QEvent, QLocale, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer,
                             Signal)
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout,
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout,
                                QLabel, QListWidget, QListWidgetItem, QPushButton,
                                QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -38,7 +38,7 @@ from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, prob
                           why_not_simulated)
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
-from ..ui import Card, Chip, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted
+from ..ui import Card, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted
 from .markbar import paint_check
 from . import sources_data
 from .pkgdetails import PackageDetails, table
@@ -659,126 +659,6 @@ def dup_question(parent, res, steps, facts):
     if free_btn is not None:
         free_btn.clicked.connect(lambda: dlg.press("free"))
     dlg.kind = kind
-    return dlg
-
-
-def _number_icon(n, color=GREEN):
-    """A coloured circle with a number in it: the icon of a part ("Part 2 · …")."""
-    pm = QPixmap(64, 64)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(color))
-    p.drawEllipse(4, 4, 56, 56)
-    f = QFont()
-    f.setBold(True)
-    f.setPixelSize(30)
-    p.setFont(f)
-    p.setPen(QColor("white"))
-    p.drawText(QRect(0, 0, 64, 64), Qt.AlignmentFlag.AlignCenter, _n(n))
-    p.end()
-    return QIcon(pm)
-
-
-def _part_names(res, names):
-    """'Firefox, LibreOffice and 39 more.' for the packages of a part (as change_items says it)."""
-    wanted = set(names)
-    hl = highlights([it for it in res.get("groups", {}).get("to-upgrade", []) if it["name"] in wanted])
-    if not hl:
-        hl = sorted(names)[:3]
-    rest = len(names) - len(hl)
-    if rest > 0:
-        return ngettext("{names} and {n} more.", "{names} and {n} more.", rest).format(names=", ".join(hl), n=_n(rest))
-    return ", ".join(hl) + "."
-
-
-def parts_question(parent, res, facts, choices, opts, now, after=(), what=(), system=None):
-    """"Update in parts?" from "Update in parts…": the changes, whether it would fit at once, in how many parts
-    (choices: {number of parts: heaps.plan_in() plan}, 2 when it can), what goes in each one, how to do it in two
-    goes, and the commands. after: the steps that run after the full update (the rest of the routine, then what is
-    ticked that the routine does not update); what: those ticked ones in words. exec() gives 'parts' (yes), 'no'
-    or None; .chosen is the number of parts."""
-    space = facts["space"]
-    hs = human_size
-    counts = sorted(choices)
-    if space["fits"]:
-        need = space["need_all"] if space["same"] else space["growth"]
-        rows = [(GREEN, _("There is room to do it all at once"),
-                 _("It needs about {need} and there are {free} free: it does not need parts, but you can do it in "
-                   "parts anyway.").format(need=hs(need), free=hs(space["root"]["free"])))]
-    else:
-        rows = [(ORANGE, _("There is not enough room to download it all at once"),
-                 ngettext("So it goes in parts: at least {n}.", "So it goes in parts: at least {n}.",
-                          counts[0]).format(n=_n(counts[0])))]
-    status = question.reasons(None, rows)
-
-    chooser = QWidget()
-    ch = QHBoxLayout(chooser)
-    ch.setContentsMargins(0, 2, 0, 2)
-    ch.setSpacing(8)
-    ch.addWidget(question.label(_("In how many parts?"), bold=True, wrap=False))
-    group = QButtonGroup(chooser)
-    group.setExclusive(True)
-    default = 2 if 2 in choices else counts[0]
-    chips = {}
-    for n in counts:
-        c = Chip(_n(n), n == default, chooser)
-        c.setToolTip(ngettext("Do it in {n} part", "Do it in {n} parts", n).format(n=_n(n)))
-        group.addButton(c)
-        ch.addWidget(c)
-        chips[n] = c
-    ch.addWidget(question.label(_("The more parts, the smaller each one, and the more places to stop."),
-                                small=True, muted=True), 1)
-
-    parts_box = QWidget()
-    pv = QVBoxLayout(parts_box)
-    pv.setContentsMargins(0, 0, 0, 0)
-    pv.setSpacing(10)
-
-    dlg = question.Question(
-        parent, _("Update in parts?"), icon_name="system-software-update",
-        items=change_items(res, short=True), extra=[status, chooser, parts_box],
-        means=_("each part is downloaded whole before it is installed: if a download fails, nothing of that part is "
-                "installed, and the computer stays as the part before left it. “Stop now” stops it safely at any "
-                "moment: do the rest another day with “Update everything…”. Until then the computer is half updated: "
-                "better not leave it like that for many days."),
-        commands_=["…"], buttons=[("no", _("Not yet"), False), ("parts", "", True)], width=760,
-        help_topic="update")
-    dlg.chosen = default
-
-    def show(n):
-        dlg.chosen = n
-        plan = choices[n]
-        while pv.count():
-            w = pv.takeAt(0).widget()
-            if w is not None:
-                w.hide()
-                w.setParent(None)
-                w.deleteLater()
-        for i, part in enumerate(plan["parts"], 1):
-            names = part["names"]
-            pv.addWidget(question.item(
-                _number_icon(i),
-                ngettext("Part {i} · {count} package · {size} to download",
-                         "Part {i} · {count} packages · {size} to download", len(names)).format(
-                    i=_n(i), count=_n(len(names)), size=hs(part["download"])),
-                _part_names(res, names), more=sorted(names)))
-        pv.addWidget(question.item(
-            "system-software-update", flow_texts(system)["at_end"],
-            _("It finishes what is left: what cannot be updated on its own, and what changed in the meantime.")))
-        if what:
-            pv.addWidget(extras_item(what))
-        steps = part_steps(plan, opts) + [final_step(now, system)] + list(after)
-        dlg.set_commands([st.display() for st in steps])
-        yes = dlg.buttons["parts"]
-        yes.setText(ngettext("Yes, in {n} part", "Yes, in {n} parts", n).format(n=_n(n)))
-        yes.setToolTip(_("Each part is checked with a simulation first; then they run one after another, and a "
-                         "normal update finishes."))
-
-    for n, c in chips.items():
-        c.toggled.connect(lambda on, k=n: on and show(k))
-    show(default)
     return dlg
 
 
@@ -1622,17 +1502,19 @@ class UpdatesPage(Page):
             return True
         return False
 
-    def open_plan(self, simulated=False, late=None):
+    def open_plan(self, simulated=False, late=None, pick=None):
         """The window that says what the update of what is ticked will do: its steps, and how many packages it adds,
         updates and removes (pages/plan.py). "Yes" does exactly that. simulated: zypper simulates it first. late: the
-        list is not whole yet, and it has been waited for (the window says what is missing)."""
+        list is not whole yet, and it has been waited for (the window says what is missing). pick: in how many parts the
+        window starts with (None: what is best for the disk)."""
         if self._cannot_start():
             return
         if self.up_pending and late is None:
-            self._wait_for_list(simulated)
+            self._wait_for_list(simulated, pick)
             return
         self.show_routine()
         job = self.make_job()
+        job.pick = pick
         job.late = [self._part_words()[k] for k in ("flatpak", "web", "firmware") if k in self.up_pending]
         if not job.rows:
             if not self._tick_rows():
@@ -1648,10 +1530,10 @@ class UpdatesPage(Page):
     def _part_words():
         return {"flatpak": _("Flatpak apps"), "web": _("Programs from the web"), "firmware": _("Firmware")}
 
-    def _wait_for_list(self, simulated):
+    def _wait_for_list(self, simulated, pick=None):
         """Pressed while the list still loads: "everything" is not known yet. Its window opens as soon as it is, or,
         when the web is slow to answer, after a moment, and then it says what is not in it."""
-        self._waiting_list = simulated
+        self._waiting_list, self._waiting_pick = simulated, pick
         self._set_working_out(True)
 
         def go():
@@ -1666,7 +1548,7 @@ class UpdatesPage(Page):
     def _list_ready(self):
         simulated, self._waiting_list = self._waiting_list, None
         self._set_working_out(False)
-        self.open_plan(simulated, late=True)
+        self.open_plan(simulated, late=True, pick=self._waiting_pick)
 
     def _ask_job(self, job, parent=None):
         """The figures of the job (a second or two, in a process of their own), then the window."""
@@ -1679,12 +1561,31 @@ class UpdatesPage(Page):
         if thinking:
             thinking(True, _("Looking at what will happen…"))
 
-        def ready(facts, err):
+        def ready(found, err):
             if thinking:
                 thinking(False)
-            self._plan_ready(job, facts if not err else None, parent)
+            facts, job.room = found if found and not err else (None, None)
+            self._plan_ready(job, facts, parent)
+        self._job_async(self._figures_and_room, job, dict(self.ctx.settings), on_done=ready)
+
+    @staticmethod
+    def _figures_and_room(job, settings, sim=None):
+        """(the figures, the room on the disk for them or None), in a thread. sim: zypper's own simulation, whose
+        figures count."""
         kind, names, args = job.question()
-        self._job_async(forecast.figures, kind, names, args, dict(self.ctx.settings), None, job.clean, on_done=ready)
+        try:
+            facts = forecast.figures(kind, names, args, settings, None, job.clean)
+        except Exception:  # noqa: BLE001 - the window comes without them
+            facts = None
+        if sim is not None:
+            facts = updatejob.from_simulation(sim, facts)
+        room = None
+        if job.whole and job.names is None:
+            try:
+                room = diskspace.update_room(facts)
+            except Exception:  # noqa: BLE001 - the window comes without it
+                room = None
+        return facts, room
 
     def _set_working_out(self, on):
         self._working_out = on
@@ -1696,7 +1597,7 @@ class UpdatesPage(Page):
             self._cannot_start(parent)  # (it says to wait)
             return
         if parent is None and self._ticks_moved:  # ticked or unticked meanwhile: the window is about what is ticked now
-            self.open_plan(late=True)
+            self.open_plan(late=True, pick=job.pick)
             return
         job.facts = facts
         if facts and facts.get("stuck"):
@@ -1736,14 +1637,15 @@ class UpdatesPage(Page):
         self._dup_asking = True  # nothing else may start while the window is open
         try:
             dlg = plan.PlanDialog(parent or self, plan.update_plan(job, simulated), simulated)
-            key = dlg.exec()
+            key, parts = dlg.exec(), dlg.pick
             dlg.deleteLater()
         finally:
             self._dup_asking = False
-        if key == "yes":
+        split = routine.split_for_parts(self.steps) if parts > 1 else None
+        if key == "yes" and split is not None:
+            self._routine_in_parts(split, job, parts, refreshed=simulated)
+        elif key == "yes":
             self.run_job(job, refreshed=simulated)
-        elif key == "parts":
-            self.update_in_parts()
         else:
             if parent is None:  # (asked on the card of a program: this page has nothing to say about it)
                 self._routine_say(_("Nothing has been changed."))
@@ -1789,14 +1691,13 @@ class UpdatesPage(Page):
             self._routine_say(_("zypper found a problem:") + "\n" + "\n".join(res["problems"][:3]), problem=True)
             return
         self._routine_say(_("Simulated: nothing has been changed."))
-        kind, names, args = job.question()  # with the new lists: what is left over afterwards, and the restart
-        self._set_working_out(True)
-        self._job_async(forecast.figures, kind, names, args, dict(self.ctx.settings), None, job.clean,
-                        on_done=lambda f, err: self._simulation_ready(job, res, f if not err else None))
+        self._set_working_out(True)  # with the new lists: what is left over afterwards, the restart, and the disk
+        self._job_async(self._figures_and_room, job, dict(self.ctx.settings), res,
+                        on_done=lambda found, err: self._simulation_ready(job, res, found if not err else None))
 
-    def _simulation_ready(self, job, res, more):
+    def _simulation_ready(self, job, res, found):
         self._set_working_out(False)
-        job.facts = updatejob.from_simulation(res, more)
+        job.facts, job.room = found or (updatejob.from_simulation(res), None)
         self._show_plan(job, simulated=True)
 
     # ------------------------------------------------ the run
@@ -1812,8 +1713,10 @@ class UpdatesPage(Page):
             self._routine_say(_("Wait until the current command finishes."))
             return
         # The usual routine downloads the whole update first ('dup -d'), so it all must fit at once: when the disk is
-        # clearly too full, it asks (statvfs only, at once).
-        if job.names is None and routine.split_for_parts(self.steps) is not None:
+        # clearly too full, it asks (statvfs only, at once). Not when the window has just said how much room there is and
+        # it was chosen there.
+        if job.names is None and not (job.room and job.room["state"] != "over") \
+                and routine.split_for_parts(self.steps) is not None:
             try:
                 low = diskspace.routine_low()[0]
             except Exception:
@@ -2217,9 +2120,8 @@ class UpdatesPage(Page):
 
     # ------------------------------------------------ in parts
     def update_in_parts(self):
-        """"Do it in parts…": the routine with its update split into the number of parts you choose, whatever the
-        free space: the refresh, the simulation, and the question (parts_question). Each part is checked with a
-        simulation before it runs. Always the whole system."""
+        """"Update in parts…" in "What do you want to do?": the window of the whole update, with "In 2 parts"
+        chosen."""
         if self._cannot_start():
             return
         if not self.loaded or getattr(self, "up_pending", None):
@@ -2230,7 +2132,8 @@ class UpdatesPage(Page):
         if split is None:
             self._routine_say(flow_texts()["no_final"])  # (on Leap, “zypper update”)
             return
-        self._routine_in_parts(split, self.make_job(everything=True), choose=True)
+        self.set_all_ticked(True)
+        self.open_plan(pick=2)
 
     @staticmethod
     def _extras_words(rows):
@@ -2247,11 +2150,14 @@ class UpdatesPage(Page):
             out.append(ngettext("{n} program from the web", "{n} programs from the web", n).format(n=n))
         return out
 
-    def _routine_in_parts(self, split, upd, choose=False):
+    def _routine_in_parts(self, split, upd, parts=0, refreshed=False):
         """This run only: the refresh steps of the routine, then the same flow as the dup window with the
-        routine's own dup (simulate, plan the parts, check them, ask), then the rest of the routine. choose
-        ("Do it in parts…"): whatever the free space, you choose the number of parts first, and each part is
-        checked after that. upd: the updatejob.UpdateJob (what comes after the routine)."""
+        routine's own dup (simulate, plan the parts, check them, ask), then the rest of the routine. parts: how many
+        were chosen in the window (it has asked: each part is checked, and they run); 0: as many as the disk needs, and
+        it asks. upd: the updatejob.UpdateJob (what comes after the routine). refreshed: zypper has just looked for what
+        is new."""
+        if refreshed:
+            split = dict(split, pre=[st for st in split["pre"] if not updatejob.is_refresh(st)])
         args, lic = routine.dup_arguments(split["dup"])
         dup = split["dup"]
         kinds = self.routine_kinds()
@@ -2261,7 +2167,7 @@ class UpdatesPage(Page):
                    opts=heaps.update_options(args, lic), parent=self, say=self._routine_say, post=split["post"],
                    done=self._routine_done, routine=True, end=self._parts_end, upd=upd,
                    cancel=lambda: self._routine_say(_("The repositories were refreshed; nothing else has been "
-                                                      "changed.")), choose=choose,
+                                                      "changed.")), parts=parts,
                    extra=[_copy(st) for st in upd.extra], web=list(upd.web), what=what)
         job["resimulate"] = lambda: self._routine_simulate(job)
         if not split["pre"]:
@@ -3431,8 +3337,8 @@ class UpdatesPage(Page):
                         on_done=lambda facts, err: self._facts_ready(job, res, facts if not err else {}))
 
     def _facts_ready(self, job, res, facts):
-        if job.get("choose"):
-            self._choose_parts(job, res, facts)
+        if job.get("parts"):
+            self._plan_parts(job, res, facts)
             return
         plan = facts.get("plan")
         if plan and plan["feasible"]:
@@ -3512,8 +3418,8 @@ class UpdatesPage(Page):
                     cond="always",
                     shown=heaps.shown(["zypper", "--xmlout", "-n", *glob, *args[:i], "--dry-run", "--"], names, _more))
 
-    def _choose_parts(self, job, res, facts):
-        """"Update in parts…": the plans for 2, 3 and 4 parts (in a thread: rpm), then the question."""
+    def _plan_parts(self, job, res, facts):
+        """In the parts chosen in the window: what goes in each one (in a thread: rpm)."""
         space = facts.get("space")
         if not space:
             self._job_end(job, _("The free space could not be read, so the update cannot be split into parts. "
@@ -3521,50 +3427,32 @@ class UpdatesPage(Page):
             return
         self._dup_asking = True
         job["say"](_("Working out the parts…"))
-        self._job_async(self._plans_in, res, space,
-                        on_done=lambda plans, err: self._parts_chosen(job, res, facts, plans or {}, err))
+        # (every part is simulated before it runs, so its size is sure: less room to spare is enough)
+        space = dict(space, margin=min(space["margin"], diskspace.spare(space["root"]["total"])))
+        self._job_async(heaps.plan_in, res, space, job["parts"],
+                        on_done=lambda p, err: self._parts_planned(job, res, facts, space, p, err))
 
-    @staticmethod
-    def _plans_in(res, space):
-        est = heaps.estimates(res, snapshots=space["snapshots"])
-        return {n: heaps.plan_in(res, space, n, est=est) for n in heaps.CHOICES}
-
-    def _parts_chosen(self, job, res, facts, plans, err):
-        """The question; yes: the chosen plan is checked part by part (simulations), then it runs."""
+    def _parts_planned(self, job, res, facts, space, p, err):
+        """Every part is checked with a simulation, then they run. When it cannot be split: all at once if it fits (it was
+        asked for in parts, but there is nothing to split), else the question that says why, and what can be done."""
         self._dup_asking = False
         if err is not None:
             self._job_end(job, _("The parts could not be worked out: {error}").format(error=err))
             return
-        # one choice per number of parts that really comes out (on a nearly full disk 2 may give 4)
-        choices = {}
-        for n in heaps.CHOICES:
-            p = plans.get(n)
-            if p and p["feasible"] and len(p["parts"]) >= 2:
-                choices.setdefault(len(p["parts"]), p)
-        if not choices:
-            if facts.get("plan") is not None:
-                self._ask(job, res, facts)  # the disk is too full even in parts: that question says why
-            else:
-                self._job_end(job, _("This update is too small to split into parts: “Update everything…” does it at "
-                                     "once. The repositories were refreshed; nothing else has been changed."))
+        note = self.ctx.terminal.view.note
+        if p and p["feasible"] and len(p["parts"]) >= 2:
+            n = len(p["parts"])
+            if n != job["parts"]:  # on a nearly full disk 2 may give 4
+                note(ngettext("With the room there is on the disk, it goes in {n} part.",
+                              "With the room there is on the disk, it goes in {n} parts.", n).format(n=_n(n)), "info")
+            space = dict(space, part_cap=p["part_cap"])  # a plan made again by review() keeps the size
+            self._check_parts(job, res, dict(facts, space=space, plan=p), p, {})
             return
-        self._dup_asking = True
-        try:
-            dlg = parts_question(job["parent"], res, facts, choices, job["opts"], job["now"],
-                                 after=self._job_after(job) if job["routine"] else [], what=job.get("what") or [],
-                                 system=distro.kind())
-            key = dlg.exec()
-            n = dlg.chosen
-            dlg.deleteLater()
-        finally:
-            self._dup_asking = False
-        if key != "parts" or n not in choices:
-            job["cancel"]()
-            job["end"]()
+        if facts["space"]["fits"]:
+            note(_("What is new cannot be split into parts, and it fits on the disk: it is done all at once."), "info")
+            self._run_job(job, list(job.get("before") or []) + [job["now"]], flow_texts()["now"])
             return
-        p = choices[n]
-        space = dict(facts["space"], part_cap=p["part_cap"])  # a plan made again by review() keeps the size
-        self._check_parts(job, res, dict(facts, space=space, plan=p), p, {})
+        self._ask(job, res, dict(facts, plan=facts.get("plan") or p))
 
     def _check_parts(self, job, res, facts, p, sims):
         """Simulate every part of plan p that is not simulated yet, all in one run (dry runs: nothing changes, and
@@ -3627,7 +3515,7 @@ class UpdatesPage(Page):
             self._job_end(job, _("zypper could not simulate a part of the update, so nothing has been changed:")
                           + "\n" + str(out["plan"].get("error") or "")[:600])
             return
-        if job.get("choose"):
+        if job.get("parts"):
             # you already chose the parts: each one is checked, so they run (or it says why they cannot)
             if out["action"] == "run":
                 self._run_parts(job, out["plan"])

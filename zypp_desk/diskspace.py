@@ -385,6 +385,70 @@ def assess(result, snapshots=None, root=None, cache=None, sizes=None, free_info=
                 free=free_info, fits_after_free=fits_after, short=short)
 
 
+# ------------------------------------------------------------------ all at once, or in 2, 3 or 4 parts
+PARTS = (2, 3, 4)
+WORTH_PARTS = 10  # packages: a smaller update is not split (there is nothing to gain)
+
+
+def spare(total):
+    """The room kept free when the sizes are sure enough: a small update, or parts, each one simulated before it runs."""
+    return min(margin(total), GiB)
+
+
+def update_room(facts, keeps=None, root=None, cache=None, snapshots=None, sizes=None):
+    """What the window of an update says of the disk, before anything is simulated. facts: the figures of
+    forecast.figures() or updatejob.from_simulation(), or None when they are not known. To be called in a thread
+    (with snapshots, it asks rpm). None when the free space cannot be read. A dict:
+      root, cache, same   the disk of / (fs_info), the one of the downloads, and whether they are the same one
+      known               the figures are known: need and state say something
+      need                {1: bytes, 2: …}: the room it takes while it runs, all at once and in that many parts, on
+                          the disk of the downloads. In parts, what is downloaded for one is deleted before the next
+                          one, and what the system grows stays
+      grows               what the system grows on /, when that is another disk (else it is in need)
+      state               "fits"; "tight" (it fits, without the room Zypp Desk likes to keep free); "over" (it does
+                          not fit); not known: "fits" or "tight", as the routine sees it (routine_low)
+      splits              it is worth offering parts
+      best                how many parts are best: 1 when it fits
+      works               {1: True, …}: whether it fits in that many parts, with the room to spare
+      keeps               every repository keeps what it downloads: parts save nothing"""
+    root = root or fs_info(ROOT)
+    if not root:
+        return None
+    cache = cache or fs_info(ZYPP_CACHE) or root
+    out = dict(root=root, cache=cache, same=same_fs(root, cache), keeps=False)
+    if not facts or not facts.get("ok"):
+        low = routine_low(root, cache, snapshots)[0]
+        return dict(out, known=False, need={}, grows=0, works={}, state="tight" if low else "fits", splits=True,
+                    best=2 if low else 1)
+    if keeps is None:
+        from . import heaps
+        keeps = heaps.kept_repos()[0]
+    changed = [dict(name=c[0]) for c in facts.get("changed") or []]
+    gone = [dict(name=c[0]) for c in facts.get("removed") or []]
+    whole = assess(dict(download=facts.get("download") or 0, disk=facts.get("disk") or 0,
+                        groups={"to-upgrade": changed, "to-remove": gone}),
+                   snapshots, root, cache, sizes,
+                   dict(cache=dict(bytes=0, files=0, planned_bytes=0, readable=True),
+                        kernels=dict(count=0, bytes=0, items=[]), bytes=0, steps=[]))
+    growth, download = whole["growth"], whole["download"]
+    need, works = {}, {}
+    for n in (1,) + PARTS:
+        dl = download if keeps else -(-download // n)
+        need[n] = dl + (growth if out["same"] else 0)
+        keep = spare if n > 1 or growth + download <= GiB else margin
+        m, mc = keep(root["total"]), margin(cache["total"])
+        works[n] = root["free"] >= need[n] + m if out["same"] else \
+            root["free"] >= growth + m and cache["free"] >= dl + mc
+    enough = cache["free"] >= need[1] and (out["same"] or root["free"] >= growth)
+    state = "fits" if works[1] else "tight" if enough else "over"
+    splits = bool(download) and not keeps and len(changed) + len(facts.get("new") or []) >= WORTH_PARTS
+    if state == "fits" or not splits or whole["fits_tight"] and not any(works.values()):
+        best = 1
+    else:
+        best = next((n for n in PARTS if works[n]), PARTS[-1])
+    return dict(out, known=True, need=need, grows=0 if out["same"] else growth, works=works, state=state, splits=splits, best=best, keeps=keeps)
+
+
 # ------------------------------------------------------------------ the routine (no simulation)
 def routine_threshold(snapshots):
     return ROUTINE_MIN_FREE_SNAPSHOTS if snapshots else ROUTINE_MIN_FREE

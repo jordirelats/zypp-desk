@@ -316,9 +316,6 @@ def plan(result, space, info=None, kept=None, snapshots=None, est=None, exclude=
     return _finish(out)
 
 
-CHOICES = (2, 3, 4)  # the numbers of parts "Update in parts…" offers
-
-
 def plan_in(result, space, n, est=None, info=None, kept=None):
     """The update in about n parts, also when it fits at once (you chose it): no part needs more than an n-th of
     the whole (a little more when that leaves too many parts); a group of related packages bigger than that goes

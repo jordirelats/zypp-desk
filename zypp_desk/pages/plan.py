@@ -18,21 +18,19 @@ The figures come from zypper's solver, asked without a password (forecast.py), o
 they cannot be known (another computer, no python3-solv), the window says so instead of guessing.
 """
 
-import html
 import time
 
 from PySide6.QtCore import QDateTime, QLocale, Qt
 from PySide6.QtGui import QColor, QPainter, QPixmap
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from .. import question, routine
+from .. import diskspace, heaps, question, routine
 from ..i18n import _, ngettext
 from ..runner import zypper_subcommand
 from ..simulation import human_size
 from ..style import BLUE, GREEN, ORANGE
-from ..ui import mono
+from ..ui import Chip, icon, mono
 from ..updatejob import REFRESH
-from .programlist import keyboard_link
 from .updates import _n, join_list, names_text
 
 GREY = "#7f8c8d"
@@ -139,6 +137,7 @@ def _folded(closed, opened, text):
     row.addStretch(1)
     v.addLayout(row)
     v.addWidget(body)
+    w.body = body
     return w
 
 
@@ -164,9 +163,11 @@ class PlanDialog(question.Question):
     """plan: what update_plan(), install_plan()… give: dict(kind "update" | "install" | "remove", title, sim_title,
     lead, steps [(title, what it means)], facts (forecast.figures(), or None when they are not known), also (names
     updated outside zypper), notes, after (a sentence in a blue box), danger [(title, text)] (red boxes: it would do
-    more than what was asked for), commands, yes (the green button), never (it cannot be done from here), parts (the link
-    "Do it in parts instead…")). simulated: the window of the simulation, whose green button does what it shows, with no
-    other question. exec(): "yes", "no", "parts" or None."""
+    more than what was asked for), commands, yes (the green button), never (it cannot be done from here), room
+    (diskspace.update_room(): the box with the room on the disk, and whether to do it all at once or in parts), ways
+    ({n: dict(steps, commands, yes)}: what the window says for that many parts), pick (the parts to start with)).
+    simulated: the window of the simulation, whose green button does what it shows, with no other question. exec(): "yes",
+    "no" or None; .pick is in how many parts (1: all at once)."""
 
     def __init__(self, parent, plan, simulated=False):
         facts = plan.get("facts") or {}
@@ -174,7 +175,12 @@ class PlanDialog(question.Question):
         items = [question.box("error", text, head) for head, text in plan.get("danger") or []]
         if simulated and not items:
             items.append(simulated_tag())
-        items.append(steps_frame(plan["steps"]))
+        self.pick, self._ways = 1, plan.get("ways") or {}
+        self._steps = QWidget()
+        sv = QVBoxLayout(self._steps)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.addWidget(steps_frame(plan["steps"]))
+        items.append(self._steps)
         new = [x[0] for x in facts.get("new") or []]
         changed = [x[0] for x in facts.get("changed") or []] + list(plan.get("also") or [])
         replaced, clean = [x[0] for x in facts.get("removed") or []], [x[0] for x in facts.get("clean") or []]
@@ -192,6 +198,10 @@ class PlanDialog(question.Question):
         if known and not simulated and facts.get("lists") and time.time() - facts["lists"] > OLD_LISTS_S:
             items.append(_note(_("These figures are from the lists of {when}. Zypp Desk looks for what is new first, so "
                                  "there may be a few more.").format(when=_when(facts["lists"]))))
+        self.room_box = None
+        if plan.get("room"):
+            self.room_box = RoomBox(plan["room"], bool(self._ways), plan.get("pick"))
+            items.append(self.room_box)
         if plan.get("after"):
             items.append(question.box("info", plan["after"]))
         if known and facts.get("restart"):
@@ -208,19 +218,11 @@ class PlanDialog(question.Question):
             total = len(new) + len(changed) + len(removed)
             fh.addWidget(_folded(ngettext("▸ Show the package", "▸ Show the {n} packages", total).format(n=_n(total)),
                                  _("▾ Hide the packages"), _listing(facts, plan.get("also") or [])))
+        self._commands = None
         if plan.get("commands"):
-            fh.addWidget(_folded(_("▸ Show zypper's commands"), _("▾ Hide zypper's commands"), "\n".join(
-                f"{i}. {c}" if len(plan["commands"]) > 1 else c for i, c in enumerate(plan["commands"], 1))))
-        self.parts_link = None
-        if plan.get("parts") and not simulated:
-            self.parts_link = QLabel('<a href="parts" style="color:%s; text-decoration:none">%s</a>' % (
-                BLUE, html.escape(_("Do it in parts instead…"))))
-            self.parts_link.setToolTip(_("Lets you choose in how many parts the update is done, each one whole before "
-                                         "the next. Useful when the disk is nearly full. It asks again first."))
-            self.parts_link.setContentsMargins(3, 1, 0, 0)
-            keyboard_link(self.parts_link, _("Do it in parts instead…"))
-            self.parts_link.linkActivated.connect(lambda _h: self.press("parts"))
-            fh.addWidget(self.parts_link)
+            self._commands = _folded(_("▸ Show zypper's commands"), _("▾ Hide zypper's commands"),
+                                     _numbered(plan["commands"]))
+            fh.addWidget(self._commands)
         items.append(self.folds)
         title = plan["sim_title"] if simulated else plan["title"]
         icons = {"update": "system-software-update", "install": "package-new|list-add",
@@ -232,6 +234,147 @@ class PlanDialog(question.Question):
                 [] if plan.get("never") else
                 # never green when it would do more than what was asked for
                 [("yes", plan["yes"], not plan.get("danger"), "\n".join(plan.get("commands") or []))]))
+        if self.room_box is not None:
+            self.room_box.on_pick = self._picked
+            self._picked(self.room_box.pick)
+
+    def _picked(self, n):
+        """All at once, or in n parts: the steps, the commands and the green button say it."""
+        way = self._ways.get(n)
+        if way is None or n == self.pick:
+            return
+        self.pick = n
+        lay = self._steps.layout()
+        old, new = lay.itemAt(0).widget(), steps_frame(way["steps"])
+        lay.replaceWidget(old, new)
+        old.hide()
+        old.setParent(None)
+        old.deleteLater()
+        if self._commands is not None:
+            self._commands.body.setText(_numbered(way["commands"]))
+        if "yes" in self.buttons:
+            self.buttons["yes"].setText(way["yes"])
+            self.buttons["yes"].setToolTip("\n".join(way["commands"]))
+        self.refit()
+
+
+def _numbered(cmds):
+    return "\n".join(f"{i}. {c}" if len(cmds) > 1 else c for i, c in enumerate(cmds, 1))
+
+
+class RoomBox(question.QFrame):
+    """The room on the disk for the update, and how to do it: all at once, or in 2, 3 or 4 parts, when there is little.
+    room: diskspace.update_room(); ways: the parts can be chosen; pick: the parts to start with (None: what is best).
+    on_pick(n) is called when another one is chosen."""
+
+    def __init__(self, room, ways=True, pick=None):
+        super().__init__()
+        self.room, self.on_pick = room, None
+        choose = ways and room["splits"]
+        self.pick = (pick or room["best"]) if choose else 1
+        if self.pick == 1 and room["state"] == "over" and choose:
+            self.pick = room["best"]
+        self.setObjectName("planroom")
+        c = QColor(ORANGE)
+        self.setStyleSheet(
+            "QFrame#planroom { background: rgba(%d, %d, %d, 0.08); border: 1px solid rgba(%d, %d, %d, 0.40); "
+            "border-radius: 10px; }" % ((c.red(), c.green(), c.blue()) * 2) if room["state"] != "fits" else
+            "QFrame#planroom { background: palette(base); border: 1px solid rgba(127, 140, 141, 0.35); "
+            "border-radius: 10px; }")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(14, 10, 14, 11)
+        v.setSpacing(6)
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        pic = QLabel()
+        pic.setPixmap(icon("drive-harddisk").pixmap(22, 22))
+        head.addWidget(pic, 0, Qt.AlignmentFlag.AlignTop)
+        words = QVBoxLayout()
+        words.setSpacing(1)
+        title, detail = self._words(choose, bool(pick and pick > 1))
+        words.addWidget(question.label(title, bold=True))
+        words.addWidget(question.label(detail, small=True, muted=True))
+        head.addLayout(words, 1)
+        v.addLayout(head)
+        disk = room["cache"]  # where it downloads: what changes with the parts
+        self.bar = question.Bar(disk["used"], room["need"].get(self.pick, 0), disk["used"] + disk["free"])
+        v.addWidget(self.bar)
+        self.chips, self.say = {}, None
+        if not choose:
+            return
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 3, 0, 0)
+        row.setSpacing(8)
+        row.addWidget(question.label(_("How do you want to do it?"), bold=True, wrap=False))
+        group = QButtonGroup(self)
+        group.setExclusive(True)
+        for n in (1,) + diskspace.PARTS:
+            text = _("All at once") if n == 1 else ngettext("In {n} part", "In {n} parts", n).format(n=_n(n))
+            chip = Chip(text, n == self.pick, self)
+            chip.setAccessibleName(f'{_("How do you want to do it?")} {text}')
+            if n == 1 and room["state"] == "over":
+                chip.setEnabled(False)
+                chip.setToolTip(_("There is not enough room on the disk to do it all at once."))
+            else:
+                chip.setToolTip(self._say(n))
+            chip.toggled.connect(lambda on, k=n: on and self._choose(k))
+            question.enter_presses(chip)  # Enter chooses it, as Space does (it changes nothing yet)
+            group.addButton(chip)
+            row.addWidget(chip)
+            self.chips[n] = chip
+        row.addStretch(1)
+        v.addLayout(row)
+        self.say = question.label(self._say(self.pick), small=True, muted=True)
+        v.addWidget(self.say)
+
+    def _words(self, choose, asked):
+        r, hs = self.room, human_size
+        free = hs(r["cache"]["free"])
+        better = r["best"] if choose and r["best"] > 1 else 0
+        if not r["known"]:
+            title = _("There is little room on the disk") if r["state"] != "fits" else _("Room on the disk")
+            detail = _("There are {free} free. How much this update takes is only known when zypper looks.").format(
+                free=free)
+        else:
+            title = {"fits": _("There is room on the disk"), "tight": _("The disk is nearly full"),
+                     "over": _("It does not fit on the disk all at once")}[r["state"]]
+            need = r["need"][1]
+            detail = _("All at once it takes {need}, and there are {free} free.").format(need=hs(need), free=free) \
+                if need >= diskspace.MiB else _("It takes no more room, and there are {free} free.").format(free=free)
+        if not r["same"]:
+            detail += " " + _("That is on the disk of {folder}, where the downloads go. On the system disk it takes "
+                              "{need} more, and there are {free} free.").format(
+                folder=r["cache"]["mount"], need=hs(r["grows"]), free=hs(r["root"]["free"]))
+        if better and r["known"] and not r["works"].get(better):
+            detail += " " + _("Even in parts there may not be enough: then Zypp Desk says it before it installs "
+                              "anything, and how to free up space.")
+        elif better:
+            detail += " " + ngettext("Better in {n} part.", "Better in {n} parts.", better).format(n=_n(better))
+        elif r["keeps"] and (asked or r["state"] != "fits"):
+            detail += " " + _("Doing it in parts would save nothing: your repositories keep what they download.")
+        elif asked and not choose:
+            detail += " " + _("It is a small update, so it is done all at once.")
+        return title, detail
+
+    def _say(self, n):
+        """What doing it in n parts means, in a line."""
+        if n == 1:
+            return _("It downloads everything and then installs it.")
+        text = _("It downloads and installs the first half, deletes what it downloaded, and then does the other half.") \
+            if n == 2 else _("It downloads and installs the first part, deletes what it downloaded, and goes on with the "
+                             "next one.")
+        size = self.room["need"].get(n)
+        if size and size >= diskspace.MiB:
+            text += " " + _("It takes about {size} at most.").format(size=human_size(size))
+        return text
+
+    def _choose(self, n):
+        self.pick = n
+        self.say.setText(self._say(n))
+        self.bar.extra = self.room["need"].get(n, 0)
+        self.bar.update()
+        if self.on_pick:
+            self.on_pick(n)
 
 
 def _when(ts):
@@ -304,8 +447,21 @@ def _download_words(job, facts):
     return title, detail
 
 
-def job_steps(job, simulated=False):
-    """What the job will do: [(title, what it means)], in the order it runs."""
+def _parts_words(parts, facts):
+    """(title, what it means) of the two steps of an update in parts: they are worked out, then done."""
+    moved = len(facts.get("new") or []) + len(facts.get("changed") or []) if facts.get("ok") else 0
+    title = ngettext("Update in {n} part", "Update in {n} parts", parts).format(n=_n(parts))
+    if moved:
+        title = ngettext("{what}: {n} package", "{what}: {n} packages", moved).format(what=title, n=_n(moved))
+    size = facts.get("download") if facts.get("ok") else 0
+    detail = _("It downloads and installs one part, deletes what it downloaded, and goes on with the next one.")
+    return [(ngettext("Work out the {n} part", "Work out the {n} parts", parts).format(n=_n(parts)),
+             _("zypper simulates each one first: if they cannot be done, nothing is installed.")),
+            (title, (_("{size} in all.").format(size=human_size(size)) + " " if size else "") + detail)]
+
+
+def job_steps(job, simulated=False, parts=1):
+    """What the job will do: [(title, what it means)], in the order it runs. parts: in how many parts."""
     facts = job.facts or {}
     changed = len(facts.get("changed") or []) if facts.get("ok") else 0
     out, seen = [], set()
@@ -321,6 +477,10 @@ def job_steps(job, simulated=False):
         if sub in REFRESH:
             add("refresh", _("Look for what is new"), _("Done a moment ago, for this simulation.") if simulated else
                 _("It asks the repositories for today's lists."))
+        elif parts > 1 and st.program == "zypper" and (routine.is_download_only(st) or sub in (
+                "patch", "dup", "dist-upgrade", "up", "update")):
+            for k, words in enumerate(_parts_words(parts, facts)):
+                add(f"parts{k}", *words)
         elif st.program == "zypper" and routine.is_download_only(st):
             if sub == "patch":
                 add("patch-download", _("Download the patches"), _("If a download fails, nothing is installed."))
@@ -391,8 +551,19 @@ def _known_first(names):
     return first + [x for x in names if x not in first]
 
 
+def _parts_commands(job, split, parts):
+    """The commands of the update in parts, before the packages of each part are known."""
+    args, lic = routine.dup_arguments(split["dup"])
+    part = ["zypper", "-n", "-v", *heaps.update_options(args, lic)["globals"],
+            *heaps.part_args([], heaps.update_options(args, lic)), "…"]
+    return ([st.display() for st in split["pre"]] + [" ".join(["zypper --xmlout -n", *args, "--dry-run"])]
+            + [" ".join(part) + "  " + _("(part {i} of {n})").format(i=_n(i), n=_n(parts)) for i in range(1, parts + 1)]
+            + [split["dup"].display()] + [st.display() for st in split["post"] + job.extra])
+
+
 def update_plan(job, simulated=False):
-    """What the window says of an updatejob.UpdateJob, with its figures (job.facts)."""
+    """What the window says of an updatejob.UpdateJob, with its figures (job.facts) and the room on the disk
+    (job.room)."""
     facts = job.facts or {}
     n = len(job.rows)
     rest = job.total - n
@@ -421,6 +592,13 @@ def update_plan(job, simulated=False):
                        n).format(n=_n(n))
         yes = ngettext("Update the ticked one", "Update the {n} ticked", n).format(n=_n(n))
     steps = job.run_steps(refreshed=simulated)
+    split = routine.split_for_parts(job.steps) if job.whole and job.names is None else None
+    ways = {}
+    if split is not None and job.room and job.room["splits"]:
+        ways = {k: dict(steps=job_steps(job, simulated, k), commands=_parts_commands(job, split, k),
+                        yes=ngettext("Update in {n} part", "Update in {n} parts", k).format(n=_n(k)))
+                for k in diskspace.PARTS}
+        ways[1] = dict(steps=job_steps(job, simulated), commands=[_short_command(st) for st in steps], yes=yes)
     return dict(
         kind="update", title=title, sim_title=sim, yes=yes, facts=job.facts, also=flat + list(job.web), notes=notes,
         lead=_("Updating brings up to date what you already have and, at the end, leaves it clean.") if job.clean else
@@ -431,7 +609,7 @@ def update_plan(job, simulated=False):
             "The other {n} stay as they are until the next whole update.", rest).format(n=_n(rest)),
         commands=[_short_command(st) for st in steps],
         password=any(st.root for st in steps) or bool(job.web),
-        parts=job.whole and routine.split_for_parts(job.steps) is not None,
+        room=job.room if split is not None else None, ways=ways, pick=job.pick,
         no_figures=not job.zypper)  # only Flatpak apps, firmware or the web: zypper has nothing to count
 
 
