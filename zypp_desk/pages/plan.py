@@ -30,7 +30,7 @@ from ..runner import zypper_subcommand
 from ..simulation import human_size
 from ..style import BLUE, GREEN, ORANGE
 from ..ui import Chip, FlowLayout, discard, icon, mono
-from ..updatejob import REFRESH
+from ..updatejob import REFRESH, and_more, short_name, update_words
 from .updates import _n, join_list, names_text
 
 GREY = "#7f8c8d"
@@ -449,8 +449,8 @@ def _download_words(job, facts):
         return title, _("Everything is already downloaded.")
     detail = _("{size}. If a download fails, nothing is installed.").format(size=human_size(size))
     if job.names is not None:
-        more = moved - len(job.names)
-        if more > 0:  # why five when three are ticked
+        more = len(job.with_them)
+        if more:  # why five when three are ticked
             detail = ngettext("What you ticked and {n} package it needs.", "What you ticked and {n} packages it needs.",
                               more).format(n=_n(more)) + " " + detail
     return title, detail
@@ -500,10 +500,11 @@ def job_steps(job, simulated=False, parts=1):
             add("patch", _("Install the patches"), _("The corrections of openSUSE, the security ones among them."))
         elif sub in ("dup", "dist-upgrade", "up", "update"):
             if job.names is not None:
-                n = len(job.names)
-                title = _("Update only {name}").format(name=job.names[0]) if n == 1 else \
+                n, more = len(job.names), job.with_them
+                title = update_words(n, job.names[0], len(more)) if more else \
+                    _("Update only {name}").format(name=job.names[0]) if n == 1 else \
                     ngettext("Update only the ticked one", "Update only the {n} ticked", n).format(n=_n(n))
-                detail = names_text([dict(name=x) for x in job.names]) if n > 1 else ""
+                detail = names_text([dict(name=x) for x in job.names + more]) if n + len(more) > 1 else ""
             else:
                 title = ngettext("Update the whole system: {n} package", "Update the whole system: {n} packages",
                                  moved).format(n=_n(moved)) if moved else _("Update the whole system")
@@ -576,7 +577,7 @@ def update_plan(job, simulated=False):
     (job.room)."""
     facts = job.facts or {}
     n = len(job.rows)
-    rest = job.total - n
+    rest = job.rest
     notes = []
     stuck = facts.get("stuck") or []
     if stuck:
@@ -589,7 +590,18 @@ def update_plan(job, simulated=False):
     flat = [r.get("title") or r["name"] for r in job.rows if r["kind"] in ("flatpak", "firmware")]
     one = job.rows[0].get("title") or job.rows[0]["name"] if n == 1 else ""
     single = one if len(one) <= 24 else ""
-    if job.whole:
+    more = len(job.with_them)
+    if more and not job.whole:  # what is ticked needs others: the title and the button count them, as the figures do
+        title = _("Update {name}?").format(name=and_more(one, more)) if n == 1 else ngettext(
+            "Update the {m} ticked and {n} more?", "Update the {m} ticked and {n} more?", more).format(
+            m=_n(n), n=_n(more))
+        sim = ngettext("Simulation of the update of {name} and {n} more",
+                       "Simulation of the update of {name} and {n} more", more).format(
+            name=short_name(one), n=_n(more)) if n == 1 else ngettext(
+            "Simulation of the update of the {m} ticked and {n} more",
+            "Simulation of the update of the {m} ticked and {n} more", more).format(m=_n(n), n=_n(more))
+        yes = update_words(n, one, more)
+    elif job.whole:
         title, sim, yes = (_("Update the whole computer?"), _("Simulation of the update of the whole computer"),
                            _("Update everything"))
     elif single:

@@ -91,10 +91,26 @@ class UpdateJob:
         self.facts = None  # forecast.figures(), or zypper's own simulation (from_simulation)
         self.room = None  # diskspace.update_room(): the window of a whole update shows it
         self.pick = None  # in how many parts the window starts with (None: what is best for the disk)
+        self.listed = set()  # the packages of the list, ticked or not
 
     @property
     def repo_names(self):
         return [r["name"] for r in self.rows if r["kind"] == "repo"]
+
+    @property
+    def with_them(self):
+        """The packages that are not ticked and change too, because a ticked one needs them (known with the figures).
+        The window, its button, the band and the history count them: "kate and 1 more"."""
+        f = self.facts or {}
+        if self.names is None or not f.get("ok"):
+            return []
+        asked = set(self.names)
+        return list(dict.fromkeys(x[0] for k in ("changed", "new") for x in f.get(k) or [] if x[0] not in asked))
+
+    @property
+    def rest(self):
+        """How many rows of the list stay as they are."""
+        return max(0, self.total - len(self.rows) - len(self.listed.intersection(self.with_them)))
 
     @property
     def zypper(self):
@@ -190,7 +206,9 @@ def make(steps, rows, ticked, kinds, clean, extra_steps):
         # not the update itself: when only one of these fails, the notice at the end is not red
         st.optional = True
         st.extra = True
-    return UpdateJob(ticked, len(rows), names, out, extra, [r["name"] for r in of(ticked, "web")], clean)
+    job = UpdateJob(ticked, len(rows), names, out, extra, [r["name"] for r in of(ticked, "web")], clean)
+    job.listed = {r["name"] for r in of(rows, "repo")}
+    return job
 
 
 # ------------------------------------------------------------------ the figures
@@ -248,8 +266,31 @@ def update_name():
     return PhaseName(pgettext("phase", "Update everything"), pgettext("phase-short", "Update"))
 
 
-def ticked_name(names):
-    if len(names) == 1 and len(names[0]) <= 24:
+NAME_MAX = 24  # a longer name does not fit in a button or in a box
+
+
+def short_name(name):
+    return name if len(name) <= NAME_MAX else name[:NAME_MAX - 1] + "…"
+
+
+def and_more(name, more):
+    """"kate and 2 more": what is ticked and how many packages go with it (a button, a title)."""
+    return ngettext("{names} and {n} more", "{names} and {n} more", more).format(names=short_name(name), n=_n(more))
+
+
+def update_words(n, name, more):
+    """"Update kate and 1 more", "Update the 3 ticked and 2 more": the green button and the step of the window."""
+    if n == 1:
+        return pgettext("phase", "Update {name}").format(name=and_more(name, more))
+    return ngettext("Update the {m} ticked and {n} more", "Update the {m} ticked and {n} more", more).format(
+        m=_n(n), n=_n(more))
+
+
+def ticked_name(names, more=0):
+    if more:
+        return PhaseName(update_words(len(names), names[0], more),
+                         pgettext("phase-short", "Update {n}").format(n=_n(len(names) + more)))
+    if len(names) == 1 and len(names[0]) <= NAME_MAX:
         return PhaseName(pgettext("phase", "Update {name}").format(name=names[0]), pgettext("phase-short", "Update"))
     return PhaseName(ngettext("Update the ticked one", "Update the {n} ticked", len(names)).format(n=_n(len(names))),
                      pgettext("phase-short", "Update {n}").format(n=_n(len(names))))
@@ -294,4 +335,4 @@ def name_phases(steps, job):
             st.phase = download_name(down) if sub != "patch" else PhaseName(pgettext("phase", "Download the patches"),
                                                                               pgettext("phase", "Download"))
         elif sub in ("dup", "dist-upgrade", "up", "update"):
-            st.phase = ticked_name(job.names) if job.names is not None else update_name()
+            st.phase = ticked_name(job.names, len(job.with_them)) if job.names is not None else update_name()

@@ -1431,16 +1431,13 @@ class UpdatesPage(Page):
         elif n == 1 and len(on[0]["name"]) <= NAME_MAX:
             run = _("Update only {name}…").format(name=on[0]["name"])
             sim = _("Simulate the update of {name}…").format(name=on[0]["name"])
-            say = ngettext("It updates only {name} and what it needs. The other one stays as it is.",
-                           "It updates only {name} and what it needs. The other {n} stay as they are.",
-                           total - 1).format(name=on[0]["name"], n=_n(total - 1))
+            # (how many stay is said in the window: here it is not known yet what it needs)
+            say = _("It updates only {name} and what it needs. The rest stays as it is.").format(name=on[0]["name"])
         elif n:
             run = ngettext("Update only the ticked one…", "Update only the {n} ticked…", n).format(n=_n(n))
             sim = ngettext("Simulate the update of the ticked one…", "Simulate the update of the {n} ticked…",
                            n).format(n=_n(n))
-            say = ngettext("It updates only what is ticked and what it needs. The other one stays as it is.",
-                           "It updates only what is ticked and what it needs. The other {n} stay as they are.",
-                           total - n).format(n=_n(total - n))
+            say = _("It updates only what is ticked and what it needs. The rest stays as it is.")
         else:
             run, sim, say = _("Update everything…"), _("Simulate the update…"), _("Tick what you want to update.")
         busy = self.ctx.runner.busy or self._running or self._flow_busy()
@@ -1506,6 +1503,7 @@ class UpdatesPage(Page):
         job = updatejob.UpdateJob(rows, len(self._tick_rows()), list(names), updatejob.named_steps(self.steps, names),
                                   [], [], self._clean_wanted())
         job.whole = False
+        job.listed = {r["name"] for r, _on in self._tick_rows() if r["kind"] == "repo"}
         self._ask_job(job, parent)
 
     def update_flatpak(self, app, title, installation, parent=None):
@@ -1808,6 +1806,12 @@ class UpdatesPage(Page):
         """The job in words, for the band at the top, the terminal and the history."""
         if job is None or job.whole or job.names is None and not job.rows:
             return _("Updating the whole computer")
+        n, more = len(job.rows), len(job.with_them)
+        if more:  # ("Updating kate and 1 more")
+            return ngettext("Updating {name} and {n} more", "Updating {name} and {n} more", more).format(
+                name=updatejob.short_name(job.rows[0]["name"]), n=_n(more)) if n == 1 else \
+                ngettext("Updating the {m} ticked and {n} more", "Updating the {m} ticked and {n} more", more).format(
+                    m=_n(n), n=_n(more))
         if len(job.rows) == 1 and len(job.rows[0]["name"]) <= 24:
             return _("Updating {name}").format(name=job.rows[0]["name"])
         return ngettext("Updating the ticked one", "Updating the {n} ticked", len(job.rows)).format(n=_n(len(job.rows)))
