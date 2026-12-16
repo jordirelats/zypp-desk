@@ -798,7 +798,7 @@ class FindPanel(QWidget):
 
     # ------------------------------------------------------------ typing
     def _typed(self, text):
-        self.text = text.strip()
+        self.text = finder.meant(self.ctx, text)  # ("install vlc" looks for vlc)
         if not self.text:
             self._local_timer.stop()
             self._pkg_timer.stop()

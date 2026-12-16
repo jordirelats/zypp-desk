@@ -36,6 +36,7 @@ FIGURES_TTL = 60  # seconds a figure of a task card (the size of the cache…) i
 def fold(text):
     """'Neteja la memòria cau' → 'neteja la memoria cau': lower case, without accents; every other sign is a space."""
     text = unicodedata.normalize("NFKD", str(text or "")).casefold()
+    text = text.replace("l·l", "ll")  # Catalan: "instal·lar" is one word
     text = "".join(c for c in text if not unicodedata.combining(c))
     return re.sub(r"[^\w]+", " ", text).strip()
 
@@ -742,6 +743,24 @@ def find_tasks(ctx, text, limit=MAX_TASKS):
             found.append((-score, i, tid))
     found.sort()
     return [make_task(ctx, tid) for _s, _i, tid in found[:limit]]
+
+
+# what people write before the name of a program: every form of these words, in each language
+FIRST_WORDS = "install get add put remove uninstall delete update upgrade open find search look for the a program app"
+
+
+def meant(ctx, text):
+    """What to look for: "install vlc" and "remove the program kate" are about vlc and kate, unless the words find
+    something as they are ("update manager", "remove old kernels")."""
+    pgettext = _ptr  # (the name the translations are collected by)
+    text = text.strip()
+    parts = text.split()
+    first = set(words_of(FIRST_WORDS, pgettext("search words", "install get add put remove uninstall delete update "
+                                               "upgrade open find search look for the a program app")))
+    while len(parts) > 1 and all(x in first for x in words_of(parts[0])):
+        parts.pop(0)
+    rest = " ".join(parts)
+    return text if rest == text or find_tasks(ctx, text, 1) or find_programs(ctx, text, limit=1) else rest
 
 
 # ------------------------------------------------------------------ the tasks with a program
