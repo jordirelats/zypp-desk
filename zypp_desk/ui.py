@@ -110,21 +110,19 @@ def focus_chain(window):
 
     The only place that asks Qt for the next widget: PySide6 takes the widget that nextInFocusChain(), focusProxy() and
     the like return for a child of the one they were asked of. When that one is deleted (a row drawn again), Python loses
-    the other one and all it has inside: "Internal C++ object already deleted", for buttons and menus that are still
-    there. Asking each widget for its parent() puts that right, at once. The window has no parent to ask for, so it is
-    never reached: the walk ends at the last one."""
+    what the other one has inside: "Internal C++ object already deleted", for buttons and menus that are still there.
+    findChildren() puts that right: it makes the window the parent of all of them (for Python: nothing for Qt), and the
+    window is there until the end. (Giving each one its parentWidget() is not enough: the inside of a scroll area is an
+    object Python forgets at once, and what was under it is lost.)"""
     last = window.previousInFocusChain()
-    if last is None or last is window:
-        return []
-    last.parent()
     out = []
-    w = window.nextInFocusChain()
+    w = window.nextInFocusChain() if last is not None and last is not window else None
     while w is not None and w is not window and len(out) < 100000:
-        w.parent()
         out.append(w)
-        if w is last:
+        if w is last:  # (the window has no parent to give back: the walk never asks for the one after the last)
             break
         w = w.nextInFocusChain()
+    window.findChildren(QWidget)
     return out
 
 
@@ -143,9 +141,29 @@ def take_out(w):
     w.setParent(None)
 
 
+class _BodyKeys(QObject):
+    """Home and End on the body of a window (QScrollArea itself only knows the arrows and the pages)."""
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Type.KeyPress and ev.key() in (Qt.Key.Key_Home, Qt.Key.Key_End):
+            bar = obj.verticalScrollBar()
+            bar.setValue(bar.minimum() if ev.key() == Qt.Key.Key_Home else bar.maximum())
+            return True
+        return False
+
+
+_body_keys = None
+
+
 def stop_only_if_it_scrolls(scroll):
-    """The body of a window is a stop of Tab only when it does not fit, so that the arrows can move it: otherwise the
-    keyboard would be on something that shows nothing and does nothing."""
+    """The body of a window is a stop of Tab only when it does not fit, so that the arrows, Home and End can move it:
+    otherwise the keyboard would be on something that shows nothing and does nothing."""
+    global _body_keys
+    if _body_keys is None:
+        _body_keys = _BodyKeys()
+    scroll.installEventFilter(_body_keys)
+    if not scroll.accessibleName():
+        scroll.setAccessibleName(_("What this window says"))
     def look(low, high, s=scroll):
         s.setFocusPolicy(Qt.FocusPolicy.StrongFocus if high > low else Qt.FocusPolicy.NoFocus)
     bar = scroll.verticalScrollBar()

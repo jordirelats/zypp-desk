@@ -237,12 +237,14 @@ def _parse_description(desc):
     return program, maps
 
 
-def installed_bridges():
+def installed_bridges(names=None):
     """The bridge packages installed now: [dict(name, version, release, evr, program, provides [(name, flags,
     version)], requires [(name, flags, version)], maps {Fedora name: [openSUSE names]})]. Read from rpm. Raises
-    OSError when the other computer does not answer (not "there are none")."""
+    OSError when the other computer does not answer (not "there are none"). names: only these packages (rpm finds them
+    at once; for the pattern it reads every installed package, which takes seconds)."""
     import json
-    p = backend.check_answered(_rpm(["-qa", "--qf", _QF_BRIDGE, PREFIX + "*"]))
+    what = ["-qa", "--qf", _QF_BRIDGE, PREFIX + "*"] if names is None else ["-q", "--qf", _QF_BRIDGE, "--", *names]
+    p = backend.check_answered(_rpm(what))
     out, cur = [], None
     for line in p.stdout.splitlines():
         f = line.split("\t")
@@ -273,8 +275,8 @@ def installed_bridges():
 
 
 def bridges_of(program):
-    """The installed bridges made for this program."""
-    return [b for b in installed_bridges() if b["program"] == program]
+    """The installed bridges made for this program (bridge_name() gives their name)."""
+    return [b for b in installed_bridges([bridge_name(program)]) if b["program"] == program]
 
 
 def _releases_in(folder, name):

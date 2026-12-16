@@ -18,14 +18,15 @@ import html
 from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget,
-                               QListWidgetItem, QPushButton, QStackedWidget, QStyle, QStyledItemDelegate,
+                               QListWidgetItem, QPushButton, QScrollArea, QStackedWidget, QStyle, QStyledItemDelegate,
                                QVBoxLayout, QWidget)
 
 from .. import backend, finder
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, PURPLE, RED
 from ..tasks import run_async
-from ..ui import Card, FlowLayout, RoomSplitter, button, discard, heading, icon, mono, muted, paint_switch
+from ..ui import (Card, FlowLayout, RoomSplitter, button, discard, heading, icon, mono, muted, paint_switch,
+                  stop_only_if_it_scrolls)
 from .pkgdetails import PackageDetails
 
 ROW_ROLE = Qt.ItemDataRole.UserRole + 21
@@ -390,14 +391,28 @@ class TaskCard(QWidget):
         names.addWidget(self.summary)
         top.addLayout(names, 1)
         v.addLayout(top)
-        self.figs_host = QWidget(self)
+        # what it says scrolls when there is no room for it (a low window with the terminal open): its lines are never cut
+        self.scroll = QScrollArea(self)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.says = QWidget()
+        sv = QVBoxLayout(self.says)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.setSpacing(12)
+        self.figs_host = QWidget(self.says)
         self.figs = QHBoxLayout(self.figs_host)
         self.figs.setContentsMargins(0, 0, 0, 0)
         self.figs.setSpacing(10)
-        v.addWidget(self.figs_host)
-        self.grid = _kv_grid(self)
-        v.addLayout(self.grid)
-        v.addStretch(1)
+        sv.addWidget(self.figs_host)
+        self.grid = _kv_grid(self.says)
+        sv.addLayout(self.grid)
+        sv.addStretch(1)
+        self.scroll.setWidget(self.says)
+        self.scroll.viewport().setAutoFillBackground(False)
+        self.says.setAutoFillBackground(False)
+        stop_only_if_it_scrolls(self.scroll)
+        v.addWidget(self.scroll, 1)
         self.btn_host = QWidget(self)
         self.btns = FlowLayout(self.btn_host, spacing=8)
         v.addWidget(self.btn_host)
@@ -418,7 +433,7 @@ class TaskCard(QWidget):
                 discard(w)
 
     def _row(self, n, key, widget):
-        k = muted(key, self)
+        k = muted(key, self.says)
         k.setTextFormat(Qt.TextFormat.PlainText)
         self.grid.addWidget(k, n, 0, Qt.AlignmentFlag.AlignTop)
         self.grid.addWidget(widget, n, 1)
@@ -439,7 +454,7 @@ class TaskCard(QWidget):
                           (_("Can it be undone?"), task.undo)):
             if not text:
                 continue
-            w = QLabel(text, self)
+            w = QLabel(text, self.says)
             w.setTextFormat(Qt.TextFormat.PlainText)
             w.setWordWrap(True)
             w.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -450,11 +465,11 @@ class TaskCard(QWidget):
         place = _place_name(task.page) if task.page else ""
         page = self.panel.ctx.pages.get(task.page) if task.page else None
         if task.card and page is not None:  # on a card of Settings: “Settings › The routine”
-            w = QLabel(finder.card_where(self.panel.ctx, task.card), self)
+            w = QLabel(finder.card_where(self.panel.ctx, task.card), self.says)
             w.setTextFormat(Qt.TextFormat.PlainText)
             self._row(n, _("Where"), w)
         elif place and page is not None and getattr(page, "title", ""):
-            w = QLabel(f"{place} › {page.title}" if place != page.title else place, self)
+            w = QLabel(f"{place} › {page.title}" if place != page.title else place, self.says)
             w.setTextFormat(Qt.TextFormat.PlainText)
             self._row(n, _("Where"), w)
         self.show_figures(task)

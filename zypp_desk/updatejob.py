@@ -229,6 +229,13 @@ def refresh_name():
     return PhaseName(pgettext("phase", "Look for what is new"), pgettext("phase-short", "What is new"))
 
 
+def work_name():
+    """(An update in parts: each one is simulated before anything is installed.)"""
+    name = PhaseName(pgettext("phase", "Work out the parts"), pgettext("phase-short", "Work out"))
+    name.lasting = True  # several runs, with Zypp Desk's own calculations between them: done when the next box starts
+    return name
+
+
 def download_name(n=None):
     if not n:
         return PhaseName(pgettext("phase", "Download"))

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QLocale, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
+from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import (APP_NAME, VERSION, appicons, backend, finished, host, operations, pkagent, protect, question,
@@ -787,13 +787,16 @@ class MainWindow(QMainWindow):
         if callable(own):
             own()
             return
-        wrap = self._wrap[key]
-        for w in self._tab_stops():
-            if wrap.isAncestorOf(w):
-                w.setFocus(Qt.FocusReason.ShortcutFocusReason)  # (Breeze draws the frame at once only with this one)
-                now = QApplication.focusWidget()
-                if now is not None and now.isVisible() and wrap.isAncestorOf(now):
-                    return
+        stops = self._tab_stops()
+        for place in (self._wrap[key], self.header):  # a page with nothing to reach (no locks): the buttons of its header
+            for w in stops:
+                if place.isAncestorOf(w):
+                    if w.hasFocus():
+                        w.clearFocus()  # it got it as the page was shown: again, or its frame is not drawn
+                    w.setFocus(Qt.FocusReason.ShortcutFocusReason)  # (Breeze draws the frame at once only with this one)
+                    now = QApplication.focusWidget()
+                    if now is not None and now.isVisible() and place.isAncestorOf(now):
+                        return
 
     # ------------------------------------------------ the order of Tab
     def _tab_stops(self):
@@ -1301,7 +1304,22 @@ class MainWindow(QMainWindow):
             info, apps = res
         self._show_notice(job, info, apps)
 
-    def _show_notice(self, job, info, apps):
+    def _typing(self):
+        """The text of the field that is being written in, in this window; None: in none."""
+        fw = QApplication.focusWidget()
+        if not self.isActiveWindow() or not isinstance(fw, QLineEdit) or fw.isReadOnly() or not fw.text():
+            return None
+        return fw.text()
+
+    def _show_notice(self, job, info, apps, typed=None):
+        """typed: what the field said a moment ago. While you write, the notice waits: it would take the letters."""
+        now = self._typing()
+        if typed is not None and self._job is not None:
+            return  # something else has begun meanwhile: its own notice will come (the band already says what was done)
+        if now is not None and now != typed or typed is not None and self._job_busy():
+            now = now or ""
+            QTimer.singleShot(1500, self, lambda: self._show_notice(job, info, apps, now))
+            return
         from .pages.operations import OperationsDialog
         buttons = []
         # the job's biggest change: the update, not the removal of what is no longer needed after it
@@ -1576,8 +1594,10 @@ class MainWindow(QMainWindow):
                     auto = unneeded.autoinstalled()
             except Exception:
                 auto = None
-        self.run(steps, _("Choose a solution"),
-                 on_done=lambda ok: self._solutions_done(ok, then, solutions if now else None, auto))
+        if not self.run(steps, _("Choose a solution"),
+                        on_done=lambda ok: self._solutions_done(ok, then, solutions if now else None, auto)) \
+                and callable(getattr(then, "on_fail", None)):
+            then.on_fail()  # something else was running: the update that waits for it ends, and says so
 
     def _ask_solutions(self, steps, then, now, queued=False):
         """The question before the solutions that run at once (locks, unlocks and, for an upgrade, installs and
@@ -1777,6 +1797,8 @@ class MainWindow(QMainWindow):
             return True
         if waiting:
             self.prepared.set_doing(())
+        if phase is None:
+            self.workstrip.clear_plan()
         return False
 
     def _queue_phases(self, steps, title="", updates=False):

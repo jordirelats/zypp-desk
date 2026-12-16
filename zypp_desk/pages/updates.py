@@ -348,7 +348,7 @@ def _copy(st):
         return new
     new = Step(st.program, list(st.args), cond=st.cond, root=st.root, lang=st.lang, capture=st.capture,
                strict=st.strict, shown=st.shown)
-    for attr in ("band_title", "band_cmd", "extra", "phase", "trust", "optional", "notice_name"):
+    for attr in ("band_title", "band_cmd", "extra", "phase", "trust", "optional", "notice_name", "part"):
         if hasattr(st, attr):
             setattr(new, attr, getattr(st, attr))
     return new
@@ -395,7 +395,7 @@ def part_steps(plan, opts):
         st.band_title = ngettext("Part {i} of {n} · {count} package", "Part {i} of {n} · {count} packages",
                                  count).format(i=i, n=n, count=_n(count))
         st.band_cmd = " ".join(["zypper", *head, "…"])
-        st.phase = workstrip.part_phase(i)
+        st.phase, st.part = workstrip.part_phase(i, n), (i, n)
         out.append(st)
     return out
 
@@ -1101,6 +1101,7 @@ class UpdatesPage(Page):
         self.run_steps = []  # the steps of the run in progress (or the last one)
         self._job = None  # the updatejob.UpdateJob that runs
         self._running = self._cleaning = self._webbing = self._working_out = self._stopped_between = False
+        self._holding = False  # the window is held between two runs (_hold_window)
         self._list_at = None  # where the list was before it is filled again
         self._run_web, self._job_ok, self._job_stopped, self._reboot_needed = [], True, False, False
         self._missed = []  # what the job was asked to update and could not (names): said at the end
@@ -1448,6 +1449,8 @@ class UpdatesPage(Page):
         elif self._working_out:
             say = _("Looking at what will happen…")
         show = bool(total) and not (self._running or self._cleaning or self._webbing)
+        if not show or busy:
+            self._park_focus(self.run_btn, self.sim_btn)
         for b, text, can in ((self.run_btn, run, n > 0), (self.sim_btn, sim, bool(repo))):
             b.setText(text)
             b.setVisible(show)
@@ -1589,7 +1592,7 @@ class UpdatesPage(Page):
             self._show_plan(job, parent=parent)
             return
         self._set_working_out(True)
-        self._ticks_moved = False
+        self._ticks_moved, self._asked_here = False, self.isVisible()
         thinking = getattr(parent, "set_thinking", None)  # the card where it was pressed says it too
         if thinking:
             thinking(True, _("Looking at what will happen…"))
@@ -1629,6 +1632,8 @@ class UpdatesPage(Page):
         if self.ctx.runner.busy:
             self._cannot_start(parent)  # (it says to wait)
             return
+        if parent is None and self._asked_here and not self.isVisible():
+            return  # you went to another page meanwhile: a window over what you do there is not for now
         if parent is None and self._ticks_moved:  # ticked or unticked meanwhile: the window is about what is ticked now
             self.open_plan(late=True, pick=job.pick)
             return
@@ -1698,6 +1703,8 @@ class UpdatesPage(Page):
                      len(job.names)).format(n=_n(len(job.names)))
         if seen is not None:
             sims = sims[-1:]  # it has just looked for what is new
+        else:
+            self._ticks_moved = False
         if self.ctx.run(sims, title, on_done=lambda ok: self._job_simulated(job, sims[-1], seen)):
             self._routine_say(_("Simulating…"))
 
@@ -1730,6 +1737,15 @@ class UpdatesPage(Page):
 
     def _simulation_ready(self, job, res, found):
         self._set_working_out(False)
+        if self._ticks_moved:  # ticked or unticked while it simulated: the window is about what is ticked now
+            now = self.make_job()
+            if now.rows and now.names != job.names:
+                self.ctx.terminal.view.note(_("What is ticked has changed meanwhile: it is simulated again."), "info")
+                self.open_plan(simulated=True, late=True, pick=job.pick)
+                return
+            if now.rows:  # only what zypper does not simulate (a Flatpak app, a program from the web): its answer holds
+                now.pick, now.late = job.pick, job.late
+                job = now
         job.facts, job.room = found or (updatejob.from_simulation(res), None)
         self._show_plan(job, simulated=True)
 
@@ -1804,16 +1820,18 @@ class UpdatesPage(Page):
             steps = mirrors.insert(steps, self.ctx.settings, None, _("before the update"))
         self._start_steps(steps, job, self._job_words(job))
 
-    def _start_steps(self, steps, job, title, on_done=None):
+    def _start_steps(self, steps, job, title, on_done=None, before=()):
         """Run these steps as the job (the whole update, the ticked ones, an update in parts), with the boxes of the
-        band for all of it: its steps, the programs from the web, what is no longer needed."""
+        band for all of it: its steps, the programs from the web, what is no longer needed. before: the boxes of what the
+        job has done already."""
+        self._hold_window(False)  # an update in parts held it until here
         self._job, self.run_steps = job, list(steps)
         self._run_web = list(job.web)
         self._reboot_needed = False
         self._missed = []
         self._routine_say("")
         self._running = True  # before ctx.run: the run may end inside it (no helper, no password)
-        self._set_phases(self.run_steps, job)
+        self._set_phases(self.run_steps, job, before)
         self._plan_labels()
         done = on_done or self._routine_done
         if not steps:  # nothing for zypper to do, only the programs from the web
@@ -1825,12 +1843,13 @@ class UpdatesPage(Page):
     def _strip(self):
         return getattr(self.ctx, "workstrip", None)
 
-    def _set_phases(self, steps, job, current=0):
-        """The boxes of the band for the whole job, also for what comes in runs of their own after its steps."""
+    def _set_phases(self, steps, job, before=(), at=None):
+        """The boxes of the band for the whole job, also for what comes in runs of their own after its steps. before: those
+        of what came before these steps; at: the one in progress (None: the first of these steps)."""
         strip = self._strip()
         if strip is None:
             return
-        names = []
+        names = list(before)
         for st in steps:
             name = workstrip.phase_name(st)
             if name is None:
@@ -1843,7 +1862,8 @@ class UpdatesPage(Page):
         if job.clean or unneeded.promised(self.ctx.settings):
             names.append(updatejob.clean_name())
         self._phases = names
-        strip.set_plan(names, current=current, title=self._job_words(job))
+        strip.set_plan(names, current=len(before) if at is None else names.index(at), title=self._job_words(job),
+                       more=bool(before))
 
     def _phase(self, name):
         """The index of a box of the band, or None."""
@@ -1859,8 +1879,9 @@ class UpdatesPage(Page):
 
     def _hold_window(self, on):
         """Between two runs the window still says it works, and "Stop now" stays (MainWindow.hold)."""
-        if on:
+        if on and not self._holding:
             self._stopped_between = False
+        self._holding = bool(on)
         hold = getattr(self.ctx, "hold", None)
         if hold is not None:
             hold(on)
@@ -1881,6 +1902,7 @@ class UpdatesPage(Page):
         self._running = self._cleaning = self._webbing = False
         self._job = None
         self._hold_window(False)
+        self._stopped_between = False
         strip = self._strip()
         if strip is not None:
             strip.clear_plan()
@@ -1892,6 +1914,8 @@ class UpdatesPage(Page):
         if not self._running or self._cleaning or self._webbing or i >= len(self.run_steps):
             return
         st = self.run_steps[i]
+        if st.capture:
+            return  # a simulation of the update on its way: nothing of it counts as done
         if code == routine.REBOOT_NEEDED and st.program == "zypper":
             self._reboot_needed = True  # said at the end (a part of an update in parts too)
         self._info_exit(i, st, code)
@@ -2241,20 +2265,74 @@ class UpdatesPage(Page):
                    cancel=lambda: self._routine_say(_("The repositories were refreshed; nothing else has been "
                                                       "changed.")), parts=parts,
                    extra=[_copy(st) for st in upd.extra], web=list(upd.web), what=what)
-        job["resimulate"] = lambda: self._routine_simulate(job)
-        if not split["pre"]:
+        pre = [_copy(st) for st in split["pre"]]
+        # one job from here to its end: its boxes at the top, "Stop now", and nothing else starts meanwhile
+        job["boxes"] = ([updatejob.refresh_name()] if pre else []) + [updatejob.work_name()]
+
+        def again():
+            self._routine_simulate(job)
+        # the chosen solution did not run (no password): it ends here (MainWindow._solutions_done)
+        again.on_fail = lambda: self._job_end(job, _("The chosen solution did not run: nothing has been installed."))
+        job["resimulate"] = again
+        self._routine_say("")
+        self._running, self._stopped_between = True, False
+        self._parts_boxes(job, at=job["boxes"][0])
+        self._plan_labels()
+        if not pre:
             self._routine_simulate(job)
             return
-        pre = [_copy(st) for st in split["pre"]]
         for st in pre:
             st.phase = updatejob.refresh_name()
         self.run_steps = pre
-        self._routine_say("")
-        self._running = True
-        self._plan_labels()
         if not self.ctx.run(pre, _("Looking for what is new"),
                             on_done=lambda ok: self._routine_pre_done(job, pre, split["join"], ok)):
             self._end_job()
+
+    def _parts_boxes(self, job, n=None, at=None):
+        """The boxes of the band for all of an update in parts, from its start: looking for what is new, working them out,
+        each part, the final update and what comes after it. n: how many parts (None: the ones chosen; when none were,
+        they are not known before the question, and there are only the first boxes). at: the box in progress."""
+        n = n or job.get("parts") or 0
+        at = at or updatejob.work_name()
+        if not n:
+            self._phases = list(job["boxes"])
+            strip = self._strip()
+            if strip is not None:
+                strip.set_plan(self._phases, current=self._phases.index(at), title=self._job_words(job["upd"]), more=True)
+            return
+        steps = []
+        for i in range(1, n + 1):
+            st = Step("zypper", ["update"])  # only for its box
+            st.phase = workstrip.part_phase(i, n)
+            steps.append(st)
+        self._set_phases(steps + [final_step(job["now"])] + [_copy(st) for st in self._job_after(job)], job["upd"],
+                         job["boxes"], at)
+
+    def _between(self, job, text):
+        """An update on its way, between two of its runs (the parts are worked out, the free space is measured): it says
+        what it does, the window still works, "Stop now" stays and nothing else starts."""
+        job["say"](text)
+        if job.get("boxes"):
+            self._hold_window(True)
+            self._hold(updatejob.work_name(), text)
+
+    def _stopped_meanwhile(self, job):
+        """"Stop now" between two runs of an update on its way: it ends here."""
+        if not (job.get("boxes") and self._stopped_between):
+            return False
+        self._job_end(job, _("Stopped as you asked: nothing more was simulated, and nothing was changed."))
+        return True
+
+    def _job_run(self, job, steps, title, on_done):
+        """A run of an update on its way to its parts (a simulation, a lock): it takes over from the wait between runs.
+        False when it could not start; the update ends then, and says it."""
+        if job.get("boxes"):
+            self.run_steps = list(steps)
+            self._hold_window(False)
+        if self.ctx.run(steps, title, on_done=on_done):
+            return True
+        self._job_end(job, _("Wait until the current command finishes."))
+        return False
 
     def _parts_end(self):
         """An update in parts that did not run (the question said no, a problem): the list looks again, as the
@@ -2264,15 +2342,13 @@ class UpdatesPage(Page):
         self.load_updates()
 
     def _routine_pre_done(self, job, pre, join, ok):
-        self._running = False
-        self._plan_labels()
         if getattr(self.ctx.runner, "stopped", False) or any(st.code in (126, 127) for st in pre):
             self._job_end(job, _("The routine was stopped: the steps after it did not run."))
             return
         if not ok and join == "success":
             self._job_end(job, _("The routine stopped with errors: look at the terminal."))
             return
-        QTimer.singleShot(0, lambda: self._routine_simulate(job))
+        self._routine_simulate(job)
 
     def _run_job(self, job, steps, title, parts=0):
         """The chosen steps, then the rest of the routine and what is ticked that it does not update (when it is
@@ -2296,7 +2372,10 @@ class UpdatesPage(Page):
                     self._parts_stopped(job, part_steps)
 
         if job["routine"]:
-            self._start_steps(chain, job["upd"], self._job_words(job["upd"]), on_done=done)
+            self._start_steps(chain, job["upd"], self._job_words(job["upd"]), on_done=done,
+                              before=job.get("boxes") or ())
+            if self._running and job.get("parts_note"):  # more parts than the window said: not only in the terminal
+                self._routine_say(job["parts_note"])
         else:
             self.ctx.run(chain, title, on_done=done)
 
@@ -2364,8 +2443,10 @@ class UpdatesPage(Page):
             self._job_end(job, _("Wait until the current command finishes."))
             return
         sim = _dry_run(job["args"])
+        sim.phase = updatejob.work_name()
         self._sim_step = sim
-        if self.ctx.run([sim], flow_texts()["sim"], on_done=lambda ok: self._routine_simulated(job, sim)):
+        self._parts_boxes(job)
+        if self._job_run(job, [sim], flow_texts()["sim"], lambda ok: self._routine_simulated(job, sim)):
             self._routine_say(_("Simulating…"))
 
     def _routine_simulated(self, job, sim):
@@ -2535,9 +2616,8 @@ class UpdatesPage(Page):
             self._routine_say(_("Wait until the current command finishes."))
             return
         from .. import tray
-        had = self.look_lbl.hasFocus()
+        self._look_focus = self if self._park_focus(self.look_lbl) else None
         self.look_lbl.hide()
-        self._look_focus = (QApplication.focusWidget() or self) if had else None
         self._say(_("Asking the repositories for what is new…"))
 
         def done(res, err):
@@ -2547,6 +2627,15 @@ class UpdatesPage(Page):
             else:
                 self.refresh_and_look()
         run_async(tray.refresh_now, on_done=done)
+
+    def _park_focus(self, *going):
+        """Before one of these goes or greys: if it has the keyboard, the page itself takes it, where a key pressed twice
+        does nothing (Qt would give it to whatever comes next: "Back", "Hide the terminal", a box to tick). True when it
+        did. Tab goes on from there, and the list gets it at the end (_place_focus)."""
+        if self.window().focusWidget() not in going:
+            return False
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
+        return True
 
     def _tw_words(self):
         """The line under the list: what the new Tumbleweed brings, and its bugs when some are serious."""
@@ -2585,7 +2674,7 @@ class UpdatesPage(Page):
 
     def _up_fill(self):
         f = self.up_found
-        had = self._look_focus is not None or QApplication.focusWidget() in (self.up_list, self.run_btn, self.sim_btn, self.all_box,
+        had = self._look_focus is not None or QApplication.focusWidget() in (self, self.up_list, self.run_btn, self.sim_btn, self.all_box,
                                                                  self.look_lbl)
         # what you ticked or unticked, and what is selected, stay as they were when the list fills again
         kept, cur_key = {}, None
@@ -2707,11 +2796,12 @@ class UpdatesPage(Page):
             return
         moved, self._look_focus = self._look_focus, None
         fw = QApplication.focusWidget()
-        if not self.isVisible() or fw is not None and fw is not moved and fw.isVisible() and not self.isAncestorOf(fw):
+        if not self.isVisible() or fw is not None and fw is not moved and fw is not self and fw.isVisible() \
+                and not self.isAncestorOf(fw):
             return  # somewhere else meanwhile
         if empty and not self.look_lbl.isHidden():
             self.look_lbl.setFocus(Qt.FocusReason.ShortcutFocusReason)
-        elif not empty and (fw is None or not fw.isVisible()):
+        elif not empty and (fw is None or fw is self or not fw.isVisible()):
             self.up_list.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
     # ------------------------------------------------ the ticks and the buttons under the list
@@ -3302,7 +3392,7 @@ class UpdatesPage(Page):
             names = unneeded.replaceable(items)
             if names:
                 job["auto_tried"] = True  # once: if it comes back, the problem window decides
-                job["say"](_("Looking whether anything will need {names} after the update…").format(
+                self._between(job, _("Looking whether anything will need {names} after the update…").format(
                     names=join_list(names)))
                 self._job_async(unneeded.unused_after_update, names, dict(self.ctx.settings), job["args"],
                                 self._read_vendor_conf(),
@@ -3353,6 +3443,10 @@ class UpdatesPage(Page):
         are kept as they are during it (a lock with a comment, remembered with remove_after) and removed at the end
         with what is no longer needed; otherwise the problem window, as always."""
         view = self.ctx.terminal.view
+        if self._stopped_meanwhile(job):
+            return
+        if job.get("boxes"):
+            self._hold_window(False)
         if err is not None or not res or not res.get("ok"):
             why = str(err) if err is not None else (res or {}).get("why") or ""
             view.note(_("Zypp Desk does not solve it on its own ({why}): choose a solution.").format(why=why), "info")
@@ -3454,11 +3548,13 @@ class UpdatesPage(Page):
 
     def _prepare_question(self, job, res):
         self._dup_asking = True
-        job["say"](_("Looking at the free space…"))
+        self._between(job, _("Looking at the free space…"))
         self._job_async(dup_facts, res, getattr(self, "_repos", None),
                         on_done=lambda facts, err: self._facts_ready(job, res, facts if not err else {}))
 
     def _facts_ready(self, job, res, facts):
+        if self._stopped_meanwhile(job):
+            return
         if job.get("parts"):
             self._plan_parts(job, res, facts)
             return
@@ -3469,6 +3565,8 @@ class UpdatesPage(Page):
         self._ask(job, res, facts)
 
     def _ask(self, job, res, facts):
+        if job.get("boxes"):
+            self._hold_window(False)  # the question waits for you: nothing works meanwhile
         try:
             if self.ctx.runner.busy:
                 job["say"](_("Wait until the current command finishes."))
@@ -3492,13 +3590,15 @@ class UpdatesPage(Page):
         elif key == "parts":
             self._run_parts(job, plan)
         elif key == "download":
-            self.ctx.run(mirrors.insert([_copy(job["download"])], self.ctx.settings, None, _("before the download")),
-                         t["download"],
-                         on_done=lambda ok: self._downloaded(job, ok))
+            self._other_boxes(job)
+            self._job_run(job, mirrors.insert([_copy(job["download"])], self.ctx.settings, None,
+                                              _("before the download")), t["download"],
+                          lambda ok: self._downloaded(job, ok))
         elif key == "remind":
             self._remind_tomorrow(job)
         elif key == "free":
-            self.ctx.run(cleaning, _("Free up space"), on_done=lambda ok: self._job_freed(job, cleaning))
+            self._other_boxes(job)
+            self._job_run(job, cleaning, _("Free up space"), lambda ok: self._job_freed(job, cleaning))
         elif key == "history":
             job["cancel"]()
             job["end"]()
@@ -3511,6 +3611,12 @@ class UpdatesPage(Page):
         else:
             job["cancel"]()
             job["end"]()
+
+    def _other_boxes(self, job):
+        """What you chose is not the update: its run shows its own boxes."""
+        strip = self._strip()
+        if job.get("boxes") and strip is not None:
+            strip.clear_plan()
 
     @staticmethod
     def _job_after(job):
@@ -3548,7 +3654,7 @@ class UpdatesPage(Page):
                                  "Nothing has been changed."))
             return
         self._dup_asking = True
-        job["say"](_("Working out the parts…"))
+        self._between(job, _("Working out the parts…"))
         # (every part is simulated before it runs, so its size is sure: less room to spare is enough)
         space = dict(space, margin=min(space["margin"], diskspace.spare(space["root"]["total"])))
         self._job_async(heaps.plan_in, res, space, job["parts"],
@@ -3558,15 +3664,13 @@ class UpdatesPage(Page):
         """Every part is checked with a simulation, then they run. When it cannot be split: all at once if it fits (it was
         asked for in parts, but there is nothing to split), else the question that says why, and what can be done."""
         self._dup_asking = False
+        if self._stopped_meanwhile(job):
+            return
         if err is not None:
             self._job_end(job, _("The parts could not be worked out: {error}").format(error=err))
             return
         note = self.ctx.terminal.view.note
         if p and p["feasible"] and len(p["parts"]) >= 2:
-            n = len(p["parts"])
-            if n != job["parts"]:  # on a nearly full disk 2 may give 4
-                note(ngettext("With the room there is on the disk, it goes in {n} part.",
-                              "With the room there is on the disk, it goes in {n} parts.", n).format(n=_n(n)), "info")
             space = dict(space, part_cap=p["part_cap"])  # a plan made again by review() keeps the size
             self._check_parts(job, res, dict(facts, space=space, plan=p), p, {})
             return
@@ -3587,12 +3691,25 @@ class UpdatesPage(Page):
             return
         steps = [self._part_sim_step(part["names"], job["opts"]) for part in todo]
         n = len(steps)
-        if self.ctx.run(steps, ngettext("Simulation of {n} part", "Simulation of {n} parts", n).format(n=n),
-                        on_done=lambda ok: self._parts_simulated(job, res, facts, p, sims, todo, steps)):
-            job["say"](ngettext("Checking the part with a simulation before asking…",
-                                "Checking each of the {n} parts with a simulation before asking…", n).format(n=n))
-        else:
-            self._job_end(job, _("Wait until the current command finishes."))
+        if job.get("boxes"):
+            for st in steps:
+                st.phase = updatejob.work_name()
+            if job.get("parts"):
+                self._how_many_parts(job, len(p["parts"]))
+                self._parts_boxes(job, len(p["parts"]))
+        if self._job_run(job, steps, ngettext("Simulation of {n} part", "Simulation of {n} parts", n).format(n=n),
+                         lambda ok: self._parts_simulated(job, res, facts, p, sims, todo, steps)):
+            text = ngettext("Checking the part with a simulation…", "Checking each of the {n} parts with a simulation…",
+                            n) if job.get("parts") else \
+                ngettext("Checking the part with a simulation before asking…",
+                         "Checking each of the {n} parts with a simulation before asking…", n)
+            job["say"]("\n".join(x for x in (job.get("parts_note"), text.format(n=n)) if x))
+
+    def _how_many_parts(self, job, n):
+        """On a disk with very little room there may be more parts than the ones chosen: said where you look."""
+        job["parts_note"] = "" if n == job["parts"] else ngettext(
+            "With the room there is on the disk, it goes in {n} part.",
+            "With the room there is on the disk, it goes in {n} parts.", n).format(n=_n(n))
 
     def _parts_simulated(self, job, res, facts, p, sims, todo, steps):
         if getattr(self.ctx.runner, "stopped", False):  # "Stop now" while the parts were checked
@@ -3605,6 +3722,7 @@ class UpdatesPage(Page):
         for part, st in zip(todo, steps):
             r = parse_dry_run(st.output, source="zypper update")
             new.append((heaps.part_key(part["names"]), r))
+        self._between(job, _("Working out the parts…"))
         self._job_async(self._measure_parts, new, bool(facts.get("snapshots")),
                         on_done=lambda m, err: self._parts_measured(job, res, facts, p, sims, m, err))
 
@@ -3618,6 +3736,8 @@ class UpdatesPage(Page):
         return out
 
     def _parts_measured(self, job, res, facts, p, sims, m, err):
+        if self._stopped_meanwhile(job):
+            return
         if err or m is None:
             self._job_end(job, _("Nothing has been changed.") + (f" ({err})" if err else ""))
             return
@@ -3654,6 +3774,10 @@ class UpdatesPage(Page):
         only if they all worked), then the rest of the routine."""
         steps = part_steps(plan, job["opts"]) + [final_step(job["now"])]
         n = len(plan["parts"])
+        if job.get("parts"):
+            self._how_many_parts(job, n)
+            if job["parts_note"]:
+                self.ctx.terminal.view.note(job["parts_note"], "info")
         self._run_job(job, steps, flow_texts()["parts"](n), parts=n)
 
     # ------------------------------------------------ the other answers

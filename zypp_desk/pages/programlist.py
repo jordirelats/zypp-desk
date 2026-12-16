@@ -51,19 +51,22 @@ def speak(item, said):
 
 class _LinkKeys(QObject):
     """The keyboard on a label with a link: Tab onto it selects its first link at once (Qt alone needs a second
-    Tab), and Enter or Space opens the link even when none is selected yet."""
+    Tab), and Enter or Space opens it (Qt: only Enter, and only a selected one)."""
 
     def eventFilter(self, obj, ev):
         t = ev.type()
-        if t == QEvent.Type.KeyPress and ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) \
-                and not obj.selectedText():
-            m = re.search(r"""<a\s[^>]*href=['"]([^'"]*)['"]""", obj.text())
-            if m:
-                obj.linkActivated.emit(html.unescape(m.group(1)))
+        if t == QEvent.Type.KeyPress and (ev.key() == Qt.Key.Key_Space or not obj.selectedText() and ev.key() in (
+                Qt.Key.Key_Return, Qt.Key.Key_Enter)):
+            links = re.findall(r"""<a\s[^>]*href=['"]([^'"]*)['"][^>]*>(.*?)</a>""", obj.text(), re.S)
+            on = obj.selectedText().strip()
+            here = [h for h, words in links if html.unescape(re.sub("<[^>]*>", "", words)).strip() == on]
+            if links:
+                obj.linkActivated.emit(html.unescape(here[0] if on and here else links[0][0]))
                 return True
         elif t == QEvent.Type.FocusIn and ev.reason() in (Qt.FocusReason.TabFocusReason,
-                                                          Qt.FocusReason.BacktabFocusReason):
-            on = ev.reason() == Qt.FocusReason.TabFocusReason  # backwards: its last link first
+                                                          Qt.FocusReason.BacktabFocusReason,
+                                                          Qt.FocusReason.ShortcutFocusReason):
+            on = ev.reason() != Qt.FocusReason.BacktabFocusReason  # backwards: its last link first
             QTimer.singleShot(0, lambda o=obj: self._first(o, on))
         return False
 

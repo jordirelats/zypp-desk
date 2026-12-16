@@ -30,7 +30,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, Q
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from .. import APP_ID, host, routine, updatejob
-from ..i18n import _, dots, pgettext
+from ..i18n import _, dots, ngettext, pgettext
 from ..runner import Step, zypper_subcommand
 from ..style import GREEN, ORANGE, RED
 from ..ui import icon
@@ -38,6 +38,8 @@ from ..ui import icon
 STYLE = "#workstrip { background: palette(window); border-bottom: 1px solid palette(mid); }"
 TRACK = QColor(127, 140, 141, 64)  # rgba(127,140,141,0.25)
 SHOW_AFTER_MS = 500  # a run that ends sooner never shows the band (no flicker for quick reads)
+GAP_MS = 2500  # between two runs of one job the band stays; if none comes in this time, it goes
+PART_BOXES = 4  # the parts of an update with a box each (the ones you can choose); more share one
 CLOCK_MS = 1000  # the time, the processor and the window's title: once a second, never more
 ANIM_MS = 50  # the turning icon and the moving bar
 QUIET_S = 15  # after this long without output, the band says so
@@ -231,8 +233,11 @@ def phase_name(step):
     return prog
 
 
-def part_phase(i):
-    """The phase of part i of an update in parts (set it as the step's .phase)."""
+def part_phase(i, n=1):
+    """The phase of part i of an update in n parts (set it as the step's .phase). With many parts (a disk with very little
+    room), one box for all of them, which counts them: a row of boxes would not fit."""
+    if n > PART_BOXES:
+        return ngettext("Update in {n} part", "Update in {n} parts", n).format(n=number(n))
     return pgettext("phase", "Part {i}").format(i=i)
 
 
@@ -988,6 +993,9 @@ class WorkStrip(QFrame):
         self._show_timer = QTimer(self)
         self._show_timer.setSingleShot(True)
         self._show_timer.timeout.connect(self._show_now)
+        self._gap_timer = QTimer(self)
+        self._gap_timer.setSingleShot(True)
+        self._gap_timer.timeout.connect(self._gone)
         self._dirty = QTimer(self)  # texts change with every line of zypper: drawn at most every 150 ms
         self._dirty.setSingleShot(True)
         self._dirty.setInterval(150)
@@ -1004,14 +1012,17 @@ class WorkStrip(QFrame):
         self._meter_i = -1
 
     # ------------------------------------------------ the API for pages: a job of several runs
-    def set_plan(self, names, current=0, title=""):
+    def set_plan(self, names, current=0, title="", more=False):
         """The phases of a job, by name, in order: they show in every run until clear_plan(). A step whose .phase is
         one of the names fills that phase and makes it the one in progress; any other step counts in the phase in
-        progress (plan_at). title: the job in words, over the boxes."""
+        progress (plan_at). title: the job in words, over the boxes. more: it is the same job, whose boxes are known
+        better now (how many parts): its time goes on."""
+        more = more and self._plan is not None and self._plan_t0 is not None
         self._plan = list(names) or None  # (updatejob.PhaseName: with a short name for a narrow window)
         self.job = title
         self._plan_at = max(0, min(int(current), len(names) - 1)) if names else 0
-        self._plan_t0 = time.monotonic()
+        if not more:
+            self._plan_t0 = time.monotonic()
         self._last_frac = {}
         if self.active:
             self._remap()
@@ -1033,10 +1044,15 @@ class WorkStrip(QFrame):
         if self.active:
             self._remap()
             self._changed(now=True)
+        else:
+            self._gone()
 
     # ------------------------------------------------ MainWindow
     def begin(self, steps):
-        """A run starts (it shows after SHOW_AFTER_MS, if it is still running)."""
+        """A run starts (it shows after SHOW_AFTER_MS, if it is still running). When it is the next run of a job whose
+        band is there, it stays there: the page under it does not jump."""
+        stays = self._plan is not None and self._shown and not self.isHidden()
+        self._gap_timer.stop()
         self.active = True
         self.steps = list(steps)
         self.meter = Meter()
@@ -1047,11 +1063,14 @@ class WorkStrip(QFrame):
         self._samples, self._cpu_active_at, self._cpu_known = [], None, False
         self._last_frac = {} if self._plan is None else self._last_frac
         self._phase_key = None
-        self._shown = False
+        self._shown = stays
         self._remap()
         self._refresh()
         self._clock.start()
-        self._show_timer.start(SHOW_AFTER_MS)
+        if stays:
+            self._anim.start()
+        else:
+            self._show_timer.start(SHOW_AFTER_MS)
 
     def set_waiting(self, text):
         """Before the first step starts: what it waits for, in words."""
@@ -1059,11 +1078,23 @@ class WorkStrip(QFrame):
         self._changed(now=True)
 
     def end(self):
+        """A run ended. In the middle of a job with a plan the band stays a moment for the next run."""
+        stays = self._plan is not None and self._shown
         self.active = False
-        self._shown = False
         self.waiting = ""
         for t in (self._clock, self._anim, self._show_timer, self._dirty):
             t.stop()
+        if stays:
+            self._gap_timer.start(GAP_MS)
+        else:
+            self._gone()
+
+    def _gone(self):
+        """Nothing runs, and nothing comes after it: the band goes."""
+        self._gap_timer.stop()
+        if self.active:
+            return
+        self._shown = False
         self.hide()
         self._set_quiet("")
         self.taskbar.hide()
@@ -1204,7 +1235,9 @@ class WorkStrip(QFrame):
             elif "failed" in states:
                 ph.state = "failed"
             elif states and all(s in ("done", "skipped") for s in states) and "done" in states:
-                ph.state = "done"
+                # (updatejob.work_name: a box of several runs is not done when one of them ends)
+                ph.state = "running" if getattr(ph.name, "lasting", False) and self._plan and j == self._plan_at \
+                    else "done"
             elif self._plan and not any(s != "pending" for s in states):
                 ph.state = "done" if j < self._plan_at else "running" if j == self._plan_at else "pending"
             else:
@@ -1219,7 +1252,9 @@ class WorkStrip(QFrame):
                     if f is not None:
                         ph.overall = (pos + f) / len(ks)
                         self._last_frac[j] = max(ph.overall, self._last_frac.get(j, 0.0))
-                    ph.count = self.meter.count()
+                    part = getattr(steps[cur], "part", None)  # one box for many parts: which one it is at
+                    ph.count = _("{n} of {total}").format(n=number(part[0]), total=number(part[1])) \
+                        if part and len(ks) > 1 else self.meter.count()
             elif ph.state == "running":  # only one piece is "in progress": the first
                 ph.state = "pending"
         if running is None and self.active:

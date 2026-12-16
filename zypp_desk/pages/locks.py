@@ -824,6 +824,8 @@ class LocksPage(Page):
             self.count.setText(" · ".join(parts))
         else:
             self.count.setText(_("You have no locks."))
+        if not self.entries and self.window().focusWidget() is self.list and self.b_lock.isVisible():
+            self.b_lock.setFocus(Qt.FocusReason.ShortcutFocusReason)  # (Qt would take the keyboard to "Back")
         self.list.setVisible(bool(self.entries))
         self.empty.setVisible(not self.entries)
         if chosen is None and self.list.count():

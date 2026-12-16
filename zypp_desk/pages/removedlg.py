@@ -8,7 +8,8 @@ program goes with it.
 
 import html
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget)
 
 from .. import bridge, cleandeps, question
@@ -19,6 +20,10 @@ from ..style import ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
 from ..ui import button, heading, mono, muted, stop_only_if_it_scrolls
+from .workstrip import Spinner
+
+LIST_MIN = 110  # px: what is always seen of the list of what goes
+SCREEN_PART = 0.62  # of the screen: the window grows from where it opened, so never more than this
 
 
 class RemoveDialog(QDialog):
@@ -30,6 +35,7 @@ class RemoveDialog(QDialog):
         self.ctx, self.d, self.target = ctx, d, target
         self.title, self.now = title or d["name"], now
         self._closed = False  # the first look (a thread) may answer after the window is gone
+        self._ready, self._verb, self._warning = not now, "", ""
         self.setWindowTitle(_("Remove {name}").format(name=self.title))
         self.resize(560, 480)
         lay = QVBoxLayout(self)
@@ -50,36 +56,54 @@ class RemoveDialog(QDialog):
         top.addLayout(tv, 1)
         lay.addLayout(top)
 
+        # all that goes, in one list that scrolls when it is long: nothing of it may be cut without a sign
         box = QFrame(self)
         box.setObjectName("card")
-        bv = QVBoxLayout(box)
+        self._scroll = sc = QScrollArea(box)
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QFrame.Shape.NoFrame)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        sc.setMinimumHeight(LIST_MIN)
+        inner = QWidget()
+        bv = QVBoxLayout(inner)
+        bv.setContentsMargins(0, 0, 0, 0)
         # what needs it and is nothing without it (its translations, its plugins): it goes in any case
-        self.parts_lbl = QLabel(box)
+        self.parts_lbl = QLabel(inner)
         self.parts_lbl.setTextFormat(Qt.TextFormat.RichText)
         self.parts_lbl.setWordWrap(True)
         self.parts_lbl.hide()
         bv.addWidget(self.parts_lbl)
-        self.clean = QCheckBox(_("Also remove what only {name} needed").format(name=self.title), box)
+        self.clean = QCheckBox(_("Also remove what only {name} needed").format(name=self.title), inner)
         f = self.clean.font()
         f.setBold(True)
         self.clean.setFont(f)
         self.clean.setChecked(True)
         self.clean.toggled.connect(self._update)
         bv.addWidget(self.clean)
-        self.list_lbl = QLabel(_("Looking at what it uses…"), box)
+        under = QHBoxLayout()  # under the box, with room for its tick
+        under.setContentsMargins(24, 0, 0, 0)
+        self.spin = Spinner(inner)  # it takes a few seconds: something moves meanwhile
+        self._turn = QTimer(self)
+        self._turn.setInterval(40)
+        self._turn.timeout.connect(self._turned)
+        self._turn.start()
+        under.addWidget(self.spin, 0, Qt.AlignmentFlag.AlignTop)
+        self.list_lbl = QLabel(_("Looking at what it uses…"), inner)
         self.list_lbl.setTextFormat(Qt.TextFormat.PlainText)
         self.list_lbl.setWordWrap(True)
-        sc = QScrollArea(box)
-        sc.setWidgetResizable(True)
-        sc.setFrameShape(QFrame.Shape.NoFrame)
-        inner = QWidget()
-        iv = QVBoxLayout(inner)
-        iv.setContentsMargins(24, 0, 0, 0)
-        iv.addWidget(self.list_lbl)
-        iv.addStretch(1)
+        under.addWidget(self.list_lbl, 1)
+        bv.addLayout(under)
+        # beside the box it is about: without the box it says nothing
+        self.only_note = muted(_("Only packages that came in as dependencies: the ones you installed yourself always "
+                                 "stay."), inner)
+        self.only_note.setContentsMargins(24, 0, 0, 0)
+        self.only_note.hide()
+        bv.addWidget(self.only_note)
+        bv.addStretch(1)
         sc.setWidget(inner)
         stop_only_if_it_scrolls(sc)
-        bv.addWidget(sc, 1)
+        ov = QVBoxLayout(box)
+        ov.addWidget(sc)
         lay.addWidget(box, 1)
 
         # its bridge package (shown once it is known that there is one)
@@ -107,14 +131,22 @@ class RemoveDialog(QDialog):
         self.cmd.setWordWrap(True)
         self.cmd.setStyleSheet("color: palette(placeholder-text);")
         lay.addWidget(self.cmd)
-        note = muted(_("Only packages that came in as dependencies are listed: the ones you installed yourself "
-                       "always stay. zypper checks it before it removes anything: if something else would go too, "
-                       "Zypp Desk says it and asks again.") if now else
+        note = muted(_("zypper checks it before it removes anything: if something else would go too, Zypp Desk says it "
+                       "and asks again.") if now else
                      _("Only packages that came in as dependencies are listed: the ones you installed yourself "
                        "always stay. This is a first look at what {name} uses directly; Simulate gives the exact "
                        "list, which can be longer.").format(name=d["name"]), self)
         note.setTextFormat(Qt.TextFormat.PlainText)
         lay.addWidget(note)
+
+        self.wait_lbl = muted(_("Something else is running now: you can remove it when it ends."), self)
+        self.wait_lbl.hide()
+        lay.addWidget(self.wait_lbl)
+        if now:
+            self._watch = QTimer(self)  # the window may stay open while a command runs: the button comes back by itself
+            self._watch.setInterval(500)
+            self._watch.timeout.connect(self._look_busy)
+            self._watch.start()
 
         btns = QHBoxLayout()
         btns.addStretch(1)
@@ -136,8 +168,8 @@ class RemoveDialog(QDialog):
         if now:
             # it removes it: green, never with Enter, and the safe one is the default
             self.sim_btn.hide()
-            self.ok_btn = button(_("Remove {name}").format(name=self.title) if len(self.title) <= 24 else
-                                 _("Remove it"), None, self._do_now, primary=True)
+            self._verb = _("Remove {name}").format(name=self.title) if len(self.title) <= 24 else _("Remove it")
+            self.ok_btn = button(self._verb, None, self._do_now)
             self.ok_btn.setAutoDefault(False)
             enter_never(self.ok_btn)
             cancel.setDefault(True)
@@ -164,19 +196,47 @@ class RemoveDialog(QDialog):
         leaving = [b["name"] for b in bridges] if not users else []
         own_bridge = None
         if name.startswith(bridge.PREFIX):
-            mine = [b for b in bridge.installed_bridges() if b["name"] == name]
+            mine = bridge.installed_bridges([name])
             own_bridge = bridge.check_bridges(mine)[0] if mine else None
         known = cleandeps.goes_with([name, *leaving], settings) if now else None
         return (cleandeps.size_of(name), known["only"] if known else cleandeps.only_needed_by(name, also=leaving),
                 bridges, users, own_bridge, known)
 
+    def _turned(self):
+        self.spin.angle = (self.spin.angle + 12) % 360
+        self.spin.update()
+
+    def _busy(self):
+        working = getattr(self.ctx, "working", None)
+        return bool(self.now and (working() if callable(working) else
+                                  getattr(getattr(self.ctx, "runner", None), "busy", False)))
+
+    def _look_busy(self):
+        if self._busy() == self.wait_lbl.isHidden():
+            self._update()
+
+    def _fit(self):
+        """As tall as what it says, up to most of the screen; then the list scrolls (as question.Question._fit)."""
+        if self._closed:
+            return
+        sc, inner = self._scroll, self._scroll.widget()
+        scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+        width = sc.width() - sc.verticalScrollBar().sizeHint().width()
+        lay = inner.layout()
+        need = (lay.totalHeightForWidth(width) if lay.hasHeightForWidth() else lay.totalSizeHint().height()) + 2
+        rest = self.height() - sc.height()
+        self.resize(self.width(), rest + max(LIST_MIN, min(need, int(scr.height() * SCREEN_PART) - rest)))
+
     def done(self, result):
         self._closed = True
+        self._turn.stop()
         super().done(result)
 
     def _loaded(self, res, err):
         if self._closed:
             return
+        self._turn.stop()
+        self.spin.hide()
         if err or res is None:
             self.list_lbl.setText(_("Could not look ({error}). Simulate shows what would be removed.").format(
                 error=err))
@@ -192,7 +252,10 @@ class RemoveDialog(QDialog):
             self.list_lbl.setText("\n".join(f"{n}    {human_size(s)}" for n, s in self.deps) if self.deps else
                                   _("Nothing: what it uses is also used by other packages, or you installed it "
                                     "yourself."))
+            self.only_note.setVisible(self.now and bool(self.deps))
         self._update()
+        for ms in (0, 30):  # once it is laid out with all of it
+            QTimer.singleShot(ms, self, self._fit)
 
     def _show_known(self, known):
         """All that goes is known before it asks: nothing is left for a second question after the password."""
@@ -200,7 +263,9 @@ class RemoveDialog(QDialog):
         if self.parts:
             rows = "<br>".join(f"{html.escape(n)}&nbsp;&nbsp;&nbsp;&nbsp;{human_size(s)}" for n, s in self.parts)
             self.parts_lbl.setText("<p><b>{}</b></p><p style='margin-left:24px'>{}</p>".format(
-                html.escape(_("These go with it: they are part of it, or do nothing without it")), rows))
+                html.escape(ngettext("This goes with it: it is part of it, or does nothing without it",
+                                     "These {n} go with it: they are part of it, or do nothing without it",
+                                     len(self.parts)).format(n=len(self.parts))), rows))
             self.parts_lbl.show()
         if not self.deps:  # nothing to choose
             self.clean.hide()
@@ -208,12 +273,11 @@ class RemoveDialog(QDialog):
         if self.others:
             from .donow import others_words
             n = len(self.others)
-            self.others_box.addWidget(question.box("error", others_words([x for x, _s in self.others], self.title), ngettext(
-                "{n} package you did not choose would be removed too",
-                "{n} packages you did not choose would be removed too", n).format(n=n)))
-            self.ok_btn.setProperty("primary", False)  # as in the window after a simulation: with a warning, never green
-            self.ok_btn.style().unpolish(self.ok_btn)
-            self.ok_btn.style().polish(self.ok_btn)
+            words = others_words([x for x, _s in self.others], self.title)
+            title = ngettext("{n} package you did not choose would be removed too",
+                             "{n} packages you did not choose would be removed too", n).format(n=n)
+            self.others_box.addWidget(question.box("error", words, title))
+            self._warning = f"{title}. {words}"  # a screen reader reads it on the button: the box is after it
 
     def _show_bridges(self, own_bridge):
         if self.bridges:
@@ -257,15 +321,26 @@ class RemoveDialog(QDialog):
             q.add(a)
         commands = "\n".join(st.display() for st in q.steps())
         self.cmd.setText(commands)
-        if self.now:  # what goes with it is not known yet: the check after it would take it for something else
-            self.ok_btn.setEnabled(self.deps is not None)
+        if self.now:
+            # what goes with it is not known yet, or something else runs: the button is there (Tab stops at it, so that
+            # the keys do what they always do), but grey, and it does nothing
+            busy = self._busy()
+            self._ready = self.deps is not None and not busy
+            self.wait_lbl.setVisible(busy)
+            self.ok_btn.setText(_("Looking…") if self.deps is None else self._verb)
+            green = self._ready and not self.others  # (with a warning, never green: as in the window after a simulation)
+            if self.ok_btn.property("primary") != green:
+                self.ok_btn.setProperty("primary", green)
+                self.ok_btn.style().unpolish(self.ok_btn)
+                self.ok_btn.style().polish(self.ok_btn)
+            self.ok_btn.setAccessibleDescription(self._warning)
         self.ok_btn.setToolTip((_("Removes {name} now (with the administrator password):") if self.now else
                                 _("Prepares the removal of {name}. Nothing changes until you press “Do it now…”, "
                                   "which runs:")).format(name=self.d["name"]) + "\n" + commands)
         if self.deps is None:
             self.total.setText("")
             return
-        if self.others:
+        if self.others and self._ready:
             count = len(self._expected())
             self.ok_btn.setText(ngettext("Remove it", "Remove all {n}", count).format(n=count))
         freed = self.own + (sum(s for _n, s in self.deps) if clean else 0) + sum(s for _n, s in self.parts + self.others)
@@ -277,6 +352,8 @@ class RemoveDialog(QDialog):
                 | ({n for n, _s in self.deps or []} if self.clean.isChecked() else set()))
 
     def _do_now(self):
+        if not self._ready or self._busy():
+            return  # (the window says why)
         acts, expected = self._actions(), self._expected()
         self.accept()
         from . import donow

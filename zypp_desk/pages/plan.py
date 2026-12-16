@@ -270,7 +270,7 @@ class RoomBox(question.QFrame):
         self.room, self.on_pick = room, None
         choose = ways and room["splits"]
         self.pick = (pick or room["best"]) if choose else 1
-        if self.pick == 1 and room["state"] == "over" and choose:
+        if choose and not self._can(self.pick):
             self.pick = room["best"]
         self.setObjectName("planroom")
         c = QColor(ORANGE)
@@ -308,10 +308,15 @@ class RoomBox(question.QFrame):
         for n in (1,) + diskspace.PARTS:
             text = _("All at once") if n == 1 else ngettext("In {n} part", "In {n} parts", n).format(n=_n(n))
             chip = Chip(text, n == self.pick, self)
+            if n != self.pick:  # Tab goes to the one that is chosen, then the arrows (from there on Qt does it itself)
+                chip.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
             chip.setAccessibleName(f'{_("How do you want to do it?")} {text}')
-            if n == 1 and room["state"] == "over":
+            if not self._can(n):
                 chip.setEnabled(False)
-                chip.setToolTip(_("There is not enough room on the disk to do it all at once."))
+                chip.setToolTip(_("There is not enough room on the disk to do it all at once.") if n == 1 else
+                                ngettext("There is not enough room on the disk to do it in {n} part.",
+                                         "There is not enough room on the disk to do it in {n} parts.", n).format(
+                                    n=_n(n)))
             else:
                 chip.setToolTip(self._say(n))
             chip.toggled.connect(lambda on, k=n: on and self._choose(k))
@@ -322,6 +327,12 @@ class RoomBox(question.QFrame):
         v.addLayout(row)
         self.say = question.label(self._say(self.pick), small=True, muted=True)
         v.addWidget(self.say)
+
+    def _can(self, n):
+        """Whether doing it in n parts may be chosen: not when it surely does not fit. The best one always can (when none
+        fits for sure, Zypp Desk makes as many parts as the disk needs)."""
+        fits = self.room.get("fits") or {}
+        return fits.get(n, n > 1 or self.room["state"] != "over") or n == self.room["best"] and n > 1
 
     def _words(self, choose, asked):
         r, hs = self.room, human_size
@@ -362,6 +373,8 @@ class RoomBox(question.QFrame):
         size = self.room["need"].get(n)
         if size and size >= diskspace.MiB:
             text += " " + _("It takes about {size} at most.").format(size=human_size(size))
+        if (self.room.get("fits") or {}).get(n) is False:
+            text += " " + _("With so little room there may be more parts: Zypp Desk works out how many.")
         return text
 
     def _choose(self, n):

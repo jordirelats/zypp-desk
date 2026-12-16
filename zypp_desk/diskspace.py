@@ -410,6 +410,7 @@ def update_room(facts, keeps=None, root=None, cache=None, snapshots=None, sizes=
       splits              it is worth offering parts
       best                how many parts are best: 1 when it fits
       works               {1: True, …}: whether it fits in that many parts, with the room to spare
+      fits                {1: True, …}: whether it fits at all, with nothing to spare
       keeps               every repository keeps what it downloads: parts save nothing"""
     root = root or fs_info(ROOT)
     if not root:
@@ -418,7 +419,7 @@ def update_room(facts, keeps=None, root=None, cache=None, snapshots=None, sizes=
     out = dict(root=root, cache=cache, same=same_fs(root, cache), keeps=False)
     if not facts or not facts.get("ok"):
         low = routine_low(root, cache, snapshots)[0]
-        return dict(out, known=False, need={}, grows=0, works={}, state="tight" if low else "fits", splits=True,
+        return dict(out, known=False, need={}, grows=0, works={}, fits={}, state="tight" if low else "fits", splits=True,
                     best=2 if low else 1)
     if keeps is None:
         from . import heaps
@@ -431,7 +432,7 @@ def update_room(facts, keeps=None, root=None, cache=None, snapshots=None, sizes=
                    dict(cache=dict(bytes=0, files=0, planned_bytes=0, readable=True),
                         kernels=dict(count=0, bytes=0, items=[]), bytes=0, steps=[]))
     growth, download = whole["growth"], whole["download"]
-    need, works = {}, {}
+    need, works, fits = {}, {}, {}
     for n in (1,) + PARTS:
         dl = download if keeps else -(-download // n)
         need[n] = dl + (growth if out["same"] else 0)
@@ -439,14 +440,15 @@ def update_room(facts, keeps=None, root=None, cache=None, snapshots=None, sizes=
         m, mc = keep(root["total"]), margin(cache["total"])
         works[n] = root["free"] >= need[n] + m if out["same"] else \
             root["free"] >= growth + m and cache["free"] >= dl + mc
-    enough = cache["free"] >= need[1] and (out["same"] or root["free"] >= growth)
-    state = "fits" if works[1] else "tight" if enough else "over"
+        fits[n] = cache["free"] >= need[n] and (out["same"] or root["free"] >= growth)
+    state = "fits" if works[1] else "tight" if fits[1] else "over"
     splits = bool(download) and not keeps and len(changed) + len(facts.get("new") or []) >= WORTH_PARTS
     if state == "fits" or not splits or whole["fits_tight"] and not any(works.values()):
         best = 1
     else:
         best = next((n for n in PARTS if works[n]), PARTS[-1])
-    return dict(out, known=True, need=need, grows=0 if out["same"] else growth, works=works, state=state, splits=splits, best=best, keeps=keeps)
+    return dict(out, known=True, need=need, grows=0 if out["same"] else growth, works=works, fits=fits, state=state,
+                splits=splits, best=best, keeps=keeps)
 
 
 # ------------------------------------------------------------------ the routine (no simulation)
