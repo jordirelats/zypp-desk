@@ -465,6 +465,7 @@ class MainWindow(QMainWindow):
         self._on_done = None
         self._starting = False  # inside self.runner.run(): a run that ends at once is answered a moment later
         self._finish_pending = False
+        self._held = False  # an update between two of its runs (hold)
         # a run waiting for the list of installed packages before it (read in a thread): dict(steps, meta, stopped)
         self._before = None
         # the installed packages as they are now: a run that changes packages compares with it afterwards
@@ -1068,8 +1069,18 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------ running
     def working(self):
-        """True while something runs, or is about to: the list of installed packages before it is being read."""
-        return self.runner.busy or self._finish_pending or self._before is not None
+        """True while something runs, or is about to: the list of installed packages before it is being read, or an
+        update is between two of its runs (hold)."""
+        return self.runner.busy or self._finish_pending or self._before is not None or self._held
+
+    def hold(self, on):
+        """An update between two of its runs (pages/updates.py): a program from the web is being downloaded, or what is
+        no longer needed is being looked at. It is still the same job: nothing else starts meanwhile, the window does
+        not close, and "Stop now" stays and stops it. The update lets go just before its next run."""
+        if self._held == bool(on):
+            return
+        self._held = bool(on)
+        self._set_busy(self._held)
 
     def run(self, steps, title, on_done=None):
         """Run the steps now, with their output in the terminal. on_done(ok) is called when they end, always
@@ -1386,6 +1397,11 @@ class MainWindow(QMainWindow):
             self._before["stopped"] = True
             self.b_stop.setEnabled(False)
             self.b_stop.setText(_("Stopping…"))
+            return
+        if self._held:
+            self.b_stop.setEnabled(False)
+            self.b_stop.setText(_("Stopping…"))
+            self.pages["updates"].stop_between_runs()
             return
         if not self.runner.busy:
             return
@@ -2003,6 +2019,11 @@ class MainWindow(QMainWindow):
             self.runner.answer_password(pw)
 
     def closeEvent(self, ev):
+        if self._held:
+            QMessageBox.information(self, APP_NAME, _("The update has not ended yet. Wait until it ends, or stop it "
+                                                      "with “Stop now”, before closing the window."))
+            ev.ignore()
+            return
         if self.working():
             # Stopping zypper half-way through installing could leave the system half updated.
             QMessageBox.information(self, APP_NAME, _("zypper is still working. Wait until it finishes before "

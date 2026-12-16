@@ -220,6 +220,8 @@ class RemoveDialog(QDialog):
             q.add(a)
         commands = "\n".join(st.display() for st in q.steps())
         self.cmd.setText(commands)
+        if self.now:  # what goes with it is not known yet: the check after it would take it for something else
+            self.ok_btn.setEnabled(self.deps is not None)
         self.ok_btn.setToolTip((_("Removes {name} now (with the administrator password):") if self.now else
                                 _("Prepares the removal of {name}. Nothing changes until you press “Do it now…”, "
                                   "which runs:")).format(name=self.d["name"]) + "\n" + commands)

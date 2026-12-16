@@ -422,9 +422,7 @@ class PackageDetails(QWidget):
         self._queue_btns = (self.b_qcustom, self.b_install, self.b_update, self.b_remove, self.b_keep, self.b_lock)
         # one button, and "More ▾" with the others (compact): what each one does is the same, with the same words
         self.b_simulate = button("", "media-playback-start", lambda: self.install_current(simulated=True))
-        self.b_tobar = button(_("Add it to the bar, with other changes"), "list-add", self.to_bar)
-        self.b_tobar.setToolTip(_("Prepares it in the bar at the bottom, to do it together with other changes. Nothing "
-                                  "changes until you press “Do it now…”."))
+        self.b_tobar = button("", "list-add", self.to_bar)  # (its words: what it prepares, in _fold)
         self.b_more = button(_("More"), "application-menu")
         self.b_more.setToolTip(_("More about this: what else can be done with it."))
         self.b_more.setMenu(QMenu(self.b_more))
@@ -708,9 +706,14 @@ class PackageDetails(QWidget):
             self.b_simulate.setText(_("Simulate the installation of {name}…").format(name=name))
             self.b_simulate.setToolTip(_("zypper works out exactly what installing it would do (with the administrator "
                                          "password), and a window shows it. Nothing changes."))
+            self.b_tobar.setText(_("Prepare the installation in the bar"))
             extra = [self.b_simulate, self.b_tobar]
         elif main is self.b_remove:
+            self.b_tobar.setText(_("Prepare the removal in the bar…"))
             extra = [self.b_tobar]
+        if extra:
+            self.b_tobar.setToolTip(_("It waits in the bar at the bottom, to be done together with other changes. Nothing "
+                                      "changes until you press “Do it now…”."))
         groups = [opens, extra, [b for b in shown if b is not main],
                   [b for b in mine if b not in opens and b is not main], down]
         for b in shown + mine + [self.dl_box, self.b_simulate, self.b_tobar]:
@@ -1156,7 +1159,7 @@ class PackageDetails(QWidget):
             self.queue_current("install")
 
     def to_bar(self):
-        """"Add it to the bar": the main button's change, prepared with the others."""
+        """"Prepare the installation (or the removal) in the bar": the main button's change, with the others."""
         if self.current and self.current["installed"]:
             self.remove_current(now=False)
         else:

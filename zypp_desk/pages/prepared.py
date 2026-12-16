@@ -6,7 +6,7 @@ command), "Simulate" and "Do it now…". Empty, it is a thin grey line. While so
 Taking out a change that others need asks first (TakeOutDialog), as the review of the queue always did."""
 
 import shiboken6
-from PySide6.QtCore import QEvent, QLocale, QPoint, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QElapsedTimer, QEvent, QLocale, QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QContextMenuEvent, QFontMetrics, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea,
                                QSizePolicy, QToolButton, QVBoxLayout, QWidget)
@@ -344,7 +344,8 @@ class PreparedBar(QFrame):
             b.setFixedHeight(tall)
         self.sheet = PreparedSheet(win, self, parent=win.centralWidget() or win)
         self.sheet.hide()
-        self.b_review.clicked.connect(self.toggle_sheet)
+        self._clicked_at = QElapsedTimer()
+        self.b_review.clicked.connect(self._review_clicked)
         self._redraw = QTimer(self)
         self._redraw.setSingleShot(True)
         self._redraw.setInterval(0)
@@ -498,6 +499,13 @@ class PreparedBar(QFrame):
             self.empty_lbl.setText(_("No prepared changes."))
 
     # ------------------------------------------------ the sheet
+    def _review_clicked(self):
+        # the second click of a double click would close what the first one has just opened
+        if self._clicked_at.isValid() and self._clicked_at.elapsed() < QApplication.doubleClickInterval():
+            return
+        self._clicked_at.start()
+        self.toggle_sheet()
+
     def toggle_sheet(self):
         if self.sheet.isVisible():
             self.sheet.close_sheet()

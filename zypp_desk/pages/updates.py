@@ -26,7 +26,7 @@ from PySide6.QtCore import (QDateTime, QEvent, QLocale, QObject, QPoint, QPointF
                             Signal)
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QListWidget, QListWidgetItem, QPushButton,
+                               QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
                                QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import (appicons, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast, heaps, host,
@@ -39,7 +39,7 @@ from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, prob
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..ui import Card, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted
-from .markbar import paint_check
+from .markbar import amp, paint_check
 from . import sources_data
 from .pkgdetails import PackageDetails, table
 from .programlist import keyboard_link, speak
@@ -1082,7 +1082,8 @@ class UpdatesPage(Page):
         # in the band at the top of the window (workstrip), for any job and on every page.
         self.run_steps = []  # the steps of the run in progress (or the last one)
         self._job = None  # the updatejob.UpdateJob that runs
-        self._running = self._cleaning = self._webbing = self._working_out = False
+        self._running = self._cleaning = self._webbing = self._working_out = self._stopped_between = False
+        self._list_at = None  # where the list was before it is filled again
         self._run_web, self._job_ok, self._job_stopped, self._reboot_needed = [], True, False, False
         self._missed = []  # what the job was asked to update and could not (names): said at the end
         self._open_when_ready = None  # what another page asked for ("Update everything…") while the list loads
@@ -1824,10 +1825,30 @@ class UpdatesPage(Page):
         if strip is not None and hasattr(strip, "hold"):
             strip.hold(text, self._phase(name))
 
+    def _hold_window(self, on):
+        """Between two runs the window still says it works, and "Stop now" stays (MainWindow.hold)."""
+        if on:
+            self._stopped_between = False
+        hold = getattr(self.ctx, "hold", None)
+        if hold is not None:
+            hold(on)
+
+    def stop_between_runs(self):
+        """"Stop now" while nothing of zypper runs: the download of a program from the web ends where it is and nothing
+        of it is installed; what is no longer needed stays. The update then ends as any other one you stop."""
+        self._stopped_between = self._job_stopped = True
+        job = getattr(self.ctx, "_job", None)
+        if job is not None:
+            job.stopped_between = True  # the notice at the end says it too
+        self.ctx.terminal.view.note(_("Stopping: the command ends as soon as it can, and nothing after it runs."), "info")
+        if self._webbing:
+            self.ctx.pages["websources"].stop_downloads()
+
     def _end_job(self):
         """The job is over: the buttons come back, and the band goes."""
         self._running = self._cleaning = self._webbing = False
         self._job = None
+        self._hold_window(False)
         strip = self._strip()
         if strip is not None:
             strip.clear_plan()
@@ -1898,6 +1919,8 @@ class UpdatesPage(Page):
         elif stage == "web":
             self._webbing = False
             self._job_stopped = self._job_stopped or bool(getattr(self.ctx.runner, "stopped", False))
+        elif self._stopped_between:  # "Stop now" while it looked at what is no longer needed
+            self._job_stopped = True
         ok, stopped = self._job_ok, self._job_stopped
         if stage != "clean":
             # after an update that went well, the removal; after one that failed or was stopped, only the packages kept
@@ -1937,6 +1960,8 @@ class UpdatesPage(Page):
         """Downloaded and checked now, one after the other (a file nobody signed asks first), then installed: the
         window has already said it. Only them: what you had prepared in the bar stays there."""
         self._webbing = True
+        self._bar_before = list(self.ctx.queue.actions)
+        self._hold_window(True)
         self._hold(updatejob.web_name(web), ngettext("Downloading and checking {names}…",
                                                       "Downloading and checking {names}…", len(web)).format(
             names=join_list(web)))
@@ -1948,7 +1973,11 @@ class UpdatesPage(Page):
                 if is_file_target(a.target, a.opts) and a.opts.get("package") in set(web)]
         got = {a.opts.get("package") for a in acts}
         self._missed += [x for x in web if x not in got]  # not accepted, or it could not be downloaded
-        if not acts or self.ctx.runner.busy:
+        self._hold_window(False)
+        if self._stopped_between:  # what it had downloaded already does not stay in the bar, as something you prepared
+            before = set(map(id, self._bar_before))
+            self.ctx.queue.discard_actions([a for a in acts if id(a) not in before])
+        if not acts or self._stopped_between or self.ctx.runner.busy:
             self._missed += sorted(got)
             self._routine_done(False, "web")
             return
@@ -1981,12 +2010,20 @@ class UpdatesPage(Page):
                      how="together")
             QTimer.singleShot(0, lambda: self._clean_planned(ok, p, None))
             return
+        self._hold_window(True)
         self._hold(updatejob.clean_name(), _("Looking at what is no longer needed…"))
         run_async(unneeded.plan, dict(self.ctx.settings), not self._clean_wanted(),
                   on_done=lambda p, err: self._clean_planned(ok, p, err))
 
     def _clean_planned(self, ok, p, err):
         view = self.ctx.terminal.view
+        if ok:
+            self._hold_window(False)
+            if self._stopped_between:  # only what was kept for the update is unlocked, as after a run that was stopped
+                ok, err = False, None
+                p = dict(remove=[], kept=[], unlock=list(dict.fromkeys(unneeded.promised(self.ctx.settings))),
+                         how="together")
+                view.note(_("Stopped as you asked: what is no longer needed stays."), "info")
         if err is not None or p is None:
             text = _("Zypp Desk could not look at what is no longer needed: {error}").format(error=err)
             view.note(text, "error")
@@ -2021,6 +2058,9 @@ class UpdatesPage(Page):
             st.cleaning = True  # the notice says what went because nothing needed it
             st.notice_name = st.phase = updatejob.clean_name()
         if not self.ctx.run(steps, unneeded.box_title(), on_done=lambda ok2: self._clean_ran(p, steps)):
+            if names:
+                self._clean_said = _("What was no longer needed was not removed: look at the terminal.")
+                view.note(_("It was not removed: something else was running. The next update removes it."), "error")
             self._clean_finish()
 
     def _clean_ran(self, p, steps):
@@ -2250,6 +2290,7 @@ class UpdatesPage(Page):
         problem and its solution), reading something in a thread between two runs. The window waits for it before
         it says the job has ended."""
         return bool(getattr(self, "_running", False) or getattr(self, "_cleaning", False)
+                    or getattr(self, "_webbing", False)
                     or getattr(self, "_routine_asking", False) or getattr(self, "_dup_asking", False)
                     or getattr(self, "_job_threads", 0) > 0)
 
@@ -2403,6 +2444,7 @@ class UpdatesPage(Page):
         if not hasattr(self, "up_found"):
             self.up_found = {"repo": None, "flatpak": None, "web": None, "firmware": None}
         self.up_errors = {}
+        self._list_at = self.up_list.verticalScrollBar().value() if self.up_list.count() else None
         self.up_pending = {"repo", "flatpak", "web", "firmware"}
         self.up_round = getattr(self, "up_round", 0) + 1
         rnd = self.up_round
@@ -2574,6 +2616,11 @@ class UpdatesPage(Page):
         self.up_list.blockSignals(False)
         if select is not None and self.up_list.currentItem() is None:
             self.up_list.setCurrentItem(select)
+        if self._list_at is not None:  # where it was: choosing the row again had scrolled it into sight
+            self.up_list.doItemsLayout()
+            self.up_list.verticalScrollBar().setValue(self._list_at)
+            if not self.up_pending:
+                self._list_at = None
         if not hasattr(self, "_desk_icons"):
             self._desk_icons = {}
         names = sorted({r["name"] for _k, _l, rows in groups for r in rows if r["kind"] in ("repo", "web")}
@@ -2858,8 +2905,25 @@ class UpdatesPage(Page):
         if pos is None:
             r = lst.visualItemRect(item)
             pos = QPoint(r.left() + 48, r.bottom() - 6)
-        menu = contextmenu.from_buttons(self, self.details.offered(), hidden=True)
+        menu = self._flatpak_menu(row) if row["kind"] == "flatpak" else \
+            contextmenu.from_buttons(self, self.details.offered(), hidden=True)
         return contextmenu.show(menu, lst.viewport(), pos)
+
+    def _flatpak_menu(self, row):
+        """The card of a Flatpak app has no buttons here: its menu does what its card in Programs does, and opens it."""
+        app = row["name"]
+        menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+        a = menu.addAction(icon("system-software-update"), _("Update {name}…").format(name=amp(app)),
+                           lambda: self.update_flatpak(app, app, (row.get("data") or {}).get("installation"),
+                                                       parent=self))
+        a.setToolTip(_("Opens a window that says what will happen, step by step, and asks you. Nothing changes until you "
+                       "say yes."))
+        show = getattr(self.ctx, "show_program", None)
+        if show is not None:
+            a = menu.addAction(icon("view-list-details", "view-list-text"),
+                               _("Show {name} in Programs").format(name=amp(app)), lambda: show(app))
+        return menu
 
     # ------------------------------------------------ dup simulation, in its own window
     def _build_dup_dialog(self):

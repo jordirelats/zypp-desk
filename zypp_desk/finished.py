@@ -221,6 +221,7 @@ class Job:
         # a run that may have changed packages could not be recorded (the list before or after it could not be
         # read): what changed is not known, so the notice never says that nothing changed
         self.unknown = False
+        self.stopped_between = False  # "Stop now" between two of its runs (a download, the look at what is left over)
         self.cleaned = False  # what nothing needed any more was looked at, and none of it stays (pages/updates.py)
 
     def add_run(self, steps, title):
@@ -281,7 +282,7 @@ class Job:
         return False
 
     def _outcome(self):
-        stopped, partial = False, None
+        stopped, partial = self.stopped_between, None
         some_main = any(not optional(st) for st in self.change_steps())
         for k, r in enumerate(self.change_runs()):
             steps = r["steps"]

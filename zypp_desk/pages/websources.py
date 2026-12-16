@@ -11,6 +11,7 @@ import html
 import json
 import os
 import re
+import threading
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -465,6 +466,7 @@ class WebSourcesPage(Page):
         self.found = {}
         self.downloading = False
         self._dl_queue = []
+        self._dl_stop = threading.Event()  # "Stop now" (stop_downloads)
         self._dl_current = None
         self._dl_finished = []
         self.aliases = set()
@@ -1122,6 +1124,8 @@ class WebSourcesPage(Page):
         checks and questions as always; only one download runs at a time. on_finished() is called once
         nothing is waiting or downloading any more (the Updates page then simulates the queue).
         """
+        if not self.job_busy():
+            self._dl_stop.clear()
         if on_finished:
             self._dl_finished.append(on_finished)
         queued = {x["package"] for x in self._dl_queue} | ({self._dl_current} if self._dl_current else set())
@@ -1131,6 +1135,12 @@ class WebSourcesPage(Page):
                 self._dl_queue.append(src)
                 queued.add(n)
         self._next_download()
+
+    def stop_downloads(self):
+        """"Stop now" of an update: the download under way ends where it is, the ones after it do not start, and nothing
+        of them is prepared."""
+        self._dl_stop.set()
+        self._dl_queue.clear()
 
     def _next_download(self):
         if self.downloading or not self._dl_queue:
@@ -1151,6 +1161,9 @@ class WebSourcesPage(Page):
             run_async(websources.check, s, on_done=lambda res, err: self._checked_for_download(s, res, err))
 
     def _checked_for_download(self, s, res, err):
+        if self._dl_stop.is_set():
+            self._download_done()
+            return
         if err or not (res or {}).get("url"):
             self.ctx.terminal.view.note(_("{name}: could not find the file to download: {error}").format(
                 name=s["package"], error=err or _("no file matches")), "error")
@@ -1169,7 +1182,7 @@ class WebSourcesPage(Page):
         view.prompt(f"$ curl -LO {f['url']}")
         view.note(_("Downloading {size}…").format(size=fmt_size(f["size"])) if f.get("size") else _("Downloading…"),
                   "info")
-        run_async(websources.download, s, f, on_done=lambda res, err: self._downloaded(s, f, res, err))
+        run_async(websources.download, s, f, None, self._dl_stop, on_done=lambda res, err: self._downloaded(s, f, res, err))
 
     def _downloaded(self, s, f, res, err):
         pending = False
@@ -1188,6 +1201,11 @@ class WebSourcesPage(Page):
         """Check a finished download and, when it is accepted, look at what it needs (in a thread) before it
         goes to the queue. True while that look runs: it ends the download itself."""
         view = self.ctx.terminal.view
+        if self._dl_stop.is_set():
+            if res and res.get("path"):
+                self._drop(res["path"])
+            view.note(_("Stopped as you asked: nothing of the download stays."), "info")
+            return
         if err:
             view.note(_("Download failed: {error}").format(error=err), "error")
             error_box(self, self.title, str(err))
@@ -1310,6 +1328,10 @@ class WebSourcesPage(Page):
     def _queue_download(self, s, action, plan, err, pending):
         view = self.ctx.terminal.view
         path = action.target
+        if self._dl_stop.is_set():
+            self._drop(path)
+            view.note(_("Stopped as you asked: nothing of the download stays."), "info")
+            return
         warnings = [_("It is not signed.") + " " + pending["unsigned"]] if pending["unsigned"] else []
         if err or not plan:
             # the look failed (rpm or zypper): the program goes to the queue as before, Simulate tells the rest

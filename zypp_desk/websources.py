@@ -556,32 +556,38 @@ def check(source, force=False):
     return found
 
 
-def download(source, found, progress=None):
+class Stopped(Exception):
+    """You stopped a download: nothing of it stays."""
+
+
+def download(source, found, progress=None, stop=None):
     """Download the file into a private folder and verify it.
 
     Returns dict(path, sha256, sha256_checked, signature, version, same). The file stays in
     ~/.cache/zypp-desk/downloads until the user accepts it (see place()); a file that fails a check is
     deleted. A .zip is opened and the package's RPM taken out of it. 'version' is the one inside the
-    RPM; 'same' says it is the installed one.
+    RPM; 'same' says it is the installed one. stop: a threading.Event; once set, the download ends (Stopped).
     """
     folder = download_dir()
     name = Path(found["asset"] or "download").name
     final = folder / name
     part = final.with_name(final.name + ".part")
     try:
-        return _download(source, found, folder, final, part, progress)
+        return _download(source, found, folder, final, part, progress, stop)
     except BaseException:
         part.unlink(missing_ok=True)  # nothing half downloaded stays behind
         raise
 
 
-def _download(source, found, folder, final, part, progress):
+def _download(source, found, folder, final, part, progress, stop=None):
     h = hashlib.sha256()
     done = 0
     with _request(found["url"]) as r, open(part, "wb") as out:
         total = int(r.headers.get("Content-Length") or found.get("size") or 0)
         while True:
             chunk = r.read(1 << 16)
+            if stop is not None and stop.is_set():
+                raise Stopped
             if not chunk:
                 break
             out.write(chunk)
