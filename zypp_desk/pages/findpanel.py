@@ -25,7 +25,7 @@ from .. import backend, finder
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, PURPLE, RED
 from ..tasks import run_async
-from ..ui import Card, FlowLayout, RoomSplitter, button, heading, icon, mono, muted, paint_switch
+from ..ui import Card, FlowLayout, RoomSplitter, button, discard, heading, icon, mono, muted, paint_switch
 from .pkgdetails import PackageDetails
 
 ROW_ROLE = Qt.ItemDataRole.UserRole + 21
@@ -415,8 +415,7 @@ class TaskCard(QWidget):
             it = lay.takeAt(0)
             w = it.widget()
             if w is not None:
-                w.setParent(None)
-                w.deleteLater()
+                discard(w)
 
     def _row(self, n, key, widget):
         k = muted(key, self)
@@ -636,8 +635,7 @@ class NoteCard(QWidget):
         while self.btns.count():
             w = self.btns.takeAt(0).widget()
             if w is not None:
-                w.setParent(None)
-                w.deleteLater()
+                discard(w)
         for label, ic, slot, tip in buttons:
             b = button(label, ic, slot)
             b.setToolTip(tip)
@@ -731,7 +729,7 @@ class FindPanel(QWidget):
         self.split.setChildrenCollapsible(False)
         self.list = ResultList(self)
         self.list.setMinimumWidth(330)
-        self.list.currentItemChanged.connect(lambda cur, _prev: self._chosen(cur))
+        self.list.currentItemChanged.connect(lambda cur, _prev: self._picked(cur))
         self.split.addWidget(self.list)
         self.card = Card(parent=self)
         self.card.lay.setContentsMargins(16, 14, 16, 12)
@@ -993,6 +991,9 @@ class FindPanel(QWidget):
         same = keep and self._filled_text == self.text
         cur = self.current_row()
         cur_key = cur.get("key") if cur and same else None
+        if cur_key == ("online",) and getattr(self, "_picked_in", None) != self.text:
+            # chosen on its own while there was nothing else: the packages have come, and Enter is for the first one
+            cur_key, same = None, False
         # a task of the program that went (“Install X”, once it is prepared): its program is chosen, and its card
         # says what is prepared, with “Leave as it is”
         then_key = None
@@ -1327,6 +1328,11 @@ class FindPanel(QWidget):
         return ""
 
     # ------------------------------------------------------------ the card
+    def _picked(self, item):
+        """Someone chose a row (the arrows, a click): it stays chosen while more results arrive."""
+        self._picked_in = self.text
+        self._chosen(item)
+
     def _chosen(self, item, quiet=False):
         row = item.data(ROW_ROLE) if item is not None else None
         self.list.viewport().update()  # "Enter" moves with the chosen row
@@ -1516,6 +1522,9 @@ class FindPanel(QWidget):
 
     def open_page(self, key):
         self.ctx.go(key)
+        focus = getattr(self.ctx, "_focus_page", None)
+        if focus is not None:  # and the keyboard goes to it too, not to the first button of the window
+            focus(key)
 
     def open_settings(self, opt):
         """Settings, at the card of the option (its pill does the same)."""

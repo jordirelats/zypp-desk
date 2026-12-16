@@ -23,6 +23,7 @@ from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPaint
 from PySide6.QtWidgets import QLabel, QListWidget, QStyle, QStyledItemDelegate, QWidget
 
 from ..i18n import _, pgettext
+from ..ui import discard
 from .markbar import amp, check_rect, paint_check
 from .pkgdetails import NAME_FITS, PackageDetails, table  # noqa: F401 (NAME_FITS: Programs takes it from here)
 
@@ -60,15 +61,17 @@ class _LinkKeys(QObject):
             if m:
                 obj.linkActivated.emit(html.unescape(m.group(1)))
                 return True
-        elif t == QEvent.Type.FocusIn and ev.reason() == Qt.FocusReason.TabFocusReason:
-            QTimer.singleShot(0, lambda o=obj: self._first(o))
+        elif t == QEvent.Type.FocusIn and ev.reason() in (Qt.FocusReason.TabFocusReason,
+                                                          Qt.FocusReason.BacktabFocusReason):
+            on = ev.reason() == Qt.FocusReason.TabFocusReason  # backwards: its last link first
+            QTimer.singleShot(0, lambda o=obj: self._first(o, on))
         return False
 
     @staticmethod
-    def _first(label):
+    def _first(label, forward=True):
         import shiboken6
         if shiboken6.isValid(label) and label.hasFocus() and not label.selectedText() and "<a " in label.text():
-            label.focusNextPrevChild(True)  # (with a link to go to, the focus stays on the label)
+            label.focusNextPrevChild(forward)  # (with a link to go to, the focus stays on the label)
 
 
 def keyboard_link(label, name):
@@ -389,8 +392,7 @@ class ProgramCard(PackageDetails):
         self._note_focus()
         for w in self._mode_btns:
             self.flow.removeWidget(w)
-            w.setParent(None)
-            w.deleteLater()
+            discard(w)
         self._mode_btns = []
         prev = self.b_download  # the last of the package's buttons: Tab goes on to the program's, as they show
         for w in widgets:

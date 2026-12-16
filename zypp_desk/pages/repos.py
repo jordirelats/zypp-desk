@@ -28,7 +28,7 @@ from ..runner import Step
 from ..style import GREEN, RED, dot
 from ..tasks import emit_safely, run_async
 from ..txqueue import Action, TxQueue
-from ..ui import Chip, Page, button, error_box, heading, icon, info_box, muted
+from ..ui import Chip, Page, button, discard, error_box, heading, icon, info_box, muted
 from .repotools import short
 
 COL_ON, COL_NAME, COL_HEALTH, COL_PRIO, COL_AUTO, COL_KEEP, COL_GPG, COL_URL = range(8)
@@ -380,8 +380,7 @@ class CardGrid(QScrollArea):
 
     def set_cards(self, cards, empty_text=""):
         for c in self.cards:
-            c.setParent(None)
-            c.deleteLater()
+            discard(c)
         self.cards = cards
         self.empty.setText(empty_text)
         self.relayout()

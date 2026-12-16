@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton
 from .i18n import _
 from .style import BLUE, GREEN, ORANGE, RED
 from .ui import icon as theme_icon
-from .ui import mono
+from .ui import mono, stop_only_if_it_scrolls
 
 GREY = "#7f8c8d"
 
@@ -79,12 +79,13 @@ class _More(QLabel):
                            "QLabel:focus { background: rgba(29, 153, 243, 0.18); }")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.setAccessibleName(text_closed)
+        self.setAccessibleName(text_closed.lstrip("▸▾ "))
 
     def _toggle(self):
         on = not self._target.isVisible()
         self._target.setVisible(on)
         self.setText(self._open if on else self._closed)
+        self.setAccessibleName(self.text().lstrip("▸▾ "))
 
     def mouseReleaseEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton:
@@ -284,6 +285,7 @@ class Question(QDialog):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(body)
         self._scroll, self._body = scroll, body
+        stop_only_if_it_scrolls(scroll)
         outer.addWidget(scroll, 1)
 
         if password:

@@ -135,6 +135,14 @@ def _task_table(_, pgettext):
                    "what will happen, and asks."),
             undo=_("Mostly: History keeps what it changed, with “Undo…”. A version no repository has any more "
                    "cannot come back.")),
+        "update_sim": dict(
+            icon="media-playback-start", page="updates",
+            title=_("Simulate the update…"),
+            summary=_("What updating everything would do, without doing it"),
+            words=pgettext("search words", "simulate simulation try test dry run update upgrade what would happen"),
+            what=_("zypper works out exactly what updating everything would do (with the administrator password), and a "
+                   "window shows it. Nothing changes."),
+            undo=_("Nothing to undo: nothing changes.")),
         "update_parts": dict(
             icon="system-software-update", page="updates",
             title=_("Update in parts…"),
@@ -628,6 +636,9 @@ def _undo_last(ctx, parent):
 ACTIONS = {
     "update_all": dict(now=_update_everything, now_label=lambda: _("Update everything…"), green=True, opens=True,
                        command=lambda ctx: _routine_text(ctx)),
+    "update_sim": dict(now=_go_then("updates", "simulate_everything"), now_label=lambda: _("Simulate the update…"),
+                       command=lambda ctx: _routine_text(ctx),
+                       note=lambda: _("It asks for the administrator password, and nothing changes.")),
     "update_parts": dict(now=_go_then("updates", "update_in_parts"), now_label=lambda: _("Update in parts…"),
                          green=True, opens=True, command=lambda ctx: _routine_text(ctx)),
     "refresh": dict(now=_go_then("updates", "refresh_and_look"), now_label=lambda: _("Refresh the repositories"),

@@ -17,7 +17,7 @@ from .. import APP_ID, backend, diskspace, host, question, repostate, zyppconf
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
-from ..ui import Card, FlowLayout, Page, button, error_box, heading, mono, muted
+from ..ui import Card, FlowLayout, Page, button, discard, error_box, heading, mono, muted
 
 
 def kind_label(kind):
@@ -1189,8 +1189,7 @@ def clear_layout(lay):
         it = lay.takeAt(0)
         w = it.widget()
         if w is not None:
-            w.setParent(None)
-            w.deleteLater()
+            discard(w)
 
 
 def health_row(severity, title, text="", details=(), action=None, parent=None):

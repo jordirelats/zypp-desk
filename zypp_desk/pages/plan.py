@@ -29,7 +29,7 @@ from ..i18n import _, ngettext
 from ..runner import zypper_subcommand
 from ..simulation import human_size
 from ..style import BLUE, GREEN, ORANGE
-from ..ui import Chip, icon, mono
+from ..ui import Chip, discard, icon, mono
 from ..updatejob import REFRESH
 from .updates import _n, join_list, names_text
 
@@ -247,9 +247,7 @@ class PlanDialog(question.Question):
         lay = self._steps.layout()
         old, new = lay.itemAt(0).widget(), steps_frame(way["steps"])
         lay.replaceWidget(old, new)
-        old.hide()
-        old.setParent(None)
-        old.deleteLater()
+        discard(old)
         if self._commands is not None:
             self._commands.body.setText(_numbered(way["commands"]))
         if "yes" in self.buttons:

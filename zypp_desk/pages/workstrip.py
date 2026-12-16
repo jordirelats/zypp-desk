@@ -1287,7 +1287,16 @@ class WorkStrip(QFrame):
         key = (running, tuple(ph.state for ph in self.phases), self._current_index(), bool(self.waiting))
         if emit or key != self._phase_key:  # a new phase or step: the title and the task bar at once
             self._phase_key = key
+            self.bar.setAccessibleName(self._spoken(n) if multi else "")
             self._emit(running)
+
+    def _spoken(self, n):
+        """The steps in words: the boxes are painted, and a screen reader only has this."""
+        state = {"done": pgettext("phase box", "done"), "failed": pgettext("phase box", "failed"),
+                 "running": pgettext("phase box", "in progress"), "pending": pgettext("phase box", "not started")}
+        return "; ".join(_("step {i} of {n}: {what}").format(i=i + 1, n=n, what=str(ph.name).split("|")[0] + ", "
+                                                             + state.get(ph.state, "")) for i, ph in
+                         enumerate(self.phases))
 
     def _emit(self, running):
         if not self._shown:  # a run that ends at once changes neither the title nor the task bar

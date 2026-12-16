@@ -3,7 +3,7 @@
 
 import html
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication, QFrame, QHBoxLayout, QLabel, QLayout,
                                QListView, QMessageBox, QPushButton, QSizePolicy, QSplitter, QSplitterHandle,
@@ -126,6 +126,31 @@ def focus_chain(window):
             break
         w = w.nextInFocusChain()
     return out
+
+
+def discard(w):
+    """Take a widget away for good. Hidden first: a layout shows what was just put in it with a queued call, and by then
+    a widget without a parent would open as a window of its own, for an instant, and take the keyboard."""
+    w.hide()
+    w.setParent(None)
+    w.deleteLater()
+
+
+def take_out(w):
+    """Take a widget that is used again out of where it is (what the layout still had to show is shown first: see
+    discard())."""
+    QCoreApplication.sendPostedEvents(w, QEvent.Type.MetaCall.value)
+    w.setParent(None)
+
+
+def stop_only_if_it_scrolls(scroll):
+    """The body of a window is a stop of Tab only when it does not fit, so that the arrows can move it: otherwise the
+    keyboard would be on something that shows nothing and does nothing."""
+    def look(low, high, s=scroll):
+        s.setFocusPolicy(Qt.FocusPolicy.StrongFocus if high > low else Qt.FocusPolicy.NoFocus)
+    bar = scroll.verticalScrollBar()
+    look(bar.minimum(), bar.maximum())
+    bar.rangeChanged.connect(look)
 
 
 class Chip(QToolButton):

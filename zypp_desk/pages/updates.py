@@ -25,13 +25,13 @@ import time
 from PySide6.QtCore import (QDateTime, QEvent, QLocale, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer,
                             Signal)
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFocusFrame, QFrame, QGridLayout, QHBoxLayout,
                                QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
                                QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import (appicons, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast, heaps, host,
                mirrors, problemgroups, question, repostate, routine, unneeded, updatejob, websources, zyppconf)
-from ..i18n import _, ngettext
+from ..i18n import _, dots, ngettext
 from ..txqueue import Action
 from ..runner import PKEXEC_CANCELLED, Step, helper_version
 from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, problems_key, summary_lines,
@@ -42,7 +42,7 @@ from ..ui import Card, FlowLayout, Page, RoomSplitter, button, heading, icon, mo
 from .markbar import amp, paint_check
 from . import sources_data
 from .pkgdetails import PackageDetails, table
-from .programlist import keyboard_link, speak
+from .programlist import first_last, keyboard_link, speak
 from .twnews import TumbleweedBand
 from . import workstrip
 
@@ -989,6 +989,16 @@ class AllTicksBox(QCheckBox):
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
+    def focusInEvent(self, ev):
+        super().focusInEvent(ev)
+        QTimer.singleShot(0, self, self._only_my_frame)
+
+    def _only_my_frame(self):
+        """Breeze draws its own frame where a check box of its own would be: this one draws it around its box."""
+        for f in self.window().findChildren(QFocusFrame):
+            if f.widget() is self:
+                f.hide()
+
     def nextCheckState(self):
         # a click goes to every row, or to none when they all are ticked: never to "some"
         self.setCheckState(Qt.CheckState.Unchecked if self.checkState() == Qt.CheckState.Checked
@@ -1056,6 +1066,14 @@ class _RowMenu(QObject):
                 self.page.row_menu(lst.itemAt(ev.pos()), ev.pos())
             else:  # from the keyboard: on the current row
                 self.page.row_menu()
+            return True
+        if t == QEvent.Type.KeyPress and obj is lst and ev.key() in (Qt.Key.Key_Home, Qt.Key.Key_End) \
+                and not ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
+            it = first_last(lst, ev.key() == Qt.Key.Key_End)  # (Qt's Home stops on the title of the group)
+            if it is not None:
+                lst.setCurrentItem(it)
+                if ev.key() == Qt.Key.Key_Home:
+                    lst.scrollToTop()
             return True
         if t == QEvent.Type.KeyPress and obj is lst and (
                 ev.key() == Qt.Key.Key_Menu
@@ -1220,6 +1238,10 @@ class UpdatesPage(Page):
         # the two buttons say what they act on, as the ticks change
         self.up_list.itemChanged.connect(lambda _it: self._ticks_changed())
         lc.lay.addWidget(self.up_list, 1)
+        self.up_list.setAccessibleName(_("What there is to update"))
+        self._list_focus = self.up_list.focusPolicy()
+        self._look_focus = None  # "Look again" hides while it looks: where Qt took the keyboard, if it was there
+        self.setTabOrder(self.held_btn, self.all_box)  # "All" is over the list: before it with Tab too
         self.tw_link = QLabel("", self)
         self.tw_link.setTextFormat(Qt.TextFormat.RichText)
         self.tw_link.setWordWrap(True)
@@ -1463,6 +1485,14 @@ class UpdatesPage(Page):
         self.set_all_ticked(True)
         self.open_plan()
 
+    def simulate_everything(self):
+        """"Simulate the update…" from another page: as update_everything, but zypper only simulates it."""
+        if not self.loaded or getattr(self, "up_pending", None):
+            self._open_when_ready = self.simulate_everything
+            return
+        self.set_all_ticked(True)
+        self.open_plan(simulated=True)
+
     def update_only(self, names, parent=None):
         """"Update X…" on the card of a program: the window for these packages alone (the ticks stay as they are).
         parent: over which window."""
@@ -1494,6 +1524,8 @@ class UpdatesPage(Page):
         the button is, which says it in a window)."""
         if self._working_out and not self.ctx.runner.busy:
             return True  # pressed twice: its window is on its way ("Looking at what will happen…")
+        if self.ctx.runner.busy and parent is None and self.result_lbl.text() == _("Simulating…"):
+            return True  # (and it says so)
         if self.ctx.runner.busy or self._flow_busy() or self._running or self._working_out:
             if parent is not None:
                 from . import donow
@@ -2503,7 +2535,9 @@ class UpdatesPage(Page):
             self._routine_say(_("Wait until the current command finishes."))
             return
         from .. import tray
+        had = self.look_lbl.hasFocus()
         self.look_lbl.hide()
+        self._look_focus = (QApplication.focusWidget() or self) if had else None
         self._say(_("Asking the repositories for what is new…"))
 
         def done(res, err):
@@ -2528,6 +2562,7 @@ class UpdatesPage(Page):
                     ngettext("{n} serious bug reported ›", "{n} serious bugs reported ›", serious).format(
                         n=_n(serious))))
             self.tw_link.setText(line)
+            self.tw_link.setAccessibleName(html.unescape(re.sub("<[^>]*>", "", line)).replace(" ›", ""))
             self.tw_link.setToolTip("\n".join(x for x in (band.title.text(), band.brings_lbl.text(),
                                                           band.bugs_lbl.text()) if x))
         self.tw_link.setVisible(on)
@@ -2550,6 +2585,8 @@ class UpdatesPage(Page):
 
     def _up_fill(self):
         f = self.up_found
+        had = self._look_focus is not None or QApplication.focusWidget() in (self.up_list, self.run_btn, self.sim_btn, self.all_box,
+                                                                 self.look_lbl)
         # what you ticked or unticked, and what is selected, stay as they were when the list fills again
         kept, cur_key = {}, None
         for i in range(self.up_list.count()):
@@ -2654,11 +2691,28 @@ class UpdatesPage(Page):
         self._counted_last["run"] = total  # "Update everything (97)…" on the Home page: every row
         self.counted.emit(dict(self._counted_last))
         self._ticks_changed()
+        self._place_focus(had, busy)
         if not busy and self._waiting_list is not None:
             QTimer.singleShot(0, lambda: self._list_ready() if self._waiting_list is not None else None)
         if not busy and self._open_when_ready:
             fn, self._open_when_ready = self._open_when_ready, None
             QTimer.singleShot(0, fn)
+
+    def _place_focus(self, had, busy):
+        """The keyboard after the list was filled. An empty list shows nothing and does nothing: "Look again", the only
+        thing that can be done then, gets it when the list, or a button that is gone now, had it (had)."""
+        empty = not self.up_list.count()
+        self.up_list.setFocusPolicy(Qt.FocusPolicy.NoFocus if empty else self._list_focus)
+        if busy or not had:
+            return
+        moved, self._look_focus = self._look_focus, None
+        fw = QApplication.focusWidget()
+        if not self.isVisible() or fw is not None and fw is not moved and fw.isVisible() and not self.isAncestorOf(fw):
+            return  # somewhere else meanwhile
+        if empty and not self.look_lbl.isHidden():
+            self.look_lbl.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        elif not empty and (fw is None or not fw.isVisible()):
+            self.up_list.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
     # ------------------------------------------------ the ticks and the buttons under the list
     def _tick_rows(self):
@@ -2914,7 +2968,7 @@ class UpdatesPage(Page):
         app = row["name"]
         menu = QMenu(self)
         menu.setToolTipsVisible(True)
-        a = menu.addAction(icon("system-software-update"), _("Update {name}…").format(name=amp(app)),
+        a = menu.addAction(icon("system-software-update"), dots(_("Update {name}").format(name=amp(app))),
                            lambda: self.update_flatpak(app, app, (row.get("data") or {}).get("installation"),
                                                        parent=self))
         a.setToolTip(_("Opens a window that says what will happen, step by step, and asks you. Nothing changes until you "

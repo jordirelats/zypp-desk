@@ -86,8 +86,11 @@ def install(ctx, parent, actions, title, source="", simulated=False, then=None, 
     if _wait(ctx, parent):
         return
     # the last one pressed is the one that asks: never two windows, one after the other
+    asking = (simulated, tuple((a.kind, a.target) for a in actions))
+    if getattr(ctx, "install_asking", None) == asking:
+        return  # pressed twice: its window is on its way
     turn = object()
-    ctx.install_turn = turn
+    ctx.install_turn, ctx.install_asking = turn, None
     q = _queue(ctx, actions)
     if simulated:
         sims = q.simulation_steps()
@@ -110,12 +113,14 @@ def install(ctx, parent, actions, title, source="", simulated=False, then=None, 
         return
     args = ["--no-recommends"] if ctx.settings.get("apply_no_recommends") else []
     busy = getattr(parent, "set_thinking", None)
+    ctx.install_asking = asking
     if busy:
         busy(True)
 
     def known(facts, err):
         if getattr(ctx, "install_turn", None) is not turn:
             return  # another one was pressed meanwhile: its own answer comes
+        ctx.install_asking = None
         if busy:
             busy(False)
         if _wait(ctx, parent):

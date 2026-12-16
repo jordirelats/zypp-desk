@@ -32,7 +32,7 @@ from ..runner import Step
 from ..simulation import human_size
 from ..style import BLUE, GREEN, ORANGE
 from ..tasks import run_async
-from ..ui import Page, button, error_box, icon, info_box, muted
+from ..ui import Page, button, discard, error_box, icon, info_box, muted
 from .apps import CATEGORIES
 
 ARCHIVE_ICON = "application-x-compressed-tar|package-x-generic"
@@ -421,8 +421,7 @@ class ScriptsPage(Page):
         while self.cards.count():
             w = self.cards.takeAt(0).widget()
             if w is not None:
-                w.setParent(None)
-                w.deleteLater()
+                discard(w)
         self._size_labels = {}
         found = [p for p in self.programs if p["state"] == "ok"]
         left = [p for p in self.programs if p["state"] != "ok"]

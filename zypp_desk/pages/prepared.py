@@ -15,7 +15,7 @@ from .. import contextmenu, question
 from ..i18n import _, ngettext, pgettext
 from ..style import GREEN
 from ..txqueue import GROUP_FROM, REVIEW_GROUP_FROM, Action, TxQueue, grouped, installed_names
-from ..ui import button, icon, mono
+from ..ui import button, discard, icon, mono
 from .programlist import menu_key
 
 BAR_STYLE = ("QFrame#preparedbar { background: rgba(39,174,96,0.10); border-top: 2px solid rgba(39,174,96,0.55); }"
@@ -193,8 +193,7 @@ class Chips(QWidget):
 
     def set_chips(self, chips):
         for c in self.chips:
-            c.setParent(None)
-            c.deleteLater()
+            discard(c)
         self.chips = list(chips)
         for i, c in enumerate(self.chips):
             c.setParent(self)
@@ -317,10 +316,12 @@ class PreparedBar(QFrame):
         self.b_review.setAccessibleDescription(self.b_review.toolTip())
         h.addWidget(self.b_review)
         # while something runs: stop it, at once and safely (zypper finishes the package it is on)
-        self.b_stop = button(_("Stop now"), "process-stop", win.stop_now)
+        self.b_stop = button(_("Stop now"), None, win.stop_now)
         self.b_stop.setObjectName("stopnow")
         self.b_stop.setStyleSheet("QPushButton#stopnow { background: #da4453; color: white; font-weight: bold;"
                                   " border: 1px solid #b8303f; border-radius: 6px; padding: 4px 12px; }"
+                                  "QPushButton#stopnow:focus { border: 2px solid palette(window-text);"
+                                  " padding: 3px 11px; }"
                                   "QPushButton#stopnow:disabled { background: rgba(246,116,0,0.15); color: #a65200;"
                                   " border-color: #f67400; }")
         self.b_stop.setToolTip(_("Stops the command that is running, safely: zypper finishes the package it is "

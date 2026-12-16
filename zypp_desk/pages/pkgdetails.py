@@ -15,7 +15,7 @@ import os
 import re
 from functools import cmp_to_key
 
-from PySide6.QtCore import QEvent, QLocale, QObject, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QLocale, QObject, QStandardPaths, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QTextOption
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
                                QMessageBox, QPlainTextEdit, QStackedWidget, QTabWidget, QTextBrowser, QToolButton,
@@ -311,7 +311,11 @@ class FitTabs(QObject):
         menu.clear()
         for p in self.hidden():
             name = (self.labels.get(p) or (self.tabs.tabText(self.tabs.indexOf(p)), ""))[0]
-            menu.addAction(name, lambda p=p: self.open(p))
+            menu.addAction(name, lambda p=p: self._from_menu(p))
+
+    def _from_menu(self, page):
+        self.open(page)
+        self.tabs.tabBar().setFocus(Qt.FocusReason.ShortcutFocusReason)  # its text is the next stop
 
     def open(self, page):
         """Show a tab of "More ▾": it goes to the bar (another one may go into "More ▾" instead)."""
@@ -329,6 +333,19 @@ def _browser(parent):
     # break lines between words only: "org.kde.Platform" or a package name is never cut in two
     b.setWordWrapMode(QTextOption.WrapMode.WordWrap)
     return b
+
+
+class VersionList(QTreeWidget):
+    """The versions of a package: Enter on one does what a double click does (it only prepares it)."""
+    enter = Signal(object)
+
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if self.currentItem() is not None:
+                self.enter.emit(self.currentItem())
+            ev.accept()
+            return
+        super().keyPressEvent(ev)
 
 
 class PackageDetails(QWidget):
@@ -441,15 +458,17 @@ class PackageDetails(QWidget):
         # it may get small (a 1100×700 window with the terminal open): the card must not make its page scroll
         self.tabs.setMinimumHeight(80)
         self.t_info = _browser(self)
-        self.t_versions = QTreeWidget(self)
+        self.t_versions = VersionList(self)
         self.t_versions.setHeaderLabels([_("Version"), _("Architecture"), _("Repository"), _("Status")])
         self.t_versions.setRootIsDecorated(False)
         self.t_versions.itemDoubleClicked.connect(self.install_version)
+        self.t_versions.enter.connect(lambda it: self.install_version(it, 0))
         vers = QWidget(self)
         vl = QVBoxLayout(vers)
         vl.setContentsMargins(0, 0, 0, 0)
         vl.addWidget(self.t_versions)
-        vl.addWidget(muted(_("Double-click a version to install exactly that one (it may be older).")))
+        vl.addWidget(muted(_("Double-click a version, or press Enter on it, to prepare exactly that one in the bar (it "
+                               "may be older).")))
         self.t_deps = _browser(self)
         self.t_files = QPlainTextEdit(self)
         self.t_files.setReadOnly(True)
@@ -737,7 +756,7 @@ class PackageDetails(QWidget):
     def set_thinking(self, on, text=""):
         """The solver is being asked what an installation or an update does (a second or two): the button says so, or
         the grey line under it (text), when what was pressed is in "More"."""
-        self.b_install.setEnabled(not on)
+        # (it is not disabled: the keyboard would jump to "More". Pressing it again does nothing: donow.install)
         if on and text:
             self.prep_line.setText(text)
             self.prep_line.show()

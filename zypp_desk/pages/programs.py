@@ -152,6 +152,7 @@ class ProgramsPage(Page):
         # ------------------------------------------------ the left: the search, the list
         self.term = QLineEdit(self)
         self.term.setPlaceholderText(_("Search programs and packages"))
+        self.term.setAccessibleName(_("Search programs and packages"))
         self.term.setClearButtonEnabled(True)
         self.term.addAction(icon("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
         self.term.setMinimumWidth(120)
@@ -174,6 +175,7 @@ class ProgramsPage(Page):
         self.mark_btn.toggled.connect(self._marking_toggled)
 
         self.list = ProgramList(self, self)
+        self.list.setAccessibleName(_("Programs"))
         self.list.setItemDelegate(ProgramDelegate(self))
         self.list.setMouseTracking(True)
         self.list.setFrameShape(QFrame.Shape.NoFrame)

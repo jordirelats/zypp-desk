@@ -26,7 +26,7 @@ from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
 from . import host, operations
 from .i18n import _, ngettext
 from .style import GREEN, ORANGE, RED
-from .ui import icon
+from .ui import icon, stop_only_if_it_scrolls
 
 QUIET_MS = 2500  # this long with nothing running nor about to run: the job has ended
 REBOOT_EXIT = 102  # zypper: the computer must be restarted
@@ -772,6 +772,7 @@ class FinishedDialog(QDialog):
         from . import APP_NAME
         color = {"ok": GREEN, "partial": ORANGE, "stopped": ORANGE, "error": RED}[info["kind"]]
         self.setWindowTitle(APP_NAME)
+        self.setAccessibleName(info["title"])  # (a screen reader says how it ended when it opens)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 14)
@@ -823,6 +824,7 @@ class FinishedDialog(QDialog):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(body)
         self._scroll, self._body = scroll, body
+        stop_only_if_it_scrolls(scroll)
         outer.addWidget(scroll, 1)
 
         line = QFrame()
@@ -867,6 +869,8 @@ class FinishedDialog(QDialog):
         super().showEvent(ev)
         if not self._fitted:
             self._fitted = True
+            if "ok" in self.buttons:
+                self.buttons["ok"].setFocus(Qt.FocusReason.OtherFocusReason)
             QTimer.singleShot(0, self, self._fit)
             QTimer.singleShot(40, self, self._fit)
 

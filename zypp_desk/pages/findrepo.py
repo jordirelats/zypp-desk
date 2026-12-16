@@ -45,7 +45,7 @@ from ..tasks import run_async
 from ..txqueue import Action, pkg_ident
 from ..question import ask_change, confirm, show_help
 from ..runner import Step
-from ..ui import Card, button, icon, muted, rich_tip
+from ..ui import Card, button, discard, icon, muted, rich_tip
 from .apps import Details
 from .bridges import queue_buttons
 from .markbar import flash_queued, prepares_line
@@ -257,8 +257,7 @@ class ComparePanel(QWidget):
 
     def clear(self, status=""):
         for c in self.cards:
-            c.setParent(None)
-            c.deleteLater()
+            discard(c)
         self.cards = []
         self.head.setText("")
         self.status.setText(status)

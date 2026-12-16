@@ -19,7 +19,7 @@ from ..simulation import human_size
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue, nice_fpr
-from ..ui import Page, button, error_box, heading, icon, mono, muted
+from ..ui import Page, button, discard, error_box, heading, icon, mono, muted
 from .markbar import amp, prepares_line
 
 STATUS = {  # status → (pill text, colour)
@@ -308,8 +308,7 @@ class DriversPage(Page):
         self._seen = hw.get("aliases")
         self.status.hide()
         for w in self.device_cards + self.group_cards:
-            w.setParent(None)
-            w.deleteLater()
+            discard(w)
         self.device_cards, self.group_cards = [], []
         for c in cards:
             card = DeviceCard(c, self.propose)

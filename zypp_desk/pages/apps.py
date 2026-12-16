@@ -26,7 +26,7 @@ from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Chip, FlowLayout, Page, button, heading, icon, mono, muted, rich_tip
+from ..ui import Chip, FlowLayout, Page, button, discard, heading, icon, mono, muted, rich_tip
 from .home import Tile
 from .markbar import MarkBar, amp, check_rect, is_checked, paint_check, prepares_line
 
@@ -386,8 +386,7 @@ class Details(QFrame):
         while self.choice.count():
             w = self.choice.takeAt(0).widget()
             if w:
-                w.setParent(None)
-                w.deleteLater()
+                discard(w)
         for w in widgets:
             self.choice.addWidget(w)
 
@@ -403,8 +402,7 @@ class Details(QFrame):
         while self.buttons.count():
             w = self.buttons.takeAt(0).widget()
             if w and w is not self.prep_line:
-                w.setParent(None)
-                w.deleteLater()
+                discard(w)
         n = min(max(int(prepares), 0), len(buttons))
         for b in buttons[:n]:
             self.buttons.addWidget(b)
@@ -2029,8 +2027,7 @@ class AppsPage(Page):
         while self.sub_row.count():
             w = self.sub_row.takeAt(0).widget()
             if w:
-                w.setParent(None)
-                w.deleteLater()
+                discard(w)
         self.sub_box.setVisible(bool(cat))
         if not cat:
             return

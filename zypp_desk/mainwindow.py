@@ -48,7 +48,7 @@ from .terminal import TerminalPanel
 from .style import ORANGE
 from .txqueue import (PKG_KINDS, REVIEW_GROUP_FROM, Action, Needs, TxQueue, describe_actions, grouped,
                       installed_names, is_file_target, pkg_ident, quoted, repo_info, repo_name, step_actions)
-from .ui import FlowLayout, error_box, focus_chain, icon, info_box, install_focus_rings, mono
+from .ui import FlowLayout, error_box, focus_chain, icon, info_box, install_focus_rings, mono, take_out
 
 def version_on_disk():
     """The VERSION of the Zypp Desk files on disk now (updating the package replaces them), or None."""
@@ -696,14 +696,14 @@ class MainWindow(QMainWindow):
         while self.actions_box.count():
             w = self.actions_box.takeAt(0).widget()
             if w:
-                w.setParent(None)
+                take_out(w)
         for w in page.header_actions():
             self.actions_box.addWidget(w)
         self.actions_box.invalidate()  # (a FlowLayout: the lines are worked out again for the new buttons)
         while self.filters_box.count():
             w = self.filters_box.takeAt(0).widget()
             if w:
-                w.setParent(None)
+                take_out(w)
         filters = list(page.header_filters())
         for w in filters:
             self.filters_box.addWidget(w)
@@ -790,7 +790,7 @@ class MainWindow(QMainWindow):
         wrap = self._wrap[key]
         for w in self._tab_stops():
             if wrap.isAncestorOf(w):
-                w.setFocus(Qt.FocusReason.TabFocusReason)
+                w.setFocus(Qt.FocusReason.ShortcutFocusReason)  # (Breeze draws the frame at once only with this one)
                 now = QApplication.focusWidget()
                 if now is not None and now.isVisible() and wrap.isAncestorOf(now):
                     return

@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QSi
 from .. import APP_ID, host
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, RED
-from ..ui import icon
+from ..ui import discard, icon
 
 # (key, name, icon, its sections: the pages it holds, in order; Alt+n). The first is the start, and the search.
 PLACES = [
@@ -534,8 +534,7 @@ class Sections(QWidget):
             while self.flow.count():
                 w = self.flow.takeAt(0).widget()
                 if w:
-                    w.setParent(None)
-                    w.deleteLater()
+                    discard(w)
             self.buttons = {}
             for key in SECTIONS.get(place, ()):
                 page = self.win.pages[key]
