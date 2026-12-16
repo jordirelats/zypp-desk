@@ -1515,7 +1515,8 @@ msgstr "No cambia nada."
 
 #: zypp_desk/finder.py:186
 msgid "Remove the Flatpak runtimes no app uses"
-msgstr "Quitar los runtimes de Flatpak que no usa ninguna aplicación"
+msgstr ""
+"Quitar los entornos de ejecución de Flatpak que no usa ninguna aplicación"
 
 #: zypp_desk/finder.py:187
 msgid "Runtimes and extensions left behind by apps you removed"
@@ -1531,8 +1532,8 @@ msgid ""
 "Uninstalls the runtimes and extensions that no Flatpak app uses any more, of "
 "the system and of your user. Your apps stay."
 msgstr ""
-"Desinstala los runtimes y las extensiones que ya no usa ninguna aplicación "
-"Flatpak, del sistema y de tu usuario. Las aplicaciones se quedan."
+"Desinstala los entornos de ejecución y las extensiones que ya no usa ninguna "
+"aplicación Flatpak, del sistema y de tu usuario. Las aplicaciones se quedan."
 
 #: zypp_desk/finder.py:191
 msgid "No need: an app that needs one again brings it back."
