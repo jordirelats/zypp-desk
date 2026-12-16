@@ -8,6 +8,10 @@ how long it has been working. The counts come from zypper's own lines, in whatev
 shape of the line is read, never its words ("…(494/500), 14.2 MiB" downloads; "(120/500) …" installs). When zypper
 gives no count, the phase in progress keeps moving, so that it never looks stuck.
 
+The box that runs says what it is doing right now, and at which one it is ("downloading 12 of 25", "preloading 12 of
+25", "looking for conflicts…", "installing 1 of 25"): one step of zypper counts its packages more than once, and a count
+alone does not say what it counts. The phases without a count are known by zypper's own translations.
+
 When the command writes nothing for a while, the band says so, whether it is still using the processor (read from
 /proc for the process and everything under it: no new process), and the last thing it wrote. When it has not used
 the processor for a long while either, it says so in orange and points at "Stop now". On another computer (host.py)
@@ -89,16 +93,17 @@ _SUMMARY_PIECE_RE = re.compile(r"^(\d+) (\S.*)$")
 _CATALOGS = {}
 
 
-def _zypper_catalog(lang):
-    """zypper's own translation for a language ("ca_ES.UTF-8"), as zypper finds it; English when there is none."""
+def _zypper_catalog(lang, domain="zypper"):
+    """zypper's own translation for a language ("ca_ES.UTF-8"), as zypper finds it; English when there is none. domain
+    "zypp": libzypp's, which writes some of the lines."""
     import gettext
-    key = lang or ""
+    key = (domain, lang or "")
     if key not in _CATALOGS:
         if not lang or lang.split(".")[0] in ("C", "POSIX"):
             _CATALOGS[key] = gettext.NullTranslations()
         else:
             try:
-                _CATALOGS[key] = gettext.translation("zypper", languages=[lang], fallback=True)
+                _CATALOGS[key] = gettext.translation(domain, languages=[lang], fallback=True)
             except (OSError, ValueError):  # a broken catalog: English, as zypper would fall back to
                 _CATALOGS[key] = gettext.NullTranslations()
     return _CATALOGS[key]
@@ -124,6 +129,46 @@ def summary_downloads(line, lang=None):
         else:
             return None
     return total
+
+
+
+# What zypper does when it gives no count, by its own words (the English ones; the step's language from its catalogs)
+_MOMENTS = {
+    "read": ("Initializing Target", "Loading repository data...", "Reading installed packages..."),
+    "work out": ("Computing upgrade...", "Computing distribution upgrade...", "Resolving dependencies...",
+                 "Resolving package dependencies...", "Verifying dependencies..."),
+    "preload": ("Preloading Packages", "Preloading Packages:"),
+    "conflicts": ("Checking for file conflicts:",),
+    "scripts": ("Running post-transaction scripts",),
+    "finish": ("Checking for running processes using deleted libraries...",),
+}
+_MOMENT_WORDS = {}
+ALREADY = "already in cache"  # zypper's and libzypp's, with their translations: not a text of this window
+
+
+def _bare(text):
+    return clean_line(text).rstrip(" .…:\u00a0\u202f")
+
+
+def moment(text, lang=None):
+    """Which of _MOMENTS a line of zypper is, in the language the step runs in or in English; "" for any other."""
+    key = lang or ""
+    if key not in _MOMENT_WORDS:
+        words = {}
+        for name, lines in _MOMENTS.items():
+            for line in lines:
+                words[_bare(line)] = name
+                for domain in ("zypper", "zypp"):
+                    words[_bare(_zypper_catalog(lang, domain).gettext(line))] = name
+        _MOMENT_WORDS[key] = words
+    return _MOMENT_WORDS[key].get(_bare(text), "")
+
+
+def says_cached(line, lang=None):
+    """True when a line of the preload says that the file was already here ("Preloading: x.rpm [already in cache]")."""
+    inside = line[line.rfind("[") + 1:line.rfind("]")].strip()
+    return inside == ALREADY or inside in [_zypper_catalog(lang, d).gettext(ALREADY) for d in ("zypper", "zypp")]
+
 
 _REFRESH = {"refresh", "ref", "refresh-services", "refs"}
 _REPOS = {"addrepo", "ar", "removerepo", "rr", "renamerepo", "nr", "modifyrepo", "mr", "addservice", "as",
@@ -187,6 +232,17 @@ def _download_only(step):
     return routine.is_download_only(probe)
 
 
+def only_removes(step):
+    """True for a command that only removes packages: 'zypper rm', and 'zypper install -- !a !b' (the tidying)."""
+    sub = _sub(step)
+    if sub in _REMOVE:
+        return True
+    if sub not in _INSTALL or "--" not in step.args:
+        return False
+    names = list(step.args)[list(step.args).index("--") + 1:]
+    return bool(names) and all(n[:1] in ("!", "-") for n in names)
+
+
 def phase_name(step):
     """The short name of the phase a step belongs to: its .phase when the page gave one, else what it does
     ("Refresh", "Download", "Update (dup)", "Packages", "Flatpak"…). None: it goes with the step before it (the
@@ -229,7 +285,7 @@ def phase_name(step):
     if prog in ("zypp-conf", "download-ahead"):
         return pgettext("phase", "Settings")
     if prog == "mirrors-drop":
-        return pgettext("phase", "Test the servers")
+        return updatejob.PhaseName(pgettext("phase", "Test the servers"), pgettext("phase-short", "Servers"))
     return prog
 
 
@@ -269,10 +325,10 @@ def activity(step):
             return _("Updating the packages")
         if sub == "patch":
             return _("Installing the patches")
+        if only_removes(step):
+            return _("Removing the packages")
         if sub in _INSTALL:
             return _("Installing the packages")
-        if sub in _REMOVE:
-            return _("Removing the packages")
         if sub in _REPOS:
             return _("Changing the repositories")
         if sub in _LOCKS:
@@ -303,6 +359,27 @@ def activity(step):
     if prog == "mirrors-drop":
         return _("Testing the servers")
     return _("Running {command}").format(command=prog)
+
+
+def doing(step):
+    """What a step does, for its box, while nothing more precise is known: one or two words."""
+    prog, a = program_of(step), step.args
+    if prog == "zypper":
+        sub = _sub(step)
+        if _dry(step):
+            return pgettext("phase box", "simulating…")
+        if sub in _REFRESH:
+            return pgettext("phase box", "refreshing…")
+    elif prog == "flatpak":
+        if "install" in a:
+            return pgettext("phase box", "installing…")
+        if "uninstall" in a:
+            return pgettext("phase box", "removing…")
+        if "update" in a:
+            return pgettext("phase box", "updating…")
+    elif prog == "fwupdmgr" and "update" in a:
+        return pgettext("phase box", "updating…")
+    return _("running…")
 
 
 def duration(seconds):
@@ -345,20 +422,26 @@ def _words(text):
 # ------------------------------------------------------------------ the output of one step
 class Meter:
     """Reads the output of one step, line by line, and keeps what it is doing: the count of the packages it
-    downloads or installs, or the phase zypper names without a count, and its last line."""
+    downloads or installs, or the phase zypper names without a count, and its last line. fetched: a step before this one
+    has downloaded the packages already."""
 
-    def __init__(self, step=None):
+    def __init__(self, step=None, fetched=False):
         self.step = step
-        self.kind = None  # "download", "install" or None
+        self.fetched = fetched
+        # "download"; "cached" (the preload finds them downloaded already); "check" (the preload has them, and zypper
+        # goes through them, with their signatures); "install"; "test", "refresh"; None: no count
+        self.kind = None
         self.n = self.total = 0
         self.downloaded = False  # this step downloaded packages (then installing is the second half)
         self.phase_text = ""  # zypper's own words for a phase without a count
+        self.moment = ""  # which one it is (_MOMENTS), when it is known
         self.last_line = ""
         self._partial = ""
         self._repos = None  # a refresh: {name or alias: alias} of the repositories it goes through
         self._refreshed = set()
         self._to_download = None  # how many packages zypper's summary says it downloads (summary_downloads)
         self._preloaded = 0  # the files the preload has (PRELOAD_FILE_RE)
+        self._cached_only = True  # … and all of them were here already
         self._counted = False  # zypper has given its own "(n/N)" count in this step
 
     def set_count(self, n, total, title=""):
@@ -385,10 +468,9 @@ class Meter:
             self.last_line = shown
         m = DOWNLOAD_RE.search(line)
         if m and int(m.group(2)) > 0:
-            n, total = int(m.group(1)), int(m.group(2))
-            if self._preloaded:  # the preload has them already: these lines only take them from the cache
-                n = max(n, min(self._preloaded, total))
-            self.kind, self.n, self.total = "download", n, total
+            self.n, self.total = int(m.group(1)), int(m.group(2))
+            # after the preload these lines only take them from the cache, and check them
+            self.kind = "check" if self._preloaded else "cached" if self.fetched else "download"
             self.downloaded = self._counted = True
             self.phase_text = ""
             return
@@ -419,6 +501,7 @@ class Meter:
             # words, not the dots of a progress bar that goes on on its own line, nor a question ("Continue? [y/n…")
             if _words(text) and not text.endswith(("?", ")")):
                 self.kind, self.phase_text = None, text
+                self.moment = moment(text, getattr(self.step, "lang", None))
 
     def _preload_line(self, line, complete):
         """The summary before zypper asks (how many packages it downloads), and each file of the preload, counted
@@ -434,21 +517,27 @@ class Meter:
         if not PRELOAD_FILE_RE.match(line):
             return False
         self._preloaded += 1
+        if not says_cached(ANSI_RE.sub("", line), getattr(self.step, "lang", None)):
+            self._cached_only = False
         if self._to_download:
-            self.kind, self.n, self.total = "download", min(self._preloaded, self._to_download), self._to_download
+            self.kind = "cached" if self._cached_only else "download"
+            self.n, self.total = min(self._preloaded, self._to_download), self._to_download
             self.downloaded = True
             self.phase_text = ""
         return True
 
     @property
     def removing(self):
-        return self.step is not None and _sub(self.step) in _REMOVE
+        return self.step is not None and only_removes(self.step)
 
     def shown_fraction(self):
         """How far the count goes now (0–1), as the bar shows it next to "494 of 500": the download, then the
-        installation, each from the start. None when zypper gives no count now."""
+        installation, each from the start (while it checks what it downloaded, it stays full). None when zypper gives
+        no count now."""
         if not self.kind or not self.total:
             return None
+        if self.kind == "check":
+            return 1.0
         return min(1.0, self.n / self.total)
 
     def fraction(self):
@@ -461,8 +550,10 @@ class Meter:
             return part
         installs = (self.step is not None and program_of(self.step) == "zypper" and not _download_only(self.step)
                     and not _dry(self.step))
-        if self.kind == "download":
+        if self.kind in ("download", "cached"):
             return part / 2 if installs else part
+        if self.kind == "check":  # they are all here
+            return 0.5 if installs else 1.0
         return 0.5 + part / 2 if self.downloaded else part
 
     def title(self, with_count=True):
@@ -472,6 +563,15 @@ class Meter:
                 return _("Downloading the packages: {n} of {total}").format(n=number(self.n),
                                                                             total=number(self.total))
             return _("Downloading the packages")
+        if self.kind == "cached":
+            if with_count:
+                return _("Preloading the packages: {n} of {total}").format(n=number(self.n), total=number(self.total))
+            return _("Preloading the packages")
+        if self.kind == "check":
+            if with_count:
+                return _("Checking the downloaded packages: {n} of {total}").format(n=number(self.n),
+                                                                                     total=number(self.total))
+            return _("Checking the downloaded packages")
         if self.kind == "install":
             if self.removing:
                 if with_count:
@@ -498,6 +598,10 @@ class Meter:
         """The same for the window's title, short: 'downloading 494 of 500'."""
         if self.kind == "download":
             return _("downloading {n} of {total}").format(n=number(self.n), total=number(self.total))
+        if self.kind == "cached":
+            return _("preloading {n} of {total}").format(n=number(self.n), total=number(self.total))
+        if self.kind == "check":
+            return _("checking {n} of {total}").format(n=number(self.n), total=number(self.total))
         if self.kind == "install":
             if self.removing:
                 return _("removing {n} of {total}").format(n=number(self.n), total=number(self.total))
@@ -507,6 +611,35 @@ class Meter:
         if self.kind == "refresh":
             return _("refreshing {n} of {total}").format(n=number(self.n), total=number(self.total))
         return self.title()
+
+    def doing(self):
+        """What it does now, for its box: 'downloading 494 of 500', 'looking for conflicts…'; zypper's own words for
+        a phase that is not known."""
+        if self.kind == "test" and self.total:
+            return _("testing {n} of {total}").format(n=number(self.n), total=number(self.total))
+        if self.kind and self.total:
+            return self.short()
+        if self.phase_text:
+            # the preload, before its first file: what comes is a download, unless a step has done it already
+            known = {"read": pgettext("phase box", "reading the packages…"),
+                     "work out": pgettext("phase box", "working out the changes…"),
+                     "preload": pgettext("phase box", "preloading…") if self.fetched else
+                     pgettext("phase box", "downloading…"),
+                     "conflicts": pgettext("phase box", "looking for conflicts…"),
+                     "scripts": pgettext("phase box", "last scripts…"),
+                     "finish": pgettext("phase box", "finishing…")}
+            return known.get(self.moment) or dots(self.phase_text)
+        return doing(self.step) if self.step is not None else ""
+
+    def widest(self):
+        """doing() at its longest: its box does not change its width with every package."""
+        if not (self.kind and self.total):
+            return self.doing() if self.moment or not self.phase_text else ""
+        n, self.n = self.n, self.total
+        try:
+            return self.doing()
+        finally:
+            self.n = n
 
     def count(self):
         """'494 of 500' while zypper counts, else ''."""
@@ -704,15 +837,15 @@ class Spinner(QWidget):
 
 class Phase:
     """One piece of the bar: its name, its state (pending, running, done, failed) and, while it runs, how far the
-    bar goes (frac, with the count; None: it moves), how far the whole phase is (overall, for the task bar) and
-    zypper's count ('494 of 500')."""
+    bar goes (frac, with the count; None: it moves), how far the whole phase is (overall, for the task bar), zypper's
+    count ('494 of 500') and what it is doing ('downloading 494 of 500'; widest: the same at its longest)."""
 
     def __init__(self, name):
         self.name = name
         self.state = "pending"
         self.frac = None
         self.overall = None
-        self.count = ""
+        self.count = self.doing = self.widest = ""
 
 
 class PhaseBar(QWidget):
@@ -813,7 +946,8 @@ class PhaseBar(QWidget):
 
 class PhaseBoxes(PhaseBar):
     """The phases as boxes like the routine's on Updates (StepBox): a number, ✓ when done, "…" while it runs; the
-    box that runs fills with blue as far as its count goes, and says the count under its name. Painted, every text
+    box that runs fills with blue as far as its count goes, and says under its name what it is doing ("installing 1 of
+    25"); when that does not fit in its part of the row, it takes what it needs from the others. Painted, every text
     shortened with "…": it never widens the window."""
 
     BOX_GAP = 8
@@ -830,6 +964,7 @@ class PhaseBoxes(PhaseBar):
         self.number.setPointSizeF(self.number.pointSizeF() * 0.85)
         self.name = QFont(self.font())
         self.name.setBold(True)
+        self._wide = (None, 0)  # (the phase that runs, the most its words have needed): its box only grows
 
     @staticmethod
     def _fits(name, fm, width):
@@ -837,15 +972,50 @@ class PhaseBoxes(PhaseBar):
         short = getattr(name, "short", "")
         return name if not short or fm.horizontalAdvance(name) <= width else short
 
-    def room(self):
-        """(the width of a box, the width of its words, whether it has its circle): in a narrow window with many boxes
-        the circle goes, when it is what keeps a name from being whole."""
+    def _running(self):
+        return next((i for i, ph in enumerate(self.phases) if ph.state == "running"), None)
+
+    def _split(self, need):
+        """(the width of a box, the width of the one that runs, whether they have their circles) when the words of the
+        one that runs need this much; the circles go when they are what keeps a name from being whole."""
         n = max(1, len(self.phases))
-        seg = (self.width() - self.BOX_GAP * (n - 1)) / n
-        full, fm = seg - 2 * self.PAD, QFontMetrics(self.name)
-        words = full - self.BADGE - 8
-        circle = all(fm.horizontalAdvance(self._fits(ph.name, fm, words)) <= words for ph in self.phases)
-        return seg, max(10, words if circle else full), circle
+        free, fm, run = self.width() - self.BOX_GAP * (n - 1), QFontMetrics(self.name), self._running()
+        for badge in (self.BADGE + 8, 0):
+            seg = wide = free / n
+            if run is not None and n > 1 and need + 2 * self.PAD + badge > seg:
+                wide = min(need + 2 * self.PAD + badge, free / 2)
+                seg = (free - wide) / (n - 1)
+            whole = all(fm.horizontalAdvance(self._fits(ph.name, fm, room)) <= room for i, ph in enumerate(self.phases)
+                        for room in ((wide if i == run else seg) - 2 * self.PAD - badge,))
+            if whole:
+                break
+        return seg, wide, badge > 0, whole
+
+    def layout_now(self):
+        """(the width of a box, of the one that runs, whether they have their circles, whether the one that runs has
+        room for what it is doing). When giving it room would cut the name of another, it only says its count."""
+        run = self._running()
+        need = 0
+        if run is not None:
+            fm = QFontMetrics(self.small)
+            need = max(fm.horizontalAdvance(t) + 2 for t in (self.phases[run].widest, self.phases[run].doing
+                                                             if self.phases[run].widest else ""))
+            which = (run, str(self.phases[run].name))
+            if self._wide[0] == which:
+                need = max(need, self._wide[1])
+            self._wide = (which, need)
+        seg, wide, circle, whole = self._split(need)
+        fits = wide - 2 * self.PAD - (self.BADGE + 8 if circle else 0) >= need
+        if not (whole and fits):
+            even = self._split(0)
+            if even[3] or not fits:
+                return (*even[:3], False)
+        return seg, wide, circle, True
+
+    def room(self):
+        """(the width of a box that does not run, the width of its words, whether it has its circle)."""
+        seg, _wide, circle, _all = self.layout_now()
+        return seg, max(10, seg - 2 * self.PAD - (self.BADGE + 8 if circle else 0)), circle
 
     def _height(self):
         return self.PAD * 2 + QFontMetrics(self.name).height() + 2 + QFontMetrics(self.small).height()
@@ -867,11 +1037,15 @@ class PhaseBoxes(PhaseBar):
         mid = pal.color(QPalette.ColorRole.Mid)
         text = pal.color(QPalette.ColorRole.WindowText)
         H = self.height() - 1
-        seg, tw, circle = self.room()
+        seg, wide, circle, all_words = self.layout_now()
+        run = self._running()
         fm_name, fm_small = QFontMetrics(self.name), QFontMetrics(self.small)
+        x = -self.BOX_GAP
         for i, ph in enumerate(self.phases):
-            x = i * (seg + self.BOX_GAP)
-            rect = QRectF(x + 0.5, 0.5, seg - 1, H - 1)
+            x += self.BOX_GAP
+            w_box = wide if i == run else seg
+            tw = max(10, w_box - 2 * self.PAD - (self.BADGE + 8 if circle else 0))
+            rect = QRectF(x + 0.5, 0.5, w_box - 1, H - 1)
             border, bg = self.STYLES.get(ph.state, (None, None))
             path = QPainterPath()
             path.addRoundedRect(rect, 5, 5)
@@ -895,6 +1069,7 @@ class PhaseBoxes(PhaseBar):
             p.drawPath(path)
             # the badge: ✓, ✕, … or the number
             tx = x + self.PAD
+            x += w_box
             if circle:
                 b = QRectF(tx, self.PAD, self.BADGE, self.BADGE)
                 p.setPen(Qt.PenStyle.NoPen)
@@ -911,7 +1086,7 @@ class PhaseBoxes(PhaseBar):
                        int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                        fm_name.elidedText(self._fits(ph.name, fm_name, tw), Qt.TextElideMode.ElideRight, int(tw)))
             if ph.state == "running":
-                line = ph.count or _("running…")
+                line = (ph.doing if all_words or not ph.count else ph.count) or _("running…")
             elif ph.state == "done":
                 line = pgettext("phase box", "done")
             elif ph.state == "failed":
@@ -1161,7 +1336,7 @@ class WorkStrip(QFrame):
         if len(steps) != len(self._map):
             self._remap()
         st = steps[i] if 0 <= i < len(steps) else None
-        self.meter = Meter(st)
+        self.meter = Meter(st, fetched=any(_download_only(x) for x in steps[:max(0, i)]))
         self._meter_i = i if st is not None else -1
         self.waiting = ""
         now = time.monotonic()
@@ -1241,6 +1416,7 @@ class WorkStrip(QFrame):
             ks = by_phase.get(j, [])
             states = [steps[k].state for k in ks]
             ph.count, ph.frac, ph.overall = "", None, None
+            ph.doing = ph.widest = ""
             if "running" in states or (any(s in ("done", "failed") for s in states) and "pending" in states):
                 ph.state = "running"
             elif "failed" in states:
@@ -1263,9 +1439,16 @@ class WorkStrip(QFrame):
                     if f is not None:
                         ph.overall = (pos + f) / len(ks)
                         self._last_frac[j] = max(ph.overall, self._last_frac.get(j, 0.0))
+                    ph.count = self.meter.count()
+                    if self._waits_for_password(cur):
+                        ph.doing = ph.widest = pgettext("phase box", "waiting…")
+                    else:
+                        ph.doing, ph.widest = self.meter.doing(), self.meter.widest()
                     part = getattr(steps[cur], "part", None)  # one box for many parts: which one it is at
-                    ph.count = _("{n} of {total}").format(n=number(part[0]), total=number(part[1])) \
-                        if part and len(ks) > 1 else self.meter.count()
+                    if part and len(ks) > 1:
+                        ph.count = _("{n} of {total}").format(n=number(part[0]), total=number(part[1]))
+                        ph.doing = " · ".join(x for x in (ph.count, ph.doing) if x)
+                        ph.widest = " · ".join(x for x in (ph.count, ph.widest) if x)
             elif ph.state == "running":  # only one piece is "in progress": the first
                 ph.state = "pending"
         if running is None and self.active:
@@ -1322,7 +1505,11 @@ class WorkStrip(QFrame):
         self.inline_bar.phases = self.phases
         self.bar.phases = self.phases
         self._top.setStretchFactor(self.title, 1 if multi else 0)
-        self.title.set_full_text(self._activity_text(with_count=not multi))
+        title = self._activity_text(with_count=not multi)
+        if multi and running is not None and title == self.job and not self.bar.layout_now()[3]:
+            # a narrow window with many boxes: what it is doing goes beside the job
+            title = " · ".join(x for x in (title, self.phases[running].doing) if x)
+        self.title.set_full_text(title)
         took = duration(self._elapsed())
         if multi and running is not None:
             self.right.setText(_("step {i} of {n} · {time}").format(i=running + 1, n=n, time=took))
@@ -1361,7 +1548,7 @@ class WorkStrip(QFrame):
         elif self._waits_for_password(self._current_index()):
             what = _("Waiting for the administrator password…")
         elif self.job:
-            what = " · ".join(x for x in (self.job, self.meter.count()) if x)
+            what = " · ".join(x for x in (self.job, self.meter.doing() if self.meter.count() else "") if x)
         else:
             what = self.meter.short()
         if n > 1 and running is not None:
@@ -1453,4 +1640,5 @@ class WorkStrip(QFrame):
         """What the band says now: title, right, quiet, the phases (name, state, count) and whether it shows."""
         return dict(title=self.title.full_text(), right=self.right.text(), quiet=self.quiet.text(),
                     phases=[(ph.name, ph.state, ph.count) for ph in self.phases], shown=self.isVisible(),
+                    doing=next((ph.doing for ph in self.phases if ph.state == "running"), ""),
                     warn=bool(self.quiet.text()) and ORANGE in self.quiet.styleSheet())

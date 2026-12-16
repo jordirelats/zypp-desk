@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-16 16:40+0100\n"
+"POT-Creation-Date: 2026-12-16 21:21+0100\n"
 "PO-Revision-Date: 2026-11-25 12:41+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: French\n"
@@ -4775,8 +4775,8 @@ msgstr "Le dépôt « {name} »"
 msgid "Add it by hand in Sources."
 msgstr "Ajoutez-le à la main dans Sources."
 
-#: zypp_desk/mirrors.py:339 zypp_desk/pages/workstrip.py:304
-#: zypp_desk/pages/workstrip.py:487
+#: zypp_desk/mirrors.py:339 zypp_desk/pages/workstrip.py:360
+#: zypp_desk/pages/workstrip.py:587
 msgid "Testing the servers"
 msgstr "Test des serveurs"
 
@@ -9514,7 +9514,7 @@ msgid "Enter"
 msgstr "Entrée"
 
 #: zypp_desk/pages/findpanel.py:453 zypp_desk/pages/findpanel.py:461
-#: zypp_desk/pages/workstrip.py:1403
+#: zypp_desk/pages/workstrip.py:1589
 msgid "The command"
 msgstr "La commande"
 
@@ -18841,7 +18841,7 @@ msgstr[0] "Ce que vous avez coché et {n} paquet dont il a besoin."
 msgstr[1] "Ce que vous avez coché et {n} paquets dont il a besoin."
 
 #: zypp_desk/pages/plan.py:462 zypp_desk/pages/plan.py:621
-#: zypp_desk/pages/workstrip.py:240
+#: zypp_desk/pages/workstrip.py:296
 #, python-brace-format
 msgid "Update in {n} part"
 msgid_plural "Update in {n} parts"
@@ -28522,301 +28522,404 @@ msgstr ""
 msgid "Prepared. Simulate it, then press “Do it now…”."
 msgstr "Préparé. Simulez, puis appuyez sur « Faire maintenant… »."
 
-#: zypp_desk/pages/workstrip.py:201
+#: zypp_desk/pages/workstrip.py:257
 msgctxt "phase"
 msgid "Simulation"
 msgstr "Simulation"
 
-#: zypp_desk/pages/workstrip.py:209
+#: zypp_desk/pages/workstrip.py:265
 msgctxt "phase"
 msgid "Patches"
 msgstr "Correctifs"
 
-#: zypp_desk/pages/workstrip.py:211
+#: zypp_desk/pages/workstrip.py:267
 msgctxt "phase"
 msgid "Packages"
 msgstr "Paquets"
 
-#: zypp_desk/pages/workstrip.py:213
+#: zypp_desk/pages/workstrip.py:269
 msgctxt "phase"
 msgid "Repositories"
 msgstr "Dépôts"
 
-#: zypp_desk/pages/workstrip.py:215
+#: zypp_desk/pages/workstrip.py:271
 msgctxt "phase"
 msgid "Locks"
 msgstr "Verrous"
 
-#: zypp_desk/pages/workstrip.py:217
+#: zypp_desk/pages/workstrip.py:273
 msgctxt "phase"
 msgid "Languages"
 msgstr "Langues"
 
-#: zypp_desk/pages/workstrip.py:220
+#: zypp_desk/pages/workstrip.py:276
 msgctxt "phase"
 msgid "Flatpak"
 msgstr "Flatpak"
 
-#: zypp_desk/pages/workstrip.py:224
+#: zypp_desk/pages/workstrip.py:280
 msgctxt "phase"
 msgid "Firmware"
 msgstr "Micrologiciels"
 
-#: zypp_desk/pages/workstrip.py:226
+#: zypp_desk/pages/workstrip.py:282
 msgctxt "phase"
 msgid "Keys"
 msgstr "Clés"
 
-#: zypp_desk/pages/workstrip.py:228
+#: zypp_desk/pages/workstrip.py:284
 msgctxt "phase"
 msgid "Snapshots"
 msgstr "Instantanés"
 
-#: zypp_desk/pages/workstrip.py:230
+#: zypp_desk/pages/workstrip.py:286
 msgctxt "phase"
 msgid "Settings"
 msgstr "Paramètres"
 
-#: zypp_desk/pages/workstrip.py:232
+#: zypp_desk/pages/workstrip.py:288
+msgctxt "phase-short"
+msgid "Servers"
+msgstr "Serveurs"
+
+#: zypp_desk/pages/workstrip.py:288
 msgctxt "phase"
 msgid "Test the servers"
 msgstr "Test des serveurs"
 
-#: zypp_desk/pages/workstrip.py:241
+#: zypp_desk/pages/workstrip.py:297
 #, python-brace-format
 msgctxt "phase"
 msgid "Part {i}"
 msgstr "Lot {i}"
 
-#: zypp_desk/pages/workstrip.py:248 zypp_desk/pages/workstrip.py:250
-#: zypp_desk/pages/workstrip.py:251
+#: zypp_desk/pages/workstrip.py:304 zypp_desk/pages/workstrip.py:306
+#: zypp_desk/pages/workstrip.py:307
 msgctxt "phase"
 msgid "Final"
 msgstr "Fin"
 
-#: zypp_desk/pages/workstrip.py:248
+#: zypp_desk/pages/workstrip.py:304
 msgctxt "phase"
 msgid "Final (dup)"
 msgstr "Fin (dup)"
 
-#: zypp_desk/pages/workstrip.py:250
+#: zypp_desk/pages/workstrip.py:306
 msgctxt "phase"
 msgid "Final (update)"
 msgstr "Fin (update)"
 
-#: zypp_desk/pages/workstrip.py:261
+#: zypp_desk/pages/workstrip.py:317
 msgid "Simulating the changes"
 msgstr "Simulation des changements"
 
-#: zypp_desk/pages/workstrip.py:263 zypp_desk/pages/workstrip.py:492
+#: zypp_desk/pages/workstrip.py:319 zypp_desk/pages/workstrip.py:592
 msgid "Refreshing the repositories"
 msgstr "Actualisation des dépôts"
 
-#: zypp_desk/pages/workstrip.py:265
+#: zypp_desk/pages/workstrip.py:321
 msgid "Downloading the updates"
 msgstr "Téléchargement des mises à jour"
 
-#: zypp_desk/pages/workstrip.py:267
+#: zypp_desk/pages/workstrip.py:323
 msgid "Updating the system"
 msgstr "Mise à jour du système"
 
-#: zypp_desk/pages/workstrip.py:269
+#: zypp_desk/pages/workstrip.py:325
 msgid "Updating the packages"
 msgstr "Mise à jour des paquets"
 
-#: zypp_desk/pages/workstrip.py:271
+#: zypp_desk/pages/workstrip.py:327
 msgid "Installing the patches"
 msgstr "Installation des correctifs"
 
-#: zypp_desk/pages/workstrip.py:273 zypp_desk/pages/workstrip.py:483
-msgid "Installing the packages"
-msgstr "Installation des paquets"
-
-#: zypp_desk/pages/workstrip.py:275 zypp_desk/pages/workstrip.py:480
+#: zypp_desk/pages/workstrip.py:329 zypp_desk/pages/workstrip.py:580
 msgid "Removing the packages"
 msgstr "Suppression des paquets"
 
-#: zypp_desk/pages/workstrip.py:277
+#: zypp_desk/pages/workstrip.py:331 zypp_desk/pages/workstrip.py:583
+msgid "Installing the packages"
+msgstr "Installation des paquets"
+
+#: zypp_desk/pages/workstrip.py:333
 msgid "Changing the repositories"
 msgstr "Modification des dépôts"
 
-#: zypp_desk/pages/workstrip.py:279
+#: zypp_desk/pages/workstrip.py:335
 msgid "Changing the locks"
 msgstr "Modification des verrous"
 
-#: zypp_desk/pages/workstrip.py:281
+#: zypp_desk/pages/workstrip.py:337
 msgid "Changing the languages"
 msgstr "Modification des langues"
 
-#: zypp_desk/pages/workstrip.py:282 zypp_desk/pages/workstrip.py:290
-#: zypp_desk/pages/workstrip.py:305
+#: zypp_desk/pages/workstrip.py:338 zypp_desk/pages/workstrip.py:346
+#: zypp_desk/pages/workstrip.py:361
 #, python-brace-format
 msgid "Running {command}"
 msgstr "Exécution de {command}"
 
-#: zypp_desk/pages/workstrip.py:285
+#: zypp_desk/pages/workstrip.py:341
 msgid "Installing Flatpak apps"
 msgstr "Installation d'applications Flatpak"
 
-#: zypp_desk/pages/workstrip.py:287
+#: zypp_desk/pages/workstrip.py:343
 msgid "Removing Flatpak apps"
 msgstr "Suppression d'applications Flatpak"
 
-#: zypp_desk/pages/workstrip.py:289
+#: zypp_desk/pages/workstrip.py:345
 msgid "Updating Flatpak"
 msgstr "Mise à jour de Flatpak"
 
-#: zypp_desk/pages/workstrip.py:292
+#: zypp_desk/pages/workstrip.py:348
 msgid "Looking for new firmware"
 msgstr "Recherche de nouveaux micrologiciels"
 
-#: zypp_desk/pages/workstrip.py:292
+#: zypp_desk/pages/workstrip.py:348
 msgid "Updating the firmware"
 msgstr "Mise à jour des micrologiciels"
 
-#: zypp_desk/pages/workstrip.py:294
+#: zypp_desk/pages/workstrip.py:350
 msgid "Importing a signing key"
 msgstr "Importation d'une clé de signature"
 
-#: zypp_desk/pages/workstrip.py:296
+#: zypp_desk/pages/workstrip.py:352
 msgid "Removing a signing key"
 msgstr "Suppression d'une clé de signature"
 
-#: zypp_desk/pages/workstrip.py:298
+#: zypp_desk/pages/workstrip.py:354
 msgid "Working with the snapshots"
 msgstr "Travail sur les instantanés"
 
-#: zypp_desk/pages/workstrip.py:300
+#: zypp_desk/pages/workstrip.py:356
 msgid "Changing zypper's settings"
 msgstr "Modification des paramètres de zypper"
 
-#: zypp_desk/pages/workstrip.py:302
+#: zypp_desk/pages/workstrip.py:358
 msgid "Reading the history"
 msgstr "Lecture de l'historique"
 
-#: zypp_desk/pages/workstrip.py:312
+#: zypp_desk/pages/workstrip.py:370
+msgctxt "phase box"
+msgid "simulating…"
+msgstr "simulation…"
+
+#: zypp_desk/pages/workstrip.py:372
+msgctxt "phase box"
+msgid "refreshing…"
+msgstr "actualisation…"
+
+#: zypp_desk/pages/workstrip.py:375
+msgctxt "phase box"
+msgid "installing…"
+msgstr "installation…"
+
+#: zypp_desk/pages/workstrip.py:377
+msgctxt "phase box"
+msgid "removing…"
+msgstr "suppression…"
+
+#: zypp_desk/pages/workstrip.py:379 zypp_desk/pages/workstrip.py:381
+msgctxt "phase box"
+msgid "updating…"
+msgstr "mise à jour…"
+
+#: zypp_desk/pages/workstrip.py:382 zypp_desk/pages/workstrip.py:1088
+msgid "running…"
+msgstr "en cours…"
+
+#: zypp_desk/pages/workstrip.py:389
 #, python-brace-format
 msgid "{sec} s"
 msgstr "{sec} s"
 
-#: zypp_desk/pages/workstrip.py:315
+#: zypp_desk/pages/workstrip.py:392
 #, python-brace-format
 msgid "{min} min {sec} s"
 msgstr "{min} min {sec} s"
 
-#: zypp_desk/pages/workstrip.py:317
+#: zypp_desk/pages/workstrip.py:394
 #, python-brace-format
 msgid "{hours} h {min} min"
 msgstr "{hours} h {min} min"
 
-#: zypp_desk/pages/workstrip.py:472
+#: zypp_desk/pages/workstrip.py:563
 #, python-brace-format
 msgid "Downloading the packages: {n} of {total}"
 msgstr "Téléchargement des paquets : {n} sur {total}"
 
-#: zypp_desk/pages/workstrip.py:474
+#: zypp_desk/pages/workstrip.py:565
 msgid "Downloading the packages"
 msgstr "Téléchargement des paquets"
 
-#: zypp_desk/pages/workstrip.py:478
+#: zypp_desk/pages/workstrip.py:568
+#, python-brace-format
+msgid "Preloading the packages: {n} of {total}"
+msgstr "Préchargement des paquets : {n} sur {total}"
+
+#: zypp_desk/pages/workstrip.py:569
+msgid "Preloading the packages"
+msgstr "Préchargement des paquets"
+
+#: zypp_desk/pages/workstrip.py:572
+#, python-brace-format
+msgid "Checking the downloaded packages: {n} of {total}"
+msgstr "Vérification des paquets téléchargés : {n} sur {total}"
+
+#: zypp_desk/pages/workstrip.py:574
+msgid "Checking the downloaded packages"
+msgstr "Vérification des paquets téléchargés"
+
+#: zypp_desk/pages/workstrip.py:578
 #, python-brace-format
 msgid "Removing the packages: {n} of {total}"
 msgstr "Suppression des paquets : {n} sur {total}"
 
-#: zypp_desk/pages/workstrip.py:482
+#: zypp_desk/pages/workstrip.py:582
 #, python-brace-format
 msgid "Installing the packages: {n} of {total}"
 msgstr "Installation des paquets : {n} sur {total}"
 
-#: zypp_desk/pages/workstrip.py:490
+#: zypp_desk/pages/workstrip.py:590
 #, python-brace-format
 msgid "Refreshing the repositories: {n} of {total}"
 msgstr "Actualisation des dépôts : {n} sur {total}"
 
-#: zypp_desk/pages/workstrip.py:500
+#: zypp_desk/pages/workstrip.py:600
 #, python-brace-format
 msgid "downloading {n} of {total}"
 msgstr "téléchargement {n} sur {total}"
 
-#: zypp_desk/pages/workstrip.py:503
+#: zypp_desk/pages/workstrip.py:602
+#, python-brace-format
+msgid "preloading {n} of {total}"
+msgstr "préchargement {n} sur {total}"
+
+#: zypp_desk/pages/workstrip.py:604
+#, python-brace-format
+msgid "checking {n} of {total}"
+msgstr "vérification {n} sur {total}"
+
+#: zypp_desk/pages/workstrip.py:607
 #, python-brace-format
 msgid "removing {n} of {total}"
 msgstr "suppression {n} sur {total}"
 
-#: zypp_desk/pages/workstrip.py:504
+#: zypp_desk/pages/workstrip.py:608
 #, python-brace-format
 msgid "installing {n} of {total}"
 msgstr "installation {n} sur {total}"
 
-#: zypp_desk/pages/workstrip.py:506
+#: zypp_desk/pages/workstrip.py:610
 #, python-brace-format
 msgid "testing the servers {n} of {total}"
 msgstr "test des serveurs {n} sur {total}"
 
-#: zypp_desk/pages/workstrip.py:508
+#: zypp_desk/pages/workstrip.py:612
 #, python-brace-format
 msgid "refreshing {n} of {total}"
 msgstr "actualisation {n} sur {total}"
 
-#: zypp_desk/pages/workstrip.py:514 zypp_desk/pages/workstrip.py:1267
+#: zypp_desk/pages/workstrip.py:619
+#, python-brace-format
+msgid "testing {n} of {total}"
+msgstr "test {n} sur {total}"
+
+#: zypp_desk/pages/workstrip.py:624
+msgctxt "phase box"
+msgid "reading the packages…"
+msgstr "lecture des paquets…"
+
+#: zypp_desk/pages/workstrip.py:625
+msgctxt "phase box"
+msgid "working out the changes…"
+msgstr "calcul des changements…"
+
+#: zypp_desk/pages/workstrip.py:626
+msgctxt "phase box"
+msgid "preloading…"
+msgstr "préchargement…"
+
+#: zypp_desk/pages/workstrip.py:627
+msgctxt "phase box"
+msgid "downloading…"
+msgstr "téléchargement…"
+
+#: zypp_desk/pages/workstrip.py:628
+msgctxt "phase box"
+msgid "looking for conflicts…"
+msgstr "recherche de conflits…"
+
+#: zypp_desk/pages/workstrip.py:629
+msgctxt "phase box"
+msgid "last scripts…"
+msgstr "derniers scripts…"
+
+#: zypp_desk/pages/workstrip.py:630
+msgctxt "phase box"
+msgid "finishing…"
+msgstr "finalisation…"
+
+#: zypp_desk/pages/workstrip.py:647 zypp_desk/pages/workstrip.py:1448
 #, python-brace-format
 msgid "{n} of {total}"
 msgstr "{n} sur {total}"
 
-#: zypp_desk/pages/workstrip.py:914
-msgid "running…"
-msgstr "en cours…"
-
-#: zypp_desk/pages/workstrip.py:916 zypp_desk/pages/workstrip.py:1341
+#: zypp_desk/pages/workstrip.py:1090 zypp_desk/pages/workstrip.py:1527
 msgctxt "phase box"
 msgid "done"
 msgstr "terminé"
 
-#: zypp_desk/pages/workstrip.py:918 zypp_desk/pages/workstrip.py:1341
+#: zypp_desk/pages/workstrip.py:1092 zypp_desk/pages/workstrip.py:1527
 msgctxt "phase box"
 msgid "failed"
 msgstr "échec"
 
-#: zypp_desk/pages/workstrip.py:1283 zypp_desk/pages/workstrip.py:1360
+#: zypp_desk/pages/workstrip.py:1443
+msgctxt "phase box"
+msgid "waiting…"
+msgstr "en attente…"
+
+#: zypp_desk/pages/workstrip.py:1465 zypp_desk/pages/workstrip.py:1546
 msgid "Getting ready…"
 msgstr "Préparation…"
 
-#: zypp_desk/pages/workstrip.py:1285 zypp_desk/pages/workstrip.py:1362
+#: zypp_desk/pages/workstrip.py:1467 zypp_desk/pages/workstrip.py:1548
 msgid "Waiting for the administrator password…"
 msgstr "En attente du mot de passe administrateur…"
 
-#: zypp_desk/pages/workstrip.py:1328
+#: zypp_desk/pages/workstrip.py:1514
 #, python-brace-format
 msgid "step {i} of {n} · {time}"
 msgstr "étape {i} sur {n} · depuis {time}"
 
-#: zypp_desk/pages/workstrip.py:1330
+#: zypp_desk/pages/workstrip.py:1516
 #, python-brace-format
 msgctxt "working for"
 msgid "{time}"
 msgstr "depuis {time}"
 
-#: zypp_desk/pages/workstrip.py:1342
+#: zypp_desk/pages/workstrip.py:1528
 msgctxt "phase box"
 msgid "in progress"
 msgstr "en cours"
 
-#: zypp_desk/pages/workstrip.py:1342
+#: zypp_desk/pages/workstrip.py:1528
 msgctxt "phase box"
 msgid "not started"
 msgstr "pas encore commencé"
 
-#: zypp_desk/pages/workstrip.py:1343 zypp_desk/pages/workstrip.py:1368
+#: zypp_desk/pages/workstrip.py:1529 zypp_desk/pages/workstrip.py:1554
 #, python-brace-format
 msgid "step {i} of {n}: {what}"
 msgstr "étape {i} sur {n} : {what}"
 
-#: zypp_desk/pages/workstrip.py:1369
+#: zypp_desk/pages/workstrip.py:1555
 #, python-brace-format
 msgid "Working · {time}"
 msgstr "En cours · {time}"
 
-#: zypp_desk/pages/workstrip.py:1408
+#: zypp_desk/pages/workstrip.py:1594
 #, python-brace-format
 msgid ""
 "{program} has written nothing for {time}, but it is still working: it is "
@@ -28825,7 +28928,7 @@ msgstr ""
 "{program} n'a rien écrit depuis {time}, mais le travail continue : le "
 "processeur est utilisé."
 
-#: zypp_desk/pages/workstrip.py:1412
+#: zypp_desk/pages/workstrip.py:1598
 #, python-brace-format
 msgid ""
 "{program} has written nothing for {time} and has not used the processor for "
@@ -28836,17 +28939,17 @@ msgstr ""
 "depuis {idle} : il y a peut-être une attente, par exemple un serveur qui ne "
 "répond pas."
 
-#: zypp_desk/pages/workstrip.py:1416
+#: zypp_desk/pages/workstrip.py:1602
 #, python-brace-format
 msgid "{program} has written nothing for {time}."
 msgstr "{program} n'a rien écrit depuis {time}."
 
-#: zypp_desk/pages/workstrip.py:1419
+#: zypp_desk/pages/workstrip.py:1605
 #, python-brace-format
 msgid "The last thing it wrote: “{line}”."
 msgstr "Dernière ligne écrite : « {line} »."
 
-#: zypp_desk/pages/workstrip.py:1421
+#: zypp_desk/pages/workstrip.py:1607
 msgid "If it stays like this, “Stop now” stops it safely."
 msgstr "Si cela reste ainsi, « Arrêter maintenant » l'arrête sans risque."
 
@@ -33084,6 +33187,10 @@ msgstr ""
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Seul zypper s'exécute ici : « {word} » n'est pas une commande zypper."
+
+#~ msgctxt "phase box"
+#~ msgid "running the last scripts…"
+#~ msgstr "derniers scripts…"
 
 #, python-brace-format
 #~ msgid ""
