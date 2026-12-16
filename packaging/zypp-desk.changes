@@ -1,4 +1,19 @@
 -------------------------------------------------------------------
+Wed Dec 16 20:45:39 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.1.3: the box that runs says what it is doing
+  * “downloading 12 of 25”, “preloading”, “checking”, “looking for
+    conflicts…”, “installing 1 of 25”, “last scripts…”: one command
+    of zypper counts its packages more than once, and the box only
+    said “12 of 25”
+  * The box takes the room its words need from the others; in a
+    narrow window they go beside the job
+  * The tidying at the end says “removing”, not “installing”
+  * “Test the servers” has a short name for a narrow window
+  * Programs: a ticked program that is removed from its own card
+    loses its tick; the band kept offering to remove it
+
+-------------------------------------------------------------------
 Wed Dec 16 15:58:59 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.1.2: the button of an update counts what the window counts
