@@ -25861,7 +25861,7 @@ msgstr "Actualitza"
 #: zypp_desk/updatejob.py:241
 msgctxt "phase"
 msgid "Update everything"
-msgstr "Actualitza-ho tot"
+msgstr "Ho actualitza tot"
 
 #: zypp_desk/updatejob.py:243 zypp_desk/updatejob.py:250
 #, python-brace-format

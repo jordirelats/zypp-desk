@@ -1021,6 +1021,7 @@ class MainWindow(QMainWindow):
             self.icon_catalog = catalog
             self.pages["packages"].refresh_icons()
             self.pages["programs"].refresh_icons()
+            self.pages["updates"].refresh_icons()
 
     def set_badge(self, key, text):
         """A number after a section's name (for example, new versions found); the updates' also on their place in

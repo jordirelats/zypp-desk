@@ -236,11 +236,9 @@ def download_name(n=None):
                      pgettext("phase-short", "Download {n}").format(n=_n(n)))
 
 
-def update_name(n=None):
-    if not n:
-        return PhaseName(pgettext("phase", "Update everything"), pgettext("phase-short", "Update"))
-    return PhaseName(ngettext("Update {n} package", "Update {n} packages", n).format(n=_n(n)),
-                     pgettext("phase-short", "Update {n}").format(n=_n(n)))
+def update_name():
+    """(With no number: how many it does is in the box as it counts, "14 of 39", and what is new counts there too.)"""
+    return PhaseName(pgettext("phase", "Update everything"), pgettext("phase-short", "Update"))
 
 
 def ticked_name(names):
@@ -289,5 +287,4 @@ def name_phases(steps, job):
             st.phase = download_name(down) if sub != "patch" else PhaseName(pgettext("phase", "Download the patches"),
                                                                               pgettext("phase", "Download"))
         elif sub in ("dup", "dist-upgrade", "up", "update"):
-            st.phase = ticked_name(job.names) if job.names is not None else update_name(
-                len(f.get("changed") or []) if f.get("ok") else 0)
+            st.phase = ticked_name(job.names) if job.names is not None else update_name()

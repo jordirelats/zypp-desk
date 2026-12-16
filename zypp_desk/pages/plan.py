@@ -459,7 +459,8 @@ def _parts_words(parts, facts):
 def job_steps(job, simulated=False, parts=1):
     """What the job will do: [(title, what it means)], in the order it runs. parts: in how many parts."""
     facts = job.facts or {}
-    changed = len(facts.get("changed") or []) if facts.get("ok") else 0
+    # what is new too, as when they are downloaded and as zypper counts them
+    moved = len(facts.get("new") or []) + len(facts.get("changed") or []) if facts.get("ok") else 0
     out, seen = [], set()
 
     def add(key, title, detail):
@@ -492,7 +493,7 @@ def job_steps(job, simulated=False, parts=1):
                 detail = names_text([dict(name=x) for x in job.names]) if n > 1 else ""
             else:
                 title = ngettext("Update the whole system: {n} package", "Update the whole system: {n} packages",
-                                 changed).format(n=_n(changed)) if changed else _("Update the whole system")
+                                 moved).format(n=_n(moved)) if moved else _("Update the whole system")
                 names = [x[0] for x in facts.get("changed") or []]
                 detail = names_text([dict(name=x) for x in _known_first(names)]) if names else ""
             if not downloads:

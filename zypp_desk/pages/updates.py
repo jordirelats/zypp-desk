@@ -2752,8 +2752,12 @@ class UpdatesPage(Page):
     def _icons_loaded(self, icons, err):
         if icons:
             self._desk_icons.update(icons)
-            self.up_list.viewport().update()
-            self.details.refresh_icon()
+            self.refresh_icons()
+
+    def refresh_icons(self):
+        """The icons of the list and of the card, once there are more (MainWindow._catalog_loaded too)."""
+        self.up_list.viewport().update()
+        self.details.refresh_icon()
 
     def prepared_state(self, row):
         """What the prepared changes will do to the package or app of a row, in the words of Programs, or ""."""
