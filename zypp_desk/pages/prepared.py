@@ -462,7 +462,7 @@ class PreparedBar(QFrame):
         menu.setToolTipsVisible(True)
         a = menu.addAction(icon("view-list-details", "view-list-text"), pgettext("prepared", "Show them"),
                            lambda m=members: self.sheet.open_sheet(show=m))
-        a.setToolTip(_("Opens the list of every prepared change at this one, with its command."))
+        a.setToolTip(_("Shows this change in the list of prepared changes, with its command."))
         a = menu.addAction(icon("edit-delete-remove", "list-remove", "edit-delete"),
                            pgettext("prepared", "Take it out") if len(members) == 1 else
                            pgettext("prepared", "Take them out"),

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-16 10:30+0100\n"
+"POT-Creation-Date: 2026-12-16 10:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1888,7 +1888,7 @@ msgstr ""
 
 #: zypp_desk/finder.py:388 zypp_desk/pages/apps.py:1870
 #: zypp_desk/pages/apps.py:2183 zypp_desk/pages/flatpak.py:329
-#: zypp_desk/pages/plan.py:487 zypp_desk/pages/plan.py:494
+#: zypp_desk/pages/plan.py:488 zypp_desk/pages/plan.py:495
 #: zypp_desk/pages/programs.py:1603
 #, python-brace-format
 msgid "Uninstall {name}"
@@ -5199,7 +5199,7 @@ msgid ""
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1124 zypp_desk/pages/apps.py:1598
-#: zypp_desk/pages/plan.py:475
+#: zypp_desk/pages/plan.py:476
 #, python-brace-format
 msgid "Remove {name}?"
 msgstr ""
@@ -6078,7 +6078,7 @@ msgid "Take it out of the prepared changes"
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1871 zypp_desk/pages/apps.py:2184
-#: zypp_desk/pages/plan.py:480 zypp_desk/pages/removedlg.py:129
+#: zypp_desk/pages/plan.py:481 zypp_desk/pages/removedlg.py:129
 #, python-brace-format
 msgid "Remove it"
 msgid_plural "Remove all {n}"
@@ -6086,7 +6086,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: zypp_desk/pages/apps.py:1871 zypp_desk/pages/apps.py:2184
-#: zypp_desk/pages/plan.py:494 zypp_desk/pages/programs.py:1603
+#: zypp_desk/pages/plan.py:495 zypp_desk/pages/programs.py:1603
 msgid "Uninstall it"
 msgstr ""
 
@@ -7297,7 +7297,7 @@ msgstr ""
 msgid "Removing {name}"
 msgstr ""
 
-#: zypp_desk/pages/donow.py:154 zypp_desk/pages/plan.py:476
+#: zypp_desk/pages/donow.py:154 zypp_desk/pages/plan.py:477
 #, python-brace-format
 msgid "Simulation of the removal of {name}"
 msgstr ""
@@ -8025,7 +8025,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: a change in a list (the Apply question, the queue): ca uses the infinitive here
-#: zypp_desk/pages/expert.py:221 zypp_desk/pages/plan.py:478
+#: zypp_desk/pages/expert.py:221 zypp_desk/pages/plan.py:479
 #: zypp_desk/simulation.py:852 zypp_desk/txqueue.py:539
 #, python-brace-format
 msgid "Remove {n} package"
@@ -8431,7 +8431,7 @@ msgid ""
 "ahead: something you use still needs it."
 msgstr ""
 
-#: zypp_desk/pages/expert.py:1194 zypp_desk/pages/plan.py:472
+#: zypp_desk/pages/expert.py:1194 zypp_desk/pages/plan.py:473
 #: zypp_desk/simulation.py:840
 #, python-brace-format
 msgid "{n} package you did not choose would be removed too"
@@ -16420,24 +16420,30 @@ msgid "What it will do:"
 msgstr ""
 
 #: zypp_desk/pages/plan.py:115
-msgid "are added"
-msgstr ""
+msgid "is added"
+msgid_plural "are added"
+msgstr[0] ""
+msgstr[1] ""
 
 #: zypp_desk/pages/plan.py:116
 msgid "Nothing new."
 msgstr ""
 
 #: zypp_desk/pages/plan.py:117
-msgid "are updated"
-msgstr ""
+msgid "is updated"
+msgid_plural "are updated"
+msgstr[0] ""
+msgstr[1] ""
 
 #: zypp_desk/pages/plan.py:118
 msgid "What you have stays as it is."
 msgstr ""
 
 #: zypp_desk/pages/plan.py:119
-msgid "are removed"
-msgstr ""
+msgid "is removed"
+msgid_plural "are removed"
+msgstr[0] ""
+msgstr[1] ""
 
 #: zypp_desk/pages/plan.py:120
 msgid "Nothing is removed."
@@ -16805,8 +16811,8 @@ msgstr ""
 
 #: zypp_desk/pages/plan.py:450
 msgid ""
-"A Flatpak app brings what it needs with it, apart from the packages of the "
-"system."
+"A Flatpak app brings what it needs with it, separate from the packages of "
+"the system."
 msgstr ""
 
 #: zypp_desk/pages/plan.py:454
@@ -16828,33 +16834,36 @@ msgstr[1] ""
 #: zypp_desk/pages/plan.py:469
 #, python-brace-format
 msgid "You protected {names}. To remove it, stop protecting it first."
-msgstr ""
+msgid_plural ""
+"You protected {names}. To remove them, stop protecting them first."
+msgstr[0] ""
+msgstr[1] ""
 
-#: zypp_desk/pages/plan.py:477
+#: zypp_desk/pages/plan.py:478
 msgid "Removing takes the program away from the computer. Your documents stay."
 msgstr ""
 
-#: zypp_desk/pages/plan.py:485 zypp_desk/pages/scripts.py:200
+#: zypp_desk/pages/plan.py:486 zypp_desk/pages/scripts.py:200
 #, python-brace-format
 msgid "Uninstall {name}?"
 msgstr ""
 
-#: zypp_desk/pages/plan.py:486
+#: zypp_desk/pages/plan.py:487
 msgid ""
 "Uninstalling takes the app away from the computer. Nothing else is removed."
 msgstr ""
 
-#: zypp_desk/pages/plan.py:488
+#: zypp_desk/pages/plan.py:489
 msgid "Delete its data"
 msgstr ""
 
-#: zypp_desk/pages/plan.py:488
+#: zypp_desk/pages/plan.py:489
 msgid ""
 "What it kept in your home folder: its settings, its history… They cannot be "
 "brought back."
 msgstr ""
 
-#: zypp_desk/pages/plan.py:491
+#: zypp_desk/pages/plan.py:492
 msgid ""
 "Its settings and its data in your home folder stay, in case you install it "
 "again."
@@ -16984,7 +16993,7 @@ msgid "Show them"
 msgstr ""
 
 #: zypp_desk/pages/prepared.py:465
-msgid "Opens the list of every prepared change at this one, with its command."
+msgid "Shows this change in the list of prepared changes, with its command."
 msgstr ""
 
 #: zypp_desk/pages/prepared.py:467 zypp_desk/pages/prepared.py:729

@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-16 10:30+0100\n"
-"PO-Revision-Date: 2026-12-14 21:09+0100\n"
+"POT-Creation-Date: 2026-12-16 10:41+0100\n"
+"PO-Revision-Date: 2026-12-16 10:44+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
@@ -1336,7 +1336,7 @@ msgstr "Actualizar todo…"
 
 #: zypp_desk/finder.py:130
 msgid "The whole computer, and at the end it leaves it clean"
-msgstr ""
+msgstr "Todo el ordenador, y al final lo deja limpio"
 
 #: zypp_desk/finder.py:131
 msgctxt "search words"
@@ -1349,6 +1349,9 @@ msgid ""
 "firmware and the programs from the web; at the end, it removes what nothing "
 "needs any more. A window says first what will happen, and asks."
 msgstr ""
+"Pone al día todo el ordenador: todos los paquetes, las aplicaciones Flatpak, "
+"el firmware y los programas de la web; al final, quita lo que ya no hace "
+"falta. Antes, una ventana dice qué pasará y pregunta."
 
 #: zypp_desk/finder.py:135 zypp_desk/finder.py:143
 msgid ""
@@ -2071,7 +2074,7 @@ msgstr "Instalar {name}"
 
 #: zypp_desk/finder.py:378
 msgid "it says first what it needs, and asks"
-msgstr ""
+msgstr "primero dice qué necesita, y pregunta"
 
 #: zypp_desk/finder.py:379
 msgctxt "search words"
@@ -2102,6 +2105,7 @@ msgstr "quitar desinstalar borrar eliminar"
 #, python-brace-format
 msgid "Asks whether what only {name} needed goes too, then removes it."
 msgstr ""
+"Pregunta si también se va lo que solo necesitaba {name}, y después lo quita."
 
 #: zypp_desk/finder.py:386
 msgid "Yes: install it again (a repository has it), or History › “Undo…”."
@@ -2110,7 +2114,7 @@ msgstr ""
 
 #: zypp_desk/finder.py:388 zypp_desk/pages/apps.py:1870
 #: zypp_desk/pages/apps.py:2183 zypp_desk/pages/flatpak.py:329
-#: zypp_desk/pages/plan.py:487 zypp_desk/pages/plan.py:494
+#: zypp_desk/pages/plan.py:488 zypp_desk/pages/plan.py:495
 #: zypp_desk/pages/programs.py:1603
 #, python-brace-format
 msgid "Uninstall {name}"
@@ -2388,7 +2392,7 @@ msgstr "Bloquear un paquete…"
 #: zypp_desk/finder.py:768 zypp_desk/finder.py:794
 #, python-brace-format
 msgid "Install {name}…"
-msgstr ""
+msgstr "Instalar {name}…"
 
 #: zypp_desk/finder.py:769
 #, python-brace-format
@@ -2396,6 +2400,8 @@ msgid ""
 "Installs {name} (package {package}) from your repositories. A window says "
 "first what it needs, and asks."
 msgstr ""
+"Instala {name} (paquete {package}) desde tus repositorios. Antes, una "
+"ventana dice qué necesita y pregunta."
 
 #: zypp_desk/finder.py:780 zypp_desk/pages/pkgdetails.py:412
 msgid "The package (.rpm)…"
@@ -2408,7 +2414,7 @@ msgstr "El código fuente (.src.rpm)…"
 #: zypp_desk/finder.py:786
 #, python-brace-format
 msgid "Uninstall {name}…"
-msgstr ""
+msgstr "Desinstalar {name}…"
 
 #: zypp_desk/finder.py:787
 #, python-brace-format
@@ -2416,11 +2422,14 @@ msgid ""
 "Uninstalls the Flatpak app {name}, after asking. Its data in your home "
 "folder stays."
 msgstr ""
+"Desinstala la aplicación Flatpak {name}, después de preguntar. Sus datos en "
+"tu carpeta personal se quedan."
 
 #: zypp_desk/finder.py:795
 #, python-brace-format
 msgid "Installs the Flatpak app {name} from {remote}, after asking."
 msgstr ""
+"Instala la aplicación Flatpak {name} desde {remote}, después de preguntar."
 
 #: zypp_desk/finder.py:880 zypp_desk/pages/apps.py:54
 #: zypp_desk/pages/frame.py:33 zypp_desk/pages/system.py:1021
@@ -2489,7 +2498,7 @@ msgstr "Se han quitado los entornos de ejecución Flatpak que no se usaban"
 
 #: zypp_desk/finished.py:638
 msgid "Updated and clean"
-msgstr ""
+msgstr "Actualizado y limpio"
 
 #: zypp_desk/finished.py:639
 msgid "The update went well"
@@ -2588,15 +2597,15 @@ msgstr[1] "{n} paquetes nuevos"
 #, python-brace-format
 msgid "{n} package that was no longer needed, removed"
 msgid_plural "{n} packages that were no longer needed, removed"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} paquete que ya no hacía falta, quitado"
+msgstr[1] "{n} paquetes que ya no hacían falta, quitados"
 
 #: zypp_desk/finished.py:687
 #, python-brace-format
 msgid "{names}: no program needed it."
 msgid_plural "{names}: no program needed them."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{names}: no lo necesitaba ningún programa."
+msgstr[1] "{names}: no los necesitaba ningún programa."
 
 #: zypp_desk/finished.py:692
 msgid "Old versions that the new ones replace."
@@ -5683,7 +5692,7 @@ msgstr ""
 "instalan, se quitan y se configuran sus aplicaciones web."
 
 #: zypp_desk/pages/apps.py:1124 zypp_desk/pages/apps.py:1598
-#: zypp_desk/pages/plan.py:475
+#: zypp_desk/pages/plan.py:476
 #, python-brace-format
 msgid "Remove {name}?"
 msgstr "¿Quitar {name}?"
@@ -6653,15 +6662,15 @@ msgid "Take it out of the prepared changes"
 msgstr "Quitarla de los cambios preparados"
 
 #: zypp_desk/pages/apps.py:1871 zypp_desk/pages/apps.py:2184
-#: zypp_desk/pages/plan.py:480 zypp_desk/pages/removedlg.py:129
-#, fuzzy, python-brace-format
+#: zypp_desk/pages/plan.py:481 zypp_desk/pages/removedlg.py:129
+#, python-brace-format
 msgid "Remove it"
 msgid_plural "Remove all {n}"
 msgstr[0] "Quitarlo"
-msgstr[1] "Quitarlo"
+msgstr[1] "Quitar los {n}"
 
 #: zypp_desk/pages/apps.py:1871 zypp_desk/pages/apps.py:2184
-#: zypp_desk/pages/plan.py:494 zypp_desk/pages/programs.py:1603
+#: zypp_desk/pages/plan.py:495 zypp_desk/pages/programs.py:1603
 msgid "Uninstall it"
 msgstr "Desinstalarla"
 
@@ -7557,7 +7566,7 @@ msgstr "Carpeta personal ({path})"
 #: zypp_desk/pages/computer.py:540 zypp_desk/pages/computer.py:936
 #: zypp_desk/pages/sources.py:191 zypp_desk/pages/system.py:203
 msgid "Prepare the clean-up"
-msgstr ""
+msgstr "Preparar la limpieza"
 
 #: zypp_desk/pages/computer.py:544 zypp_desk/pages/computer.py:549
 #: zypp_desk/pages/computer.py:552 zypp_desk/pages/computer.py:563
@@ -7942,6 +7951,8 @@ msgid ""
 "The clean-up is in the bar at the bottom: “Do it now…” there asks first, and "
 "its ✕ takes it out."
 msgstr ""
+"La limpieza está en la barra de abajo: ahí, «Hacerlo ahora…» primero "
+"pregunta, y su ✕ la quita."
 
 #: zypp_desk/pages/computer.py:940 zypp_desk/pages/sources.py:192
 #: zypp_desk/pages/system.py:204
@@ -7951,6 +7962,10 @@ msgid ""
 "changes. It is done with the other prepared changes, when you press “Do it "
 "now…”, which asks first."
 msgstr ""
+"Prepara en la barra de abajo la limpieza de la caché de zypper: se van los "
+"paquetes descargados y las copias de las listas de los repositorios, y no "
+"cambia nada de lo que hay instalado. Se hace con los demás cambios "
+"preparados, cuando pulsas «Hacerlo ahora…», que primero pregunta."
 
 #: zypp_desk/pages/computer.py:990
 msgid "What takes room on the system disk"
@@ -7968,33 +7983,34 @@ msgstr ""
 
 #: zypp_desk/pages/donow.py:38
 msgid "Something is running now"
-msgstr ""
+msgstr "Ahora se está haciendo otra cosa"
 
 #: zypp_desk/pages/donow.py:59
 #, python-brace-format
 msgid ""
 "zypper finds a problem with {name}: choose how to solve it in the window."
 msgstr ""
+"zypper encuentra un problema con {name}: elige en la ventana cómo resolverlo."
 
 #: zypp_desk/pages/donow.py:86 zypp_desk/pages/plan.py:452
 #, python-brace-format
 msgid "Simulation of the installation of {name}"
-msgstr ""
+msgstr "Simulación de la instalación de {name}"
 
 #: zypp_desk/pages/donow.py:117
 #, python-brace-format
 msgid "Installing {name}"
-msgstr ""
+msgstr "Instalando {name}"
 
 #: zypp_desk/pages/donow.py:153 zypp_desk/pages/donow.py:167
 #, python-brace-format
 msgid "Removing {name}"
-msgstr ""
+msgstr "Quitando {name}"
 
-#: zypp_desk/pages/donow.py:154 zypp_desk/pages/plan.py:476
+#: zypp_desk/pages/donow.py:154 zypp_desk/pages/plan.py:477
 #, python-brace-format
 msgid "Simulation of the removal of {name}"
-msgstr ""
+msgstr "Simulación de la desinstalación de {name}"
 
 #: zypp_desk/pages/donow.py:174
 #, python-brace-format
@@ -8005,7 +8021,11 @@ msgid_plural ""
 "{names} need something that goes with {name}, so zypper would take them away "
 "too. If you use any of them, do not go on."
 msgstr[0] ""
+"{names} necesita algo que se va con {name}, y por eso zypper también lo "
+"quitaría. Si lo usas, no continúes."
 msgstr[1] ""
+"{names} necesitan algo que se va con {name}, y por eso zypper también los "
+"quitaría. Si usas alguno, no continúes."
 
 #: zypp_desk/pages/drivers.py:26
 msgid "All good"
@@ -8826,7 +8846,7 @@ msgstr[0] "Instalar {n} paquete"
 msgstr[1] "Instalar {n} paquetes"
 
 #. TRANSLATORS: a change in a list (the Apply question, the queue): ca uses the infinitive here
-#: zypp_desk/pages/expert.py:221 zypp_desk/pages/plan.py:478
+#: zypp_desk/pages/expert.py:221 zypp_desk/pages/plan.py:479
 #: zypp_desk/simulation.py:852 zypp_desk/txqueue.py:539
 #, python-brace-format
 msgid "Remove {n} package"
@@ -9293,7 +9313,7 @@ msgstr ""
 "{names}. No se ha quitado nada. Normalmente lo correcto es no seguir: algo "
 "que usas todavía lo necesita."
 
-#: zypp_desk/pages/expert.py:1194 zypp_desk/pages/plan.py:472
+#: zypp_desk/pages/expert.py:1194 zypp_desk/pages/plan.py:473
 #: zypp_desk/simulation.py:840
 #, python-brace-format
 msgid "{n} package you did not choose would be removed too"
@@ -13587,6 +13607,8 @@ msgid ""
 "Opens a window that says what updating the whole computer will do, step by "
 "step, and asks you. Nothing changes until you say yes."
 msgstr ""
+"Abre una ventana que dice, paso a paso, qué hará la actualización de todo el "
+"ordenador, y te pregunta. No cambia nada hasta que dices que sí."
 
 #: zypp_desk/pages/home.py:568
 #, python-brace-format
@@ -14270,7 +14292,7 @@ msgstr "{file}, en tu carpeta"
 
 #: zypp_desk/pages/keys.py:1003 zypp_desk/pages/plan.py:265
 #: zypp_desk/pages/updates.py:365 zypp_desk/simulation.py:953
-#, fuzzy, python-brace-format
+#, python-brace-format
 msgid "… and {n} more"
 msgid_plural "… and {n} more"
 msgstr[0] "… y {n} más"
@@ -17906,15 +17928,16 @@ msgstr ""
 #: zypp_desk/pages/pkgdetails.py:210
 msgctxt "tab-short"
 msgid "More"
-msgstr ""
+msgstr "Más"
 
 #: zypp_desk/pages/pkgdetails.py:211
 msgid "More tabs"
-msgstr ""
+msgstr "Más pestañas"
 
 #: zypp_desk/pages/pkgdetails.py:212
 msgid "The tabs that do not fit this narrow card: choose one to see it."
 msgstr ""
+"Las pestañas que no caben en esta ficha estrecha: elige una para verla."
 
 #: zypp_desk/pages/pkgdetails.py:403
 msgid "Update"
@@ -17942,17 +17965,19 @@ msgstr "Descargarlo…"
 
 #: zypp_desk/pages/pkgdetails.py:425
 msgid "Add it to the bar, with other changes"
-msgstr ""
+msgstr "Añadirlo a la barra, con otros cambios"
 
 #: zypp_desk/pages/pkgdetails.py:426
 msgid ""
 "Prepares it in the bar at the bottom, to do it together with other changes. "
 "Nothing changes until you press “Do it now…”."
 msgstr ""
+"Lo prepara en la barra de abajo, para hacerlo junto con otros cambios. No "
+"cambia nada hasta que pulses «Hacerlo ahora…»."
 
 #: zypp_desk/pages/pkgdetails.py:429
 msgid "More about this: what else can be done with it."
-msgstr ""
+msgstr "Más opciones: qué más se puede hacer con esto."
 
 #: zypp_desk/pages/pkgdetails.py:447
 msgid "Architecture"
@@ -17980,27 +18005,27 @@ msgstr "Cambios"
 #: zypp_desk/pages/pkgdetails.py:469
 msgctxt "tab-short"
 msgid "Info"
-msgstr ""
+msgstr "Info"
 
 #: zypp_desk/pages/pkgdetails.py:470 zypp_desk/pages/programlist.py:467
 msgctxt "tab-short"
 msgid "Versions"
-msgstr ""
+msgstr "Versiones"
 
 #: zypp_desk/pages/pkgdetails.py:471
 msgctxt "tab-short"
 msgid "Deps."
-msgstr ""
+msgstr "Dep."
 
 #: zypp_desk/pages/pkgdetails.py:472
 msgctxt "tab-short"
 msgid "Files"
-msgstr ""
+msgstr "Archivos"
 
 #: zypp_desk/pages/pkgdetails.py:473
 msgctxt "tab-short"
 msgid "Changes"
-msgstr ""
+msgstr "Cambios"
 
 #: zypp_desk/pages/pkgdetails.py:488
 msgid "Will be installed"
@@ -18058,6 +18083,8 @@ msgid ""
 "Opens a window that says what will happen, step by step, and asks you. "
 "Nothing changes until you say yes."
 msgstr ""
+"Abre una ventana que dice, paso a paso, qué pasará, y te pregunta. No cambia "
+"nada hasta que dices que sí."
 
 #: zypp_desk/pages/pkgdetails.py:676 zypp_desk/pages/programlist.py:425
 msgctxt "program"
@@ -18067,17 +18094,19 @@ msgstr "Quitarlo…"
 #: zypp_desk/pages/pkgdetails.py:709
 #, python-brace-format
 msgid "Simulate the installation of {name}…"
-msgstr ""
+msgstr "Simular la instalación de {name}…"
 
 #: zypp_desk/pages/pkgdetails.py:710
 msgid ""
 "zypper works out exactly what installing it would do (with the administrator "
 "password), and a window shows it. Nothing changes."
 msgstr ""
+"zypper calcula exactamente qué pasaría al instalarlo (con la contraseña de "
+"administrador), y una ventana lo muestra. No cambia nada."
 
 #: zypp_desk/pages/pkgdetails.py:730
 msgid "Before it changes anything, it tells you what will happen and asks you."
-msgstr ""
+msgstr "Antes de cambiar nada, te dice qué pasará y te pregunta."
 
 #: zypp_desk/pages/pkgdetails.py:739 zypp_desk/pages/websources.py:1278
 msgid "Looking at what it needs…"
@@ -18251,59 +18280,69 @@ msgstr "No hay ninguna dependencia."
 
 #: zypp_desk/pages/plan.py:69
 msgid "What it will do, in this order:"
-msgstr ""
+msgstr "Qué hará, en este orden:"
 
 #: zypp_desk/pages/plan.py:69
 msgid "What it will do:"
-msgstr ""
+msgstr "Qué hará:"
 
 #: zypp_desk/pages/plan.py:115
-msgid "are added"
-msgstr ""
+msgid "is added"
+msgid_plural "are added"
+msgstr[0] "se añade"
+msgstr[1] "se añaden"
 
 #: zypp_desk/pages/plan.py:116
 msgid "Nothing new."
-msgstr ""
+msgstr "Nada nuevo."
 
 #: zypp_desk/pages/plan.py:117
-msgid "are updated"
-msgstr ""
+msgid "is updated"
+msgid_plural "are updated"
+msgstr[0] "se actualiza"
+msgstr[1] "se actualizan"
 
 #: zypp_desk/pages/plan.py:118
 msgid "What you have stays as it is."
-msgstr ""
+msgstr "Lo que tienes se queda como está."
 
 #: zypp_desk/pages/plan.py:119
-msgid "are removed"
-msgstr ""
+msgid "is removed"
+msgid_plural "are removed"
+msgstr[0] "se quita"
+msgstr[1] "se quitan"
 
 #: zypp_desk/pages/plan.py:120
 msgid "Nothing is removed."
-msgstr ""
+msgstr "No se quita nada."
 
 #: zypp_desk/pages/plan.py:158
 msgid "It can be done without problems."
-msgstr ""
+msgstr "Se puede hacer sin problemas."
 
 #: zypp_desk/pages/plan.py:159
 msgid "This is only a simulation: nothing has been changed."
-msgstr ""
+msgstr "Esto es solo una simulación: no se ha cambiado nada."
 
 #: zypp_desk/pages/plan.py:185
 msgid ""
 "Before it installs anything, Zypp Desk opens a window with the ways to solve "
 "it, explained, and you choose."
 msgstr ""
+"Antes de instalar nada, Zypp Desk abre una ventana con las formas de "
+"resolverlo, explicadas, y tú eliges."
 
 #: zypp_desk/pages/plan.py:187
 msgid "There is a problem to solve first."
-msgstr ""
+msgstr "Primero hay que resolver un problema."
 
 #: zypp_desk/pages/plan.py:189
 msgid ""
 "How many packages it adds, updates or removes is only known when zypper "
 "looks: the simulation shows it without changing anything."
 msgstr ""
+"Cuántos paquetes añade, actualiza o quita solo se sabe cuando zypper lo "
+"mira: la simulación lo muestra sin cambiar nada."
 
 #: zypp_desk/pages/plan.py:193
 #, python-brace-format
@@ -18311,10 +18350,12 @@ msgid ""
 "These figures are from the lists of {when}. Zypp Desk looks for what is new "
 "first, so there may be a few more."
 msgstr ""
+"Estas cifras son de las listas de {when}. Zypp Desk primero mira qué hay de "
+"nuevo, y por eso puede que haya algunos más."
 
 #: zypp_desk/pages/plan.py:200
 msgid "You can go on working and restart when it suits you."
-msgstr ""
+msgstr "Puedes seguir trabajando y reiniciar cuando te vaya bien."
 
 #: zypp_desk/pages/plan.py:201
 #, python-brace-format
@@ -18322,110 +18363,114 @@ msgid ""
 "Afterwards the computer has to be restarted: there is a new kernel "
 "({version})."
 msgstr ""
+"Después habrá que reiniciar el ordenador: hay un núcleo nuevo ({version})."
 
 #: zypp_desk/pages/plan.py:202
 msgid "Afterwards the computer has to be restarted."
-msgstr ""
+msgstr "Después habrá que reiniciar el ordenador."
 
 #: zypp_desk/pages/plan.py:209
 #, python-brace-format
 msgid "▸ Show the package"
 msgid_plural "▸ Show the {n} packages"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "▸ Mostrar el paquete"
+msgstr[1] "▸ Mostrar los {n} paquetes"
 
 #: zypp_desk/pages/plan.py:210
 msgid "▾ Hide the packages"
-msgstr ""
+msgstr "▾ Ocultar los paquetes"
 
 #: zypp_desk/pages/plan.py:212
 msgid "▸ Show zypper's commands"
-msgstr ""
+msgstr "▸ Mostrar las órdenes de zypper"
 
 #: zypp_desk/pages/plan.py:212
 msgid "▾ Hide zypper's commands"
-msgstr ""
+msgstr "▾ Ocultar las órdenes de zypper"
 
 #: zypp_desk/pages/plan.py:217 zypp_desk/pages/plan.py:221
 msgid "Do it in parts instead…"
-msgstr ""
+msgstr "Hacerlo por partes…"
 
 #: zypp_desk/pages/plan.py:218
 msgid ""
 "Lets you choose in how many parts the update is done, each one whole before "
 "the next. Useful when the disk is nearly full. It asks again first."
 msgstr ""
+"Te deja elegir en cuántas partes se hace la actualización, cada una entera "
+"antes de la siguiente. Va bien cuando el disco está casi lleno. Antes de "
+"empezar vuelve a preguntar."
 
 #: zypp_desk/pages/plan.py:250
 msgid "Nothing needs it any more."
 msgid_plural "Nothing needs them any more."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Ya no hace falta."
+msgstr[1] "Ya no hacen falta."
 
 #: zypp_desk/pages/plan.py:252
 msgid "Others take its place."
 msgid_plural "Others take their place."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Otros ocupan su lugar."
+msgstr[1] "Otros ocupan su lugar."
 
 #: zypp_desk/pages/plan.py:253
 msgid "Others take their place, or nothing needs them any more."
-msgstr ""
+msgstr "Otros ocupan su lugar, o ya no hacen falta."
 
 #: zypp_desk/pages/plan.py:269
 msgid "Added:"
-msgstr ""
+msgstr "Se añaden:"
 
 #: zypp_desk/pages/plan.py:270
 msgid "Updated:"
-msgstr ""
+msgstr "Se actualizan:"
 
 #: zypp_desk/pages/plan.py:271
 msgid "Removed:"
-msgstr ""
+msgstr "Se quitan:"
 
 #: zypp_desk/pages/plan.py:292
 msgid "Download what is new"
-msgstr ""
+msgstr "Descargar lo nuevo"
 
 #: zypp_desk/pages/plan.py:292 zypp_desk/pages/plan.py:325
 msgid "If a download fails, nothing is installed."
-msgstr ""
+msgstr "Si falla una descarga, no se instala nada."
 
 #: zypp_desk/pages/plan.py:293 zypp_desk/updatejob.py:230
 #, python-brace-format
 msgid "Download {n} package"
 msgid_plural "Download {n} packages"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Descargar {n} paquete"
+msgstr[1] "Descargar {n} paquetes"
 
 #: zypp_desk/pages/plan.py:296
 msgid "Everything is already downloaded."
-msgstr ""
+msgstr "Ya está todo descargado."
 
 #: zypp_desk/pages/plan.py:297
 #, python-brace-format
 msgid "{size}. If a download fails, nothing is installed."
-msgstr ""
+msgstr "{size}. Si falla una descarga, no se instala nada."
 
 #: zypp_desk/pages/plan.py:301
 #, python-brace-format
 msgid "What you ticked and {n} package it needs."
 msgid_plural "What you ticked and {n} packages it needs."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Lo que has marcado y {n} paquete que necesita."
+msgstr[1] "Lo que has marcado y {n} paquetes que necesita."
 
 #: zypp_desk/pages/plan.py:321
 msgid "Done a moment ago, for this simulation."
-msgstr ""
+msgstr "Hecho hace un momento, para esta simulación."
 
 #: zypp_desk/pages/plan.py:321
 msgid "Look for what is new"
-msgstr ""
+msgstr "Mirar qué hay de nuevo"
 
 #: zypp_desk/pages/plan.py:322
 msgid "It asks the repositories for today's lists."
-msgstr ""
+msgstr "Pide a los repositorios las listas de hoy."
 
 #: zypp_desk/pages/plan.py:325 zypp_desk/pages/routine_editor.py:34
 #: zypp_desk/routine.py:221
@@ -18434,38 +18479,38 @@ msgstr "Descargar los parches"
 
 #: zypp_desk/pages/plan.py:329
 msgid "Install the patches"
-msgstr ""
+msgstr "Instalar los parches"
 
 #: zypp_desk/pages/plan.py:329
 msgid "The corrections of openSUSE, the security ones among them."
-msgstr ""
+msgstr "Las correcciones de openSUSE, también las de seguridad."
 
 #: zypp_desk/pages/plan.py:333
 #, python-brace-format
 msgid "Update only {name}"
-msgstr ""
+msgstr "Actualizar solo {name}"
 
 #: zypp_desk/pages/plan.py:334
 #, python-brace-format
 msgid "Update only the ticked one"
 msgid_plural "Update only the {n} ticked"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Actualizar solo el marcado"
+msgstr[1] "Actualizar solo los {n} marcados"
 
 #: zypp_desk/pages/plan.py:337
 #, python-brace-format
 msgid "Update the whole system: {n} package"
 msgid_plural "Update the whole system: {n} packages"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Actualizar todo el sistema: {n} paquete"
+msgstr[1] "Actualizar todo el sistema: {n} paquetes"
 
 #: zypp_desk/pages/plan.py:338
 msgid "Update the whole system"
-msgstr ""
+msgstr "Actualizar todo el sistema"
 
 #: zypp_desk/pages/plan.py:346
 msgid "All of them, as your routine says."
-msgstr ""
+msgstr "Todas, como dice tu rutina."
 
 #: zypp_desk/pages/plan.py:346 zypp_desk/routine.py:187
 msgid "Update the Flatpak apps"
@@ -18473,7 +18518,7 @@ msgstr "Actualizar las aplicaciones Flatpak"
 
 #: zypp_desk/pages/plan.py:348
 msgid "It may want a restart to finish."
-msgstr ""
+msgstr "Puede que pida reiniciar para terminar."
 
 #: zypp_desk/pages/plan.py:348 zypp_desk/routine.py:188
 msgid "Update the firmware"
@@ -18481,67 +18526,67 @@ msgstr "Actualizar el firmware"
 
 #: zypp_desk/pages/plan.py:350
 msgid "A step of your routine."
-msgstr ""
+msgstr "Un paso de tu rutina."
 
 #: zypp_desk/pages/plan.py:354
 #, python-brace-format
 msgid "Update {n} app from Flatpak"
 msgid_plural "Update {n} apps from Flatpak"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Actualizar {n} aplicación Flatpak"
+msgstr[1] "Actualizar {n} aplicaciones Flatpak"
 
 #: zypp_desk/pages/plan.py:359
 #, python-brace-format
 msgid "Update the firmware of {names}"
-msgstr ""
+msgstr "Actualizar el firmware de {names}"
 
 #: zypp_desk/pages/plan.py:360
 msgid "Keep the computer plugged in. It may want a restart to finish."
-msgstr ""
+msgstr "Deja el ordenador enchufado. Puede que pida reiniciar para terminar."
 
 #: zypp_desk/pages/plan.py:362
 #, python-brace-format
 msgid "Update {names}, from its website"
-msgstr ""
+msgstr "Actualizar {names}, desde su web"
 
 #: zypp_desk/pages/plan.py:363
 #, python-brace-format
 msgid "Update {n} program from the web"
 msgid_plural "Update {n} programs from the web"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Actualizar {n} programa de la web"
+msgstr[1] "Actualizar {n} programas de la web"
 
 #: zypp_desk/pages/plan.py:365
 msgid "It is downloaded and checked before it is installed."
-msgstr ""
+msgstr "Se descarga y se comprueba antes de instalarlo."
 
 #: zypp_desk/pages/plan.py:366
 #, python-brace-format
 msgid "{names}. Each one is downloaded and checked before it is installed."
-msgstr ""
+msgstr "{names}. Cada uno se descarga y se comprueba antes de instalarlo."
 
 #: zypp_desk/pages/plan.py:367
 msgid "zypper cannot simulate this step."
-msgstr ""
+msgstr "zypper no puede simular este paso."
 
 #: zypp_desk/pages/plan.py:371
 #, python-brace-format
 msgid "Removes {n} package that nothing needs any more: {names}."
 msgid_plural "Removes {n} packages that nothing needs any more: {names}."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Quita {n} paquete que ya no hace falta: {names}."
+msgstr[1] "Quita {n} paquetes que ya no hacen falta: {names}."
 
 #: zypp_desk/pages/plan.py:375
 msgid "Removes what nothing needs any more. Now there is nothing."
-msgstr ""
+msgstr "Quita lo que ya no hace falta. Ahora no hay nada."
 
 #: zypp_desk/pages/plan.py:377
 msgid "Removes what nothing needs any more."
-msgstr ""
+msgstr "Quita lo que ya no hace falta."
 
 #: zypp_desk/pages/plan.py:378
 msgid "Leave it clean"
-msgstr ""
+msgstr "Dejarlo limpio"
 
 #: zypp_desk/pages/plan.py:401
 #, python-brace-format
@@ -18550,15 +18595,19 @@ msgid ""
 msgid_plural ""
 "{names} cannot be updated on their own: they go with the next whole update."
 msgstr[0] ""
+"{names} no se puede actualizar por separado: irá con la próxima "
+"actualización completa."
 msgstr[1] ""
+"{names} no se pueden actualizar por separado: irán con la próxima "
+"actualización completa."
 
 #: zypp_desk/pages/plan.py:407 zypp_desk/pages/updates.py:1666
 msgid "Simulation of the update of the whole computer"
-msgstr ""
+msgstr "Simulación de la actualización de todo el ordenador"
 
 #: zypp_desk/pages/plan.py:407
 msgid "Update the whole computer?"
-msgstr ""
+msgstr "¿Actualizar todo el ordenador?"
 
 #: zypp_desk/pages/plan.py:408 zypp_desk/tray.py:1383 zypp_desk/tray.py:1399
 msgid "Update everything"
@@ -18567,94 +18616,100 @@ msgstr "Actualizar todo"
 #: zypp_desk/pages/plan.py:410
 #, python-brace-format
 msgid "Update only {name}?"
-msgstr ""
+msgstr "¿Actualizar solo {name}?"
 
 #: zypp_desk/pages/plan.py:411
 #, python-brace-format
 msgid "Simulation of the update of {name}"
-msgstr ""
+msgstr "Simulación de la actualización de {name}"
 
 #: zypp_desk/pages/plan.py:414
 #, python-brace-format
 msgid "Update only the ticked one?"
 msgid_plural "Update only the {n} ticked?"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "¿Actualizar solo el marcado?"
+msgstr[1] "¿Actualizar solo los {n} marcados?"
 
 #: zypp_desk/pages/plan.py:415 zypp_desk/pages/updates.py:1667
 #, python-brace-format
 msgid "Simulation of the update of the ticked one"
 msgid_plural "Simulation of the update of the {n} ticked"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Simulación de la actualización del marcado"
+msgstr[1] "Simulación de la actualización de los {n} marcados"
 
 #: zypp_desk/pages/plan.py:417 zypp_desk/updatejob.py:244
 #, python-brace-format
 msgid "Update the ticked one"
 msgid_plural "Update the {n} ticked"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Actualizar el marcado"
+msgstr[1] "Actualizar los {n} marcados"
 
 #: zypp_desk/pages/plan.py:421
 msgid ""
 "Updating brings up to date what you already have and, at the end, leaves it "
 "clean."
-msgstr ""
+msgstr "Actualizar pone al día lo que ya tienes y, al final, lo deja limpio."
 
 #: zypp_desk/pages/plan.py:422
 msgid "Updating brings up to date what you already have."
-msgstr ""
+msgstr "Actualizar pone al día lo que ya tienes."
 
 #: zypp_desk/pages/plan.py:425
 #, python-brace-format
 msgid "The other one stays as it is until the next whole update."
 msgid_plural "The other {n} stay as they are until the next whole update."
-msgstr[0] ""
+msgstr[0] "El otro se queda como está hasta la próxima actualización completa."
 msgstr[1] ""
+"Los otros {n} se quedan como están hasta la próxima actualización completa."
 
 #: zypp_desk/pages/plan.py:442
 #, python-brace-format
 msgid "Download {name} and {n} package it needs"
 msgid_plural "Download {name} and {n} packages it needs"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Descargar {name} y {n} paquete que necesita"
+msgstr[1] "Descargar {name} y {n} paquetes que necesita"
 
 #: zypp_desk/pages/plan.py:443
 #, python-brace-format
 msgid "Download {name}"
-msgstr ""
+msgstr "Descargar {name}"
 
 #: zypp_desk/pages/plan.py:444
 #, python-brace-format
 msgid "From {source}."
-msgstr ""
+msgstr "Origen: {source}."
 
 #: zypp_desk/pages/plan.py:446
 msgid ""
 "Installing adds something new. To do it, zypper also has to change some of "
 "what you have: the figures say how much."
 msgstr ""
+"Instalar añade algo nuevo. Para hacerlo, zypper también tiene que cambiar "
+"algo de lo que tienes: las cifras dicen cuánto."
 
 #: zypp_desk/pages/plan.py:449
 msgid ""
 "Installing adds something new. It updates nothing and removes nothing of "
 "what you have."
 msgstr ""
+"Instalar añade algo nuevo. No actualiza ni quita nada de lo que tienes."
 
 #: zypp_desk/pages/plan.py:450
 msgid ""
-"A Flatpak app brings what it needs with it, apart from the packages of the "
-"system."
+"A Flatpak app brings what it needs with it, separate from the packages of "
+"the system."
 msgstr ""
+"Una aplicación Flatpak trae lo que necesita, separado de los paquetes del "
+"sistema."
 
 #: zypp_desk/pages/plan.py:454
 msgid "Install it all"
-msgstr ""
+msgstr "Instalarlo todo"
 
 #: zypp_desk/pages/plan.py:455
 #, python-brace-format
 msgid "Then {name} is in the menu."
-msgstr ""
+msgstr "Después encontrarás {name} en el menú."
 
 #: zypp_desk/pages/plan.py:467 zypp_desk/simulation.py:829
 #, python-brace-format
@@ -18666,37 +18721,44 @@ msgstr[1] "Se quitarían {n} aplicaciones protegidas"
 #: zypp_desk/pages/plan.py:469
 #, python-brace-format
 msgid "You protected {names}. To remove it, stop protecting it first."
-msgstr ""
+msgid_plural ""
+"You protected {names}. To remove them, stop protecting them first."
+msgstr[0] "Has protegido {names}. Para quitarlo, primero deja de protegerlo."
+msgstr[1] "Has protegido {names}. Para quitarlos, primero deja de protegerlos."
 
-#: zypp_desk/pages/plan.py:477
+#: zypp_desk/pages/plan.py:478
 msgid "Removing takes the program away from the computer. Your documents stay."
-msgstr ""
+msgstr "Quitar elimina el programa del ordenador. Tus documentos se quedan."
 
-#: zypp_desk/pages/plan.py:485 zypp_desk/pages/scripts.py:200
+#: zypp_desk/pages/plan.py:486 zypp_desk/pages/scripts.py:200
 #, python-brace-format
 msgid "Uninstall {name}?"
 msgstr "¿Desinstalar {name}?"
 
-#: zypp_desk/pages/plan.py:486
+#: zypp_desk/pages/plan.py:487
 msgid ""
 "Uninstalling takes the app away from the computer. Nothing else is removed."
-msgstr ""
+msgstr "Desinstalar elimina la aplicación del ordenador. No se quita nada más."
 
-#: zypp_desk/pages/plan.py:488
+#: zypp_desk/pages/plan.py:489
 msgid "Delete its data"
-msgstr ""
+msgstr "Borrar sus datos"
 
-#: zypp_desk/pages/plan.py:488
+#: zypp_desk/pages/plan.py:489
 msgid ""
 "What it kept in your home folder: its settings, its history… They cannot be "
 "brought back."
 msgstr ""
+"Lo que guardaba en tu carpeta personal: su configuración, su historial… No "
+"se puede recuperar."
 
-#: zypp_desk/pages/plan.py:491
+#: zypp_desk/pages/plan.py:492
 msgid ""
 "Its settings and its data in your home folder stay, in case you install it "
 "again."
 msgstr ""
+"Su configuración y sus datos de tu carpeta personal se quedan, por si la "
+"vuelves a instalar."
 
 #: zypp_desk/pages/prepared.py:134 zypp_desk/pages/prepared.py:732
 #, python-brace-format
@@ -18834,11 +18896,11 @@ msgstr "Mostrar los cambios preparados"
 #: zypp_desk/pages/prepared.py:463
 msgctxt "prepared"
 msgid "Show them"
-msgstr ""
+msgstr "Mostrarlos"
 
 #: zypp_desk/pages/prepared.py:465
-msgid "Opens the list of every prepared change at this one, with its command."
-msgstr ""
+msgid "Shows this change in the list of prepared changes, with its command."
+msgstr "Muestra este cambio en la lista de cambios preparados, con su orden."
 
 #: zypp_desk/pages/prepared.py:467 zypp_desk/pages/prepared.py:729
 msgctxt "prepared"
@@ -19117,7 +19179,7 @@ msgstr "Versiones ({n})"
 #, python-brace-format
 msgctxt "tab-short"
 msgid "Versions ({n})"
-msgstr ""
+msgstr "Versiones ({n})"
 
 #: zypp_desk/pages/programs.py:53
 msgid "Show the programs and the packages"
@@ -19387,19 +19449,22 @@ msgid ""
 "Uninstalls {name} ({command}), after asking; the menu says whether its data "
 "in your home folder goes too."
 msgstr ""
+"Desinstala {name} ({command}), después de preguntar; el menú dice si también "
+"se van sus datos de la carpeta personal."
 
 #: zypp_desk/pages/programs.py:1609
 msgid "Uninstall it, keep its data…"
-msgstr ""
+msgstr "Desinstalarla y conservar sus datos…"
 
 #: zypp_desk/pages/programs.py:1610
 msgid "Uninstall it and delete its data…"
-msgstr ""
+msgstr "Desinstalarla y borrar sus datos…"
 
 #: zypp_desk/pages/programs.py:1628
 #, python-brace-format
 msgid "Installs {name} ({command}), after asking; the menu says for whom."
 msgstr ""
+"Instala {name} ({command}), después de preguntar; el menú dice para quién."
 
 #: zypp_desk/pages/remote.py:95
 #, python-brace-format
@@ -20029,6 +20094,10 @@ msgid ""
 "installed yourself always stay. zypper checks it before it removes anything: "
 "if something else would go too, Zypp Desk says it and asks again."
 msgstr ""
+"Solo aparecen los paquetes que llegaron como dependencias: los que "
+"instalaste tú mismo se quedan siempre. zypper lo comprueba antes de quitar "
+"nada: si también tuviera que irse algo más, Zypp Desk lo dice y vuelve a "
+"preguntar."
 
 #: zypp_desk/pages/removedlg.py:102
 #, python-brace-format
@@ -20044,7 +20113,7 @@ msgstr ""
 
 #: zypp_desk/pages/removedlg.py:113
 msgid "Close this window: nothing changes."
-msgstr ""
+msgstr "Cierra esta ventana: no cambia nada."
 
 #: zypp_desk/pages/removedlg.py:117
 #, python-brace-format
@@ -20116,7 +20185,7 @@ msgstr ""
 #: zypp_desk/pages/removedlg.py:223
 #, python-brace-format
 msgid "Removes {name} now (with the administrator password):"
-msgstr ""
+msgstr "Quita {name} ahora (con la contraseña de administrador):"
 
 #: zypp_desk/pages/removedlg.py:224
 #, python-brace-format
@@ -22977,13 +23046,16 @@ msgstr ""
 #: zypp_desk/pages/settings_routine.py:251
 #: zypp_desk/pages/settings_routine.py:254
 msgid "Update once with other options…"
-msgstr ""
+msgstr "Actualizar una vez con otras opciones…"
 
 #: zypp_desk/pages/settings_routine.py:252
 msgid ""
 "Opens a window to simulate, and then do, one update with options of its own: "
 "a change of vendor, only from one repository… Your routine stays as it is."
 msgstr ""
+"Abre una ventana para simular, y después hacer, una actualización con "
+"opciones propias: un cambio de proveedor, solo desde un repositorio… Tu "
+"rutina se queda como está."
 
 #: zypp_desk/pages/settings_routine.py:289
 #, python-brace-format
@@ -25816,6 +25888,11 @@ msgid ""
 "with “Update everything…”. Until then the computer is half updated: better "
 "not leave it like that for many days."
 msgstr ""
+"cada parte se descarga entera antes de instalarla: si una descarga falla, de "
+"esa parte no se instala nada, y el ordenador queda como lo había dejado la "
+"parte anterior. «Detener ahora» lo detiene sin peligro en cualquier momento: "
+"haz el resto otro día con «Actualizar todo…». Mientras tanto el ordenador "
+"queda a medio actualizar: mejor no dejarlo así muchos días."
 
 #: zypp_desk/pages/updates.py:763
 #, python-brace-format
@@ -25905,6 +25982,8 @@ msgid ""
 "To know exactly how much room it needs, simulate it first with “Simulate the "
 "update…”."
 msgstr ""
+"Para saber exactamente cuánto espacio necesita, simúlala primero con "
+"«Simular la actualización…»."
 
 #: zypp_desk/pages/updates.py:813
 msgid "Run the routine as usual:"
@@ -26068,7 +26147,7 @@ msgstr "Qué hay para actualizar"
 #: zypp_desk/pages/updates.py:1267 zypp_desk/pages/updates.py:1517
 #: zypp_desk/pages/updates.py:1536
 msgid "Simulate the update…"
-msgstr ""
+msgstr "Simular la actualización…"
 
 #: zypp_desk/pages/updates.py:1294
 msgid "Look again"
@@ -26096,7 +26175,7 @@ msgstr ""
 
 #: zypp_desk/pages/updates.py:1343
 msgid "What the new Tumbleweed brings"
-msgstr ""
+msgstr "Qué trae el Tumbleweed nuevo"
 
 #: zypp_desk/pages/updates.py:1425
 #, python-brace-format
@@ -26173,22 +26252,25 @@ msgid ""
 "nothing needs any more. Before it changes anything, it tells you what will "
 "happen."
 msgstr ""
+"Pone al día todo el ordenador y, al final, quita lo que ya no hace falta. "
+"Antes de cambiar nada, te dice qué pasará."
 
 #: zypp_desk/pages/updates.py:1520
 msgid ""
 "It brings the whole computer up to date. Before it changes anything, it "
 "tells you what will happen."
 msgstr ""
+"Pone al día todo el ordenador. Antes de cambiar nada, te dice qué pasará."
 
 #: zypp_desk/pages/updates.py:1523
 #, python-brace-format
 msgid "Update only {name}…"
-msgstr ""
+msgstr "Actualizar solo {name}…"
 
 #: zypp_desk/pages/updates.py:1524
 #, python-brace-format
 msgid "Simulate the update of {name}…"
-msgstr ""
+msgstr "Simular actualizar {name}…"
 
 #: zypp_desk/pages/updates.py:1525
 #, python-brace-format
@@ -26196,21 +26278,23 @@ msgid "It updates only {name} and what it needs. The other one stays as it is."
 msgid_plural ""
 "It updates only {name} and what it needs. The other {n} stay as they are."
 msgstr[0] ""
+"Actualiza solo {name} y lo que necesita. El otro se queda como está."
 msgstr[1] ""
+"Actualiza solo {name} y lo que necesita. Los otros {n} se quedan como están."
 
 #: zypp_desk/pages/updates.py:1529
 #, python-brace-format
 msgid "Update only the ticked one…"
 msgid_plural "Update only the {n} ticked…"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Actualizar solo el marcado…"
+msgstr[1] "Actualizar solo los {n} marcados…"
 
 #: zypp_desk/pages/updates.py:1530
 #, python-brace-format
 msgid "Simulate the update of the ticked one…"
 msgid_plural "Simulate the update of the {n} ticked…"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Simular actualizar el marcado…"
+msgstr[1] "Simular actualizar los {n} marcados…"
 
 #: zypp_desk/pages/updates.py:1532
 #, python-brace-format
@@ -26221,33 +26305,43 @@ msgid_plural ""
 "It updates only what is ticked and what it needs. The other {n} stay as they "
 "are."
 msgstr[0] ""
+"Actualiza solo lo que has marcado y lo que necesita. El otro se queda como "
+"está."
 msgstr[1] ""
+"Actualiza solo lo que has marcado y lo que necesita. Los otros {n} se quedan "
+"como están."
 
 #: zypp_desk/pages/updates.py:1536
 msgid "Tick what you want to update."
-msgstr ""
+msgstr "Marca lo que quieres actualizar."
 
 #: zypp_desk/pages/updates.py:1539
 msgid ""
 "Updating. The steps are at the top; “Stop now”, at the bottom, stops it "
 "safely."
 msgstr ""
+"Actualizando. Los pasos están arriba; «Detener ahora», abajo, lo detiene sin "
+"peligro."
 
 #: zypp_desk/pages/updates.py:1541
 msgid "Looking at what will happen…"
-msgstr ""
+msgstr "Mirando qué pasará…"
 
 #: zypp_desk/pages/updates.py:1552
 msgid ""
 "zypper works out exactly what this update would do (with the administrator "
 "password), and a window shows it. Nothing changes."
 msgstr ""
+"zypper calcula exactamente qué haría esta actualización (con la contraseña "
+"de administrador), y una ventana lo muestra. No cambia nada."
 
 #: zypp_desk/pages/updates.py:1554
 msgid ""
 "Flatpak apps, firmware and programs from the web cannot be simulated: only "
 "the packages of the repositories can."
 msgstr ""
+"Las aplicaciones Flatpak, el firmware y los programas de la web no se pueden "
+"simular: solo los paquetes de los repositorios."
 
 #: zypp_desk/pages/updates.py:1608 zypp_desk/pages/updates.py:2593
 #: zypp_desk/pages/updates.py:2594
@@ -26267,7 +26361,7 @@ msgstr "zypper ha encontrado un problema:"
 
 #: zypp_desk/pages/updates.py:1696
 msgid "Simulated: nothing has been changed."
-msgstr ""
+msgstr "Simulado: no se ha cambiado nada."
 
 #: zypp_desk/pages/updates.py:1728 zypp_desk/pages/updates.py:3326
 msgid "Looking at the free space…"
@@ -26283,19 +26377,19 @@ msgstr "La rutina no se ha ejecutado."
 
 #: zypp_desk/pages/updates.py:1763
 msgid "Updating the whole computer"
-msgstr ""
+msgstr "Actualizando todo el ordenador"
 
 #: zypp_desk/pages/updates.py:1765
 #, python-brace-format
 msgid "Updating {name}"
-msgstr ""
+msgstr "Actualizando {name}"
 
 #: zypp_desk/pages/updates.py:1766
 #, python-brace-format
 msgid "Updating the ticked one"
 msgid_plural "Updating the {n} ticked"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Actualizando el marcado"
+msgstr[1] "Actualizando los {n} marcados"
 
 #: zypp_desk/pages/updates.py:1773 zypp_desk/pages/updates.py:2213
 msgid "before the update"
@@ -26329,28 +26423,28 @@ msgstr ""
 
 #: zypp_desk/pages/updates.py:1913
 msgid "Stopped: the steps after it did not run."
-msgstr ""
+msgstr "Detenido: los pasos siguientes no se han ejecutado."
 
 #: zypp_desk/pages/updates.py:1915
 msgid "Stopped: the administrator password was not given."
-msgstr ""
+msgstr "Detenido: no se ha dado la contraseña de administrador."
 
 #: zypp_desk/pages/updates.py:1917
 msgid "The update stopped with errors: look at the terminal."
-msgstr ""
+msgstr "La actualización se ha detenido con errores: mira el terminal."
 
 #: zypp_desk/pages/updates.py:1920
 #, python-brace-format
 msgid "Updated, but not everything: {what}. The terminal says why."
-msgstr ""
+msgstr "Actualizado, pero no todo. Falta: {what}. El terminal dice por qué."
 
 #: zypp_desk/pages/updates.py:1921
 msgid "The whole computer is up to date."
-msgstr ""
+msgstr "Todo el ordenador está al día."
 
 #: zypp_desk/pages/updates.py:1921
 msgid "Updated."
-msgstr ""
+msgstr "Actualizado."
 
 #: zypp_desk/pages/updates.py:1926
 msgid "zypper says that the computer must be restarted."
@@ -26360,8 +26454,8 @@ msgstr "zypper dice que hay que reiniciar el ordenador."
 #, python-brace-format
 msgid "Downloading and checking {names}…"
 msgid_plural "Downloading and checking {names}…"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Descargando y comprobando {names}…"
+msgstr[1] "Descargando y comprobando {names}…"
 
 #: zypp_desk/pages/updates.py:1985
 msgid "Looking at what is no longer needed…"
@@ -26478,7 +26572,7 @@ msgstr "Se han refrescado los repositorios; no se ha cambiado nada más."
 
 #: zypp_desk/pages/updates.py:2181
 msgid "Looking for what is new"
-msgstr ""
+msgstr "Mirando qué hay de nuevo"
 
 #: zypp_desk/pages/updates.py:2196
 msgid "The routine was stopped: the steps after it did not run."
@@ -26547,13 +26641,15 @@ msgstr "No hace falta reiniciar nada."
 
 #: zypp_desk/pages/updates.py:2449
 msgid "Look again ›"
-msgstr ""
+msgstr "Volver a mirar ›"
 
 #: zypp_desk/pages/updates.py:2451
 msgid ""
 "Asks every repository for what is new. No password: it only refreshes the "
 "lists, and never installs anything."
 msgstr ""
+"Pregunta a todos los repositorios qué hay de nuevo. No hace falta "
+"contraseña: solo refresca las listas, y nunca instala nada."
 
 #: zypp_desk/pages/updates.py:2463 zypp_desk/tray.py:986
 msgid "Asking the repositories for what is new…"
@@ -26562,14 +26658,14 @@ msgstr "Preguntando a los repositorios qué hay de nuevo…"
 #: zypp_desk/pages/updates.py:2479
 #, python-brace-format
 msgid "What the new Tumbleweed brings ({version}) ›"
-msgstr ""
+msgstr "Qué trae el Tumbleweed nuevo ({version}) ›"
 
 #: zypp_desk/pages/updates.py:2484
 #, python-brace-format
 msgid "{n} serious bug reported ›"
 msgid_plural "{n} serious bugs reported ›"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} error grave notificado ›"
+msgstr[1] "{n} errores graves notificados ›"
 
 #: zypp_desk/pages/updates.py:2527
 msgid "Packages from the repositories"
@@ -26677,6 +26773,8 @@ msgid ""
 "zypper needs root even to simulate, and it does not know a program from the "
 "web until its file is downloaded."
 msgstr ""
+"zypper necesita root incluso para simular, y no conoce un programa de la web "
+"hasta que se descarga su archivo."
 
 #: zypp_desk/pages/updates.py:2923
 msgid "Update everything with these options…"
@@ -31046,6 +31144,8 @@ msgid ""
 "Opens Zypp Desk with the window that says what updating the whole computer "
 "will do, and asks you."
 msgstr ""
+"Abre Zypp Desk con la ventana que dice qué hará la actualización de todo el "
+"ordenador, y te pregunta."
 
 #: zypp_desk/tray.py:970 zypp_desk/tray.py:1106
 msgid "Open Zypp Desk"
@@ -31722,7 +31822,7 @@ msgstr[1] "{n} cambios de Flatpak"
 
 #: zypp_desk/ui.py:295
 msgid "Drag to give the list or the card more room."
-msgstr ""
+msgstr "Arrastra para dar más espacio a la lista o a la ficha."
 
 #: zypp_desk/unneeded.py:63
 msgid "At the end, remove what is no longer needed"
@@ -31812,17 +31912,17 @@ msgstr[1] "ahora hay {n}; se vuelve a mirar cuando termina la actualización"
 #: zypp_desk/updatejob.py:128
 msgctxt "phase"
 msgid "Simulate it"
-msgstr ""
+msgstr "Simular"
 
 #: zypp_desk/updatejob.py:224
 msgctxt "phase"
 msgid "Look for what is new"
-msgstr ""
+msgstr "Mirar qué hay de nuevo"
 
 #: zypp_desk/updatejob.py:224
 msgctxt "phase-short"
 msgid "What is new"
-msgstr ""
+msgstr "Novedades"
 
 #: zypp_desk/updatejob.py:229 zypp_desk/updatejob.py:285
 msgctxt "phase"
@@ -31833,62 +31933,62 @@ msgstr "Descargar"
 #, python-brace-format
 msgctxt "phase-short"
 msgid "Download {n}"
-msgstr ""
+msgstr "Descargar {n}"
 
 #: zypp_desk/updatejob.py:236 zypp_desk/updatejob.py:243
 msgctxt "phase-short"
 msgid "Update"
-msgstr ""
+msgstr "Actualizar"
 
 #: zypp_desk/updatejob.py:236
 msgctxt "phase"
 msgid "Update everything"
-msgstr ""
+msgstr "Actualizar todo"
 
 #: zypp_desk/updatejob.py:238 zypp_desk/updatejob.py:245
 #, python-brace-format
 msgctxt "phase-short"
 msgid "Update {n}"
-msgstr ""
+msgstr "Actualizar {n}"
 
 #: zypp_desk/updatejob.py:243
 #, python-brace-format
 msgctxt "phase"
 msgid "Update {name}"
-msgstr ""
+msgstr "Actualizar {name}"
 
 #: zypp_desk/updatejob.py:250
 #, python-brace-format
 msgctxt "phase"
 msgid "{name}, from its website"
-msgstr ""
+msgstr "{name}, desde su web"
 
 #: zypp_desk/updatejob.py:252
 msgctxt "phase-short"
 msgid "From the web"
-msgstr ""
+msgstr "De la web"
 
 #: zypp_desk/updatejob.py:265
 #, python-brace-format
 msgid "{change} and {n} more"
 msgid_plural "{change} and {n} more"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{change} y {n} más"
+msgstr[1] "{change} y {n} más"
 
 #: zypp_desk/updatejob.py:270
 msgctxt "phase-short"
 msgid "Clean up"
-msgstr ""
+msgstr "Limpiar"
 
 #: zypp_desk/updatejob.py:270
 msgctxt "phase"
 msgid "Leave it clean"
-msgstr ""
+msgstr "Dejarlo limpio"
 
 #: zypp_desk/updatejob.py:284
 msgctxt "phase"
 msgid "Download the patches"
-msgstr ""
+msgstr "Descargar los parches"
 
 #: zypp_desk/webrepos.py:198 zypp_desk/webrepos.py:213
 #: zypp_desk/webrepos.py:1119 zypp_desk/webrepos.py:1255
@@ -32267,6 +32367,28 @@ msgstr ""
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Aquí solo se ejecuta zypper: «{word}» no es ninguna orden de zypper."
+
+#~ msgid "are added"
+#~ msgstr "se añaden"
+
+#~ msgid "are updated"
+#~ msgstr "se actualizan"
+
+#~ msgid "are removed"
+#~ msgstr "se quitan"
+
+#~ msgid ""
+#~ "A Flatpak app brings what it needs with it, apart from the packages of "
+#~ "the system."
+#~ msgstr ""
+#~ "Una aplicación Flatpak trae lo que necesita, separado de los paquetes del "
+#~ "sistema."
+
+#~ msgid ""
+#~ "Opens the list of every prepared change at this one, with its command."
+#~ msgstr ""
+#~ "Abre la lista de todos los cambios preparados y te lleva a este, con su "
+#~ "orden."
 
 #~ msgid "Your update routine: every package, and what is ticked in Updates"
 #~ msgstr ""

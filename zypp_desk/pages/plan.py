@@ -112,11 +112,11 @@ def figures(new, changed, removed, removed_note=""):
     g.setContentsMargins(0, 0, 0, 0)
     g.setHorizontalSpacing(8)
     tiles = [
-        (f"+{_n(len(new))}" if new else "0", _("are added"),
+        (f"+{_n(len(new))}" if new else "0", ngettext("is added", "are added", len(new)),
          names_text([dict(name=x) for x in new], 3) if new else _("Nothing new."), GREEN),
-        (_n(len(changed)) if changed else "0", _("are updated"),
+        (_n(len(changed)) if changed else "0", ngettext("is updated", "are updated", len(changed)),
          names_text([dict(name=x) for x in changed], 3) if changed else _("What you have stays as it is."), BLUE),
-        (f"−{_n(len(removed))}" if removed else "0", _("are removed"),
+        (f"−{_n(len(removed))}" if removed else "0", ngettext("is removed", "are removed", len(removed)),
          (removed_note or names_text([dict(name=x) for x in removed], 3)) if removed else _("Nothing is removed."),
          ORANGE)]
     for i, t in enumerate(tiles):
@@ -447,7 +447,7 @@ def install_plan(title, steps, facts, source="", flatpak=False):
                  "say how much.")
     else:
         lead = _("Installing adds something new. It updates nothing and removes nothing of what you have.")
-    notes = [_("A Flatpak app brings what it needs with it, apart from the packages of the system.")] if flatpak else []
+    notes = [_("A Flatpak app brings what it needs with it, separate from the packages of the system.")] if flatpak else []
     return dict(kind="install", title=_("Install {name}?").format(name=title),
                 sim_title=_("Simulation of the installation of {name}").format(name=title), lead=lead,
                 steps=[(dl, " ".join(x for x in (size + "." if size else "", where) if x)),
@@ -466,8 +466,9 @@ def remove_plan(title, steps, facts, others=(), protected=()):
     if protected:
         danger.append((ngettext("{n} protected app would be removed", "{n} protected apps would be removed",
                                 len(protected)).format(n=_n(len(protected))),
-                       _("You protected {names}. To remove it, stop protecting it first.").format(
-                           names=", ".join(protected[:12]))))
+                       ngettext("You protected {names}. To remove it, stop protecting it first.",
+                                "You protected {names}. To remove them, stop protecting them first.",
+                                len(protected)).format(names=", ".join(protected[:12]))))
     elif others:
         danger.append((ngettext("{n} package you did not choose would be removed too",
                                 "{n} packages you did not choose would be removed too", len(others)).format(
