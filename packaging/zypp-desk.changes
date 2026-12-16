@@ -24,6 +24,9 @@ Wed Dec 16 08:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     what is new and downloads it first, as the routine does
   * Updates: right-click menus, one scroll bar, one kind of switch,
     tabs that fit a narrow window, F6 between the parts of the window
+  * Zypp Desk speaks Spanish too: the window, the Help, the launcher
+    and the password messages
+  * The Help tells how all this works, in the five languages
 
 -------------------------------------------------------------------
 Mon Dec 14 13:55:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>

@@ -84,6 +84,7 @@
         <p>Updates has only two buttons, and updating only some packages follows the same steps as updating
           everything. The steps show at the top only while something is being done.</p>
         <p>At the end of an update, old libraries that nothing needs any more are removed too.</p>
+        <p>Zypp Desk speaks Spanish too, in the window and in its Help.</p>
       </description>
     </release>
     <release version="2.0.0" date="2026-12-14">
