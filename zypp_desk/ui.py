@@ -105,6 +105,29 @@ class ElidedLabel(QLabel):
         self.setText(self.fontMetrics().elidedText(self._full, self._mode, max(20, self.width())))
 
 
+def focus_chain(window):
+    """Every widget of a window, in the order of Tab (Qt's focus chain), the window itself left out.
+
+    The only place that asks Qt for the next widget: PySide6 takes the widget that nextInFocusChain(), focusProxy() and
+    the like return for a child of the one they were asked of. When that one is deleted (a row drawn again), Python loses
+    the other one and all it has inside: "Internal C++ object already deleted", for buttons and menus that are still
+    there. Asking each widget for its parent() puts that right, at once. The window has no parent to ask for, so it is
+    never reached: the walk ends at the last one."""
+    last = window.previousInFocusChain()
+    if last is None or last is window:
+        return []
+    last.parent()
+    out = []
+    w = window.nextInFocusChain()
+    while w is not None and w is not window and len(out) < 100000:
+        w.parent()
+        out.append(w)
+        if w is last:
+            break
+        w = w.nextInFocusChain()
+    return out
+
+
 class Chip(QToolButton):
     """A small checkable rounded button, used for search options."""
 

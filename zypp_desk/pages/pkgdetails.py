@@ -27,7 +27,7 @@ from ..i18n import _, dots, pgettext
 from ..style import GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
-from ..ui import FlowLayout, button, error_box, heading, icon, info_box, mono, muted, plain
+from ..ui import FlowLayout, button, error_box, focus_chain, heading, icon, info_box, mono, muted, plain
 from .markbar import PREPARES_TEXT, amp, prepares_line
 
 DEP_LABELS = {"Provides": _("Provides"), "Requires": _("Requires"), "Recommends": _("Recommends"),
@@ -557,14 +557,13 @@ class PackageDetails(QWidget):
             pick.setFocus(Qt.FocusReason.OtherFocusReason)
         elif f is not None and not f.isVisible():
             # nothing on the card to go to, and the focus is on a button that hid: the next one that shows (a
-            # widget with a focus proxy hands it on by itself; never focusProxy() from Python: with PySide 6.12
-            # it made the collector crash a moment later)
-            x = f.nextInFocusChain()
-            while x is not None and x is not f:
+            # widget with a focus proxy hands it on by itself; never focusProxy() from Python: see ui.focus_chain)
+            chain = focus_chain(f.window())
+            i = chain.index(f) if f in chain else 0
+            for x in chain[i + 1:] + chain[:i]:
                 if x.isVisible() and x.isEnabled() and x.focusPolicy() & Qt.FocusPolicy.TabFocus:
                     x.setFocus(Qt.FocusReason.TabFocusReason)
                     break
-                x = x.nextInFocusChain()
 
     def set_custom(self, label=None, slot=None, tip=None, queue=False, asks=False):
         """A main button of the host page (for example 'Download the new version'); None hides it. queue=True: a

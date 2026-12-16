@@ -48,7 +48,7 @@ from .terminal import TerminalPanel
 from .style import ORANGE
 from .txqueue import (PKG_KINDS, REVIEW_GROUP_FROM, Action, Needs, TxQueue, describe_actions, grouped,
                       installed_names, is_file_target, pkg_ident, quoted, repo_info, repo_name, step_actions)
-from .ui import FlowLayout, error_box, icon, info_box, install_focus_rings, mono
+from .ui import FlowLayout, error_box, focus_chain, icon, info_box, install_focus_rings, mono
 
 def version_on_disk():
     """The VERSION of the Zypp Desk files on disk now (updating the package replaces them), or None."""
@@ -799,22 +799,14 @@ class MainWindow(QMainWindow):
         """Every control of the window that Tab can reach now, in the order of the focus chain (the order they were
         made): visible, enabled, and taking the focus from Tab. A control that hands its focus to another one (a tab
         widget to its tab bar) is there too: moving to it may not move the focus, and then Tab goes on to the next.
-        (Never focusProxy() here: with PySide 6.12, calling it on the whole chain made Python's collector crash a
-        moment later.)"""
+        (Never focusProxy() here, nor the chain by hand: see ui.focus_chain.)"""
         flag = (Qt.FocusPolicy.TabFocus
                 if QApplication.styleHints().tabFocusBehavior() == Qt.TabFocusBehavior.TabFocusAllControls
                 else Qt.FocusPolicy.StrongFocus)
         fv = flag.value
-        out = []
-        w = self.nextInFocusChain()
-        guard = 0
-        while w is not None and w is not self and guard < 100000:
-            guard += 1
-            # the cheap test first: most of the chain is on the pages that are not shown
-            if w.isVisibleTo(self) and (w.focusPolicy().value & fv) == fv and w.isEnabled() and w.window() is self:
-                out.append(w)
-            w = w.nextInFocusChain()
-        return out
+        # the cheap test first: most of the chain is on the pages that are not shown
+        return [w for w in focus_chain(self) if w.isVisibleTo(self) and (w.focusPolicy().value & fv) == fv
+                and w.isEnabled() and w.window() is self]
 
     def _tab_regions(self):
         """The parts of the window in the order Tab visits them: the top row, the band of another computer, the
@@ -946,15 +938,13 @@ class MainWindow(QMainWindow):
             # the focus is somewhere Tab does not stop (a click, a hidden page): the next stop in the focus chain
             # from there that is in the order; else the first (or last) one
             start = 0 if next_ else n - 1
-            w, step = fw, 0
-            while w is not None and step < 100000:
-                step += 1
-                w = w.nextInFocusChain() if next_ else w.previousInFocusChain()
-                if w is fw or w is None:
-                    break
-                if w in order:
-                    start = order.index(w)
-                    break
+            chain = focus_chain(self)
+            if fw in chain:
+                i = chain.index(fw)
+                after = chain[i + 1:] + chain[:i]
+                found = next((w for w in (after if next_ else reversed(after)) if w in order), None)
+                if found is not None:
+                    start = order.index(found)
         reason = Qt.FocusReason.TabFocusReason if next_ else Qt.FocusReason.BacktabFocusReason
         target = None
         for k in range(n):
