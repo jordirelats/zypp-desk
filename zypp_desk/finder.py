@@ -127,10 +127,11 @@ def _task_table(_, pgettext):
         "update_all": dict(
             icon="system-software-update", page="updates",
             title=_("Update everything…"),
-            summary=_("Your update routine: every package, and what is ticked in Updates"),
+            summary=_("The whole computer, and at the end it leaves it clean"),
             words=pgettext("search words", "update upgrade everything all routine dup system new versions"),
-            what=_("Runs your update routine on the Updates page: it updates every package, and the Flatpak apps, "
-                   "firmware and programs from the web that are ticked there."),
+            what=_("Brings the whole computer up to date: every package, the Flatpak apps, the firmware and the "
+                   "programs from the web; at the end, it removes what nothing needs any more. A window says first "
+                   "what will happen, and asks."),
             undo=_("Mostly: History keeps what it changed, with “Undo…”. A version no repository has any more "
                    "cannot come back.")),
         "update_parts": dict(
@@ -374,14 +375,14 @@ def _program_table(_, pgettext, name):
     return {
         "p_install": dict(
             icon="list-add", title=_("Install {name}").format(name=name),
-            summary=_("prepared in the bar at the bottom"),
+            summary=_("it says first what it needs, and asks"),
             words=pgettext("search words", "install add get"),
             undo=_("Yes: remove it again.")),
         "p_remove": dict(
             icon="edit-delete", title=_("Remove {name}…").format(name=name),
             summary=_("and what only it needed"),
             words=pgettext("search words", "remove uninstall delete"),
-            what=_("Asks whether what only {name} needed goes too, then prepares the removal.").format(name=name),
+            what=_("Asks whether what only {name} needed goes too, then removes it.").format(name=name),
             undo=_("Yes: install it again (a repository has it), or History › “Undo…”.")),
         "p_uninstall": dict(
             icon="edit-delete", title=_("Uninstall {name}").format(name=name),
@@ -531,8 +532,7 @@ def _go_then(key, method=None, *a, **k):
 
 
 def _update_everything(ctx, _parent):
-    """The same as Updates' green button: its question when only some rows are ticked there, else the routine at
-    once (only its button on the card calls it)."""
+    """The same as Updates' green button with everything ticked: the window that says what will happen, and asks."""
     ctx.go("updates")
     page = _page(ctx, "updates")
     run = getattr(page, "update_everything", None) or getattr(page, "run_routine", None)
@@ -624,10 +624,8 @@ def _undo_last(ctx, parent):
 # only opens a page, a list or a window, and Enter may do it; every other `now` is only done by its button on the card.
 # "note": what that button does first, as the card says it (the green ones without a note: “It asks first”)
 ACTIONS = {
-    "update_all": dict(now=_update_everything, now_label=lambda: _("Update everything…"), green=True,
-                       command=lambda ctx: _routine_text(ctx),
-                       note=lambda: _("It starts the routine at once, without a question, unless only some rows of "
-                                      "Updates are ticked.")),
+    "update_all": dict(now=_update_everything, now_label=lambda: _("Update everything…"), green=True, opens=True,
+                       command=lambda ctx: _routine_text(ctx)),
     "update_parts": dict(now=_go_then("updates", "update_in_parts"), now_label=lambda: _("Update in parts…"),
                          green=True, command=lambda ctx: _routine_text(ctx),
                          note=lambda: _("It refreshes the repositories first, then asks in how many parts: nothing "
@@ -761,14 +759,15 @@ def program_tasks(ctx, prog, locked=(), queue_state=None):
 
     if prog["kind"] == "rpm":
         if prog.get("installed"):
-            out.append(task("p_remove", prepare=lambda c, p, d=prog: remove_program(c, p, d),
-                            prepare_label=_("Remove {name}…").format(name=name),
+            out.append(task("p_remove", now=lambda c, p, d=prog: remove_program(c, p, d), opens=True,
+                            now_label=_("Remove {name}…").format(name=name),
                             command=f"zypper remove --clean-deps {pkg}"))
         elif queue_state != "install":
-            out.append(task("p_install", prepare=lambda c, p: c.queue.add(_action("install", pkg)),
-                            prepare_label=_("Install {name}").format(name=name),
-                            what=_("Prepares the installation of {name} (package {package}) from your "
-                                     "repositories.").format(name=name, package=pkg),
+            out.append(task("p_install", now=lambda c, p: install_program(c, p, [_action("install", pkg, package=pkg)],
+                                                                          prog), opens=True, green=True,
+                            now_label=_("Install {name}…").format(name=name),
+                            what=_("Installs {name} (package {package}) from your repositories. A window says first "
+                                   "what it needs, and asks.").format(name=name, package=pkg),
                             command=f"zypper install {pkg}"))
         if pkg in locked:
             out.append(task("p_unlock", prepare=lambda c, p: c.queue.add(_action("unlock", pkg)),
@@ -783,18 +782,17 @@ def program_tasks(ctx, prog, locked=(), queue_state=None):
     else:
         inst = prog.get("installation") or "system"
         if prog.get("installed"):
-            out.append(task("p_uninstall", prepare=lambda c, p: c.queue.add(_action(
-                "flatpak-uninstall", pkg, installation=inst, delete_data=False)),
-                prepare_label=_("Uninstall {name}").format(name=name),
-                what=_("Prepares the uninstallation of the Flatpak app {name}. Its data in your home folder "
-                         "stays.").format(name=name),
+            out.append(task("p_uninstall", now=lambda c, p: uninstall_program(c, p, prog, inst), opens=True,
+                now_label=_("Uninstall {name}…").format(name=name),
+                what=_("Uninstalls the Flatpak app {name}, after asking. Its data in your home folder stays.").format(
+                    name=name),
                 command=f"flatpak uninstall --{inst} {pkg}"))
         elif queue_state != "flatpak-install":
-            out.append(task("p_install", prepare=lambda c, p: c.queue.add(_action(
+            out.append(task("p_install", now=lambda c, p: install_program(c, p, [_action(
                 "flatpak-install", pkg, remote=prog.get("remote") or "flathub", installation="system",
-                name=name)),
-                prepare_label=_("Install {name}").format(name=name),
-                what=_("Prepares the installation of the Flatpak app {name} from {remote}.").format(
+                name=name)], prog), opens=True, green=True,
+                now_label=_("Install {name}…").format(name=name),
+                what=_("Installs the Flatpak app {name} from {remote}, after asking.").format(
                     name=name, remote=prog.get("origin_name") or prog.get("remote") or "Flathub"),
                 command=f"flatpak install --system {prog.get('remote') or 'flathub'} {pkg}"))
     out.append(task("p_compare", now=lambda c, p, t=pkg: compare(c, p, t), opens=True,
@@ -807,13 +805,25 @@ def _action(kind, target, **opts):
     return Action(kind, target, **opts)
 
 
+def install_program(ctx, parent, actions, prog):
+    """“Install X…”: the window that says what it needs, and on yes it installs it (pages/donow.py)."""
+    from .pages import donow
+    donow.install(ctx, parent, actions, prog["name"], prog.get("origin_name") or "")
+
+
+def uninstall_program(ctx, parent, prog, installation):
+    """“Uninstall X…” of a Flatpak app: after asking; its data stays."""
+    from .pages import donow
+    donow.uninstall_flatpak(ctx, parent, prog["package"], prog["name"], installation, False)
+
+
 def remove_program(ctx, parent, prog):
-    """“Remove X…”: the question of Packages (and what only it needed: --clean-deps), which prepares it."""
+    """“Remove X…”: the question of Programs (and what only it needed: --clean-deps), then it is removed."""
     from PySide6.QtGui import QIcon
     from .pages.removedlg import RemoveDialog
     d = prog.get("pkg") or package_dict(prog)
     qicon = prog.get("qicon") if isinstance(prog.get("qicon"), QIcon) else QIcon.fromTheme("package-x-generic")
-    dlg = RemoveDialog(ctx, d, qicon, d["name"], parent)
+    dlg = RemoveDialog(ctx, d, qicon, d["name"], parent, title=prog.get("name") or d["name"], now=True)
     dlg.exec()
     dlg.deleteLater()
 

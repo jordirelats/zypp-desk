@@ -3,7 +3,7 @@
 """zypp-desk-helper: the only part of Zypp Desk that runs as root (through pkexec).
 
 Usage (MODE is run or trust, always first: polkit picks the action by it, see below):
-    zypp-desk-helper MODE [--lang LANG] [--file SHA256:PATH]... zypper ARGS...
+    zypp-desk-helper MODE [--lang LANG] [--min-speed N] [--keep-auto] [--file SHA256:PATH]... zypper ARGS...
     zypp-desk-helper MODE [--lang LANG] rpm-import KEYFILE FINGERPRINT
     zypp-desk-helper MODE history
     zypp-desk-helper MODE [--lang LANG] key-remove FINGERPRINT
@@ -45,6 +45,12 @@ address. libzypp downloads the list again after repo.refresh.delay (10 minutes);
 lists written here are kept fresh before each zypper for two hours, as long as they are the ones written here
 (keep_mirror_lists).
 
+What came in as a dependency (--keep-auto, before a zypper install or update): libzypp lists those packages in
+/var/lib/zypp/AutoInstalled, and takes out of the list every package that a command names, also when it only updates it.
+From then on they count as chosen by the user, and nothing ever says that they are no longer needed. Updating a few
+packages by name must not change who chose them: with --keep-auto, the names that were in the list before zypper ran and
+are still installed go back to it afterwards (keep_auto). It never adds a name that was not there.
+
 Files of the user (an .rpm, a .repo file) are never read by zypper where the user can change them: the window
 names each one with the SHA-256 it checked (--file), and this helper copies it, byte by byte, into a new folder of
 its own under /var/cache/zypp-desk, checks the SHA-256 of the copy and gives zypper the copy (take_files). A
@@ -66,7 +72,7 @@ import unicodedata
 
 ZYPPER = "/usr/bin/zypper"
 # The window compares this with its own version and asks to reinstall the helper when they differ.
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 RPM = "/usr/bin/rpm"
 HISTORY = "/var/log/zypp/history"
 
@@ -121,6 +127,11 @@ ZYPP_DROPIN = "/etc/zypp/zypp.conf.d/50-zypp-desk.conf"
 # (tmpfiles.d: r). Named last, so that it wins over the other files of the folder.
 SPEED_DROPIN = "/etc/zypp/zypp.conf.d/99-zypp-desk-this-download.conf"
 MIN_SPEED_RANGE = (1_000, 10_000_000)  # bytes per second
+# the packages that came in as a dependency of another one (libzypp's own list), and the commands --keep-auto goes with
+AUTO_INSTALLED = "/var/lib/zypp/AutoInstalled"
+AUTO_MAX = 4 << 20
+AUTO_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,254}")
+NAMES_PACKAGES = {"install", "update"}
 # the zypper subcommands that download packages: the only ones --min-speed goes with
 DOWNLOADING = {"install", "update", "dist-upgrade", "patch", "install-new-recommends", "source-install"}
 AHEAD_FLAG = "/etc/zypp-desk/download-ahead"  # read by zypp-desk-refresh (the timer): also download the updates
@@ -582,20 +593,64 @@ def use_copies(args, copies):
     return out
 
 
-def run_zypper(args, lang, min_speed=None):
+def auto_names(path=AUTO_INSTALLED, owner=0):
+    """(the list as it is, its names) of the packages that came in as a dependency; (None, set()) when there is no
+    such list or it is not a plain file of root."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError:
+        return None, set()
+    with os.fdopen(fd, encoding="utf-8", errors="replace") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != owner or st.st_size > AUTO_MAX:
+            return None, set()
+        text = f.read()
+    return text, {ln.strip() for ln in text.splitlines() if AUTO_NAME_RE.fullmatch(ln.strip())}
+
+
+def still_installed(names):
+    """Those of the names that are installed now (rpm -q). When rpm cannot be asked, none."""
+    names = sorted(names)
+    try:
+        out = subprocess.run([RPM, "-q", "--qf", "%{NAME}\\n", "--", *names], env=clean_env("C"), text=True,
+                             stdin=subprocess.DEVNULL, capture_output=True, timeout=120).stdout
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return {ln.strip() for ln in out.splitlines()} & set(names)
+
+
+def keep_auto(before, path=AUTO_INSTALLED, owner=0):
+    """Back into the list: the names that were in it before zypper ran and that it lost, if they are installed."""
+    text, now = auto_names(path, owner)
+    lost = set(before) - now
+    back = still_installed(lost) if lost and text is not None else set()
+    if back:
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        head = [ln for ln in lines if ln.startswith("#")]
+        write_root_file(path, "\n".join(head + sorted({ln for ln in lines if not ln.startswith("#")} | back)) + "\n",
+                        owner)
+
+
+def run_zypper(args, lang, min_speed=None, keep=False):
     """zypper as a child, so that the window can stop it (run_child). min_speed: the minimum download speed of this
-    download only (bytes per second), in SPEED_DROPIN while zypper runs."""
+    download only (bytes per second), in SPEED_DROPIN while zypper runs. keep: what came in as a dependency stays so
+    (keep_auto)."""
     i = check_zypper_args(args)
+    if keep and SUBCOMMAND_NAMES.get(args[i], args[i]) not in NAMES_PACKAGES:
+        die("--keep-auto only goes with zypper install and update")
     if min_speed is not None and SUBCOMMAND_NAMES.get(args[i], args[i]) not in DOWNLOADING:
         die("--min-speed only goes with a zypper command that downloads packages")
     keep_mirror_lists()
     if min_speed is not None:  # just before zypper starts (another helper deletes one it finds)
         write_root_file(SPEED_DROPIN, speed_dropin_text(min_speed))
+    before = auto_names()[1] if keep else set()
     try:
         run_child([ZYPPER, *args], clean_env(lang))
     finally:
         if min_speed is not None:
             remove_root_file(SPEED_DROPIN)
+        if before:  # also when zypper was stopped half way or failed: it keeps what it had done until then
+            keep_auto(before)
 
 
 def check_min_speed(value):
@@ -716,8 +771,8 @@ def parse_batch(argv):
 def step_verb(step):
     """The command of a step of a batch, after its --lang and --file options."""
     i = 0
-    while i + 1 < len(step) and step[i] in ("--lang", "--min-speed", "--file"):
-        i += 2
+    while i + 1 < len(step) and step[i] in ("--lang", "--min-speed", "--keep-auto", "--file"):
+        i += 1 if step[i] == "--keep-auto" else 2
     return step[i] if i < len(step) else ""
 
 
@@ -1187,6 +1242,9 @@ def main(argv):
     if len(argv) >= 2 and argv[0] == "--min-speed":
         min_speed = check_min_speed(argv[1])
         argv = argv[2:]
+    keep = bool(argv) and argv[0] == "--keep-auto"
+    if keep:
+        argv = argv[1:]
     decls = []
     while len(argv) >= 2 and argv[0] == "--file":
         sha, sep, path = argv[1].partition(":")
@@ -1208,6 +1266,8 @@ def main(argv):
     verb, rest = argv[0], argv[1:]
     if min_speed is not None and verb != "zypper":
         die("--min-speed only goes with zypper")
+    if keep and verb != "zypper":
+        die("--keep-auto only goes with zypper")
     if not os.environ.get(IN_BATCH):
         forget_speed_dropin()
     if decls and verb != "zypper":
@@ -1227,7 +1287,7 @@ def main(argv):
     if verb == "zypper":
         copies, folder = take_files(decls)
         try:
-            run_zypper(use_copies(rest, copies), lang, min_speed)
+            run_zypper(use_copies(rest, copies), lang, min_speed, keep)
         finally:
             if folder:
                 shutil.rmtree(folder, ignore_errors=True)

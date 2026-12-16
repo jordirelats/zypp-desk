@@ -662,19 +662,6 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(400, self._warn_old_helper)
 
     # ------------------------------------------------ navigation
-    def _cover_strip(self):
-        """The band at the bottom is hidden while Updates is in front and the run is the one its boxes show (the
-        routine, in parts): the progress is shown once, up there (or in the routine's thin bar, while the terminal
-        is open)."""
-        if not hasattr(self, "workstrip") or not hasattr(self, "stack"):
-            return  # (a page folding while the window is still being made)
-        up = self.pages.get("updates")
-        shown = list(getattr(up, "run_steps", None) or []) if up is not None else []
-        steps = self.workstrip.steps if self.workstrip.active else []
-        covered = (bool(steps) and self.stack.currentWidget() is self._wrap.get("updates")
-                   and all(any(s is r for r in shown) for s in steps))
-        self.workstrip.set_covered(covered)
-
     def go(self, key, run_routine=False, _nav=False):
         if key in getattr(self, "unavailable", ()):
             return
@@ -697,7 +684,6 @@ class MainWindow(QMainWindow):
         self.page_icon.setVisible(not several and key != "home")
         self.header.setVisible(key != "home")
         self.stack.setCurrentWidget(self._wrap[key])
-        self._cover_strip()
         self.page_title.set_full_text(page.title)
         self.page_title.setToolTip(page.title)
         # the whole title, unless it is very long: the buttons wrap first
@@ -1112,7 +1098,6 @@ class MainWindow(QMainWindow):
         self._op = None
         self._set_busy(True)
         self.workstrip.begin(steps)
-        self._cover_strip()
         if operations.changes_packages(steps):
             # what is installed before it, to know afterwards what it did (and to undo it): the list taken at
             # start or after the last run, unless something changed the packages since. Then it is read again
@@ -1471,7 +1456,8 @@ class MainWindow(QMainWindow):
         snapshot = list(self.queue.actions)
         preview = self.queue.preview()
         sims = self.queue.simulation_steps()
-        others = [s for s in self.queue.steps() if not s.args[1:2] or s.args[1] not in ("install", "remove")]
+        others = [s for s in self.queue.steps() if not s.args[1:2] or s.args[1] not in ("install", "remove", "update",
+                                                                                       "refresh")]
         later = self.queue.not_simulable()
         if later:
             self.terminal.view.note(_("Not simulated, because their repository is only added or enabled when you "
@@ -1650,8 +1636,12 @@ class MainWindow(QMainWindow):
             return
         # while they are made, the bar says so and they cannot be taken out (taking one out would not stop it)
         self.prepared.set_doing(actions)
-        if not self.run(steps, _("Doing the prepared changes"), on_done=lambda ok: self._applied(ok, actions, steps)):
+        title = _("Doing the prepared changes")
+        updates = bool(self.queue.updates())  # it updates something: at the end, what nothing needs any more goes
+        self._queue_phases(steps, title, updates)
+        if not self.run(steps, title, on_done=lambda ok: self._queue_done(ok, actions, steps, updates)):
             self.prepared.set_doing(())
+            self.workstrip.clear_plan()
 
     def _ask_apply(self, steps, changed=None):
         """The Apply question: each change in words, in the order it runs, what it means
@@ -1742,6 +1732,63 @@ class MainWindow(QMainWindow):
             items=items, extra=extra, means=" ".join(means), warning="\n⚠ ".join(warnings) or None,
             commands_=[s.display() for s in steps], password=password, help_topic="queue", password_text=password_text)
 
+    def apply_only(self, actions, title, phase=None, on_done=None, expected=None):
+        """Do these changes now, and only these: what else is prepared in the bar stays there. The window that says
+        what will happen has asked (pages/plan.py). phase: the name of their box in the band, inside a bigger job.
+        on_done(ok) at the end. False when it could not start. The changes may be in the bar already (a program from
+        the web, once it is downloaded) or not (the card of a program)."""
+        if self.working() or not self._files_unchanged(actions):
+            return False
+        q = TxQueue(self.settings)
+        with q.batch():
+            for a in actions:
+                q.add(a)
+        steps = q.steps()
+        if phase is not None:
+            for st in steps:
+                st.phase = phase
+        else:
+            self._queue_phases(steps, title=title, updates=False)
+        waiting = [a for a in actions if any(a is b for b in self.queue.actions)]
+        if waiting:
+            self.prepared.set_doing(waiting)
+
+        def done(ok):
+            self._applied(ok, list(actions), steps)
+            if phase is None:
+                self.workstrip.clear_plan()
+            if on_done is not None:
+                on_done(ok)
+            else:
+                self.after_change()
+        if self.run(steps, title, on_done=done):
+            return True
+        if waiting:
+            self.prepared.set_doing(())
+        return False
+
+    def _queue_phases(self, steps, title="", updates=False):
+        """The boxes of the band for these steps, with what each one does in words ("Update kate", "Install
+        vlc-codecs"); updates: what nothing needs any more goes at the end, in a run of its own."""
+        from . import updatejob
+        from .pages import workstrip
+        names = []
+        for st in steps:
+            if getattr(st, "phase", None) is None and getattr(st, "actions", None):
+                st.phase = updatejob.changes_name(st.actions)
+            name = workstrip.phase_name(st)
+            if name is None:
+                continue
+            st.phase = name
+            if name not in names:
+                names.append(name)
+        if updates and self.settings.get("clean_unneeded", True):
+            names.append(updatejob.clean_name())
+        if len(names) > 1:
+            self.workstrip.set_plan(names, title=title)
+        else:
+            self.workstrip.clear_plan()
+
     def _files_unchanged(self, actions):
         """Downloaded files must still be exactly the ones that were checked and accepted."""
         for a in actions:
@@ -1760,6 +1807,22 @@ class MainWindow(QMainWindow):
                     file=a.target))
                 return False
         return True
+
+    def _queue_done(self, ok, actions, steps, updates):
+        """The prepared changes were made (or some failed); after an update, what is no longer needed is removed, as at
+        the end of the routine."""
+        self._applied(ok, actions, steps)
+
+        def end():
+            self.workstrip.clear_plan()
+            if not self.runner.busy:
+                self.workstrip.end()
+            self.after_change()
+        page = self.pages.get("updates")
+        if ok and updates and page is not None and not self.runner.stopped:
+            page.clean_up(end)
+        else:
+            end()
 
     def _applied(self, ok, applied, steps=()):
         """After Apply: the changes that were made leave the queue. When a step failed, the steps after it did not

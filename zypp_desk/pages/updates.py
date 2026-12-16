@@ -22,28 +22,27 @@ import os
 import re
 import time
 
-import shiboken6
 from PySide6.QtCore import (QDateTime, QEvent, QLocale, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer,
                             Signal)
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QLayout, QListWidget, QListWidgetItem, QMenu, QPushButton, QSizePolicy,
+                               QLabel, QListWidget, QListWidgetItem, QPushButton,
                                QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import (appicons, backend, contextmenu, diskspace, distro, firmware, flatpak, heaps, host, mirrors,
-               problemgroups, protect, question, repostate, routine, unneeded, websources, zyppconf)
-from ..i18n import _, ngettext, pgettext
+from .. import (appicons, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast, heaps, host,
+               mirrors, problemgroups, question, repostate, routine, unneeded, updatejob, websources, zyppconf)
+from ..i18n import _, ngettext
 from ..txqueue import Action
-from ..runner import PKEXEC_CANCELLED, Step, helper_version
-from ..simulation import (CATEGORIES, SimulationDialog, disk_text, human_size, merge_results, parse_dry_run,
-                          problems_key, summary_lines, why_not_simulated)
+from ..runner import Step, helper_version
+from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, problems_key, summary_lines,
+                          why_not_simulated)
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
 from ..tasks import run_async
-from ..ui import Card, Chip, ElidedLabel, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted
+from ..ui import Card, Chip, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted
 from .markbar import paint_check
 from . import sources_data
 from .pkgdetails import PackageDetails, table
-from .programlist import first_last, keyboard_link, speak
+from .programlist import keyboard_link, speak
 from .twnews import TumbleweedBand
 from . import workstrip
 
@@ -76,6 +75,7 @@ BIG_DOWNLOAD = int(1.5 * diskspace.GiB)
 FRESH_TW_HOURS = 24
 # a simulation of the dup is used for the question when it is younger than this and for the same options
 SIM_FRESH_S = 15 * 60
+WORTH_TESTING = 50 << 20  # updating a few packages tests the servers first only when it downloads this much
 # the time it takes is only a rough guess: the speed of the connection is not known
 ASSUMED_MBIT = 50
 SECONDS_PER_PACKAGE = 0.5
@@ -352,6 +352,13 @@ def _copy(st):
         if hasattr(st, attr):
             setattr(new, attr, getattr(st, attr))
     return new
+
+
+def _dry_run(args):
+    """The simulation of these zypper arguments (a dup, or an update of packages by name)."""
+    args = list(args)
+    i = args.index("--") if "--" in args else len(args)
+    return Step("zypper", ["--xmlout", "-n", *args[:i], "--dry-run", *args[i:]], lang="C", capture=True)
 
 
 def _more(n):
@@ -910,23 +917,6 @@ def move_question(parent, found, facts):
 NAME_MAX = 18
 
 
-def tick_labels(rows):
-    """(simulate, to the queue, only) labels for the ticked rows: "Simulate only digikam", "Prepare digikam",
-    "Only digikam"; with several, the count ("Simulate the 3 ticked")."""
-    n = len(rows)
-    if n == 0:
-        return _("Simulate the ticked ones"), _("Prepare the ticked ones"), _("Only the ticked ones")
-    if n == 1 and len(rows[0]["name"]) <= NAME_MAX:
-        name = rows[0]["name"]
-        return (_("Simulate only {name}").format(name=name), _("Prepare {name}").format(name=name),
-                _("Only {name}").format(name=name))
-    if n == 1:
-        return _("Simulate the ticked one"), _("Prepare the ticked one"), _("Only the ticked one")
-    return (ngettext("Simulate the {n} ticked", "Simulate the {n} ticked", n).format(n=_n(n)),
-            ngettext("Prepare the {n} ticked", "Prepare the {n} ticked", n).format(n=_n(n)),
-            ngettext("Only the {n} ticked", "Only the {n} ticked", n).format(n=_n(n)))
-
-
 def names_text(rows, limit=4):
     """'digikam, showfoto and kdenlive', or 'digikam, showfoto, kdenlive, gimp and 3 more'."""
     names = [r["name"] for r in rows]
@@ -935,54 +925,6 @@ def names_text(rows, limit=4):
     rest = len(names) - limit
     return ngettext("{names} and {n} more", "{names} and {n} more", rest).format(names=", ".join(names[:limit]),
                                                                                 n=_n(rest))
-
-
-def whole_question(parent, ticked, beyond, whole, steps, queue_cmds, extra=(), what=()):
-    """Before "Update everything" when some rows are ticked and the routine would also update rows you
-    unticked: the routine does not look at the ticks. ticked: the ticked rows; beyond: the unticked rows it
-    updates too; whole: how many rows the routine updates; steps: the routine; queue_cmds: the queue's commands
-    for the ticked ones; extra: the steps that "Update everything" runs after the routine for what is ticked and
-    the routine does not update, and what: all those ticked ones in words (also the programs from the web, which
-    are downloaded after it). exec() gives 'no' (Enter), 'only' (the ticked ones go to the queue, then the usual
-    Apply question), 'all' or None."""
-    n_t, n_b = len(ticked), len(beyond)
-    _sim, _queue, only = tick_labels(ticked)
-    items = [
-        question.item("checkbox|emblem-checked|dialog-ok",
-                      ngettext("You ticked {n} update", "You ticked {n} updates", n_t).format(n=_n(n_t)),
-                      names_text(ticked), more=[r["name"] for r in ticked] if n_t > 4 else None),
-        question.item("system-software-update",
-                      ngettext("Your routine updates everything: {n} update",
-                               "Your routine updates everything: {n} updates", whole).format(n=_n(whole)),
-                      ngettext("The {n} you unticked is updated too: {names}.",
-                               "The {n} you unticked are updated too: {names}.", n_b).format(
-                          n=_n(n_b), names=names_text(beyond)),
-                      more=[r["name"] for r in beyond] if n_b > 4 else None),
-    ]
-    if what:
-        items.append(extras_item(what))
-        means = _("“Update everything” runs your routine as it is, which does not look at the ticks, and then, in "
-                  "the same run, what you ticked that the routine does not update. To update only what you ticked, "
-                  "choose “{only}”: it is prepared, and you are asked before anything changes.").format(
-            only=only)
-        all_tip = _("Runs your routine now, which updates the whole system, and then what you ticked that it does "
-                    "not update:")
-    else:
-        means = _("“Update everything” runs your routine as it is, and the routine does not look at the ticks. To "
-                  "update only what you ticked, choose “{only}”: it is prepared, and you are asked before "
-                  "anything changes.").format(only=only)
-        all_tip = _("Runs your routine now, which updates the whole system:")
-    run = [st.display() for st in list(steps) + list(extra)]
-    cmds = [(_("Yes, update everything:"), run)]
-    if queue_cmds:
-        cmds.append((_("{only}, through the prepared changes:").format(only=only), list(queue_cmds)))
-    return question.Question(parent, _("Update the whole system?"), items=items, means=means, commands_=cmds,
-                             buttons=[("no", _("Not yet"), False, question.NOT_YET_TIP()),
-                                      ("only", only, False,
-                                       _("Prepares {names}, then asks you as usual before anything "
-                                         "changes.").format(names=names_text(ticked))),
-                                      ("all", _("Yes, update everything"), True, all_tip + "\n" + "\n".join(run))],
-                             width=680, help_topic="update")
 
 
 class UpdateDelegate(QStyledItemDelegate):
@@ -1109,117 +1051,6 @@ class UpdateDelegate(QStyledItemDelegate):
             return True
         return False
 
-STATE_STYLE = {
-    "pending": ("", "palette(mid)", ""),
-    "running": ("…", "palette(highlight)", "rgba(61,174,233,0.14)"),
-    "done": ("✓", "#27ae60", "rgba(39,174,96,0.08)"),
-    "failed": ("✕", "#da4453", "rgba(218,68,83,0.08)"),
-    "skipped": ("–", "palette(mid)", ""),
-    # "Stop after this step" was pressed: this step will not run
-    "stopping": ("–", ORANGE, "rgba(246,116,0,0.10)"),
-    # zypper stopped on a dependency problem: the problem window is open (_routine_problem)
-    "problem": ("!", ORANGE, "rgba(246,116,0,0.10)"),
-    # an optional step that did not work: nothing is wrong with the run (the servers' test)
-    "warning": ("!", ORANGE, "rgba(246,116,0,0.10)"),
-}
-# "Will stop after this step": the pressed Stop button keeps saying what it set, in orange, until the run ends
-STOPPING_CSS = (f"QPushButton:disabled {{ color: {ORANGE}; border: 1px solid {ORANGE}; border-radius: 7px; "
-                "background: rgba(246, 116, 0, 0.12); padding: 5px 12px; }")
-
-
-class StepBox(QFrame):
-    def __init__(self, number, step, parent=None, elide=False):
-        super().__init__(parent)
-        self.setObjectName("step")
-        self.number = number
-        h = QHBoxLayout(self)
-        h.setContentsMargins(10, 6, 10, 6)
-        self.badge = QLabel(str(number), self)
-        self.badge.setFixedSize(24, 24)
-        self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        h.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignTop)
-        v = QVBoxLayout()
-        v.setSpacing(1)
-        # a part of an update in parts says which part it is, and its command leaves the names to the tooltip and
-        # the terminal
-        title = QLabel(getattr(step, "band_title", None) or routine.describe(step), self)
-        f = title.font()
-        f.setBold(True)
-        title.setFont(f)
-        title.setWordWrap(True)  # German titles are long: they wrap instead of widening the window
-        self.title_lbl = title  # the folded band says the step by its title (UpdatesPage._fold_text)
-        if elide:  # one line that ends with "…": long names (org.freedesktop.Platform…) must not widen the band
-            cmd = ElidedLabel(getattr(step, "band_cmd", None) or step.display(), self)
-        else:
-            cmd = QLabel(getattr(step, "band_cmd", None) or step.display(), self)
-            cmd.setWordWrap(True)
-        cmd.setTextFormat(Qt.TextFormat.PlainText)
-        cmd.setFont(mono())
-        cmd.setStyleSheet("color: palette(link);")
-        cmd.setToolTip(step.display())
-        self.cmd_lbl = cmd
-        if elide:
-            cmd.set_full_text(cmd.full_text())  # the tooltip stays the whole command
-            cmd.setToolTip(step.display())
-        nb = "\u00a0"  # keep "( ; )" together when the line wraps
-        cond = (_("runs even if the previous one failed ( ; )").replace("( ; )", f"({nb};{nb})")
-                if step.cond == "always" and number > 1 else
-                _("only if the previous one worked ( && )").replace("( && )", f"({nb}&&{nb})")
-                if step.cond == "success" else "")
-        self.state_lbl = muted(cond, self)
-        v.addWidget(title)
-        v.addWidget(cmd)
-        v.addWidget(self.state_lbl)
-        h.addLayout(v, 1)
-        self.set_state("pending")
-
-    def set_state(self, state, text=None):
-        self.state = state
-        self._fill = None
-        mark, border, bg = STATE_STYLE.get(state, STATE_STYLE["pending"])
-        self.setStyleSheet(f"#step {{ border: 1px solid {border}; border-radius: 5px; background: {bg or 'none'}; }}")
-        color = border if state != "pending" else "palette(highlight)"
-        self.badge.setText(mark or str(self.number))
-        self.badge.setStyleSheet(f"border-radius: 12px; background: {color}; color: white; font-weight: bold;")
-        if text:
-            self.state_lbl.setText(text)
-
-    def set_fill(self, frac, text=None):
-        """The box of the step that runs fills with blue from the left, as far as the step has gone (0–1): the same
-        count as the "working" band at the bottom."""
-        if self.state != "running":
-            return
-        a = max(0.0, min(1.0, float(frac)))
-        if self._fill is not None and abs(a - self._fill) < 0.002:
-            if text:
-                self.state_lbl.setText(text)
-            return
-        self._fill = a
-        full, empty = "rgba(61,174,233,0.34)", STATE_STYLE["running"][2]  # the part to go: the running box's own
-        if a >= 0.999:  # two stops at 1.0 would make Qt draw a fade: full is one colour
-            bg = full
-        else:
-            b = min(1.0, a + 0.0005)
-            bg = (f"qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {full}, stop:{a:.4f} {full}, stop:{b:.4f} "
-                  f"{empty}, stop:1 {empty})")
-        self.setStyleSheet(f"#step {{ border: 1px solid palette(highlight); border-radius: 5px; background: {bg}; }}")
-        if text:
-            self.state_lbl.setText(text)
-
-
-class ExtraStepBox(StepBox):
-    """A box after the routine's own: what is ticked in the list and the routine does not update ("Update
-    everything" does it after the routine, in the same run). Dashed while it waits; its command on one line."""
-
-    def __init__(self, number, step, parent=None):
-        super().__init__(number, step, parent, elide=True)
-
-    def set_state(self, state, text=None):
-        super().set_state(state, text)
-        if state == "pending":
-            self.setStyleSheet("#step { border: 1px dashed palette(highlight); border-radius: 5px; background: none; }")
-
-
 class NoteBand(QFrame):
     """A note in a thin coloured frame: an icon, the text and a button, at its right; under the text, at the right,
     when the frame is narrow (a narrow window), so that the text keeps enough room to read."""
@@ -1261,18 +1092,6 @@ class NoteBand(QFrame):
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
         self._place(ev.size().width() < self.NARROW)
-
-
-class _LaterNote:
-    """A box of the band that is not a command: the programs from the web, downloaded and checked after the
-    routine, which then go through the usual Apply question."""
-    cond = "later"
-
-    def __init__(self, title, cmd):
-        self.band_title, self.band_cmd = title, cmd
-
-    def display(self):
-        return self.band_cmd
 
 
 class AllTicksBox(QCheckBox):
@@ -1341,139 +1160,6 @@ class AllTicksBox(QCheckBox):
         p.end()
 
 
-class BandLayout(QLayout):
-    """The boxes of the routine band: one row of boxes that share its width, as a row of the same stretch does.
-    When their narrowest widths do not fit in one row (a narrow window, long German words, a big font), they go on
-    as a grid of two or more rows with columns of the same width, so that the page never gets wider than the
-    window."""
-
-    def __init__(self, parent=None, spacing=8):
-        super().__init__(parent)
-        self._items = []
-        self._spacing = spacing
-        self.setContentsMargins(0, 0, 0, 0)
-
-    def addItem(self, item):
-        self._items.append(item)
-
-    def insertWidget(self, index, widget):
-        self.addWidget(widget)  # Qt makes its item, as for the others; then it moves to its place
-        item = self._items.pop()
-        self._items.insert(max(0, min(index, len(self._items))), item)
-        self.invalidate()
-
-    def count(self):
-        return len(self._items)
-
-    def itemAt(self, i):
-        return self._items[i] if 0 <= i < len(self._items) else None
-
-    def takeAt(self, i):
-        if not 0 <= i < len(self._items):
-            return None
-        item = self._items.pop(i)
-        self.invalidate()
-        return item
-
-    def expandingDirections(self):
-        return Qt.Orientation.Horizontal
-
-    def hasHeightForWidth(self):
-        return True
-
-    def heightForWidth(self, width):
-        return self._arrange(QRect(0, 0, width, 0), apply=False)
-
-    def setGeometry(self, rect):
-        super().setGeometry(rect)
-        self._arrange(rect, apply=True)
-
-    def _shown(self):
-        return [it for it in self._items if not it.isEmpty()]
-
-    def sizeHint(self):
-        shown = self._shown()
-        if not shown:
-            return QSize(0, 0)
-        return QSize(sum(it.sizeHint().width() for it in shown) + self._spacing * (len(shown) - 1),
-                     max(it.sizeHint().height() for it in shown))
-
-    def minimumSize(self):
-        # one column, at the narrowest: the widest box's own minimum
-        size = QSize(0, 0)
-        for it in self._shown():
-            size = size.expandedTo(it.minimumSize())
-        return size
-
-    def _rows(self, width):
-        """[[(item, width)…]…]: one row when the minimum widths fit, else a grid with as many columns as fit,
-        spread over rows of about the same length (5 boxes: 3 + 2, not 4 + 1)."""
-        shown = self._shown()
-        n = len(shown)
-        if not n:
-            return []
-        sp = self._spacing
-        mins = [it.minimumSize().width() for it in shown]
-        if sum(mins) + sp * (n - 1) <= width:
-            # one row, as a row of the same stretch: equal widths, but never less than a box's minimum
-            fixed, free = {}, list(range(n))
-            while True:
-                room = width - sp * (n - 1) - sum(fixed.values())
-                share = room // len(free) if free else 0
-                over = [i for i in free if mins[i] > share]
-                if not over:
-                    break
-                for i in over:
-                    fixed[i] = mins[i]
-                free = [i for i in free if i not in fixed]
-            row, extra = [], room - share * len(free) if free else 0
-            for i, it in enumerate(shown):
-                w = fixed.get(i, share)
-                if i in free and extra > 0:  # the pixels left over by the division
-                    w += 1
-                    extra -= 1
-                row.append((it, w))
-            return [row]
-        cols = max(1, n - 1)
-        while cols > 1 and (width - sp * (cols - 1)) // cols < max(mins):
-            cols -= 1
-        lines = math.ceil(n / cols)
-        cols = math.ceil(n / lines)
-        colw = max(max(mins), (width - sp * (cols - 1)) // cols)
-        return [[(it, colw) for it in shown[k:k + cols]] for k in range(0, n, cols)]
-
-    def _arrange(self, rect, apply):
-        y = rect.y()
-        rows = self._rows(rect.width())
-        for k, row in enumerate(rows):
-            height = max(it.heightForWidth(w) if it.hasHeightForWidth() else it.sizeHint().height()
-                         for it, w in row)
-            height = max([height] + [it.minimumSize().height() for it, _w in row])
-            x = rect.x()
-            for it, w in row:
-                if apply:
-                    it.setGeometry(QRect(QPoint(x, y), QSize(w, height)))
-                x += w + self._spacing
-            y += height + (self._spacing if k < len(rows) - 1 else 0)
-        return y - rect.y()
-
-
-class _Watch(QObject):
-    """Calls fn when a watched widget is shown or hidden by the program (ShowToParent, HideToParent: also while its
-    parent is hidden, and never when only the window is minimized or a parent folds)."""
-
-    TYPES = (QEvent.Type.ShowToParent, QEvent.Type.HideToParent)
-
-    def __init__(self, fn, parent):
-        super().__init__(parent)
-        self.fn = fn
-
-    def eventFilter(self, obj, ev):
-        if ev.type() in self.TYPES:
-            self.fn()
-        return False
-
-
 class _RowMenu(QObject):
     """The right button on a row of the list, and the Menu key or Shift+F10 on the current row: the row's menu
     (UpdatesPage.row_menu)."""
@@ -1499,52 +1185,6 @@ class _RowMenu(QObject):
         return False
 
 
-class TickedSimulationDialog(SimulationDialog):
-    """The simulation of the ticked rows alone (2.0.1, huma M5: "Simulate the 3 ticked" prepared them too, and
-    whoever only wanted to look found 121 changes in the bar at the bottom). Nothing is prepared: the window says
-    so, closes with "Close", and its "Prepare the 3 ticked" closes with PREPARE. A solution chosen for a problem
-    (RESOLVE) prepares them too: its locks run at once and the rest is prepared, as in the queue's simulation."""
-
-    PREPARE = 4
-
-    def __init__(self, result, command, simulated, not_simulated, prepare_label, prepare_tip, parent=None,
-                 protected=()):
-        super().__init__(result, command, can_apply=False, parent=parent, protected=protected,
-                         problem_note=_("Choosing a solution also prepares the ticked updates. A lock or an unlock "
-                                        "you choose runs at once (a simulation only knows the locks that exist); "
-                                        "the rest is prepared."))
-        self.apply_btn.hide()  # nothing is prepared: there is nothing to do from here
-        lay = self.layout()
-        text = ngettext("Simulated: the ticked update, alone. Nothing was prepared.",
-                        "Simulated: the {n} ticked updates, alone. Nothing was prepared.", simulated).format(
-            n=_n(simulated))
-        if not_simulated:
-            text += " " + ngettext("The other one cannot be simulated (a Flatpak app, a firmware update or a "
-                                   "program from the web).",
-                                   "The other {n} cannot be simulated (Flatpak apps, firmware, programs from the "
-                                   "web).", not_simulated).format(n=_n(not_simulated))
-        self.scope_lbl = question.label(text, muted=True)
-        head = lay.itemAt(0).layout() if lay.count() else None
-        col = head.itemAt(1).layout() if head is not None and head.count() > 1 else None
-        if col is not None:  # under the title, as the queue's own "Simulated: all 3 prepared changes."
-            col.addWidget(self.scope_lbl)
-        else:
-            lay.insertWidget(1, self.scope_lbl)
-        for b in self.findChildren(QPushButton):
-            if b.text() == _("Close (the prepared changes stay)"):
-                b.setText(_("Close"))
-                b.setToolTip(_("Nothing changes and nothing is prepared."))
-            elif b.text() == _("Take the removals out"):
-                b.hide()  # nothing was prepared: there is nothing to take out
-        row = lay.itemAt(lay.count() - 1).layout()
-        # it only prepares: never green, and Enter never presses it
-        self.prepare_btn = QPushButton(icon("list-add"), prepare_label, self)
-        self.prepare_btn.setAutoDefault(False)
-        self.prepare_btn.setToolTip(prepare_tip)
-        self.prepare_btn.clicked.connect(lambda: self.done(self.PREPARE))
-        row.insertWidget(row.indexOf(self.apply_btn), self.prepare_btn)
-
-
 class UpdatesPage(Page):
     key = "updates"
     title = _("Updates")
@@ -1558,123 +1198,22 @@ class UpdatesPage(Page):
         super().__init__(ctx, parent)
         lay = QVBoxLayout(self)
 
-        # ------------------------------------------------ routine: one band
-        rc = Card(None, self)
-        rc.lay.setContentsMargins(16, 10, 16, 10)
-        head = QHBoxLayout()
-        self.routine_lbl = heading(_("Your routine"), 1.05, self)  # the whole routine is in its tooltip
-        head.addWidget(self.routine_lbl, 0, Qt.AlignmentFlag.AlignTop)
-        info = QLabel(self)
-        info.setPixmap(icon("help-about", "dialog-information").pixmap(18, 18))
-        info.setToolTip(_("Nobody can answer zypper in the middle of a routine, so it runs with -n: it takes "
-                          "its default answers (“yes, continue”) and stops without changing anything when you "
-                          "would have to choose, for example in a conflict."))
-        head.addWidget(info, 0, Qt.AlignmentFlag.AlignTop)
-        self._head_info = info
-        # (2.0.1, huma M6) while the terminal shows, the band and the new Tumbleweed fold into this line: a thin bar
-        # cut in the routine's steps (done ✓, the one that runs filling as far as it has gone), and "Show it ▾"
-        self.fold_lbl = workstrip.PhaseBar(self, labels=True)
-        # the colours of the boxes: done green, the one that runs blue (STATE_STYLE, StepBox.set_fill), failed red
-        self.fold_lbl.run_fill = QColor(61, 174, 233)
-        self.fold_lbl.run_track = QColor(61, 174, 233, 46)
-        self.fold_lbl.run_text = QColor(41, 128, 185)
-        self.fold_lbl.setAccessibleName(_("Your routine, step by step"))
-        self.fold_lbl.hide()
-        head.addWidget(self.fold_lbl, 1, Qt.AlignmentFlag.AlignVCenter)
-        self.fold_btn = button(_("Show it ▾"), None, self._toggle_fold)
-        self.fold_btn.hide()
-        head.addWidget(self.fold_btn, 0, Qt.AlignmentFlag.AlignVCenter)
-        self.edit_btn = button(_("Edit the routine…"), "document-edit", self.edit_routine)
-        self.edit_btn.setToolTip(_("Change the steps of your routine, in a window. Nothing runs."))
-        self.stop_btn = button(_("Stop after this step"), "media-playback-pause", self.stop_after_step)
-        self.stop_btn.setToolTip(_("The step that runs now finishes; the steps after it do not run."))
-        self.stop_btn.hide()  # it takes the place of Run while the routine runs
-        # the routine updates the whole system, whatever is ticked in the list below: the label says so, and it
-        # asks first when rows are unticked (update_everything)
-        self.run_btn = button(_("Update everything…"), "system-software-update", self.update_everything,
-                              primary=True)
-        # (2.0.1, huma M5) one green button to update everything; its arrow holds the other two ways, which were
-        # buttons of their own next to it: the dup window ("Simulate it first…", zypper dup --dry-run) and
-        # "Update in parts…" (it asks first, as the green one does)
-        self.more_btn = button("▾", None, self._open_more, primary=True)
-        self.more_btn.setAccessibleName(_("More ways to update everything"))
-        self.more_btn.setToolTip(_("More ways to update everything: simulate it first, or update in parts. Opens a "
-                                   "menu; nothing changes."))
-        # one button in two halves: square where they meet, a light line between them
-        self.run_btn.setStyleSheet("QPushButton { border-top-right-radius: 0px; border-bottom-right-radius: 0px; }")
-        self.more_btn.setStyleSheet("QPushButton { border-top-left-radius: 0px; border-bottom-left-radius: 0px; "
-                                    "border-left: 1px solid rgba(255, 255, 255, 0.55); padding: 6px 9px; }")
-        self.more_menu = QMenu(self)
-        self.more_menu.setToolTipsVisible(True)
-        # (the entries are asked of the menu each time, never kept: dup_act, parts_act)
-        a = self.more_menu.addAction(icon("system-run"), _("Simulate it first…"), self.open_dup)
-        a.setToolTip(flow_texts()["sim_tip"])  # zypper dup --dry-run (zypper update on Leap)
-        # always there, whatever the free space: the routine's update split into the parts you choose (it asks
-        # first)
-        a = self.more_menu.addAction(icon("object-columns"), _("Update in parts…"), self.update_in_parts)
-        a.setToolTip(_("Refreshes the repositories, simulates the update and lets you choose in how many parts to "
-                       "do it. Each part is installed whole before the next one. Nothing changes until you say yes."))
-        self.run_split = QWidget(self)
-        rs = QHBoxLayout(self.run_split)
-        rs.setContentsMargins(0, 0, 0, 0)
-        rs.setSpacing(0)
-        for b in (self.run_btn, self.more_btn):
-            # the same height: the taller one (the icon) sets it for both
-            b.setSizePolicy(b.sizePolicy().horizontalPolicy(), QSizePolicy.Policy.Preferred)
-            rs.addWidget(b)
-        self._stop_asked = False
-        self._in_pre = False  # the refresh before an update in parts: after it, the update is simulated and asked
-        # the buttons keep to the right and go on to a second line when the window is narrow (or in German), so
-        # that the page never gets wider than the window
-        btns = QWidget(self)
-        flow = FlowLayout(btns, spacing=6, right=True)
-        for b in (self.stop_btn, self.run_split):
-            flow.addWidget(b)
-        # (2.0) the routine is changed in one place, Settings › The routine: a link under the boxes says so; the
-        # button stays (hidden) for what still calls it
-        self.edit_btn.setParent(btns)
-        self.edit_btn.hide()
-        head.addWidget(btns, 1)
-        self._head, self._head_btns = head, btns
-        rc.lay.addLayout(head)
-        # what folds: the boxes, the link to Settings and the line of the last result
-        self.band_body = QWidget(self)
-        body = QVBoxLayout(self.band_body)
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(rc.lay.spacing())
-        # the boxes share the band's width; when they do not fit, they go on to a second row (BandLayout)
-        self.strip = BandLayout(spacing=8)
-        body.addLayout(self.strip)
-        self.edit_link = QLabel(self)
-        self.edit_link.setTextFormat(Qt.TextFormat.RichText)
-        self.edit_link.setWordWrap(True)
-        self.edit_link.setText('<span style="color: palette(placeholder-text)">{}</span>'.format(
-            html.escape(_("The steps and their options are changed in {where}.")).format(
-                where='<a href="settings">{}</a>'.format(html.escape(_("⚙ Settings › The routine"))))))
-        self.edit_link.setToolTip(_("Opens Settings at your routine: its steps, and what runs at the end."))
-        self.edit_link.linkActivated.connect(lambda _h: self.edit_routine())
-        # the link is a stop of Tab, and Enter opens it (it only opens Settings)
-        keyboard_link(self.edit_link, _("⚙ Settings › The routine").replace("⚙", "").replace("›", ":").strip())
-        body.addWidget(self.edit_link)
-        self.result_lbl = QLabel("", self)
-        self.result_lbl.setWordWrap(True)
-        self.result_lbl.hide()
-        body.addWidget(self.result_lbl)
-        rc.lay.addWidget(self.band_body)
-        lay.addWidget(rc)
+        # The routine does not show here while nothing runs: its steps are in Settings › The routine, and what runs is
+        # in the band at the top of the window (workstrip), for any job and on every page.
+        self.run_steps = []  # the steps of the run in progress (or the last one)
+        self._job = None  # the updatejob.UpdateJob that runs
+        self._running = self._cleaning = self._webbing = self._working_out = False
+        self._run_web, self._job_ok, self._job_stopped, self._reboot_needed = [], True, False, False
+        self._open_when_ready = False  # "Update everything…" from another page, while the list is still loading
 
-        # ------------------------------------------------ the bands under the routine (they fold with it)
-        self.news_host = QWidget(self)
-        news = QVBoxLayout(self.news_host)
-        news.setContentsMargins(0, 0, 0, 0)
-        news.setSpacing(lay.spacing() if lay.spacing() >= 0 else 6)
-
-        # ------------------------------------------------ Tumbleweed only: what the new version brings, how it goes
-        self.tw_band = TumbleweedBand(ctx, self.news_host)
-        news.addWidget(self.tw_band)
+        # ------------------------------------------------ Tumbleweed only: what the new version brings, how it goes:
+        # a line under the list (tw_link), which the band's own reading fills
+        self.tw_band = TumbleweedBand(ctx, self)
+        self.tw_band.hide()
+        self.tw_band.changed.connect(self._tw_words)
 
         # ------------------------------------------------ Leap only: a newer Leap is out (distro.check_new_leap)
-        self.leap_band = QFrame(self.news_host)
+        self.leap_band = QFrame(self)
         self.leap_band.setObjectName("leapband")
         g = QColor(GREEN)
         self.leap_band.setStyleSheet(f"QFrame#leapband {{ background: rgba({g.red()}, {g.green()}, {g.blue()}, 0.08); "
@@ -1704,9 +1243,7 @@ class UpdatesPage(Page):
         lb.addWidget(self.leap_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         self.leap_band.hide()
         self._new_leap_found = None
-        news.addWidget(self.leap_band)
-        self.news_host.hide()  # shown when one of its bands is (_fold_apply)
-        lay.addWidget(self.news_host)
+        lay.addWidget(self.leap_band)
 
         # ------------------------------------------------ below: the list | the package card
         lc = Card(None, self)
@@ -1723,22 +1260,40 @@ class UpdatesPage(Page):
         self.up_count.hide()
         th.addWidget(self.up_count)
         lh.addWidget(title, 0, Qt.AlignmentFlag.AlignTop)
-        # (2.0.1, huma M5) one button, where there were two ("Look again", which only read what the computer
-        # already knew, and "Refresh the repositories"): a version just published shows only after a refresh, and
-        # the page looks again by itself each time it is opened
-        again = button(_("Refresh"), "view-refresh", self.refresh_and_look)
-        again.setToolTip(_("Asks every repository for what is new (with the administrator password), then looks "
-                           "for updates again. Nothing is installed.") + "\nzypper -n -v refresh")
-        self.again_btn = again
-        # to the right; on to a second line when the card is narrow (a big font, German)
+        # (2.1) two buttons, and no more: the green one updates what is ticked, the other one simulates it. Both open
+        # the same window, which says what will happen (pages/plan.py). Their words follow the ticks (_plan_labels).
+        self.run_btn = button(_("Update everything…"), "system-software-update", lambda: self.open_plan(),
+                              primary=True)
+        self.sim_btn = button(_("Simulate the update…"), "media-playback-start",
+                              lambda: self.open_plan(simulated=True))
         looks = QWidget(self)
         lf = FlowLayout(looks, spacing=6, right=True)
-        lf.addWidget(again)
+        lf.addWidget(self.sim_btn)
+        lf.addWidget(self.run_btn)
         lh.addWidget(looks, 1)
-        title.setMinimumHeight(again.sizeHint().height())
+        title.setMinimumHeight(self.run_btn.sizeHint().height())
         lc.lay.addLayout(lh)
+        # what the green button does, in one sentence that follows the ticks
+        self.say_plan = QLabel("", self)
+        self.say_plan.setTextFormat(Qt.TextFormat.PlainText)
+        self.say_plan.setWordWrap(True)
+        lc.lay.addWidget(self.say_plan)
+        # how the last update went, or why it could not start
+        self.result_lbl = QLabel("", self)
+        self.result_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self.result_lbl.setWordWrap(True)
+        self.result_lbl.hide()
+        lc.lay.addWidget(self.result_lbl)
         self.up_lbl = muted(_("Looking…"), self)
         lc.lay.addWidget(self.up_lbl)
+        # nothing to update: when zypper last looked for what is new, and a link to look again now
+        self.look_lbl = QLabel(self)
+        self.look_lbl.setTextFormat(Qt.TextFormat.RichText)
+        self.look_lbl.setWordWrap(True)
+        self.look_lbl.linkActivated.connect(lambda _h: self.look_for_new())
+        keyboard_link(self.look_lbl, _("Look again"))
+        self.look_lbl.hide()
+        lc.lay.addWidget(self.look_lbl)
         # the packages that stay at their versions because of locks Zypp Desk made to leave a problem as it was
         # (problemgroups.held_back_note): such a lock is easy to forget. Locks made by hand are not in it.
         self.held_btn = button(_("See them in Locks"), "object-locked", lambda: self.ctx.go("locks"))
@@ -1777,25 +1332,17 @@ class UpdatesPage(Page):
         self._row_timer.timeout.connect(lambda: self._show_row_now(self.up_list.currentItem()))
         self.up_list.currentItemChanged.connect(lambda cur, _p: self._row_timer.start())
         self.up_list.itemDoubleClicked.connect(self._up_double)
-        # the two buttons under the list name what they act on, as the ticks change
-        self.up_list.itemChanged.connect(lambda _it: self._update_tick_buttons())
+        # the two buttons say what they act on, as the ticks change
+        self.up_list.itemChanged.connect(lambda _it: self._ticks_changed())
         lc.lay.addWidget(self.up_list, 1)
-        # (2.0.1, huma M5) it only simulates: nothing goes to the bar at the bottom (its window can prepare them)
-        self.up_sim_btn = button(_("Simulate the ticked ones"), "media-playback-start", self.simulate_ticked)
-        # it only prepares: never the green one (the green one changes the system now)
-        self.up_queue_btn = button(_("Prepare the ticked ones"), "list-add", lambda: self.queue_ticked())
-        # "Prepared ✓" for a moment after a press, then the label that follows the ticks again
-        self._flash = QTimer(self)
-        self._flash.setSingleShot(True)
-        self._flash.setInterval(1600)
-        self._flash.timeout.connect(self._update_tick_buttons)
-        # under the list, side by side at the right; they name how many are ticked ("the 241 ticked"), and only
-        # a card too narrow for both (a big font) puts the second one under the first
-        acts = QWidget(self)
-        af = FlowLayout(acts, spacing=6, right=True)
-        af.addWidget(self.up_sim_btn)
-        af.addWidget(self.up_queue_btn)
-        lc.lay.addWidget(acts)
+        self.tw_link = QLabel("", self)
+        self.tw_link.setTextFormat(Qt.TextFormat.RichText)
+        self.tw_link.setWordWrap(True)
+        self.tw_link.linkActivated.connect(lambda h: self.tw_band.open_bugs() if h == "bugs" else
+                                           self.tw_band.open_brings())
+        keyboard_link(self.tw_link, _("What the new Tumbleweed brings"))
+        self.tw_link.hide()
+        lc.lay.addWidget(self.tw_link)
         self._total = 0
 
         dc = Card(None, self)
@@ -1803,6 +1350,7 @@ class UpdatesPage(Page):
         self.updates = {}
         self.locked_names = set()
         self.details = PackageDetails(self, ctx, dc)
+        self.details.compact = "more"  # updating is the ticks and the green button; the rest is in "More ▾"
         dc.lay.addWidget(self.details)
         split = RoomSplitter(Qt.Orientation.Horizontal, self)
         split.addWidget(lc)
@@ -1813,31 +1361,16 @@ class UpdatesPage(Page):
         split.setChildrenCollapsible(False)
         lay.addWidget(split, 1)
         ctx.queue.changed.connect(self.details.refresh)
-        ctx.queue.changed.connect(self._update_tick_buttons)  # their tooltips say what the queue holds already
         ctx.queue.changed.connect(lambda: (self.up_list.viewport().update(), self._respeak()))  # "Prepared…"
 
         # ------------------------------------------------ the whole dup, in its own window
         self.dup_dialog = self._build_dup_dialog()
 
-        self.boxes = []
-        self.steps = []
+        self.steps = []  # the saved routine's
         self._system_shown = distro.kind()  # what the words and the dup window say now ('' until known)
         self.show_routine()
-        ctx.runner.step_started.connect(self._step_started)
         ctx.runner.step_finished.connect(self._step_finished)
         ctx.runner.finished.connect(self._any_run_finished)
-        # (2.0.1, huma M6) the band folds while the terminal shows: the terminal, the bands under the routine and
-        # the line of the last result say when they are shown or hidden; while folded, a slow look keeps its short
-        # words up to date (what the boxes and the line say changes in many places)
-        self._folded = self._unfolded = False
-        self._fold_timer = QTimer(self)
-        self._fold_timer.setInterval(150)  # (a step without a count: its piece of the bar keeps moving)
-        self._fold_timer.timeout.connect(self._fold_text)
-        self._watch = _Watch(self._fold_apply, self)
-        term = getattr(ctx, "terminal", None)
-        for wdg in ((term,) if isinstance(term, QWidget) else ()) + (self.tw_band, self.leap_band, self.result_lbl):
-            wdg.installEventFilter(self._watch)
-        self._fold_apply()
         # which openSUSE: on another computer it is read over ssh, in a thread; then the words, the routine and,
         # on Leap, whether a newer Leap is out
         run_async(distro.current, on_done=self._distro_read)
@@ -1860,7 +1393,6 @@ class UpdatesPage(Page):
         was made)."""
         self._system_shown = distro.kind()
         t = flow_texts()
-        self.dup_act.setToolTip(t["sim_tip"])
         self.dup_heading.setText(t["heading"])
         self.o_vendor.setToolTip(t["vendor_tip"])
         self.o_from_row.setVisible(self._system_shown != distro.LEAP)
@@ -1872,8 +1404,7 @@ class UpdatesPage(Page):
             self.o_down.blockSignals(False)
         self._last_sim = None
         self._show_dup_cmd()
-        if not getattr(self, "_running", False) and not self._flow_busy():
-            self.show_routine()
+        self.show_routine()
 
     def _check_new_leap(self):
         """Once per window (distro.check_new_leap keeps the answer some hours): is a newer Leap out?"""
@@ -1944,260 +1475,497 @@ class UpdatesPage(Page):
         self._after_change()
         run_async(distro.current, on_done=self._distro_read)
 
-    # ------------------------------------------------ routine
     def show_routine(self):
-        text = self.routine_text()
-        self.routine_lbl.setToolTip(text)
-        self.run_btn.setToolTip(_("Runs your routine, which updates the whole system, not only the ticked rows. "
-                                  "It asks first when you unticked some of them.") + "\n" + text)
+        """The saved routine again (Settings changed it, or the openSUSE is known now). A run that goes on keeps its
+        own steps."""
         try:
-            steps, error = routine.parse(text), None
+            self.steps = routine.parse(self.routine_text())
         except routine.RoutineError as e:
-            steps, error = [], str(e)
-        if getattr(self, "_running", False):
-            # the routine changed while a run goes on (a file of another computer was opened): the band keeps
-            # following this run's steps, and shows the new routine when it ends (_restore_band)
-            self.steps = steps
-            self._band_stale = True
-            return
-        self.steps = steps
-        self._show_steps(steps)
-        if error:
-            self.strip.addWidget(QLabel(error, self))
+            self.steps = []
+            self._routine_say(str(e))
 
-    def _show_steps(self, steps, custom=False):
-        """The band: one box per step (the saved routine, or this run's steps when it runs in parts: custom). A
-        step done after the routine because it is ticked (.extra) gets a dashed box."""
-        while self.strip.count():
-            w = self.strip.takeAt(0).widget()
-            if w:
-                w.hide()  # out of sight at once: it is deleted only when the event loop gets to it
-                w.deleteLater()
-        self.boxes = []
-        self._band_custom = custom
-        self._band_stale = False
-        for i, st in enumerate(steps, 1):
-            box = (ExtraStepBox if getattr(st, "extra", False) else StepBox)(i, st, self)
-            if getattr(st, "mirrors_test", False):
-                self._test_box_look(box)
-            self.boxes.append(box)
-            self.strip.addWidget(box)
-        self.extra_boxes = []
-        self._extra_note = None
-        self._clean_box = None
-        self._clean_last = None  # the band is new: the removal's box waits again
-        if not custom:
-            self._show_extras()
-        self._fold_text()
+    def _routine_say(self, text, problem=False):
+        """How the update goes or went, or why it could not start, under the two buttons. problem: in orange."""
+        self.result_lbl.setStyleSheet(f"color: {ORANGE};" if problem else "")
+        self.result_lbl.setText(text)
+        self.result_lbl.setVisible(bool(text))
 
-    def _web_box(self, number, web):
-        """The dashed box for the ticked programs from the web, downloaded and checked after the run (the last one
-        of the band)."""
-        note = _LaterNote(ngettext("Then the ticked program from the web", "Then the {n} ticked programs from "
-                                   "the web", len(web)).format(n=len(web)), ", ".join(web))
-        box = ExtraStepBox(number, note, self)
-        box.state_lbl.setText(_("downloaded and checked first; then the usual “Do it now…” question"))
-        self.strip.addWidget(box)
-        return box
-
-    # ------------------------------------------------ what "Update everything" does after the routine
-    def extra_rows(self):
-        """The ticked rows the routine does not update: Flatpak apps when it has no "flatpak update", firmware when
-        it has no "fwupdmgr update", and programs from the web, which no routine updates. "Update everything" does
-        them after the routine, so that it does what its number says."""
-        kinds = self.routine_kinds()
-        return [row for row, on in self._tick_rows()
-                if on and row["kind"] in ("flatpak", "firmware", "web") and row["kind"] not in kinds]
-
-    def extra_plan(self):
-        """(rows, steps, web names): the queue's own steps for the ticked Flatpak apps and firmware the routine does
-        not update (each runs even if the step before failed: they do not depend on zypper), and the programs from
-        the web, which are downloaded and checked after the routine and then go through the usual Apply question."""
-        rows = self.extra_rows()
-        acts = self._ticked_actions([r for r in rows if r["kind"] in ("flatpak", "firmware")])
-        steps = []
-        if acts:
-            from ..txqueue import TxQueue
-            q = TxQueue(getattr(self.ctx.queue, "settings", None) or self.ctx.settings)
-            with q.batch():
-                for a in acts:
-                    q.add(a)
-            steps = list(q.steps())
-            for st in steps:
-                st.cond = "always"
-                # not the update itself: when only one of these fails, the notice at the end is not red
-                st.optional = True
-        return rows, steps, [r["name"] for r in rows if r["kind"] == "web"]
-
-    def _show_extras(self):
-        """The boxes after the routine's: what "Update everything" will also do (the ticked rows it does not
-        update), and the green button's label and tooltip that say so. Again whenever the ticks or the list
-        change. A run's band (and one made for a run in parts) keeps its boxes: they follow its steps."""
-        if getattr(self, "_running", False) or getattr(self, "_band_custom", False):
-            return
-        for b in getattr(self, "extra_boxes", []) + [getattr(self, "_clean_box", None)]:
-            if b is None or not shiboken6.isValid(b):
-                continue
-            self.strip.removeWidget(b)
-            b.hide()
-            b.deleteLater()
-        self._clean_box = None
-        self.boxes = [b for b in getattr(self, "boxes", []) if not isinstance(b, ExtraStepBox)]
-        self.extra_boxes, self._extra_steps, self._extra_web, self._extra_what = [], [], [], []
-        self._extra_note = None
-        if not hasattr(self, "up_list"):
-            return
-        rows, steps, web = self.extra_plan()
-        self._extra_steps, self._extra_web = steps, web
-        n = len(self.boxes)
-        what = []
-        for st in steps:
-            st.extra = True  # a dashed box in the band of a run in parts too
-            kind = "flatpak" if st.program in ("flatpak", "flatpak-system") else "firmware"
-            count = len(getattr(st, "actions", None) or []) or sum(1 for r in rows if r["kind"] == kind)
-            if kind == "flatpak":
-                st.band_title = ngettext("Then the ticked Flatpak app", "Then the {n} ticked Flatpak apps",
-                                         count).format(n=count)
-                what.append(ngettext("{n} Flatpak app", "{n} Flatpak apps", count).format(n=count))
-            else:
-                st.band_title = ngettext("Then the ticked firmware", "Then the {n} ticked firmware updates",
-                                         count).format(n=count)
-                what.append(ngettext("{n} firmware update", "{n} firmware updates", count).format(n=count))
-            args = list(st.args)
-            if "--" in args:  # one name and "… and 3 more" (the box stays as low as the routine's; the tooltip
-                i = args.index("--")  # has the whole command)
-                names = args[i + 1:]
-                st.band_cmd = " ".join([st.program, *args[:i + 1], *names[:1]]) + (
-                    " " + _more(len(names) - 1) if len(names) > 1 else "")
-            n += 1
-            box = ExtraStepBox(n, st, self)
-            self.extra_boxes.append(box)
-            self.strip.addWidget(box)
-        if web:
-            n += 1
-            self._extra_note = self._web_box(n, web)
-            self.extra_boxes.append(self._extra_note)
-            what.append(ngettext("{n} program from the web", "{n} programs from the web", len(web)).format(
-                n=len(web)))
-        self._extra_what = what
-        if self._clean_due_at_end():
-            n += 1
-            self._clean_box = self._make_clean_box(n)
-            if getattr(self, "_clean_last", None):  # how the last removal went, as the routine's boxes keep theirs
-                self._clean_box.set_state(*self._clean_last)
-        text = self.routine_text()
-        clean = (" " + _("At the end it removes what is no longer needed (Settings › The routine turns it off).")
-                 if self._clean_wanted() else "")
-        if what:
-            self.run_btn.setToolTip(
-                _("Runs your routine and then, in the same run, what you ticked that the routine does not update: "
-                  "{what}. It asks first when you unticked some rows.").format(what=join_list(what))
-                + clean + "\n" + text + "\n" + "\n".join(st.display() for st in steps))
-        else:
-            self.run_btn.setToolTip(_("Runs your routine, which updates the whole system, not only the ticked rows. "
-                                      "It asks first when you unticked some of them.") + clean + "\n" + text)
-        self._run_label()
-
-    # ------------------------------------------------ at the end, remove what is no longer needed (unneeded.py)
     def _clean_wanted(self):
         return bool(self.ctx.settings.get("clean_unneeded", True))
 
-    def _clean_due_at_end(self):
-        """The band shows the box of the removal: it is on, or a package waits to be removed (it was kept during
-        an update that did not end)."""
-        return self._clean_wanted() or bool(unneeded.promised(self.ctx.settings))
+    # ------------------------------------------------ the two buttons: what they do with what is ticked
+    def _ticks_changed(self):
+        """The box over the list and the words of the two buttons follow the ticks."""
+        tickable = self._tick_rows()
+        n, total = sum(1 for _r, on in tickable if on), len(tickable)
+        self.all_box.setVisible(bool(total))  # nothing to tick: everything is up to date
+        self.all_box.setCheckState(Qt.CheckState.Checked if total and n == total else
+                                   Qt.CheckState.PartiallyChecked if n else Qt.CheckState.Unchecked)
+        self.all_box.setText(ngettext("All ({n} of {total} ticked)", "All ({n} of {total} ticked)", total)
+                             .format(n=_n(n), total=_n(total)))
+        self.all_box.updateGeometry()
+        self._plan_labels()
 
-    def _clean_cmd(self):
-        names = [r["name"] for r in (getattr(self, "_clean_plan", None) or {}).get("remove") or []]
-        if not names:
-            return "zypper packages --unneeded"
-        return "zypper -n install -- !" + names[0] + (" " + _more(len(names) - 1) if len(names) > 1 else "")
-
-    def _make_clean_box(self, number):
-        """The dashed box after the others: what is no longer needed, looked at again when the update ends."""
-        note = _LaterNote(unneeded.box_title(), self._clean_cmd())
-        box = ExtraStepBox(number, note, self)
-        self._fill_clean_box(box)
-        self.strip.addWidget(box)
-        return box
-
-    def _fill_clean_box(self, box):
-        p = getattr(self, "_clean_plan", None)
-        tip = _("When the update has gone well, it removes the packages that came in as a dependency of another one "
-                "and that nothing needs any more (zypper packages --unneeded). Never what you installed yourself. "
-                "It checks first that they take nothing else with them.")
-        if p is None:
-            line = (_("looking at what is no longer needed…") if getattr(self, "_clean_looking", False)
-                    else _("looked at when the update ends"))
+    def _plan_labels(self):
+        """The words of the two buttons, and of the sentence under them that says what the green one does."""
+        rows = self._tick_rows()
+        on = [r for r, t in rows if t]
+        n, total = len(on), len(rows)
+        repo = [r for r in on if r["kind"] == "repo"]
+        if n == total:
+            run = _("Update everything ({n})…").format(n=_n(n)) if n else _("Update everything…")
+            sim = _("Simulate the update…")
+            say = _("It brings the whole computer up to date and, at the end, removes what nothing needs any more. "
+                    "Before it changes anything, it tells you what will happen.") if self._clean_wanted() else \
+                _("It brings the whole computer up to date. Before it changes anything, it tells you what will "
+                  "happen.")
+        elif n == 1 and len(on[0]["name"]) <= NAME_MAX:
+            run = _("Update only {name}…").format(name=on[0]["name"])
+            sim = _("Simulate the update of {name}…").format(name=on[0]["name"])
+            say = ngettext("It updates only {name} and what it needs. The other one stays as it is.",
+                           "It updates only {name} and what it needs. The other {n} stay as they are.",
+                           total - 1).format(name=on[0]["name"], n=_n(total - 1))
+        elif n:
+            run = ngettext("Update only the ticked one…", "Update only the {n} ticked…", n).format(n=_n(n))
+            sim = ngettext("Simulate the update of the ticked one…", "Simulate the update of the {n} ticked…",
+                           n).format(n=_n(n))
+            say = ngettext("It updates only what is ticked and what it needs. The other one stays as it is.",
+                           "It updates only what is ticked and what it needs. The other {n} stay as they are.",
+                           total - n).format(n=_n(total - n))
         else:
-            line = unneeded.summary(p, human_size)
-            names = [f"  {r['name']} {r['edition']}".rstrip() for r in p.get("remove") or []]
-            if names:
-                tip += "\n" + _("Now:") + "\n" + "\n".join(names)
-        if getattr(box, "state", "pending") != "pending":
-            return  # it says how the last removal went
-        box.state_lbl.setText(line)
-        box.setToolTip(tip)
-        cmd = self._clean_cmd()
-        box.cmd_lbl.set_full_text(cmd) if isinstance(box.cmd_lbl, ElidedLabel) else box.cmd_lbl.setText(cmd)
-        box.cmd_lbl.setToolTip(cmd)
+            run, sim, say = _("Update everything…"), _("Simulate the update…"), _("Tick what you want to update.")
+        busy = self.ctx.runner.busy or self._running or self._flow_busy()
+        if self._running or self._cleaning or self._webbing:
+            say = _("Updating. The steps are at the top; “Stop now”, at the bottom, stops it safely.")
+        elif self._working_out:
+            say = _("Looking at what will happen…")
+        show = bool(total) and not (self._running or self._cleaning or self._webbing)
+        for b, text, can in ((self.run_btn, run, n > 0), (self.sim_btn, sim, bool(repo))):
+            b.setText(text)
+            b.setVisible(show)
+            b.setEnabled(can and not busy)
+        self.say_plan.setText(say if total or self._running else "")
+        self.say_plan.setVisible(bool(self.say_plan.text()))
+        self.run_btn.setToolTip(_("Opens a window that says what will happen, step by step, and asks you. Nothing "
+                                  "changes until you say yes."))
+        self.sim_btn.setToolTip(
+            _("zypper works out exactly what this update would do (with the administrator password), and a window "
+              "shows it. Nothing changes.") if repo or not n else
+            _("Flatpak apps, firmware and programs from the web cannot be simulated: only the packages of the "
+              "repositories can."))
 
-    def _clean_mark(self, state, text):
-        """How the removal ended: on its box, and kept for the box made again when the list changes."""
-        self._clean_last = (state, text)
-        box = self._live_clean_box()
-        if box is not None:
-            box.set_state(state, text)
+    def make_job(self, everything=False):
+        """The updatejob.UpdateJob for what is ticked (everything: for every row)."""
+        rows = [r for r, _on in self._tick_rows()]
+        ticked = rows if everything else [r for r, on in self._tick_rows() if on]
 
-    def _live_clean_box(self):
-        box = getattr(self, "_clean_box", None)
-        return box if box is not None and shiboken6.isValid(box) else None
+        def extra(which):
+            from ..txqueue import TxQueue
+            q = TxQueue(getattr(self.ctx.queue, "settings", None) or self.ctx.settings)
+            with q.batch():
+                for a in self._ticked_actions(which):
+                    q.add(a)
+            return q.steps()
+        return updatejob.make(self.steps, rows, ticked, self.routine_kinds(), self._clean_wanted(), extra)
 
-    def _look_unneeded(self):
-        """What is no longer needed now (a thread: zypper, then libsolv), for the box; again only when the
-        installed packages changed."""
-        if not self._clean_due_at_end() or getattr(self, "_clean_looking", False):
+    def update_everything(self):
+        """"Update everything…" from another page, the tray icon or the command line: every row is ticked and the
+        window that says what will happen opens, once the list has loaded."""
+        if not self.loaded or getattr(self, "up_pending", None):
+            self._open_when_ready = True
             return
+        self.set_all_ticked(True)
+        self.open_plan()
+
+    def update_only(self, names, parent=None):
+        """"Update X…" on the card of a program: the window for these packages alone (the ticks stay as they are).
+        parent: over which window."""
+        if self._cannot_start():
+            return
+        self.show_routine()
+        rows = [dict(kind="repo", name=n) for n in names]
+        job = updatejob.UpdateJob(rows, len(self._tick_rows()), list(names), updatejob.named_steps(self.steps, names),
+                                  [], [], self._clean_wanted())
+        job.whole = False
+        self._ask_job(job, parent)
+
+    def _cannot_start(self):
+        """True when something runs or is being asked already: it says to wait."""
+        if self.ctx.runner.busy or self._flow_busy() or self._running or self._working_out:
+            self._routine_say(_("Wait until the current command finishes."))
+            return True
+        return False
+
+    def open_plan(self, simulated=False):
+        """The window that says what the update of what is ticked will do: its steps, and how many packages it adds,
+        updates and removes (pages/plan.py). "Yes" does exactly that. simulated: zypper simulates it first."""
+        if self._cannot_start():
+            return
+        self.show_routine()
+        job = self.make_job()
+        if not job.rows:
+            if not self._tick_rows():
+                self._routine_say(_("Everything is up to date."))
+            return
+        self._routine_say("")
+        if simulated:
+            self._simulate(job)
+            return
+        self._ask_job(job)
+
+    def _ask_job(self, job, parent=None):
+        """The figures of the job (a second or two, in a process of their own), then the window."""
+        if not job.zypper:  # only Flatpak apps, firmware or programs from the web: nothing for zypper to say
+            self._show_plan(job, parent=parent)
+            return
+        self._set_working_out(True)
+        kind, names, args = job.question()
+        self._job_async(forecast.figures, kind, names, args, dict(self.ctx.settings), None, job.clean,
+                        on_done=lambda facts, err: self._plan_ready(job, facts if not err else None, parent))
+
+    def _set_working_out(self, on):
+        self._working_out = on
+        self._plan_labels()
+
+    def _plan_ready(self, job, facts, parent=None):
+        self._set_working_out(False)
+        if self.ctx.runner.busy:
+            self._routine_say(_("Wait until the current command finishes."))
+            return
+        job.facts = facts
+        if facts and facts.get("stuck"):
+            job.leave_out(facts["stuck"])
+        self._show_plan(job, parent=parent)
+
+    def _show_plan(self, job, simulated=False, parent=None):
+        from . import plan
+        self._dup_asking = True  # nothing else may start while the window is open
         try:
-            from .. import operations
-            stamp = operations.rpmdb_stamp()
-        except Exception:
-            stamp = None
-        if stamp is not None and stamp == getattr(self, "_clean_stamp", None) and \
-                getattr(self, "_clean_plan", None) is not None:
+            dlg = plan.PlanDialog(parent or self, plan.update_plan(job, simulated), simulated)
+            key = dlg.exec()
+            dlg.deleteLater()
+        finally:
+            self._dup_asking = False
+        if key == "yes":
+            self.run_job(job, refreshed=simulated)
+        elif key == "parts":
+            self.update_in_parts()
+        else:
+            self._routine_say(_("Nothing has been changed."))
+            if simulated:  # it looked for what is new: the list may have more
+                self.load_updates()
+        self._plan_labels()
+
+    # ------------------------------------------------ "Simulate…": zypper's own answer, in the same window
+    def _simulate(self, job, seen=None):
+        """zypper looks for what is new and simulates the update of the job, then the window shows it. seen: the
+        problems already shown (a problem solved, and simulated again)."""
+        sims = job.simulation()
+        if not sims:
             return
-        self._clean_looking = True
-        box = self._live_clean_box()
-        if box is not None and not getattr(self, "_running", False):
-            self._fill_clean_box(box)
-        run_async(unneeded.plan, dict(self.ctx.settings), not self._clean_wanted(),
-                  on_done=lambda p, err, st=stamp: self._unneeded_seen(p, err, st))
+        title = _("Simulation of the update of the whole computer") if job.names is None else \
+            ngettext("Simulation of the update of the ticked one", "Simulation of the update of the {n} ticked",
+                     len(job.names)).format(n=_n(len(job.names)))
+        if seen is not None:
+            sims = sims[-1:]  # it has just looked for what is new
+        if self.ctx.run(sims, title, on_done=lambda ok: self._job_simulated(job, sims[-1], seen)):
+            self._routine_say(_("Simulating…"))
 
-    def _unneeded_seen(self, p, err, stamp):
-        self._clean_looking = False
-        self._clean_plan = None if err else p
-        self._clean_stamp = None if err else stamp
-        box = self._live_clean_box()
-        if box is not None and not getattr(self, "_running", False):
-            self._fill_clean_box(box)
+    def _job_simulated(self, job, st, seen=None):
+        why = why_not_simulated([st], stopped=getattr(self.ctx.runner, "stopped", False))
+        if why:  # stopped, or no password: zypper's words were cut short, they are not a result
+            self._routine_say(why)
+            return
+        res = parse_dry_run(st.output, source=flow_texts()["source"])
+        view = getattr(getattr(self.ctx, "terminal", None), "view", None)
+        if view is not None:
+            for line in summary_lines(res):
+                view.note(line, "error" if res["problems"] and line.startswith(_("Problem: {text}").split("{")[0])
+                          else "ok")
+        items = self._solvable(res) if res["problems"] else []
+        if items:
+            found = dict(args=tuple(routine.dup_arguments(job.final())[0]), say=self._routine_say,
+                         seen=set(seen or ()), end=lambda: None,
+                         cancel=lambda: self._routine_say(_("Nothing has been changed.")))
+            found["resimulate"] = lambda: self._simulate(job, found["seen"])
+            QTimer.singleShot(0, lambda: self._resolve(items, job=found))
+            return
+        if res["problems"]:
+            self._routine_say(_("zypper found a problem:") + "\n" + "\n".join(res["problems"][:3]), problem=True)
+            return
+        self._routine_say(_("Simulated: nothing has been changed."))
+        kind, names, args = job.question()  # with the new lists: what is left over afterwards, and the restart
+        self._set_working_out(True)
+        self._job_async(forecast.figures, kind, names, args, dict(self.ctx.settings), None, job.clean,
+                        on_done=lambda f, err: self._simulation_ready(job, res, f if not err else None))
 
-    def _clean_start(self, ok, stopped=False):
-        """The routine ended (its last step, or "Update in parts"): what is no longer needed now, then its removal,
-        then the rest of the end of the routine (_routine_done with cleaned). After an update that failed or was
-        stopped, only the packages kept for it are unlocked: what needs them may not have been updated."""
+    def _simulation_ready(self, job, res, more):
+        self._set_working_out(False)
+        job.facts = updatejob.from_simulation(res, more)
+        self._show_plan(job, simulated=True)
+
+    # ------------------------------------------------ the run
+    def run_routine(self):
+        """The whole routine now, without asking (the window has asked, or a question of its own comes)."""
+        self.show_routine()
+        self.run_job(self.make_job(everything=True))
+
+    def run_job(self, job, refreshed=False):
+        """Do what the window said. refreshed: zypper has just looked for what is new (the simulation), so it starts at
+        the next step."""
+        if self.ctx.runner.busy or self._flow_busy() or self._running:
+            self._routine_say(_("Wait until the current command finishes."))
+            return
+        # The usual routine downloads the whole update first ('dup -d'), so it all must fit at once: when the disk is
+        # clearly too full, it asks (statvfs only, at once).
+        if job.names is None and routine.split_for_parts(self.steps) is not None:
+            try:
+                low = diskspace.routine_low()[0]
+            except Exception:
+                low = False
+            if low:
+                self._routine_asking = True
+                self._routine_say(_("Looking at the free space…"))
+                run_async(diskspace.routine_space, on_done=lambda info, err: self._routine_space(job, info, err))
+                return
+        self._start_job(job, refreshed)
+
+    def _routine_space(self, job, info, err):
+        self._routine_asking = False
+        self._routine_say("")
+        if self.ctx.runner.busy:
+            self._routine_say(_("Wait until the current command finishes."))
+            return
+        if err or not info or not info["low"]:
+            self._start_job(job)  # the check is a help: when it cannot tell, the routine runs as always
+            return
+        split = routine.split_for_parts(self.steps)
+        args, _lic = routine.dup_arguments(split["dup"])
+        first = [st.display() for st in split["pre"]] + [
+            Step("zypper", ["--xmlout", "-n", *args, "--dry-run"], lang="C", capture=True).display()]
+        cleaning = free_steps(info["free"])
+        dlg = routine_question(self, info, job.steps + job.extra, first, cleaning, distro.kind())
+        key = dlg.exec()
+        dlg.deleteLater()
+        if key == "usual":
+            self._start_job(job)
+        elif key == "parts":
+            self._routine_in_parts(split, job)
+        elif key == "free":
+            self.ctx.run(cleaning, _("Free up space"), on_done=lambda ok: self._routine_freed(cleaning, job))
+        else:
+            self._routine_say(_("The routine did not run."))
+
+    def _job_words(self, job):
+        """The job in words, for the band at the top, the terminal and the history."""
+        if job is None or job.whole or job.names is None and not job.rows:
+            return _("Updating the whole computer")
+        if len(job.rows) == 1 and len(job.rows[0]["name"]) <= 24:
+            return _("Updating {name}").format(name=job.rows[0]["name"])
+        return ngettext("Updating the ticked one", "Updating the {n} ticked", len(job.rows)).format(n=_n(len(job.rows)))
+
+    def _start_job(self, job, refreshed=False):
+        steps = job.run_steps(refreshed)
+        # the servers tested before the first step that downloads (Settings › Downloads), when it downloads enough
+        size = (job.facts or {}).get("download")
+        if job.names is None or len(job.names) >= mirrors.QUEUE_NAMES or (size or 0) >= WORTH_TESTING:
+            steps = mirrors.insert(steps, self.ctx.settings, None, _("before the update"))
+        self._start_steps(steps, job, self._job_words(job))
+
+    def _start_steps(self, steps, job, title, on_done=None):
+        """Run these steps as the job (the whole update, the ticked ones, an update in parts), with the boxes of the
+        band for all of it: its steps, the programs from the web, what is no longer needed."""
+        self._job, self.run_steps = job, list(steps)
+        self._run_web = list(job.web)
+        self._reboot_needed = False
+        self._routine_say("")
+        self._running = True  # before ctx.run: the run may end inside it (no helper, no password)
+        self._set_phases(self.run_steps, job)
+        self._plan_labels()
+        done = on_done or self._routine_done
+        if not steps:  # nothing for zypper to do, only the programs from the web
+            QTimer.singleShot(0, lambda: done(True))
+        elif not self.ctx.run(self.run_steps, title, on_done=done):
+            self._run_web = []
+            self._end_job()
+
+    def _strip(self):
+        return getattr(self.ctx, "workstrip", None)
+
+    def _set_phases(self, steps, job, current=0):
+        """The boxes of the band for the whole job, also for what comes in runs of their own after its steps."""
+        strip = self._strip()
+        if strip is None:
+            return
+        names = []
+        for st in steps:
+            name = workstrip.phase_name(st)
+            if name is None:
+                continue  # it goes with the step before it
+            if name not in names:
+                names.append(name)
+            st.phase = name
+        if job.web:
+            names.append(updatejob.web_name(job.web))
+        if job.clean or unneeded.promised(self.ctx.settings):
+            names.append(updatejob.clean_name())
+        self._phases = names
+        strip.set_plan(names, current=current, title=self._job_words(job))
+
+    def _phase(self, name):
+        """The index of a box of the band, or None."""
+        names = getattr(self, "_phases", None) or []
+        return names.index(name) if name in names else None
+
+    def _hold(self, name, text):
+        """Between two runs of the job (a download of Zypp Desk's own, a look at what is left over): the band stays at
+        the top, at this box, and says what is being done."""
+        strip = self._strip()
+        if strip is not None and hasattr(strip, "hold"):
+            strip.hold(text, self._phase(name))
+
+    def _end_job(self):
+        """The job is over: the buttons come back, and the band goes."""
+        self._running = self._cleaning = self._webbing = False
+        self._job = None
+        strip = self._strip()
+        if strip is not None:
+            strip.clear_plan()
+            if not self.ctx.runner.busy:
+                strip.end()
+        self._plan_labels()
+
+    def _step_finished(self, i, code):
+        if not self._running or self._cleaning or self._webbing or i >= len(self.run_steps):
+            return
+        st = self.run_steps[i]
+        if code == routine.REBOOT_NEEDED and st.program == "zypper":
+            self._reboot_needed = True  # said at the end (a part of an update in parts too)
+        self._info_exit(i, st, code)
+
+    def _info_exit(self, i, st, code):
+        """A zypper step of the routine ended with 102 or 103 (routine.info_exit): zypper did its work, so it counts
+        as done and the routine goes on, as '&&' would after a success. With 103 a patch updated zypper itself,
+        and zypper asks to run the same command once more to install the rest: Zypp Desk runs it once more, right
+        after it. This runs before the runner looks at the next step. True when it was one of them."""
+        kind = routine.info_exit(st, code)
+        if kind is None or st.state not in ("failed", "done"):  # done: a runner that already counts them as success
+            return False
+        runner = self.ctx.runner
+        st.state = "done"
+        runner.last_ok = True
+        view = getattr(getattr(self.ctx, "terminal", None), "view", None)
+        if kind == "reboot":
+            self._reboot_needed = True
+            text = _("Exit code 102 is not an error: zypper did its work and says that the computer must be "
+                     "restarted. The routine goes on.")
+        elif getattr(st, "again", False) or not (0 <= i < len(runner.steps) and runner.steps[i] is st):
+            text = _("Exit code 103 is not an error: a patch updated zypper itself again. Run the routine once "
+                     "more later to install the rest.")
+        else:
+            again = _copy(st)
+            again.again = True
+            again.cond = "success"
+            runner.steps.insert(i + 1, again)  # the runner takes its next step from this list
+            if self.run_steps is not runner.steps:
+                self.run_steps.insert(i + 1, again)
+            text = _("Exit code 103 is not an error: a patch updated zypper itself, and zypper asks to run the same "
+                     "command once more to install the rest. Zypp Desk runs it again now.")
+        if view is not None:
+            view.note(text, "info")
+        return True
+
+    def _routine_done(self, ok, stage="steps"):
+        """The job's steps ended; then, each in its turn: the ticked programs from the web, the removal of what nothing
+        needs any more, and the end. stage: what has just ended ("steps", "web", "clean")."""
+        if stage == "steps":
+            runner_stopped = bool(getattr(self.ctx.runner, "stopped", False))
+            self._job_stopped = runner_stopped
+            # a dependency problem zypper does not solve alone with -n: the problem window, then the job goes on
+            at = None if ok or runner_stopped else self._problem_step()
+            if at is not None:
+                web, self._run_web = self._run_web, []
+                QTimer.singleShot(0, lambda: self._routine_problem(at, web, self._reboot_needed))
+                return
+            self._job_ok = ok
+            web, self._run_web = self._run_web, []
+            if web and not runner_stopped:
+                self._web_start(web)
+                return
+        elif stage == "web":
+            self._webbing = False
+            self._job_stopped = self._job_stopped or bool(getattr(self.ctx.runner, "stopped", False))
+        ok, stopped = self._job_ok, self._job_stopped
+        if stage != "clean":
+            # after an update that went well, the removal; after one that failed or was stopped, only the packages kept
+            # for it are unlocked (a lock must not stay forgotten)
+            if ok and not stopped and self._clean_wanted() or unneeded.promised(self.ctx.settings):
+                self._clean_start(ok and not stopped, stopped, lambda: self._routine_done(ok, "clean"))
+                return
+        job = self._job
+        self._end_job()
+        if stopped:
+            text = _("Stopped: the steps after it did not run.")
+        elif not ok:
+            text = _("The update stopped with errors: look at the terminal.")
+        else:
+            text = _("The whole computer is up to date.") if job is None or job.whole else _("Updated.")
+        said, self._clean_said = getattr(self, "_clean_said", ""), ""
+        if said:
+            text += " " + said
+        if self._reboot_needed:
+            text += " " + _("zypper says that the computer must be restarted.")
+        self._routine_say(text, problem=not ok and not stopped)
+        after, self._after_clean = getattr(self, "_after_clean", None), None
+        if after is not None:
+            after()
+        if ok and self.ctx.settings["after_routine_check_restart"]:
+            run_async(backend.processes_using_deleted_files, on_done=self._ps_done)
+        self._after_change()  # what it updated is not waiting any more: the list (and the tray) look again
+
+    # ------------------------------------------------ the ticked programs from the web
+    def _web_start(self, web):
+        """Downloaded and checked now, one after the other (a file nobody signed asks first), then installed: the
+        window has already said it. Only them: what you had prepared in the bar stays there."""
+        self._webbing = True
+        self._hold(updatejob.web_name(web), ngettext("Downloading and checking {names}…",
+                                                      "Downloading and checking {names}…", len(web)).format(
+            names=join_list(web)))
+        self.ctx.pages["websources"].get_new_versions(web, on_finished=lambda: self._web_ready(web))
+
+    def _web_ready(self, web):
+        from ..txqueue import is_file_target
+        acts = [a for a in self.ctx.queue.of("install")
+                if is_file_target(a.target, a.opts) and a.opts.get("package") in set(web)]
+        if not acts or self.ctx.runner.busy:
+            self._routine_done(True, "web")  # none was accepted, or none could be downloaded: the terminal says why
+            return
+        for a in acts:
+            a.optional = True  # when only one of these fails, the notice at the end is not red
+        if not self.ctx.apply_only(acts, self._job_words(self._job), phase=updatejob.web_name(web),
+                                   on_done=lambda ok: self._routine_done(ok, "web")):
+            self._routine_done(False, "web")
+
+    # ------------------------------------------------ at the end, remove what is no longer needed (unneeded.py)
+    def clean_up(self, then):
+        """The same, after other changes that updated something ("Do it now…" of the bar): then() when it ends."""
+        if not self._clean_wanted():
+            then()
+            return
+        self._clean_start(True, False, then)
+
+    def _clean_start(self, ok, stopped, then):
+        """What is no longer needed now, then its removal, then then(). After an update that failed or was stopped,
+        only the packages kept for it are unlocked: what needs them may not have been updated."""
         self._cleaning = True
-        self._clean_said = ""
-        self._clean_why_not = (_("did not run: you stopped the routine") if stopped else
-                               _("did not run: the update did not end well")) if not ok else ""
-        box = self._live_clean_box()
+        self._clean_said, self._clean_then = "", then
+        self._plan_labels()
         if not ok:
             p = dict(remove=[], kept=[], unlock=list(dict.fromkeys(unneeded.promised(self.ctx.settings))),
                      how="together")
             QTimer.singleShot(0, lambda: self._clean_planned(ok, p, None))
             return
-        if box is not None:
-            box.set_state("running", _("looking at what is no longer needed…"))
-        self._routine_say(_("Looking at what is no longer needed…"))
+        self._hold(updatejob.clean_name(), _("Looking at what is no longer needed…"))
         run_async(unneeded.plan, dict(self.ctx.settings), not self._clean_wanted(),
                   on_done=lambda p, err: self._clean_planned(ok, p, err))
 
@@ -2206,18 +1974,15 @@ class UpdatesPage(Page):
         if err is not None or p is None:
             text = _("Zypp Desk could not look at what is no longer needed: {error}").format(error=err)
             view.note(text, "error")
-            self._clean_mark("failed", _("could not look: nothing was removed"))
             self._clean_said = text
-            self._clean_finish(ok)
+            self._clean_finish()
             return
         for k in p.get("kept") or []:
             if k["name"] in set(unneeded.promised(self.ctx.settings)) | set(self.ctx.settings.get("auto_deps") or []):
                 view.note(_("{name} stays: {why}.").format(name=k["name"], why=k["why"]), "info")
         steps = unneeded.steps(p)
         if not steps:
-            why_not = getattr(self, "_clean_why_not", "")
-            self._clean_mark(*(("skipped", why_not) if why_not else ("done", _("nothing was left over"))))
-            self._clean_finish(ok)
+            self._clean_finish(looked=ok)
             return
         if not ok and p.get("unlock"):
             view.note(_("The update did not end, so nothing is removed. Zypp Desk only takes away the lock it had "
@@ -2237,12 +2002,12 @@ class UpdatesPage(Page):
         for st in steps:
             # not the update itself: when only this fails, the notice at the end is not red, and says it by name
             st.optional = True
-            st.notice_name = unneeded.phase()
-        if not self.ctx.run(steps, unneeded.box_title(), on_done=lambda ok2: self._clean_ran(ok, p, steps)):
-            self._clean_mark("failed", _("did not run"))
-            self._clean_finish(ok)
+            st.cleaning = True  # the notice says what went because nothing needed it
+            st.notice_name = st.phase = updatejob.clean_name()
+        if not self.ctx.run(steps, unneeded.box_title(), on_done=lambda ok2: self._clean_ran(p, steps)):
+            self._clean_finish()
 
-    def _clean_ran(self, ok, p, steps):
+    def _clean_ran(self, p, steps):
         removed, unlocked = [], []
         for st in steps:
             if st.state != "done":
@@ -2252,177 +2017,195 @@ class UpdatesPage(Page):
             else:
                 removed += unneeded.removed_by(st)
         unneeded.forget(self.ctx.settings, removed, unlocked)
-        self._clean_plan = None
         n = len(removed)
         size = sum(r.get("size") or 0 for r in p.get("remove") or [] if r["name"] in set(removed))
         if n:
-            words = (ngettext("removed {n} package that was no longer needed ({size})",
-                              "removed {n} packages that were no longer needed ({size})", n) if size else
-                     ngettext("removed {n} package that was no longer needed",
-                              "removed {n} packages that were no longer needed", n)).format(n=n, size=human_size(size))
-            self._clean_mark("done", _("done: {what}").format(what=words))
             self._clean_said = (ngettext("Removed {n} package that was no longer needed ({size}).",
                                          "Removed {n} packages that were no longer needed ({size}).", n) if size else
                                 ngettext("Removed {n} package that was no longer needed.",
                                          "Removed {n} packages that were no longer needed.", n)).format(
                 n=n, size=human_size(size))
         elif p.get("remove"):
-            self._clean_mark("failed", _("zypper did not remove them: look at the terminal"))
             self._clean_said = _("What was no longer needed was not removed: look at the terminal.")
-        else:
-            why_not = getattr(self, "_clean_why_not", "")
-            self._clean_mark(*(("skipped", why_not) if why_not else ("done", _("nothing was left over"))))
-        self._clean_finish(ok)
+        self._clean_finish(looked=bool(n) and n == len(p.get("remove") or []))
 
-    def _clean_finish(self, ok):
+    def _clean_finish(self, looked=False):
+        """looked: it was looked at, and nothing that is not needed stays (the notice at the end says "clean")."""
+        notice = getattr(self.ctx, "_job", None)
+        if looked and notice is not None:
+            notice.cleaned = True
         self._cleaning = False
-        self._routine_done(ok, cleaned=True)
+        then, self._clean_then = self._clean_then, None
+        then()
 
-    def _run_label(self, emit=True):
-        """"Update everything (4)…": how many rows of the list it updates. The routine updates every row of the
-        kinds it knows, ticked or not; after it, the ticked rows it does not update (extra_rows). When the number
-        changes, the Home page hears it (counted), unless emit is False (the list is filling: it says it then)."""
-        if not hasattr(self, "up_list"):
+    # ------------------------------------------------ a step of the routine stopped on a dependency problem
+    # The routine runs its update with -n, and zypper stops (exit code 4) on a problem it cannot solve alone: a
+    # locked package that a new version needs, for example. Instead of "look at the terminal", the step is
+    # simulated to read the problem, and the problem window opens, as in "Update in parts…": what you choose runs
+    # at once, the step is simulated again, and the routine goes on from that step with the steps that were left
+    # (and what is ticked). Closing the window stops the routine: nothing was installed.
+    def _problem_step(self):
+        """The index of the routine's step that stopped on what may be a dependency problem: a zypper dup or
+        update that ended with exit code 4. None otherwise."""
+        for i, st in enumerate(self.run_steps):  # a refresh that failed before it (one repository down) does not matter
+            if getattr(st, "state", "") == "failed" and st.program == "zypper" \
+                    and routine._sub_args(st)[0] in ("dup", "dist-upgrade", "up", "update") \
+                    and st.code == routine.PROBLEM_EXIT:
+                return i
+        return None
+
+    def _routine_problem(self, i, web, reboot):
+        st, upd = self.run_steps[i], self._job
+        args, _lic = routine.dup_arguments(st)
+        rest = [_copy(x) for x in self.run_steps[i:]]
+        rest[0].cond = "always"  # the first step of the run that goes on
+        job = dict(args=tuple(args), say=self._routine_say, rest=rest, web=web, reboot=reboot, resolved=False, upd=upd,
+                   apply_label=_("Do it now and carry on with the routine"),
+                   note=_("The routine stopped before installing anything. What you choose here is done at once "
+                          "(with the administrator password); then Zypp Desk simulates again and the routine goes "
+                          "on with the steps that were left."),
+                   cancel=lambda: self._routine_say(_("The routine was stopped: nothing has been installed.")))
+        job["end"] = lambda: self._routine_problem_end(job)
+        strip = self._strip()
+        if strip is not None:  # what runs until it goes on counts in the box of the step that stopped
+            strip.plan_at(self._phase(st.phase) or 0)
+
+        def again():
+            self._routine_problem_sim(job, again=True)
+        # the chosen solution did not run (no password): the routine ends here (MainWindow._solutions_done)
+        again.on_fail = lambda: self._job_end(job, _("The chosen solution did not run: nothing has been installed."))
+        job["resimulate"] = again
+        self._dup_asking = True  # nothing else may start meanwhile (_flow_busy)
+        self._routine_say(_("zypper found a problem it cannot solve on its own. Zypp Desk is reading it: choose a "
+                            "solution in the window, it is done at once and the routine goes on. Nothing has been "
+                            "installed."), problem=True)
+        self._routine_problem_sim(job)
+
+    def _routine_resume(self, job):
+        """After the chosen solutions, the simulation has no problem: the routine goes on from the step that
+        stopped, in a new run; the boxes of the band go on from there."""
+        self._dup_asking = False
+        self._routine_say(job.get("auto_note") or "")
+        self.run_steps = list(job["rest"])
+        self._run_web = list(job["web"])
+        self._reboot_needed = job["reboot"]
+        if not self.ctx.run(self.run_steps, self._job_words(job["upd"]), on_done=self._routine_done):
+            self._run_web = []
+            self._end_job()
+            self._routine_say(_("The routine stopped with errors: look at the terminal."))
+
+    def _routine_problem_end(self, job):
+        """The routine does not go on (the window was closed, the problem has no solution here, no password)."""
+        self._dup_asking = False
+        said = self.result_lbl.text()
+        self._end_job()
+        self._routine_say(said, problem=not job.get("other"))
+        self._after_change()  # the refresh before it, and maybe a chosen solution, changed what there is
+
+    # ------------------------------------------------ in parts
+    def update_in_parts(self):
+        """"Do it in parts…": the routine with its update split into the number of parts you choose, whatever the
+        free space: the refresh, the simulation, and the question (parts_question). Each part is checked with a
+        simulation before it runs. Always the whole system."""
+        if self.ctx.runner.busy or self._flow_busy() or self._running:
+            self._routine_say(_("Wait until the current command finishes."))
             return
+        self.show_routine()
+        split = routine.split_for_parts(self.steps) if self.steps else None
+        if split is None:
+            self._routine_say(flow_texts()["no_final"])  # (on Leap, “zypper update”)
+            return
+        self._routine_in_parts(split, self.make_job(everything=True), choose=True)
+
+    @staticmethod
+    def _extras_words(rows):
+        """["2 Flatpak apps", "1 program from the web"]: what is updated after the routine, for the questions."""
+        out = []
+        n = sum(1 for r in rows if r["kind"] == "flatpak")
+        if n:
+            out.append(ngettext("{n} Flatpak app", "{n} Flatpak apps", n).format(n=n))
+        n = sum(1 for r in rows if r["kind"] == "firmware")
+        if n:
+            out.append(ngettext("{n} firmware update", "{n} firmware updates", n).format(n=n))
+        n = sum(1 for r in rows if r["kind"] == "web")
+        if n:
+            out.append(ngettext("{n} program from the web", "{n} programs from the web", n).format(n=n))
+        return out
+
+    def _routine_in_parts(self, split, upd, choose=False):
+        """This run only: the refresh steps of the routine, then the same flow as the dup window with the
+        routine's own dup (simulate, plan the parts, check them, ask), then the rest of the routine. choose
+        ("Do it in parts…"): whatever the free space, you choose the number of parts first, and each part is
+        checked after that. upd: the updatejob.UpdateJob (what comes after the routine)."""
+        args, lic = routine.dup_arguments(split["dup"])
+        dup = split["dup"]
         kinds = self.routine_kinds()
-        n = sum(1 for row, on in self._tick_rows()
-                if row["kind"] in kinds or (on and row["kind"] in ("flatpak", "firmware", "web")))
-        self.run_btn.setText(_("Update everything ({n})…").format(n=_n(n)) if n else _("Update everything…"))
-        last = getattr(self, "_counted_last", None)
-        if last is not None and last.get("run") != n:
-            last["run"] = n
-            if emit and not last.get("busy"):
-                self.counted.emit(dict(last))
-
-    def _restore_band(self):
-        """After a run in parts (or its question), the band shows the saved routine again: what this run did is in
-        the terminal and in the line under the band. Also after a run during which the routine changed."""
-        if (getattr(self, "_band_custom", False) or getattr(self, "_band_stale", False)) \
-                and not getattr(self, "_running", False):
-            self.show_routine()
-
-    # ------------------------------------------------ (2.0.1, huma M5) the arrow of "Update everything"
-    # Its entries are asked of the menu each time, never kept (as pkgdetails.a_dl_rpm): with PySide6 6.12 a kept
-    # Python object of a menu entry can die while the entry is still there.
-    @property
-    def dup_act(self):
-        """"Simulate it first…": the window of the whole update (zypper dup --dry-run; zypper update on Leap)."""
-        return self.more_menu.actions()[0]
-
-    @property
-    def parts_act(self):
-        """"Update in parts…"."""
-        return self.more_menu.actions()[1]
-
-    def _open_more(self):
-        """The menu of the green button's arrow: "Simulate it first…" and "Update in parts…", under the button,
-        at its right edge. (Each says to wait itself when something runs; during the routine the arrow is hidden
-        with the button.)"""
-        self.more_menu.adjustSize()
-        at = QPoint(self.run_split.width() - self.more_menu.sizeHint().width(), self.run_split.height())
-        self.more_menu.popup(self.run_split.mapToGlobal(at))
-
-    # ------------------------------------------------ (2.0.1, huma M6) the band folds while the terminal shows
-    def _terminal_open(self):
-        t = getattr(self.ctx, "terminal", None)
-        return isinstance(t, QWidget) and shiboken6.isValid(t) and not t.isHidden()
-
-    def _toggle_fold(self):
-        """"Show it ▾" (the whole band, while the terminal shows) and "Fold it ▴" (one line again)."""
-        self._unfolded = not self._unfolded
-        self._fold_apply()
-
-    def _fold_apply(self):
-        """While the terminal shows, the band of the routine (its boxes, the link to Settings, the last result) and
-        the bands under it (the new Tumbleweed, a newer Leap) fold into the band's first line: its title, what they
-        say in short (_fold_text), "Show it ▾" and the green button. The list keeps its room. When the terminal
-        hides, everything is whole again; when it shows again, it folds again."""
-        if getattr(self, "_fold_busy", False) or not shiboken6.isValid(self) or not hasattr(self, "_fold_timer"):
+        what = self._extras_words([r for r in upd.rows if r["kind"] not in kinds and r["kind"] != "repo"])
+        job = dict(args=tuple(args), now=_copy(dup),
+                   download=Step(dup.program, [*dup.args, "--download-only"], cond=dup.cond, strict=dup.strict),
+                   opts=heaps.update_options(args, lic), parent=self, say=self._routine_say, post=split["post"],
+                   done=self._routine_done, routine=True, end=self._parts_end, upd=upd,
+                   cancel=lambda: self._routine_say(_("The repositories were refreshed; nothing else has been "
+                                                      "changed.")), choose=choose,
+                   extra=[_copy(st) for st in upd.extra], web=list(upd.web), what=what)
+        job["resimulate"] = lambda: self._routine_simulate(job)
+        if not split["pre"]:
+            self._routine_simulate(job)
             return
-        self._fold_busy = True
-        try:
-            term = self._terminal_open()
-            if not term:
-                self._unfolded = False  # the next time the terminal shows, the band folds again
-            folded = term and not self._unfolded
-            self._folded = folded
-            self.band_body.setVisible(not folded)
-            # an empty container would still take the page's spacing
-            self.news_host.setVisible(not folded and (not self.tw_band.isHidden() or not self.leap_band.isHidden()))
-            self.fold_lbl.setVisible(folded)
-            self.fold_btn.setVisible(term)
-            if folded:
-                self.fold_btn.setText(_("Show it ▾"))
-                self.fold_btn.setToolTip(_("Shows the whole band of your routine again, and the bands under it. While "
-                                           "the terminal is open they fold into this line, so that the list keeps "
-                                           "its room. Nothing changes."))
-            else:
-                self.fold_btn.setText(_("Fold it ▴"))
-                self.fold_btn.setToolTip(_("Folds the band of your routine into one line again while the terminal "
-                                           "is open, so that the list has more room. Nothing changes."))
-            self._head.setStretchFactor(self._head_btns, 0 if folded else 1)
-            # one line: the title in the middle of it, as the short words; whole, at the top (the buttons may wrap)
-            align = Qt.AlignmentFlag.AlignVCenter if folded else Qt.AlignmentFlag.AlignTop
-            for wdg in (self.routine_lbl, self._head_info):
-                self._head.setAlignment(wdg, align)
-            if folded:
-                self._fold_text()
-                self._fold_timer.start()
-            else:
-                self._fold_timer.stop()
-        finally:
-            self._fold_busy = False
+        pre = [_copy(st) for st in split["pre"]]
+        for st in pre:
+            st.phase = updatejob.refresh_name()
+        self.run_steps = pre
+        self._routine_say("")
+        self._running = True
+        self._plan_labels()
+        if not self.ctx.run(pre, _("Looking for what is new"),
+                            on_done=lambda ok: self._routine_pre_done(job, pre, split["join"], ok)):
+            self._end_job()
 
-    def _fold_text(self):
-        """The folded band as a thin bar: one piece for each box of the routine (and the extra ones), with its name
-        under it. Done: green, with ✓; the one that runs: its name in bold with its count, green as far as its box
-        is filled (or a piece that keeps moving); still to come: grey. Its tooltip says it in words, with the new
-        Tumbleweed (or a newer Leap), which folds away too."""
-        if not getattr(self, "_folded", False) or not shiboken6.isValid(self.fold_lbl):
+    def _parts_end(self):
+        """An update in parts that did not run (the question said no, a problem): the list looks again, as the
+        repositories were refreshed."""
+        if self._running:
+            self._end_job()
+        self.load_updates()
+
+    def _routine_pre_done(self, job, pre, join, ok):
+        self._running = False
+        self._plan_labels()
+        if getattr(self.ctx.runner, "stopped", False) or any(st.code in (126, 127) for st in pre):
+            self._job_end(job, _("The routine was stopped: the steps after it did not run."))
             return
-        bar = self.fold_lbl
-        boxes = [self.strip.itemAt(i).widget() for i in range(self.strip.count())]
-        boxes = [b for b in boxes if isinstance(b, StepBox) and shiboken6.isValid(b) and not b.isHidden()]
-        running = getattr(self, "_running", False)
-        self._fold_timer.setInterval(150 if running else 800)
-        phases, words = [], []
-        for b in boxes:
-            ph = workstrip.Phase(b.title_lbl.text().replace("\n", " "))
-            state = b.state if b.state in ("running", "done", "failed") else "pending"
-            if state == "running" and not running:
-                state = "pending"
-            ph.state = state
-            said = b.state_lbl.text() if b.state_lbl.textFormat() != Qt.TextFormat.RichText else ""
-            if state == "running":
-                ph.frac = b._fill
-                ph.count = said.replace("\n", " ")
-            phases.append(ph)
-        cur = next((i for i, ph in enumerate(phases) if ph.state == "running"), None)
-        if cur is not None:
-            step = _("Step {i} of {n}: {step}").format(i=cur + 1, n=len(phases), step=phases[cur].name)
-            words.append(f"{step} · {phases[cur].count}" if phases[cur].count else step)
-        elif not self.result_lbl.isHidden() and self.result_lbl.text():
-            words.append(self.result_lbl.text())
+        if not ok and join == "success":
+            self._job_end(job, _("The routine stopped with errors: look at the terminal."))
+            return
+        QTimer.singleShot(0, lambda: self._routine_simulate(job))
+
+    def _run_job(self, job, steps, title, parts=0):
+        """The chosen steps, then the rest of the routine and what is ticked that it does not update (when it is
+        the routine's job: the programs from the web are downloaded when it ends). parts: how many of the steps
+        are parts of an update in parts (for the message when one of them stops)."""
+        chain = [_copy(st) for st in list(steps) + self._job_after(job)]
+        if chain:
+            chain[0].cond = "always"  # nothing before it in this run
+        part_steps = chain[:parts]
+        # the servers tested before the first step that downloads (Settings › Downloads)
+        chain = mirrors.insert(chain, self.ctx.settings, None,  # every repository: the list may be old
+                               _("before “Update in parts”") if parts else _("before the update"))
+        job["say"]("")  # "Looking at the free space…" and the like are over: the terminal says what runs
+
+        def done(ok):
+            job["done"](ok)
+            if parts and not ok:
+                if self._cleaning:  # the end waits for the unlock of what was kept: said after it
+                    self._after_clean = lambda: self._parts_stopped(job, part_steps)
+                else:
+                    self._parts_stopped(job, part_steps)
+
+        if job["routine"]:
+            self._start_steps(chain, job["upd"], self._job_words(job["upd"]), on_done=done)
         else:
-            words.append(" → ".join(ph.name for ph in phases) if phases else self.routine_text())
-        if not self.tw_band.isHidden() and self.tw_band.title.text():
-            words.append(self.tw_band.title.text())
-        if not self.leap_band.isHidden() and self.leap_title.text():
-            words.append(self.leap_title.text())
-        text = "\n".join(w.replace("\n", " ") for w in words if w)
-        old = [(p.name, p.state, p.frac, p.count) for p in bar.phases]
-        bar.phases = phases
-        if bar.moving():
-            bar.t += self._fold_timer.interval() / 1000
-        if old != [(p.name, p.state, p.frac, p.count) for p in phases] or bar.moving():
-            bar.update()
-        if text != bar.toolTip():
-            bar.setToolTip(text)
-            bar.setAccessibleDescription(text)
-
-    def fold_words(self):
-        """What the folded bar says, in words (its tooltip): for the tests and the screen reader."""
-        return self.fold_lbl.toolTip()
+            self.ctx.run(chain, title, on_done=done)
 
     def edit_routine(self):
         """(2.0) The routine is changed in one place: Settings › The routine."""
@@ -2459,67 +2242,6 @@ class UpdatesPage(Page):
             on_done(result, err)
         run_async(fn, *args, on_done=done)
 
-    def _set_running(self, running):
-        """The buttons of the routine band while it runs (Stop takes the place of Run) and after. "Will stop after
-        this step" goes back to "Stop after this step" when a run starts or ends; _stop_asked (pressed during this
-        run) is reset only when the next run starts, so that the end of the run can still read it."""
-        self._running = running
-        strip = getattr(self.ctx, "workstrip", None)
-        if running and strip is not None and not getattr(self, "_fill_linked", False):
-            self._fill_linked = True
-            strip.step_progress.connect(self._step_fill)
-        if running:
-            self._stop_asked = False
-            self._reboot_needed = False
-            self.result_lbl.setStyleSheet("")  # orange only after a routine stopped on a problem
-        self.run_btn.setVisible(not running)
-        self.run_split.setVisible(not running)  # its arrow too: nothing else to start while the routine runs
-        self.stop_btn.setText(_("Stop after this step"))
-        self.stop_btn.setStyleSheet("")
-        self.stop_btn.setVisible(running)
-        self.stop_btn.setEnabled(running)
-        self.edit_btn.setEnabled(not running)
-        self.parts_act.setEnabled(not running)
-        self.dup_act.setEnabled(not running)
-        self._fold_text()
-
-    def stop_after_step(self):
-        """'Stop after this step': the runner stops after the step that runs now. The button shows it at once (a
-        disabled orange "Will stop after this step"), the terminal says what will not run, and so does the band."""
-        if not self.ctx.runner.busy and not getattr(self, "_running", False):
-            return
-        self.ctx.runner.stop_after_current()
-        self._stop_asked = True
-        self.stop_btn.setEnabled(False)
-        self.stop_btn.setText(_("Will stop after this step"))
-        self.stop_btn.setStyleSheet(STOPPING_CSS)
-        steps = list(getattr(self, "run_steps", None) or [])
-        cur = getattr(self.ctx.runner, "index", -1)
-        if not isinstance(cur, int) or not 0 <= cur < len(steps):
-            cur = getattr(self, "_cur_step", 0)
-        rest = [st for st in steps[cur + 1:] if getattr(st, "state", "pending") not in ("done", "failed")]
-        if rest:
-            first = rest[0].display()
-            if getattr(rest[0], "band_title", None):  # a step of Zypp Desk's own (the servers' test): its name
-                first = _("“{step}”").format(step=rest[0].band_title)
-            if len(rest) == 1:
-                text = _("When this step ends, Zypp Desk stops: {command} will not run.").format(command=first)
-            else:
-                more = len(rest) - 1
-                text = ngettext("When this step ends, Zypp Desk stops: {command} and {n} more step will not run.",
-                                "When this step ends, Zypp Desk stops: {command} and {n} more steps will not run.",
-                                more).format(command=first, n=more)
-        elif self._in_pre:
-            text = _("When this step ends, Zypp Desk stops: the update will not be simulated or run.")
-        else:
-            text = _("This is the last step: when it ends, nothing else runs.")
-        try:
-            self.ctx.terminal.view.note(text, "info")
-        except AttributeError:  # a window without a terminal (tests)
-            pass
-        for box in self.boxes[cur + 1:]:
-            box.set_state("stopping", _("will not run"))
-
     def _flow_busy(self):
         """An update is on its way to its question: simulated, and now the free space is measured or the parts
         are checked. Nothing else may start meanwhile: the question would be dropped."""
@@ -2542,289 +2264,12 @@ class UpdatesPage(Page):
                 kinds.add("firmware")
         return kinds
 
-    def tick_scope(self):
-        """(ticked rows, unticked rows the routine would update anyway): what "Update everything" does beyond
-        the ticks."""
-        kinds = self.routine_kinds()
-        ticked, beyond = [], []
-        for row, on in self._tick_rows():
-            if on:
-                ticked.append(row)
-            elif row["kind"] in kinds:
-                beyond.append(row)
-        return ticked, beyond
-
-    def update_everything(self):
-        """The green button of the band. The routine updates the whole system: when some rows are ticked and it
-        would also update rows you unticked, it asks first (Enter: "Not yet"), and offers to update only the ticked
-        ones through the queue. With every row ticked, or none, it runs as always."""
-        if self.ctx.runner.busy or self._flow_busy():
-            self.run_routine()  # it says to wait
-            return
-        self.show_routine()
-        ticked, beyond = self.tick_scope()
-        if ticked and beyond:
-            key = self._ask_whole(ticked, beyond)
-            if key == "only":
-                self.queue_ticked(apply=True)
-                return
-            if key != "all":
-                self.result_lbl.setText(_("Nothing has been changed."))
-                self.result_lbl.show()
-                return
-        self.run_routine()
-
-    def update_in_parts(self):
-        """"Update in parts…": the routine with its update split into the number of parts you choose, whatever the
-        free space. Like "Update everything…" it asks first when rows are unticked; then the refresh, the
-        simulation, and the question (parts_question). Each part is checked with a simulation before it runs."""
-        if self.ctx.runner.busy or self._flow_busy():
-            self.run_routine()  # it says to wait
-            return
-        self.show_routine()
-        split = routine.split_for_parts(self.steps) if self.steps else None
-        if split is None:
-            self.result_lbl.setText(flow_texts()["no_final"])  # (on Leap, “zypper update”)
-            self.result_lbl.show()
-            return
-        ticked, beyond = self.tick_scope()
-        if ticked and beyond:
-            key = self._ask_whole(ticked, beyond)
-            if key == "only":
-                self.queue_ticked(apply=True)
-                return
-            if key != "all":
-                self.result_lbl.setText(_("Nothing has been changed."))
-                self.result_lbl.show()
-                return
-        self._routine_in_parts(split, choose=True)
-
-    def _ask_whole(self, ticked, beyond):
-        """"Update the whole system?": what the routine does beyond the ticks. 'no', 'only', 'all' or None."""
-        kinds = self.routine_kinds()
-        whole = sum(1 for r in ticked if r["kind"] in kinds) + len(beyond)
-        # what it does after the routine (_show_extras keeps it as the ticks are), on a line of its own
-        dlg = whole_question(self, ticked, beyond, whole, list(self.steps),
-                             self._queue_preview(self._ticked_actions(ticked)),
-                             extra=list(getattr(self, "_extra_steps", [])), what=list(getattr(self, "_extra_what", [])))
-        try:
-            return dlg.exec()
-        finally:
-            dlg.deleteLater()
-
-    def run_routine(self):
-        if self.ctx.runner.busy or self._flow_busy():
-            self.result_lbl.setText(_("Wait until the current command finishes."))
-            self.result_lbl.show()
-            return
-        self.show_routine()
-        if not self.steps:
-            return
-        # The usual routine downloads the whole update first ('dup -d'), so it all must fit at once. There is no
-        # simulation here: only when the disk is clearly too full does it ask (statvfs only, at once).
-        if routine.split_for_parts(self.steps) is not None:
-            try:
-                low = diskspace.routine_low()[0]
-            except Exception:
-                low = False
-            if low:
-                self._routine_asking = True
-                self.result_lbl.setText(_("Looking at the free space…"))
-                self.result_lbl.show()
-                run_async(diskspace.routine_space, on_done=self._routine_space)
-                return
-        self._start_routine(self.steps)
-
-    def _start_routine(self, steps):
-        extra, self._run_web = [], []
-        if steps is self.steps:  # the saved routine: then what is ticked and the routine does not update
-            self._show_extras()
-            extra, self._run_web = list(self._extra_steps), list(self._extra_web)
-            # the boxes of the band follow the steps of the run: the routine's, then the extra commands
-            self.boxes = self.boxes + [b for b in self.extra_boxes if b is not self._extra_note]
-        # the servers tested before the first step that downloads (Settings › Downloads), with a box of its own
-        own = mirrors.insert(list(steps), self.ctx.settings, None, _("before the routine"))
-        self.run_steps = own + extra
-        if len(own) > len(steps):
-            self._add_test_box(own)
-        self.result_lbl.setText("")
-        self.result_lbl.hide()
-        if self._clean_due_at_end():  # the bar of the "working" band also has the removal at the end
-            self._keep_phases(self.run_steps, 0, self.run_steps)
-        # before ctx.run: the routine may end inside it (no helper, no password) and _routine_done
-        # must find the buttons as they are while it runs
-        self._set_running(True)
-        if not self.ctx.run(self.run_steps, _("Routine: {text}").format(text=self.routine_text()),
-                            on_done=self._routine_done):
-            self._run_web = []
-            self._set_running(False)
-            self._drop_phases()
-            self._restore_band()  # the routine may have changed meanwhile
-
-    def _add_test_box(self, steps):
-        """The box of the servers' test, in the band of a run of the saved routine (its boxes follow the routine's
-        steps: the test goes in before the step that downloads)."""
-        k = next((j for j, st in enumerate(steps) if getattr(st, "mirrors_test", False)), None)
-        if k is None or k > len(self.boxes):
-            return
-        box = StepBox(k + 1, steps[k], self)
-        self._test_box_look(box)
-        at = self.strip.indexOf(self.boxes[k]) if k < len(self.boxes) else self.strip.count()
-        self.strip.insertWidget(at, box)
-        self.boxes.insert(k, box)
-        self._renumber()
-
-    def _test_box_look(self, box):
-        """The box of the servers' test, in the saved routine's band and in a run's own (in parts): its second line
-        is not a command you could type, and its tooltip says what it does."""
-        box.cmd_lbl.setStyleSheet("color: palette(placeholder-text);")
-        box.cmd_lbl.setToolTip("")
-        box.setToolTip(_("Before downloading, Zypp Desk asks each server of the repositories for 1 MiB and does not "
-                         "use, for this download, the ones that do not answer, do not have today's files or are four "
-                         "times slower than the fastest. It also sets a minimum speed for the download, well below "
-                         "what the servers gave. Testing asks for no password; leaving servers aside asks for the "
-                         "administrator password, like the other steps. Settings › Downloads turns it off."))
-
-    def _test_box_done(self, box, st):
-        """What the test found, on its box, with "Show them"."""
-        res = getattr(st, "mirrors_result", None)
-        lbl = box.state_lbl
-        no_password = st.state == "failed" and st.code in PKEXEC_CANCELLED
-        if no_password:  # nothing more ran: said as it is, in grey (the run did not work)
-            box.set_state("skipped", _("no password given: nothing was downloaded"))
-            return
-        if res is None:
-            box.set_state(st.state if st.state in ("done", "skipped") else "warning",
-                          _("no repository to test") if st.state == "done" else None)
-            return
-        tested, aside = mirrors.counts(res)
-        if st.state == "failed":  # optional: the download goes on with every server
-            text = html.escape(_("the servers could not be left aside: zypper uses them all"))
-        elif not res.get("answered"):
-            text = html.escape(_("no server answered: zypper chooses them as usual"))
-        else:
-            text = html.escape(ngettext("{n} tested", "{n} tested", tested).format(n=tested) + " · " + (
-                ngettext("{n} not used in this download", "{n} not used in this download", aside).format(n=aside)
-                if aside else _("all of them used")))
-            if st.state != "failed" and getattr(st, "min_speed_set", None):
-                # one piece: non-breaking spaces, and a word joiner after the "/" of kB/s (Qt breaks a line
-                # there even inside <nobr> or white-space:pre)
-                text += " · " + html.escape(_("minimum {speed}").format(
-                    speed=mirrors.kb_text(st.min_speed_set))).replace(" ", "&nbsp;").replace("/", "/\u2060")
-        slow_line = st.state != "failed" and bool(res.get("slow_line"))
-        if slow_line:  # the terminal says the rest
-            text += " · " + html.escape(_("the connection is slower than the minimum speed"))
-        box.set_state("warning" if st.state == "failed" or slow_line else "done")
-        lbl.setTextFormat(Qt.TextFormat.RichText)
-        link = html.escape(pgettext("servers", "Show them")).replace(" ", "&nbsp;")  # one link, never two lines
-        lbl.setText(text + "&nbsp;· <a href='#'>" + link + "</a>")
-        if not getattr(lbl, "_linked", False):
-            lbl._linked = True
-            lbl.linkActivated.connect(lambda _href, st=st: self._show_tested(st))
-            # "Show them" is a stop of Tab, and Enter opens it (it only shows what the test found)
-            keyboard_link(lbl, pgettext("servers", "Show them"))
-
-    def _show_tested(self, st):
-        from .mirrorsdlg import show_results
-        show_results(self, getattr(st, "mirrors_result", None) or mirrors.load(), self.ctx.settings)
-
-    def _step_fill(self, i, frac, text):
-        """The box of the step that runs fills as it goes (WorkStrip.step_progress)."""
-        if not getattr(self, "_running", False) or getattr(self, "_cleaning", False):
-            return
-        if 0 <= i < len(self.boxes) and shiboken6.isValid(self.boxes[i]) and self.boxes[i].state == "running":
-            # the number and its "%" never on two lines (the translations keep their space a fixed one)
-            pct = _("{pct}%").format(pct=round(100 * frac)).replace(" ", "\u00a0")
-            words = f"{text}\u00a0· {pct}" if text else pct
-            self.boxes[i].set_fill(frac, words)
-            self._fold_text()
-
-    def _routine_space(self, info, err):
-        self._routine_asking = False
-        self.result_lbl.hide()
-        if self.ctx.runner.busy:
-            self.result_lbl.setText(_("Wait until the current command finishes."))
-            self.result_lbl.show()
-            return
-        if err or not info or not info["low"]:
-            self._start_routine(self.steps)  # the check is a help: when it cannot tell, the routine runs as always
-            return
-        split = routine.split_for_parts(self.steps)
-        args, _lic = routine.dup_arguments(split["dup"])
-        first = [st.display() for st in split["pre"]] + [
-            Step("zypper", ["--xmlout", "-n", *args, "--dry-run"], lang="C", capture=True).display()]
-        cleaning = free_steps(info["free"])
-        # as usual: the routine, then what is ticked that it does not update (_start_routine)
-        dlg = routine_question(self, info, list(self.steps) + list(getattr(self, "_extra_steps", [])), first,
-                               cleaning, distro.kind())
-        key = dlg.exec()
-        dlg.deleteLater()
-        if key == "usual":
-            self._start_routine(self.steps)
-        elif key == "parts":
-            self._routine_in_parts(split)
-        elif key == "free":
-            self.ctx.run(cleaning, _("Free up space"), on_done=lambda ok: self._routine_freed(cleaning))
-        else:
-            self.result_lbl.setText(_("The routine did not run."))
-            self.result_lbl.show()
-
     # ------------------------------------------------ the routine in parts: refresh, then the dup's question
-    def _routine_say(self, text):
-        self.result_lbl.setText(text)
-        self.result_lbl.setVisible(bool(text))
-
-    def _routine_in_parts(self, split, choose=False):
-        """This run only: the refresh steps of the routine, then the same flow as the dup window with the
-        routine's own dup (simulate, plan the parts, check them, ask), then the rest of the routine. choose
-        ("Update in parts…"): whatever the free space, you choose the number of parts first, and each part is
-        checked after that."""
-        args, lic = routine.dup_arguments(split["dup"])
-        dup = split["dup"]
-        # what "Update everything" does after the routine (the ticked rows it does not update, as _show_extras keeps
-        # them): in parts too, after the parts, the full update and the rest of the routine
-        job = dict(args=tuple(args), now=_copy(dup),
-                   download=Step(dup.program, [*dup.args, "--download-only"], cond=dup.cond, strict=dup.strict),
-                   opts=heaps.update_options(args, lic), parent=self, say=self._routine_say, post=split["post"],
-                   done=self._routine_done, routine=True, end=self._restore_band,
-                   cancel=lambda: self._routine_say(_("The repositories were refreshed; nothing else has been "
-                                                      "changed.")), choose=choose,
-                   extra=[_copy(st) for st in getattr(self, "_extra_steps", [])],
-                   web=list(getattr(self, "_extra_web", [])), what=list(getattr(self, "_extra_what", [])))
-        job["resimulate"] = lambda: self._routine_simulate(job)
-        if not split["pre"]:
-            self._routine_simulate(job)
-            return
-        pre = [_copy(st) for st in split["pre"]]
-        self.run_steps = pre
-        self._show_steps(pre, custom=True)
-        self._routine_say("")
-        self._set_running(True)
-        self._in_pre = True
-        if not self.ctx.run(pre, _("Routine: {text}").format(text=routine.steps_text(pre)),
-                            on_done=lambda ok: self._routine_pre_done(job, pre, split["join"], ok)):
-            self._in_pre = False
-            self._set_running(False)
-            self._restore_band()
-
-    def _routine_pre_done(self, job, pre, join, ok):
-        # "Stop after this step" pressed on the last refresh step: nothing was left to skip in this run, but the
-        # simulation and the update after it must not come
-        asked, self._in_pre = self._stop_asked, False
-        self._set_running(False)
-        if asked or getattr(self.ctx.runner, "stopped", False) or any(st.code in (126, 127) for st in pre):
-            self._job_end(job, _("The routine was stopped: the steps after it did not run."))
-            return
-        if not ok and join == "success":
-            self._job_end(job, _("The routine stopped with errors: look at the terminal."))
-            return
-        QTimer.singleShot(0, lambda: self._routine_simulate(job))
-
     def _routine_simulate(self, job):
         if self.ctx.runner.busy:
             self._job_end(job, _("Wait until the current command finishes."))
             return
-        sim = Step("zypper", ["--xmlout", "-n", *job["args"], "--dry-run"], lang="C", capture=True)
+        sim = _dry_run(job["args"])
         self._sim_step = sim
         if self.ctx.run([sim], flow_texts()["sim"], on_done=lambda ok: self._routine_simulated(job, sim)):
             self._routine_say(_("Simulating…"))
@@ -2853,17 +2298,16 @@ class UpdatesPage(Page):
             if job["post"] or job.get("extra") or job.get("web"):
                 self._run_job(job, [], "")  # the rest of the routine (Flatpak…) and the ticked extras still run
             else:
-                self._restore_band()
+                job["end"]()
             return
         self._prepare_question(job, res)
 
-    def _routine_freed(self, cleaning):
+    def _routine_freed(self, cleaning, job):
         if any(s.code in (126, 127) for s in cleaning):
-            self.result_lbl.setText(_("Nothing was freed: the administrator password was not given."))
-            self.result_lbl.show()
+            self._routine_say(_("Nothing was freed: the administrator password was not given."))
             return
         self._after_change()  # old kernels may have gone
-        QTimer.singleShot(0, self.run_routine)  # it looks at the space again: enough now, and the routine runs
+        QTimer.singleShot(0, lambda: self.run_job(job))  # it looks at the space again: enough now, and it runs
 
     def _after_change(self):
         """The system changed (the routine, a dup): the pages look again (the main window knows which)."""
@@ -2875,189 +2319,6 @@ class UpdatesPage(Page):
             tray.poke("check")
             self.reload()
 
-    def _step_started(self, i):
-        self._cur_step = i
-        if getattr(self, "_cleaning", False):
-            box = self._live_clean_box()
-            if box is not None:
-                box.set_state("running", _("removing…"))
-            return
-        if getattr(self, "_running", False) and i < len(self.boxes):
-            self.boxes[i].set_state("running", _("running…"))
-            self._fold_text()
-
-    def _info_exit(self, i, st, code):
-        """A zypper step of the routine ended with 102 or 103 (routine.info_exit): zypper did its work, so it counts
-        as done and the routine goes on, as '&&' would after a success. With 103 a patch updated zypper itself,
-        and zypper asks to run the same command once more to install the rest: Zypp Desk runs it once more, right
-        after it. This runs before the runner looks at the next step. True when it was one of them."""
-        kind = routine.info_exit(st, code)
-        if kind is None or st.state not in ("failed", "done"):  # done: a runner that already counts them as success
-            return False
-        runner = self.ctx.runner
-        st.state = "done"
-        runner.last_ok = True
-        view = getattr(getattr(self.ctx, "terminal", None), "view", None)
-        if kind == "reboot":
-            self._reboot_needed = True
-            text = _("Exit code 102 is not an error: zypper did its work and says that the computer must be "
-                     "restarted. The routine goes on.")
-            self.boxes[i].set_state("done", _("done; restart the computer afterwards (exit code 102)"))
-        elif getattr(st, "again", False) or not (0 <= i < len(runner.steps) and runner.steps[i] is st):
-            text = _("Exit code 103 is not an error: a patch updated zypper itself again. Run the routine once "
-                     "more later to install the rest.")
-            self.boxes[i].set_state("done", _("done; zypper updated itself (exit code 103)"))
-        else:
-            again = _copy(st)
-            again.again = True
-            again.cond = "success"
-            runner.steps.insert(i + 1, again)  # the runner takes its next step from this list
-            if self.run_steps is not runner.steps:
-                self.run_steps.insert(i + 1, again)
-            box = StepBox(i + 2, again, self)
-            self.strip.insertWidget(self.strip.indexOf(self.boxes[i]) + 1, box)
-            self.boxes.insert(i + 1, box)
-            self._renumber()
-            text = _("Exit code 103 is not an error: a patch updated zypper itself, and zypper asks to run the same "
-                     "command once more to install the rest. Zypp Desk runs it again now.")
-            self.boxes[i].set_state("done", _("done; zypper updated itself, so it runs once more (exit code 103)"))
-        if view is not None:
-            view.note(text, "info")
-        return True
-
-    def _renumber(self):
-        """The numbers of the band's boxes again, after a box was added in the middle of a run."""
-        boxes = list(self.boxes)
-        note = getattr(self, "_extra_note", None)
-        if note is not None and shiboken6.isValid(note) and note not in boxes:
-            boxes.append(note)
-        clean = self._live_clean_box()
-        if clean is not None and clean not in boxes:
-            boxes.append(clean)
-        for k, box in enumerate(boxes, 1):
-            box.number = k
-            if box.badge.text().isdigit():
-                box.badge.setText(str(k))
-
-    def _step_finished(self, i, code):
-        if not getattr(self, "_running", False) or i >= len(self.boxes) or getattr(self, "_cleaning", False):
-            return
-        st = self.run_steps[i]
-        if code == routine.REBOOT_NEEDED and st.program == "zypper":
-            self._reboot_needed = True  # said at the end (a part of an update in parts too)
-        if self._info_exit(i, st, code):
-            return
-        if getattr(st, "mirrors_test", False) and st.state in ("done", "failed"):
-            self._test_box_done(self.boxes[i], st)
-        elif st.state == "skipped" and self._stop_asked:
-            self.boxes[i].set_state("skipped", _("did not run: you stopped the routine"))
-        elif st.state == "skipped":
-            self.boxes[i].set_state("skipped", _("skipped"))
-        elif st.state == "done":
-            self.boxes[i].set_state("done", _("done (exit code {code})").format(code=code))
-        else:
-            self.boxes[i].set_state("failed", _("failed (exit code {code})").format(code=code))
-        self._fold_text()
-
-    def _routine_done(self, ok, cleaned=False):
-        """cleaned: the removal of what is no longer needed has run after the routine (_clean_start), or there
-        was nothing for it to do."""
-        if cleaned:  # as the routine itself ended (the removal's run has its own runner state)
-            stopped, runner_stopped = getattr(self, "_clean_stopped", (False, False))
-        else:
-            runner_stopped = getattr(self.ctx.runner, "stopped", False)
-            stopped = runner_stopped or getattr(self, "_stop_asked", False)
-            # after an update that went well, the removal; after one that failed or was stopped, only the packages
-            # kept for it are unlocked (a lock must not stay forgotten). A dependency problem goes to the problem
-            # window first (_routine_problem).
-            if (ok or stopped or self._problem_step() is None) and \
-                    (ok and not stopped and self._clean_wanted() or unneeded.promised(self.ctx.settings)):
-                self._clean_stopped = (stopped, runner_stopped)
-                self._clean_start(ok and not stopped, stopped)
-                return
-        self._set_running(False)
-        self._drop_phases()
-        web, self._run_web = getattr(self, "_run_web", []), []
-        reboot, self._reboot_needed = getattr(self, "_reboot_needed", False), False
-        at = None if ok or stopped or cleaned else self._problem_step()
-        if at is not None:
-            # a dependency problem zypper does not solve alone with -n: the problem window, then the routine goes on
-            QTimer.singleShot(0, lambda: self._routine_problem(at, web, reboot))
-            return
-        if web and not stopped:
-            # the ticked programs from the web: downloaded and checked now, then the usual Apply question
-            note = getattr(self, "_extra_note", None)
-            if note is not None and shiboken6.isValid(note):  # the band may have been made again meanwhile
-                note.set_state("running", _("being downloaded and checked: look at the terminal"))
-            self.ctx.pages["websources"].get_new_versions(web, on_finished=lambda w=tuple(web): self._apply_queue(w))
-        if not ok and stopped and runner_stopped:
-            self.result_lbl.setText(_("The routine was stopped: the steps after it did not run."))
-        else:
-            self.result_lbl.setText(_("Routine finished.") if ok else _("The routine stopped with errors: look "
-                                                                         "at the terminal."))
-        said, self._clean_said = getattr(self, "_clean_said", ""), ""
-        if said:
-            self.result_lbl.setText(self.result_lbl.text() + " " + said)
-        if reboot:
-            self.result_lbl.setText(self.result_lbl.text() + " " + _("zypper says that the computer must be "
-                                                                     "restarted."))
-        self.result_lbl.show()
-        self._restore_band()
-        self._fold_text()
-        after, self._after_clean = getattr(self, "_after_clean", None), None
-        if after is not None:
-            after()
-        if ok and self.ctx.settings["after_routine_check_restart"]:
-            run_async(backend.processes_using_deleted_files, on_done=self._ps_done)
-        self._after_change()  # what it updated is not waiting any more: the list (and the tray) look again
-
-    # ------------------------------------------------ a step of the routine stopped on a dependency problem
-    # The routine runs its update with -n, and zypper stops (exit code 4) on a problem it cannot solve alone: a
-    # locked package that a new version needs, for example. Instead of "look at the terminal", the step is
-    # simulated to read the problem, and the problem window opens, as in "Update in parts…": what you choose runs
-    # at once, the step is simulated again, and the routine goes on from that step with the steps that were left
-    # (and what is ticked). Closing the window stops the routine: nothing was installed.
-    def _problem_step(self):
-        """The index of the routine's step that stopped on what may be a dependency problem: a zypper dup or
-        update that ended with exit code 4. None otherwise."""
-        steps = list(getattr(self, "run_steps", None) or [])
-        for i, st in enumerate(steps):  # a refresh that failed before it (one repository down) does not matter
-            if getattr(st, "state", "") == "failed" and st.program == "zypper" \
-                    and routine._sub_args(st)[0] in ("dup", "dist-upgrade", "up", "update") \
-                    and st.code == routine.PROBLEM_EXIT and i < len(self.boxes):
-                return i
-        return None
-
-    def _routine_problem(self, i, web, reboot):
-        st = self.run_steps[i]
-        args, _lic = routine.dup_arguments(st)
-        rest = [_copy(x) for x in self.run_steps[i:]]
-        rest[0].cond = "always"  # the first step of the run that goes on
-        job = dict(args=tuple(args), say=self._routine_say, rest=rest, boxes=list(self.boxes[i:]), web=web,
-                   reboot=reboot, resolved=False,
-                   apply_label=_("Do it now and carry on with the routine"),
-                   note=_("The routine stopped before installing anything. What you choose here is done at once "
-                          "(with the administrator password); then Zypp Desk simulates again and the routine goes "
-                          "on with the steps that were left."),
-                   cancel=lambda: self._routine_say(_("The routine was stopped: nothing has been installed.")))
-        job["end"] = lambda: self._routine_problem_end(job)
-        self._keep_phases(self.run_steps, i, rest)
-
-        def again():
-            self._routine_problem_sim(job, again=True)
-        # the chosen solution did not run (no password): the routine ends here (MainWindow._solutions_done)
-        again.on_fail = lambda: self._job_end(job, _("The chosen solution did not run: nothing has been installed."))
-        job["resimulate"] = again
-        self._dup_asking = True  # nothing else may start meanwhile (_flow_busy)
-        self.boxes[i].set_state("problem", _("found a dependency problem: choose a solution"))
-        for box in self.boxes[i + 1:]:
-            box.set_state("pending", _("waits for your choice"))
-        self.result_lbl.setStyleSheet(f"color: {ORANGE};")
-        self._routine_say(_("zypper found a problem it cannot solve on its own. Zypp Desk is reading it: choose a "
-                            "solution in the window, it is done at once and the routine goes on. Nothing has been "
-                            "installed."))
-        self._routine_problem_sim(job)
-
     def _routine_problem_sim(self, job, again=False):
         """Simulate the step that stopped (with the same options), to read the problem; again: after the chosen
         solutions."""
@@ -3065,7 +2326,7 @@ class UpdatesPage(Page):
         if self.ctx.runner.busy:
             self._job_end(job, _("Wait until the current command finishes."))
             return
-        sim = Step("zypper", ["--xmlout", "-n", *job["args"], "--dry-run"], lang="C", capture=True)
+        sim = _dry_run(job["args"])
         self._sim_step = sim
         if not self.ctx.run([sim], flow_texts()["sim"], on_done=lambda ok: self._routine_problem_simulated(job, sim)):
             self._job_end(job, _("The routine stopped with errors: look at the terminal."))
@@ -3094,72 +2355,6 @@ class UpdatesPage(Page):
             return
         self._routine_resume(job)
 
-    def _routine_resume(self, job):
-        """After the chosen solutions, the simulation has no problem: the routine goes on from the step that
-        stopped, in a new run; the band's boxes from that step on follow it."""
-        self._dup_asking = False
-        self.result_lbl.setStyleSheet("")
-        self._routine_say(job.get("auto_note") or "")
-        self.boxes = list(job["boxes"])
-        self.run_steps = list(job["rest"])
-        self._run_web = list(job["web"])
-        self._set_running(True)
-        self._reboot_needed = job["reboot"]
-        if not self.ctx.run(self.run_steps, _("Routine: {text}").format(text=routine.steps_text(self.run_steps)),
-                            on_done=self._routine_done):
-            self._run_web = []
-            self._set_running(False)
-            self._drop_phases()
-            self._routine_say(_("The routine stopped with errors: look at the terminal."))
-            self._restore_band()
-
-    def _routine_problem_end(self, job):
-        """The routine does not go on (the window was closed, the problem has no solution here, no password)."""
-        self._dup_asking = False
-        boxes = [b for b in job["boxes"] if shiboken6.isValid(b)]  # the band may have been made again meanwhile
-        if job.get("other"):
-            self.result_lbl.setStyleSheet("")
-            if boxes:
-                boxes[0].set_state("failed", _("failed (exit code {code})").format(code=routine.PROBLEM_EXIT))
-        else:
-            self.result_lbl.setStyleSheet(f"color: {ORANGE};")
-            if boxes:
-                boxes[0].set_state("problem", _("stopped on a dependency problem"))
-        for box in boxes[1:]:
-            box.set_state("skipped", _("did not run"))
-        self._drop_phases()
-        self._after_change()  # the refresh before it, and maybe a chosen solution, changed what there is
-
-    def _keep_phases(self, steps, i, rest):
-        """While the routine is stopped on a problem and goes on (several runs: a simulation, the solutions, a
-        simulation again, the steps that were left), the bar of the "working" band keeps the routine's phases: what
-        runs before it goes on counts in the phase of the step that stopped."""
-        strip = getattr(self.ctx, "workstrip", None)
-        if strip is None:
-            return
-        names, of_step = [], []
-        for st in steps:
-            name = workstrip.phase_name(st)
-            if name is None and names:  # it goes with the step before it
-                of_step.append(names[-1])
-                continue
-            name = name or workstrip.program_of(st)
-            if not names or names[-1] != name:
-                names.append(name)
-            of_step.append(name)
-        if len(set(names)) != len(names) or i >= len(of_step):
-            return  # the same phase twice: each run shows its own phases
-        for st, name in zip(rest, of_step[i:]):
-            st.phase = name
-        if self._clean_due_at_end() and unneeded.phase() not in names:
-            names.append(unneeded.phase())  # the removal of what is no longer needed, in a run of its own
-        strip.set_plan(names, current=names.index(of_step[i]))
-
-    def _drop_phases(self):
-        strip = getattr(self.ctx, "workstrip", None)
-        if strip is not None:
-            strip.clear_plan()
-
     def _ps_done(self, ps, err):
         if err or not ps:
             return
@@ -3180,7 +2375,6 @@ class UpdatesPage(Page):
         super().activated()
 
     def load_updates(self):
-        self._look_unneeded()
         self.tw_band.look_again()  # the new Tumbleweed: zypper only when something changed; the network kept a while
         self._say(_("Looking…"))
         # the last answers stay on screen until the new ones arrive
@@ -3226,6 +2420,53 @@ class UpdatesPage(Page):
         """The line under the title of the list: only when there is something to say."""
         self.up_lbl.setText(text)
         self.up_lbl.setVisible(bool(text))
+
+    def _show_looked(self, on):
+        """Nothing to update: when the lists of the repositories are from, and a link to ask them again now."""
+        if on and not host.is_remote():
+            from ..tray import refreshed_text
+            fresh, _stale = refreshed_text(backend.repos_refreshed_at())
+            link = '<a href="look">{}</a>'.format(html.escape(_("Look again ›")))
+            self.look_lbl.setText((html.escape(fresh) + ". " if fresh else "") + link)
+            self.look_lbl.setToolTip(_("Asks every repository for what is new. No password: it only refreshes the "
+                                       "lists, and never installs anything."))
+        self.look_lbl.setVisible(on and not host.is_remote())
+
+    def look_for_new(self):
+        """"Look again": the repositories are asked for what is new, without a password (the action of the tray icon's
+        "Look for new updates"), then the list looks again. Where that is not allowed, as before: with it."""
+        if self.ctx.runner.busy or self._running:
+            self._routine_say(_("Wait until the current command finishes."))
+            return
+        from .. import tray
+        self.look_lbl.hide()
+        self._say(_("Asking the repositories for what is new…"))
+
+        def done(res, err):
+            ok = bool(res and res[0]) and not err
+            if ok:
+                self.load_updates()
+            else:
+                self.refresh_and_look()
+        run_async(tray.refresh_now, on_done=done)
+
+    def _tw_words(self):
+        """The line under the list: what the new Tumbleweed brings, and its bugs when some are serious."""
+        band = self.tw_band
+        on = bool(band.there) and self._total > 0
+        if on:
+            line = '<a href="brings">{}</a>'.format(html.escape(
+                _("What the new Tumbleweed brings ({version}) ›").format(version=(band.info or {}).get("new") or "")))
+            b = band.bug_info
+            serious = int((b or {}).get("serious") or 0) + int((b or {}).get("critical") or 0)
+            if serious:
+                line += ' · <a href="bugs">{}</a>'.format(html.escape(
+                    ngettext("{n} serious bug reported ›", "{n} serious bugs reported ›", serious).format(
+                        n=_n(serious))))
+            self.tw_link.setText(line)
+            self.tw_link.setToolTip("\n".join(x for x in (band.title.text(), band.brings_lbl.text(),
+                                                          band.bugs_lbl.text()) if x))
+        self.tw_link.setVisible(on)
 
     def _web_changed(self):
         if self.loaded:
@@ -3333,13 +2574,16 @@ class UpdatesPage(Page):
             self.details.show_simple(_("Everything is up to date."), "", icon("checkmark", "dialog-ok"), "")
         if errors:
             text = (text + "  " + _("(could not look: {error})").format(error="; ".join(errors))).strip()
+        self._show_looked(not busy and not total)
         self._say(text)
         self._total = total
-        # "Update everything (97)…": how many of them it updates (_run_label; again as the ticks change), and the
-        # numbers for the Home page
-        self._run_label(emit=False)
+        self._tw_words()
+        self._counted_last["run"] = total  # "Update everything (97)…" on the Home page: every row
         self.counted.emit(dict(self._counted_last))
-        self._update_tick_buttons()
+        self._ticks_changed()
+        if not busy and self._open_when_ready:
+            self._open_when_ready = False
+            QTimer.singleShot(0, self.update_everything)
 
     # ------------------------------------------------ the ticks and the buttons under the list
     def _tick_rows(self):
@@ -3366,93 +2610,6 @@ class UpdatesPage(Page):
                 u = row["data"]
                 out.append(Action("firmware", u["id"], name=u["name"], version=u["new_version"]))
         return out
-
-    def _queue_of(self, actions):
-        """A queue of its own with these changes alone (the queue's own code and settings): the bar at the bottom
-        does not change."""
-        from ..txqueue import TxQueue
-        q = TxQueue(getattr(self.ctx.queue, "settings", None) or self.ctx.settings)
-        with q.batch():
-            for a in actions:
-                q.add(a)
-        return q
-
-    def _queue_preview(self, actions):
-        """The commands the queue would run for these changes alone (the queue's own code and settings), a long
-        list of names shortened ('… and 90 more'): for a tooltip or a question."""
-        return self._commands_shown(self._queue_of(actions).steps()) if actions else []
-
-    @staticmethod
-    def _commands_shown(steps):
-        """Commands as a tooltip shows them: a long list of names shortened ('… and 90 more')."""
-        out = []
-        for st in steps:
-            args = list(st.args)
-            if "--" in args:
-                i = args.index("--")
-                out.append(heaps.shown([st.program, *args[:i + 1]], args[i + 1:], _more))
-            else:
-                out.append(st.display())
-        return out
-
-    def _update_tick_buttons(self):
-        """The buttons under the list say what they act on: the one ticked row by name, or how many. The band shows
-        again what "Update everything" does after the routine."""
-        if not getattr(self, "_band_custom", False) and hasattr(self, "boxes"):
-            self._show_extras()
-        tickable = self._tick_rows()
-        rows = [row for row, on in tickable if on]
-        # the box over the list: hidden when there is nothing to tick (everything is up to date)
-        total = len(tickable)
-        self.all_box.setVisible(bool(total))
-        self.all_box.setCheckState(Qt.CheckState.Checked if total and len(rows) == total else
-                                   Qt.CheckState.PartiallyChecked if rows else Qt.CheckState.Unchecked)
-        self.all_box.setText(ngettext("All ({n} of {total} ticked)", "All ({n} of {total} ticked)", total)
-                             .format(n=_n(len(rows)), total=_n(total)))
-        self.all_box.updateGeometry()
-        sim, queue, _only = tick_labels(rows)
-        n = len(rows)
-        self.up_sim_btn.setText(sim)
-        if not self._flash.isActive():
-            self.up_queue_btn.setText(queue)
-        self.up_sim_btn.setEnabled(n > 0)
-        self.up_queue_btn.setEnabled(n > 0)
-        if not n:
-            tip = _("Tick one or more rows first.")
-            self.up_sim_btn.setToolTip(tip)
-            self.up_queue_btn.setToolTip(tip)
-            return
-        what = names_text(rows)
-        web = [r for r in rows if r["kind"] == "web"]
-        acts = self._ticked_actions(rows)
-        q = self._queue_of(acts) if acts else None
-        cmds = self._commands_shown(q.steps()) if q is not None else []
-        repo = [r for r in rows if r["kind"] == "repo"]
-        # (2.0.1, huma M5) it only simulates, the packages of the repositories (zypper cannot simulate the rest):
-        # nothing is prepared
-        self.up_sim_btn.setEnabled(bool(repo))
-        if repo:
-            sim_tip = [_("Simulates updating {names}, alone (zypper --dry-run): what would be installed, updated or "
-                         "removed. Nothing changes and nothing is prepared; the window that shows it can prepare "
-                         "them.").format(names=what)]
-            if len(repo) < n:
-                sim_tip.append(_("Flatpak apps, firmware and programs from the web cannot be simulated: they are "
-                                 "left out."))
-            sims = self._commands_shown(q.simulation_steps())
-            if sims:
-                sim_tip.append(_("It runs:") + "\n" + "\n".join(sims))
-        else:
-            sim_tip = [_("Flatpak apps, firmware and programs from the web cannot be simulated: only the packages "
-                         "of the repositories can.")]
-        q_tip = [_("Prepares {names} in the bar at the bottom. Nothing changes until you press “Do it now…”.").format(
-            names=what)]
-        if web:
-            q_tip.append(_("Programs from the web are downloaded and checked first, then they join the prepared "
-                           "changes."))
-        if cmds:
-            q_tip.append(_("“Do it now…” will run:") + "\n" + "\n".join(cmds))
-        self.up_sim_btn.setToolTip("\n".join(sim_tip))
-        self.up_queue_btn.setToolTip("\n".join(q_tip))
 
     # ------------------------------------------------ the package card
     def pkg_icon(self, d):
@@ -3573,12 +2730,6 @@ class UpdatesPage(Page):
         if row["kind"] == "web":
             overrides = {"from": u["where"],
                          "new": u["new"] or _("the file changed: download it to see its version")}
-            # the card's own main action: download, check, then prepared (nothing is installed yet)
-            self.details.set_custom(_("Download the new version"),
-                                    lambda n=name: self.ctx.pages["websources"].get_new_versions([n]),
-                                    tip=_("Downloads the new version of {name} from {where} and checks it; then it "
-                                          "is prepared in the bar at the bottom. Nothing is installed until you "
-                                          "confirm it.").format(name=name, where=u["where"]))
         self.details.load(quick, overrides)
         run_async(backend.search, name, exact=True, on_done=lambda res, err, r=row: self._row_package(r, res, err))
 
@@ -3616,14 +2767,6 @@ class UpdatesPage(Page):
                 run_async(firmware.devices, on_done=lambda res, err, r=row: self._fw_devices_loaded(r, res))
         self.details.show_simple(u["name"], u.get("release_summary") or u.get("vendor") or _("Firmware"),
                                  self.row_icon(row), table(rows) + warn + cmd_html, tabs)
-        # it is only prepared: never green
-        self.details.set_custom(_("Update"),
-                                lambda: self.ctx.queue.add(Action("firmware", u["id"], name=u["name"],
-                                                                  version=u["new_version"])),
-                                tip=_("Prepares the update of {name} in the bar at the bottom. Nothing changes "
-                                      "until you press “Do it now…”, which runs:").format(name=u["name"]) + "\n"
-                                + cmd.display(),
-                                queue=True)
 
     def _fw_devices_loaded(self, row, res):
         self._fw_devices = res or []
@@ -3666,106 +2809,7 @@ class UpdatesPage(Page):
         finally:
             self.up_list.blockSignals(False)
         self.up_list.viewport().update()
-        self._update_tick_buttons()
-
-    def queue_ticked(self, apply=False):
-        """The ticked rows go to the queue (the programs from the web once downloaded and checked). apply: then the
-        usual Apply question ("Only digikam" in the question before "Update everything")."""
-        n, web = 0, []
-        with self.ctx.queue.batch():
-            for i in range(self.up_list.count()):
-                it = self.up_list.item(i)
-                row = it.data(ROW_ROLE)
-                if not row or row.get("header") or row.get("error") or not is_checked(it.checkState()):
-                    continue
-                if row["kind"] == "repo":
-                    self.ctx.queue.add(Action("install", row["name"]))
-                    n += 1
-                elif row["kind"] == "flatpak":
-                    self.ctx.queue.add(Action("flatpak-update", row["name"],
-                                              installation=(row.get("data") or {}).get("installation") or "system"))
-                    n += 1
-                elif row["kind"] == "firmware":
-                    u = row["data"]
-                    self.ctx.queue.add(Action("firmware", u["id"], name=u["name"], version=u["new_version"]))
-                    n += 1
-                else:
-                    web.append(row["name"])
-        text = ngettext("{n} update prepared: simulate it or do it now in the bar at the bottom.",
-                        "{n} updates prepared: simulate them or do them now in the bar at the bottom.",
-                        n).format(n=n) if n else ""
-        if web:
-            text += " " + ngettext("{n} program from the web is being downloaded and checked; it joins the "
-                                   "prepared changes when it is ready (look at the terminal).",
-                                   "{n} programs from the web are being downloaded and checked one after the "
-                                   "other; each joins the prepared changes when it is ready (look at the terminal).",
-                                   len(web)).format(n=len(web))
-        self._say(text.strip())  # first: the question below may write its own message
-        if n:  # the button shows it happened; the line under the title says the rest
-            self._flash.start()
-            self.up_queue_btn.setText(_("Prepared ✓"))
-        if apply:
-            if self.ctx.runner.busy:
-                self._say(_("Wait until the current command finishes."))
-                return
-            # it goes on once every program from the web is downloaded, checked and queued
-            self.ctx.pages["websources"].get_new_versions(web, on_finished=self._apply_queue)
-        elif web:
-            self.ctx.pages["websources"].get_new_versions(web)
-
-    # ------------------------------------------------ (2.0.1, huma M5) "Simulate the 3 ticked": only a simulation
-    def simulate_ticked(self):
-        """What updating only the ticked rows would do, with nothing prepared: a queue of their own is simulated
-        (the same dry runs the bar's "Simulate it" makes), and its window can prepare them. zypper simulates the
-        packages of the repositories; Flatpak apps, firmware and programs from the web are left out (a program from
-        the web would have to be downloaded first, and downloading it prepares it)."""
-        rows = [row for row, on in self._tick_rows() if on]
-        repo = [r for r in rows if r["kind"] == "repo"]
-        if not repo:
-            return
-        if self.ctx.runner.busy or self._flow_busy():
-            self._say(_("Wait until the current command finishes."))
-            return
-        q = self._queue_of(self._ticked_actions(repo))
-        sims = q.simulation_steps()
-        command = " && ".join(self._commands_shown(q.steps()))  # what "Do it now…" would run once prepared
-        title = ngettext("Simulation of the ticked update", "Simulation of the {n} ticked updates",
-                         len(repo)).format(n=_n(len(repo)))
-        if self.ctx.run(sims, title, on_done=lambda ok: self._ticked_simulated(sims, command, len(repo),
-                                                                              len(rows) - len(repo))):
-            self._say(_("Simulating…"))
-
-    def _ticked_simulated(self, sims, command, simulated, not_simulated):
-        why = why_not_simulated(sims, stopped=getattr(self.ctx.runner, "stopped", False))
-        if why:  # stopped, or no password: zypper's words were cut short, they are not a result
-            self._say(why)
-            return
-        res = merge_results([parse_dry_run(st.output, source="zypper " + (st.args[2] if len(st.args) > 2 else ""))
-                             for st in sims])
-        view = getattr(getattr(self.ctx, "terminal", None), "view", None)
-        if view is not None:
-            for line in summary_lines(res):
-                view.note(line, "error" if res["problems"] and line.startswith(_("Problem: {text}").split("{")[0])
-                          else "ok")
-        self._say(_("Simulated: nothing has been changed, and nothing was prepared."))
-        rows = [row for row, on in self._tick_rows() if on]
-        _sim, prepare, _only = tick_labels(rows)
-        removed = [it["name"] for it in res.get("groups", {}).get("to-remove", [])]
-        dlg = TickedSimulationDialog(
-            res, command, simulated, not_simulated, prepare,
-            _("Prepares {names} in the bar at the bottom, and closes this window. Nothing changes until you press "
-              "“Do it now…”.").format(names=names_text(rows)),
-            parent=self, protected=protect.protected_rpms(self.ctx.settings, removed) if removed else ())
-        rc = dlg.exec()
-        chosen = list(getattr(dlg, "chosen", None) or [])
-        dlg.deleteLater()
-        if rc == TickedSimulationDialog.PREPARE:
-            self.queue_ticked()
-        elif rc == TickedSimulationDialog.RESOLVE and chosen:
-            # the problem window showed what runs now and asked: its locks run at once, the rest is prepared, and
-            # the prepared changes (now with the ticked ones) are simulated again
-            self.queue_ticked()
-            self.ctx.apply_solutions(chosen, then=self.ctx.simulate_queue, confirmed=True)
+        self._ticks_changed()
 
     # ------------------------------------------------ (2.0.1, ratoli 20) the right button on a row
     def row_menu(self, item=None, pos=None):
@@ -3786,27 +2830,13 @@ class UpdatesPage(Page):
         if pos is None:
             r = lst.visualItemRect(item)
             pos = QPoint(r.left() + 48, r.bottom() - 6)
-        menu = contextmenu.from_buttons(self, self.details.card_buttons())
+        menu = contextmenu.from_buttons(self, self.details.offered(), hidden=True)
         return contextmenu.show(menu, lst.viewport(), pos)
-
-    def _apply_queue(self, extras=()):
-        """The usual Apply question of the window, for what is in the queue now. extras: the programs from the web
-        that "Update everything" downloaded after the routine: their installs are not the update itself (when only
-        one of them fails, the notice at the end is not red: finished.optional)."""
-        if not self.ctx.queue.actions:
-            self._say(_("Nothing was prepared, so there is nothing to do."))
-            return
-        if extras:
-            from ..txqueue import is_file_target
-            for a in self.ctx.queue.of("install"):
-                if is_file_target(a.target, a.opts) and a.opts.get("package") in set(extras):
-                    a.optional = True
-        self.ctx.apply_queue()
 
     # ------------------------------------------------ dup simulation, in its own window
     def _build_dup_dialog(self):
         dlg = QDialog(self)
-        dlg.setWindowTitle(_("Simulate updating everything"))  # "Simulate it first…" of the green button's arrow
+        dlg.setWindowTitle(_("Simulate updating everything"))  # opened from Settings › The routine
         dlg.resize(820, 560)
         dl = QVBoxLayout(dlg)
         t = flow_texts()  # on Leap the window simulates 'zypper update' (_apply_system when known later)
@@ -3859,8 +2889,7 @@ class UpdatesPage(Page):
         dl.addWidget(self.dup_cmd)
         self.sim_lbl = muted(_("It asks for the administrator password. Programs from the web are not in it."), dlg)
         self.sim_lbl.setToolTip(_("zypper needs root even to simulate, and it does not know a program from the web "
-                                  "until its file is downloaded: tick those in the list and simulate them with the "
-                                  "button under it."))
+                                  "until its file is downloaded."))
         dl.addWidget(self.sim_lbl)
         self.sim_tree = QTreeWidget(dlg)
         self.sim_tree.setHeaderLabels([_("Package"), _("Version"), _("Repository")])
@@ -4118,7 +3147,7 @@ class UpdatesPage(Page):
         except ImportError:
             return
         if job is not None and (job.get("routine") or "rest" in job) and not job.get("auto_tried") \
-                and self._clean_wanted():
+                and self._clean_wanted() and "--" not in job["args"]:
             names = unneeded.replaceable(items)
             if names:
                 job["auto_tried"] = True  # once: if it comes back, the problem window decides
@@ -4193,11 +3222,6 @@ class UpdatesPage(Page):
             "The routine goes on. {names} will not be needed after the update: Zypp Desk removes it at the end, "
             "without asking you.", "The routine goes on. {names} will not be needed after the update: Zypp Desk "
             "removes them at the end, without asking you.", n).format(names=join_list(names))
-        box = next((b for b in job.get("boxes") or [] if shiboken6.isValid(b)), None)
-        if box is not None:
-            box.set_state("running", ngettext("{names}: nothing will need it; it stays until the end and is then "
-                                              "removed", "{names}: nothing will need them; they stay until the end "
-                                              "and are then removed", n).format(names=join_list(names)))
         job["say"](job["auto_note"])
         end = job["end"]
 
@@ -4231,7 +3255,6 @@ class UpdatesPage(Page):
         def done(ok):
             if ok:
                 unneeded.forget(self.ctx.settings, unlocked=names)
-            self._show_extras()
         self.ctx.run([Step("zypper", ["-n", "removelock", "--", *names])], _("Take away the lock kept for the update"),
                      on_done=done)
 
@@ -4343,47 +3366,6 @@ class UpdatesPage(Page):
         """The steps after the update: the rest of the routine, then what is ticked that the routine does not
         update (each of those even if the step before failed, as after the routine)."""
         return list(job["post"]) + list(job.get("extra") or [])
-
-    def _run_job(self, job, steps, title, parts=0):
-        """The chosen steps, then the rest of the routine and what is ticked that it does not update (when it is
-        the routine's job: the programs from the web are downloaded when it ends). parts: how many of the steps
-        are parts of an update in parts (for the message when one of them stops)."""
-        chain = [_copy(st) for st in list(steps) + self._job_after(job)]
-        if chain:
-            chain[0].cond = "always"  # nothing before it in this run
-        part_steps = chain[:parts]
-        # the servers tested before the first step that downloads (Settings › Downloads)
-        chain = mirrors.insert(chain, self.ctx.settings, None,  # every repository: the list may be old
-                               _("before “Update in parts”") if parts else _("before the update"))
-        job["say"]("")  # "Looking at the free space…" and the like are over: the terminal says what runs
-        web = list(job.get("web") or []) if job["routine"] else []
-        if job["routine"]:
-            title = _("Routine: {text}").format(text=routine.steps_text(chain))
-            self.run_steps = chain
-            self._show_steps(chain, custom=True)  # the band shows what runs
-            if web:  # and, last, the programs from the web it downloads when it ends
-                self._extra_note = self._web_box(len(chain) + 1, web)
-            if self._clean_due_at_end():  # and the removal of what is no longer needed
-                self._clean_box = self._make_clean_box(len(chain) + (2 if web else 1))
-                self._keep_phases(chain, 0, chain)
-            self._run_web = web  # before ctx.run: the run may end inside it
-            self._set_running(True)
-            if not chain:  # nothing to run, only the programs from the web to download
-                QTimer.singleShot(0, lambda: job["done"](True))
-                return
-
-        def done(ok):
-            job["done"](ok)
-            if parts and not ok:
-                if getattr(self, "_cleaning", False):  # the end waits for the unlock of what was kept: said after it
-                    self._after_clean = lambda: self._parts_stopped(job, part_steps)
-                else:
-                    self._parts_stopped(job, part_steps)
-
-        if not self.ctx.run(chain, title, on_done=done) and job["routine"]:
-            self._run_web = []
-            self._set_running(False)
-            self._restore_band()
 
     def _parts_stopped(self, job, parts):
         """Which part stopped, and that its downloads stay."""

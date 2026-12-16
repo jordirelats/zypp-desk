@@ -327,6 +327,7 @@ class ProgramCard(PackageDetails):
         self.entry = None  # the program shown (an app dict of apps.py), or None for a package
         self.mode = "none"  # "package", "other" or "none"
         self._mode_btns = []
+        self.compact = "main"  # Install… or Remove…, and "More ▾" with the rest
         btn_box = self.b_lock.parentWidget()
         self.flow = btn_box.layout()
         content = btn_box.parentWidget()
@@ -399,11 +400,7 @@ class ProgramCard(PackageDetails):
             QWidget.setTabOrder(prev, w)
             prev = w
         self.flow.invalidate()
-        self._prep_line()
-
-    def menu_buttons(self):
-        """For the menu of the right button: the package's buttons, then the program's own (Open, Protect…)."""
-        return super().menu_buttons() + [None] + list(self._mode_btns)
+        self.set_buttons(self.current if self.mode == "package" else None)
 
     def _prepares(self):
         """The package's buttons that prepare a change, or the program's own (the property prepares=True)."""
@@ -423,12 +420,12 @@ class ProgramCard(PackageDetails):
         if not getattr(self, "_ready", False):
             return
         name = self._short()
-        self.b_install.setText(_("Install {name}").format(name=name) if name else _("Install it"))
-        self.b_update.setText(_("Update {name}").format(name=name) if name else _("Update it"))
+        self._action_texts(name)
         self.b_remove.setText(_("Remove {name}…").format(name=name) if name else pgettext("program", "Remove it…"))
         if not self._dl_busy:
             self.b_download.setText(_("Download it…"))
         self._prep_line()
+        self._compact()
 
     def _download_state(self, d):
         super()._download_state(d)

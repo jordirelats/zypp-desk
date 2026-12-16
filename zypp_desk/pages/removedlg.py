@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, 
 
 from .. import bridge, cleandeps
 from ..i18n import _, ngettext
-from ..question import enter_presses
+from ..question import enter_never, enter_presses
 from ..simulation import human_size
 from ..style import ORANGE
 from ..tasks import run_async
@@ -20,11 +20,15 @@ from ..ui import button, heading, mono, muted
 
 
 class RemoveDialog(QDialog):
-    def __init__(self, ctx, d, qicon, target, parent=None):
+    """now: the removal is done at once ("Remove VLC", green: zypper simulates it first, pages/donow.remove), not
+    prepared in the bar at the bottom. title: the program's name for people."""
+
+    def __init__(self, ctx, d, qicon, target, parent=None, title="", now=False):
         super().__init__(parent)
         self.ctx, self.d, self.target = ctx, d, target
+        self.title, self.now = title or d["name"], now
         self._closed = False  # the first look (a thread) may answer after the window is gone
-        self.setWindowTitle(_("Remove {name}").format(name=d["name"]))
+        self.setWindowTitle(_("Remove {name}").format(name=self.title))
         self.resize(560, 480)
         lay = QVBoxLayout(self)
         lay.setSpacing(10)
@@ -34,9 +38,9 @@ class RemoveDialog(QDialog):
         pic.setPixmap(qicon.pixmap(48, 48))
         top.addWidget(pic, 0, Qt.AlignmentFlag.AlignTop)
         tv = QVBoxLayout()
-        title = heading(_("Remove {name}").format(name=d["name"]), 1.3, self)
-        title.setTextFormat(Qt.TextFormat.PlainText)
-        tv.addWidget(title)
+        head = heading(_("Remove {name}").format(name=self.title), 1.3, self)
+        head.setTextFormat(Qt.TextFormat.PlainText)
+        tv.addWidget(head)
         inst = d.get("installed") or {}
         self.sub = muted(f"{d['name']} {inst.get('edition', '')}", self)
         self.sub.setTextFormat(Qt.TextFormat.PlainText)
@@ -47,7 +51,7 @@ class RemoveDialog(QDialog):
         box = QFrame(self)
         box.setObjectName("card")
         bv = QVBoxLayout(box)
-        self.clean = QCheckBox(_("Also remove what only {name} needed").format(name=d["name"]), box)
+        self.clean = QCheckBox(_("Also remove what only {name} needed").format(name=self.title), box)
         f = self.clean.font()
         f.setBold(True)
         self.clean.setFont(f)
@@ -93,6 +97,9 @@ class RemoveDialog(QDialog):
         self.cmd.setStyleSheet("color: palette(placeholder-text);")
         lay.addWidget(self.cmd)
         note = muted(_("Only packages that came in as dependencies are listed: the ones you installed yourself "
+                       "always stay. zypper checks it before it removes anything: if something else would go too, "
+                       "Zypp Desk says it and asks again.") if now else
+                     _("Only packages that came in as dependencies are listed: the ones you installed yourself "
                        "always stay. This is a first look at what {name} uses directly; Simulate gives the exact "
                        "list, which can be longer.").format(name=d["name"]), self)
         note.setTextFormat(Qt.TextFormat.PlainText)
@@ -103,7 +110,8 @@ class RemoveDialog(QDialog):
         # the same buttons as the questions: "Not yet", then what it does
         cancel = button(_("Not yet"), None, self.reject)
         cancel.setAutoDefault(False)
-        cancel.setToolTip(_("Close this window: nothing is prepared."))
+        cancel.setToolTip(_("Close this window: nothing changes.") if now else
+                          _("Close this window: nothing is prepared."))
         btns.addWidget(cancel)
         # the name when it is short; a long one would make the button too wide (the title says it)
         self.sim_btn = button(_("Simulate removing {name}").format(name=d["name"]) if len(d["name"]) <= 20
@@ -114,9 +122,18 @@ class RemoveDialog(QDialog):
                                   "--dry-run): the exact list of what would be removed. Nothing changes.").format(
             name=d["name"]))
         btns.addWidget(self.sim_btn)
-        # it is only prepared: never green; Enter takes it (nothing changes on the computer)
-        self.ok_btn = button(_("Prepare the removal"), "list-add", lambda: self._queue())
-        self.ok_btn.setDefault(True)
+        if now:
+            # it removes it: green, never with Enter, and the safe one is the default
+            self.sim_btn.hide()
+            self.ok_btn = button(_("Remove {name}").format(name=self.title) if len(self.title) <= 24 else
+                                 _("Remove it"), None, self._do_now, primary=True)
+            self.ok_btn.setAutoDefault(False)
+            enter_never(self.ok_btn)
+            cancel.setDefault(True)
+        else:
+            # it is only prepared: never green; Enter takes it (nothing changes on the computer)
+            self.ok_btn = button(_("Prepare the removal"), "list-add", lambda: self._queue())
+            self.ok_btn.setDefault(True)
         btns.addWidget(self.ok_btn)
         # Enter on the other two does what they say, not "Prepare the removal" in their place
         enter_presses(cancel, self.sim_btn)
@@ -203,13 +220,21 @@ class RemoveDialog(QDialog):
             q.add(a)
         commands = "\n".join(st.display() for st in q.steps())
         self.cmd.setText(commands)
-        self.ok_btn.setToolTip(_("Prepares the removal of {name}. Nothing changes until you press “Do it now…”, "
-                                 "which runs:").format(name=self.d["name"]) + "\n" + commands)
+        self.ok_btn.setToolTip((_("Removes {name} now (with the administrator password):") if self.now else
+                                _("Prepares the removal of {name}. Nothing changes until you press “Do it now…”, "
+                                  "which runs:")).format(name=self.d["name"]) + "\n" + commands)
         if self.deps is None:
             self.total.setText("")
             return
         freed = self.own + (sum(s for _n, s in self.deps) if clean else 0)
         self.total.setText(_("In all, {size} are freed.").format(size=human_size(freed)) if freed else "")
+
+    def _do_now(self):
+        acts = self._actions()
+        expected = {a.target for a in acts} | ({n for n, _s in self.deps or []} if self.clean.isChecked() else set())
+        self.accept()
+        from . import donow
+        donow.remove(self.ctx, self.parentWidget(), acts, self.title, expected)
 
     def _queue(self, simulate=False):
         with self.ctx.queue.batch():

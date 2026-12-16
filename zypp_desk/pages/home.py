@@ -4,14 +4,14 @@ doing now, the places with how each one is, and the last changes."""
 
 import html
 
-from PySide6.QtCore import QEvent, QLocale, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QLocale, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QAccessibleActionInterface, QColor, QPainter, QPainterPath
 from PySide6.QtWidgets import (QAccessibleWidget, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QSizePolicy,
                                QToolButton, QVBoxLayout, QWidget)
 
-from .. import APP_ID, backend, flatpak, host, langcheck, routine, websources
+from .. import APP_ID, backend, flatpak, host, langcheck, websources
 from ..i18n import _, ngettext
-from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
+from ..style import GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, FlowLayout, Page, button, heading, icon, muted
@@ -503,15 +503,11 @@ class HomePage(Page):
         """The routine's button: everything, with the number of updates when it is known (as Updates says it)."""
         self.run_btn.setText(_("Update everything ({n})…").format(n=QLocale().toString(int(n))) if n
                              else _("Update everything…"))
-        self.run_btn.setToolTip(_("Runs your update routine on the Updates page: it updates every package, also the "
-                                  "unticked ones, and the Flatpak apps, firmware and programs from the web that are "
-                                  "ticked there.") + "\n"
-                               # the routine that runs: on Leap the usual one is Leap's (routine.effective)
-                               + str(routine.effective(self.ctx.settings.get("routine") or "") or ""))
+        self.run_btn.setToolTip(_("Opens a window that says what updating the whole computer will do, step by step, and "
+                                  "asks you. Nothing changes until you say yes."))
 
     def _update_everything(self):
-        """The same as Updates' "Update everything…": its question when rows are unticked there, then the
-        routine."""
+        """The same as Updates' "Update everything…", with everything ticked: the window that says what will happen."""
         self.ctx.go("updates")
         page = self.ctx.pages.get("updates")
         run = getattr(page, "update_everything", None) or getattr(page, "run_routine", None)

@@ -424,6 +424,49 @@ class Helper(unittest.TestCase):
         self.assertEqual(H.step_verb(["--lang", "C", "--min-speed", "50000", "zypper", "dup"]), "zypper")
         self.assertTrue(H.SPEED_DROPIN.startswith("/etc/zypp/zypp.conf.d/99-"))
 
+    def test_keep_auto(self):
+        """--keep-auto: the names that were in libzypp's list before zypper ran, that it took out of it and that are
+        still installed go back; nothing else joins it, and only install and update take the option."""
+        folder = tempfile.mkdtemp(prefix="zypp-desk-test-")
+        path, me = os.path.join(folder, "AutoInstalled"), os.getuid()
+        saved = H.auto_names, H.run_child, H.keep_mirror_lists, H.still_installed, H.write_root_file, H.keep_auto
+        real_names, real_keep = H.auto_names, H.keep_auto
+        try:
+            with open(path, "w") as f:
+                f.write("# generated\n#\nliba1\nlibb2\nlibgone3\n")
+            H.still_installed = lambda names: set(names) - {"libgone3"}
+            H.auto_names = lambda p=path, owner=me: real_names(p, owner)
+            H.keep_auto = lambda before: real_keep(before, path, me)
+            H.keep_mirror_lists = lambda: None
+
+            def child(cmd, env):  # what libzypp does: the names of the command leave the list
+                with open(path, "w") as f:
+                    f.write("# generated later\n#\nnewdep9\n")
+                sys.exit(0)
+            H.run_child = child
+            with self.assertRaises(SystemExit) as cm:
+                H.run_zypper(["-n", "update", "-l", "--", "liba1", "libb2", "libgone3", "mine"], "C", keep=True)
+            self.assertEqual(cm.exception.code, 0)
+            with open(path) as f:
+                self.assertEqual(f.read(), "# generated later\n#\nliba1\nlibb2\nnewdep9\n")
+            with self.assertRaises(SystemExit):  # without the option: as libzypp leaves it
+                H.run_zypper(["-n", "update", "--", "liba1"], "C")
+            with open(path) as f:
+                self.assertEqual(f.read(), "# generated later\n#\nnewdep9\n")
+            for args in (["-n", "dup"], ["-n", "remove", "--", "liba1"], ["refresh"]):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit, msg=args) as cm:
+                    H.run_zypper(args, "C", keep=True)
+                self.assertEqual(cm.exception.code, 2)
+            os.symlink(path, path + ".link")  # never through a link, never a file of somebody else
+            self.assertEqual(real_names(path + ".link", me), (None, set()))
+            self.assertEqual(real_names(path, me + 1), (None, set()))
+        finally:
+            (H.auto_names, H.run_child, H.keep_mirror_lists, H.still_installed, H.write_root_file,
+             H.keep_auto) = saved
+            shutil.rmtree(folder, ignore_errors=True)
+        self.assertEqual(H.step_verb(["--lang", "C", "--keep-auto", "zypper", "update"]), "zypper")
+        self.assertEqual(H.still_installed({"rpm", "zz-not-a-package"}), {"rpm"})
+
     def test_check_now_takes_no_arguments(self):
         prog = os.path.join(TOP, "helper", "zypp-desk-check-now")
         p = subprocess.run([sys.executable, "-I", prog, "--now"], capture_output=True, text=True)

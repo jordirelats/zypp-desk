@@ -1,0 +1,492 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""One window that says what will happen, before it happens.
+
+The same window for the question ("Update the whole computer?", "Install VLC?") and for the simulation ("Simulation of
+the update of the whole computer"): what is simulated is exactly what its green button does. It says, for someone who
+has never used it:
+
+- what kind of change it is: updating (brings up to date what you have and, at the end, leaves it clean) or installing
+  (adds something new and touches nothing else);
+- the steps, numbered, in the order they run;
+- three figures: what is added, what is updated, what is removed;
+- whether the computer has to be restarted.
+
+Two buttons: the safe one (Enter), and the green one with the verb of what it does. The packages and zypper's commands
+are one click away, folded.
+
+The figures come from zypper's solver, asked without a password (forecast.py), or from zypper's own simulation. When
+they cannot be known (another computer, no python3-solv), the window says so instead of guessing.
+"""
+
+import html
+import time
+
+from PySide6.QtCore import QDateTime, QLocale, Qt
+from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+
+from .. import question, routine
+from ..i18n import _, ngettext
+from ..runner import zypper_subcommand
+from ..simulation import human_size
+from ..style import BLUE, GREEN, ORANGE
+from ..ui import mono
+from ..updatejob import REFRESH
+from .programlist import keyboard_link
+from .updates import _n, join_list, names_text
+
+GREY = "#7f8c8d"
+SHOWN = 400  # names in the folded list, at most
+OLD_LISTS_S = 30 * 60  # the figures say when the lists of the repositories are from, when they are older than this
+
+
+def _circle(text, color, size=24):
+    """A number in a filled circle, as the boxes of the work in progress have."""
+    pm = QPixmap(size * 2, size * 2)
+    pm.setDevicePixelRatio(2)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(color))
+    p.drawEllipse(0, 0, size, size)
+    f = p.font()
+    f.setBold(True)
+    f.setPixelSize(int(size * 0.55))
+    p.setFont(f)
+    p.setPen(QColor("white"))
+    p.drawText(0, 0, size, size, int(Qt.AlignmentFlag.AlignCenter), str(text))
+    p.end()
+    return pm
+
+
+def steps_frame(steps):
+    """What it will do, in order: one frame, a line for each step (title, what it means)."""
+    f = question._frame("plansteps")
+    v = QVBoxLayout(f)
+    v.setContentsMargins(14, 10, 14, 12)
+    v.setSpacing(9)
+    v.addWidget(question.label(_("What it will do, in this order:") if len(steps) > 1 else _("What it will do:"),
+                               muted=True, small=True))
+    for i, (title, detail) in enumerate(steps, 1):
+        h = QHBoxLayout()
+        h.setSpacing(11)
+        pic = QLabel()
+        pic.setPixmap(_circle(i, "#3daee9"))
+        pic.setFixedSize(24, 24)
+        h.addWidget(pic, 0, Qt.AlignmentFlag.AlignTop)
+        tv = QVBoxLayout()
+        tv.setSpacing(0)
+        tv.addWidget(question.label(title, bold=True))
+        if detail:
+            tv.addWidget(question.label(detail, small=True, muted=True))
+        h.addLayout(tv, 1)
+        v.addLayout(h)
+    return f
+
+
+def _tile(number, word, detail, color):
+    f = question._frame("plantile", color if number not in ("0", "+0", "−0") else None, alpha_bg=0.07)
+    f.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+    v = QVBoxLayout(f)
+    v.setContentsMargins(12, 8, 12, 9)
+    v.setSpacing(1)
+    top = QHBoxLayout()
+    top.setSpacing(8)
+    n = question.label(number, bold=True, color=color if number not in ("0", "+0", "−0") else GREY, wrap=False)
+    nf = n.font()
+    nf.setPointSizeF(nf.pointSizeF() * 1.7)
+    n.setFont(nf)
+    top.addWidget(n, 0, Qt.AlignmentFlag.AlignBaseline)
+    top.addWidget(question.label(word, bold=True), 1, Qt.AlignmentFlag.AlignBaseline)
+    v.addLayout(top)
+    v.addWidget(question.label(detail, small=True, muted=True))
+    v.addStretch(1)
+    return f
+
+
+def figures(new, changed, removed, removed_note=""):
+    """Three figures: what is added, what is updated, what is removed."""
+    w = QWidget()
+    g = QGridLayout(w)
+    g.setContentsMargins(0, 0, 0, 0)
+    g.setHorizontalSpacing(8)
+    tiles = [
+        (f"+{_n(len(new))}" if new else "0", _("are added"),
+         names_text([dict(name=x) for x in new], 3) if new else _("Nothing new."), GREEN),
+        (_n(len(changed)) if changed else "0", _("are updated"),
+         names_text([dict(name=x) for x in changed], 3) if changed else _("What you have stays as it is."), BLUE),
+        (f"−{_n(len(removed))}" if removed else "0", _("are removed"),
+         (removed_note or names_text([dict(name=x) for x in removed], 3)) if removed else _("Nothing is removed."),
+         ORANGE)]
+    for i, t in enumerate(tiles):
+        g.addWidget(_tile(*t), 0, i)
+        g.setColumnStretch(i, 1)
+    return w
+
+
+def _folded(closed, opened, text):
+    """A link that opens a list under it (the packages, the commands): closed at first."""
+    w = QWidget()
+    v = QVBoxLayout(w)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.setSpacing(3)
+    body = question.label(text, small=True, selectable=True, muted=True, font=mono())
+    body.setContentsMargins(14, 2, 0, 4)
+    body.hide()
+    row = QHBoxLayout()
+    row.addWidget(question._More(closed, opened, body))
+    row.addStretch(1)
+    v.addLayout(row)
+    v.addWidget(body)
+    return w
+
+
+def _note(text):
+    """A small grey line between the figures and the rest."""
+    lbl = question.label(text, small=True, muted=True)
+    lbl.setContentsMargins(3, 0, 3, 0)
+    return lbl
+
+
+def simulated_tag():
+    """The line at the top of a simulation: it works out, and nothing has been changed."""
+    f = question._frame("plantag", BLUE, alpha_bg=0.10)
+    h = QHBoxLayout(f)
+    h.setContentsMargins(12, 7, 12, 7)
+    h.setSpacing(9)
+    h.addWidget(question.label(_("It can be done without problems."), bold=True, wrap=False))
+    h.addWidget(question.label(_("This is only a simulation: nothing has been changed."), muted=True), 1)
+    return f
+
+
+class PlanDialog(question.Question):
+    """plan: what update_plan(), install_plan()… give: dict(kind "update" | "install" | "remove", title, sim_title,
+    lead, steps [(title, what it means)], facts (forecast.figures(), or None when they are not known), also (names
+    updated outside zypper), notes, after (a sentence in a blue box), danger [(title, text)] (red boxes: it would do
+    more than what was asked for), commands, yes (the green button), never (it cannot be done from here), parts (the link
+    "Do it in parts instead…")). simulated: the window of the simulation, whose green button does what it shows, with no
+    other question. exec(): "yes", "no", "parts" or None."""
+
+    def __init__(self, parent, plan, simulated=False):
+        facts = plan.get("facts") or {}
+        known = bool(facts.get("ok"))
+        items = [question.box("error", text, head) for head, text in plan.get("danger") or []]
+        if simulated and not items:
+            items.append(simulated_tag())
+        items.append(steps_frame(plan["steps"]))
+        new = [x[0] for x in facts.get("new") or []]
+        changed = [x[0] for x in facts.get("changed") or []] + list(plan.get("also") or [])
+        replaced, clean = [x[0] for x in facts.get("removed") or []], [x[0] for x in facts.get("clean") or []]
+        removed = replaced + [x for x in clean if x not in replaced]
+        if known:
+            items.append(figures(new, changed, removed, _removed_note(replaced, clean, plan["kind"])))
+        elif facts:  # the solver found a problem: zypper will stop on it, and a window asks what to do
+            items.append(question.box("warn", _("Before it installs anything, Zypp Desk opens a window with the ways to "
+                                                "solve it, explained, and you choose."),
+                                      _("There is a problem to solve first.")))
+        elif not plan.get("no_figures"):
+            items.append(_note(_("How many packages it adds, updates or removes is only known when zypper looks: the "
+                                 "simulation shows it without changing anything.")))
+        items += [_note(x) for x in plan.get("notes") or []]
+        if known and not simulated and facts.get("lists") and time.time() - facts["lists"] > OLD_LISTS_S:
+            items.append(_note(_("These figures are from the lists of {when}. Zypp Desk looks for what is new first, so "
+                                 "there may be a few more.").format(when=_when(facts["lists"]))))
+        if plan.get("after"):
+            items.append(question.box("info", plan["after"]))
+        if known and facts.get("restart"):
+            kernel = facts.get("kernel")
+            items.append(question.box(
+                "warn", _("You can go on working and restart when it suits you."),
+                _("Afterwards the computer has to be restarted: there is a new kernel ({version}).").format(
+                    version=kernel) if kernel else _("Afterwards the computer has to be restarted.")))
+        self.folds = QWidget()
+        fh = QVBoxLayout(self.folds)
+        fh.setContentsMargins(2, 0, 0, 0)
+        fh.setSpacing(3)
+        if known and (new or changed or removed):
+            total = len(new) + len(changed) + len(removed)
+            fh.addWidget(_folded(ngettext("▸ Show the package", "▸ Show the {n} packages", total).format(n=_n(total)),
+                                 _("▾ Hide the packages"), _listing(facts, plan.get("also") or [])))
+        if plan.get("commands"):
+            fh.addWidget(_folded(_("▸ Show zypper's commands"), _("▾ Hide zypper's commands"), "\n".join(
+                f"{i}. {c}" if len(plan["commands"]) > 1 else c for i, c in enumerate(plan["commands"], 1))))
+        self.parts_link = None
+        if plan.get("parts") and not simulated:
+            self.parts_link = QLabel('<a href="parts" style="color:%s; text-decoration:none">%s</a>' % (
+                BLUE, html.escape(_("Do it in parts instead…"))))
+            self.parts_link.setToolTip(_("Lets you choose in how many parts the update is done, each one whole before "
+                                         "the next. Useful when the disk is nearly full. It asks again first."))
+            self.parts_link.setContentsMargins(3, 1, 0, 0)
+            keyboard_link(self.parts_link, _("Do it in parts instead…"))
+            self.parts_link.linkActivated.connect(lambda _h: self.press("parts"))
+            fh.addWidget(self.parts_link)
+        items.append(self.folds)
+        title = plan["sim_title"] if simulated else plan["title"]
+        icons = {"update": "system-software-update", "install": "package-new|list-add",
+                 "remove": "package-remove|edit-delete"}
+        super().__init__(
+            parent, title, icon_name=icons[plan["kind"]], lead=plan["lead"], items=items, width=690,
+            password=plan.get("password", True),
+            buttons=[("no", _("Close") if simulated else _("Not yet"), False, _("Nothing changes."))] + (
+                [] if plan.get("never") else
+                # never green when it would do more than what was asked for
+                [("yes", plan["yes"], not plan.get("danger"), "\n".join(plan.get("commands") or []))]))
+
+
+def _when(ts):
+    """'14:05' for today, else the day and the time, in the user's own format."""
+    when, loc = QDateTime.fromSecsSinceEpoch(int(ts)), QLocale()
+    if when.date() == QDateTime.currentDateTime().date():
+        return _("today at {time}").format(time=loc.toString(when.time(), QLocale.FormatType.ShortFormat))
+    return loc.toString(when, QLocale.FormatType.ShortFormat)
+
+
+def _removed_note(replaced, clean, kind):
+    """Why packages go, under their figure."""
+    if kind == "remove" or not (replaced or clean):
+        return ""
+    if not replaced:
+        return ngettext("Nothing needs it any more.", "Nothing needs them any more.", len(clean))
+    if not clean:
+        return ngettext("Others take its place.", "Others take their place.", len(replaced))
+    return _("Others take their place, or nothing needs them any more.")
+
+
+def _listing(facts, also):
+    """The folded list: every package, with its versions."""
+    out = []
+
+    def group(head, lines):
+        if lines:
+            out.append(head)
+            out.extend("  " + x for x in lines[:SHOWN])
+            if len(lines) > SHOWN:
+                out.append("  " + ngettext("… and {n} more", "… and {n} more", len(lines) - SHOWN).format(
+                    n=_n(len(lines) - SHOWN)))
+
+    short = lambda v: str(v).split(":", 1)[-1]  # noqa: E731 - the epoch means nothing to people
+    group(_("Added:"), [f"{n}  {short(v)}" for n, v in facts.get("new") or []])
+    group(_("Updated:"), [f"{n}  {short(a)} → {short(b)}" for n, a, b in facts.get("changed") or []] + list(also))
+    group(_("Removed:"), list(dict.fromkeys(f"{n}  {short(v)}" for k in ("removed", "clean")
+                                            for n, v in facts.get(k) or [])))
+    return "\n".join(out)
+
+
+def _short_command(st):
+    """A command with a long list of names shortened."""
+    from .. import heaps
+    from .updates import _more
+    args = list(st.args)
+    if "--" in args:
+        i = args.index("--")
+        return heaps.shown([st.program, *args[:i + 1]], args[i + 1:], _more)
+    return st.display()
+
+
+# ------------------------------------------------------------------ an update
+def _download_words(job, facts):
+    """(title, what it means) of the step that downloads."""
+    moved = len(facts.get("new") or []) + len(facts.get("changed") or [])
+    if not facts.get("ok") or not moved:
+        return _("Download what is new"), _("If a download fails, nothing is installed.")
+    title = ngettext("Download {n} package", "Download {n} packages", moved).format(n=_n(moved))
+    size = facts.get("download") or 0
+    if not size:
+        return title, _("Everything is already downloaded.")
+    detail = _("{size}. If a download fails, nothing is installed.").format(size=human_size(size))
+    if job.names is not None:
+        more = moved - len(job.names)
+        if more > 0:  # why five when three are ticked
+            detail = ngettext("What you ticked and {n} package it needs.", "What you ticked and {n} packages it needs.",
+                              more).format(n=_n(more)) + " " + detail
+    return title, detail
+
+
+def job_steps(job, simulated=False):
+    """What the job will do: [(title, what it means)], in the order it runs."""
+    facts = job.facts or {}
+    changed = len(facts.get("changed") or []) if facts.get("ok") else 0
+    out, seen = [], set()
+
+    def add(key, title, detail):
+        if key not in seen:
+            seen.add(key)
+            out.append((title, detail))
+
+    downloads = any(st.program == "zypper" and routine.is_download_only(st) for st in job.steps)
+    for st in job.steps:
+        sub = zypper_subcommand(st.args) if st.program == "zypper" else ""
+        if sub in REFRESH:
+            add("refresh", _("Look for what is new"), _("Done a moment ago, for this simulation.") if simulated else
+                _("It asks the repositories for today's lists."))
+        elif st.program == "zypper" and routine.is_download_only(st):
+            if sub == "patch":
+                add("patch-download", _("Download the patches"), _("If a download fails, nothing is installed."))
+            else:
+                add("download", *_download_words(job, facts))
+        elif sub == "patch":
+            add("patch", _("Install the patches"), _("The corrections of openSUSE, the security ones among them."))
+        elif sub in ("dup", "dist-upgrade", "up", "update"):
+            if job.names is not None:
+                n = len(job.names)
+                title = _("Update only {name}").format(name=job.names[0]) if n == 1 else \
+                    ngettext("Update only the ticked one", "Update only the {n} ticked", n).format(n=_n(n))
+                detail = names_text([dict(name=x) for x in job.names]) if n > 1 else ""
+            else:
+                title = ngettext("Update the whole system: {n} package", "Update the whole system: {n} packages",
+                                 changed).format(n=_n(changed)) if changed else _("Update the whole system")
+                names = [x[0] for x in facts.get("changed") or []]
+                detail = names_text([dict(name=x) for x in _known_first(names)]) if names else ""
+            if not downloads:
+                first = _download_words(job, facts)
+                detail = " ".join(x for x in (detail + "." if detail else "", first[1]) if x)
+            add("update", title, detail)
+        elif st.program == "flatpak":
+            add("flatpak", _("Update the Flatpak apps"), _("All of them, as your routine says."))
+        elif st.program == "fwupdmgr":
+            add("firmware", _("Update the firmware"), _("It may want a restart to finish."))
+        else:
+            add(st.display(), st.display(), _("A step of your routine."))
+    covered = {"flatpak"} if "flatpak" in seen else set()
+    flat = [r["name"] for r in job.rows if r["kind"] == "flatpak"] if not covered else []
+    if flat:
+        out.append((ngettext("Update {n} Flatpak app", "Update {n} Flatpak apps", len(flat)).format(n=_n(len(flat))),
+                    names_text([dict(name=x) for x in flat])))
+    firm = [r["name"] for r in job.rows if r["kind"] == "firmware"] if "firmware" not in seen else []
+    if firm:
+        out.append((_("Update the firmware of {names}").format(names=join_list(firm)),
+                    _("Keep the computer plugged in. It may want a restart to finish.")))
+    if job.web:
+        out.append((_("Update {names}, from its website").format(names=join_list(job.web)) if len(job.web) == 1 else
+                    ngettext("Update {n} program from the web", "Update {n} programs from the web",
+                             len(job.web)).format(n=_n(len(job.web))),
+                    (_("It is downloaded and checked before it is installed.") if len(job.web) == 1 else
+                     _("{names}. Each one is downloaded and checked before it is installed.").format(
+                         names=join_list(job.web))) + (" " + _("zypper cannot simulate this step.") if simulated else "")))
+    if job.clean:
+        clean = [x[0] for x in facts.get("clean") or []]
+        if clean:
+            detail = ngettext("Removes {n} package that nothing needs any more: {names}.",
+                              "Removes {n} packages that nothing needs any more: {names}.", len(clean)).format(
+                n=_n(len(clean)), names=names_text([dict(name=x) for x in clean]))
+        elif facts.get("ok"):
+            detail = _("Removes what nothing needs any more. Now there is nothing.")
+        else:
+            detail = _("Removes what nothing needs any more.")
+        out.append((_("Leave it clean"), detail))
+    return out
+
+
+# programs people know come first in the few names that show
+KNOWN = ("kernel-default", "MozillaFirefox", "MozillaThunderbird", "libreoffice", "plasma6-workspace", "Mesa", "systemd",
+         "glibc", "gimp", "digikam", "vlc", "kdenlive")
+
+
+def _known_first(names):
+    have = set(names)
+    first = [x for x in KNOWN if x in have]
+    return first + [x for x in names if x not in first]
+
+
+def update_plan(job, simulated=False):
+    """What the window says of an updatejob.UpdateJob, with its figures (job.facts)."""
+    facts = job.facts or {}
+    n = len(job.rows)
+    rest = job.total - n
+    notes = []
+    stuck = facts.get("stuck") or []
+    if stuck:
+        notes.append(ngettext("{names} cannot be updated on its own: it goes with the next whole update.",
+                              "{names} cannot be updated on their own: they go with the next whole update.",
+                              len(stuck)).format(names=names_text([dict(name=x) for x in stuck])))
+    flat = [r["name"] for r in job.rows if r["kind"] in ("flatpak", "firmware")]
+    single = n == 1 and len(job.rows[0]["name"]) <= 24 and job.rows[0]["name"]
+    if job.whole:
+        title, sim, yes = (_("Update the whole computer?"), _("Simulation of the update of the whole computer"),
+                           _("Update everything"))
+    elif single:
+        title, sim, yes = (_("Update only {name}?").format(name=single),
+                           _("Simulation of the update of {name}").format(name=single),
+                           _("Update {name}").format(name=single))
+    else:
+        title = ngettext("Update only the ticked one?", "Update only the {n} ticked?", n).format(n=_n(n))
+        sim = ngettext("Simulation of the update of the ticked one", "Simulation of the update of the {n} ticked",
+                       n).format(n=_n(n))
+        yes = ngettext("Update the ticked one", "Update the {n} ticked", n).format(n=_n(n))
+    steps = job.run_steps(refreshed=simulated)
+    return dict(
+        kind="update", title=title, sim_title=sim, yes=yes, facts=job.facts, also=flat + list(job.web), notes=notes,
+        lead=_("Updating brings up to date what you already have and, at the end, leaves it clean.") if job.clean else
+        _("Updating brings up to date what you already have."),
+        steps=job_steps(job, simulated),
+        after="" if rest <= 0 else ngettext(
+            "The other one stays as it is until the next whole update.",
+            "The other {n} stay as they are until the next whole update.", rest).format(n=_n(rest)),
+        commands=[_short_command(st) for st in steps],
+        password=any(st.root for st in steps) or bool(job.web),
+        parts=job.whole and routine.split_for_parts(job.steps) is not None)
+
+
+# ------------------------------------------------------------------ an installation, a removal
+def install_plan(title, steps, facts, source="", flatpak=False):
+    """A program that is not installed yet: the program, what it needs, and nothing else, unless it cannot be without
+    (then the window says it). title: the program's name for people; steps: the commands; source: where it comes from;
+    flatpak: a Flatpak app (zypper has nothing to say about it)."""
+    f = facts or {}
+    known = bool(f.get("ok"))
+    needs = max(0, len(f.get("new") or []) - 1)
+    size = human_size(f["download"]) if known and f.get("download") else ""
+    dl = ngettext("Download {name} and {n} package it needs", "Download {name} and {n} packages it needs", needs).format(
+        name=title, n=_n(needs)) if needs else _("Download {name}").format(name=title)
+    where = _("From {source}.").format(source=source) if source else ""
+    if f.get("changed") or f.get("removed"):
+        lead = _("Installing adds something new. To do it, zypper also has to change some of what you have: the figures "
+                 "say how much.")
+    else:
+        lead = _("Installing adds something new. It updates nothing and removes nothing of what you have.")
+    notes = [_("A Flatpak app brings what it needs with it, apart from the packages of the system.")] if flatpak else []
+    return dict(kind="install", title=_("Install {name}?").format(name=title),
+                sim_title=_("Simulation of the installation of {name}").format(name=title), lead=lead,
+                steps=[(dl, " ".join(x for x in (size + "." if size else "", where) if x)),
+                       (_("Install it") if not needs else _("Install it all"),
+                        _("Then {name} is in the menu.").format(name=title))],
+                facts=facts, no_figures=flatpak, notes=notes, commands=[_short_command(st) for st in steps],
+                password=any(st.root for st in steps),
+                yes=_("Install {name}").format(name=title) if len(title) <= 24 else _("Install it"))
+
+
+def remove_plan(title, steps, facts, others=(), protected=()):
+    """A removal that would take away more than what was asked for (pages/donow.remove), as zypper simulated it."""
+    from .donow import others_words
+    n = len(facts.get("removed") or [])
+    danger = []
+    if protected:
+        danger.append((ngettext("{n} protected app would be removed", "{n} protected apps would be removed",
+                                len(protected)).format(n=_n(len(protected))),
+                       _("You protected {names}. To remove it, stop protecting it first.").format(
+                           names=", ".join(protected[:12]))))
+    elif others:
+        danger.append((ngettext("{n} package you did not choose would be removed too",
+                                "{n} packages you did not choose would be removed too", len(others)).format(
+            n=_n(len(others))), others_words(others, title)))
+    return dict(kind="remove", title=_("Remove {name}?").format(name=title),
+                sim_title=_("Simulation of the removal of {name}").format(name=title),
+                lead=_("Removing takes the program away from the computer. Your documents stay."),
+                steps=[(ngettext("Remove {n} package", "Remove {n} packages", n).format(n=_n(n)), "")],
+                facts=facts, danger=danger, commands=[_short_command(st) for st in steps], never=bool(protected),
+                yes=ngettext("Remove it", "Remove all {n}", n).format(n=_n(n)))
+
+
+def uninstall_plan(title, steps, delete_data):
+    """A Flatpak app that goes, with its data or without."""
+    return dict(kind="remove", title=_("Uninstall {name}?").format(name=title), sim_title="",
+                lead=_("Uninstalling takes the app away from the computer. Nothing else is removed."),
+                steps=[(_("Uninstall {name}").format(name=title), "")] + (
+                    [(_("Delete its data"), _("What it kept in your home folder: its settings, its history… They "
+                                              "cannot be brought back."))] if delete_data else []),
+                facts=None, no_figures=True,
+                notes=[] if delete_data else [_("Its settings and its data in your home folder stay, in case you "
+                                                "install it again.")],
+                commands=[_short_command(st) for st in steps], password=any(st.root for st in steps),
+                yes=_("Uninstall {name}").format(name=title) if len(title) <= 24 else _("Uninstall it"))

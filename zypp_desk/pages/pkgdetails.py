@@ -21,14 +21,14 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFram
                                QMessageBox, QPlainTextEdit, QStackedWidget, QTabWidget, QTextBrowser, QToolButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import backend, question
+from .. import backend, contextmenu, question
 from .. import host as system  # the computer the window looks after ('host' is the page here)
 from ..i18n import _, pgettext
 from ..style import GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
 from ..ui import FlowLayout, button, error_box, heading, icon, info_box, mono, muted, plain
-from .markbar import amp, prepares_line
+from .markbar import PREPARES_TEXT, amp, prepares_line
 
 DEP_LABELS = {"Provides": _("Provides"), "Requires": _("Requires"), "Recommends": _("Recommends"),
               "Suggests": _("Suggests"), "Conflicts": _("Conflicts"), "Obsoletes": _("Obsoletes"),
@@ -399,8 +399,8 @@ class PackageDetails(QWidget):
         self._flash.setInterval(1600)
         self._flash.timeout.connect(lambda: self.b_qcustom.setText(self._custom_label))
         self._custom_label = ""
-        self.b_install = button(_("Install"), "list-add", lambda: self.queue_current("install"))
-        self.b_update = button(_("Update"), "system-software-update", lambda: self.queue_current("install"))
+        self.b_install = button(_("Install"), "list-add", lambda: self.install_current())
+        self.b_update = button(_("Update"), "system-software-update", lambda: self.update_current())
         self.b_remove = button(_("Remove…"), "edit-delete", self.remove_current)
         self.b_keep = button(_("Leave as it is"), "edit-undo", self.unqueue_current)
         self.b_lock = button(_("Lock"), "object-locked", self.lock_current)
@@ -419,6 +419,18 @@ class PackageDetails(QWidget):
                   self.b_lock, self.dl_box):
             btns.addWidget(b)
         self._queue_btns = (self.b_qcustom, self.b_install, self.b_update, self.b_remove, self.b_keep, self.b_lock)
+        # one button, and "More ▾" with the others (compact): what each one does is the same, with the same words
+        self.b_simulate = button("", "media-playback-start", lambda: self.install_current(simulated=True))
+        self.b_tobar = button(_("Add it to the bar, with other changes"), "list-add", self.to_bar)
+        self.b_tobar.setToolTip(_("Prepares it in the bar at the bottom, to do it together with other changes. Nothing "
+                                  "changes until you press “Do it now…”."))
+        self.b_more = button(_("More"), "application-menu")
+        self.b_more.setMenu(QMenu(self.b_more))
+        self.b_more.menu().setToolTipsVisible(True)
+        for b in (self.b_simulate, self.b_tobar, self.b_more):
+            b.hide()
+            btns.addWidget(b)
+        self._offered = []  # what the card offers, in the order of the menus (None: a line)
         v.addWidget(btn_box)
         # every button that only prepares a change says so once, under the row of buttons (the rules of 2.0)
         self.prep_line = prepares_line(self)
@@ -495,6 +507,10 @@ class PackageDetails(QWidget):
         return self.b_download.menu().actions()[1]
 
     # ------------------------------------------------------------ the keyboard focus on the buttons
+    def offered(self):
+        """What a compact card offers, its "More ▾" included, for the menu of the right button."""
+        return list(self._offered)
+
     def card_buttons(self):
         """The buttons of the card in the order they show (the host's own ones of ProgramCard included)."""
         out = []
@@ -548,10 +564,11 @@ class PackageDetails(QWidget):
                     break
                 x = x.nextInFocusChain()
 
-    def set_custom(self, label=None, slot=None, tip=None, queue=False):
+    def set_custom(self, label=None, slot=None, tip=None, queue=False, asks=False):
         """A main button of the host page (for example 'Download the new version'); None hides it. queue=True: a
         button that only prepares a change (the firmware's 'Update'): it goes with the other buttons that prepare,
-        over the grey line, and is never green. tip: its tooltip (what it does, on what, and the command)."""
+        over the grey line, and is never green. asks: it opens the window that says what will happen and asks. tip: its
+        tooltip (what it does, on what, and the command)."""
         self._note_focus()
         self._custom_slot = slot
         self._custom_queue = bool(queue and label)
@@ -560,6 +577,7 @@ class PackageDetails(QWidget):
         main, other = (self.b_qcustom, self.b_custom) if self._custom_queue else (self.b_custom, self.b_qcustom)
         main.setText(label or "")
         main.setToolTip(tip or "")
+        main.setProperty("asks", bool(asks))
         main.setVisible(bool(label))
         other.setText("")
         other.setToolTip("")
@@ -569,9 +587,10 @@ class PackageDetails(QWidget):
     def _qcustom_clicked(self):
         if self._custom_slot:
             self._custom_slot()
-            # the card of a firmware shows no state: the button says it happened
-            self.b_qcustom.setText(_("Prepared ✓"))
-            self._flash.start()
+            if not self.b_qcustom.property("asks"):
+                # the card of a firmware shows no state: the button says it happened
+                self.b_qcustom.setText(_("Prepared ✓"))
+                self._flash.start()
 
     def _queue_commands(self, action):
         """The command the queue runs for this change alone (the queue's own code and the user's settings)."""
@@ -610,6 +629,20 @@ class PackageDetails(QWidget):
                                          "it as it is (no install, update or removal).").format(name=name),
                                        Action("lock", name)))
 
+    def _action_texts(self, name):
+        """The words of Install and Update. In a compact card they open the window that asks: "Install VLC…", green,
+        as everything that changes the computer."""
+        install = _("Install {name}").format(name=name) if name else _("Install it")
+        update = _("Update {name}").format(name=name) if name else _("Update it")
+        self.b_install.setText(install + ("…" if self.compact else ""))
+        self.b_update.setText(update + ("…" if self.compact else ""))
+        for b in (self.b_install, self.b_remove, self.b_update):
+            b.setProperty("asks", bool(self.compact))
+        if bool(self.b_install.property("primary")) != bool(self.compact):
+            self.b_install.setProperty("primary", bool(self.compact))
+            self.b_install.style().unpolish(self.b_install)
+            self.b_install.style().polish(self.b_install)
+
     def set_buttons(self, d):
         self._note_focus()
         state = self.ctx.queue.state_of(d["name"]) if d else None
@@ -629,8 +662,7 @@ class PackageDetails(QWidget):
                 self.b_lock.setText((_("Unlock {name}") if locked else _("Lock {name}")).format(name=name))
             else:
                 self.b_lock.setText(_("Unlock") if locked else _("Lock"))
-            self.b_install.setText(_("Install {name}").format(name=name) if name else _("Install it"))
-            self.b_update.setText(_("Update {name}").format(name=name) if name else _("Update it"))
+            self._action_texts(name)
             self.b_remove.setText(_("Remove {name}…").format(name=name) if name
                                   else pgettext("program", "Remove it…"))
             self._tips(d)
@@ -640,6 +672,64 @@ class PackageDetails(QWidget):
         self.dl_box.setVisible(can_dl)
         if can_dl:
             self._download_state(d)
+        if not getattr(self, "_ready", False):  # (a program's card has more buttons: ProgramCard)
+            self._compact()
+
+    # "": every button shows (Packages). "main": the main one (Install… or Remove…) and "More ▾" with the rest
+    # (Programs, the search). "more": only "More ▾" (Updates, where the ticks and the green button update).
+    # In a compact card the main buttons do it now, after the window that says what will happen (pages/donow.py).
+    compact = ""
+
+    def _compact(self):
+        """Every button but the main one goes into "More ▾" (the same words, icons and tooltips)."""
+        if not self.compact:
+            return
+        d = self.current
+        mine = list(getattr(self, "_mode_btns", []))
+        shown = [b for b in (self.b_qcustom, self.b_install, self.b_remove, self.b_update, self.b_lock)
+                 if not b.isHidden()]
+        main = None
+        if self.compact == "main":
+            main = next((b for b in (self.b_keep, self.b_qcustom, self.b_install, self.b_remove) if not b.isHidden()),
+                        None) or (mine[0] if mine else None)
+        down = [self.b_download] if not self.dl_box.isHidden() else []
+        opens = [b for b in mine if b.objectName() == "prog_open" and b is not main]
+        extra = []
+        if main is self.b_install:
+            name = self._short() or d["name"]
+            self.b_simulate.setText(_("Simulate the installation of {name}…").format(name=name))
+            self.b_simulate.setToolTip(_("zypper works out exactly what installing it would do (with the administrator "
+                                         "password), and a window shows it. Nothing changes."))
+            extra = [self.b_simulate, self.b_tobar]
+        elif main is self.b_remove:
+            extra = [self.b_tobar]
+        groups = [opens, extra, [b for b in shown if b is not main],
+                  [b for b in mine if b not in opens and b is not main], down]
+        for b in shown + mine + [self.dl_box, self.b_simulate, self.b_tobar]:
+            if b is not main:
+                b.hide()
+        rest = []
+        for g in groups:
+            if g:
+                rest += ([None] if rest else []) + g
+        self._offered = ([main, None] if main is not None else []) + rest
+        menu = self.b_more.menu()
+        menu.clear()
+        contextmenu.fill(menu, rest, hidden=True)
+        self.b_more.setVisible(bool(menu.actions()))
+        asks = main is not None and bool(main.property("asks"))
+        self.prep_line.setText(_("Before it changes anything, it tells you what will happen and asks you.") if asks
+                               else PREPARES_TEXT())
+        self.prep_line.setVisible(asks or main is self.b_qcustom)
+        self.btn_flow.invalidate()
+
+    def set_thinking(self, on):
+        """The solver is being asked what an installation needs (a second or two): the button says so."""
+        self.b_install.setEnabled(not on)
+        if on:
+            self.b_install.setText(_("Looking at what it needs…"))
+        elif self.current:
+            self.set_buttons(self.current)
 
     def _short(self):
         """The name for a button ('Remove vlc…'), when it fits; else None ('Remove it…')."""
@@ -1016,8 +1106,53 @@ class PackageDetails(QWidget):
         target = d["name"] if d["kind"] == "package" else f"{d['kind']}:{d['name']}"
         self.ctx.queue.add(Action(kind, target, package=d["name"]))
 
-    def remove_current(self):
-        """Remove asks first whether what only this package needed goes too (zypper remove --clean-deps)."""
+    def _target(self):
+        d = self.current
+        return d["name"] if d["kind"] == "package" else f"{d['kind']}:{d['name']}"
+
+    def _title(self):
+        """The name for people: the program's, else the package's."""
+        return (getattr(self, "entry", None) or {}).get("name") or self.overrides.get("title") or self.current["name"]
+
+    def _source(self):
+        """Where it would be installed from, in words, or ""."""
+        repo = ((self.current or {}).get("best") or {}).get("repo")
+        pill = getattr(self.host, "repo_pill", None)  # "openSUSE" for its repositories, as the list says
+        if repo:
+            return pill(repo)[0] if pill else repo_text(repo)
+        return (getattr(self, "entry", None) or {}).get("origin_name") or ""
+
+    def install_current(self, simulated=False):
+        """Install: at once after the window that says what will happen (a compact card), or prepared in the bar."""
+        if not self.current:
+            return
+        if not self.compact:
+            self.queue_current("install")
+            return
+        from . import donow
+        donow.install(self.ctx, self, [Action("install", self._target(), package=self.current["name"])], self._title(),
+                      self._source(), simulated=simulated)
+
+    def update_current(self):
+        """Update: the window of Updates for this package alone (a compact card), or prepared in the bar."""
+        page = self.ctx.pages.get("updates")
+        if not self.current:
+            return
+        if self.compact and page is not None and hasattr(page, "update_only"):
+            page.update_only([self.current["name"]], parent=self)
+        else:
+            self.queue_current("install")
+
+    def to_bar(self):
+        """"Add it to the bar": the main button's change, prepared with the others."""
+        if self.current and self.current["installed"]:
+            self.remove_current(now=False)
+        else:
+            self.queue_current("install")
+
+    def remove_current(self, now=None):
+        """Remove asks first whether what only this package needed goes too (zypper remove --clean-deps). now: it is
+        done at once (a compact card), not prepared."""
         d = self.current
         if not d:
             return
@@ -1025,7 +1160,8 @@ class PackageDetails(QWidget):
             self.queue_current("remove")
             return
         from .removedlg import RemoveDialog
-        dlg = RemoveDialog(self.ctx, d, self.host.pkg_icon(d), d["name"], self)
+        dlg = RemoveDialog(self.ctx, d, self.host.pkg_icon(d), d["name"], self, title=self._title(),
+                           now=bool(self.compact) if now is None else now)
         dlg.exec()
         dlg.deleteLater()
 

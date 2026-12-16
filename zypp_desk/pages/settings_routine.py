@@ -10,6 +10,7 @@ routine_editor.py.
 Every switch changes the saved routine (or its setting) at once, as the editor's "Save the routine" does: nothing
 runs and nothing changes on the computer until the routine runs."""
 
+import html
 import shlex
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -19,6 +20,7 @@ from .. import routine
 from ..i18n import _
 from ..style import RED
 from ..ui import Card, ElidedLabel, button, heading, mono, muted
+from .programlist import keyboard_link
 from .settings_parts import CardGrid, OptionRow, small
 from .zyppconf import Switch
 
@@ -245,6 +247,13 @@ class RoutineCard(Card):
         self.lay.addLayout(opts)
         self.lay.addWidget(small(muted(_("The dotted steps are switched on and off in their own box; the others, with "
                                          "“Edit the steps…”."), self)))
+        # the window of the whole update with options for one time (another vendor, only one repository…)
+        self.once_link = QLabel('<a href="once">{}</a>'.format(html.escape(_("Update once with other options…"))), self)
+        self.once_link.setToolTip(_("Opens a window to simulate, and then do, one update with options of its own: a "
+                                    "change of vendor, only from one repository… Your routine stays as it is."))
+        keyboard_link(self.once_link, _("Update once with other options…"))
+        self.once_link.linkActivated.connect(lambda _h: self.ctx.pages["updates"].open_dup())
+        self.lay.addWidget(self.once_link)
         self.refresh()
 
     # ------------------------------------------------------------------ showing it

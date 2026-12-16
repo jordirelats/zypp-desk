@@ -2,8 +2,8 @@
 
 A right click on a row (a program, an update, a repository) or on a chip of the bottom bar shows the same buttons the
 card of that row shows, with the same words, icons and tooltips, and choosing one presses that button. So the menu
-can never do something the card does not, and a change is still only prepared: the green buttons (they change the
-computer now) are left out, as the review of 2.0 asked."""
+can never do something the card does not. A green button (it changes the computer) is left out, as the review of 2.0
+asked, unless it only opens the window that says what will happen and asks."""
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QAbstractButton, QMenu, QWidget
 
@@ -12,20 +12,19 @@ def is_green(b):
     return bool(b.property("primary"))
 
 
-def from_buttons(parent, buttons, *, keep_green=False):
-    """A menu with the visible, enabled buttons of `buttons` (None: a separator). A button with a menu of its own
-    ("Download it ▾") becomes a submenu with the same entries. Green buttons are left out unless keep_green.
-    Returns None when nothing is left."""
-    menu = QMenu(parent)
-    menu.setToolTipsVisible(True)
+def fill(menu, buttons, *, keep_green=False, hidden=False):
+    """Put the enabled buttons of `buttons` in the menu (None: a separator). A button with a menu of its own
+    ("Download it ▾") becomes a submenu with the same entries. Green buttons are left out unless keep_green, or when
+    they only open the window that asks (the property "asks"). hidden: the buttons may be hidden, because the card
+    keeps them in its "More ▾"."""
     sep = False
     for b in buttons:
         if b is None:
             sep = bool(menu.actions())
             continue
-        if not isinstance(b, QAbstractButton) or not (b.isVisibleTo(b.window()) and b.isEnabled()):
+        if not isinstance(b, QAbstractButton) or not b.isEnabled() or not (hidden or b.isVisibleTo(b.window())):
             continue
-        if is_green(b) and not keep_green:
+        if is_green(b) and not (keep_green or b.property("asks")):
             continue
         if sep:
             menu.addSeparator()
@@ -45,6 +44,13 @@ def from_buttons(parent, buttons, *, keep_green=False):
         a.setToolTip(b.toolTip())
         a.setEnabled(b.isEnabled())
         a.triggered.connect(b.click)
+
+
+def from_buttons(parent, buttons, *, keep_green=False, hidden=False):
+    """A menu with these buttons (fill). Returns None when nothing is left."""
+    menu = QMenu(parent)
+    menu.setToolTipsVisible(True)
+    fill(menu, buttons, keep_green=keep_green, hidden=hidden)
     if not menu.actions():
         menu.deleteLater()
         return None

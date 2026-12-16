@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Install or remove one program now, from its card or from the search: the window that says what will happen
+(pages/plan.py), and on yes exactly that. What is prepared in the bar at the bottom is not touched.
+
+install(): the figures come from zypper's solver, without a password; "Simulate the installation…" asks zypper itself.
+remove(): 'zypper remove' also takes away, without asking, every package that needs the one it removes. So zypper
+simulates the removal first (with the password, which is then remembered for the real one): when exactly what the window
+said would go goes, it is done; when something else would go too, the window says it, and asks again.
+"""
+
+from .. import forecast, protect, question
+from ..i18n import _, ngettext
+from ..simulation import merge_results, parse_dry_run, summary_lines, why_not_simulated
+from ..tasks import run_async
+from ..txqueue import Action, TxQueue
+from ..updatejob import from_simulation
+from . import plan
+
+
+def _queue(ctx, actions):
+    q = TxQueue(getattr(ctx.queue, "settings", None) or ctx.settings)
+    with q.batch():
+        for a in actions:
+            q.add(a)
+    return q
+
+
+def _say(ctx, text, kind="info"):
+    view = getattr(getattr(ctx, "terminal", None), "view", None)
+    if view is not None:
+        view.note(text, kind)
+
+
+def _wait(ctx, parent):
+    """True when something runs: it says to wait."""
+    if not ctx.runner.busy and not (hasattr(ctx, "working") and ctx.working()):
+        return False
+    question.confirm(parent, _("Something is running now"), _("OK"), icon_name="dialog-information",
+                     lead=_("Wait until the current command finishes."), password=False,
+                     buttons=[("no", _("OK"), False, _("Closes this window."))])
+    return True
+
+
+def _simulated(ctx, sims):
+    """What zypper's dry runs say, with its lines in the terminal; None when they did not run (stopped, no password)."""
+    why = why_not_simulated(sims, stopped=bool(getattr(ctx.runner, "stopped", False)))
+    if why:
+        _say(ctx, why)
+        return None
+    res = merge_results([parse_dry_run(st.output, source="zypper " + (st.args[2] if len(st.args) > 2 else ""))
+                         for st in sims])
+    for line in summary_lines(res):
+        _say(ctx, line, "error" if res["problems"] else "ok")
+    return res
+
+
+def _problem(ctx, actions, title):
+    """zypper finds a problem: the changes go to the bar and are simulated there, where the ways to solve it are."""
+    _say(ctx, _("zypper finds a problem with {name}: choose how to solve it in the window.").format(name=title))
+    with ctx.queue.batch():
+        for a in actions:
+            ctx.queue.add(a)
+    ctx.simulate_queue()
+
+
+# ------------------------------------------------------------------ install
+def install(ctx, parent, actions, title, source="", simulated=False, then=None):
+    """Install a program. actions: what the bar would hold for it; title: its name for people; source: where it comes
+    from. simulated: zypper simulates it first, and the window shows what it answered. then(): after it was done."""
+    if _wait(ctx, parent):
+        return
+    q = _queue(ctx, actions)
+    if simulated:
+        sims = q.simulation_steps()
+        if not sims:
+            return
+
+        def ran(_ok):
+            res = _simulated(ctx, sims)
+            if res is None:
+                return
+            if res["problems"]:
+                _problem(ctx, actions, title)
+                return
+            _ask_install(ctx, parent, q, actions, title, source, from_simulation(res), True, then)
+        ctx.run(sims, _("Simulation of the installation of {name}").format(name=title), on_done=ran)
+        return
+    names = [a.target for a in actions if a.kind == "install"]
+    if not names or len(names) != len(actions):  # a Flatpak app, a file: zypper's solver does not know it
+        _ask_install(ctx, parent, q, actions, title, source, None, False, then)
+        return
+    args = ["--no-recommends"] if ctx.settings.get("apply_no_recommends") else []
+    busy = getattr(parent, "set_thinking", None)
+    if busy:
+        busy(True)
+
+    def known(facts, err):
+        if busy:
+            busy(False)
+        if ctx.runner.busy:
+            return
+        if facts and not err and not facts.get("ok"):
+            _problem(ctx, actions, title)
+            return
+        _ask_install(ctx, parent, q, actions, title, source, None if err else facts, False, then)
+    run_async(forecast.figures, "install", names, args, dict(ctx.settings), None, False, on_done=known)
+
+
+def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then):
+    flat = all(a.kind == "flatpak-install" for a in actions)
+    steps = q.steps()
+    p = plan.install_plan(title, steps, facts, source, flatpak=flat)
+    dlg = plan.PlanDialog(parent, p, simulated)
+    key = dlg.exec()
+    dlg.deleteLater()
+    if key == "yes":
+        ctx.apply_only(actions, _("Installing {name}").format(name=title), on_done=_after(ctx, then))
+
+
+def _after(ctx, then):
+    def done(ok):
+        ctx.after_change()
+        if ok and then is not None:
+            then()
+    return done
+
+
+# ------------------------------------------------------------------ remove
+def remove(ctx, parent, actions, title, expected, then=None):
+    """Remove a program now. expected: the names its window said would go (the program, and what only it needed)."""
+    if _wait(ctx, parent):
+        return
+    q = _queue(ctx, actions)
+    sims = q.simulation_steps()
+
+    def ran(_ok):
+        res = _simulated(ctx, sims)
+        if res is None:
+            return
+        if res["problems"]:
+            _problem(ctx, actions, title)
+            return
+        gone = [x["name"] for x in res.get("groups", {}).get("to-remove", [])]
+        others = sorted(set(gone) - set(expected))
+        kept = protect.protected_rpms(ctx.settings, gone) if gone else []
+        if others or kept:
+            facts = from_simulation(res)
+            dlg = plan.PlanDialog(parent, plan.remove_plan(title, q.steps(), facts, others, kept), simulated=True)
+            key = dlg.exec()
+            dlg.deleteLater()
+            if key != "yes":
+                return
+        ctx.apply_only(actions, _("Removing {name}").format(name=title), on_done=_after(ctx, then))
+    ctx.run(sims, _("Simulation of the removal of {name}").format(name=title), on_done=ran)
+
+
+def uninstall_flatpak(ctx, parent, app, title, installation, delete_data, then=None):
+    """Uninstall a Flatpak app now (with its data in your home folder, when you say so), after asking."""
+    if _wait(ctx, parent):
+        return
+    acts = [Action("flatpak-uninstall", app, installation=installation, delete_data=bool(delete_data))]
+    q = _queue(ctx, acts)
+    dlg = plan.PlanDialog(parent, plan.uninstall_plan(title, q.steps(), bool(delete_data)))
+    key = dlg.exec()
+    dlg.deleteLater()
+    if key == "yes":
+        ctx.apply_only(acts, _("Removing {name}").format(name=title), on_done=_after(ctx, then))
+
+
+def others_words(others, title):
+    """The sentence of the red box: what else would go, and why."""
+    n = len(others)
+    shown = ", ".join(others[:12]) + (" …" if n > 12 else "")
+    return ngettext("{names} needs something that goes with {name}, so zypper would take it away too. If you use it, "
+                    "do not go on.",
+                    "{names} need something that goes with {name}, so zypper would take them away too. If you use any "
+                    "of them, do not go on.", n).format(names=shown, name=title)

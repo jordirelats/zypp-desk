@@ -10,7 +10,7 @@ the band says what it knows, and with nothing new it is not there. Nothing here 
 """
 
 import shiboken6
-from PySide6.QtCore import QDate, QEvent, QLocale, QObject, Qt, QUrl
+from PySide6.QtCore import Signal, QDate, QEvent, QLocale, QObject, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
@@ -211,8 +211,11 @@ def _bug_icon(b):
 
 # ------------------------------------------------------------------ the band
 class TumbleweedBand(QFrame):
-    """Under the routine on Updates: the new Tumbleweed, what it brings and how it goes. look_again() when the page
-    looks for updates again (after a refresh or an update the answer changes); hidden when there is nothing newer."""
+    """The new Tumbleweed, what it brings and how it goes. Updates does not show it whole: a line under its list says
+    it (changed: its words again) and opens its two windows. look_again() when the page looks for updates again (after
+    a refresh or an update the answer changes); there: whether there is a newer one."""
+
+    changed = Signal()
 
     def __init__(self, ctx, parent=None):
         super().__init__(parent)
@@ -255,9 +258,9 @@ class TumbleweedBand(QFrame):
         self._gen = 0
         self._shown = None  # (yours, the new one) the band speaks about
         self._busy = set()  # what is being read now ("brings", "bugs")
+        self.there = False
         self._set_brings(None)
         self._set_bugs(None)
-        self.hide()
 
     # ------------------------------------------------ looking
     def look_again(self):
@@ -275,7 +278,7 @@ class TumbleweedBand(QFrame):
         if err is not None or not res or not res.get("new"):
             self.info = res if err is None else None
             self._shown = None
-            self.hide()
+            self._say_there(False)
             return
         self.info = res
         key = (res["mine"], res["new"])
@@ -290,7 +293,11 @@ class TumbleweedBand(QFrame):
         elif self.news is None:
             self._read("brings", key, twnews.brings, res)  # it could not be read before: again
         self._read("bugs", key, twnews.bugs, res["new"])  # kept an hour: the same answer until then
-        self.show()
+        self._say_there(True)
+
+    def _say_there(self, there):
+        self.there = there
+        self.changed.emit()
 
     def _read(self, what, key, fn, arg):
         if what in self._busy:
@@ -313,6 +320,7 @@ class TumbleweedBand(QFrame):
                 self._set_bugs(res)
             elif self.bug_info is None:
                 self._set_bugs(None, err)  # an answer read before stays until a new one comes
+        self.changed.emit()
 
     # ------------------------------------------------ what the band says
     def _set_brings(self, r, err=None):

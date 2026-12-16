@@ -221,6 +221,7 @@ class Job:
         # a run that may have changed packages could not be recorded (the list before or after it could not be
         # read): what changed is not known, so the notice never says that nothing changed
         self.unknown = False
+        self.cleaned = False  # what nothing needed any more was looked at, and none of it stays (pages/updates.py)
 
     def add_run(self, steps, title):
         self.runs.append(dict(steps=list(steps), title=title, outcome=None, start=time.time()))
@@ -357,6 +358,12 @@ class Job:
         for lst in (removed, installed, changed):
             lst.sort(key=lambda x: (x[0], x[-1], x[1:-1]))
         return changed, installed, removed
+
+    def swept(self):
+        """The names that went at the end because nothing needed them any more (Step.cleaning: pages/updates.py)."""
+        from .unneeded import removed_by
+        steps = [st for r in self.runs for st in r["steps"] if getattr(st, "cleaning", False)]
+        return {n for st in self._done_steps(steps) for n in removed_by(st)}
 
     def _done_steps(self, steps):
         return [st for st in steps if getattr(st, "state", "") == "done"]
@@ -628,7 +635,8 @@ def summary(job, finished_at=None, computer=None, explain=True):
         elif unused_only:
             title = _("The Flatpak runtimes that were not used have been removed")
         else:
-            title = {"update": _("The update went well"),
+            title = {"update": _("Updated and clean") if job.cleaned and outcome == "done" else
+                     _("The update went well"),
                      "install": (_("{name} has been installed").format(name=single) if single else
                                  _("The installation went well")),
                      "remove": (_("{name} has been removed").format(name=single) if single else
@@ -670,6 +678,15 @@ def summary(job, finished_at=None, computer=None, explain=True):
             items.append(("package-new|list-add",
                           ngettext("{n} new package", "{n} new packages", len(installed)).format(n=_n(len(installed))),
                           detail, more))
+    swept = [x for x in removed if x[0] in job.swept()]
+    removed = [x for x in removed if x not in swept]
+    if swept:
+        items.append(("edit-clear-all|edit-clear",
+                      ngettext("{n} package that was no longer needed, removed",
+                               "{n} packages that were no longer needed, removed", len(swept)).format(n=_n(len(swept))),
+                      ngettext("{names}: no program needed it.", "{names}: no program needed them.", len(swept)).format(
+                          names=_names_line(names(swept)).rstrip(".")),
+                      sorted(f"{x[0]} {x[1].split(':', 1)[-1]}" for x in swept) if len(swept) > 5 else None))
     if removed:
         old = [x for x in removed if any(i[0] == x[0] for i in installed)]
         detail = (_("Old versions that the new ones replace.") if old and len(old) == len(removed) else

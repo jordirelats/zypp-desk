@@ -35,12 +35,13 @@ from ..tasks import run_async
 from ..txqueue import Action, flatpak_installation, installation_label
 from ..ui import Card, Chip, ElidedLabel, Page, RoomSplitter, button, icon, rich_tip, tool
 from .apps import matches
+from . import donow
 from .flatpak import INFO_ROWS, nice_size
 from .markbar import MarkBar, amp
 from .packages import KIND_LABELS, STATUS_LABELS, OptionsButton, PackagesPage
 from .pkgdetails import NO_REPO, table
 from .programlist import (APP, HEAD, HINT, LINK, NAME_FITS, ONLINE, PKG, ROW_ROLE, CardAdapter, ProgramCard,
-                          ProgramDelegate, ProgramList, settling, speak)
+                          ProgramDelegate, ProgramList, speak)
 
 GREY = "#7f8c8d"
 MAX_PROGRAMS = 40  # programs shown for a search; "write more of the name" for the rest
@@ -1366,11 +1367,11 @@ class ProgramsPage(Page):
         a = e["a"] if e["t"] == APP else None
         waiting = (a is not None and a["kind"] == "rpm" and self.local and self._installed_app(a)
                    and a["package"] not in self._open_words)
-        buttons = self.card.menu_buttons()
-        if (waiting or settling(buttons)) and tries < 25:
+        buttons = self.card.offered()
+        if waiting and tries < 25:
             QTimer.singleShot(40, lambda: self._open_row_menu(key, at, tries + 1))
             return
-        menu = contextmenu.from_buttons(self, buttons)
+        menu = contextmenu.from_buttons(self, buttons, hidden=True)
         contextmenu.show(menu, self.list.viewport(), at)
 
     def _show_current(self, force=False):
@@ -1599,6 +1600,21 @@ class ProgramsPage(Page):
                                   _("Takes the change of {name} out of the prepared changes: nothing will be done to "
                                     "it.").format(name=name), prepares=True))
         elif inst:
+            un = self._btn("prog_fp_uninstall", self._named(_("Uninstall {name}"), _("Uninstall it"), name),
+                           "edit-delete", None,
+                           _("Uninstalls {name} ({command}), after asking; the menu says whether its data in your "
+                             "home folder goes too.").format(
+                               name=name, command=f"flatpak uninstall --{installation} {app}"))
+            m = QMenu(un)
+            for text, data in ((_("Uninstall it, keep its data…"), False),
+                               (_("Uninstall it and delete its data…"), True)):
+                m.addAction(text, lambda d=data: donow.uninstall_flatpak(self.ctx, self, app, name, installation, d))
+            un.setMenu(m)
+            un.setProperty("asks", True)
+            if self.is_protected(a):
+                un.setEnabled(False)
+                un.setToolTip(_("It is protected: stop protecting it first."))
+            btns.append(un)
             if self._fp_update(a):
                 btns.append(self._btn(
                     "prog_fp_update", self._named(_("Update {name}"), _("Update it"), name), "system-software-update",
@@ -1606,33 +1622,19 @@ class ProgramsPage(Page):
                     _("Prepares the update of {name} in the bar at the bottom ({command}).").format(
                         name=name, command=f"flatpak update {app}") + " " + _("Nothing changes until you confirm it."),
                     prepares=True))
-            un = self._btn("prog_fp_uninstall", self._named(_("Uninstall {name}"), _("Uninstall it"), name),
-                           "edit-delete", None,
-                           _("Prepares the removal of {name} in the bar at the bottom ({command}); the menu says "
-                             "whether its data in your home folder goes too.").format(
-                               name=name, command=f"flatpak uninstall --{installation} {app}") + " "
-                           + _("Nothing changes until you confirm it."), prepares=True)
-            m = QMenu(un)
-            m.addAction(_("Uninstall it, keep its data"), lambda: self.ctx.queue.add(
-                Action("flatpak-uninstall", app, installation=installation, delete_data=False)))
-            m.addAction(_("Uninstall it and delete its data"), lambda: self.ctx.queue.add(
-                Action("flatpak-uninstall", app, installation=installation, delete_data=True)))
-            un.setMenu(m)
-            if self.is_protected(a):
-                un.setEnabled(False)
-                un.setToolTip(_("It is protected: stop protecting it first."))
-            btns.append(un)
         else:
             remote = a.get("remote") or a.get("origin_name") or "flathub"
             b = self._btn("prog_fp_install", self._named(_("Install {name}"), _("Install it"), name), "list-add",
-                          None, _("Prepares the installation of {name} in the bar at the bottom ({command}); the menu "
-                                  "says for whom.").format(name=name, command=f"flatpak install {remote} {app}")
-                          + " " + _("Nothing changes until you confirm it."), prepares=True)
+                          None, _("Installs {name} ({command}), after asking; the menu says for whom.").format(
+                              name=name, command=f"flatpak install {remote} {app}"))
             m = QMenu(b)
             for inst_key in ("system", "user"):
-                m.addAction(installation_label(inst_key), lambda k=inst_key: self.ctx.queue.add(
-                    Action("flatpak-install", app, remote=remote, installation=k, name=name)))
+                m.addAction(installation_label(inst_key) + "…", lambda k=inst_key: donow.install(
+                    self.ctx, self, [Action("flatpak-install", app, remote=remote, installation=k, name=name)], name,
+                    a.get("origin_name") or remote))
             b.setMenu(m)
+            b.setProperty("primary", True)
+            b.setProperty("asks", True)
             btns.append(b)
         if inst and self.local:
             btns.append(self._open_button(a, ["flatpak", "run", app]))

@@ -457,6 +457,21 @@ def installed_names(names):
     return out
 
 
+_HAVE = {}  # on another computer: {name: (when, installed)}, or every look at the prepared changes would ask over ssh
+
+
+def _have(names):
+    """installed_names(), kept a minute when it is another computer's."""
+    if not host.is_remote():
+        return installed_names(names)
+    now = time.monotonic()
+    ask = [n for n in names if n not in _HAVE or now - _HAVE[n][0] > 60]
+    if ask:
+        got = installed_names(ask)
+        _HAVE.update({n: (now, n in got) for n in ask})
+    return {n for n in names if _HAVE[n][1]}
+
+
 def grouped(actions, *, installed=None, in_transaction=None, group_from=GROUP_FROM):
     """The changes in words, in the order given, each with the queued changes it stands for: [(words,
     [Action])]. One item per change, except many package installs (or removals, locks, unlocks, keys to delete,
@@ -1129,10 +1144,32 @@ class TxQueue(QObject):
             flag = bool(unsigned)
         else:
             flag = any(a.opts.get("allow_unsigned") for a in inst)
+        # what is installed already and only changes version is updated first, with 'zypper update': it is the same
+        # for zypper, but it says what it is, and what came in as a dependency stays so (Step.keep_auto)
+        ups = self.updates(inst)
+        if ups:
+            gone = set(map(id, ups))
+            inst = [a for a in inst if id(a) not in gone]
+            agree = ["--auto-agree-with-licenses"] if self.settings.get("apply_accept_licenses") else []
+            norec = ["--no-recommends"] if self.settings.get("apply_no_recommends") else []
+            out.append((["update", *norec, *agree, *dry, "--", *(a.target for a in ups)], ups))
+            flag = flag and any(a.opts.get("allow_unsigned") for a in inst)
         names = [a.target for a in inst] + ["!" + a.target for a in rem]
         if names:
             out.append((self._install_args(inst, dry, flag) + ["--"] + names, inst + rem))
         return out
+
+    def updates(self, among=None):
+        """The installs that only bring something you have up to date: a package by its name, already installed, with no
+        version, repository, vendor or file chosen."""
+        acts = self.of("install") if among is None else list(among)
+        plain = [a for a in acts if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", a.target)
+                 and not is_file_target(a.target, a.opts)
+                 and not any(a.opts.get(k) for k in ("oldpackage", "vendor", "repo", "bridge_for", "allow_unsigned"))]
+        if not plain:
+            return []
+        have = _have([a.target for a in plain])
+        return [a for a in plain if a.target in have]
 
     def unsigned_files(self):
         """The files the queue installs without a signature (--allow-unsigned-rpm): bridges and files accepted
@@ -1205,7 +1242,14 @@ class TxQueue(QObject):
         lock_steps("unlock", "removelock", self.of("unlock"))
         lock_steps("lock", "addlock", [a for a in self.of("lock") if a not in later])
         for pkg, acts in self._package_plan():
+            if pkg[0] == "update":
+                # as the update routine does: it looks for what is new and downloads first. A repository that does not
+                # answer does not stop the rest (optional)
+                step([], "zypper", ["-n", "refresh"], optional=True)
+                step([], "zypper", ["-n", pkg[0], "--download-only", *pkg[1:]])
             step(acts, "zypper", ["-n", *pkg])
+            for st in out[-2:] if pkg[0] == "update" else ():
+                st.keep_auto = True
         lock_steps("lock", "addlock", later)
         for kind, sub in (("locale-add", "addlocale"), ("locale-remove", "removelocale")):
             acts = self.of(kind)

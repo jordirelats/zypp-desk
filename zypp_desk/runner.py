@@ -73,6 +73,7 @@ MAX_BATCH = 64  # steps in one call of the helper (its MAX_STEPS)
 SLOW_EXIT = 8
 SLOW_RE = re.compile(r"\bCurl error (\(28\)|28\b)|Operation too slow")
 MIN_SPEED_HELPER = (1, 3, 0)  # the first helper that takes --min-speed
+KEEP_AUTO_HELPER = (2, 1, 0)  # the first helper that takes --keep-auto
 BATCH_LINE = re.compile(r"(READY|DONE (-?[0-9]{1,4})) ====\r?\n")
 # what polkit's own agent (pkexec's, on the terminal of the other computer) says: hidden, the window asks instead
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
@@ -262,10 +263,18 @@ def helper_too_old(path, version=None):
     return bool(m) and tuple(map(int, m.groups())) < (1, 0, 0)
 
 
-def helper_at_least(path, wanted):
+def keep_auto_args(step, version):
+    """The helper's --keep-auto for this step (Step.keep_auto), when the installed helper knows it. version: the
+    helper's, when already read (another computer's); None reads this computer's."""
+    if not (step.keep_auto and step.program == "zypper"):
+        return []
+    return ["--keep-auto"] if helper_at_least(helper_path(), KEEP_AUTO_HELPER, version) else []
+
+
+def helper_at_least(path, wanted, version=None):
     """True when the installed helper is this version (a tuple) or newer; also a development copy, whose version
-    cannot be read as numbers."""
-    v = helper_version(path)
+    cannot be read as numbers. version: when it was already read."""
+    v = version if version is not None else helper_version(path)
     if not v:
         return False
     m = re.match(r"(\d+)\.(\d+)\.(\d+)", v)
@@ -471,6 +480,9 @@ class Step:
         # the minimum download speed of this zypper step (bytes per second), given by the servers' test before it
         # (mirrors.py): the helper writes it in zypp.conf while this zypper runs. Never on another computer.
         self.min_speed = None
+        # zypper install or update of packages by name: what came in as a dependency stays so (the helper's
+        # --keep-auto); without it, zypper counts every named package as chosen by you from then on
+        self.keep_auto = False
         self.state = "pending"  # pending, running, done, failed, skipped
         self.code = None
         self._chunks = []
@@ -823,8 +835,9 @@ class Runner(QObject):
                 speed = ["--min-speed", str(int(st.min_speed))]
             else:  # a helper from before 1.3.0 (the package not updated yet): the download goes without it
                 st.min_speed = None
-        self.proc.start("/usr/bin/pkexec", [helper, trust.mode(st), "--lang", st.lang, *speed, *file_args(hashes),
-                                            st.program, *st.args])  # never a pkexec found earlier in PATH
+        self.proc.start("/usr/bin/pkexec", [helper, trust.mode(st), "--lang", st.lang, *speed,
+                                            *keep_auto_args(st, None), *file_args(hashes), st.program,
+                                            *st.args])  # never a pkexec found earlier in PATH
 
     def _not_started(self, st):
         """"Stop now" was pressed while this step was being prepared (its files hashed or copied): it does not
@@ -895,19 +908,19 @@ class Runner(QObject):
                 raise ValueError(f"not a helper command: {st.program}")
             # pkexec in English: the window reads its question ("Password:")
             argv = host.ssh_argv(["/usr/bin/pkexec", helper, trust.mode(st), "--lang", st.lang,
-                                  *(file_args(hashes) if st.program == "zypper" else []), st.program, *args],
+                                  *keep_auto_args(st, version or ""), *(file_args(hashes) if st.program == "zypper" else []), st.program, *args],
                                  env={"LC_ALL": "C", "LANG": "C"}, tty=True)
         else:
             argv = host.ssh_argv([st.program, *args], env={"LANG": st.lang, "LC_ALL": st.lang, "COLUMNS": "120"},
                                  tty=True)
         self.proc.start(argv[0], argv[1:])
 
-    def _batch_args(self, steps, hashes, mapping=None):
+    def _batch_args(self, steps, hashes, mapping=None, version=None):
         """The helper's arguments for a batch: its mode, the mark, and each step with its own arguments."""
         args = ["trust" if any(trust.needed(s) for s in steps) else "run", "--batch", self._batch.mark]
         for n, st in enumerate(steps):
             m = mapping[n] if mapping else {}
-            sub = ["--lang", st.lang, *(file_args(hashes[n]) if st.program == "zypper" else []), st.program,
+            sub = ["--lang", st.lang, *keep_auto_args(st, version), *(file_args(hashes[n]) if st.program == "zypper" else []), st.program,
                    *(m.get(a, a) for a in st.args)]
             args += ["--step", str(len(sub)), *sub]
         return args
@@ -963,7 +976,7 @@ class Runner(QObject):
         self._auth_lines = []
         self._ask_root, self._helper_started = True, False
         self._batch_note(steps)
-        args = self._batch_args(steps, [h for _m, h, _v in prepared], [m for m, _h, _v in prepared])
+        args = self._batch_args(steps, [h for _m, h, _v in prepared], [m for m, _h, _v in prepared], version or "")
         argv = host.ssh_argv(["/usr/bin/pkexec", helper, *args], env={"LC_ALL": "C", "LANG": "C"}, tty=True)
         self.proc.start(argv[0], argv[1:])
 

@@ -646,12 +646,13 @@ class NoteCard(QWidget):
 
 
 class FoundDetails(PackageDetails):
-    """The package card (pkgdetails) of a program or a package found: its buttons prepare the change in the bar at
-    the bottom, and the card's grey line under them says so (PackageDetails.prep_line). For a Flatpak app of the
+    """The package card (pkgdetails) of a program or a package found: one button, which opens the window that says what
+    will happen, and "More ▾" with the rest, as in Programs. For a Flatpak app of the
     catalogue (FindPanel._show_flatpak) whose change is prepared, its “Leave as it is” takes that change out, as it
     does for a package."""
 
     flatpak_app = None  # the Flatpak app the card shows (its prepared change), or None
+    compact = "main"
 
     def load(self, d, overrides=None):
         self.flatpak_app = None
@@ -678,7 +679,7 @@ class FoundDetails(PackageDetails):
             self.b_keep.setToolTip(_("Takes the change of {name} out of the prepared changes: nothing will be done to "
                                      "it.").format(name=self.d_name.text() or self.flatpak_app))
             self.b_keep.setVisible(True)
-            self._prep_line()
+            self._compact()
 
     def unqueue_current(self):
         if self.current is None and self.flatpak_app:
@@ -1411,8 +1412,8 @@ class FindPanel(QWidget):
         task = next((t for t in finder.program_tasks(self.ctx, p, (), q) if t.id in ("p_install", "p_uninstall")),
                     None)
         if task is not None:
-            self.details.set_custom(task.prepare_label, lambda t=task: self.run_task(t, "prepare"),
-                                    task.what + ("\n" + task.command if task.command else ""), queue=True)
+            self.details.set_custom(task.now_label, lambda t=task: self.run_task(t, "now"),
+                                    task.what + ("\n" + task.command if task.command else ""), queue=True, asks=True)
         # (the card's grey line shows with that button: PackageDetails.set_custom → set_buttons)
 
     def want_figures(self, tid):

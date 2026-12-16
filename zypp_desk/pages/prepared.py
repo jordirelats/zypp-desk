@@ -303,8 +303,7 @@ class PreparedBar(QFrame):
         self.q_summary.setStyleSheet("color: palette(placeholder-text);")
         tv.addWidget(self.q_summary)
         h.addLayout(tv)
-        self.empty_lbl = QLabel(_("No prepared changes. The buttons that prepare a change put it here, and nothing "
-                                  "changes until you press “Do it now…”."), self)
+        self.empty_lbl = QLabel(_("No prepared changes."), self)
         self.empty_lbl.setStyleSheet("color: palette(placeholder-text);")
         self.empty_lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         h.addWidget(self.empty_lbl, 1)
@@ -496,8 +495,7 @@ class PreparedBar(QFrame):
         if busy:  # a run that works shows "Stop now" also with no prepared changes
             self.empty_lbl.setText(_("Working…") if not len(self.queue) else self.empty_lbl.text())
         else:
-            self.empty_lbl.setText(_("No prepared changes. The buttons that prepare a change put it here, and "
-                                     "nothing changes until you press “Do it now…”."))
+            self.empty_lbl.setText(_("No prepared changes."))
 
     # ------------------------------------------------ the sheet
     def toggle_sheet(self):

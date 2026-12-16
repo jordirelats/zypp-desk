@@ -961,8 +961,8 @@ class Popup(QWidget):
         # the routine updates the whole system: the button says so, as the green button of Updates does
         self.run_btn = button(_("Update everything…"), "view-refresh", lambda: self._emit(self.run_routine),
                               primary=True, parent=card)
-        self.run_btn.setToolTip(_("Opens Zypp Desk and runs your routine, which updates the whole system (with the "
-                                  "administrator password)."))
+        self.run_btn.setToolTip(_("Opens Zypp Desk with the window that says what updating the whole computer will do, "
+                                  "and asks you."))
         self.run_btn.setMinimumHeight(38)
         lay.addWidget(self.run_btn)
         row = QHBoxLayout()

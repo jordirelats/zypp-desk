@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The band of "working": over the queue bar while Zypp Desk runs commands, also when the terminal is hidden.
+"""The band of "working": at the top of the window while Zypp Desk runs commands, on every page, whatever button
+started them. It is the only place that shows the steps of what is being done; while nothing runs, it is not there.
 
 What it does in plain words ("Downloading the packages: 494 of 500"), a bar cut in as many phases as the run has (the
 queue: packages | Flatpak; the routine: its steps; an update in parts: its parts and the full update), the step and
@@ -16,7 +17,8 @@ The window's title and the task bar of Plasma show the progress too (com.canonic
 does when it copies files).
 
 A page that runs a job of several runs (or one run whose steps are parts of a bigger job) gives its own phases:
-set_plan(names), plan_at(index), clear_plan(); a step whose .phase is one of the names fills that phase.
+set_plan(names), plan_at(index), clear_plan(); a step whose .phase is one of the names fills that phase. Between two
+of its runs, hold(text) keeps the band.
 """
 
 import os
@@ -27,7 +29,7 @@ from PySide6.QtCore import QLocale, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from .. import APP_ID, host, routine
+from .. import APP_ID, host, routine, updatejob
 from ..i18n import _, pgettext
 from ..runner import Step, zypper_subcommand
 from ..style import GREEN, ORANGE, RED
@@ -196,13 +198,11 @@ def phase_name(step):
         if _dry(step):
             return pgettext("phase", "Simulation")
         if sub in _REFRESH:
-            return pgettext("phase", "Refresh")
+            return updatejob.refresh_name()
         if _download_only(step):
-            return pgettext("phase", "Download")
-        if sub in ("dup", "dist-upgrade"):
-            return pgettext("phase", "Update (dup)")
-        if sub in ("up", "update"):
-            return pgettext("phase", "Update")
+            return updatejob.download_name()
+        if sub in ("dup", "dist-upgrade", "up", "update"):
+            return updatejob.update_name()
         if sub == "patch":
             return pgettext("phase", "Patches")
         if sub in _INSTALL | _REMOVE:
@@ -445,10 +445,6 @@ class Meter:
         if not self.kind or not self.total:
             return None
         return min(1.0, self.n / self.total)
-
-    def step_fraction(self):
-        """How far this step is (0–1) for its box in the routine's band (fraction), or None."""
-        return self.fraction()
 
     def fraction(self):
         """How far this step is (0–1) by zypper's counts, or None when it has none now: downloading is the first
@@ -728,8 +724,6 @@ class PhaseBar(QWidget):
         self.labels = labels
         self.phases = []
         self.t = 0.0  # the time of the moving piece
-        # the colours of the phase in progress: its fill, its track and its name (None: the text's own)
-        self.run_fill, self.run_track, self.run_text = QColor(GREEN), TRACK, None
         f = QFont(self.font())
         f.setPointSizeF(f.pointSizeF() * 0.9)
         self.small = f
@@ -769,7 +763,7 @@ class PhaseBar(QWidget):
             x = i * (seg + gap)
             rect = QRectF(x, y, seg, self.BAR_H)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(self.run_track if ph.state == "running" else TRACK)
+            p.setBrush(TRACK)
             p.drawRoundedRect(rect, r, r)
             fill = None
             if ph.state == "done":
@@ -777,13 +771,13 @@ class PhaseBar(QWidget):
             elif ph.state == "failed":
                 fill = (rect, QColor(RED))
             elif ph.state == "running" and ph.frac is not None:
-                fill = (QRectF(x, y, max(self.BAR_H, seg * ph.frac), self.BAR_H), self.run_fill)
+                fill = (QRectF(x, y, max(self.BAR_H, seg * ph.frac), self.BAR_H), QColor(GREEN))
             elif ph.state == "running":
                 # no count: a piece that goes back and forth, so that it never looks stuck
                 w = max(self.BAR_H * 2, seg * 0.3)
                 k = (self.t % 1.6) / 0.8
                 k = k if k <= 1 else 2 - k
-                fill = (QRectF(x + (seg - w) * k, y, w, self.BAR_H), self.run_fill)
+                fill = (QRectF(x + (seg - w) * k, y, w, self.BAR_H), QColor(GREEN))
             if fill is not None:
                 path = QPainterPath()
                 path.addRoundedRect(rect, r, r)
@@ -800,7 +794,7 @@ class PhaseBar(QWidget):
                 label, color, font = "✗ " + ph.name, QColor(RED), self.small
             elif ph.state == "running":
                 label = ph.name + (" · " + ph.count if ph.count else "")
-                color, font = self.run_text or text, self.bold
+                color, font = text, self.bold
             else:
                 label, color, font = ph.name, grey, self.small
             p.setFont(font)
@@ -831,6 +825,12 @@ class PhaseBoxes(PhaseBar):
         self.number.setPointSizeF(self.number.pointSizeF() * 0.85)
         self.name = QFont(self.font())
         self.name.setBold(True)
+
+    @staticmethod
+    def _fits(name, fm, width):
+        """The name of a box, or its short one when the whole one does not fit (updatejob.PhaseName)."""
+        short = getattr(name, "short", "")
+        return name if not short or fm.horizontalAdvance(name) <= width else short
 
     def _height(self):
         return self.PAD * 2 + QFontMetrics(self.name).height() + 2 + QFontMetrics(self.small).height()
@@ -893,7 +893,7 @@ class PhaseBoxes(PhaseBar):
             p.setPen(text if ph.state != "pending" else grey)
             p.drawText(QRectF(tx, self.PAD - 1, tw, fm_name.height()),
                        int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                       fm_name.elidedText(ph.name, Qt.TextElideMode.ElideRight, int(tw)))
+                       fm_name.elidedText(self._fits(ph.name, fm_name, tw), Qt.TextElideMode.ElideRight, int(tw)))
             if ph.state == "running":
                 line = ph.count or _("running…")
             elif ph.state == "done":
@@ -918,8 +918,6 @@ class WorkStrip(QFrame):
     changes): the window's title, the line under the sidebar and the task bar."""
 
     progress = Signal(str, str, float)
-    # how far the step that runs now is (its index in the run, 0–1), by its counts: the routine's band fills its box
-    step_progress = Signal(int, float, str)
 
     def __init__(self, runner, parent=None):
         super().__init__(parent)
@@ -929,6 +927,7 @@ class WorkStrip(QFrame):
         self.taskbar = TaskbarProgress()
         self.active = False
         self.steps = []
+        self.job = ""  # the job in words, when the page gives them ("Updating the 3 ticked"): set_plan
         self.meter = Meter()
         self.phases = []
         self.waiting = ""  # before the first step: what it waits for (the list of installed packages)
@@ -946,7 +945,6 @@ class WorkStrip(QFrame):
         self._last_frac = {}
         self._phase_key = None
         self._shown = False  # the band has shown for this run: from then on, the title and the task bar follow it
-        self.covered = False  # the page in front shows this run itself (the routine's boxes): the band stays hidden
         self._warn = False  # the line about the silence is orange
 
         v = QVBoxLayout(self)
@@ -1003,15 +1001,15 @@ class WorkStrip(QFrame):
             runner.counted.connect(self._counted)
         if hasattr(runner, "command_started"):
             runner.command_started.connect(self._command_started)
-        self._step_frac = (-1, 0.0, "")
         self._meter_i = -1
 
     # ------------------------------------------------ the API for pages: a job of several runs
-    def set_plan(self, names, current=0):
+    def set_plan(self, names, current=0, title=""):
         """The phases of a job, by name, in order: they show in every run until clear_plan(). A step whose .phase is
         one of the names fills that phase and makes it the one in progress; any other step counts in the phase in
-        progress (plan_at)."""
-        self._plan = [str(n) for n in names] or None
+        progress (plan_at). title: the job in words, over the boxes."""
+        self._plan = list(names) or None  # (updatejob.PhaseName: with a short name for a narrow window)
+        self.job = title
         self._plan_at = max(0, min(int(current), len(names) - 1)) if names else 0
         self._plan_t0 = time.monotonic()
         self._last_frac = {}
@@ -1029,6 +1027,7 @@ class WorkStrip(QFrame):
     def clear_plan(self):
         """The job is over: the next runs show their own phases."""
         self._plan = None
+        self.job = ""
         self._plan_at = 0
         self._plan_t0 = None
         if self.active:
@@ -1042,7 +1041,6 @@ class WorkStrip(QFrame):
         self.steps = list(steps)
         self.meter = Meter()
         self.waiting = ""
-        self._step_frac = (-1, 0.0, "")  # the last fill of a box belongs to the run before
         self._meter_i = -1  # the step the meter reads
         self._t0 = self._last_out = self._step_t0 = time.monotonic()
         self._out_in_step = False
@@ -1070,21 +1068,20 @@ class WorkStrip(QFrame):
         self._set_quiet("")
         self.taskbar.hide()
 
-    def set_covered(self, covered):
-        """The page in front shows this run in its own boxes (Updates, the routine): the band hides there, and shows
-        again on any other page. The title of the window, the task bar and the boxes keep following it."""
-        self.covered = bool(covered)
-        if self.covered:
-            self.hide()
-        elif self.active and self._shown:
-            self.show()
+    def hold(self, text, index=None):
+        """Between two runs of a job with a plan (a download of Zypp Desk's own, a look at what is left over): the
+        band stays, at this phase of the plan, and says what is being done. The next run takes it over; when none
+        comes, end()."""
+        self.begin([])
+        if index is not None:
+            self.plan_at(index)
+        self.set_waiting(text)
 
     def _show_now(self):
         if self.active:
             self._shown = True
             self._refresh(emit=True)
-            if not self.covered:
-                self.show()
+            self.show()
             self._anim.start()
 
     # ------------------------------------------------ what the run is doing
@@ -1124,7 +1121,6 @@ class WorkStrip(QFrame):
         st = steps[i] if 0 <= i < len(steps) else None
         self.meter = Meter(st)
         self._meter_i = i if st is not None else -1
-        self._step_frac = (-1, 0.0, "")  # a step that runs again (zypper updated itself) starts empty
         self.waiting = ""
         now = time.monotonic()
         self._last_out = self._step_t0 = now
@@ -1241,6 +1237,8 @@ class WorkStrip(QFrame):
             return _("Getting ready…")
         if self._waits_for_password(cur):
             return _("Waiting for the administrator password…")
+        if self.job and len(self.phases) > 1:  # what was asked for: zypper says "installing" also when it updates
+            return self.job
         return self.meter.title(with_count=with_count)
 
     def _waits_for_password(self, cur):
@@ -1286,17 +1284,6 @@ class WorkStrip(QFrame):
             self.right.setText(pgettext("working for", "{time}").format(time=took))
         self.inline_bar.update()
         self.bar.update()
-        cur = self._meter_i  # also as the step ends (step_finished): its box gets the last count
-        f = self.meter.step_fraction() if cur >= 0 else None
-        if f is not None and (cur, round(f, 3)) != self._step_frac[:2]:
-            self._step_frac = (cur, round(f, 3), "")
-            self.step_progress.emit(cur, f, self.meter.title(with_count=True))
-        elif f is None and cur >= 0 and self._step_frac[0] == cur and self.meter.phase_text \
-                and self.meter.phase_text != self._step_frac[2]:
-            # a phase without a count after one with it (the check for file conflicts after the download): the box
-            # keeps its blue and says what zypper does now
-            self._step_frac = (cur, self._step_frac[1], self.meter.phase_text)
-            self.step_progress.emit(cur, self._step_frac[1], self.meter.title(with_count=True))
         key = (running, tuple(ph.state for ph in self.phases), self._current_index(), bool(self.waiting))
         if emit or key != self._phase_key:  # a new phase or step: the title and the task bar at once
             self._phase_key = key
@@ -1318,6 +1305,8 @@ class WorkStrip(QFrame):
             what = _("Getting ready…")
         elif self._waits_for_password(self._current_index()):
             what = _("Waiting for the administrator password…")
+        elif self.job:
+            what = " · ".join(x for x in (self.job, self.meter.count()) if x)
         else:
             what = self.meter.short()
         if n > 1 and running is not None:

@@ -30,6 +30,11 @@ it after the update (unused_after_update: the update simulated with libsolv, onc
 with it removed), it does not need a question: it is kept as it is during the update (a lock with a comment,
 remembered in settings["temp_locks"] with remove_after) and removed at the end, here (plan() unlocks it first).
 
+An old library that is in no repository any more (an orphan: libfoo0_14 once every program uses libfoo0_15) and that
+nothing needs goes too, also when zypper counts it as chosen by you, as it does with every package that a command
+named once (orphan_libraries): it can never be updated again. Only plain libraries: a program from a web or from a file
+is in no repository either, and it always stays.
+
 A package whose vendor or version a chosen solution changed ('zypper install X=version') counts for zypper as
 installed by you from then on, though it came in as a dependency: remember_solution_deps() keeps its name in
 settings["auto_deps"], so that it can go too when nothing needs it any more.
@@ -116,6 +121,83 @@ def _user_locked(name, locks, settings):
     return False
 
 
+def locked_solvables(pool, locks):
+    """The solvables of the pool that the package locks hold."""
+    pats = [lk.get("name") or "" for lk in locks or [] if lk.get("type", "package") == "package" and lk.get("name")]
+    if not pats:
+        return []
+    exact = {p for p in pats if not any(c in p for c in "*?[")}
+    globs = [p for p in pats if p not in exact]
+    return [s for s in pool.solvables_iter()
+            if s.name in exact or any(fnmatch.fnmatchcase(s.name, p) for p in globs)]
+
+
+# ------------------------------------------------------------------ an old library in no repository
+_LIBRARY = re.compile(r"lib[A-Za-z0-9._+-]*[0-9][A-Za-z0-9._+-]*")
+_SONAME = re.compile(r"lib[^()/ ]+\.so(\.[^()/ ]+)?\([^)]*\)(\([^)]*\))?")
+# where the files of a plain library are; anything else in it (a program, a service, a menu entry) and it is not one
+_LIBRARY_FILES = ("/usr/lib64/", "/usr/lib/", "/lib64/", "/lib/", "/usr/share/licenses/", "/usr/share/doc/",
+                  "/usr/share/locale/", "/usr/share/man/", "/usr/share/qlogging-categories")
+_FASTER = re.compile(r"-x86-64-v[234]$")  # the same library built for newer processors, in a package next to it
+_NOT_LIBRARY = ("/usr/lib/systemd/", "/usr/lib/udev/", "/usr/lib/tmpfiles.d/", "/usr/lib/sysusers.d/",
+                "/usr/lib/modules/", "/usr/lib/firmware/")
+
+
+def is_plain_library(solv, s):
+    """An installed package that is only a shared library: its name says the version (libfoo0_14), it provides a file
+    .so, and it has no file outside the folders of the libraries (a program, a service, a menu entry)."""
+    if not _LIBRARY.fullmatch(s.name):
+        return False
+    if not _FASTER.search(s.name) and not any(_SONAME.fullmatch(str(d).split(" = ")[0]) for d in s.lookup_deparray(solv.SOLVABLE_PROVIDES)):
+        return False
+    files = [f.str for f in s.Dataiterator(solv.SOLVABLE_FILELIST, None, solv.Dataiterator.SEARCH_FILES)]
+    return bool(files) and all(f.startswith(_LIBRARY_FILES) and not f.startswith(_NOT_LIBRARY) for f in files)
+
+
+def needed(solv, pool, there, auto):
+    """The ids of the solvables in there (what is installed, or will be) that something needs: what did not come in as
+    a dependency, and from it, what each one requires, recommends, or is a supplement of."""
+    ids = {s.id: s for s in there}
+    by_dep = {}
+
+    def providers(dep):
+        key = dep.id if hasattr(dep, "id") else str(dep)
+        if key not in by_dep:
+            by_dep[key] = [p.id for p in pool.whatprovides(dep) if p.id in ids]
+        return by_dep[key]
+
+    reached, todo = set(), [i for i, s in ids.items() if s.name not in auto]
+    extra = [(i, s.lookup_deparray(solv.SOLVABLE_SUPPLEMENTS)) for i, s in ids.items() if s.name in auto]
+    extra = [(i, deps) for i, deps in extra if deps]
+    while todo:
+        while todo:
+            i = todo.pop()
+            if i in reached:
+                continue
+            reached.add(i)
+            for what in (solv.SOLVABLE_REQUIRES, solv.SOLVABLE_RECOMMENDS):
+                for dep in ids[i].lookup_deparray(what):
+                    todo += [p for p in providers(dep) if p not in reached]
+        todo = [i for i, deps in extra if i not in reached and any(p in reached for d in deps for p in providers(d))]
+    return reached
+
+
+def orphan_libraries(solv, there, in_repos):
+    """Of these solvables, the plain libraries whose name is in no repository (in_repos: the names that are)."""
+    return [s for s in there if s.name not in in_repos and is_plain_library(solv, s)]
+
+
+def left_over(solv, pool, there, auto, locks=()):
+    """What nothing needs any more among the solvables in there, after an update (forecast.py): what came in as a
+    dependency, and the old libraries in no repository. The pool has the repositories too."""
+    in_repos = {s.name for s in pool.solvables_iter() if s.repo is not None and s.repo.name != "@System"}
+    auto = set(auto) | {s.name for s in orphan_libraries(solv, there, in_repos)}
+    held = {s.id for s in locked_solvables(pool, locks)}
+    ok = needed(solv, pool, there, auto | set())
+    return [s for s in there if s.id not in ok and s.name in auto and s.id not in held and not _never(s.name)
+            and ":" not in s.name]
+
+
 # ------------------------------------------------------------------ libsolv
 def installed_pool(solv):
     """A libsolv pool with the packages installed now, from the rpm database (zypper's own cache of them may be
@@ -190,13 +272,30 @@ def _size(sols, solv):
     return sum(s.lookup_num(solv.SOLVABLE_INSTALLSIZE) or 0 for s in sols)
 
 
-def plan(settings, only_promised=False, unneeded=None, auto=None, locks=None, solv=None, pool=None):
+def _orphans(solv, pool, system, auto, names=None):
+    """The old libraries that no repository has and nothing needs (nor recommends), among what is installed now.
+    names: the orphans (zypper packages --orphaned); None asks zypper."""
+    if names is None:
+        try:
+            names = [d["name"] for d in backend.special_list("orphaned") if d.get("installed")]
+        except Exception:  # noqa: BLE001 - zypper is busy: the next update looks again
+            return []
+    libs = [s for s in system.solvables if s.name in set(names) and is_plain_library(solv, s)]
+    if not libs:
+        return []
+    ok = needed(solv, pool, list(system.solvables), set(auto) | {s.name for s in libs})
+    return list(dict.fromkeys(s.name for s in libs if s.id not in ok))
+
+
+def plan(settings, only_promised=False, unneeded=None, auto=None, locks=None, solv=None, pool=None, orphans=None):
     """What can go now: dict(remove=[dict(name, edition, size)], kept=[dict(name, why)], unlock=[names],
     how="together"|"each"). only_promised: only the packages kept during an update to be removed now (when "At
     the end, remove what is no longer needed" is off). The other arguments are for the tests: unneeded (names),
-    auto (names), locks (backend.locks()), solv and pool ((pool, system))."""
+    auto (names), locks (backend.locks()), solv and pool ((pool, system)), orphans (names in no repository)."""
     settings = settings or {}
     unlock = list(dict.fromkeys(promised(settings)))
+    if solv is None:
+        solv = _solv()
     if only_promised:
         cands = list(unlock)
     else:
@@ -205,6 +304,13 @@ def plan(settings, only_promised=False, unneeded=None, auto=None, locks=None, so
         cands = list(dict.fromkeys(list(unneeded) + list(settings.get("auto_deps") or []) + unlock))
     if auto is None:
         auto = autoinstalled()
+    old = []
+    if solv is not None:
+        if pool is None:
+            pool = installed_pool(solv)
+        if not only_promised:
+            old = _orphans(solv, *pool, set(auto) | set(settings.get("auto_deps") or []), orphans)
+            cands = list(dict.fromkeys(cands + old))
     if locks is None:
         try:
             locks = backend.locks()
@@ -229,12 +335,8 @@ def plan(settings, only_promised=False, unneeded=None, auto=None, locks=None, so
             kept.append(dict(name=n, why=why))
         else:
             ok.append(n)
-    if solv is None:
-        solv = _solv()
     if solv is None:  # each in its own command: one that is still needed only stops itself
         return dict(remove=[dict(name=n, edition="", size=0) for n in ok], kept=kept, unlock=unlock, how="each")
-    if pool is None:
-        pool = installed_pool(solv)
     pool, system = pool
     have = _by_name(system)
     allowed = set(auto) | set(ok)
@@ -264,7 +366,7 @@ def plan(settings, only_promised=False, unneeded=None, auto=None, locks=None, so
         else:
             kept.append(dict(name=n, why=_("it cannot go together with the others")))
     if final and not only_promised:  # and what only they needed, all the layers at once
-        deps = set(auto) | set(settings.get("auto_deps") or []) | set(unlock)
+        deps = set(auto) | set(settings.get("auto_deps") or []) | set(unlock) | set(old)
         extra = _closure(solv, pool, system, final, deps, blocked)
         if extra:
             trial = final | set(extra)
@@ -353,11 +455,7 @@ def _dup(solv, pool, extra_jobs, locks, vendor_change, no_recommends):
     jobs = list(extra_jobs)
     for s in pool.whatprovides(pool.Dep("multiversion(kernel)")):  # zypp.conf: multiversion = ...(kernel)
         jobs.append(pool.Job(solv.Job.SOLVER_SOLVABLE | solv.Job.SOLVER_MULTIVERSION, s.id))
-    pats = [lk.get("name") or "" for lk in locks or [] if lk.get("type", "package") == "package"]
-    if pats:
-        for s in pool.solvables_iter():
-            if any(fnmatch.fnmatchcase(s.name, p) for p in pats):
-                jobs.append(pool.Job(solv.Job.SOLVER_SOLVABLE | solv.Job.SOLVER_LOCK, s.id))
+    jobs += [pool.Job(solv.Job.SOLVER_SOLVABLE | solv.Job.SOLVER_LOCK, s.id) for s in locked_solvables(pool, locks)]
     jobs.append(pool.Job(solv.Job.SOLVER_DISTUPGRADE | solv.Job.SOLVER_SOLVABLE_ALL, 0))
     solver = pool.Solver()
     for flag in (solv.Solver.SOLVER_FLAG_ALLOW_DOWNGRADE, solv.Solver.SOLVER_FLAG_ALLOW_ARCHCHANGE,
