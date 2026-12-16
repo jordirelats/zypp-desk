@@ -402,6 +402,9 @@ def update_plan(job, simulated=False):
         notes.append(ngettext("{names} cannot be updated on its own: it goes with the next whole update.",
                               "{names} cannot be updated on their own: they go with the next whole update.",
                               len(stuck)).format(names=names_text([dict(name=x) for x in stuck])))
+    if job.late:
+        notes.append(_("Zypp Desk has not finished looking for new versions of these, so they are not in this update: "
+                       "{list}.").format(list=join_list(job.late)))
     flat = [r.get("title") or r["name"] for r in job.rows if r["kind"] in ("flatpak", "firmware")]
     one = job.rows[0].get("title") or job.rows[0]["name"] if n == 1 else ""
     single = one if len(one) <= 24 else ""

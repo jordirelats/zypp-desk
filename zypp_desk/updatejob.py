@@ -87,6 +87,7 @@ class UpdateJob:
         self.rows, self.total, self.names = list(rows), total, names
         self.steps, self.extra, self.web, self.clean = list(steps), list(extra), list(web), bool(clean)
         self.whole = bool(rows) and len(rows) == total  # every row of the list is ticked
+        self.late = []  # the kinds the list had not finished looking for (words): they are not in the job
         self.facts = None  # forecast.figures(), or zypper's own simulation (from_simulation)
 
     @property

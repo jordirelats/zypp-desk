@@ -913,6 +913,7 @@ def move_question(parent, found, facts):
 
 # ------------------------------------------------------------------ what the buttons under the list act on
 # a longer name makes the label too long (about 30 characters in English): the label says "the ticked one"
+LIST_WAIT_MS = 8000  # pressed while the list loads: how long its window waits for the Flatpak apps and the web
 NAME_MAX = 18
 
 
@@ -1205,6 +1206,9 @@ class UpdatesPage(Page):
         self._run_web, self._job_ok, self._job_stopped, self._reboot_needed = [], True, False, False
         self._missed = []  # what the job was asked to update and could not (names): said at the end
         self._open_when_ready = None  # what another page asked for ("Update everything…") while the list loads
+        self.up_pending = set()  # the parts of the list that have not answered yet
+        self._waiting_list = None  # the green button pressed while the list loads: its window opens in a moment
+        self._ticks_moved = False  # something was ticked or unticked while the figures were worked out
 
         # ------------------------------------------------ Tumbleweed only: what the new version brings, how it goes:
         # a line under the list (tw_link), which the band's own reading fills
@@ -1504,6 +1508,7 @@ class UpdatesPage(Page):
         self.all_box.setText(ngettext("All ({n} of {total} ticked)", "All ({n} of {total} ticked)", total)
                              .format(n=_n(n), total=_n(total)))
         self.all_box.updateGeometry()
+        self._ticks_moved = True
         self._plan_labels()
 
     def _plan_labels(self):
@@ -1606,8 +1611,8 @@ class UpdatesPage(Page):
     def _cannot_start(self, parent=None):
         """True when something runs or is being asked already: it says to wait (parent: the card of another page where
         the button is, which says it in a window)."""
-        if self._working_out and parent is not None and not self.ctx.runner.busy:
-            return True  # pressed twice: its window is on its way
+        if self._working_out and not self.ctx.runner.busy:
+            return True  # pressed twice: its window is on its way ("Looking at what will happen…")
         if self.ctx.runner.busy or self._flow_busy() or self._running or self._working_out:
             if parent is not None:
                 from . import donow
@@ -1617,13 +1622,18 @@ class UpdatesPage(Page):
             return True
         return False
 
-    def open_plan(self, simulated=False):
+    def open_plan(self, simulated=False, late=None):
         """The window that says what the update of what is ticked will do: its steps, and how many packages it adds,
-        updates and removes (pages/plan.py). "Yes" does exactly that. simulated: zypper simulates it first."""
+        updates and removes (pages/plan.py). "Yes" does exactly that. simulated: zypper simulates it first. late: the
+        list is not whole yet, and it has been waited for (the window says what is missing)."""
         if self._cannot_start():
+            return
+        if self.up_pending and late is None:
+            self._wait_for_list(simulated)
             return
         self.show_routine()
         job = self.make_job()
+        job.late = [self._part_words()[k] for k in ("flatpak", "web", "firmware") if k in self.up_pending]
         if not job.rows:
             if not self._tick_rows():
                 self._routine_say(_("Everything is up to date."))
@@ -1634,12 +1644,37 @@ class UpdatesPage(Page):
             return
         self._ask_job(job)
 
+    @staticmethod
+    def _part_words():
+        return {"flatpak": _("Flatpak apps"), "web": _("Programs from the web"), "firmware": _("Firmware")}
+
+    def _wait_for_list(self, simulated):
+        """Pressed while the list still loads: "everything" is not known yet. Its window opens as soon as it is, or,
+        when the web is slow to answer, after a moment, and then it says what is not in it."""
+        self._waiting_list = simulated
+        self._set_working_out(True)
+
+        def go():
+            if self._waiting_list is None:
+                return
+            if "repo" in self.up_pending:  # without the packages there is nothing to ask about
+                QTimer.singleShot(LIST_WAIT_MS, go)
+                return
+            self._list_ready()
+        QTimer.singleShot(LIST_WAIT_MS, go)
+
+    def _list_ready(self):
+        simulated, self._waiting_list = self._waiting_list, None
+        self._set_working_out(False)
+        self.open_plan(simulated, late=True)
+
     def _ask_job(self, job, parent=None):
         """The figures of the job (a second or two, in a process of their own), then the window."""
         if not job.zypper:  # only Flatpak apps, firmware or programs from the web: nothing for zypper to say
             self._show_plan(job, parent=parent)
             return
         self._set_working_out(True)
+        self._ticks_moved = False
         thinking = getattr(parent, "set_thinking", None)  # the card where it was pressed says it too
         if thinking:
             thinking(True, _("Looking at what will happen…"))
@@ -1659,6 +1694,9 @@ class UpdatesPage(Page):
         self._set_working_out(False)
         if self.ctx.runner.busy:
             self._cannot_start(parent)  # (it says to wait)
+            return
+        if parent is None and self._ticks_moved:  # ticked or unticked meanwhile: the window is about what is ticked now
+            self.open_plan(late=True)
             return
         job.facts = facts
         if facts and facts.get("stuck"):
@@ -1975,7 +2013,8 @@ class UpdatesPage(Page):
         else:
             missed = list(self._missed)
             text = (_("Updated, but not everything: {what}. The terminal says why.").format(what=join_list(missed))
-                    if missed else _("The whole computer is up to date.") if job is None or job.whole else _("Updated."))
+                    if missed else _("The whole computer is up to date.") if job is None or job.whole and not job.late
+                    else _("Updated."))
         said, self._clean_said = getattr(self, "_clean_said", ""), ""
         if said:
             text += " " + said
@@ -2568,7 +2607,7 @@ class UpdatesPage(Page):
         for i in range(self.up_list.count()):
             it = self.up_list.item(i)
             row = it.data(ROW_ROLE)
-            if row and not row.get("header"):
+            if row and not row.get("header") and not row.get("error"):  # (a program that could not be checked has none)
                 kept[row_key(row)] = it.checkState()
         cur = self.up_list.currentItem()
         if cur and cur.data(ROW_ROLE) and not cur.data(ROW_ROLE).get("header"):
@@ -2662,6 +2701,8 @@ class UpdatesPage(Page):
         self._counted_last["run"] = total  # "Update everything (97)…" on the Home page: every row
         self.counted.emit(dict(self._counted_last))
         self._ticks_changed()
+        if not busy and self._waiting_list is not None:
+            QTimer.singleShot(0, lambda: self._list_ready() if self._waiting_list is not None else None)
         if not busy and self._open_when_ready:
             fn, self._open_when_ready = self._open_when_ready, None
             QTimer.singleShot(0, fn)
@@ -3143,6 +3184,7 @@ class UpdatesPage(Page):
         sim = getattr(self, "_sim_step", None)
         if not any(s is sim for s in self.ctx.runner.steps):
             self._last_sim = None
+        QTimer.singleShot(0, self._plan_labels)  # the two buttons come back, however it ended (no password, stopped)
 
     def simulate_dup(self, args=None, then=None, seen=frozenset()):
         """Simulate the dup. then(result): called after a simulation that can go ahead (the question). seen: the
