@@ -7,7 +7,8 @@ remove packages, upgrade the distribution, manage repositories, locks, languages
 maintenance — and always see the exact zypper command and its real output.
 
 > **Status: 2.1.** One window says what will happen before it happens (the steps, and how many packages
-> are added, updated and removed), for updating, installing and simulating. A window without a sidebar:
+> are added, updated and removed), for updating, installing and simulating. With little room on the disk,
+> the update is done in 2, 3 or 4 parts. A window without a sidebar:
 > the places are at the top, one search finds programs, packages and tasks, and the changes you want to
 > do together wait in a bar at the bottom. Looking
 > after another computer at home over SSH, screenshots and ratings of programs, installing a
