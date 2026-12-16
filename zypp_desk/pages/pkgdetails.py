@@ -401,7 +401,8 @@ class PackageDetails(QWidget):
         self._custom_label = ""
         self.b_install = button(_("Install"), "list-add", lambda: self.install_current())
         self.b_update = button(_("Update"), "system-software-update", lambda: self.update_current())
-        self.b_remove = button(_("Remove…"), "edit-delete", self.remove_current)
+        # (never the method itself: clicked(bool) would arrive as its argument)
+        self.b_remove = button(_("Remove…"), "edit-delete", lambda: self.remove_current())
         self.b_keep = button(_("Leave as it is"), "edit-undo", self.unqueue_current)
         self.b_lock = button(_("Lock"), "object-locked", self.lock_current)
         # "Download…" acts at once and prepares nothing: after a line that sets it apart from the buttons that prepare
@@ -425,6 +426,7 @@ class PackageDetails(QWidget):
         self.b_tobar.setToolTip(_("Prepares it in the bar at the bottom, to do it together with other changes. Nothing "
                                   "changes until you press “Do it now…”."))
         self.b_more = button(_("More"), "application-menu")
+        self.b_more.setToolTip(_("More about this: what else can be done with it."))
         self.b_more.setMenu(QMenu(self.b_more))
         self.b_more.menu().setToolTipsVisible(True)
         for b in (self.b_simulate, self.b_tobar, self.b_more):
@@ -628,6 +630,13 @@ class PackageDetails(QWidget):
             self.b_lock.setToolTip(tip(_("Prepares a lock on {name} in the bar at the bottom: zypper will then leave "
                                          "it as it is (no install, update or removal).").format(name=name),
                                        Action("lock", name)))
+        if self.compact:  # these three open the window that says what will happen
+            opens = _("Opens a window that says what will happen, step by step, and asks you. Nothing changes until you "
+                      "say yes.")
+            self.b_install.setToolTip(opens)
+            self.b_update.setToolTip(opens)
+            self.b_remove.setToolTip(_("Asks whether what only {name} needed goes too, then removes it.").format(
+                name=name))
 
     def _action_texts(self, name):
         """The words of Install and Update. In a compact card they open the window that asks: "Install VLC…", green,

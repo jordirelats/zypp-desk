@@ -33,7 +33,7 @@ from .. import (appicons, backend, contextmenu, diskspace, distro, firmware, fla
                mirrors, problemgroups, question, repostate, routine, unneeded, updatejob, websources, zyppconf)
 from ..i18n import _, ngettext
 from ..txqueue import Action
-from ..runner import Step, helper_version
+from ..runner import PKEXEC_CANCELLED, Step, helper_version
 from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, problems_key, summary_lines,
                           why_not_simulated)
 from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
@@ -740,10 +740,9 @@ def parts_question(parent, res, facts, choices, opts, now, after=(), what=(), sy
         parent, _("Update in parts?"), icon_name="system-software-update",
         items=change_items(res, short=True), extra=[status, chooser, parts_box],
         means=_("each part is downloaded whole before it is installed: if a download fails, nothing of that part is "
-                "installed, and the computer stays as the part before left it. To do it in two goes, press “Stop "
-                "after this step” while the first part runs: it stops when that part ends. Do the rest another "
-                "day with “Update everything…”. Until then the computer is half updated: better not leave it like "
-                "that for many days."),
+                "installed, and the computer stays as the part before left it. “Stop now” stops it safely at any "
+                "moment: do the rest another day with “Update everything…”. Until then the computer is half updated: "
+                "better not leave it like that for many days."),
         commands_=["…"], buttons=[("no", _("Not yet"), False), ("parts", "", True)], width=760,
         help_topic="update")
     dlg.chosen = default
@@ -809,7 +808,7 @@ def routine_question(parent, info, usual, parts, cleaning, system=None):
             (GREEN, _("This time it can go in parts"),
              _("First the repositories are refreshed. Then the update is simulated and split into parts that fit, "
                "and you are asked before anything is installed. Your saved routine does not change."))]
-    tip = _("To know exactly how much room it needs, simulate it first with “Simulate updating everything…”.")
+    tip = _("To know exactly how much room it needs, simulate it first with “Simulate the update…”.")
     extra = [_space_box(_("There is little room on the system disk"), root, 0, caption, rows, tip)]
     cmds = [(_("Yes, update in parts:"), list(parts)), (_("Run the routine as usual:"), [st.display() for st in usual])]
     free_btn = None
@@ -1204,7 +1203,8 @@ class UpdatesPage(Page):
         self._job = None  # the updatejob.UpdateJob that runs
         self._running = self._cleaning = self._webbing = self._working_out = False
         self._run_web, self._job_ok, self._job_stopped, self._reboot_needed = [], True, False, False
-        self._open_when_ready = False  # "Update everything…" from another page, while the list is still loading
+        self._missed = []  # what the job was asked to update and could not (names): said at the end
+        self._open_when_ready = None  # what another page asked for ("Update everything…") while the list loads
 
         # ------------------------------------------------ Tumbleweed only: what the new version brings, how it goes:
         # a line under the list (tw_link), which the band's own reading fills
@@ -1572,7 +1572,7 @@ class UpdatesPage(Page):
         """"Update everything…" from another page, the tray icon or the command line: every row is ticked and the
         window that says what will happen opens, once the list has loaded."""
         if not self.loaded or getattr(self, "up_pending", None):
-            self._open_when_ready = True
+            self._open_when_ready = self.update_everything
             return
         self.set_all_ticked(True)
         self.open_plan()
@@ -1726,18 +1726,19 @@ class UpdatesPage(Page):
             if low:
                 self._routine_asking = True
                 self._routine_say(_("Looking at the free space…"))
-                run_async(diskspace.routine_space, on_done=lambda info, err: self._routine_space(job, info, err))
+                run_async(diskspace.routine_space, 
+                          on_done=lambda info, err: self._routine_space(job, info, err, refreshed))
                 return
         self._start_job(job, refreshed)
 
-    def _routine_space(self, job, info, err):
+    def _routine_space(self, job, info, err, refreshed=False):
         self._routine_asking = False
         self._routine_say("")
         if self.ctx.runner.busy:
             self._routine_say(_("Wait until the current command finishes."))
             return
         if err or not info or not info["low"]:
-            self._start_job(job)  # the check is a help: when it cannot tell, the routine runs as always
+            self._start_job(job, refreshed)  # the check is a help: when it cannot tell, it runs as always
             return
         split = routine.split_for_parts(self.steps)
         args, _lic = routine.dup_arguments(split["dup"])
@@ -1748,7 +1749,7 @@ class UpdatesPage(Page):
         key = dlg.exec()
         dlg.deleteLater()
         if key == "usual":
-            self._start_job(job)
+            self._start_job(job, refreshed)
         elif key == "parts":
             self._routine_in_parts(split, job)
         elif key == "free":
@@ -1778,6 +1779,7 @@ class UpdatesPage(Page):
         self._job, self.run_steps = job, list(steps)
         self._run_web = list(job.web)
         self._reboot_needed = False
+        self._missed = []
         self._routine_say("")
         self._running = True  # before ctx.run: the run may end inside it (no helper, no password)
         self._set_phases(self.run_steps, job)
@@ -1888,6 +1890,9 @@ class UpdatesPage(Page):
                 QTimer.singleShot(0, lambda: self._routine_problem(at, web, self._reboot_needed))
                 return
             self._job_ok = ok
+            # the steps that are not the update itself (a Flatpak app, the firmware) may fail without stopping it
+            self._missed = [str(st.phase or st.display()) for st in self.run_steps
+                            if getattr(st, "extra", False) and st.state == "failed"]
             web, self._run_web = self._run_web, []
             if web and ok and not runner_stopped:  # after an update that failed, nothing else is started
                 self._web_start(web)
@@ -1906,21 +1911,26 @@ class UpdatesPage(Page):
         self._end_job()
         if stopped:
             text = _("Stopped: the steps after it did not run.")
+        elif not ok and any(st.code in PKEXEC_CANCELLED for st in self.run_steps):
+            text = _("Stopped: the administrator password was not given.")
         elif not ok:
             text = _("The update stopped with errors: look at the terminal.")
         else:
-            text = _("The whole computer is up to date.") if job is None or job.whole else _("Updated.")
+            missed = list(self._missed)
+            text = (_("Updated, but not everything: {what}. The terminal says why.").format(what=join_list(missed))
+                    if missed else _("The whole computer is up to date.") if job is None or job.whole else _("Updated."))
         said, self._clean_said = getattr(self, "_clean_said", ""), ""
         if said:
             text += " " + said
         if self._reboot_needed:
             text += " " + _("zypper says that the computer must be restarted.")
-        self._routine_say(text, problem=not ok and not stopped)
+        self._routine_say(text, problem=not stopped and (not ok or bool(self._missed)))
         after, self._after_clean = getattr(self, "_after_clean", None), None
         if after is not None:
             after()
         if ok and self.ctx.settings["after_routine_check_restart"]:
-            run_async(backend.processes_using_deleted_files, on_done=self._ps_done)
+            run_async(backend.processes_using_deleted_files,
+                      on_done=lambda ps, err, said=self.result_lbl.text(): self._ps_done(ps, err, said))
         self._after_change()  # what it updated is not waiting any more: the list (and the tray) look again
 
     # ------------------------------------------------ the ticked programs from the web
@@ -1937,14 +1947,21 @@ class UpdatesPage(Page):
         from ..txqueue import is_file_target
         acts = [a for a in self.ctx.queue.of("install")
                 if is_file_target(a.target, a.opts) and a.opts.get("package") in set(web)]
+        got = {a.opts.get("package") for a in acts}
+        self._missed += [x for x in web if x not in got]  # not accepted, or it could not be downloaded
         if not acts or self.ctx.runner.busy:
-            self._routine_done(True, "web")  # none was accepted, or none could be downloaded: the terminal says why
+            self._missed += sorted(got)
+            self._routine_done(False, "web")
             return
         for a in acts:
             a.optional = True  # when only one of these fails, the notice at the end is not red
-        if not self.ctx.apply_only(acts, self._job_words(self._job), phase=updatejob.web_name(web),
-                                   on_done=lambda ok: self._routine_done(ok, "web")):
-            self._routine_done(False, "web")
+
+        def done(ok):
+            if not ok:
+                self._missed += sorted(got)
+            self._routine_done(ok, "web")
+        if not self.ctx.apply_only(acts, self._job_words(self._job), phase=updatejob.web_name(web), on_done=done):
+            done(False)
 
     # ------------------------------------------------ at the end, remove what is no longer needed (unneeded.py)
     def clean_up(self, then):
@@ -2107,8 +2124,10 @@ class UpdatesPage(Page):
         """"Do it in parts…": the routine with its update split into the number of parts you choose, whatever the
         free space: the refresh, the simulation, and the question (parts_question). Each part is checked with a
         simulation before it runs. Always the whole system."""
-        if self.ctx.runner.busy or self._flow_busy() or self._running:
-            self._routine_say(_("Wait until the current command finishes."))
+        if self._cannot_start():
+            return
+        if not self.loaded or getattr(self, "up_pending", None):
+            self._open_when_ready = self.update_in_parts
             return
         self.show_routine()
         split = routine.split_for_parts(self.steps) if self.steps else None
@@ -2355,8 +2374,9 @@ class UpdatesPage(Page):
             return
         self._routine_resume(job)
 
-    def _ps_done(self, ps, err):
-        if err or not ps:
+    def _ps_done(self, ps, err, said):
+        """said: what the line said when it was asked: another message since then stays as it is."""
+        if err or not ps or self.result_lbl.text() != said:
             return
         if ps["core_updated"]:
             msg = _("Core libraries or services were updated: restarting the computer is recommended.")
@@ -2582,8 +2602,8 @@ class UpdatesPage(Page):
         self.counted.emit(dict(self._counted_last))
         self._ticks_changed()
         if not busy and self._open_when_ready:
-            self._open_when_ready = False
-            QTimer.singleShot(0, self.update_everything)
+            fn, self._open_when_ready = self._open_when_ready, None
+            QTimer.singleShot(0, fn)
 
     # ------------------------------------------------ the ticks and the buttons under the list
     def _tick_rows(self):

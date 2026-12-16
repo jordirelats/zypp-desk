@@ -23,7 +23,6 @@ from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPaint
 from PySide6.QtWidgets import QLabel, QListWidget, QStyle, QStyledItemDelegate, QWidget
 
 from ..i18n import _, pgettext
-from ..txqueue import Action
 from .markbar import amp, check_rect, paint_check
 from .pkgdetails import NAME_FITS, PackageDetails, table  # noqa: F401 (NAME_FITS: Programs takes it from here)
 
@@ -399,6 +398,8 @@ class ProgramCard(PackageDetails):
             self._mode_btns.append(w)
             QWidget.setTabOrder(prev, w)
             prev = w
+        self.flow.removeWidget(self.b_more)  # "More" after the main button, also when that is the program's own
+        self.flow.addWidget(self.b_more)
         self.flow.invalidate()
         self.set_buttons(self.current if self.mode == "package" else None)
 
@@ -431,35 +432,6 @@ class ProgramCard(PackageDetails):
         super()._download_state(d)
         if not self._dl_busy and self.b_download.isEnabled():
             self.b_download.setText(_("Download it…"))
-
-    def _tips(self, d):
-        """What each button does to this package, in the words of 2.0, and the command it becomes."""
-        super()._tips(d)
-        name = d["name"]
-        target = name if d["kind"] == "package" else f"{d['kind']}:{name}"
-        after = _("Nothing changes until you confirm it; then it runs:")
-
-        def tip(text, action):
-            cmd = self._queue_commands(action)
-            return text + ("\n" + after + "\n" + cmd if cmd else "")
-
-        self.b_install.setToolTip(tip(_("Prepares the installation of {name} in the bar at the bottom.").format(
-            name=name), Action("install", target, package=name)))
-        self.b_update.setToolTip(tip(_("Prepares the update of {name} in the bar at the bottom.").format(name=name),
-                                     Action("install", target, package=name)))
-        self.b_remove.setToolTip(_("Asks first whether what only {name} needed goes too, then prepares its removal in "
-                                   "the bar at the bottom (zypper remove, with --clean-deps if you choose it).").format(
-            name=name))
-        self.b_keep.setToolTip(_("Takes the change of {name} out of the prepared changes: nothing will be done to "
-                                 "it.").format(name=name))
-        if name in self.host.locked_names:
-            self.b_lock.setToolTip(tip(_("Prepares the unlocking of {name} in the bar at the bottom: zypper may then "
-                                         "install, update or remove it again.").format(name=name),
-                                       Action("unlock", name)))
-        else:
-            self.b_lock.setToolTip(tip(_("Prepares a lock on {name} in the bar at the bottom: zypper will then leave "
-                                         "it as it is (no install, update or removal).").format(name=name),
-                                       Action("lock", name)))
 
     def show_state(self, d):
         """Under the name, in one line: the state, the version, where it comes from, and whether it is the newest."""

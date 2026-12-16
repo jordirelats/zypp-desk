@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The servers tested before a download (mirrors.py): the window with what the test found ("Show them", on the
-routine's box and in Settings), and the card "Downloads" of Settings, with the switch, the last test and "Test them
+"""The servers tested before a download (mirrors.py): the window with what the test found ("Show the last test…",
+in Settings), and the card "Downloads" of Settings, with the switch, the last test and "Test them
 now"."""
 
 import functools

@@ -278,7 +278,7 @@ def _short_command(st):
     from .. import heaps
     from .updates import _more
     args = list(st.args)
-    if "--" in args:
+    if st.program == "zypper" and "--" in args and len(args) - args.index("--") > 6:
         i = args.index("--")
         return heaps.shown([st.program, *args[:i + 1]], args[i + 1:], _more)
     return st.display()
@@ -351,7 +351,8 @@ def job_steps(job, simulated=False):
     covered = {"flatpak"} if "flatpak" in seen else set()
     flat = [r["name"] for r in job.rows if r["kind"] == "flatpak"] if not covered else []
     if flat:
-        out.append((ngettext("Update {n} Flatpak app", "Update {n} Flatpak apps", len(flat)).format(n=_n(len(flat))),
+        out.append((ngettext("Update {n} app from Flatpak", "Update {n} apps from Flatpak", len(flat)).format(
+            n=_n(len(flat))),
                     names_text([dict(name=x) for x in flat])))
     firm = [r["name"] for r in job.rows if r["kind"] == "firmware"] if "firmware" not in seen else []
     if firm:
@@ -425,7 +426,8 @@ def update_plan(job, simulated=False):
             "The other {n} stay as they are until the next whole update.", rest).format(n=_n(rest)),
         commands=[_short_command(st) for st in steps],
         password=any(st.root for st in steps) or bool(job.web),
-        parts=job.whole and routine.split_for_parts(job.steps) is not None)
+        parts=job.whole and routine.split_for_parts(job.steps) is not None,
+        no_figures=not job.zypper)  # only Flatpak apps, firmware or the web: zypper has nothing to count
 
 
 # ------------------------------------------------------------------ an installation, a removal
