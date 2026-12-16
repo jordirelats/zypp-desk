@@ -1732,7 +1732,7 @@ class MainWindow(QMainWindow):
             items=items, extra=extra, means=" ".join(means), warning="\n⚠ ".join(warnings) or None,
             commands_=[s.display() for s in steps], password=password, help_topic="queue", password_text=password_text)
 
-    def apply_only(self, actions, title, phase=None, on_done=None, expected=None):
+    def apply_only(self, actions, title, phase=None, on_done=None):
         """Do these changes now, and only these: what else is prepared in the bar stays there. The window that says
         what will happen has asked (pages/plan.py). phase: the name of their box in the band, inside a bigger job.
         on_done(ok) at the end. False when it could not start. The changes may be in the bar already (a program from

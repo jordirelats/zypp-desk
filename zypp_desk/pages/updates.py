@@ -1889,7 +1889,7 @@ class UpdatesPage(Page):
                 return
             self._job_ok = ok
             web, self._run_web = self._run_web, []
-            if web and not runner_stopped:
+            if web and ok and not runner_stopped:  # after an update that failed, nothing else is started
                 self._web_start(web)
                 return
         elif stage == "web":
