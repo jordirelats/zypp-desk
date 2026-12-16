@@ -1506,8 +1506,10 @@ class WorkStrip(QFrame):
         self.bar.phases = self.phases
         self._top.setStretchFactor(self.title, 1 if multi else 0)
         title = self._activity_text(with_count=not multi)
-        if multi and running is not None and title == self.job and not self.bar.layout_now()[3]:
-            # a narrow window with many boxes: what it is doing goes beside the job
+        if multi and running is not None and title == self.job and self.bar.isVisible() \
+                and not self.bar.layout_now()[3]:
+            # a narrow window with many boxes: what it is doing goes beside the job (before the band shows, its width is
+            # not known yet)
             title = " · ".join(x for x in (title, self.phases[running].doing) if x)
         self.title.set_full_text(title)
         took = duration(self._elapsed())
