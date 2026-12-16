@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
 
 from .. import (apps, appicons, backend, contextmenu, finished, flatpak, host, protect, repoprio, webapps,
                websources)
-from ..i18n import _, ngettext
+from ..i18n import _, dots, ngettext
 from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, PURPLE
 from ..tasks import run_async
@@ -1617,7 +1617,7 @@ class ProgramsPage(Page):
             btns.append(un)
             if self._fp_update(a):
                 btns.append(self._btn(
-                    "prog_fp_update", self._named(_("Update {name}"), _("Update it"), name) + "…",
+                    "prog_fp_update", dots(self._named(_("Update {name}"), _("Update it"), name)),
                     "system-software-update",
                     lambda: self.ctx.pages["updates"].update_flatpak(app, name, installation, parent=self),
                     _("Updates {name} ({command}), after asking.").format(
@@ -1630,7 +1630,7 @@ class ProgramsPage(Page):
                               name=name, command=f"flatpak install {remote} {app}"))
             m = QMenu(b)
             for inst_key in ("system", "user"):
-                m.addAction(installation_label(inst_key) + "…", lambda k=inst_key: donow.install(
+                m.addAction(dots(installation_label(inst_key)), lambda k=inst_key: donow.install(
                     self.ctx, self, [Action("flatpak-install", app, remote=remote, installation=k, name=name)], name,
                     a.get("origin_name") or remote))
             b.setMenu(m)

@@ -7,9 +7,10 @@
 aktualisiert. Alles, was Zypp Desk tut, erledigt es mit zypper, und es zeigt dir immer den genauen Befehl.</p>
 <p>Drei Ideen sorgen dafür, dass die Benutzung sicher ist:</p>
 <ul>
-<li><b>Nichts ändert sich, bevor du es sagst.</b> Eine Schaltfläche, die eine Änderung nur vorbereitet, legt sie in
-die grüne Leiste unten im Fenster, zu den <b>vorbereiteten Änderungen</b>. Du kannst sie dir ansehen
-(<b>Anzeigen ▴</b>), ausprobieren (<b>Simulieren</b>) und erst dann wirklich ausführen
+<li><b>Nichts ändert sich, bevor du es sagst.</b> Eine Schaltfläche, die etwas aktualisiert, installiert oder
+entfernt, öffnet zuerst ein Fenster, das sagt, was passieren wird, und fragt dich. Eine Schaltfläche, die eine
+Änderung nur vorbereitet, legt sie in die grüne Leiste unten im Fenster, zu den <b>vorbereiteten Änderungen</b>. Du
+kannst sie dir ansehen (<b>Anzeigen ▴</b>), ausprobieren (<b>Simulieren</b>) und erst dann wirklich ausführen
 (<b>Jetzt ausführen …</b>).</li>
 <li><b>Jede Frage sagt in einfachen Worten, was passieren wird</b>, was das für dich bedeutet, und darunter den
 genauen Befehl. Die Eingabetaste startet nie eine Änderung: Du musst die Schaltfläche wählen, die sie ausführt.</li>
@@ -39,16 +40,18 @@ ihre Abschnitte oder Filter als runde Schaltflächen unter dieser Zeile. Verweis
 <h3>Was möchtest du tun?</h3>
 <p>Der erste Bereich ist der Start und die Suche nach allem (Strg+K von überall). Gib ein paar Buchstaben ein: Er
 findet Programme, Aufgaben („aufräumen“, „vlc entfernen“, „Paketquelle hinzufügen“), die Optionen der Einstellungen
-mit ihrem Schalter und, wenn du aufhörst zu tippen oder die Eingabetaste drückst, die Pakete deiner Paketquellen.
-↑ ↓ wählen aus, Esc geht zurück. Die Eingabetaste öffnet das gewählte Programm oder die gewählte Seite; bei
-einer Aufgabe, die etwas ändert, bringt sie dich nur zu ihrer Schaltfläche. Die Karte einer Aufgabe sagt, was
-sie tut, ihren Befehl, ob sie sich rückgängig machen lässt und wo sie zu finden ist, mit <b>Vorbereiten</b> und
-<b>Jetzt ausführen …</b>.</p>
-<p>Unter dem Suchfeld stehen die Dinge, die sich jetzt lohnen (<b>Alles aktualisieren …</b>, <b>Online suchen …</b>
-und, wenn sie zutreffen, Platz auf der Festplatte oder <b>Letzte Änderung rückgängig machen …</b>), die fünf
-Bereiche als Karten, die sagen, wie es um jeden steht, und die Liste <b>Letzte Änderungen</b>, jede mit
-<b>Rückgängig …</b>. In Plasma öffnet auch Systemeinstellungen › System › <b>Software und Aktualisierungen</b>
-Zypp Desk.</p>
+mit ihrem Schalter und, wenn du aufhörst zu tippen oder die Eingabetaste drückst, die Pakete deiner Paketquellen. ↑
+↓ wählen aus, Esc geht zurück. Die Eingabetaste öffnet das gewählte Programm, die gewählte Seite oder das gewählte
+Fenster; bei einer Aufgabe, die sofort etwas tut, bringt sie dich nur zu ihrer Schaltfläche. Die Karte eines
+Programms hat dieselbe Schaltfläche wie unter Programme (<b>VLC installieren …</b> oder <b>VLC entfernen …</b>).
+Die Karte einer Aufgabe sagt, was sie tut, ihren Befehl, ob sie sich rückgängig machen lässt und wo sie zu finden
+ist, mit der Schaltfläche, die sie ausführt, zum Beispiel <b>Alles aktualisieren …</b>. Manche haben zwei:
+<b>Vorbereiten</b>, um sie zusammen mit anderen Änderungen auszuführen, und <b>Jetzt ausführen …</b>.</p>
+<p>Unter dem Suchfeld stehen die Dinge, die sich jetzt lohnen (<b>Alles aktualisieren …</b>,
+<b>Online suchen …</b>, <b>Paketquelle hinzufügen …</b> und, wenn die Festplatte fast voll ist, Platz freimachen),
+die fünf Bereiche als Karten, die sagen, wie es um jeden steht, und die Liste <b>Letzte Änderungen</b>, jede mit
+<b>Rückgängig …</b>. In Plasma öffnet auch Systemeinstellungen › System › <b>Software und Aktualisierungen</b> Zypp
+Desk.</p>
 <h3>Das Administratorpasswort</h3>
 <p>Für Änderungen am System ist das Administratorpasswort nötig, und Zypp Desk fragt danach, wenn es gebraucht
 wird:</p>
@@ -67,9 +70,13 @@ von <b>Jetzt ausführen …</b> sagt, wie oft höchstens gefragt wird.</li>
 
 <!-- topic: queue | Vorbereitete Änderungen: simulieren und jetzt ausführen -->
 <h2>Vorbereitete Änderungen: simulieren und jetzt ausführen</h2>
-<p>Ein Paket installieren, entfernen oder sperren, eine Paketquelle hinzufügen oder einen Schlüssel importieren:
-Jede dieser Aktionen ist eine <b>Änderung</b>. Die Schaltflächen, die sie nur vorbereiten, legen sie in die grüne
-Leiste unten im Fenster, und mit dem Computer passiert nichts, bis du sie dort bestätigst.</p>
+<p>Aktualisieren und ein einzelnes Programm installieren oder entfernen: Das geschieht sofort, nach einem Fenster,
+das sagt, was passieren wird (siehe „Das System aktuell halten“ und „Programme installieren und entfernen“). Die
+meisten anderen Änderungen werden zuerst vorbereitet: mehrere Programme, die du angehakt hast, eine Sperre, eine
+Sprache, eine Paketquelle, ein Signaturschlüssel. Jede davon ist eine <b>Änderung</b>. Die Schaltflächen, die sie
+nur vorbereiten, legen sie in die grüne Leiste unten im Fenster, und mit dem Computer passiert nichts, bis du sie
+dort bestätigst. Um ein Programm zusammen mit anderen Änderungen zu installieren oder zu entfernen, wähle
+<b>Zur Leiste hinzufügen, mit anderen Änderungen</b> im Menü <b>Mehr</b> seiner Karte.</p>
 <p>Die Farbe einer Schaltfläche sagt dir, was sie tut. Eine grüne Schaltfläche ändert den Computer sofort, immer
 nach einer Frage. Eine Schaltfläche, die eine Änderung nur vorbereitet, ist nie grün, und eine graue Zeile darunter
 sagt das: „Jede Schaltfläche bereitet die Änderung in der Leiste unten vor; nichts ändert sich, bis du sie
@@ -88,9 +95,10 @@ in Worten, mit ihrem Befehl und <b>Herausnehmen</b>. <b>Alle herausnehmen</b> le
 oder entfernen würde, wie viel es herunterladen würde und ob es ein Problem gibt. Wenn ja, kannst du eine Lösung
 wählen, die in einfachen Worten beschrieben ist. Nur die Änderungen an Paketen lassen sich simulieren: Paketquellen,
 Sperren, Sprachen und Flatpak-Apps haben keinen Probelauf und laufen erst, wenn du sie ausführst.</li>
-<li><b>Jetzt ausführen …</b> zeigt die Änderungen noch einmal und führt sie aus. Wenn ein Schritt fehlschlägt, hält
-Zypp Desk dort an: Was erledigt ist, bleibt erledigt, und der Rest bleibt vorbereitet, damit du es noch einmal
-versuchen kannst.</li>
+<li><b>Jetzt ausführen …</b> zeigt die Änderungen noch einmal und führt sie aus. Wenn einige davon aktualisieren,
+was du hast, sucht es zuerst nach Neuem und räumt am Ende auf, wie unter Aktualisierungen. Wenn ein Schritt
+fehlschlägt, hält Zypp Desk dort an: Was erledigt ist, bleibt erledigt, und der Rest bleibt vorbereitet, damit du
+es noch einmal versuchen kannst.</li>
 <li>Während etwas läuft, hält die rote Schaltfläche <b>Jetzt anhalten</b> in der Leiste es sicher an: zypper macht
 das Paket fertig, das es gerade installiert oder entfernt, und macht nichts mehr, und die Schritte danach laufen
 nicht. Was schon erledigt ist, bleibt erledigt.</li>
@@ -103,12 +111,12 @@ Entfernen heraus, und die Schaltfläche, die sie mit entfernt (zum Beispiel <b>D
 vorher. In der Liste der verwaisten Pakete lässt sich eines, das etwas Installiertes noch braucht, nicht anhaken: Es
 sagt, wer es braucht.</p>
 <h3>Während es arbeitet</h3>
-<p>Während Zypp Desk Befehle ausführt, sagt ein Streifen oben auf der Seite in Worten, was es tut („Pakete werden
-heruntergeladen: 494 von 500“), wie lange es schon arbeitet, und zeigt seine Phasen als Kästen, wie die Schritte der
-Routine: eine Nummer, ✓, wenn sie fertig ist, und der Kasten, der läuft, füllt sich blau, während zypper zählt. Wenn
-zypper eine Weile nichts schreibt, sagt der Streifen, dass es noch arbeitet und ob es den Prozessor benutzt. Auch der
-Fenstertitel und die Plasma-Taskleiste zeigen den Fortschritt. Unter Aktualisierungen zeigen ihn, während die
-Routine läuft, ihre eigenen Kästen.</p>
+<p>Während Zypp Desk arbeitet, sagt ein Streifen oben, was es tut (zum Beispiel „Der ganze Computer wird
+aktualisiert“) und wie lange es schon arbeitet. Sind es mehrere Schritte, erscheinen sie als Kästen: eine Nummer,
+✓, wenn der Schritt fertig ist, und der Kasten, der läuft, füllt sich blau, während zypper zählt („lädt 494 von 500
+herunter“). Der Streifen ist auf jeder Seite da, aber nur, solange etwas läuft. Wenn zypper eine Weile nichts
+schreibt, sagt der Streifen, dass es noch arbeitet und ob es den Prozessor benutzt. Auch der Fenstertitel und die
+Plasma-Taskleiste zeigen den Fortschritt.</p>
 <h3>Wenn es fertig ist</h3>
 <p>Am Ende einer Installation, einer Aktualisierung oder eines Entfernens sagt ein großer Hinweis, wie es gelaufen
 ist: grün, wenn es gut gegangen ist, orange, wenn du es angehalten hast oder ein Schritt fehlgeschlagen ist, der nur
@@ -131,88 +139,101 @@ gemacht</b>.</p>
 
 <!-- topic: update | Das System aktuell halten -->
 <h2>Das System aktuell halten</h2>
-<p>openSUSE Tumbleweed bekommt alle paar Tage eine neue Version. Der Bereich
-<a href="page:updates">Aktualisierungen</a> enthält:</p>
+<p>openSUSE Tumbleweed bekommt alle paar Tage eine neue Version. Aktualisieren bringt auf den neuesten Stand, was
+du schon hast, und räumt am Ende auf. Installieren ist etwas anderes: Es fügt ein neues Programm hinzu, und das
+machst du unter <a href="page:programs">Programme</a>. Der Bereich <a href="page:updates">Aktualisierungen</a>
+enthält:</p>
 <ul>
-<li><b>Deine Routine</b>: die Schritte, die du zum Aktualisieren normalerweise ausführst, als Kästen, zum Beispiel
-die Paketquellen neu laden, die Aktualisierungen herunterladen und sie dann installieren.
-<b>Alles aktualisieren …</b> mit der Anzahl der Aktualisierungen (zum Beispiel <b>Alles aktualisieren (97) …</b>)
-führt sie nacheinander aus und zeigt jeden Schritt. Was du angehakt hast und die Routine nicht aktualisiert
-(Flatpak-Apps, Firmware, Programme aus dem Web), wird im selben Lauf nach der Routine erledigt, in Kästen mit
-gepunktetem Rand. Während sie läuft, lässt <b>Nach diesem Schritt anhalten</b> den laufenden Schritt zu Ende laufen
-und führt keinen weiteren aus: Die Schaltfläche zeigt dann <b>Hält nach diesem Schritt an</b>.</li>
 <li><b>Was es zu aktualisieren gibt</b>: Pakete aus den Paketquellen, Flatpak-Apps, Programme aus dem Web und
-Firmware, jedes mit einem Kästchen zum Anhaken. Das Kästchen über der Liste (zum Beispiel
-<b>Alle (3 von 4 angehakt)</b>) setzt oder entfernt alle Haken. Die Karte rechts erklärt dir die Zeile, die du
-auswählst. Die beiden Schaltflächen unter der Liste wirken nur auf das, was du angehakt hast, und sagen es:
-<b>Die 3 angehakten simulieren</b> und <b>Die 3 angehakten vorbereiten</b>, oder <b>Nur digikam simulieren</b> und
-<b>digikam vorbereiten</b>.</li>
-<li>Die Liste zeigt, was der Computer beim letzten Neuladen der Paketquellen erfahren hat: <b>Erneut suchen</b> liest
-sie noch einmal. <b>Paketquellen neu laden</b> fragt zuerst jede Paketquelle, was es Neues gibt, und sucht dann
-erneut.</li>
-<li><b>Vollständige Aktualisierung simulieren …</b> öffnet die vollständige Systemaktualisierung
-(<code>zypper dup</code>) in einem eigenen Fenster. Sie beginnt mit den Optionen deiner Routine; was du dort
-änderst, gilt nur für dieses Mal.</li>
+Firmware, jedes mit einem Kästchen zum Anhaken. Am Anfang sind alle angehakt. Das Kästchen über der Liste (zum
+Beispiel <b>Alle (3 von 4 angehakt)</b>) setzt oder entfernt alle Haken. Die Karte rechts erklärt dir die Zeile,
+die du auswählst.</li>
+<li>Die Liste zeigt, was der Computer beim letzten Neuladen der Paketquellen erfahren hat; eine Aktualisierung
+sucht zuerst nach Neuem. Wenn es nichts zu aktualisieren gibt, sagt die Seite das, und <b>Erneut suchen ›</b> fragt
+jede Paketquelle, was es Neues gibt, ohne Passwort.</li>
+<li>Eine grüne Schaltfläche, die aktualisiert, was angehakt ist, und das auch sagt:
+<b>Alles aktualisieren (97) …</b>, <b>Nur die 3 angehakten aktualisieren …</b> oder
+<b>Nur digikam aktualisieren …</b>. Ist alles angehakt, führt sie deine Routine aus und aktualisiert danach, was
+die Routine auslässt (Flatpak-Apps, Firmware, Programme aus dem Web). Sind nur einige angehakt, macht sie dieselben
+Schritte nur für diese, und der Rest bleibt bis zur nächsten vollständigen Aktualisierung, wie er ist.</li>
+<li>Daneben steht die Schaltfläche, die dasselbe ausprobiert, ohne etwas zu ändern:
+<b>Aktualisierung simulieren …</b>, <b>Aktualisierung der 3 angehakten simulieren …</b> oder
+<b>Aktualisierung von digikam simulieren …</b>. Flatpak-Apps, Firmware und Programme aus dem Web lassen sich nicht
+simulieren.</li>
 </ul>
-<p>Deine Routine aktualisiert das ganze System: Auf die Haken achtet sie nicht. Wenn also einige Zeilen nicht
-angehakt sind, fragt <b>Alles aktualisieren …</b> zuerst <b>Das ganze System aktualisieren?</b> Dort ändert
-<b>Noch nicht</b> nichts; die Schaltfläche mit dem Namen dessen, was du angehakt hast, etwa <b>Nur digikam</b>,
-bereitet nur das vor und fragt dich, bevor es ausgeführt wird; und <b>Ja, alles aktualisieren</b> führt die Routine
-aus.</p>
+<p>Beide öffnen ein Fenster, bevor sich etwas ändert. Es sagt der Reihe nach, was es tun wird: nach Neuem suchen,
+herunterladen, aktualisieren und aufräumen. Dann zeigt es, wie viele Pakete es sind: so viele <b>kommen hinzu</b>,
+so viele <b>werden aktualisiert</b>, so viele <b>werden entfernt</b>; und es sagt, ob der Computer danach neu
+gestartet werden muss. Darunter listet <b>▸ Die 42 Pakete anzeigen</b> sie auf, und
+<b>▸ Befehle von zypper anzeigen</b> enthält die genauen Befehle. <b>Noch nicht</b> ändert nichts. Die grüne
+Schaltfläche, zum Beispiel <b>Alles aktualisieren</b>, startet die Aktualisierung: Ihre Schritte erscheinen oben im
+Fenster, und <b>Jetzt anhalten</b> unten hält sie sicher an.</p>
+<p>Für die Zahlen brauchst du kein Passwort. Eine Simulation fragt nach dem Passwort, weil sie zuerst nach Neuem
+sucht und zypper selbst fragt: Seine Antwort ist die genaue. Die grüne Schaltfläche ihres Fensters führt aus, was
+simuliert wurde, ohne noch einmal zu fragen. In einem Fenster für einen anderen Computer kennt nur die Simulation
+die Zahlen.</p>
 <h3>Die Routine ändern</h3>
-<p>Die Routine wird an einer einzigen Stelle geändert: <a href="page:settings">Einstellungen</a> ›
-<b>Die Routine</b> (der Verweis unter den Kästen führt dich dorthin). Dort stehen die Schritte als Kästen. Die
+<p>Deine Routine sind die Schritte, die das ganze System aktualisieren, zum Beispiel die Paketquellen neu laden,
+die Aktualisierungen herunterladen und sie dann installieren. Sie wird an einer einzigen Stelle geändert:
+<a href="page:settings">Einstellungen</a> › <b>Die Routine</b>. Dort stehen die Schritte als Kästen. Die
 gepunkteten schaltest du in ihrem eigenen Kasten ein und aus: <b>Und die Flatpak-Apps</b>,
 <b>Entfernen, was nicht mehr gebraucht wird</b> und <b>Sagen, was neu gestartet werden muss</b>. Darunter
-<b>Zurück zu einer älteren Version erlauben</b> (wenn es aus ist, behält die Aktualisierung die Version, die du hast;
-im Editor heißt diese Option <b>Nie eine ältere Version</b>) und <b>Anbieterwechsel erlauben</b>.
-<b>Eine vorschlagen …</b> zeigt einige fertige Routinen, die erste für diesen Computer gemacht, jede mit dem, was sie
-tut, und warum. <b>Schritte bearbeiten …</b> ändert die Schritte mit Schaltflächen oder als Text, so wie du ihn in
-einem Terminal eingeben würdest; gespeichert wird erst, wenn du <b>Routine speichern</b> drückst.</p>
+<b>Zurück zu einer älteren Version erlauben</b> (wenn es aus ist, behält die Aktualisierung die Version, die du
+hast; im Editor heißt diese Option <b>Nie eine ältere Version</b>) und <b>Anbieterwechsel erlauben</b>.
+<b>Eine vorschlagen …</b> zeigt einige fertige Routinen, die erste für diesen Computer gemacht, jede mit dem, was
+sie tut, und warum. <b>Schritte bearbeiten …</b> ändert die Schritte mit Schaltflächen oder als Text, so wie du ihn
+in einem Terminal eingeben würdest; gespeichert wird erst, wenn du <b>Routine speichern</b> drückst.</p>
+<p><b>Einmal mit anderen Optionen aktualisieren …</b> auf derselben Karte öffnet die vollständige
+Systemaktualisierung (<code>zypper dup</code>) in einem eigenen Fenster. Sie beginnt mit den Optionen deiner
+Routine; was du dort änderst, gilt nur für dieses Mal.</p>
 <h3>Entfernen, was nicht mehr gebraucht wird</h3>
 <p>Eine Aktualisierung lässt Dinge zurück: Bibliotheken, die kein Programm mehr benutzt, Werkzeuge, die ein Paket
-einmal gebraucht hat. Der gepunktete Kasten <b>Am Ende entfernen, was nicht mehr gebraucht wird</b> entfernt sie,
-wenn die Aktualisierung gut gegangen ist: die Pakete, die als Abhängigkeit eines anderen gekommen sind und die
-nichts mehr braucht, und was nur sie gebraucht haben. Nie, was du selbst installiert hast, nichts Gesperrtes oder
-Geschütztes, keinen Kernel. Zypp Desk prüft zuerst mit demselben Löser wie zypper, dass sie nichts anderes
-mitnehmen. Wenn die Aktualisierung fehlschlägt oder du sie anhältst, wird nichts entfernt.</p>
+einmal gebraucht hat. Der letzte Schritt einer Aktualisierung, <b>Aufräumen</b>, entfernt sie, wenn die
+Aktualisierung gut gegangen ist: die Pakete, die als Abhängigkeit eines anderen gekommen sind und die nichts mehr
+braucht, was nur sie gebraucht haben, und alte Bibliotheken, die in keiner Paketquelle sind und die nichts braucht.
+Nie ein Programm, das du selbst installiert hast, nichts Gesperrtes oder Geschütztes, keinen Kernel. Zypp Desk
+prüft zuerst mit demselben Löser wie zypper, dass sie nichts anderes mitnehmen. Wenn die Aktualisierung fehlschlägt
+oder du sie anhältst, wird nichts entfernt. Ausschalten kannst du das hier: Einstellungen › <b>Die Routine</b> ›
+<b>Entfernen, was nicht mehr gebraucht wird</b>.</p>
 <p>Manchmal hält die Aktualisierung an, weil ein installiertes Paket in keiner Paketquelle mehr ist und „ersetzt
 werden muss“. Wenn es nach der Aktualisierung nichts mehr braucht, fragt Zypp Desk nicht: Es lässt das Paket während
 der Aktualisierung, wie es ist, und entfernt es am Ende mit dem Rest. Das Terminal sagt das.</p>
 <h3>Wenn die Routine wegen eines Problems anhält</h3>
-<p>Mitten in der Routine kann niemand zypper antworten; findet es also ein Abhängigkeitsproblem, hält es an, bevor es
-etwas installiert. Dann öffnet sich das Fenster mit den Lösungen (siehe „Wenn etwas schiefgeht“), und
+<p>Mitten in der Routine kann niemand zypper antworten; findet es also ein Abhängigkeitsproblem, hält es an, bevor
+es etwas installiert. Dann öffnet sich das Fenster mit den Lösungen (siehe „Wenn etwas schiefgeht“), und
 <b>Jetzt ausführen und mit der Routine weitermachen</b> führt die Lösung aus, simuliert erneut und führt die
 restlichen Schritte aus. Kommt dasselbe Problem wieder, hält Zypp Desk an und sagt das, statt dich noch einmal
-dasselbe zu fragen.</p>
+dasselbe zu fragen. Wenn Zypp Desk das Problem schon vorher erkennen kann, steht in dem Fenster, das dich fragt,
+bereits <b>Zuerst ist ein Problem zu lösen.</b></p>
 <p>Eine Lösung, die ein Paket so lässt, wie es ist, sperrt es. Zypp Desk schreibt an die Sperre, wann und warum es
 sie gesetzt hat, und <a href="page:locks">Paketsperren</a> zeigt das. Wenn ein späteres Problem von so einer Sperre
 kommt, ist die empfohlene Lösung, sie aufzuheben. Aktualisierungen sagt außerdem in einem orangefarbenen Streifen,
 welche Pakete wegen dieser Sperren auf ihrer Version bleiben, mit <b>In Paketsperren ansehen</b>.</p>
 <h3>Die Server testen</h3>
 <p>Jede Paketquelle hat viele Server (Spiegelserver), und ein langsamer kann einen Download stundenlang dauern
-lassen. Bevor die Routine, <b>In Etappen aktualisieren …</b> oder ein großes <b>Jetzt ausführen …</b> etwas
-herunterladen, fragt Zypp Desk jeden Server nach einem Stück der heutigen Listen. Für diesen Download lässt es die
-Server beiseite, die nicht antworten, die heutigen Dateien noch nicht haben oder viel langsamer sind als der
-schnellste. Ein Kasten sagt, was es gefunden hat, mit <b>Anzeigen</b>. Dann setzt es nur für diesen Download eine
-Mindestgeschwindigkeit: Ein Server, der langsamer bleibt, wird zugunsten des nächsten verlassen, und wenn jeder
-Server so langsam ist, lädt Zypp Desk noch einmal ohne Mindestgeschwindigkeit herunter. Der Test braucht kein
-Passwort. In den <a href="page:settings">Einstellungen</a>, auf der Karte <b>Downloads</b>:
+lassen. Vor einem großen Download, bei einer Aktualisierung oder bei <b>Jetzt ausführen …</b>, fragt Zypp Desk
+jeden Server nach einem Stück der heutigen Listen. Für diesen Download lässt es die Server beiseite, die nicht
+antworten, die heutigen Dateien noch nicht haben oder viel langsamer sind als der schnellste; das Terminal sagt,
+welche und warum. Dann setzt es nur für diesen Download eine Mindestgeschwindigkeit: Ein Server, der langsamer
+bleibt, wird zugunsten des nächsten verlassen, und wenn jeder Server so langsam ist, lädt Zypp Desk noch einmal
+ohne Mindestgeschwindigkeit herunter. Der Test braucht kein Passwort. In den
+<a href="page:settings">Einstellungen</a>, auf der Karte <b>Downloads</b>:
 <b>Server vor dem Herunterladen testen</b>, <b>Letzten Test anzeigen …</b>, <b>Jetzt testen …</b> und
 <b>Mindestgeschwindigkeit</b> (<b>Automatisch</b>, außer zypp.conf hat eine eigene Mindestgeschwindigkeit).</p>
 <h3>Eine große Aktualisierung</h3>
-<p>Wenn eine Aktualisierung groß ist oder das neue Tumbleweed vor weniger als einem Tag erschienen ist, fragt Zypp
-Desk, ob es sich lohnt zu warten: wie groß sie ist, wie neu die Version ist und ob der Computer mit Akku läuft. Du
-kannst <b>Jetzt alles aktualisieren</b> wählen, <b>Nur die Aktualisierung herunterladen</b> (später geht das
-Installieren viel schneller) oder <b>Morgen erinnern</b>: Das Symbol neben der Uhr sagt dir dann Bescheid.</p>
+<p><b>Einmal mit anderen Optionen aktualisieren …</b> unter Einstellungen › <b>Die Routine</b> fragt außerdem, ob
+es sich lohnt zu warten, wenn die Aktualisierung groß ist oder das neue Tumbleweed vor weniger als einem Tag
+erschienen ist: Es sagt, wie groß sie ist, wie neu die Version ist und ob der Computer mit Akku läuft. Du kannst
+<b>Jetzt alles aktualisieren</b> wählen, <b>Nur die Aktualisierung herunterladen</b> (später geht das Installieren
+viel schneller) oder <b>Morgen erinnern</b>: Das Symbol neben der Uhr sagt dir dann Bescheid.</p>
 <h3>Was das neue Tumbleweed bringt</h3>
-<p>Unter Tumbleweed sagt ein Streifen unter deiner Routine, wenn deine Paketquellen eine neuere Version haben als
-deine: welche, wie alt sie ist und wie es mit ihr läuft. <b>Was es bringt …</b> listet jedes Paket auf, das sich
-ändert, die wichtigsten zuerst (Kernel, Plasma, Qt, Mesa, Firefox …), aus der Liste, die openSUSE mit jeder Version
-veröffentlicht. Der Punkt zeigt die Tumbleweed-Fehler, die seit ihrem Erscheinen in Bugzilla gemeldet wurden: grün,
-wenn keiner schwerwiegend ist, orange, wenn einige schwerwiegend sind, rot, wenn einige kritisch sind.
-<b>Neue Fehler …</b> listet sie auf. Ein gemeldeter Fehler heißt nicht, dass er bei dir auftritt; er hilft dir nur
-zu entscheiden, ob du jetzt aktualisierst oder einen Tag wartest. Nichts davon ändert deinen Computer.</p>
+<p>Wenn deine Paketquellen unter Tumbleweed eine neuere Version haben als deine, sagt eine Zeile unter der Liste,
+welche: <b>Was das neue Tumbleweed bringt (20261212) ›</b>. Sie listet jedes Paket auf, das sich ändert, die
+wichtigsten zuerst (Kernel, Plasma, Qt, Mesa, Firefox …), aus der Liste, die openSUSE mit jeder Version
+veröffentlicht. Wurden seit ihrem Erscheinen schwere Fehler in Bugzilla gemeldet, öffnet ein zweiter Verweis, zum
+Beispiel <b>2 schwere Fehler gemeldet ›</b>, ihre Liste. Ein gemeldeter Fehler heißt nicht, dass er bei dir
+auftritt; er hilft dir nur zu entscheiden, ob du jetzt aktualisierst oder einen Tag wartest. Nichts davon ändert
+deinen Computer.</p>
 <h3>Leap und Slowroll</h3>
 <p>Zypp Desk liest, welches openSUSE auf deinem Computer läuft. Tumbleweed und Slowroll werden mit
 <code>zypper dup</code> aktualisiert; Slowroll ist wie Tumbleweed, mit etwa einer neuen Version im Monat. Leap wird
@@ -222,13 +243,14 @@ Schaltfläche erklärt den Umstieg und fragt, bevor sich etwas ändert. Mach vor
 Paketquellen, deren Adresse <code>$releasever</code> verwendet, ziehen mit um, und die Frage sagt dir, welche das
 nicht tun.</p>
 <h3>In Etappen aktualisieren</h3>
-<p><b>In Etappen aktualisieren …</b> teilt eine große Aktualisierung in 2, 3 oder 4 Etappen auf, wann immer du
-willst. Jede Etappe wird vollständig heruntergeladen, bevor sie installiert wird: Wenn ein Download fehlschlägt, wird
-von dieser Etappe nichts installiert, und das System bleibt so, wie die vorherige Etappe es hinterlassen hat. Eine
-normale Systemaktualisierung erledigt den Rest. Bevor etwas installiert wird, probiert Zypp Desk jede Etappe mit
-zypper aus: Ein Paket, dessen Aktualisierung eine Entscheidung braucht, wartet auf die Systemaktualisierung am Ende.
-Wenn die Aktualisierung nicht mit genug Reserve auf die Festplatte passt, bietet Zypp Desk das von selbst an,
-nachdem es angeboten hat, zuerst Platz freizumachen.</p>
+<p><b>Stattdessen in Etappen …</b> im Fenster von <b>Alles aktualisieren …</b> teilt eine große Aktualisierung in
+2, 3 oder 4 Etappen auf, wann immer du willst. Auch die Suche von „Was möchtest du tun?“ hat es:
+<b>In Etappen aktualisieren …</b>. Jede Etappe wird vollständig heruntergeladen, bevor sie installiert wird: Wenn
+ein Download fehlschlägt, wird von dieser Etappe nichts installiert, und das System bleibt so, wie die vorherige
+Etappe es hinterlassen hat. Eine normale Systemaktualisierung erledigt den Rest. Bevor etwas installiert wird,
+probiert Zypp Desk jede Etappe mit zypper aus: Ein Paket, dessen Aktualisierung eine Entscheidung braucht, wartet
+auf die Systemaktualisierung am Ende. Wenn die Aktualisierung nicht mit genug Reserve auf die Festplatte passt,
+bietet Zypp Desk das von selbst an, nachdem es angeboten hat, zuerst Platz freizumachen.</p>
 
 <!-- topic: programs | Programme installieren und entfernen -->
 <h2>Programme installieren und entfernen</h2>
@@ -242,22 +264,32 @@ Pakete sowie die Programme mit Aktualisierungen.</p>
 <li>Tippe in das Suchfeld: Die Programme erscheinen beim Tippen, die Pakete deiner Paketquellen, wenn du aufhörst.
 <b>Suchen in: Name ▾</b> sucht auch in den Beschreibungen, in dem, was ein Paket bereitstellt oder braucht, oder in
 seinen Dateien. Die letzte Zeile, „Auch im Internet“, sucht außerhalb deiner Paketquellen danach.</li>
-<li>Die Karte rechts enthält die Informationen des Programms, seine Versionen (ein Doppelklick auf eine installiert
-genau diese), was es braucht, seine Dateien und seine Änderungen und, wenn es welche hat, seine
+<li>Die Karte rechts enthält die Informationen des Programms, seine Versionen (ein Doppelklick auf eine bereitet
+genau diese vor), was es braucht, seine Dateien und seine Änderungen und, wenn es welche hat, seine
 <b>Bildschirmfotos</b> und seine <b>Bewertungen</b> von ODRS, dem Dienst, den Discover und GNOME Software
 verwenden. <b>Rezensionen lesen …</b> zeigt, was andere geschrieben haben. Abschalten kannst du sie in den
 <a href="page:settings">Einstellungen</a>, auf der Karte <b>Installieren und entfernen</b>.</li>
-<li>Ihre Schaltflächen bereiten die Änderung vor: installieren, aktualisieren, <b>Entfernen …</b> (fragt zuerst, ob
-auch das entfernt werden soll, was nur dieses Programm gebraucht hat, und listet es auf), <b>Sperren</b> (zypper
-aktualisiert oder entfernt es nicht, bis du es entsperrst) und <b>Unverändert lassen</b>, das die Änderung wieder
-herausnimmt. Die Schaltflächen nennen den Namen des Programms, wenn er hineinpasst, zum Beispiel
-<b>vlc entfernen …</b>.</li>
-<li><b>Mehrere markieren</b> zeigt ein Kästchen in jeder Zeile: Hake mehrere an und installiere, entferne oder
-sperre sie auf einmal mit dem Streifen unter der Liste (zum Beispiel <b>Die 3 angehakten installieren</b>).
-<b>Alle markieren</b> hakt jede Zeile an.</li>
-<li>Flatpak-Apps kommen zu denselben vorbereiteten Änderungen. Änderungen an den Apps, die für alle Benutzer
-installiert sind (die Systeminstallation), fragen wie bei zypper nach dem Administratorpasswort; deine eigenen Apps
-(die Benutzerinstallation) nicht. Ihre Karte hat eine Registerkarte mit ihren Berechtigungen.</li>
+<li>Die Karte hat eine einzige Schaltfläche: <b>VLC installieren …</b> oder, wenn du es schon hast,
+<b>VLC entfernen …</b>. Sie öffnet ein Fenster, das sagt, was passieren wird, und wenn du Ja sagst, passiert es
+sofort. Installieren fügt das Programm hinzu und das, was es braucht; den Rest bringt es nicht auf den neuesten
+Stand. Beim Entfernen wirst du gefragt, ob auch das entfernt werden soll, was nur dieses Programm gebraucht hat,
+und siehst es als Liste. Bevor etwas entfernt wird, prüft es zypper: Würde noch etwas anderes mit entfernt, sagt
+Zypp Desk das und fragt noch einmal.</li>
+<li><b>Mehr</b> neben dieser Schaltfläche enthält den Rest: <b>VLC aktualisieren …</b> (nur dieses Programm),
+<b>Installation von VLC simulieren …</b>, <b>VLC öffnen</b>, <b>VLC sperren</b> (zypper aktualisiert oder entfernt
+es nicht, bis du es entsperrst) und <b>Zur Leiste hinzufügen, mit anderen Änderungen</b>, das die Änderung nur
+vorbereitet (siehe „Vorbereitete Änderungen: simulieren und jetzt ausführen“). Ist eine Änderung vorbereitet, heißt
+die Schaltfläche <b>Unverändert lassen</b> und nimmt die Änderung wieder heraus. Ist der Name zu lang, steht auf
+einer Schaltfläche zum Beispiel <b>Entfernen …</b>.</li>
+<li><b>Mehrere markieren</b> zeigt ein Kästchen in jeder Zeile: Hake mehrere an und bereite mit dem Streifen unter
+der Liste vor, sie zusammen zu installieren, zu entfernen oder zu sperren (zum Beispiel
+<b>Die 3 angehakten installieren</b>); bestätige es dann in der Leiste unten. <b>Alle markieren</b> hakt jede Zeile
+an.</li>
+<li>Flatpak-Apps werden genauso installiert und deinstalliert. Ihre Schaltfläche öffnet zuerst ein kleines Menü:
+für wen die App installiert werden soll (für alle Benutzer oder nur für dich) oder, beim Deinstallieren, ob auch
+ihre Daten gelöscht werden sollen. Änderungen an den Apps, die für alle Benutzer installiert sind (die
+Systeminstallation), fragen wie bei zypper nach dem Administratorpasswort; deine eigenen Apps (die
+Benutzerinstallation) nicht. Ihre Karte hat eine Registerkarte mit ihren Berechtigungen.</li>
 <li><b>Web-Apps</b> sind die Websites, die deine Browser als Apps installiert haben (Chrome, Chromium, Edge, Brave,
 Vivaldi, Opera und Firefox mit PWAsForFirefox). Der Browser installiert und aktualisiert sie; Zypp Desk öffnet sie,
 und zum Entfernen öffnet es die App-Seite des Browsers selbst. Ist ihr Browser nicht mehr da, kann Zypp Desk ihren
@@ -295,18 +327,19 @@ läuft abgeschottet und bringt alles mit, was sie braucht, deshalb belegt sie me
 aktualisiert.</p>
 <h3>Für Entwickler: -devel, -debuginfo, zurückgezogen, herunterladen</h3>
 <p><b>Weitere Listen ▾</b> › <b>Zurückgezogen</b> zeigt die installierten Pakete, deren Anbieter die Version
-zurückgezogen hat, die du hast, weil sich die Aktualisierung als fehlerhaft erwiesen hat. <b>Mehr</b> bereitet die
--devel-Pakete (um Programme zu bauen, die eine Bibliothek verwenden) oder die -debuginfo-Pakete (was ein Debugger
-braucht) zu deinen Paketen vor; die -debuginfo-Pakete liegen meist in einer eigenen Paketquelle (repo-debug), die du
-zuerst aktivierst. <b>Herunterladen …</b> auf der Karte eines Pakets speichert das Paket (.rpm) oder sein
-Quellcode-Paket (.src.rpm) in einem Ordner deiner Wahl, ohne etwas zu installieren und ohne Passwort.</p>
+zurückgezogen hat, die du hast, weil sich die Aktualisierung als fehlerhaft erwiesen hat. <b>Mehr</b> oben rechts
+bereitet die -devel-Pakete (um Programme zu bauen, die eine Bibliothek verwenden) oder die -debuginfo-Pakete (was
+ein Debugger braucht) zu deinen Paketen vor; die -debuginfo-Pakete liegen meist in einer eigenen Paketquelle
+(repo-debug), die du zuerst aktivierst. <b>Herunterladen …</b> unter <b>Mehr</b> auf der Karte eines Pakets
+speichert das Paket (.rpm) oder sein Quellcode-Paket (.src.rpm) in einem Ordner deiner Wahl, ohne etwas zu
+installieren und ohne Passwort.</p>
 <h3>Eine App schützen</h3>
-<p><b>Schützen …</b> auf der Karte einer Anwendung ist für ein Programm, das du nie versehentlich verlieren willst:
-Solange es geschützt ist, bereitet nichts in Zypp Desk sein Entfernen vor, und eine Simulation, die es entfernen
-würde, hält an und sagt das. Aktualisierungen bekommt es weiterhin. <b>Schutz aufheben</b> nimmt die Markierung
-wieder weg. Eine Flatpak-App kann aus ihrer Flatpak-Quelle verschwinden, wenn niemand sie mehr pflegt:
-<b>Kopie speichern …</b> speichert die installierte App als eine einzige <code>.flatpak</code>-Datei, damit du sie
-aus dieser Datei wieder installieren kannst.</p>
+<p><b>Schützen …</b> unter <b>Mehr</b> auf der Karte einer Anwendung ist für ein Programm, das du nie versehentlich
+verlieren willst: Solange es geschützt ist, entfernt nichts in Zypp Desk dieses Programm, und eine Simulation, die
+es entfernen würde, hält an und sagt das. Aktualisierungen bekommt es weiterhin. <b>Schutz aufheben</b> nimmt die
+Markierung wieder weg. Eine Flatpak-App kann aus ihrer Flatpak-Quelle verschwinden, wenn niemand sie mehr pflegt:
+<b>Kopie speichern …</b> im selben Menü speichert die installierte App als eine einzige
+<code>.flatpak</code>-Datei, damit du sie aus dieser Datei wieder installieren kannst.</p>
 <h3>AppImages</h3>
 <p>Ein <b>AppImage</b> ist ein ganzes Programm in einer einzigen Datei: Du lädst es beim Hersteller herunter und
 öffnest es, ohne etwas zu installieren. zypper kennt AppImages nicht, deshalb sucht Zypp Desk sie in den üblichen
@@ -315,8 +348,9 @@ Ordnern (<code>~/Applications</code>, <code>~/AppImages</code>, <code>~/bin</cod
 nie durch die vorbereiteten Änderungen, und nichts hier braucht das Administratorpasswort. Zypp Desk liest Name,
 Version und Symbol, ohne sie auszuführen (mit <code>unsquashfs</code> aus dem Paket <code>squashfs</code>).</p>
 <ul>
-<li><b>Öffnen</b> startet das Programm unter deinem Benutzerkonto, nie als Administrator: Öffne nur AppImages von
-Herstellern, denen du vertraust. <b>Zum Menü hinzufügen</b> fügt seinen Menüeintrag hinzu.</li>
+<li><b>Öffnen</b> auf seiner Karte startet das Programm unter deinem Benutzerkonto, nie als Administrator: Öffne
+nur AppImages von Herstellern, denen du vertraust. Der Rest steht unter <b>Mehr</b>: Zum Beispiel fügt
+<b>Zum Menü hinzufügen</b> seinen Menüeintrag hinzu.</li>
 <li><b>Nach neuer Version suchen</b> fragt GitHub nach der neuesten Veröffentlichung. <b>Neue Version holen …</b>
 lädt sie neben deine, prüft sie und fragt, bevor sie den Platz der alten einnimmt. Bis die neue einmal geöffnet
 wurde, holt <b>Zur vorherigen Version zurück …</b> die alte wieder.</li>
@@ -328,8 +362,10 @@ Einstellungen bleiben.</li>
 <h2>Programme aus dem Web und .rpm-Dateien</h2>
 <p>Manche Programme werden nur als Dateien auf ihrer Website oder auf GitHub veröffentlicht. Zypp Desk beobachtet
 sie: Es sucht nach neuen Versionen, lädt sie herunter, prüft sie (die Signatur oder die Prüfsumme, die der Autor
-veröffentlicht) und bereitet sie vor. Nach der Installation kommen die Dateien in den Ordner, den du gewählt hast;
-das kann eine lokale Paketquelle von zypper sein.</p>
+veröffentlicht) und bereitet sie vor. Die, die unter <a href="page:updates">Aktualisierungen</a> angehakt sind,
+werden in derselben Aktualisierung heruntergeladen, geprüft und installiert; bevor es eine ohne Signatur annimmt,
+fragt Zypp Desk. Nach der Installation kommen die Dateien in den Ordner, den du gewählt hast; das kann eine lokale
+Paketquelle von zypper sein.</p>
 <ul>
 <li>Unter <a href="page:sources">Quellen</a> listet die Schaltfläche <b>Programme aus dem Web (3)</b> sie auf. Die
 Karte eines Programms hat <b>Nach neuer Version suchen</b>, <b>Bearbeiten …</b> und
@@ -529,11 +565,11 @@ Zypp Desk zuerst.</p>
 <h2>Wie es um diesen Computer steht</h2>
 <p><a href="page:computer">Computer</a> (Alt+4) zeigt, wie es um diesen Computer steht, eine Zeile für jede Sache,
 jede mit einem farbigen Punkt und ihrer Schaltfläche: die Systemfestplatte (<b>Sehen, was Platz belegt …</b>), dein
-persönlicher Ordner, die Pakete, die zypper heruntergeladen hat (<b>Leeren …</b>), die Kernel, ob ein Neustart nötig
-ist, die nicht mehr benötigten Pakete (<b>Unter Programme anzeigen</b>) und die Snapshots. Rechts stehen die Karten der
-Treiber, der Sperren und der Sprachen. <b>Weitere Aufgaben</b> enthält die üblichen Wartungsaufgaben (siehe „Wenn
-etwas schiefgeht“), und <b>Erneut prüfen</b> sieht noch einmal nach, zum Beispiel nachdem du etwas installiert oder
-entfernt hast.</p>
+persönlicher Ordner, die Pakete, die zypper heruntergeladen hat (<b>Leeren vorbereiten</b>), die Kernel, ob ein
+Neustart nötig ist, die nicht mehr benötigten Pakete (<b>Unter Programme anzeigen</b>) und die Snapshots. Rechts
+stehen die Karten der Treiber, der Sperren und der Sprachen. <b>Weitere Aufgaben</b> enthält die üblichen
+Wartungsaufgaben (siehe „Wenn etwas schiefgeht“), und <b>Erneut prüfen</b> sieht noch einmal nach, zum Beispiel
+nachdem du etwas installiert oder entfernt hast.</p>
 <p>Unter diesen Zeilen sieht sich Zypp Desk die Software dieses Computers an und sagt dir, was einen Blick wert ist,
 das Wichtigste zuerst. Jeder Fund hat einen Satz, der ihn erklärt, und unter <b>▸ Details</b> die Namen. Das
 Nachsehen ändert nichts: Die Schaltfläche eines Fundes öffnet die passende Stelle oder stellt eine Frage und
@@ -678,10 +714,11 @@ fragen nach dem Administratorpasswort.</p>
 <!-- topic: tray | Benachrichtigungen und Einstellungen -->
 <h2>Benachrichtigungen und Einstellungen</h2>
 <p>Ein kleines Symbol neben der Uhr sagt dir Bescheid, wenn es Aktualisierungen gibt. Es startet, wenn du dich
-anmeldest. Ein Klick darauf zeigt, wie viele es gibt, mit <b>Alles aktualisieren …</b> und
-<b>Nach neuen Aktualisierungen suchen</b>, das die Paketquellen sofort fragt, was es Neues gibt, ohne Passwort, und
-immer antwortet: was neu ist, oder dass es nichts Neues gibt. Wurden sie vor weniger als zehn Minuten gefragt,
-zählt es mit den Listen, die schon da sind. Es installiert nie etwas von selbst.</p>
+anmeldest. Ein Klick darauf zeigt, wie viele es gibt, mit <b>Alles aktualisieren …</b> (das öffnet das Fenster, das
+sagt, was die Aktualisierung tun wird, und dich fragt) und <b>Nach neuen Aktualisierungen suchen</b>, das die
+Paketquellen sofort fragt, was es Neues gibt, ohne Passwort, und immer antwortet: was neu ist, oder dass es nichts
+Neues gibt. Wurden sie vor weniger als zehn Minuten gefragt, zählt es mit den Listen, die schon da sind. Es
+installiert nie etwas von selbst.</p>
 <p>Damit die Anzahl aktuell bleibt, hat Zypp Desk einen Timer, der die Paketquellen alle sechs Stunden neu lädt. Er
 ist anfangs <b>ausgeschaltet</b>: Schalte ihn in den <a href="page:settings">Einstellungen</a> ein, auf der Karte
 <b>Benachrichtigungen</b>, mit <b>Die Listen alle sechs Stunden auffrischen</b> (das fragt nach dem

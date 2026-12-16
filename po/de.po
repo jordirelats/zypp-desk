@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-16 10:53+0100\n"
+"POT-Creation-Date: 2026-12-16 11:09+0100\n"
 "PO-Revision-Date: 2026-11-25 14:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: German\n"
@@ -3383,6 +3383,12 @@ msgstr "doppelt installierte Apps"
 #: zypp_desk/health.py:1361
 msgid "room"
 msgstr "Speicherplatz"
+
+#. TRANSLATORS: the dots after the text of a button, with a space before them where the language wants one
+#: zypp_desk/i18n.py:34
+#, python-brace-format
+msgid "{text}…"
+msgstr "{text} …"
 
 #: zypp_desk/keys.py:164
 msgid ""
@@ -9719,7 +9725,8 @@ msgstr "Öffnet Programme mit allen gefundenen Paketen."
 #: zypp_desk/pages/findpanel.py:1326
 msgid "Opens “Search online…” at its Compare tab. Only the name is sent."
 msgstr ""
-"Öffnet „Online suchen …“ im Reiter Vergleichen. Nur der Name wird gesendet."
+"Öffnet „Online suchen …“ in der Registerkarte Vergleichen. Nur der Name wird "
+"gesendet."
 
 #: zypp_desk/pages/findpanel.py:1357 zypp_desk/pages/twnews.py:370
 #, python-brace-format
@@ -10113,8 +10120,8 @@ msgid ""
 "The safest for openSUSE first. The other tabs have every result, and the "
 "buttons to install."
 msgstr ""
-"Das Sicherste für openSUSE zuerst. Die anderen Reiter haben alle Ergebnisse "
-"und die Knöpfe zum Installieren."
+"Das Sicherste für openSUSE zuerst. Die anderen Registerkarten haben alle "
+"Ergebnisse und die Knöpfe zum Installieren."
 
 #: zypp_desk/pages/findrepo.py:273
 #, python-brace-format
@@ -10145,7 +10152,7 @@ msgid ""
 "also show similar names."
 msgstr ""
 "Kein Ort hat ein Programm mit genau diesem Namen: Schau in die anderen "
-"Reiter, sie zeigen auch ähnliche Namen."
+"Registerkarten, sie zeigen auch ähnliche Namen."
 
 #: zypp_desk/pages/findrepo.py:291
 #, python-brace-format
@@ -10194,7 +10201,7 @@ msgid ""
 "Show this result in its own tab, with the buttons to install it. It changes "
 "nothing."
 msgstr ""
-"Zeigt dieses Ergebnis in seinem eigenen Reiter, mit den Knöpfen zum "
+"Zeigt dieses Ergebnis in seiner eigenen Registerkarte, mit den Knöpfen zum "
 "Installieren. Es ändert nichts."
 
 #: zypp_desk/pages/findrepo.py:369 zypp_desk/pages/findrepo.py:1189
@@ -18121,13 +18128,13 @@ msgstr "Mehr"
 
 #: zypp_desk/pages/pkgdetails.py:211
 msgid "More tabs"
-msgstr "Weitere Reiter"
+msgstr "Weitere Registerkarten"
 
 #: zypp_desk/pages/pkgdetails.py:212
 msgid "The tabs that do not fit this narrow card: choose one to see it."
 msgstr ""
-"Die Reiter, die nicht in diese schmale Karte passen: Wähl einen aus, um ihn "
-"zu sehen."
+"Die Registerkarten, die nicht in diese schmale Karte passen: Wähl eine aus, "
+"um sie zu sehen."
 
 #: zypp_desk/pages/pkgdetails.py:403
 msgid "Update"

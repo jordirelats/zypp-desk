@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QFrame,
                                QLineEdit, QMenu, QRadioButton, QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import VERSION, host, question, remote, tasks
-from ..i18n import _
+from ..i18n import _, dots
 from ..ui import button, icon, mono
 
 BLUE_RGB = "41,128,185"
@@ -203,7 +203,7 @@ class Switcher(QAbstractButton):
         if known:
             menu.addSection(_("Other computers at home"))
             for c in known:
-                a = menu.addAction(icon("computer-laptop"), (c.get("name") or c["address"]) + "…")
+                a = menu.addAction(icon("computer-laptop"), dots(c.get("name") or c["address"]))
                 a.setToolTip(remote.dest_of(c.get("user"), c["address"]))
                 a.triggered.connect(lambda _c=False, c=c: ConnectDialog.open(win, c))
         menu.addSeparator()

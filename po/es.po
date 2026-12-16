@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-16 10:53+0100\n"
-"PO-Revision-Date: 2026-12-16 10:56+0100\n"
+"POT-Creation-Date: 2026-12-16 11:09+0100\n"
+"PO-Revision-Date: 2026-12-16 11:12+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
@@ -3356,6 +3356,12 @@ msgstr "aplicaciones instaladas dos veces"
 #: zypp_desk/health.py:1361
 msgid "room"
 msgstr "espacio"
+
+#. TRANSLATORS: the dots after the text of a button, with a space before them where the language wants one
+#: zypp_desk/i18n.py:34
+#, python-brace-format
+msgid "{text}…"
+msgstr "{text}…"
 
 #: zypp_desk/keys.py:164
 msgid ""

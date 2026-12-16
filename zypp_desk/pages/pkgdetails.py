@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFram
 
 from .. import backend, contextmenu, question
 from .. import host as system  # the computer the window looks after ('host' is the page here)
-from ..i18n import _, pgettext
+from ..i18n import _, dots, pgettext
 from ..style import GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
@@ -643,8 +643,8 @@ class PackageDetails(QWidget):
         as everything that changes the computer."""
         install = _("Install {name}").format(name=name) if name else _("Install it")
         update = _("Update {name}").format(name=name) if name else _("Update it")
-        self.b_install.setText(install + ("…" if self.compact else ""))
-        self.b_update.setText(update + ("…" if self.compact else ""))
+        self.b_install.setText(dots(install) if self.compact else install)
+        self.b_update.setText(dots(update) if self.compact else update)
         for b in (self.b_install, self.b_remove, self.b_update):
             b.setProperty("asks", bool(self.compact))
         if bool(self.b_install.property("primary")) != bool(self.compact):

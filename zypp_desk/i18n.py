@@ -28,6 +28,12 @@ ngettext = _t.ngettext
 pgettext = _t.pgettext
 
 
+def dots(text) -> str:
+    """The text of a button that asks before it does anything ("Install VLC…"), or of something still going on."""
+    # TRANSLATORS: the dots after the text of a button, with a space before them where the language wants one
+    return _("{text}…").format(text=text)
+
+
 def user_lang() -> str:
     """The user's message locale, passed to zypper so the terminal speaks their language."""
     for var in ("LC_ALL", "LC_MESSAGES", "LANG"):

@@ -30,7 +30,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, Q
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from .. import APP_ID, host, routine, updatejob
-from ..i18n import _, pgettext
+from ..i18n import _, dots, pgettext
 from ..runner import Step, zypper_subcommand
 from ..style import GREEN, ORANGE, RED
 from ..ui import icon
@@ -486,7 +486,7 @@ class Meter:
                                                                               total=number(self.total))
             return _("Refreshing the repositories")
         if self.phase_text:
-            return self.phase_text + "…"
+            return dots(self.phase_text)
         return activity(self.step) if self.step is not None else ""
 
     def short(self):
