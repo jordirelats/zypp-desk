@@ -1,4 +1,31 @@
 -------------------------------------------------------------------
+Wed Dec 16 08:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.1.0: one window says what will happen before it happens
+  * Updates has two buttons: the green one updates what is ticked, the
+    other one simulates it. Both open the same window, with the steps
+    numbered, how many packages are added, updated and removed, and
+    whether a restart is needed. The figures come from zypper's
+    solver, without a password (python3-solv)
+  * With only some updates ticked, the routine's own steps run for
+    them alone (zypper update -- names): look for what is new,
+    download, update, leave it clean. What came in as a dependency
+    stays so: the root helper takes --keep-auto
+  * The steps show only while something is being done, at the top of
+    the window, on every page and whatever button started them. The
+    programs from the web and the clean-up are part of the same job
+  * The clean-up at the end also removes old libraries that are in no
+    repository any more and that nothing needs
+  * Installing and removing a program, from Programs or the search,
+    ask in the same window and do it at once; “Add it to the bar”
+    still prepares it with other changes. The card of a program has
+    one button and “More”
+  * In the prepared changes, updating a package you have looks for
+    what is new and downloads it first, as the routine does
+  * Updates: right-click menus, one scroll bar, one kind of switch,
+    tabs that fit a narrow window, F6 between the parts of the window
+
+-------------------------------------------------------------------
 Mon Dec 14 13:55:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.0.0: a new window, without the sidebar, and the queue becomes the

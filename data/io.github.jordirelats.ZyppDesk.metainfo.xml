@@ -76,6 +76,15 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.1.0" date="2026-12-16">
+      <description>
+        <p>One window says what will happen before it happens: the steps, how many packages are added, updated and
+          removed, and whether a restart is needed. The same window is for updating, installing and simulating.</p>
+        <p>Updates has only two buttons, and updating only some packages follows the same steps as updating
+          everything. The steps show at the top only while something is being done.</p>
+        <p>At the end of an update, old libraries that nothing needs any more are removed too.</p>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-12-14">
       <description>
         <p>A new window, without the sidebar: the places are at the top (What do you want to do?, Programs, Updates,

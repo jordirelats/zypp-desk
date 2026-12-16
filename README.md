@@ -6,8 +6,10 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 2.0.** A new window without a sidebar: the places are at the top, one search finds
-> programs, packages and tasks, and the changes you prepare wait in a bar at the bottom. Looking
+> **Status: 2.1.** One window says what will happen before it happens (the steps, and how many packages
+> are added, updated and removed), for updating, installing and simulating. A window without a sidebar:
+> the places are at the top, one search finds programs, packages and tasks, and the changes you want to
+> do together wait in a bar at the bottom. Looking
 > after another computer at home over SSH, screenshots and ratings of programs, installing a
 > program from openSUSE or Flathub, what a new Tumbleweed brings and its new bugs, Leap and
 > Slowroll, drivers and what the hardware does not need, a health check, moving to another
