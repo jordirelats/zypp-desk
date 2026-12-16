@@ -495,6 +495,7 @@ class ProgramsPage(Page):
         elif self.term.text().strip():
             self.results_key = None  # the same search again: what was just installed or removed shows as it is
             self._start_search(now=True)
+        self._look_marks()
         self._fill()
 
     def showEvent(self, ev):
@@ -711,6 +712,7 @@ class ProgramsPage(Page):
             return n != term, debug, not n.startswith(term), not d.get("installed"), n
         self.results.sort(key=rank)
         self._by_name = {d["name"]: d for d in self.results if d["kind"] == "package"}
+        self._drop_done_marks(self.results)
         self._want_icons(self.results)
         self._fill()
         cur = self.card.current
@@ -1256,6 +1258,30 @@ class ProgramsPage(Page):
         self.marks.clear()
         self.list.viewport().update()
         self._show_marking()
+
+    def _look_marks(self):
+        """After a change: what was ticked and has been installed or removed since is done, and loses its tick (the
+        band kept offering to remove a program that was gone). What is still as it was stays ticked."""
+        asked = {n: d for n, d in self.marks.items() if d["kind"] == "package"}
+        if asked:
+            run_async(backend.installed_versions, list(asked), on_done=lambda res, err: self._marks_looked(asked, res, err))
+
+    def _marks_looked(self, asked, there, err):
+        if err or there is None:  # rpm does not answer: they stay
+            return
+        done = [n for n, d in asked.items() if self.marks.get(n) is d and d["installed"] != bool(there.get(n))]
+        for n in done:
+            del self.marks[n]
+        if done:
+            self.list.viewport().update()
+            self._show_marking()
+
+    def _drop_done_marks(self, results):
+        """The same for the patterns and the rest that rpm does not know by their name: from a new search."""
+        for d in results:
+            m = self.marks.get(d["name"])
+            if m and m["kind"] == d["kind"] != "package" and m["installed"] != bool(d.get("installed")):
+                del self.marks[d["name"]]
 
     def _show_marking(self):
         self._respeak()  # "ticked", "not ticked"
