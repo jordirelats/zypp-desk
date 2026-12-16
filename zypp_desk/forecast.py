@@ -19,6 +19,8 @@ figures() gives a dict:
   download    bytes to download (what is already in zypper's cache is not counted), disk: bytes more on the disk
   kernel      the version of the new kernel, or ""; restart: whether the computer has to be restarted afterwards
   lists       when the lists of the repositories were last refreshed (seconds since 1970), or 0
+  needed      (a removal) of those removed, the ones that need what is removed: they go with it, whatever the options;
+              the others were only there for it. auto: the ones that came as dependencies; sizes: name -> bytes
 or None when it cannot tell: no python3-solv, another computer, a cache that cannot be read.
 """
 
@@ -165,6 +167,19 @@ def child(ask, solv, pool=None):
     if ask["kind"] == "update":
         have = {s.name for s in system.solvables}
         stuck = [n for n in ask["names"] if n not in moved and n in have]
+    more = {}
+    if ask["kind"] == "remove":
+        again = pool.Solver()
+        _flags(solv, again, "remove", ask["args"])
+        needed = set()
+        if not again.solve(_jobs(solv, pool, dict(ask, args=[a for a in ask["args"] if a != "--clean-deps"]), locks)):
+            tr2 = again.transaction()  # (kept in a variable: without it what it gives is empty)
+            stay = {s.id for s in tr2.keptsolvables()}
+            needed = {s.name for s in system.solvables if s.id not in stay and package(s)}
+        auto = unneeded.autoinstalled() | set(ask["auto_deps"])
+        more = dict(needed=sorted(needed & set(gone)), auto=sorted(auto & set(gone)),
+                    sizes={n: sum(x.lookup_num(solv.SOLVABLE_INSTALLSIZE) or 0 for x in olds)
+                           for n, olds in gone.items()})
     clean = []
     if ask["clean"] and ask["kind"] in ("dup", "update-all", "update"):
         after = kept + incoming
@@ -173,7 +188,7 @@ def child(ask, solv, pool=None):
     return dict(ok=True, problems=[], new=sorted(new), changed=sorted(changed), removed=sorted(removed),
                 clean=sorted(clean), stuck=stuck, download=sum(_to_download(solv, s) for s in incoming),
                 disk=1024 * int(tr.calc_installsizechange()), kernel=kernel, restart=bool(restart or kernel),
-                lists=backend.repos_refreshed_at() or 0)
+                lists=backend.repos_refreshed_at() or 0, **more)
 
 
 def _to_download(solv, s):

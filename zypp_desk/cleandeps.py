@@ -72,3 +72,36 @@ def only_needed_by(name, auto=None, also=()):
         if not users:
             out.append((dep, size_of(dep)))
     return out
+
+
+def _with_launcher(names):
+    """Those of these packages that put an entry in the menu of programs."""
+    if not names:
+        return set()
+    lines = _rpm("-q", "--qf", "[%{=NAME} %{FILENAMES}\\n]", *names)
+    return {line.split(" ", 1)[0] for line in lines if line.endswith(".desktop") and "/usr/share/applications/" in line}
+
+
+def goes_with(names, settings=None):
+    """Everything that removing these packages takes away, worked out by zypper's solver (forecast.py): a dict with
+    parts (what needs them and is nothing without them: translations, plugins), others (what needs them and is
+    something of its own: another program, or a package you installed yourself) and only (what only they needed, which
+    goes when you want), each [(package, installed size)]. None when the solver cannot tell (another computer, no
+    python3-solv): then only_needed_by() gives a first look."""
+    from . import forecast
+    f = forecast.figures("remove", list(names), ["--clean-deps"], settings or {}, None, False)
+    if not f or not f.get("ok") or "needed" not in f:
+        return None
+    gone = sorted({n for n, _v in f["removed"]} - set(names))
+    sizes, auto, needed = f["sizes"], set(f["auto"]), set(f["needed"])
+    need = [n for n in gone if n in needed]
+    programs = _with_launcher(need)
+    heads = tuple(f"{n}-" for n in names)
+
+    def own(n):  # something of its own, which you may use
+        if n.startswith(heads):
+            return False  # kate-plugins, for kate
+        return n in programs or n not in auto and not n.endswith("-lang")
+    return dict(parts=[(n, sizes.get(n, 0)) for n in need if not own(n)],
+                others=[(n, sizes.get(n, 0)) for n in need if own(n)],
+                only=[(n, sizes.get(n, 0)) for n in gone if n not in needed])

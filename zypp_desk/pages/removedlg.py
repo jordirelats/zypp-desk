@@ -6,17 +6,19 @@ installed) offers to remove its bridge too; removing a bridge that its program s
 program goes with it.
 """
 
+import html
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget)
 
-from .. import bridge, cleandeps
+from .. import bridge, cleandeps, question
 from ..i18n import _, ngettext
 from ..question import enter_never, enter_presses
 from ..simulation import human_size
 from ..style import ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
-from ..ui import button, heading, mono, muted
+from ..ui import button, heading, mono, muted, stop_only_if_it_scrolls
 
 
 class RemoveDialog(QDialog):
@@ -51,6 +53,12 @@ class RemoveDialog(QDialog):
         box = QFrame(self)
         box.setObjectName("card")
         bv = QVBoxLayout(box)
+        # what needs it and is nothing without it (its translations, its plugins): it goes in any case
+        self.parts_lbl = QLabel(box)
+        self.parts_lbl.setTextFormat(Qt.TextFormat.RichText)
+        self.parts_lbl.setWordWrap(True)
+        self.parts_lbl.hide()
+        bv.addWidget(self.parts_lbl)
         self.clean = QCheckBox(_("Also remove what only {name} needed").format(name=self.title), box)
         f = self.clean.font()
         f.setBold(True)
@@ -70,6 +78,7 @@ class RemoveDialog(QDialog):
         iv.addWidget(self.list_lbl)
         iv.addStretch(1)
         sc.setWidget(inner)
+        stop_only_if_it_scrolls(sc)
         bv.addWidget(sc, 1)
         lay.addWidget(box, 1)
 
@@ -87,6 +96,8 @@ class RemoveDialog(QDialog):
         lay.addWidget(self.with_bridge)
         lay.addWidget(self.bridge_note)
 
+        self.others_box = QVBoxLayout()  # (a red box, when another program would go too)
+        lay.addLayout(self.others_box)
         self.total = QLabel(self)
         lay.addWidget(self.total)
         self.cmd = QLabel(self)
@@ -140,13 +151,14 @@ class RemoveDialog(QDialog):
         lay.addLayout(btns)
 
         self.deps, self.own = None, 0
+        self.parts, self.others = [], []
         self._update()
-        run_async(self._look, d["name"], on_done=self._loaded)
+        run_async(self._look, d["name"], now, dict(getattr(ctx, "settings", None) or {}), on_done=self._loaded)
 
     @staticmethod
-    def _look(name):
-        """(size, what only it needed, its bridges, who else needs them, the bridge itself when it is one), in a
-        thread."""
+    def _look(name, now=False, settings=None):
+        """(size, what only it needed, its bridges, who else needs them, the bridge itself when it is one, and, when it
+        is removed now, all that goes with it: cleandeps.goes_with), in a thread."""
         bridges = [b for b in bridge.bridges_of(name) if b["name"] != name]
         users = sorted({u for b in bridges for u in bridge.users_of(b)})
         leaving = [b["name"] for b in bridges] if not users else []
@@ -154,8 +166,9 @@ class RemoveDialog(QDialog):
         if name.startswith(bridge.PREFIX):
             mine = [b for b in bridge.installed_bridges() if b["name"] == name]
             own_bridge = bridge.check_bridges(mine)[0] if mine else None
-        return (cleandeps.size_of(name), cleandeps.only_needed_by(name, also=leaving), bridges, users,
-                own_bridge)
+        known = cleandeps.goes_with([name, *leaving], settings) if now else None
+        return (cleandeps.size_of(name), known["only"] if known else cleandeps.only_needed_by(name, also=leaving),
+                bridges, users, own_bridge, known)
 
     def done(self, result):
         self._closed = True
@@ -169,7 +182,10 @@ class RemoveDialog(QDialog):
                 error=err))
             self.deps = []
         else:
-            self.own, self.deps, self.bridges, self.bridge_users, own_bridge = res
+            self.own, self.deps, self.bridges, self.bridge_users, own_bridge = res[:5]
+            known = res[5] if len(res) > 5 else None
+            if known:
+                self._show_known(known)
             self._show_bridges(own_bridge)
             if self.own:
                 self.sub.setText(f"{self.sub.text()} · {human_size(self.own)}")
@@ -177,6 +193,27 @@ class RemoveDialog(QDialog):
                                   _("Nothing: what it uses is also used by other packages, or you installed it "
                                     "yourself."))
         self._update()
+
+    def _show_known(self, known):
+        """All that goes is known before it asks: nothing is left for a second question after the password."""
+        self.parts, self.others = known["parts"], known["others"]
+        if self.parts:
+            rows = "<br>".join(f"{html.escape(n)}&nbsp;&nbsp;&nbsp;&nbsp;{human_size(s)}" for n, s in self.parts)
+            self.parts_lbl.setText("<p><b>{}</b></p><p style='margin-left:24px'>{}</p>".format(
+                html.escape(_("These go with it: they are part of it, or do nothing without it")), rows))
+            self.parts_lbl.show()
+        if not self.deps:  # nothing to choose
+            self.clean.hide()
+            self.list_lbl.setVisible(not self.parts)
+        if self.others:
+            from .donow import others_words
+            n = len(self.others)
+            self.others_box.addWidget(question.box("error", others_words([x for x, _s in self.others], self.title), ngettext(
+                "{n} package you did not choose would be removed too",
+                "{n} packages you did not choose would be removed too", n).format(n=n)))
+            self.ok_btn.setProperty("primary", False)  # as in the window after a simulation: with a warning, never green
+            self.ok_btn.style().unpolish(self.ok_btn)
+            self.ok_btn.style().polish(self.ok_btn)
 
     def _show_bridges(self, own_bridge):
         if self.bridges:
@@ -228,12 +265,19 @@ class RemoveDialog(QDialog):
         if self.deps is None:
             self.total.setText("")
             return
-        freed = self.own + (sum(s for _n, s in self.deps) if clean else 0)
+        if self.others:
+            count = len(self._expected())
+            self.ok_btn.setText(ngettext("Remove it", "Remove all {n}", count).format(n=count))
+        freed = self.own + (sum(s for _n, s in self.deps) if clean else 0) + sum(s for _n, s in self.parts + self.others)
         self.total.setText(_("In all, {size} are freed.").format(size=human_size(freed)) if freed else "")
 
+    def _expected(self):
+        """Every package that goes: what this window says."""
+        return ({a.target for a in self._actions()} | {n for n, _s in self.parts + self.others}
+                | ({n for n, _s in self.deps or []} if self.clean.isChecked() else set()))
+
     def _do_now(self):
-        acts = self._actions()
-        expected = {a.target for a in acts} | ({n for n, _s in self.deps or []} if self.clean.isChecked() else set())
+        acts, expected = self._actions(), self._expected()
         self.accept()
         from . import donow
         donow.remove(self.ctx, self.parentWidget(), acts, self.title, expected)
