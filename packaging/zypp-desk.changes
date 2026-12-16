@@ -1,4 +1,24 @@
 -------------------------------------------------------------------
+Wed Dec 16 20:00:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.1.1: the window of the update says the room on the disk
+  * Updating the whole computer: its window says how much room the
+    update takes and how much there is, and there you choose: all at
+    once, or in 2, 3 or 4 parts. With little room, parts are already
+    chosen. The separate question is gone
+  * Removing a program: one window says everything that goes (what is
+    part of it, what only it needed, and, in red, other programs that
+    need it) before anything is asked to zypper
+  * An update is one job until it ends: the notice at the end is one,
+    and counts what really changed
+  * What a review with only the mouse, and another with only the
+    keyboard, found: the focus always shows and is not lost when a
+    list is loaded again, no widget opens as a window for an instant,
+    Enter in the search goes to the package, two quick clicks do a
+    thing once, menus keep working after Tab
+  * The search understands “install vlc” and “simulate”
+
+-------------------------------------------------------------------
 Wed Dec 16 10:54:19 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.1.0: one window says what will happen before it happens

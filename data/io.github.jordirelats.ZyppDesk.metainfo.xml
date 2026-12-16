@@ -77,6 +77,14 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.1.1" date="2026-12-16">
+      <description>
+        <p>The window of the whole update says how much room it takes on the disk and how much there is, and there you
+          choose to do it all at once or in 2, 3 or 4 parts.</p>
+        <p>Removing a program says in one window everything that goes with it.</p>
+        <p>Many small corrections for using Zypp Desk with only the keyboard, or only the mouse.</p>
+      </description>
+    </release>
     <release version="2.1.0" date="2026-12-16">
       <description>
         <p>One window says what will happen before it happens: the steps, how many packages are added, updated and

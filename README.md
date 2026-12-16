@@ -120,9 +120,10 @@ The window has a **Help** section (F1) in English, Catalan, Spanish, German and 
   problems are first grouped by cause (a repository not yet rebuilt for the new Tumbleweed,
   packages that no longer exist, locks).
 - **Big upgrades and a full disk.** A big upgrade asks whether it is worth waiting, and can only
-  download it or remind you tomorrow. “Update in parts…” splits it into 2, 3 or 4 parts whenever
-  you want, and when the disk is nearly full it runs in parts by itself: each part is a normal zypper
-  transaction, downloaded completely before it is installed.
+  download it or remind you tomorrow. The window of the whole update says how much room it takes and
+  how much there is, and there you choose: all at once, or in 2, 3 or 4 parts (with little room,
+  parts are already chosen). Each part is a normal zypper transaction, downloaded completely before
+  it is installed.
 - **RPMs made for Fedora.** When a Fedora RPM asks for things by their Fedora names and openSUSE
   has them under other names, Zypp Desk shows the list and can write a small, empty bridge
   package; repositories that Fedora packages leave in `/etc/yum.repos.d` can be added to zypper.
