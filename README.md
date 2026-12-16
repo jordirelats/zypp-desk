@@ -31,9 +31,9 @@ maintenance — and always see the exact zypper command and its real output.
 | --- | --- |
 | ![Search](docs/screenshots/search.png) | ![Programs](docs/screenshots/programs.png) |
 
-| The prepared changes, each with its command | Updates, with your routine and what the new Tumbleweed brings |
+| Updates: one button updates what is ticked, the other simulates it | What will happen, in steps and figures, before anything does |
 | --- | --- |
-| ![Prepared changes](docs/screenshots/prepared.png) | ![Updates](docs/screenshots/updates.png) |
+| ![Updates](docs/screenshots/updates.png) | ![What an update will do](docs/screenshots/ask.png) |
 
 | Discover programs by theme, with ratings and where to install them from | Look after another computer at home |
 | --- | --- |
