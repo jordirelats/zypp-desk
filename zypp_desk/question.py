@@ -375,7 +375,10 @@ class Question(QDialog):
                     enter_never(b)
             QTimer.singleShot(0, self, self._focus_safe)
             scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
-            self.resize(min(self._width, scr.width() - 40), self.height())
+            # a row that cannot be narrower (long words) makes the window a little wider, so that it is not cut
+            need = self._body.minimumSizeHint().width() + self._scroll.verticalScrollBar().sizeHint().width() + 40
+            width = min(max(self._width, need), self._width + 160)
+            self.resize(min(width, scr.width() - 40), self.height())
             # twice: the first pass may measure with a scroll bar that then goes away (wider, so shorter)
             QTimer.singleShot(0, self, self._fit)
             QTimer.singleShot(30, self, self._fit)

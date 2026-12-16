@@ -29,7 +29,7 @@ from ..i18n import _, ngettext
 from ..runner import zypper_subcommand
 from ..simulation import human_size
 from ..style import BLUE, GREEN, ORANGE
-from ..ui import Chip, discard, icon, mono
+from ..ui import Chip, FlowLayout, discard, icon, mono
 from ..updatejob import REFRESH
 from .updates import _n, join_list, names_text
 
@@ -300,9 +300,8 @@ class RoomBox(question.QFrame):
         self.chips, self.say = {}, None
         if not choose:
             return
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 3, 0, 0)
-        row.setSpacing(8)
+        v.addSpacing(3)
+        row = FlowLayout(spacing=8)  # (in German they do not fit on one line)
         row.addWidget(question.label(_("How do you want to do it?"), bold=True, wrap=False))
         group = QButtonGroup(self)
         group.setExclusive(True)
@@ -320,7 +319,6 @@ class RoomBox(question.QFrame):
             group.addButton(chip)
             row.addWidget(chip)
             self.chips[n] = chip
-        row.addStretch(1)
         v.addLayout(row)
         self.say = question.label(self._say(self.pick), small=True, muted=True)
         v.addWidget(self.say)

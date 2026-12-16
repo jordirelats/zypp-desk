@@ -5631,7 +5631,7 @@ msgstr "Treu-la dels canvis preparats"
 msgid "Remove it"
 msgid_plural "Remove all {n}"
 msgstr[0] "Treu-lo"
-msgstr[1] "Treu-los tots {n}"
+msgstr[1] "Treu els {n} paquets"
 
 #: zypp_desk/pages/apps.py:1869 zypp_desk/pages/apps.py:2181
 #: zypp_desk/pages/plan.py:677 zypp_desk/pages/programs.py:1605
