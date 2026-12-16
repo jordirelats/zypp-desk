@@ -9,7 +9,8 @@
 openSUSE. Everything Zypp Desk does, it does by running zypper, and it always shows you the exact command.</p>
 <p>Three ideas make it safe to use:</p>
 <ul>
-<li><b>Nothing changes until you say so.</b> A button that only prepares a change puts it in the green bar at the
+<li><b>Nothing changes until you say so.</b> A button that updates, installs or removes something first opens a
+window that says what will happen, and asks you. A button that only prepares a change puts it in the green bar at the
 bottom of the window, the <b>prepared changes</b>. You can look at them (<b>Show them ▴</b>), try them
 (<b>Simulate</b>) and only then make them real (<b>Do it now…</b>).</li>
 <li><b>Every question says what will happen in plain words</b>, what it means for you, and the exact command
@@ -36,14 +37,16 @@ pills under that line. Links such as <b>More in Drivers ›</b> open the full pa
 <h3>What do you want to do?</h3>
 <p>The first place is the start and the search of everything (Ctrl+K from anywhere). Type a few letters: it finds
 programs, tasks (“clean”, “remove vlc”, “add a repository”), the options of Settings with their switch, and, when you
-stop typing or press Enter, the packages of your repositories. ↑ ↓ choose and Esc goes back. Enter opens the
-chosen program or page; on a task that changes something, it only takes you to its button.
-The card of a task says what it does, its command, whether it can be undone and where it lives, with
-<b>Prepare it</b> and <b>Do it now…</b>.</p>
-<p>Under the search field are the things worth doing now (<b>Update everything…</b>, <b>Search online…</b>, and room
-on the disk or <b>Undo the last change…</b> when they apply), the five places as cards that say how each one is, and
-the <b>Last changes</b>, each with <b>Undo…</b>. In Plasma, System Settings › System › <b>Software and updates</b>
-opens Zypp Desk too.</p>
+stop typing or press Enter, the packages of your repositories. ↑ ↓ choose and Esc goes back. Enter opens the chosen
+program, page or window; on a task that does something at once, it only takes you to its button. The card of a
+program has the same button as in Programs (<b>Install VLC…</b> or <b>Remove VLC…</b>). The card of a task says what
+it does, its command, whether it can be undone and where it lives, with the button that does it, for example
+<b>Update everything…</b>. Some have two: <b>Prepare it</b>, to do it together with other changes, and <b>Do it
+now…</b>.</p>
+<p>Under the search field are the things worth doing now (<b>Update everything…</b>, <b>Search online…</b>, <b>Add a
+repository…</b> and, when the disk is nearly full, giving room back), the five places as cards that say how each one
+is, and the <b>Last changes</b>, each with <b>Undo…</b>. In Plasma, System Settings › System › <b>Software and
+updates</b> opens Zypp Desk too.</p>
 <h3>The administrator password</h3>
 <p>Changing the system needs the administrator password, and Zypp Desk asks for it when it is needed:</p>
 <ul>
@@ -60,9 +63,12 @@ now…</b> says how many times it will ask, at most.</li>
 
 <!-- topic: queue | Prepared changes: simulate and do it now -->
 <h2>Prepared changes: simulate and do it now</h2>
-<p>Installing, removing, locking a package, adding a repository or importing a key: each of these is a
-<b>change</b>. The buttons that only prepare it put it in the green bar at the bottom of the window, and nothing
-happens to the computer until you confirm it there.</p>
+<p>Updating, and installing or removing one program, are done at once, after a window that says what will happen (see
+Keeping the system up to date, and Installing and removing programs). Most other changes are prepared first: several
+programs you ticked, a lock, a language, a repository, a signing key. Each of these is a <b>change</b>. The buttons
+that only prepare it put it in the green bar at the bottom of the window, and nothing happens to the computer until
+you confirm it there. To install or remove one program together with other changes, choose <b>Add it to the bar, with
+other changes</b>, in the <b>More</b> menu of its card.</p>
 <p>The colour of a button tells you what it does. A green button changes the computer now, always after a question.
 A button that only prepares a change is never green, and a grey line under it says so: “Each button prepares the
 change in the bar at the bottom; nothing changes until you confirm it.” After you press it, it says <b>Prepared
@@ -79,7 +85,8 @@ it.</li>
 remove, how much it would download, and whether there is a problem. If there is one, you can choose a solution in
 plain words. Only the package changes can be simulated: repositories, locks, languages and Flatpak apps have no dry
 run, and they run only when you do it.</li>
-<li><b>Do it now…</b> shows the changes once more and runs them. If a step fails, Zypp Desk stops there: what was
+<li><b>Do it now…</b> shows the changes once more and runs them. If some of them update what you have, it looks for
+what is new first and, at the end, leaves it clean, as Updates does. If a step fails, Zypp Desk stops there: what was
 done stays done, and the rest stays prepared, to try again.</li>
 <li>While something runs, the red <b>Stop now</b> in the bar stops it safely: zypper finishes the package it is
 installing or removing and does no more, and the steps after it do not run. What was already done stays done.</li>
@@ -91,11 +98,11 @@ the removals out</b> takes every removal out, and the button that removes them t
 too…</b>) asks first. In the list of orphaned packages, one that something installed still needs cannot be ticked:
 it says who needs it.</p>
 <h3>While it works</h3>
-<p>While Zypp Desk runs commands, a band at the top of the page says what it is doing in words (“Downloading the
-packages: 494 of 500”), how long it has been working, and its phases as boxes, like the steps of the routine: a
-number, ✓ when it is done, and the box that runs fills with blue as zypper counts. When zypper writes nothing for a
-while, the band says that it is still working, and whether it is using the processor. The title of the window and
-the Plasma task bar show the progress too. On Updates, while the routine runs, its own boxes show it.</p>
+<p>While Zypp Desk works, a band at the top says what it is doing (for example “Updating the whole computer”) and for
+how long it has been working. When there are several steps, they show as boxes: a number, ✓ when it is done, and the
+box that runs fills with blue as zypper counts (“downloading 494 of 500”). The band is on every page, and only while
+something runs. When zypper writes nothing for a while, the band says that it is still working, and whether it is
+using the processor. The title of the window and the Plasma task bar show the progress too.</p>
 <h3>When it has finished</h3>
 <p>At the end of an installation, an update or a removal, a big notice says how it went: green when it went well,
 orange when you stopped it or a step that was only an extra failed, red when a step failed. It says what changed
@@ -114,43 +121,53 @@ there.</p>
 
 <!-- topic: update | Keeping the system up to date -->
 <h2>Keeping the system up to date</h2>
-<p>openSUSE Tumbleweed gets a new version every few days. The place <a href="page:updates">Updates</a> has:</p>
+<p>openSUSE Tumbleweed gets a new version every few days. Updating brings up to date what you already have and, at
+the end, leaves it clean. Installing is something else: it adds a new program, and you do it in
+<a href="page:programs">Programs</a>. The place <a href="page:updates">Updates</a> has:</p>
 <ul>
-<li><b>Your routine</b>: the steps you usually run to update, as boxes, for example refresh the repositories,
-download the updates, then install them. <b>Update everything…</b>, with the number of updates (for example
-<b>Update everything (97)…</b>), runs them one after the other and shows each step. What you ticked and the routine
-does not update (Flatpak apps, firmware, programs from the web) is done in the same run, after the routine, in
-boxes with a dotted border. While it runs, <b>Stop after this step</b> lets the current step finish and runs none of
-the rest: the button then says <b>Will stop after this step</b>.</li>
-<li><b>What there is to update</b>: packages from the repositories, Flatpak apps, programs from the web and
-firmware, each with a box to tick. The box over the list (for example <b>All (3 of 4 ticked)</b>) ticks or unticks
-them all. The card on the right tells you about the row you choose. The two buttons under the list act only on what
-you ticked and say it: <b>Simulate the 3 ticked</b> and <b>Prepare the 3 ticked</b>, or <b>Simulate only
-digikam</b> and <b>Prepare digikam</b>.</li>
-<li>The list shows what the computer knew the last time the repositories were refreshed: <b>Look again</b> reads
-it again. <b>Refresh the repositories</b> first asks every repository for what is new, then looks again.</li>
-<li><b>Simulate updating everything…</b> opens the full upgrade (<code>zypper dup</code>) in its own window. It
-starts with the options of your routine; what you change there is for that time only.</li>
+<li><b>What there is to update</b>: packages from the repositories, Flatpak apps, programs from the web and firmware,
+each with a box to tick. At first they are all ticked. The box over the list (for example <b>All (3 of 4 ticked)</b>)
+ticks or unticks them all. The card on the right tells you about the row you choose.</li>
+<li>The list shows what the computer knew the last time the repositories were refreshed; an update looks for what is
+new first. When there is nothing to update, the page says so, and <b>Look again ›</b> asks every repository for what
+is new, without a password.</li>
+<li>A green button, which updates what is ticked and says it: <b>Update everything (97)…</b>, <b>Update only the 3
+ticked…</b> or <b>Update only digikam…</b>. With everything ticked, it runs your routine and then updates what the
+routine leaves out (Flatpak apps, firmware, programs from the web). With only some ticked, it does the same steps for
+them alone, and the rest stays as it is until the next whole update.</li>
+<li>Next to it, the button that tries the same without changing anything: <b>Simulate the update…</b>, <b>Simulate
+the update of the 3 ticked…</b> or <b>Simulate the update of digikam…</b>. Flatpak apps, firmware and programs from
+the web cannot be simulated.</li>
 </ul>
-<p>Your routine updates the whole system: it does not look at the ticks. So when some rows are unticked,
-<b>Update everything…</b> first asks <b>Update the whole system?</b> <b>Not yet</b> changes nothing; the button with
-the name of what you ticked, such as <b>Only digikam</b>, prepares only that and asks you before doing it; and
-<b>Yes, update everything</b> runs the routine.</p>
+<p>Both open a window before anything changes. It says what it will do, in order: look for what is new, download,
+update and leave it clean. Then it says how many packages <b>are added</b>, <b>are updated</b> and <b>are
+removed</b>, and whether the computer has to be restarted afterwards. Under that, <b>▸ Show the 42 packages</b> lists
+them and <b>▸ Show zypper's commands</b> has the exact commands. <b>Not yet</b> changes nothing. The green button,
+for example <b>Update everything</b>, starts the update: its steps show at the top of the window, and <b>Stop
+now</b>, at the bottom, stops it safely.</p>
+<p>The numbers come without a password. A simulation asks for the password, because it looks for what is new first
+and asks zypper itself: its answer is the exact one. The green button of its window does what was simulated, without
+asking again. In a window about another computer, only the simulation knows the numbers.</p>
 <h3>Changing the routine</h3>
-<p>The routine is changed in one place: <a href="page:settings">Settings</a> › <b>The routine</b> (the link under
-the boxes takes you there). It shows the steps as boxes. The dotted ones are switched on and off in their own box:
-<b>And the Flatpak apps</b>, <b>Remove what is no longer needed</b> and <b>Say what must be restarted</b>. Under them,
-<b>Allow going back to an older version</b> (when it is off, the update keeps the version you have; in the editor this
-option is called <b>Never an older version</b>) and <b>Allow changing vendor</b>. <b>Propose one…</b> shows a few
-ready routines, the first one made for this computer, each with what it does and why. <b>Edit the steps…</b> changes
-the steps with buttons, or as text, as you would type it in a terminal; nothing is saved until you press <b>Save the
+<p>Your routine is the steps that update the whole system, for example refresh the repositories, download the
+updates, then install them. It is changed in one place: <a href="page:settings">Settings</a> › <b>The routine</b>. It
+shows the steps as boxes. The dotted ones are switched on and off in their own box: <b>And the Flatpak apps</b>,
+<b>Remove what is no longer needed</b> and <b>Say what must be restarted</b>. Under them, <b>Allow going back to an
+older version</b> (when it is off, the update keeps the version you have; in the editor this option is called
+<b>Never an older version</b>) and <b>Allow changing vendor</b>. <b>Propose one…</b> shows a few ready routines, the
+first one made for this computer, each with what it does and why. <b>Edit the steps…</b> changes the steps with
+buttons, or as text, as you would type it in a terminal; nothing is saved until you press <b>Save the
 routine</b>.</p>
+<p><b>Update once with other options…</b>, on the same card, opens the full upgrade (<code>zypper dup</code>) in its
+own window. It starts with the options of your routine; what you change there is for that time only.</p>
 <h3>Removing what is no longer needed</h3>
-<p>An update leaves things behind: libraries that no program uses any more, tools a package needed once. The dotted
-box <b>At the end, remove what is no longer needed</b> removes them when the update has gone well: the packages that
-came in as a dependency of another one and that nothing needs any more, and what only they needed. Never what you
-installed yourself, nothing locked or protected, no kernel. Zypp Desk first checks, with the same solver as zypper,
-that they take nothing else with them. If the update fails or you stop it, nothing is removed.</p>
+<p>An update leaves things behind: libraries that no program uses any more, tools a package needed once. The last
+step of an update, <b>Leave it clean</b>, removes them when the update has gone well: the packages that came in as a
+dependency of another one and that nothing needs any more, what only they needed, and old libraries that are in no
+repository and that nothing needs. Never a program you installed yourself, nothing locked or protected, no kernel.
+Zypp Desk first checks, with the same solver as zypper, that they take nothing else with them. If the update fails or
+you stop it, nothing is removed. To turn it off: Settings › <b>The routine</b> › <b>Remove what is no longer
+needed</b>.</p>
 <p>Sometimes the update stops because an installed package is in no repository any more and “must be replaced”. When
 nothing will need it after the update, Zypp Desk does not ask: it keeps the package as it is while the update runs
 and removes it at the end, with the rest. The terminal says so.</p>
@@ -158,32 +175,34 @@ and removes it at the end, with the rest. The terminal says so.</p>
 <p>Nobody can answer zypper in the middle of the routine, so when it finds a dependency problem it stops before
 installing anything. Then the window of solutions opens (see When something goes wrong), and <b>Do it now and carry
 on with the routine</b> does the solution, simulates again and runs the steps that were left. If the same problem
-comes back, Zypp Desk stops and says so, rather than ask you the same thing again.</p>
+comes back, Zypp Desk stops and says so, rather than ask you the same thing again. When Zypp Desk can tell
+beforehand, the window that asks already says <b>There is a problem to solve first.</b></p>
 <p>A solution that leaves a package as it is locks it. Zypp Desk writes on the lock when and why it made it, and
 <a href="page:locks">Locks</a> shows it. When a later problem comes from such a lock, the recommended solution is to
 unlock it. Updates also says, in an orange band, which packages stay at their version because of these locks, with
 <b>See them in Locks</b>.</p>
 <h3>Testing the servers</h3>
-<p>Each repository has many servers (mirrors), and a slow one can make a download take hours. Before the routine,
-<b>Update in parts…</b> or a big <b>Do it now…</b> download anything, Zypp Desk asks each server for a piece of
-today's lists. For that download it leaves aside the servers that do not answer, do not have today's files yet or are
-much slower than the fastest one. A box says what it found, with <b>Show them</b>. Then it sets a minimum speed for
-that download only: a server that stays slower is left for the next one, and if every server is that slow, Zypp
-Desk downloads once more without a minimum. The test needs no password. In <a href="page:settings">Settings</a>,
-on the card <b>Downloads</b>: <b>Test the servers before downloading</b>, <b>Show the last test…</b>, <b>Test them
-now…</b> and <b>Minimum speed</b> (<b>Automatic</b>, unless zypp.conf has a minimum of its own).</p>
+<p>Each repository has many servers (mirrors), and a slow one can make a download take hours. Before a big download,
+of an update or of <b>Do it now…</b>, Zypp Desk asks each server for a piece of today's lists. For that download it
+leaves aside the servers that do not answer, do not have today's files yet or are much slower than the fastest one;
+the terminal says which ones and why. Then it sets a minimum speed for that download only: a server that stays slower
+is left for the next one, and if every server is that slow, Zypp Desk downloads once more without a minimum. The test
+needs no password. In <a href="page:settings">Settings</a>, on the card <b>Downloads</b>: <b>Test the servers before
+downloading</b>, <b>Show the last test…</b>, <b>Test them now…</b> and <b>Minimum speed</b> (<b>Automatic</b>, unless
+zypp.conf has a minimum of its own).</p>
 <h3>A big update</h3>
-<p>When an update is big, or the new Tumbleweed came out less than a day ago, Zypp Desk asks whether it is worth
-waiting: how big it is, how new the version is and whether the computer is on battery. You can choose <b>Update
-everything now</b>, <b>Only download the update</b> (installing it later is much faster), or <b>Remind me
-tomorrow</b>: the icon next to the clock will tell you.</p>
+<p><b>Update once with other options…</b>, in Settings › <b>The routine</b>, also asks whether it is worth waiting,
+when the update is big or the new Tumbleweed came out less than a day ago: it says how big it is, how new the version
+is and whether the computer is on battery. You can choose <b>Update everything now</b>, <b>Only download the
+update</b> (installing it later is much faster), or <b>Remind me tomorrow</b>: the icon next to the clock will tell
+you.</p>
 <h3>What the new Tumbleweed brings</h3>
-<p>On Tumbleweed, when your repositories have a newer version than yours, a band under your routine says which one,
-how old it is and how it is going. <b>What it brings…</b> lists every package that changes, the most important first
-(the kernel, Plasma, Qt, Mesa, Firefox…), from the list openSUSE publishes with each version. The dot shows the
-Tumbleweed bugs reported in Bugzilla since it came out: green when none is serious, orange when some are serious, red
-when some are critical. <b>New bugs…</b> lists them. A reported bug does not mean it will happen to you; it only helps
-you decide whether to update now or wait a day. Nothing here changes your computer.</p>
+<p>On Tumbleweed, when your repositories have a newer version than yours, a line under the list says which one:
+<b>What the new Tumbleweed brings (20261212) ›</b>. It lists every package that changes, the most important first
+(the kernel, Plasma, Qt, Mesa, Firefox…), from the list openSUSE publishes with each version. When serious bugs have
+been reported in Bugzilla since it came out, a second link, such as <b>2 serious bugs reported ›</b>, opens the list.
+A reported bug does not mean it will happen to you; it only helps you decide whether to update now or wait a day.
+Nothing here changes your computer.</p>
 <h3>Leap and Slowroll</h3>
 <p>Zypp Desk reads which openSUSE your computer runs. Tumbleweed and Slowroll are updated with <code>zypper
 dup</code>; Slowroll is like Tumbleweed, with a new version about once a month. Leap is never updated with dup: your
@@ -192,11 +211,13 @@ update</code>). When a newer Leap comes out, a band says so, and its button expl
 anything changes. Make a copy of your files first. Only repositories whose address uses <code>$releasever</code> move
 with it, and the question tells you which ones do not.</p>
 <h3>Updating in parts</h3>
-<p><b>Update in parts…</b> splits a big update into 2, 3 or 4 parts, whenever you want. Each part is downloaded
-completely before it is installed: if a download fails, nothing of that part is installed, and the system stays as
-the previous part left it. A normal upgrade finishes what is left. Before anything is installed, Zypp Desk tries
-every part with zypper: a package whose update needs a decision waits for that upgrade at the end. If the update does
-not fit on the disk with room to spare, Zypp Desk offers this by itself, after offering to free space first.</p>
+<p><b>Do it in parts instead…</b>, in the window of <b>Update everything…</b>, splits a big update into 2, 3 or 4
+parts, whenever you want. The search of What do you want to do? has it too: <b>Update in parts…</b>. Each part is
+downloaded completely before it is installed: if a download fails, nothing of that part is installed, and the system
+stays as the previous part left it. A normal upgrade finishes what is left. Before anything is installed, Zypp Desk
+tries every part with zypper: a package whose update needs a decision waits for that upgrade at the end. If the
+update does not fit on the disk with room to spare, Zypp Desk offers this by itself, after offering to free space
+first.</p>
 
 <!-- topic: programs | Installing and removing programs -->
 <h2>Installing and removing programs</h2>
@@ -209,19 +230,26 @@ recommended, suggested and retracted packages, and the programs with updates.</p
 <li>Type in the search field: the programs show as you type, and the packages of your repositories when you stop.
 <b>Search in: name ▾</b> also looks in the descriptions, what a package provides or needs, or its files. The last
 row, “Also online”, looks for it outside your repositories.</li>
-<li>The card on the right has the program's information, its versions (double-click one to install exactly that
-one), what it needs, its files and its changes, and, when it has any, its <b>screenshots</b> and its <b>ratings</b>
-from ODRS, the service Discover and GNOME Software use. <b>Read the reviews…</b> shows what people wrote. You can turn
+<li>The card on the right has the program's information, its versions (double-click one to prepare exactly that one),
+what it needs, its files and its changes, and, when it has any, its <b>screenshots</b> and its <b>ratings</b> from
+ODRS, the service Discover and GNOME Software use. <b>Read the reviews…</b> shows what people wrote. You can turn
 them off in <a href="page:settings">Settings</a>, on the card <b>Installing and removing</b>.</li>
-<li>Its buttons prepare the change: install, update, <b>Remove it…</b> (which first asks whether what only that
-program needed goes too, and lists it), <b>Lock</b> (zypper will not update or remove it until you unlock it) and
-<b>Leave as it is</b>, which takes the change out again. The buttons say the program's name when there is room for
-it, for example <b>Remove vlc…</b>.</li>
-<li><b>Mark several</b> shows a box on each row: tick several and install, remove or lock them at once with the band
-under the list (for example <b>Install the 3 ticked</b>). <b>Mark all</b> ticks every row.</li>
-<li>Flatpak apps go to the same prepared changes. Changes to the apps installed for every user (the system
-installation) ask for the administrator password, as zypper does; your own apps (the user installation) do not.
-Their card has a tab with their permissions.</li>
+<li>The card has one button: <b>Install VLC…</b>, or <b>Remove VLC…</b> when you already have it. It opens a window
+that says what will happen, and when you say yes it is done at once. Installing adds the program and what it needs;
+it does not bring the rest up to date. Removing asks whether what only that program needed goes too, and lists it.
+zypper checks a removal before anything goes: if something else would go too, Zypp Desk says it and asks again.</li>
+<li><b>More</b>, next to that button, has the rest: <b>Update VLC…</b> (only this program), <b>Simulate the
+installation of VLC…</b>, <b>Open VLC</b>, <b>Lock VLC</b> (zypper will not update or remove it until you unlock it)
+and <b>Add it to the bar, with other changes</b>, which only prepares it (see Prepared changes: simulate and do it
+now). When a change is prepared, the button is <b>Leave as it is</b>, which takes the change out again. When the name
+is too long, a button says for example <b>Remove it…</b>.</li>
+<li><b>Mark several</b> shows a box on each row: tick several and prepare installing, removing or locking them
+together, with the band under the list (for example <b>Install the 3 ticked</b>); then confirm it in the bar at the
+bottom. <b>Mark all</b> ticks every row.</li>
+<li>Flatpak apps are installed and uninstalled in the same way. Their button opens a small menu first: for whom to
+install it (for every user or only for you), or, to uninstall it, whether its data goes too. Changes to the apps
+installed for every user (the system installation) ask for the administrator password, as zypper does; your own apps
+(the user installation) do not. Their card has a tab with their permissions.</li>
 <li><b>Web apps</b> are the sites your browsers installed as apps (Chrome, Chromium, Edge, Brave, Vivaldi, Opera,
 and Firefox with PWAsForFirefox). The browser installs and updates them; Zypp Desk opens them, and to remove one it
 opens the browser's own page of apps. If its browser is gone, Zypp Desk can move its menu entry to the trash.</li>
@@ -254,17 +282,17 @@ less space. A Flatpak app runs isolated and brings everything it needs, so it ta
 apart.</p>
 <h3>For developers: -devel, -debuginfo, retracted, download</h3>
 <p><b>More lists ▾</b> › <b>Retracted</b> shows the installed packages whose vendor withdrew the version you have
-because the update turned out to be bad. <b>More</b> prepares the -devel packages (to build programs that use a
-library) or the -debuginfo packages (what a debugger needs) of the packages you have; the -debuginfo ones are usually
-in a repository of their own (repo-debug) that you enable first. <b>Download it…</b>, on a package's card, saves the
-package (.rpm) or its source (.src.rpm) to a folder you choose, without installing anything and without a
-password.</p>
+because the update turned out to be bad. <b>More</b>, at the top right, prepares the -devel packages (to build
+programs that use a library) or the -debuginfo packages (what a debugger needs) of the packages you have; the
+-debuginfo ones are usually in a repository of their own (repo-debug) that you enable first. <b>Download it…</b>, in
+<b>More</b> on a package's card, saves the package (.rpm) or its source (.src.rpm) to a folder you choose, without
+installing anything and without a password.</p>
 <h3>Protecting an app</h3>
-<p><b>Protect it…</b>, on the card of an application, is for a program you never want to lose by mistake: while it
-is protected, nothing in Zypp Desk prepares its removal, and a simulation that would remove it stops and says so. It
-still gets its updates. <b>Stop protecting it</b> takes the mark away. A Flatpak app can disappear from its remote
-when nobody maintains it any more: <b>Save a copy…</b> saves the installed app as one <code>.flatpak</code> file, so
-that you can install it again from that file.</p>
+<p><b>Protect it…</b>, in <b>More</b> on the card of an application, is for a program you never want to lose by
+mistake: while it is protected, nothing in Zypp Desk removes it, and a simulation that would remove it stops and says
+so. It still gets its updates. <b>Stop protecting it</b> takes the mark away. A Flatpak app can disappear from its
+remote when nobody maintains it any more: <b>Save a copy…</b>, in the same menu, saves the installed app as one
+<code>.flatpak</code> file, so that you can install it again from that file.</p>
 <h3>AppImages</h3>
 <p>An <b>AppImage</b> is a whole program in one file, which you download from its maker and open without installing
 anything. zypper does not know AppImages, so Zypp Desk looks for them in the usual folders
@@ -273,8 +301,8 @@ anything. zypper does not know AppImages, so Zypp Desk looks for them in the usu
 through the prepared changes, and nothing here needs the administrator password. Zypp Desk reads their name, version
 and icon without running them (with <code>unsquashfs</code>, from the package <code>squashfs</code>).</p>
 <ul>
-<li><b>Open it</b> starts the program as you, never as administrator: open only AppImages from makers you trust.
-<b>Add it to the menu</b> adds its menu entry.</li>
+<li><b>Open it</b>, on its card, starts the program as you, never as administrator: open only AppImages from makers
+you trust. The rest is in <b>More</b>: for example, <b>Add it to the menu</b> adds its menu entry.</li>
 <li><b>Look for a new version</b> asks GitHub for the newest release. <b>Get the new version…</b> downloads it next
 to yours, checks it, and asks before it takes the old one's place. Until the new one has opened once, <b>Back to
 the previous version…</b> puts the old one back.</li>
@@ -284,8 +312,10 @@ the previous version…</b> puts the old one back.</li>
 <!-- topic: web | Programs from the web and .rpm files -->
 <h2>Programs from the web and .rpm files</h2>
 <p>Some programs are published only as files on their web site or on GitHub. Zypp Desk follows them: it looks for new
-versions, downloads them, checks them (the signature, or the checksum the author publishes) and prepares them. After
-they are installed, the files go to the folder you chose, which can be a local zypper repository.</p>
+versions, downloads them, checks them (the signature, or the checksum the author publishes) and prepares them. The
+ones ticked in <a href="page:updates">Updates</a> are downloaded, checked and installed in that same update; it asks
+before it accepts one without a signature. After they are installed, the files go to the folder you chose, which can
+be a local zypper repository.</p>
 <ul>
 <li>In <a href="page:sources">Sources</a>, the pill <b>Programs from the web (3)</b> lists them. The card of one has
 <b>Look for a new version</b>, <b>Edit…</b> and <b>Stop following…</b>, and, when there is a new one, a button such
@@ -459,10 +489,10 @@ either computer; if there are prepared changes that were not done, Zypp Desk ask
 <h2>How this computer is</h2>
 <p><a href="page:computer">Computer</a> (Alt+4) shows how this computer is, one row for each thing, each with a
 coloured dot and its button: the system disk (<b>See what takes room…</b>), your home folder, the packages zypper
-downloaded (<b>Clean it…</b>), the kernels, whether a restart is needed, the packages no longer needed (<b>Show them
-in Programs</b>) and the snapshots. On the right are the cards of the drivers, the locks and the languages.
-<b>More tasks</b> has the usual maintenance tasks (see When something goes wrong), and <b>Check again</b> looks
-again, for example after you have installed or removed something.</p>
+downloaded (<b>Prepare the clean-up</b>), the kernels, whether a restart is needed, the packages no longer needed
+(<b>Show them in Programs</b>) and the snapshots. On the right are the cards of the drivers, the locks and the
+languages. <b>More tasks</b> has the usual maintenance tasks (see When something goes wrong), and <b>Check again</b>
+looks again, for example after you have installed or removed something.</p>
 <p>Under those rows, Zypp Desk looks at the software of this computer and tells you what is worth a look, the most
 important first. Each finding has a sentence that explains it and, under <b>▸ Details</b>, the names. Looking
 changes nothing: a finding's button opens the right place, or asks a question and prepares the changes, with the exact
@@ -592,10 +622,10 @@ Both are also in Computer › <b>More tasks</b>, and both ask for the administra
 <!-- topic: tray | Notifications and settings -->
 <h2>Notifications and settings</h2>
 <p>A small icon next to the clock tells you when there are updates. It starts when you log in. A click on it shows
-how many there are, with <b>Update everything…</b> and <b>Look for new updates</b>, which asks the repositories for
-what is new at once, without the password, and always answers: what is new, or that there is nothing new. If they
-were asked less than ten minutes ago, it counts with the lists already there. It never installs anything by
-itself.</p>
+how many there are, with <b>Update everything…</b>, which opens the window that says what the update will do and asks
+you, and <b>Look for new updates</b>, which asks the repositories for what is new at once, without the password, and
+always answers: what is new, or that there is nothing new. If they were asked less than ten minutes ago, it counts
+with the lists already there. It never installs anything by itself.</p>
 <p>To keep the count up to date, Zypp Desk has a timer that refreshes the repositories every six hours. It comes
 turned <b>off</b>: turn it on in <a href="page:settings">Settings</a>, on the card <b>Notifications</b>, with
 <b>Refresh the lists every six hours</b> (it asks for the administrator password). That card also turns the icon off

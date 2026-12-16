@@ -271,7 +271,7 @@ class InstallCard(SettingsCard):
         _quietly(self.sw_rec, on)
         other = []
         if bool(s.get("dup_no_recommends", False)) == on:
-            other.append(_("“Simulate updating everything”"))
+            other.append(_("“Update once with other options…”"))
         steps = option_steps(routine_items, "no-recommends")
         if steps and any(("no-recommends" in (it.get("opts") or ())) == on for it in steps):
             other.append(_("the routine"))

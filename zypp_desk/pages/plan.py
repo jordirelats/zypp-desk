@@ -349,7 +349,7 @@ def job_steps(job, simulated=False):
         else:
             add(st.display(), st.display(), _("A step of your routine."))
     covered = {"flatpak"} if "flatpak" in seen else set()
-    flat = [r["name"] for r in job.rows if r["kind"] == "flatpak"] if not covered else []
+    flat = [r.get("title") or r["name"] for r in job.rows if r["kind"] == "flatpak"] if not covered else []
     if flat:
         out.append((ngettext("Update {n} app from Flatpak", "Update {n} apps from Flatpak", len(flat)).format(
             n=_n(len(flat))),
@@ -401,8 +401,9 @@ def update_plan(job, simulated=False):
         notes.append(ngettext("{names} cannot be updated on its own: it goes with the next whole update.",
                               "{names} cannot be updated on their own: they go with the next whole update.",
                               len(stuck)).format(names=names_text([dict(name=x) for x in stuck])))
-    flat = [r["name"] for r in job.rows if r["kind"] in ("flatpak", "firmware")]
-    single = n == 1 and len(job.rows[0]["name"]) <= 24 and job.rows[0]["name"]
+    flat = [r.get("title") or r["name"] for r in job.rows if r["kind"] in ("flatpak", "firmware")]
+    one = job.rows[0].get("title") or job.rows[0]["name"] if n == 1 else ""
+    single = one if len(one) <= 24 else ""
     if job.whole:
         title, sim, yes = (_("Update the whole computer?"), _("Simulation of the update of the whole computer"),
                            _("Update everything"))

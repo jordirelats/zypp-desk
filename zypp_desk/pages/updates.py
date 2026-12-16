@@ -1589,6 +1589,20 @@ class UpdatesPage(Page):
         job.whole = False
         self._ask_job(job, parent)
 
+    def update_flatpak(self, app, title, installation, parent=None):
+        """"Update X…" on the card of a Flatpak app, in Programs: the same window, for this app alone."""
+        if self._cannot_start():
+            return
+        from ..txqueue import TxQueue
+        self.show_routine()
+        row = dict(kind="flatpak", name=app, title=title, data=dict(installation=installation))
+        q = TxQueue(getattr(self.ctx.queue, "settings", None) or self.ctx.settings)
+        for a in self._ticked_actions([row]):
+            q.add(a)
+        job = updatejob.UpdateJob([row], len(self._tick_rows()), [], [], q.steps(), [], False)
+        job.whole = False
+        self._ask_job(job, parent)
+
     def _cannot_start(self):
         """True when something runs or is being asked already: it says to wait."""
         if self.ctx.runner.busy or self._flow_busy() or self._running or self._working_out:

@@ -227,7 +227,7 @@ class RoutineCard(Card):
                                   parent=self)
         self.sw_down.setToolTip(_("On: an update of everything may install an older version when a repository only "
                                   "has that one, as zypper dup does. Off: the routine's dup steps keep the version "
-                                  "you have (--no-allow-downgrade). “Simulate updating everything” starts the same "
+                                  "you have (--no-allow-downgrade). “Update once with other options…” starts the same "
                                   "way."))
         self.down_row.set_tip(self.sw_down.toolTip())
         self.sw_down.toggled.connect(self._down)

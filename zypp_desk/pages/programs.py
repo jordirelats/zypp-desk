@@ -1617,11 +1617,12 @@ class ProgramsPage(Page):
             btns.append(un)
             if self._fp_update(a):
                 btns.append(self._btn(
-                    "prog_fp_update", self._named(_("Update {name}"), _("Update it"), name), "system-software-update",
-                    lambda: self.ctx.queue.add(Action("flatpak-update", app, installation=installation)),
-                    _("Prepares the update of {name} in the bar at the bottom ({command}).").format(
-                        name=name, command=f"flatpak update {app}") + " " + _("Nothing changes until you confirm it."),
-                    prepares=True))
+                    "prog_fp_update", self._named(_("Update {name}"), _("Update it"), name) + "…",
+                    "system-software-update",
+                    lambda: self.ctx.pages["updates"].update_flatpak(app, name, installation, parent=self),
+                    _("Updates {name} ({command}), after asking.").format(
+                        name=name, command=f"flatpak update --{installation} {app}")))
+                btns[-1].setProperty("asks", True)
         else:
             remote = a.get("remote") or a.get("origin_name") or "flathub"
             b = self._btn("prog_fp_install", self._named(_("Install {name}"), _("Install it"), name), "list-add",
