@@ -77,7 +77,8 @@ autres modifications se préparent d'abord : plusieurs programmes que vous avez
 dépôt, une clé de signature. Chacune de ces choses est une <b>modification</b>. Les boutons qui ne font que la
 préparer la mettent dans la barre verte en bas de la fenêtre, et rien n'arrive à l'ordinateur tant que vous ne la
 confirmez pas là. Pour installer ou supprimer un programme en même temps que d'autres modifications, choisissez
-<b>L'ajouter à la barre, avec d'autres modifications</b>, dans le menu <b>Plus</b> de sa carte.</p>
+<b>Préparer l'installation dans la barre</b>, ou <b>Préparer la suppression dans la barre…</b>, dans le menu
+<b>Plus</b> de sa carte.</p>
 <p>La couleur d'un bouton vous dit ce qu'il fait. Un bouton vert modifie l'ordinateur tout de suite, toujours après
 une question. Un bouton qui ne fait que préparer une modification n'est jamais vert, et une ligne grise en dessous
 le dit : « Chaque bouton prépare le changement dans la barre du bas ; rien ne change tant que vous ne le confirmez
@@ -243,15 +244,18 @@ met à jour le reste (<code>zypper update</code>). Quand une Leap plus récente 
 bouton explique le passage et demande avant que quoi que ce soit ne change. Faites d'abord une copie de vos
 fichiers. Seuls les dépôts dont l'adresse utilise <code>$releasever</code> suivent le passage, et la question vous
 dit lesquels ne le font pas.</p>
-<h3>Mettre à jour par lots</h3>
-<p><b>Le faire plutôt en plusieurs lots…</b>, dans la fenêtre de <b>Tout mettre à jour…</b>, divise une grosse mise
-à jour en 2, 3 ou 4 lots, quand vous le voulez. La recherche de « Que voulez-vous faire ? » le propose aussi :
-<b>Mettre à jour par lots…</b>. Chaque lot est entièrement téléchargé avant d'être installé : si un téléchargement
-échoue, rien de ce lot n'est installé, et le système reste tel que le lot précédent l'a laissé. Une mise à niveau
-normale termine ce qui reste. Avant toute installation, Zypp Desk essaie chaque lot avec zypper : un paquet dont la
-mise à jour demande une décision attend cette mise à niveau de la fin. Si la mise à jour ne tient pas sur le disque
-avec une marge suffisante, Zypp Desk le propose de lui-même, après avoir proposé de libérer d'abord de la
-place.</p>
+<h3>Mettre à jour en plusieurs fois</h3>
+<p>Quand tout est coché, la fenêtre de <b>Tout mettre à jour…</b> dit quelle place la mise à jour prend sur le
+disque et combien il en reste. En dessous, vous choisissez comment le faire : <b>Tout d'un coup</b>, <b>En 2
+fois</b>, <b>En 3 fois</b> ou <b>En 4 fois</b>. Quand le disque est presque plein, la meilleure façon est déjà
+choisie, et celle qui ne tient pas est grisée. Une petite mise à jour se fait toujours d'un coup. La recherche de
+« Que voulez-vous faire ? » ouvre la même fenêtre : <b>Mettre à jour en 2, 3 ou 4 fois…</b>. Chaque lot est
+entièrement téléchargé avant d'être installé, et ce qu'il a téléchargé est effacé avant le suivant : si un
+téléchargement échoue, rien de ce lot n'est installé, et le système reste tel que le lot précédent l'a laissé.
+Pendant le travail, chaque lot a sa propre case en haut. Une mise à niveau normale termine ce qui reste. Avant
+toute installation, Zypp Desk essaie chaque lot avec zypper : un paquet dont la mise à jour demande une décision
+attend cette mise à niveau de la fin. Si cela ne tient pas même en plusieurs fois, Zypp Desk le dit avant
+d'installer quoi que ce soit, et comment libérer de la place.</p>
 
 <!-- topic: programs | Installer et supprimer des programmes -->
 <h2>Installer et supprimer des programmes</h2>
@@ -266,22 +270,25 @@ jour.</p>
 quand vous vous arrêtez. <b>Rechercher dans : nom ▾</b> cherche aussi dans les descriptions, dans ce qu'un paquet
 fournit ou nécessite, ou dans ses fichiers. La dernière ligne, « Aussi sur Internet », le cherche en dehors de vos
 dépôts.</li>
-<li>La carte de droite contient les informations du programme, ses versions (double-cliquez sur l'une d'elles pour
-préparer exactement celle-là), ce dont il a besoin, ses fichiers et ses changements, et, quand il en a, ses
-<b>captures d'écran</b> et ses <b>notes</b> d'ODRS, le service qu'utilisent Discover et GNOME Logiciels. <b>Lire
-les avis…</b> montre ce que les gens ont écrit. Vous pouvez les désactiver dans
-<a href="page:settings">Paramètres</a>, sur la carte <b>Installer et retirer</b>.</li>
+<li>La carte de droite contient les informations du programme, ses versions (double-cliquez sur l'une d'elles, ou
+appuyez sur Entrée, pour préparer exactement celle-là), ce dont il a besoin, ses fichiers et ses changements, et,
+quand il en a, ses <b>captures d'écran</b> et ses <b>notes</b> d'ODRS, le service qu'utilisent Discover et GNOME
+Logiciels. <b>Lire les avis…</b> montre ce que les gens ont écrit. Vous pouvez les désactiver dans <a
+href="page:settings">Paramètres</a>, sur la carte <b>Installer et retirer</b>.</li>
 <li>La carte a un seul bouton : <b>Installer VLC…</b>, ou <b>Supprimer VLC…</b> quand vous l'avez déjà. Il ouvre
 une fenêtre qui dit ce qui va se passer, et quand vous dites oui, c'est fait tout de suite. Installer ajoute le
-programme et ce dont il a besoin ; cela ne met pas le reste à jour. Supprimer demande si ce dont seul ce programme
-avait besoin s'en va aussi, et le liste. zypper vérifie une suppression avant que quoi que ce soit ne parte : si
-autre chose devait partir aussi, Zypp Desk le dit et redemande.</li>
+programme et ce dont il a besoin ; cela ne met pas le reste à jour. Supprimer dit, dans cette même fenêtre, tout ce
+qui part avec le programme : ses propres parties, et ce dont lui seul avait besoin, avec une case que vous pouvez
+décocher pour le garder. Si un autre programme que vous avez devait partir aussi, un cadre rouge dit lequel, et le
+bouton n'est pas vert. zypper vérifie tout encore une fois avant que quoi que ce soit ne parte : si autre chose
+devait partir aussi, Zypp Desk le dit et redemande.</li>
 <li><b>Plus</b>, à côté de ce bouton, contient le reste : <b>Mettre à jour VLC…</b> (seulement ce programme),
 <b>Simuler l'installation de VLC…</b>, <b>Ouvrir VLC</b>, <b>Verrouiller VLC</b> (zypper ne le mettra pas à jour et
-ne le supprimera pas tant que vous ne l'aurez pas déverrouillé) et <b>L'ajouter à la barre, avec d'autres
-modifications</b>, qui ne fait que préparer la modification (voir « Modifications préparées : simuler et faire
-maintenant »). Quand une modification est préparée, le bouton est <b>Laisser tel quel</b>, qui retire de nouveau la
-modification. Quand le nom est trop long, un bouton dit par exemple <b>Supprimer…</b>.</li>
+ne le supprimera pas tant que vous ne l'aurez pas déverrouillé) et <b>Préparer l'installation dans la barre</b> ou,
+pour un programme que vous avez déjà, <b>Préparer la suppression dans la barre…</b>, qui ne font que préparer la
+modification (voir « Modifications préparées : simuler et faire maintenant »). Quand une modification est préparée,
+le bouton est <b>Laisser tel quel</b>, qui retire de nouveau la modification. Quand le nom est trop long, un bouton
+dit par exemple <b>Supprimer…</b>.</li>
 <li><b>En cocher plusieurs</b> affiche une case sur chaque ligne : cochez-en plusieurs et préparez d'un coup leur
 installation, leur suppression ou leur verrouillage, avec la bande sous la liste (par exemple <b>Installer les 3
 éléments cochés</b>) ; confirmez ensuite dans la barre du bas. <b>Tout cocher</b> coche toutes les lignes.</li>

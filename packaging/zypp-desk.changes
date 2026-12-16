@@ -1,5 +1,5 @@
 -------------------------------------------------------------------
-Wed Dec 16 13:56:13 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Wed Dec 16 14:30:56 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.1.1: the window of the update says the room on the disk
   * Updating the whole computer: its window says how much room the
@@ -22,6 +22,7 @@ Wed Dec 16 13:56:13 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     is being looked at the keyboard waits where it was
   * The notice at the end waits while you are typing
   * The search understands “install vlc” and “simulate”
+  * The Help tells how all this works, in the five languages
 
 -------------------------------------------------------------------
 Wed Dec 16 10:54:19 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>

@@ -71,8 +71,8 @@ qué pasará (consulta «Mantener el sistema al día» e «Instalar y quitar pro
 primero se preparan: varios programas que has marcado, un bloqueo, un idioma, un repositorio, una clave de firma.
 Cada una de estas cosas es un <b>cambio</b>. Los botones que solo lo preparan lo ponen en la barra verde de la
 parte de abajo de la ventana, y al ordenador no le pasa nada hasta que lo confirmas allí. Para instalar o quitar un
-programa junto con otros cambios, elige <b>Añadirlo a la barra, con otros cambios</b>, en el menú <b>Más</b> de su
-ficha.</p>
+programa junto con otros cambios, elige <b>Preparar la instalación en la barra</b>, o <b>Preparar que se quite en
+la barra…</b>, en el menú <b>Más</b> de su ficha.</p>
 <p>El color de un botón te dice qué hace. Un botón verde cambia el ordenador ahora mismo, siempre después de una
 pregunta. Un botón que solo prepara un cambio nunca es verde, y una línea gris debajo lo dice: «Cada botón prepara
 el cambio en la barra de abajo; no cambia nada hasta que lo confirmas.» Cuando lo pulsas, dice <b>Preparado ✓</b>
@@ -220,14 +220,17 @@ primero instala los parches (<code>zypper patch</code>) y después actualiza el 
 Cuando sale una versión más nueva de Leap, una franja te lo dice, y su botón te explica el paso y te pregunta antes
 de cambiar nada. Haz primero una copia de tus archivos. Solo cambian de versión los repositorios cuya dirección usa
 <code>$releasever</code>, y la pregunta te dice cuáles no lo hacen.</p>
-<h3>Actualizar por partes</h3>
-<p><b>Hacerlo por partes…</b>, en la ventana de <b>Actualizar todo…</b>, divide una actualización grande en 2, 3 o
-4 partes, siempre que quieras. También está en el buscador de «¿Qué quieres hacer?»: <b>Actualizar por partes…</b>.
-Cada parte se descarga entera antes de instalarse: si una descarga falla, de esa parte no se instala nada, y el
-sistema queda como lo había dejado la parte anterior. Una actualización normal termina lo que queda. Antes de
-instalar nada, Zypp Desk prueba cada parte con zypper: un paquete cuya actualización necesita una decisión espera a
-la actualización del final. Si la actualización no cabe en el disco con margen, Zypp Desk te lo propone por su
-cuenta, después de proponerte primero liberar espacio.</p>
+<h3>Actualizar en varias veces</h3>
+<p>Cuando está todo marcado, la ventana de <b>Actualizar todo…</b> dice cuánto ocupa la actualización en el disco y
+cuánto hay libre. Debajo eliges cómo hacerlo: <b>Todo de una vez</b>, <b>En 2 veces</b>, <b>En 3 veces</b> o <b>En
+4 veces</b>. Si el disco va justo, la mejor manera ya sale elegida, y la que no cabe sale apagada. Una
+actualización pequeña siempre se hace de una vez. El buscador de «¿Qué quieres hacer?» abre la misma ventana:
+<b>Actualizar en 2, 3 o 4 veces…</b>. Cada parte se descarga entera antes de instalarse, y lo que ha descargado se
+borra antes de la siguiente: si una descarga falla, de esa parte no se instala nada, y el sistema queda como lo
+había dejado la parte anterior. Mientras trabaja, cada parte tiene su casilla arriba. Una actualización normal
+termina lo que queda. Antes de instalar nada, Zypp Desk prueba cada parte con zypper: un paquete cuya actualización
+necesita una decisión espera a la actualización del final. Si no cabe ni en varias veces, Zypp Desk te lo dice
+antes de instalar nada, y cómo puedes liberar espacio.</p>
 
 <!-- topic: programs | Instalar y quitar programas -->
 <h2>Instalar y quitar programas</h2>
@@ -241,21 +244,23 @@ con actualizaciones.</p>
 <li>Escribe en el buscador: los programas salen mientras escribes, y los paquetes de tus repositorios cuando paras.
 <b>Buscar en: nombre ▾</b> también busca en las descripciones, en lo que un paquete proporciona o necesita, o en
 sus archivos. La última fila, «También en internet», lo busca fuera de tus repositorios.</li>
-<li>La ficha de la derecha tiene la información del programa, sus versiones (haz doble clic en una para preparar
-exactamente esa), lo que necesita, sus archivos y sus cambios y, si los tiene, sus <b>capturas</b> y sus
-<b>valoraciones</b> de ODRS, el servicio que usan Discover y GNOME Software. <b>Leer las reseñas…</b> muestra lo
-que ha escrito la gente. Puedes desactivarlas en la <a href="page:settings">Configuración</a>, en la tarjeta
-<b>Instalar y quitar</b>.</li>
+<li>La ficha de la derecha tiene la información del programa, sus versiones (haz doble clic en una, o pulsa Intro
+sobre ella, para preparar exactamente esa), lo que necesita, sus archivos y sus cambios y, si los tiene, sus
+<b>capturas</b> y sus <b>valoraciones</b> de ODRS, el servicio que usan Discover y GNOME Software. <b>Leer las
+reseñas…</b> muestra lo que ha escrito la gente. Puedes desactivarlas en la <a
+href="page:settings">Configuración</a>, en la tarjeta <b>Instalar y quitar</b>.</li>
 <li>La ficha tiene un solo botón: <b>Instalar VLC…</b>, o <b>Quitar VLC…</b> cuando ya lo tienes. Abre una ventana
 que dice qué pasará y, cuando dices que sí, se hace enseguida. Instalar añade el programa y lo que necesita; no
-pone al día el resto. Quitar pregunta si también se va lo que solo necesitaba ese programa, y te muestra la lista.
-Antes de que se vaya nada, zypper lo comprueba: si también tuviera que irse algo más, Zypp Desk lo dice y vuelve a
-preguntar.</li>
+pone al día el resto. Quitar dice, en esa misma ventana, todo lo que se va con el programa: sus propias partes, y
+lo que solo necesitaba él, con una casilla que puedes desmarcar para quedártelo. Si también tuviera que irse otro
+programa que tienes, un recuadro rojo dice cuál, y el botón no es verde. Antes de que se vaya nada, zypper lo
+comprueba todo otra vez: si también tuviera que irse algo más, Zypp Desk lo dice y vuelve a preguntar.</li>
 <li><b>Más</b>, al lado de ese botón, tiene el resto: <b>Actualizar VLC…</b> (solo este programa), <b>Simular la
 instalación de VLC…</b>, <b>Abrir VLC</b>, <b>Bloquear VLC</b> (zypper no lo actualizará ni lo quitará hasta que lo
-desbloquees) y <b>Añadirlo a la barra, con otros cambios</b>, que solo lo prepara (consulta «Cambios preparados:
-simular y hacerlo ahora»). Cuando hay un cambio preparado, el botón es <b>Dejarlo como está</b>, que vuelve a
-quitar el cambio. Cuando el nombre es demasiado largo, un botón dice por ejemplo <b>Quitarlo…</b>.</li>
+desbloquees) y <b>Preparar la instalación en la barra</b> o, si el programa ya lo tienes, <b>Preparar que se quite
+en la barra…</b>, que solo lo preparan (consulta «Cambios preparados: simular y hacerlo ahora»). Cuando hay un
+cambio preparado, el botón es <b>Dejarlo como está</b>, que vuelve a quitar el cambio. Cuando el nombre es
+demasiado largo, un botón dice por ejemplo <b>Quitarlo…</b>.</li>
 <li><b>Marcar varios</b> muestra una casilla en cada fila: marca varios y prepara a la vez instalarlos, quitarlos o
 bloquearlos, con la franja de debajo de la lista (por ejemplo <b>Instalar los 3 marcados</b>); después, confírmalo
 en la barra de abajo. <b>Marcar todo</b> marca todas las filas.</li>

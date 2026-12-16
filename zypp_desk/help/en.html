@@ -63,12 +63,13 @@ now…</b> says how many times it will ask, at most.</li>
 
 <!-- topic: queue | Prepared changes: simulate and do it now -->
 <h2>Prepared changes: simulate and do it now</h2>
-<p>Updating, and installing or removing one program, are done at once, after a window that says what will happen (see
-Keeping the system up to date, and Installing and removing programs). Most other changes are prepared first: several
-programs you ticked, a lock, a language, a repository, a signing key. Each of these is a <b>change</b>. The buttons
-that only prepare it put it in the green bar at the bottom of the window, and nothing happens to the computer until
-you confirm it there. To install or remove one program together with other changes, choose <b>Add it to the bar, with
-other changes</b>, in the <b>More</b> menu of its card.</p>
+<p>Updating, and installing or removing one program, are done at once, after a window that says what will happen
+(see Keeping the system up to date, and Installing and removing programs). Most other changes are prepared first:
+several programs you ticked, a lock, a language, a repository, a signing key. Each of these is a <b>change</b>. The
+buttons that only prepare it put it in the green bar at the bottom of the window, and nothing happens to the
+computer until you confirm it there. To install or remove one program together with other changes, choose
+<b>Prepare the installation in the bar</b>, or <b>Prepare the removal in the bar…</b>, in the <b>More</b> menu of
+its card.</p>
 <p>The colour of a button tells you what it does. A green button changes the computer now, always after a question.
 A button that only prepares a change is never green, and a grey line under it says so: “Each button prepares the
 change in the bar at the bottom; nothing changes until you confirm it.” After you press it, it says <b>Prepared
@@ -211,13 +212,16 @@ update</code>). When a newer Leap comes out, a band says so, and its button expl
 anything changes. Make a copy of your files first. Only repositories whose address uses <code>$releasever</code> move
 with it, and the question tells you which ones do not.</p>
 <h3>Updating in parts</h3>
-<p><b>Do it in parts instead…</b>, in the window of <b>Update everything…</b>, splits a big update into 2, 3 or 4
-parts, whenever you want. The search of What do you want to do? has it too: <b>Update in parts…</b>. Each part is
-downloaded completely before it is installed: if a download fails, nothing of that part is installed, and the system
-stays as the previous part left it. A normal upgrade finishes what is left. Before anything is installed, Zypp Desk
-tries every part with zypper: a package whose update needs a decision waits for that upgrade at the end. If the
-update does not fit on the disk with room to spare, Zypp Desk offers this by itself, after offering to free space
-first.</p>
+<p>When everything is ticked, the window of <b>Update everything…</b> says how much room the update takes on the
+disk and how much is free. Under that, you choose how to do it: <b>All at once</b>, <b>In 2 parts</b>, <b>In 3
+parts</b> or <b>In 4 parts</b>. When the disk is nearly full, the best way is already chosen, and one that does not
+fit is greyed out. A small update is always done all at once. The search of What do you want to do? opens the same
+window: <b>Update in parts…</b>. Each part is downloaded completely before it is installed, and what it downloaded
+is deleted before the next one: if a download fails, nothing of that part is installed, and the system stays as the
+previous part left it. While it works, each part has its own box at the top. A normal upgrade finishes what is
+left. Before anything is installed, Zypp Desk tries every part with zypper: a package whose update needs a decision
+waits for that upgrade at the end. If the update does not fit even in parts, Zypp Desk says so before it installs
+anything, and how to free space.</p>
 
 <!-- topic: programs | Installing and removing programs -->
 <h2>Installing and removing programs</h2>
@@ -230,19 +234,23 @@ recommended, suggested and retracted packages, and the programs with updates.</p
 <li>Type in the search field: the programs show as you type, and the packages of your repositories when you stop.
 <b>Search in: name ▾</b> also looks in the descriptions, what a package provides or needs, or its files. The last
 row, “Also online”, looks for it outside your repositories.</li>
-<li>The card on the right has the program's information, its versions (double-click one to prepare exactly that one),
-what it needs, its files and its changes, and, when it has any, its <b>screenshots</b> and its <b>ratings</b> from
-ODRS, the service Discover and GNOME Software use. <b>Read the reviews…</b> shows what people wrote. You can turn
-them off in <a href="page:settings">Settings</a>, on the card <b>Installing and removing</b>.</li>
+<li>The card on the right has the program's information, its versions (double-click one, or press Enter on it, to
+prepare exactly that one), what it needs, its files and its changes, and, when it has any, its <b>screenshots</b>
+and its <b>ratings</b> from ODRS, the service Discover and GNOME Software use. <b>Read the reviews…</b> shows what
+people wrote. You can turn them off in <a href="page:settings">Settings</a>, on the card <b>Installing and
+removing</b>.</li>
 <li>The card has one button: <b>Install VLC…</b>, or <b>Remove VLC…</b> when you already have it. It opens a window
 that says what will happen, and when you say yes it is done at once. Installing adds the program and what it needs;
-it does not bring the rest up to date. Removing asks whether what only that program needed goes too, and lists it.
-zypper checks a removal before anything goes: if something else would go too, Zypp Desk says it and asks again.</li>
+it does not bring the rest up to date. Removing says in that window everything that goes with the program: its own
+parts, and what only it needed, with a box you can untick to keep it. If another program you have would go too, a
+red box says which one, and the button is not green. zypper checks it all once more before anything goes: if
+something else would go too, Zypp Desk says it and asks again.</li>
 <li><b>More</b>, next to that button, has the rest: <b>Update VLC…</b> (only this program), <b>Simulate the
-installation of VLC…</b>, <b>Open VLC</b>, <b>Lock VLC</b> (zypper will not update or remove it until you unlock it)
-and <b>Add it to the bar, with other changes</b>, which only prepares it (see Prepared changes: simulate and do it
-now). When a change is prepared, the button is <b>Leave as it is</b>, which takes the change out again. When the name
-is too long, a button says for example <b>Remove it…</b>.</li>
+installation of VLC…</b>, <b>Open VLC</b>, <b>Lock VLC</b> (zypper will not update or remove it until you unlock
+it) and <b>Prepare the installation in the bar</b> or, for a program you have, <b>Prepare the removal in the
+bar…</b>, which only prepare it (see Prepared changes: simulate and do it now). When a change is prepared, the
+button is <b>Leave as it is</b>, which takes the change out again. When the name is too long, a button says for
+example <b>Remove it…</b>.</li>
 <li><b>Mark several</b> shows a box on each row: tick several and prepare installing, removing or locking them
 together, with the band under the list (for example <b>Install the 3 ticked</b>); then confirm it in the bar at the
 bottom. <b>Mark all</b> ticks every row.</li>

@@ -64,13 +64,13 @@ terminal diu per què la demana.</li>
 
 <!-- topic: queue | Canvis preparats: simular i fer-ho ara -->
 <h2>Canvis preparats: simular i fer-ho ara</h2>
-<p>Actualitzar, i instal·lar o treure un programa, es fa de seguida, després d'una finestra que diu què passarà (mira
-«Mantenir el sistema al dia» i «Instal·lar i treure programes»). La majoria dels altres canvis primer es preparen:
-uns quants programes que has marcat, un bloqueig, una llengua, un repositori, una clau de signatura. Cadascuna
-d'aquestes coses és un <b>canvi</b>. Els botons que només el preparen el posen a la barra verda de la part de baix de
-la finestra, i no passa res a l'ordinador fins que no el confirmes allà. Per instal·lar o treure un programa
-juntament amb altres canvis, tria <b>Afegeix-ho a la barra, amb altres canvis</b>, al menú <b>Més</b> de la seva
-fitxa.</p>
+<p>Actualitzar, i instal·lar o treure un programa, es fa de seguida, després d'una finestra que diu què passarà
+(mira «Mantenir el sistema al dia» i «Instal·lar i treure programes»). La majoria dels altres canvis primer es
+preparen: uns quants programes que has marcat, un bloqueig, una llengua, un repositori, una clau de signatura.
+Cadascuna d'aquestes coses és un <b>canvi</b>. Els botons que només el preparen el posen a la barra verda de la
+part de baix de la finestra, i no passa res a l'ordinador fins que no el confirmes allà. Per instal·lar o treure un
+programa juntament amb altres canvis, tria <b>Prepara la instal·lació a la barra</b>, o <b>Prepara treure'l a la
+barra…</b>, al menú <b>Més</b> de la seva fitxa.</p>
 <p>El color d'un botó et diu què fa. Un botó verd canvia l'ordinador ara mateix, sempre després d'una pregunta. Un
 botó que només prepara un canvi no és mai verd, i una línia grisa a sota ho diu: «Cada botó prepara el canvi a la
 barra de baix; no canvia res fins que el confirmes.» Quan el prems, diu <b>Preparat ✓</b> un moment, i les llistes
@@ -215,14 +215,17 @@ rutina primer instal·la els pedaços (<code>zypper patch</code>) i després act
 update</code>). Quan surt un Leap més nou, una franja t'ho diu, i el seu botó t'explica el pas i et pregunta abans de
 canviar res. Primer fes una còpia dels teus fitxers. Només canvien de versió els repositoris amb una adreça que fa
 servir <code>$releasever</code>, i la pregunta et diu quins no ho fan.</p>
-<h3>Actualitzar a trossos</h3>
-<p><b>Fes-ho a trossos…</b>, a la finestra d'<b>Actualitza-ho tot…</b>, parteix una actualització gran en 2, 3 o 4
-trossos, sempre que vulguis. També és al cercador de Què vols fer?: <b>Actualitza a trossos…</b>. Cada tros es baixa
-sencer abans d'instal·lar-se: si una baixada falla, d'aquell tros no s'instal·la res, i el sistema queda com l'havia
-deixat el tros anterior. Una actualització normal acaba el que queda. Abans d'instal·lar res, Zypp Desk prova cada
-tros amb zypper: un paquet que necessita una decisió per actualitzar-se espera l'actualització del final. Si
-l'actualització no cap al disc amb marge, Zypp Desk t'ho proposa pel seu compte, després de proposar-te primer
-alliberar espai.</p>
+<h3>Actualitzar en més d'una vegada</h3>
+<p>Quan tot és marcat, la finestra d'<b>Actualitza-ho tot…</b> diu quant ocupa l'actualització al disc i quant n'hi
+ha de lliure. A sota, tries com ho vols fer: <b>Tot de cop</b>, <b>En 2 vegades</b>, <b>En 3 vegades</b> o <b>En 4
+vegades</b>. Si el disc va just, la millor manera ja surt triada, i la que no hi cap surt apagada. Una
+actualització petita sempre es fa tot de cop. El cercador de Què vols fer? obre la mateixa finestra: <b>Actualitza
+en 2, 3 o 4 vegades…</b>. Cada tros es baixa sencer abans d'instal·lar-se, i el que ha baixat s'esborra abans del
+següent: si una baixada falla, d'aquell tros no s'instal·la res, i el sistema queda com l'havia deixat el tros
+anterior. Mentre treballa, cada tros té la seva caixa a dalt. Una actualització normal acaba el que queda. Abans
+d'instal·lar res, Zypp Desk prova cada tros amb zypper: un paquet que necessita una decisió per actualitzar-se
+espera l'actualització del final. Si no hi cap ni en més d'una vegada, Zypp Desk t'ho diu abans d'instal·lar res, i
+com pots alliberar espai.</p>
 
 <!-- topic: programs | Instal·lar i treure programes -->
 <h2>Instal·lar i treure programes</h2>
@@ -235,21 +238,23 @@ que ja no calen, els recomanats, els suggerits i els retirats, i els programes a
 <li>Escriu al cercador: els programes surten mentre escrius, i els paquets dels teus repositoris quan pares. <b>Cerca
 a: nom ▾</b> també busca a les descripcions, al que un paquet proporciona o necessita, o als seus fitxers. L'última
 fila, «També a internet», el busca fora dels teus repositoris.</li>
-<li>La fitxa de la dreta té la informació del programa, les seves versions (fes doble clic en una per preparar
-exactament aquella), el que necessita, els fitxers i els canvis i, si en té, les <b>captures</b> i les
-<b>valoracions</b> d'ODRS, el servei que fan servir el Discover i el GNOME Programari. <b>Llegeix les ressenyes…</b>
-ensenya el que n'ha escrit la gent. Les pots apagar a la <a href="page:settings">Configuració</a>, a la targeta
-<b>Instal·lar i treure</b>.</li>
-<li>La fitxa té un sol botó: <b>Instal·la VLC…</b>, o <b>Treu VLC…</b> quan ja el tens. Obre una finestra que diu què
-passarà, i quan dius que sí es fa de seguida. Instal·lar afegeix el programa i el que necessita; no posa al dia la
-resta. Treure pregunta si també se n'ha d'anar el que només necessitava aquell programa, i en fa la llista. Abans que
-se'n vagi res, zypper ho comprova: si se n'hagués d'anar alguna altra cosa, Zypp Desk t'ho diu i torna a
-preguntar.</li>
+<li>La fitxa de la dreta té la informació del programa, les seves versions (fes doble clic en una, o prem-hi
+Retorn, per preparar exactament aquella), el que necessita, els fitxers i els canvis i, si en té, les
+<b>captures</b> i les <b>valoracions</b> d'ODRS, el servei que fan servir el Discover i el GNOME Programari.
+<b>Llegeix les ressenyes…</b> ensenya el que n'ha escrit la gent. Les pots apagar a la <a
+href="page:settings">Configuració</a>, a la targeta <b>Instal·lar i treure</b>.</li>
+<li>La fitxa té un sol botó: <b>Instal·la VLC…</b>, o <b>Treu VLC…</b> quan ja el tens. Obre una finestra que diu
+què passarà, i quan dius que sí es fa de seguida. Instal·lar afegeix el programa i el que necessita; no posa al dia
+la resta. Treure diu, en aquesta mateixa finestra, tot el que se'n va amb el programa: les seves parts, i el que
+només necessitava ell, amb una casella que pots desmarcar per quedar-t'ho. Si també se n'hagués d'anar un altre
+programa que tens, un requadre vermell diu quin, i el botó no és verd. Abans que se'n vagi res, zypper ho comprova
+tot una altra vegada: si se n'hagués d'anar alguna altra cosa, Zypp Desk t'ho diu i torna a preguntar.</li>
 <li><b>Més</b>, al costat d'aquest botó, té la resta: <b>Actualitza VLC…</b> (només aquest programa), <b>Simula la
 instal·lació de VLC…</b>, <b>Obre VLC</b>, <b>Bloqueja VLC</b> (zypper no l'actualitzarà ni el traurà fins que el
-desbloquegis) i <b>Afegeix-ho a la barra, amb altres canvis</b>, que només ho prepara (mira «Canvis preparats:
-simular i fer-ho ara»). Quan hi ha un canvi preparat, el botó és <b>Deixa'l com està</b>, que torna a treure el
-canvi. Quan el nom és massa llarg, un botó diu per exemple <b>Treu-lo…</b>.</li>
+desbloquegis) i <b>Prepara la instal·lació a la barra</b> o, si el programa ja el tens, <b>Prepara treure'l a la
+barra…</b>, que només ho preparen (mira «Canvis preparats: simular i fer-ho ara»). Quan hi ha un canvi preparat, el
+botó és <b>Deixa'l com està</b>, que torna a treure el canvi. Quan el nom és massa llarg, un botó diu per exemple
+<b>Treu-lo…</b>.</li>
 <li><b>Marca'n diversos</b> ensenya una casella a cada fila: marca'n uns quants i prepara'n la instal·lació, la
 desinstal·lació o el bloqueig d'un cop amb la franja de sota la llista (per exemple <b>Instal·la els 3 marcats</b>);
 després ho confirmes a la barra de baix. <b>Marca-ho tot</b> marca totes les files.</li>

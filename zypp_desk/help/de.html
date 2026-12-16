@@ -75,8 +75,9 @@ das sagt, was passieren wird (siehe „Das System aktuell halten“ und „Progr
 meisten anderen Änderungen werden zuerst vorbereitet: mehrere Programme, die du angehakt hast, eine Sperre, eine
 Sprache, eine Paketquelle, ein Signaturschlüssel. Jede davon ist eine <b>Änderung</b>. Die Schaltflächen, die sie
 nur vorbereiten, legen sie in die grüne Leiste unten im Fenster, und mit dem Computer passiert nichts, bis du sie
-dort bestätigst. Um ein Programm zusammen mit anderen Änderungen zu installieren oder zu entfernen, wähle
-<b>Zur Leiste hinzufügen, mit anderen Änderungen</b> im Menü <b>Mehr</b> seiner Karte.</p>
+dort bestätigst. Um ein Programm zusammen mit anderen Änderungen zu installieren oder zu entfernen, wähle <b>Die
+Installation in der Leiste vorbereiten</b> oder <b>Das Entfernen in der Leiste vorbereiten …</b> im Menü
+<b>Mehr</b> seiner Karte.</p>
 <p>Die Farbe einer Schaltfläche sagt dir, was sie tut. Eine grüne Schaltfläche ändert den Computer sofort, immer
 nach einer Frage. Eine Schaltfläche, die eine Änderung nur vorbereitet, ist nie grün, und eine graue Zeile darunter
 sagt das: „Jede Schaltfläche bereitet die Änderung in der Leiste unten vor; nichts ändert sich, bis du sie
@@ -243,14 +244,18 @@ Schaltfläche erklärt den Umstieg und fragt, bevor sich etwas ändert. Mach vor
 Paketquellen, deren Adresse <code>$releasever</code> verwendet, ziehen mit um, und die Frage sagt dir, welche das
 nicht tun.</p>
 <h3>In Etappen aktualisieren</h3>
-<p><b>Stattdessen in Etappen …</b> im Fenster von <b>Alles aktualisieren …</b> teilt eine große Aktualisierung in
-2, 3 oder 4 Etappen auf, wann immer du willst. Auch die Suche von „Was möchtest du tun?“ hat es:
-<b>In Etappen aktualisieren …</b>. Jede Etappe wird vollständig heruntergeladen, bevor sie installiert wird: Wenn
-ein Download fehlschlägt, wird von dieser Etappe nichts installiert, und das System bleibt so, wie die vorherige
-Etappe es hinterlassen hat. Eine normale Systemaktualisierung erledigt den Rest. Bevor etwas installiert wird,
-probiert Zypp Desk jede Etappe mit zypper aus: Ein Paket, dessen Aktualisierung eine Entscheidung braucht, wartet
-auf die Systemaktualisierung am Ende. Wenn die Aktualisierung nicht mit genug Reserve auf die Festplatte passt,
-bietet Zypp Desk das von selbst an, nachdem es angeboten hat, zuerst Platz freizumachen.</p>
+<p>Wenn alles angehakt ist, sagt das Fenster von <b>Alles aktualisieren …</b>, wie viel Platz die Aktualisierung
+auf der Festplatte braucht und wie viel frei ist. Darunter wählst du, wie du es machen möchtest: <b>Alles auf
+einmal</b>, <b>In 2 Etappen</b>, <b>In 3 Etappen</b> oder <b>In 4 Etappen</b>. Wenn die Festplatte fast voll ist,
+ist der beste Weg schon ausgewählt, und was nicht passt, ist ausgegraut. Eine kleine Aktualisierung wird immer auf
+einmal gemacht. Die Suche von „Was möchtest du tun?“ öffnet dasselbe Fenster: <b>In 2, 3 oder 4 Etappen
+aktualisieren …</b>. Jede Etappe wird vollständig heruntergeladen, bevor sie installiert wird, und das
+Heruntergeladene wird vor der nächsten gelöscht: Wenn ein Download fehlschlägt, wird von dieser Etappe nichts
+installiert, und das System bleibt so, wie die vorherige Etappe es hinterlassen hat. Während der Arbeit hat jede
+Etappe oben ihren eigenen Kasten. Eine normale Systemaktualisierung erledigt den Rest. Bevor etwas installiert
+wird, probiert Zypp Desk jede Etappe mit zypper aus: Ein Paket, dessen Aktualisierung eine Entscheidung braucht,
+wartet auf die Systemaktualisierung am Ende. Wenn es auch in Etappen nicht passt, sagt Zypp Desk das, bevor etwas
+installiert wird, und auch, wie du Platz schaffst.</p>
 
 <!-- topic: programs | Programme installieren und entfernen -->
 <h2>Programme installieren und entfernen</h2>
@@ -264,23 +269,26 @@ Pakete sowie die Programme mit Aktualisierungen.</p>
 <li>Tippe in das Suchfeld: Die Programme erscheinen beim Tippen, die Pakete deiner Paketquellen, wenn du aufhörst.
 <b>Suchen in: Name ▾</b> sucht auch in den Beschreibungen, in dem, was ein Paket bereitstellt oder braucht, oder in
 seinen Dateien. Die letzte Zeile, „Auch im Internet“, sucht außerhalb deiner Paketquellen danach.</li>
-<li>Die Karte rechts enthält die Informationen des Programms, seine Versionen (ein Doppelklick auf eine bereitet
-genau diese vor), was es braucht, seine Dateien und seine Änderungen und, wenn es welche hat, seine
-<b>Bildschirmfotos</b> und seine <b>Bewertungen</b> von ODRS, dem Dienst, den Discover und GNOME Software
-verwenden. <b>Rezensionen lesen …</b> zeigt, was andere geschrieben haben. Abschalten kannst du sie in den
-<a href="page:settings">Einstellungen</a>, auf der Karte <b>Installieren und entfernen</b>.</li>
-<li>Die Karte hat eine einzige Schaltfläche: <b>VLC installieren …</b> oder, wenn du es schon hast,
-<b>VLC entfernen …</b>. Sie öffnet ein Fenster, das sagt, was passieren wird, und wenn du Ja sagst, passiert es
-sofort. Installieren fügt das Programm hinzu und das, was es braucht; den Rest bringt es nicht auf den neuesten
-Stand. Beim Entfernen wirst du gefragt, ob auch das entfernt werden soll, was nur dieses Programm gebraucht hat,
-und siehst es als Liste. Bevor etwas entfernt wird, prüft es zypper: Würde noch etwas anderes mit entfernt, sagt
-Zypp Desk das und fragt noch einmal.</li>
+<li>Die Karte rechts enthält die Informationen des Programms, seine Versionen (ein Doppelklick auf eine oder die
+Eingabetaste bereitet genau diese vor), was es braucht, seine Dateien und seine Änderungen und, wenn es welche hat,
+seine <b>Bildschirmfotos</b> und seine <b>Bewertungen</b> von ODRS, dem Dienst, den Discover und GNOME Software
+verwenden. <b>Rezensionen lesen …</b> zeigt, was andere geschrieben haben. Abschalten kannst du sie in den <a
+href="page:settings">Einstellungen</a>, auf der Karte <b>Installieren und entfernen</b>.</li>
+<li>Die Karte hat eine einzige Schaltfläche: <b>VLC installieren …</b> oder, wenn du es schon hast, <b>VLC
+entfernen …</b>. Sie öffnet ein Fenster, das sagt, was passieren wird, und wenn du Ja sagst, passiert es sofort.
+Installieren fügt das Programm hinzu und das, was es braucht; den Rest bringt es nicht auf den neuesten Stand. Beim
+Entfernen sagt dasselbe Fenster alles, was mit dem Programm geht: seine eigenen Teile und das, was nur dieses
+Programm gebraucht hat, mit einem Kästchen, dessen Haken du wegnehmen kannst, um es zu behalten. Würde auch ein
+anderes Programm entfernt, das du hast, sagt ein roter Kasten, welches, und die Schaltfläche ist nicht grün. Bevor
+etwas entfernt wird, prüft zypper alles noch einmal: Würde noch etwas anderes mit entfernt, sagt Zypp Desk das und
+fragt noch einmal.</li>
 <li><b>Mehr</b> neben dieser Schaltfläche enthält den Rest: <b>VLC aktualisieren …</b> (nur dieses Programm),
 <b>Installation von VLC simulieren …</b>, <b>VLC öffnen</b>, <b>VLC sperren</b> (zypper aktualisiert oder entfernt
-es nicht, bis du es entsperrst) und <b>Zur Leiste hinzufügen, mit anderen Änderungen</b>, das die Änderung nur
-vorbereitet (siehe „Vorbereitete Änderungen: simulieren und jetzt ausführen“). Ist eine Änderung vorbereitet, heißt
-die Schaltfläche <b>Unverändert lassen</b> und nimmt die Änderung wieder heraus. Ist der Name zu lang, steht auf
-einer Schaltfläche zum Beispiel <b>Entfernen …</b>.</li>
+es nicht, bis du es entsperrst) und <b>Die Installation in der Leiste vorbereiten</b> oder, bei einem Programm, das
+du schon hast, <b>Das Entfernen in der Leiste vorbereiten …</b>, die die Änderung nur vorbereiten (siehe
+„Vorbereitete Änderungen: simulieren und jetzt ausführen“). Ist eine Änderung vorbereitet, heißt die Schaltfläche
+<b>Unverändert lassen</b> und nimmt die Änderung wieder heraus. Ist der Name zu lang, steht auf einer Schaltfläche
+zum Beispiel <b>Entfernen …</b>.</li>
 <li><b>Mehrere markieren</b> zeigt ein Kästchen in jeder Zeile: Hake mehrere an und bereite mit dem Streifen unter
 der Liste vor, sie zusammen zu installieren, zu entfernen oder zu sperren (zum Beispiel
 <b>Die 3 angehakten installieren</b>); bestätige es dann in der Leiste unten. <b>Alle markieren</b> hakt jede Zeile
