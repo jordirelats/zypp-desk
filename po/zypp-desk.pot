@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-17 11:19+0100\n"
+"POT-Creation-Date: 2026-12-17 16:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1806,7 +1806,7 @@ msgid "web downloads github programs follow rpm sites"
 msgstr ""
 
 #: zypp_desk/finder.py:358 zypp_desk/pages/programs.py:374
-#: zypp_desk/pages/programs.py:856 zypp_desk/pages/scripts.py:314
+#: zypp_desk/pages/programs.py:856 zypp_desk/pages/scripts.py:362
 msgid "Own installers"
 msgstr ""
 
@@ -3001,8 +3001,8 @@ msgstr ""
 msgid "Only installs all the others; it holds no firmware itself."
 msgstr ""
 
-#: zypp_desk/health.py:1264 zypp_desk/pages/scripts.py:458
-#: zypp_desk/pages/scripts.py:468
+#: zypp_desk/health.py:1264 zypp_desk/pages/scripts.py:533
+#: zypp_desk/pages/scripts.py:543
 msgid "none"
 msgstr ""
 
@@ -3356,7 +3356,7 @@ msgstr ""
 #: zypp_desk/pages/expert.py:1154 zypp_desk/pages/findrepo.py:550
 #: zypp_desk/pages/localrpm.py:564 zypp_desk/pages/locks.py:1106
 #: zypp_desk/pages/operations.py:214 zypp_desk/pages/plan.py:241
-#: zypp_desk/pages/remote.py:642 zypp_desk/pages/scripts.py:249
+#: zypp_desk/pages/remote.py:642 zypp_desk/pages/scripts.py:297
 #: zypp_desk/pages/settings_cards.py:657 zypp_desk/pages/system.py:424
 #: zypp_desk/pages/system.py:432 zypp_desk/pages/system.py:504
 #: zypp_desk/pages/system.py:751 zypp_desk/pages/system.py:752
@@ -5182,7 +5182,7 @@ msgid "Web"
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1087 zypp_desk/pages/apps.py:1234
-#: zypp_desk/pages/apps.py:1238 zypp_desk/pages/scripts.py:461
+#: zypp_desk/pages/apps.py:1238 zypp_desk/pages/scripts.py:536
 msgid "In the menu"
 msgstr ""
 
@@ -5345,9 +5345,9 @@ msgid "yes, but the file is gone"
 msgstr ""
 
 #: zypp_desk/pages/apps.py:1236 zypp_desk/pages/flatpak.py:132
-#: zypp_desk/pages/localrpm.py:905 zypp_desk/pages/scripts.py:452
-#: zypp_desk/pages/updates.py:2978 zypp_desk/pages/websources.py:394
-#: zypp_desk/pages/websources.py:855
+#: zypp_desk/pages/localrpm.py:905 zypp_desk/pages/scripts.py:501
+#: zypp_desk/pages/scripts.py:506 zypp_desk/pages/updates.py:2978
+#: zypp_desk/pages/websources.py:394 zypp_desk/pages/websources.py:855
 msgid "Size"
 msgstr ""
 
@@ -5935,8 +5935,8 @@ msgstr ""
 #: zypp_desk/pages/prepared.py:649 zypp_desk/pages/problems.py:958
 #: zypp_desk/pages/remote.py:340 zypp_desk/pages/removedlg.py:123
 #: zypp_desk/pages/repos.py:1332 zypp_desk/pages/repos.py:1519
-#: zypp_desk/pages/scripts.py:195 zypp_desk/pages/scripts.py:223
-#: zypp_desk/pages/scripts.py:284 zypp_desk/pages/sources.py:1102
+#: zypp_desk/pages/scripts.py:237 zypp_desk/pages/scripts.py:265
+#: zypp_desk/pages/scripts.py:332 zypp_desk/pages/sources.py:1102
 #: zypp_desk/pages/updates.py:601 zypp_desk/pages/updates.py:631
 #: zypp_desk/pages/updates.py:636 zypp_desk/pages/updates.py:656
 #: zypp_desk/pages/updates.py:700 zypp_desk/pages/updates.py:1663
@@ -8562,7 +8562,7 @@ msgid "Can it be undone?"
 msgstr ""
 
 #: zypp_desk/pages/findpanel.py:470 zypp_desk/pages/findpanel.py:474
-#: zypp_desk/pages/scripts.py:446 zypp_desk/pages/scripts.py:449
+#: zypp_desk/pages/scripts.py:495 zypp_desk/pages/scripts.py:498
 msgid "Where"
 msgstr ""
 
@@ -8748,7 +8748,7 @@ msgstr ""
 #: zypp_desk/pages/flatpak.py:155 zypp_desk/pages/operations.py:84
 #: zypp_desk/pages/packages.py:21 zypp_desk/pages/pkgdetails.py:509
 #: zypp_desk/pages/programs.py:1218 zypp_desk/pages/programs.py:1271
-#: zypp_desk/pages/scripts.py:474 zypp_desk/pages/sources_card.py:601
+#: zypp_desk/pages/scripts.py:550 zypp_desk/pages/sources_card.py:601
 #: zypp_desk/pages/sources_card.py:644 zypp_desk/pages/updates.py:2981
 #: zypp_desk/pages/websources.py:500
 msgid "Installed"
@@ -15002,7 +15002,7 @@ msgstr[1] ""
 msgid "Open a file of another computer"
 msgstr ""
 
-#: zypp_desk/pages/migrate.py:923 zypp_desk/pages/scripts.py:698
+#: zypp_desk/pages/migrate.py:923 zypp_desk/pages/scripts.py:790
 msgid "All files (*)"
 msgstr ""
 
@@ -17121,7 +17121,7 @@ msgstr[1] ""
 msgid "Removing takes the program away from the computer. Your documents stay."
 msgstr ""
 
-#: zypp_desk/pages/plan.py:704 zypp_desk/pages/scripts.py:200
+#: zypp_desk/pages/plan.py:704 zypp_desk/pages/scripts.py:242
 #, python-brace-format
 msgid "Uninstall {name}?"
 msgstr ""
@@ -17619,7 +17619,7 @@ msgid ""
 "removing them."
 msgstr ""
 
-#: zypp_desk/pages/programs.py:377 zypp_desk/pages/scripts.py:357
+#: zypp_desk/pages/programs.py:377 zypp_desk/pages/scripts.py:406
 msgid "Run an installer…"
 msgstr ""
 
@@ -19933,121 +19933,145 @@ msgstr ""
 msgid "it could not be moved to the trash"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:110
+#: zypp_desk/pages/scripts.py:89
+msgid "a file that starts it"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:89
+msgid "the file it was unpacked from"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:90
+msgid "a library it uses"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:90
+msgid "a link to it"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:91
+msgid "tells the computer where its library is"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:141
 msgid "Its folder, with everything inside it"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:117 zypp_desk/pages/scripts.py:908
+#: zypp_desk/pages/scripts.py:146
+msgid "The command itself"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:156 zypp_desk/pages/scripts.py:1000
 #, python-brace-format
 msgid "{n} menu entry"
 msgid_plural "{n} menu entries"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/scripts.py:122
+#: zypp_desk/pages/scripts.py:161
 #, python-brace-format
 msgid "{n} shortcut on the desktop"
 msgid_plural "{n} shortcuts on the desktop"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/scripts.py:126
+#: zypp_desk/pages/scripts.py:165
 #, python-brace-format
 msgid "{n} icon"
 msgid_plural "{n} icons"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/scripts.py:127
+#: zypp_desk/pages/scripts.py:166
 msgid "The pictures of its menu entries and of its files, in several sizes"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:131
+#: zypp_desk/pages/scripts.py:170
 #, python-brace-format
 msgid "{n} file type"
 msgid_plural "{n} file types"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/scripts.py:132
+#: zypp_desk/pages/scripts.py:171
 msgid "What tells the computer which program opens its files"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:135
+#: zypp_desk/pages/scripts.py:177
 #, python-brace-format
 msgid "{n} more thing it created"
 msgid_plural "{n} more things it created"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/scripts.py:136
+#: zypp_desk/pages/scripts.py:178
 msgid "Zypp Desk noted it when it ran the installer"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:173
+#: zypp_desk/pages/scripts.py:215
 #, python-brace-format
 msgid "(and {n} more, the same way)"
 msgid_plural "(and {n} more, the same way)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/scripts.py:188
+#: zypp_desk/pages/scripts.py:230
 msgid ""
 "its own uninstaller runs as you, without the administrator password, in a "
 "terminal window where you can answer what it asks. When it ends, Zypp Desk "
 "looks again."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:191
+#: zypp_desk/pages/scripts.py:233
 msgid ""
 "its own uninstaller runs as you, without the administrator password, in the "
 "terminal below. Nobody can type there: if it asks something, it gets no "
 "answer. When it ends, Zypp Desk looks again."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:194
+#: zypp_desk/pages/scripts.py:236
 #, python-brace-format
 msgid "Run its uninstaller (in {folder}, as you):"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:197
+#: zypp_desk/pages/scripts.py:239
 msgid "Move it to the trash instead:"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:198
+#: zypp_desk/pages/scripts.py:240
 msgid "Move it to the trash instead"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:199
+#: zypp_desk/pages/scripts.py:241
 msgid "Run its uninstaller"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:208
+#: zypp_desk/pages/scripts.py:250
 msgid "Move it to the trash"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:210
+#: zypp_desk/pages/scripts.py:252
 #, python-brace-format
 msgid "Clean up what is left of {name}?"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:211
+#: zypp_desk/pages/scripts.py:253
 msgid "Move what is left to the trash"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:212
+#: zypp_desk/pages/scripts.py:254
 msgid ""
 "its program is not there any more. Zypp Desk moves what is left to the "
 "trash, as you, without the administrator password. You can bring it back "
 "from the trash."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:215
+#: zypp_desk/pages/scripts.py:257
 #, python-brace-format
 msgid "Move {name} to the trash?"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:216
+#: zypp_desk/pages/scripts.py:258
 msgid ""
 "it has no uninstaller of its own, so Zypp Desk moves it to the trash, as "
 "you, without the administrator password. Nothing is deleted for good: you "
@@ -20055,17 +20079,17 @@ msgid ""
 "elsewhere are not touched."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:230
+#: zypp_desk/pages/scripts.py:272
 #, python-brace-format
 msgid "Only empty folders are left of {name}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:232
+#: zypp_desk/pages/scripts.py:274
 #, python-brace-format
 msgid "{name} is installed for the whole computer"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:234
+#: zypp_desk/pages/scripts.py:276
 msgid ""
 "removing it needs the administrator password, and Zypp Desk does not run "
 "other programs' uninstallers as the administrator. If you are sure, run "
@@ -20073,45 +20097,57 @@ msgid ""
 "uninstaller may ask you things."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:239
+#: zypp_desk/pages/scripts.py:281
+msgid ""
+"removing it needs the administrator password, and Zypp Desk does not delete "
+"other programs' files as the administrator. If you are sure, run these "
+"commands in a terminal: sudo asks for the password."
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:284
+msgid ""
+"rm deletes for good: what the administrator deletes does not go to the trash."
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:286
 msgid ""
 "removing it needs the administrator password, and Zypp Desk does not delete "
 "other programs' folders as the administrator. If you are sure, run these "
 "commands in a terminal: sudo asks for the password."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:242
+#: zypp_desk/pages/scripts.py:289
 msgid ""
 "rm deletes for good: what the administrator deletes does not go to the "
 "trash. Look at the folder first."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:247
+#: zypp_desk/pages/scripts.py:295
 msgid "The commands to run in a terminal:"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:249
+#: zypp_desk/pages/scripts.py:297
 msgid "Copy the commands"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:254
+#: zypp_desk/pages/scripts.py:302
 #, python-brace-format
 msgid "In {folder}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:257
+#: zypp_desk/pages/scripts.py:305
 #, python-brace-format
 msgid "inside there is {file}, its installer"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:260
+#: zypp_desk/pages/scripts.py:308
 msgid ""
 "the installer runs as you, without the administrator password, in a terminal "
 "window where you can answer what it asks. Zypp Desk notes what it creates "
 "(folders and menu entries) so that it can remove it later."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:264
+#: zypp_desk/pages/scripts.py:312
 msgid ""
 "the installer runs as you, without the administrator password, in the "
 "terminal below. Nobody can type there: if it asks something, it gets no "
@@ -20119,68 +20155,68 @@ msgid ""
 "it can remove it later."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:269
+#: zypp_desk/pages/scripts.py:317
 #, python-brace-format
 msgid "Zypp Desk unpacks {file} into {folder}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:271
+#: zypp_desk/pages/scripts.py:319
 #, python-brace-format
 msgid "{command}   (in the unpacked folder, as you)"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:273
+#: zypp_desk/pages/scripts.py:321
 #, python-brace-format
 msgid "Zypp Desk copies {file} into {folder} and lets it run"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:275
+#: zypp_desk/pages/scripts.py:323
 #, python-brace-format
 msgid "{command}   (in that folder, as you)"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:277
+#: zypp_desk/pages/scripts.py:325
 #, python-brace-format
 msgid "{command}   (in {folder}, as you)"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:279
+#: zypp_desk/pages/scripts.py:327
 msgid "Run this installer?"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:281
+#: zypp_desk/pages/scripts.py:329
 msgid ""
 "It is not signed: nobody confirms who made it. Run it only if you downloaded "
 "it from the program's own website."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:284
+#: zypp_desk/pages/scripts.py:332
 msgid "Run the installer"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:303
+#: zypp_desk/pages/scripts.py:351
 msgid "It has ended"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:305
+#: zypp_desk/pages/scripts.py:353
 msgid ""
 "Zypp Desk waits for the terminal window to close. If it has already closed, "
 "or never opened, press here."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:338
+#: zypp_desk/pages/scripts.py:386
 msgid ""
 "Programs that are not RPM packages or Flatpaks: they install with their own "
-"installer (a .sh, a .run, a .tgz with install.pl). Zypp Desk cannot update "
-"them, but it tells you where they are and how much room they take, and it "
-"can remove them."
+"installer (a .sh, a .run, a .tgz with install.pl), or were copied into place "
+"by hand. Zypp Desk cannot update them, but it tells you where they are and "
+"how much room they take, and it can remove them."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:348 zypp_desk/pages/scripts.py:377
+#: zypp_desk/pages/scripts.py:397 zypp_desk/pages/scripts.py:426
 msgid "Looking for them…"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:358
+#: zypp_desk/pages/scripts.py:407
 msgid ""
 "Choose the installer of a program you downloaded (a .sh, a .run, or a .tgz "
 "or .zip with one inside). Zypp Desk asks first, then runs it at once, as "
@@ -20188,77 +20224,128 @@ msgid ""
 "creates."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:396
+#: zypp_desk/pages/scripts.py:445
 #, python-brace-format
 msgid "Zypp Desk could not look for them: {error}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:432
+#: zypp_desk/pages/scripts.py:481
 msgid "Left behind"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:435
+#: zypp_desk/pages/scripts.py:484
 msgid "Menu entries and folders of programs that are not there any more."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:446
+#: zypp_desk/pages/scripts.py:495
 #, python-brace-format
 msgid "{folder} · in your folder, without the administrator password"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:449
+#: zypp_desk/pages/scripts.py:498
 #, python-brace-format
 msgid ""
 "{folder} · for the whole computer: removing it needs the administrator "
 "password"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:455
+#: zypp_desk/pages/scripts.py:505
+msgid "with what goes with it"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:508
+msgid "From"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:508
+#, python-brace-format
+msgid "{origin} (the program itself says so)"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:511
+msgid "Watch out"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:511
+#, python-brace-format
+msgid ""
+"the package {package} has a program with the same name ({file}): this one is "
+"a separate copy"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:520
+msgid "Goes with"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:523
 #, python-brace-format
 msgid "{n} entry ({names})"
 msgid_plural "{n} entries ({names})"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/scripts.py:460
+#: zypp_desk/pages/scripts.py:526
+#, python-brace-format
+msgid "none: it starts in a terminal with the command {command}"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:529
+#, python-brace-format
+msgid "none: it starts with the command {command}"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:531
+#, python-brace-format
+msgid "none: it starts with {file}"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:535
 msgid "also on the desktop"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:464
+#: zypp_desk/pages/scripts.py:539
 #, python-brace-format
 msgid "yes: {file}, from the program itself"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:466
+#: zypp_desk/pages/scripts.py:541
 msgid "none: Zypp Desk can move it to the trash"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:469
+#: zypp_desk/pages/scripts.py:545
 msgid "Uninstaller"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:474
+#: zypp_desk/pages/scripts.py:550
 #, python-brace-format
 msgid "by Zypp Desk on {date}, from {file}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:516
+#: zypp_desk/pages/scripts.py:572
+msgid "A loose command: it belongs to no package and has no menu entry"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:573
+msgid "A folder with a program, without a menu entry"
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:594
 msgid "Open its folder"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:518
+#: zypp_desk/pages/scripts.py:596
 #, python-brace-format
 msgid "Show {folder} in the file manager"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:547
+#: zypp_desk/pages/scripts.py:626
 #, python-brace-format
 msgid ""
 "Only empty folders are left in {folder}. It is for the whole computer: "
 "removing it needs the administrator password."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:551
+#: zypp_desk/pages/scripts.py:630
 #, python-brace-format
 msgid "Its program is not in {folder} any more: only its menu entry is left."
 msgid_plural ""
@@ -20266,29 +20353,30 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/scripts.py:576
+#: zypp_desk/pages/scripts.py:655
 msgid "No other"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:576
+#: zypp_desk/pages/scripts.py:655
 msgid "None found"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:577
+#: zypp_desk/pages/scripts.py:656
 msgid ""
-"Zypp Desk looks in your folder, /opt and /usr/local, and at the menu entries "
-"that belong to no package."
+"Zypp Desk looks in your folder (also ~/bin and ~/.local/bin), /opt and /usr/"
+"local, and at the menu entries that belong to no package. Text scripts do "
+"not show here: they are your own, not installed programs."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:611
+#: zypp_desk/pages/scripts.py:698
 msgid "Wait until the installer or uninstaller that is running now ends."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:620
+#: zypp_desk/pages/scripts.py:707
 msgid "How to remove it…"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:621
+#: zypp_desk/pages/scripts.py:708
 #, python-brace-format
 msgid ""
 "{name} is installed for the whole computer: removing it needs the "
@@ -20296,11 +20384,11 @@ msgid ""
 "the commands to run in a terminal."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:625 zypp_desk/pages/scripts.py:629
+#: zypp_desk/pages/scripts.py:712 zypp_desk/pages/scripts.py:716
 msgid "Uninstall it…"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:626
+#: zypp_desk/pages/scripts.py:713
 #, python-brace-format
 msgid ""
 "Runs the uninstaller of {name} ({file}) at once, as you, in the terminal "
@@ -20308,7 +20396,7 @@ msgid ""
 "The question also offers to move it to the trash instead."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:630
+#: zypp_desk/pages/scripts.py:717
 #, python-brace-format
 msgid ""
 "Runs the uninstaller of {name} ({file}) at once, as you, in a terminal "
@@ -20316,11 +20404,11 @@ msgid ""
 "offers to move it to the trash instead."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:634
+#: zypp_desk/pages/scripts.py:721
 msgid "Move what is left to the trash…"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:635
+#: zypp_desk/pages/scripts.py:722
 #, python-brace-format
 msgid ""
 "Moves the menu entries and icons left by {name} to the trash at once, as "
@@ -20328,11 +20416,19 @@ msgid ""
 "from the trash."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:637
+#: zypp_desk/pages/scripts.py:725 zypp_desk/pages/scripts.py:729
 msgid "Move it to the trash…"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:638
+#: zypp_desk/pages/scripts.py:726
+#, python-brace-format
+msgid ""
+"{name} has no uninstaller of its own: Zypp Desk moves it, and what goes with "
+"it, to the trash at once, as you, after a question (it is not a prepared "
+"change). You can bring them back from the trash."
+msgstr ""
+
+#: zypp_desk/pages/scripts.py:730
 #, python-brace-format
 msgid ""
 "{name} has no uninstaller of its own: Zypp Desk moves its folder, menu "
@@ -20340,107 +20436,107 @@ msgid ""
 "a prepared change). You can bring them back from the trash."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:649
+#: zypp_desk/pages/scripts.py:741
 msgid "The commands are copied: paste them in a terminal."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:665
+#: zypp_desk/pages/scripts.py:757
 #, python-brace-format
 msgid ""
 "Zypp Desk found nothing of {name} in your folder that it can move to the "
 "trash."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:673
+#: zypp_desk/pages/scripts.py:765
 #, python-brace-format
 msgid "Moving {name} to the trash…"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:683
+#: zypp_desk/pages/scripts.py:775
 #, python-brace-format
 msgid "{name}: {n} thing moved to the trash."
 msgid_plural "{name}: {n} things moved to the trash."
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/scripts.py:686
+#: zypp_desk/pages/scripts.py:778
 msgid "These could not be moved to the trash:"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:697
+#: zypp_desk/pages/scripts.py:789
 msgid "Choose the installer"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:698
+#: zypp_desk/pages/scripts.py:790
 #, python-brace-format
 msgid "Installers ({patterns})"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:706
+#: zypp_desk/pages/scripts.py:798
 #, python-brace-format
 msgid "Looking inside {file}…"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:715 zypp_desk/pages/scripts.py:719
-#: zypp_desk/pages/scripts.py:724 zypp_desk/pages/scripts.py:740
+#: zypp_desk/pages/scripts.py:807 zypp_desk/pages/scripts.py:811
+#: zypp_desk/pages/scripts.py:816 zypp_desk/pages/scripts.py:832
 msgid "Run an installer"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:715
+#: zypp_desk/pages/scripts.py:807
 #, python-brace-format
 msgid "{file} could not be read: {error}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:720
+#: zypp_desk/pages/scripts.py:812
 #, python-brace-format
 msgid ""
 "Zypp Desk found no installer in {file}. It looks for install.sh, install.pl, "
 "setup.sh, or a .run or .bin file."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:724
+#: zypp_desk/pages/scripts.py:816
 #, python-brace-format
 msgid "Zypp Desk does not know how to run {file}."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:732
+#: zypp_desk/pages/scripts.py:824
 msgid "Preparing the installer…"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:740
+#: zypp_desk/pages/scripts.py:832
 #, python-brace-format
 msgid "The installer could not be prepared: {error}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:752
+#: zypp_desk/pages/scripts.py:844
 msgid "It has ended."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:753
+#: zypp_desk/pages/scripts.py:845
 #, python-brace-format
 msgid "It has ended with an error (code {code})."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:754
+#: zypp_desk/pages/scripts.py:846
 msgid "Press Enter to close this window."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:765
+#: zypp_desk/pages/scripts.py:857
 #, python-brace-format
 msgid "The terminal window could not be opened: {error}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:775
+#: zypp_desk/pages/scripts.py:867
 #, python-brace-format
 msgid "Installer of {name}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:775
+#: zypp_desk/pages/scripts.py:867
 #, python-brace-format
 msgid "Uninstaller of {name}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:821
+#: zypp_desk/pages/scripts.py:913
 #, python-brace-format
 msgid ""
 "The installer {file} is running in the terminal below, where nobody can "
@@ -20448,65 +20544,65 @@ msgid ""
 "what it created."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:824
+#: zypp_desk/pages/scripts.py:916
 #, python-brace-format
 msgid ""
 "The uninstaller of {name} is running in the terminal below, where nobody can "
 "type. When it ends, Zypp Desk looks again."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:827
+#: zypp_desk/pages/scripts.py:919
 #, python-brace-format
 msgid ""
 "The installer {file} is running in its own window. Answer its questions "
 "there; when it ends, Zypp Desk notes what it created."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:830
+#: zypp_desk/pages/scripts.py:922
 #, python-brace-format
 msgid ""
 "The uninstaller of {name} is running in its own window. When it ends, Zypp "
 "Desk looks again."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:833
+#: zypp_desk/pages/scripts.py:925
 msgid "If its window has already closed, press “It has ended”."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:873
+#: zypp_desk/pages/scripts.py:965
 #, python-brace-format
 msgid "The window of the uninstaller of {name} closed before it ended."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:875
+#: zypp_desk/pages/scripts.py:967
 #, python-brace-format
 msgid "The uninstaller of {name} ended with an error (code {code})."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:878
+#: zypp_desk/pages/scripts.py:970
 #, python-brace-format
 msgid "The uninstaller of {name} has ended."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:893
+#: zypp_desk/pages/scripts.py:985
 #, python-brace-format
 msgid "What the installer created could not be noted: {error}"
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:902
+#: zypp_desk/pages/scripts.py:994
 msgid "The installer's window closed before it ended."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:904
+#: zypp_desk/pages/scripts.py:996
 #, python-brace-format
 msgid "The installer ended with an error (code {code})."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:906
+#: zypp_desk/pages/scripts.py:998
 msgid "The installer has ended."
 msgstr ""
 
-#: zypp_desk/pages/scripts.py:911
+#: zypp_desk/pages/scripts.py:1003
 #, python-brace-format
 msgid "Zypp Desk noted {n} thing it created ({what}): it can remove it later."
 msgid_plural ""
@@ -20514,7 +20610,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/pages/scripts.py:915
+#: zypp_desk/pages/scripts.py:1007
 msgid "Nothing new appeared in your folder, the menu or /opt."
 msgstr ""
 
@@ -27151,25 +27247,25 @@ msgstr ""
 msgid "see 'man zypper', EXIT CODES"
 msgstr ""
 
-#: zypp_desk/scripts.py:1044
+#: zypp_desk/scripts.py:1047
 msgid "the archive has too many files to be an installer"
 msgstr ""
 
-#: zypp_desk/scripts.py:1079 zypp_desk/scripts.py:1134
+#: zypp_desk/scripts.py:1082 zypp_desk/scripts.py:1137
 #, python-brace-format
 msgid "it would write outside its own folder: {name}"
 msgstr ""
 
-#: zypp_desk/scripts.py:1099 zypp_desk/scripts.py:1119
+#: zypp_desk/scripts.py:1102 zypp_desk/scripts.py:1122
 msgid "the archive is too big to be an installer"
 msgstr ""
 
-#: zypp_desk/scripts.py:1154
+#: zypp_desk/scripts.py:1157
 #, python-brace-format
 msgid "Zypp Desk does not know how to run {file}"
 msgstr ""
 
-#: zypp_desk/scripts.py:1285
+#: zypp_desk/scripts.py:1289
 msgid "it is not inside your folder"
 msgstr ""
 
@@ -28965,11 +29061,11 @@ msgid_plural "{n} Flatpak changes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: zypp_desk/ui.py:198
+#: zypp_desk/ui.py:208
 msgid "What this window says"
 msgstr ""
 
-#: zypp_desk/ui.py:393
+#: zypp_desk/ui.py:403
 msgid "Drag to give the list or the card more room."
 msgstr ""
 

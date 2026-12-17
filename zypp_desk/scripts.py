@@ -713,6 +713,9 @@ def find_programs(places=None, owned=rpm_owned, which=shutil.which, langs=None):
         p = _from_record(rec, places, langs, copies)
         if p:
             out.append(p)
+    # what was put in place by hand: loose commands, folders of ~/bin, links (loose.py)
+    from . import loose
+    out += loose.find(places, {p["folder"]: p for p in out if p["folder"] and p["state"] == "ok"}, owned)
     out.sort(key=lambda p: (p["state"] != "ok", _fold(p["name"])))
     return out
 
@@ -1242,6 +1245,7 @@ def removal_paths(program, places):
         want.append(e["file"])
     want += program.get("desktop_copies", []) + program.get("icons", []) + program.get("mime_files", [])
     want += program.get("extra", [])
+    want += [w["path"] for w in program.get("with", [])]  # what goes with it (loose.py)
     if not folder:
         want += [p for p in program.get("progs", []) if os.path.isfile(p)]
     out = []
@@ -1307,7 +1311,20 @@ def system_commands(program, places):
     cmds = []
     if folder and os.path.lexists(folder):
         cmds.append(f"sudo rm -r -- {shlex.quote(folder)}")
+    cmd = program.get("cmd")
+    if cmd and os.path.lexists(cmd) and not _under(cmd, places.home):
+        cmds.append(f"sudo rm -- {shlex.quote(cmd)}")
     for e in program.get("entries", []):
         if not _under(e["file"], places.home):
             cmds.append(f"sudo rm -- {shlex.quote(e['file'])}")
+    libs = False
+    for w in program.get("with", []):  # what goes with it (loose.py)
+        x = w["path"]
+        if _under(x, places.home) or not os.path.lexists(x) or (folder and _under(x, folder)):
+            continue
+        whole = os.path.isdir(x) and not os.path.islink(x)
+        cmds.append(f"sudo rm {'-r ' if whole else ''}-- {shlex.quote(x)}")
+        libs = libs or w.get("why") in ("library", "ldconf")
+    if libs:
+        cmds.append("sudo ldconfig")  # the list of libraries forgets what went
     return cmds

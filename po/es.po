@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-17 11:19+0100\n"
-"PO-Revision-Date: 2026-12-17 12:01+0100\n"
+"POT-Creation-Date: 2026-12-17 15:54+0100\n"
+"PO-Revision-Date: 2026-12-17 16:03+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
@@ -2035,7 +2035,7 @@ msgid "web downloads github programs follow rpm sites"
 msgstr "web descargas github programas seguir rpm webs"
 
 #: zypp_desk/finder.py:358 zypp_desk/pages/programs.py:374
-#: zypp_desk/pages/programs.py:856 zypp_desk/pages/scripts.py:314
+#: zypp_desk/pages/programs.py:856 zypp_desk/pages/scripts.py:362
 msgid "Own installers"
 msgstr "Instaladores propios"
 
@@ -3297,8 +3297,8 @@ msgstr "Ningún dispositivo de este ordenador lo necesita: es para {what}."
 msgid "Only installs all the others; it holds no firmware itself."
 msgstr "Solo instala todos los demás; él mismo no trae ningún firmware."
 
-#: zypp_desk/health.py:1264 zypp_desk/pages/scripts.py:458
-#: zypp_desk/pages/scripts.py:468
+#: zypp_desk/health.py:1264 zypp_desk/pages/scripts.py:533
+#: zypp_desk/pages/scripts.py:543
 msgid "none"
 msgstr "ninguno"
 
@@ -3702,7 +3702,7 @@ msgstr ""
 #: zypp_desk/pages/expert.py:1154 zypp_desk/pages/findrepo.py:550
 #: zypp_desk/pages/localrpm.py:564 zypp_desk/pages/locks.py:1106
 #: zypp_desk/pages/operations.py:214 zypp_desk/pages/plan.py:241
-#: zypp_desk/pages/remote.py:642 zypp_desk/pages/scripts.py:249
+#: zypp_desk/pages/remote.py:642 zypp_desk/pages/scripts.py:297
 #: zypp_desk/pages/settings_cards.py:657 zypp_desk/pages/system.py:424
 #: zypp_desk/pages/system.py:432 zypp_desk/pages/system.py:504
 #: zypp_desk/pages/system.py:751 zypp_desk/pages/system.py:752
@@ -5672,7 +5672,7 @@ msgid "Web"
 msgstr "Web"
 
 #: zypp_desk/pages/apps.py:1087 zypp_desk/pages/apps.py:1234
-#: zypp_desk/pages/apps.py:1238 zypp_desk/pages/scripts.py:461
+#: zypp_desk/pages/apps.py:1238 zypp_desk/pages/scripts.py:536
 msgid "In the menu"
 msgstr "En el menú"
 
@@ -5855,9 +5855,9 @@ msgid "yes, but the file is gone"
 msgstr "sí, pero el archivo ya no está"
 
 #: zypp_desk/pages/apps.py:1236 zypp_desk/pages/flatpak.py:132
-#: zypp_desk/pages/localrpm.py:905 zypp_desk/pages/scripts.py:452
-#: zypp_desk/pages/updates.py:2978 zypp_desk/pages/websources.py:394
-#: zypp_desk/pages/websources.py:855
+#: zypp_desk/pages/localrpm.py:905 zypp_desk/pages/scripts.py:501
+#: zypp_desk/pages/scripts.py:506 zypp_desk/pages/updates.py:2978
+#: zypp_desk/pages/websources.py:394 zypp_desk/pages/websources.py:855
 msgid "Size"
 msgstr "Tamaño"
 
@@ -6513,8 +6513,8 @@ msgstr "En {folder} ya hay un archivo que se llama {file}: irá a la papelera."
 #: zypp_desk/pages/prepared.py:649 zypp_desk/pages/problems.py:958
 #: zypp_desk/pages/remote.py:340 zypp_desk/pages/removedlg.py:123
 #: zypp_desk/pages/repos.py:1332 zypp_desk/pages/repos.py:1519
-#: zypp_desk/pages/scripts.py:195 zypp_desk/pages/scripts.py:223
-#: zypp_desk/pages/scripts.py:284 zypp_desk/pages/sources.py:1102
+#: zypp_desk/pages/scripts.py:237 zypp_desk/pages/scripts.py:265
+#: zypp_desk/pages/scripts.py:332 zypp_desk/pages/sources.py:1102
 #: zypp_desk/pages/updates.py:601 zypp_desk/pages/updates.py:631
 #: zypp_desk/pages/updates.py:636 zypp_desk/pages/updates.py:656
 #: zypp_desk/pages/updates.py:700 zypp_desk/pages/updates.py:1663
@@ -9455,7 +9455,7 @@ msgid "Can it be undone?"
 msgstr "¿Se puede deshacer?"
 
 #: zypp_desk/pages/findpanel.py:470 zypp_desk/pages/findpanel.py:474
-#: zypp_desk/pages/scripts.py:446 zypp_desk/pages/scripts.py:449
+#: zypp_desk/pages/scripts.py:495 zypp_desk/pages/scripts.py:498
 msgid "Where"
 msgstr "Dónde está"
 
@@ -9652,7 +9652,7 @@ msgstr "Preparado: se actualizará"
 #: zypp_desk/pages/flatpak.py:155 zypp_desk/pages/operations.py:84
 #: zypp_desk/pages/packages.py:21 zypp_desk/pages/pkgdetails.py:509
 #: zypp_desk/pages/programs.py:1218 zypp_desk/pages/programs.py:1271
-#: zypp_desk/pages/scripts.py:474 zypp_desk/pages/sources_card.py:601
+#: zypp_desk/pages/scripts.py:550 zypp_desk/pages/sources_card.py:601
 #: zypp_desk/pages/sources_card.py:644 zypp_desk/pages/updates.py:2981
 #: zypp_desk/pages/websources.py:500
 msgid "Installed"
@@ -16670,7 +16670,7 @@ msgstr[1] ""
 msgid "Open a file of another computer"
 msgstr "Abrir un archivo de otro ordenador"
 
-#: zypp_desk/pages/migrate.py:923 zypp_desk/pages/scripts.py:698
+#: zypp_desk/pages/migrate.py:923 zypp_desk/pages/scripts.py:790
 msgid "All files (*)"
 msgstr "Todos los archivos (*)"
 
@@ -19034,7 +19034,7 @@ msgstr[1] "Has protegido {names}. Para quitarlos, primero deja de protegerlos."
 msgid "Removing takes the program away from the computer. Your documents stay."
 msgstr "Quitar elimina el programa del ordenador. Tus documentos se quedan."
 
-#: zypp_desk/pages/plan.py:704 zypp_desk/pages/scripts.py:200
+#: zypp_desk/pages/plan.py:704 zypp_desk/pages/scripts.py:242
 #, python-brace-format
 msgid "Uninstall {name}?"
 msgstr "¿Desinstalar {name}?"
@@ -19592,7 +19592,7 @@ msgstr ""
 "Programas que no son paquetes RPM ni Flatpak: se instalan con un instalador "
 "propio. Abre su página: dónde están, cuánto ocupan, y quitarlos."
 
-#: zypp_desk/pages/programs.py:377 zypp_desk/pages/scripts.py:357
+#: zypp_desk/pages/programs.py:377 zypp_desk/pages/scripts.py:406
 msgid "Run an installer…"
 msgstr "Ejecutar un instalador…"
 
@@ -22250,66 +22250,90 @@ msgstr ""
 msgid "it could not be moved to the trash"
 msgstr "no se ha podido mover a la papelera"
 
-#: zypp_desk/pages/scripts.py:110
+#: zypp_desk/pages/scripts.py:89
+msgid "a file that starts it"
+msgstr "un archivo que lo abre"
+
+#: zypp_desk/pages/scripts.py:89
+msgid "the file it was unpacked from"
+msgstr "el archivo del que se sacó"
+
+#: zypp_desk/pages/scripts.py:90
+msgid "a library it uses"
+msgstr "la biblioteca que usa"
+
+#: zypp_desk/pages/scripts.py:90
+msgid "a link to it"
+msgstr "un enlace hacia aquí"
+
+#: zypp_desk/pages/scripts.py:91
+msgid "tells the computer where its library is"
+msgstr "le dice dónde está su biblioteca"
+
+#: zypp_desk/pages/scripts.py:141
 msgid "Its folder, with everything inside it"
 msgstr "Su carpeta, con todo lo que hay dentro"
 
-#: zypp_desk/pages/scripts.py:117 zypp_desk/pages/scripts.py:908
+#: zypp_desk/pages/scripts.py:146
+msgid "The command itself"
+msgstr "La orden en sí"
+
+#: zypp_desk/pages/scripts.py:156 zypp_desk/pages/scripts.py:1000
 #, python-brace-format
 msgid "{n} menu entry"
 msgid_plural "{n} menu entries"
 msgstr[0] "{n} entrada del menú"
 msgstr[1] "{n} entradas del menú"
 
-#: zypp_desk/pages/scripts.py:122
+#: zypp_desk/pages/scripts.py:161
 #, python-brace-format
 msgid "{n} shortcut on the desktop"
 msgid_plural "{n} shortcuts on the desktop"
 msgstr[0] "{n} acceso directo en el escritorio"
 msgstr[1] "{n} accesos directos en el escritorio"
 
-#: zypp_desk/pages/scripts.py:126
+#: zypp_desk/pages/scripts.py:165
 #, python-brace-format
 msgid "{n} icon"
 msgid_plural "{n} icons"
 msgstr[0] "{n} icono"
 msgstr[1] "{n} iconos"
 
-#: zypp_desk/pages/scripts.py:127
+#: zypp_desk/pages/scripts.py:166
 msgid "The pictures of its menu entries and of its files, in several sizes"
 msgstr ""
 "Las imágenes de sus entradas del menú y de sus archivos, en varios tamaños"
 
-#: zypp_desk/pages/scripts.py:131
+#: zypp_desk/pages/scripts.py:170
 #, python-brace-format
 msgid "{n} file type"
 msgid_plural "{n} file types"
 msgstr[0] "{n} tipo de archivo"
 msgstr[1] "{n} tipos de archivo"
 
-#: zypp_desk/pages/scripts.py:132
+#: zypp_desk/pages/scripts.py:171
 msgid "What tells the computer which program opens its files"
 msgstr "Lo que dice al ordenador qué programa abre sus archivos"
 
-#: zypp_desk/pages/scripts.py:135
+#: zypp_desk/pages/scripts.py:177
 #, python-brace-format
 msgid "{n} more thing it created"
 msgid_plural "{n} more things it created"
 msgstr[0] "{n} elemento más que creó"
 msgstr[1] "{n} elementos más que creó"
 
-#: zypp_desk/pages/scripts.py:136
+#: zypp_desk/pages/scripts.py:178
 msgid "Zypp Desk noted it when it ran the installer"
 msgstr "Zypp Desk lo anotó cuando ejecutó el instalador"
 
-#: zypp_desk/pages/scripts.py:173
+#: zypp_desk/pages/scripts.py:215
 #, python-brace-format
 msgid "(and {n} more, the same way)"
 msgid_plural "(and {n} more, the same way)"
 msgstr[0] "(y {n} más, de la misma manera)"
 msgstr[1] "(y {n} más, de la misma manera)"
 
-#: zypp_desk/pages/scripts.py:188
+#: zypp_desk/pages/scripts.py:230
 msgid ""
 "its own uninstaller runs as you, without the administrator password, in a "
 "terminal window where you can answer what it asks. When it ends, Zypp Desk "
@@ -22319,7 +22343,7 @@ msgstr ""
 "administrador, en una ventana de terminal donde puedes responder lo que te "
 "pregunte. Cuando termine, Zypp Desk volverá a mirar."
 
-#: zypp_desk/pages/scripts.py:191
+#: zypp_desk/pages/scripts.py:233
 msgid ""
 "its own uninstaller runs as you, without the administrator password, in the "
 "terminal below. Nobody can type there: if it asks something, it gets no "
@@ -22330,37 +22354,37 @@ msgstr ""
 "pregunta algo, no recibirá ninguna respuesta. Cuando termine, Zypp Desk "
 "volverá a mirar."
 
-#: zypp_desk/pages/scripts.py:194
+#: zypp_desk/pages/scripts.py:236
 #, python-brace-format
 msgid "Run its uninstaller (in {folder}, as you):"
 msgstr "Ejecutar su desinstalador (en {folder}, con tu usuario):"
 
-#: zypp_desk/pages/scripts.py:197
+#: zypp_desk/pages/scripts.py:239
 msgid "Move it to the trash instead:"
 msgstr "En lugar de eso, moverlo a la papelera:"
 
-#: zypp_desk/pages/scripts.py:198
+#: zypp_desk/pages/scripts.py:240
 msgid "Move it to the trash instead"
 msgstr "En lugar de eso, moverlo a la papelera"
 
-#: zypp_desk/pages/scripts.py:199
+#: zypp_desk/pages/scripts.py:241
 msgid "Run its uninstaller"
 msgstr "Ejecutar su desinstalador"
 
-#: zypp_desk/pages/scripts.py:208
+#: zypp_desk/pages/scripts.py:250
 msgid "Move it to the trash"
 msgstr "Moverlo a la papelera"
 
-#: zypp_desk/pages/scripts.py:210
+#: zypp_desk/pages/scripts.py:252
 #, python-brace-format
 msgid "Clean up what is left of {name}?"
 msgstr "¿Limpiar lo que queda del programa {name}?"
 
-#: zypp_desk/pages/scripts.py:211
+#: zypp_desk/pages/scripts.py:253
 msgid "Move what is left to the trash"
 msgstr "Mover lo que queda a la papelera"
 
-#: zypp_desk/pages/scripts.py:212
+#: zypp_desk/pages/scripts.py:254
 msgid ""
 "its program is not there any more. Zypp Desk moves what is left to the "
 "trash, as you, without the administrator password. You can bring it back "
@@ -22370,12 +22394,12 @@ msgstr ""
 "usuario, sin la contraseña de administrador. Puedes recuperarlo de la "
 "papelera."
 
-#: zypp_desk/pages/scripts.py:215
+#: zypp_desk/pages/scripts.py:257
 #, python-brace-format
 msgid "Move {name} to the trash?"
 msgstr "¿Mover {name} a la papelera?"
 
-#: zypp_desk/pages/scripts.py:216
+#: zypp_desk/pages/scripts.py:258
 msgid ""
 "it has no uninstaller of its own, so Zypp Desk moves it to the trash, as "
 "you, without the administrator password. Nothing is deleted for good: you "
@@ -22388,17 +22412,17 @@ msgstr ""
 "hayas hecho con el programa y que hayas guardado en otros lugares no se "
 "tocan."
 
-#: zypp_desk/pages/scripts.py:230
+#: zypp_desk/pages/scripts.py:272
 #, python-brace-format
 msgid "Only empty folders are left of {name}"
 msgstr "Del programa {name} solo quedan carpetas vacías"
 
-#: zypp_desk/pages/scripts.py:232
+#: zypp_desk/pages/scripts.py:274
 #, python-brace-format
 msgid "{name} is installed for the whole computer"
 msgstr "{name} está instalado para todo el ordenador"
 
-#: zypp_desk/pages/scripts.py:234
+#: zypp_desk/pages/scripts.py:276
 msgid ""
 "removing it needs the administrator password, and Zypp Desk does not run "
 "other programs' uninstallers as the administrator. If you are sure, run "
@@ -22410,7 +22434,23 @@ msgstr ""
 "seguro, ejecuta estas órdenes en un terminal: sudo te pedirá la contraseña, "
 "y quizá el desinstalador te pregunte cosas."
 
-#: zypp_desk/pages/scripts.py:239
+#: zypp_desk/pages/scripts.py:281
+msgid ""
+"removing it needs the administrator password, and Zypp Desk does not delete "
+"other programs' files as the administrator. If you are sure, run these "
+"commands in a terminal: sudo asks for the password."
+msgstr ""
+"para quitarlo hace falta la contraseña de administrador, y Zypp Desk no "
+"borra archivos de otros programas como administrador. Si estás seguro, "
+"ejecuta estas órdenes en un terminal: sudo te pedirá la contraseña."
+
+#: zypp_desk/pages/scripts.py:284
+msgid ""
+"rm deletes for good: what the administrator deletes does not go to the trash."
+msgstr ""
+"rm borra definitivamente: lo que borra el administrador no va a la papelera."
+
+#: zypp_desk/pages/scripts.py:286
 msgid ""
 "removing it needs the administrator password, and Zypp Desk does not delete "
 "other programs' folders as the administrator. If you are sure, run these "
@@ -22420,7 +22460,7 @@ msgstr ""
 "borra carpetas de otros programas como administrador. Si estás seguro, "
 "ejecuta estas órdenes en un terminal: sudo te pedirá la contraseña."
 
-#: zypp_desk/pages/scripts.py:242
+#: zypp_desk/pages/scripts.py:289
 msgid ""
 "rm deletes for good: what the administrator deletes does not go to the "
 "trash. Look at the folder first."
@@ -22428,25 +22468,25 @@ msgstr ""
 "rm borra definitivamente: lo que borra el administrador no va a la papelera. "
 "Mira primero la carpeta."
 
-#: zypp_desk/pages/scripts.py:247
+#: zypp_desk/pages/scripts.py:295
 msgid "The commands to run in a terminal:"
 msgstr "Las órdenes que hay que ejecutar en un terminal:"
 
-#: zypp_desk/pages/scripts.py:249
+#: zypp_desk/pages/scripts.py:297
 msgid "Copy the commands"
 msgstr "Copiar las órdenes"
 
-#: zypp_desk/pages/scripts.py:254
+#: zypp_desk/pages/scripts.py:302
 #, python-brace-format
 msgid "In {folder}"
 msgstr "En {folder}"
 
-#: zypp_desk/pages/scripts.py:257
+#: zypp_desk/pages/scripts.py:305
 #, python-brace-format
 msgid "inside there is {file}, its installer"
 msgstr "dentro está {file}, su instalador"
 
-#: zypp_desk/pages/scripts.py:260
+#: zypp_desk/pages/scripts.py:308
 msgid ""
 "the installer runs as you, without the administrator password, in a terminal "
 "window where you can answer what it asks. Zypp Desk notes what it creates "
@@ -22457,7 +22497,7 @@ msgstr ""
 "Desk anota qué crea (carpetas y entradas del menú) para poder quitarlo "
 "después."
 
-#: zypp_desk/pages/scripts.py:264
+#: zypp_desk/pages/scripts.py:312
 msgid ""
 "the installer runs as you, without the administrator password, in the "
 "terminal below. Nobody can type there: if it asks something, it gets no "
@@ -22469,36 +22509,36 @@ msgstr ""
 "recibirá ninguna respuesta. Zypp Desk anota qué crea (carpetas y entradas "
 "del menú) para poder quitarlo después."
 
-#: zypp_desk/pages/scripts.py:269
+#: zypp_desk/pages/scripts.py:317
 #, python-brace-format
 msgid "Zypp Desk unpacks {file} into {folder}"
 msgstr "Zypp Desk desempaqueta {file} en {folder}"
 
-#: zypp_desk/pages/scripts.py:271
+#: zypp_desk/pages/scripts.py:319
 #, python-brace-format
 msgid "{command}   (in the unpacked folder, as you)"
 msgstr "{command}   (en la carpeta desempaquetada, con tu usuario)"
 
-#: zypp_desk/pages/scripts.py:273
+#: zypp_desk/pages/scripts.py:321
 #, python-brace-format
 msgid "Zypp Desk copies {file} into {folder} and lets it run"
 msgstr "Zypp Desk copia {file} en {folder} y le da permiso para ejecutarse"
 
-#: zypp_desk/pages/scripts.py:275
+#: zypp_desk/pages/scripts.py:323
 #, python-brace-format
 msgid "{command}   (in that folder, as you)"
 msgstr "{command}   (en esa carpeta, con tu usuario)"
 
-#: zypp_desk/pages/scripts.py:277
+#: zypp_desk/pages/scripts.py:325
 #, python-brace-format
 msgid "{command}   (in {folder}, as you)"
 msgstr "{command}   (en {folder}, con tu usuario)"
 
-#: zypp_desk/pages/scripts.py:279
+#: zypp_desk/pages/scripts.py:327
 msgid "Run this installer?"
 msgstr "¿Ejecutar este instalador?"
 
-#: zypp_desk/pages/scripts.py:281
+#: zypp_desk/pages/scripts.py:329
 msgid ""
 "It is not signed: nobody confirms who made it. Run it only if you downloaded "
 "it from the program's own website."
@@ -22506,15 +22546,15 @@ msgstr ""
 "No está firmado: nadie confirma quién lo ha hecho. Ejecútalo solo si lo has "
 "descargado de la web del propio programa."
 
-#: zypp_desk/pages/scripts.py:284
+#: zypp_desk/pages/scripts.py:332
 msgid "Run the installer"
 msgstr "Ejecutar el instalador"
 
-#: zypp_desk/pages/scripts.py:303
+#: zypp_desk/pages/scripts.py:351
 msgid "It has ended"
 msgstr "Ya ha terminado"
 
-#: zypp_desk/pages/scripts.py:305
+#: zypp_desk/pages/scripts.py:353
 msgid ""
 "Zypp Desk waits for the terminal window to close. If it has already closed, "
 "or never opened, press here."
@@ -22522,22 +22562,23 @@ msgstr ""
 "Zypp Desk espera a que se cierre la ventana del terminal. Si ya se ha "
 "cerrado, o no se ha llegado a abrir, pulsa aquí."
 
-#: zypp_desk/pages/scripts.py:338
+#: zypp_desk/pages/scripts.py:386
 msgid ""
 "Programs that are not RPM packages or Flatpaks: they install with their own "
-"installer (a .sh, a .run, a .tgz with install.pl). Zypp Desk cannot update "
-"them, but it tells you where they are and how much room they take, and it "
-"can remove them."
+"installer (a .sh, a .run, a .tgz with install.pl), or were copied into place "
+"by hand. Zypp Desk cannot update them, but it tells you where they are and "
+"how much room they take, and it can remove them."
 msgstr ""
 "Programas que no son paquetes RPM ni Flatpak: se instalan con su propio "
-"instalador (un .sh, un .run, un .tgz con install.pl). Zypp Desk no puede "
-"actualizarlos, pero te dice dónde están, cuánto ocupan y puede quitarlos."
+"instalador (un .sh, un .run, un .tgz con install.pl) o se han copiado a mano "
+"en su sitio. Zypp Desk no puede actualizarlos, pero te dice dónde están, "
+"cuánto ocupan y puede quitarlos."
 
-#: zypp_desk/pages/scripts.py:348 zypp_desk/pages/scripts.py:377
+#: zypp_desk/pages/scripts.py:397 zypp_desk/pages/scripts.py:426
 msgid "Looking for them…"
 msgstr "Buscándolos…"
 
-#: zypp_desk/pages/scripts.py:358
+#: zypp_desk/pages/scripts.py:407
 msgid ""
 "Choose the installer of a program you downloaded (a .sh, a .run, or a .tgz "
 "or .zip with one inside). Zypp Desk asks first, then runs it at once, as "
@@ -22549,25 +22590,25 @@ msgstr ""
 "lo ejecuta enseguida, con tu usuario, en una ventana de terminal (no es un "
 "cambio preparado), y anota qué crea."
 
-#: zypp_desk/pages/scripts.py:396
+#: zypp_desk/pages/scripts.py:445
 #, python-brace-format
 msgid "Zypp Desk could not look for them: {error}"
 msgstr "Zypp Desk no ha podido buscarlos: {error}"
 
-#: zypp_desk/pages/scripts.py:432
+#: zypp_desk/pages/scripts.py:481
 msgid "Left behind"
 msgstr "Restos"
 
-#: zypp_desk/pages/scripts.py:435
+#: zypp_desk/pages/scripts.py:484
 msgid "Menu entries and folders of programs that are not there any more."
 msgstr "Entradas del menú y carpetas de programas que ya no están."
 
-#: zypp_desk/pages/scripts.py:446
+#: zypp_desk/pages/scripts.py:495
 #, python-brace-format
 msgid "{folder} · in your folder, without the administrator password"
 msgstr "{folder} · en tu carpeta, sin contraseña de administrador"
 
-#: zypp_desk/pages/scripts.py:449
+#: zypp_desk/pages/scripts.py:498
 #, python-brace-format
 msgid ""
 "{folder} · for the whole computer: removing it needs the administrator "
@@ -22576,45 +22617,99 @@ msgstr ""
 "{folder} · para todo el ordenador: para quitarlo hace falta la contraseña de "
 "administrador"
 
-#: zypp_desk/pages/scripts.py:455
+#: zypp_desk/pages/scripts.py:505
+msgid "with what goes with it"
+msgstr "con lo que va con él"
+
+#: zypp_desk/pages/scripts.py:508
+msgid "From"
+msgstr "De dónde viene"
+
+#: zypp_desk/pages/scripts.py:508
+#, python-brace-format
+msgid "{origin} (the program itself says so)"
+msgstr "{origin} (lo dice el mismo programa)"
+
+#: zypp_desk/pages/scripts.py:511
+msgid "Watch out"
+msgstr "Ojo"
+
+#: zypp_desk/pages/scripts.py:511
+#, python-brace-format
+msgid ""
+"the package {package} has a program with the same name ({file}): this one is "
+"a separate copy"
+msgstr ""
+"el paquete {package} lleva un programa con el mismo nombre ({file}): este es "
+"una copia aparte"
+
+#: zypp_desk/pages/scripts.py:520
+msgid "Goes with"
+msgstr "Va con"
+
+#: zypp_desk/pages/scripts.py:523
 #, python-brace-format
 msgid "{n} entry ({names})"
 msgid_plural "{n} entries ({names})"
 msgstr[0] "{n} entrada ({names})"
 msgstr[1] "{n} entradas ({names})"
 
-#: zypp_desk/pages/scripts.py:460
+#: zypp_desk/pages/scripts.py:526
+#, python-brace-format
+msgid "none: it starts in a terminal with the command {command}"
+msgstr "ninguno: se abre en el terminal con la orden {command}"
+
+#: zypp_desk/pages/scripts.py:529
+#, python-brace-format
+msgid "none: it starts with the command {command}"
+msgstr "ninguno: se abre con la orden {command}"
+
+#: zypp_desk/pages/scripts.py:531
+#, python-brace-format
+msgid "none: it starts with {file}"
+msgstr "ninguno: se abre con {file}"
+
+#: zypp_desk/pages/scripts.py:535
 msgid "also on the desktop"
 msgstr "también en el escritorio"
 
-#: zypp_desk/pages/scripts.py:464
+#: zypp_desk/pages/scripts.py:539
 #, python-brace-format
 msgid "yes: {file}, from the program itself"
 msgstr "sí: {file}, del propio programa"
 
-#: zypp_desk/pages/scripts.py:466
+#: zypp_desk/pages/scripts.py:541
 msgid "none: Zypp Desk can move it to the trash"
 msgstr "ninguno: Zypp Desk puede moverlo a la papelera"
 
-#: zypp_desk/pages/scripts.py:469
+#: zypp_desk/pages/scripts.py:545
 msgid "Uninstaller"
 msgstr "Desinstalador"
 
-#: zypp_desk/pages/scripts.py:474
+#: zypp_desk/pages/scripts.py:550
 #, python-brace-format
 msgid "by Zypp Desk on {date}, from {file}"
 msgstr "por Zypp Desk el {date}, desde {file}"
 
-#: zypp_desk/pages/scripts.py:516
+#: zypp_desk/pages/scripts.py:572
+msgid "A loose command: it belongs to no package and has no menu entry"
+msgstr ""
+"Una orden suelta: no es de ningún paquete y no tiene entrada en el menú"
+
+#: zypp_desk/pages/scripts.py:573
+msgid "A folder with a program, without a menu entry"
+msgstr "Una carpeta con un programa, sin entrada en el menú"
+
+#: zypp_desk/pages/scripts.py:594
 msgid "Open its folder"
 msgstr "Abrir su carpeta"
 
-#: zypp_desk/pages/scripts.py:518
+#: zypp_desk/pages/scripts.py:596
 #, python-brace-format
 msgid "Show {folder} in the file manager"
 msgstr "Muestra {folder} en el gestor de archivos"
 
-#: zypp_desk/pages/scripts.py:547
+#: zypp_desk/pages/scripts.py:626
 #, python-brace-format
 msgid ""
 "Only empty folders are left in {folder}. It is for the whole computer: "
@@ -22623,7 +22718,7 @@ msgstr ""
 "En {folder} solo quedan carpetas vacías. Es para todo el ordenador: para "
 "quitarlo hace falta la contraseña de administrador."
 
-#: zypp_desk/pages/scripts.py:551
+#: zypp_desk/pages/scripts.py:630
 #, python-brace-format
 msgid "Its program is not in {folder} any more: only its menu entry is left."
 msgid_plural ""
@@ -22632,33 +22727,35 @@ msgstr[0] "Su programa ya no está en {folder}: solo queda su entrada del menú.
 msgstr[1] ""
 "Su programa ya no está en {folder}: solo quedan sus {n} entradas del menú."
 
-#: zypp_desk/pages/scripts.py:576
+#: zypp_desk/pages/scripts.py:655
 msgid "No other"
 msgstr "Ningún otro"
 
-#: zypp_desk/pages/scripts.py:576
+#: zypp_desk/pages/scripts.py:655
 msgid "None found"
 msgstr "No se ha encontrado ninguno"
 
-#: zypp_desk/pages/scripts.py:577
+#: zypp_desk/pages/scripts.py:656
 msgid ""
-"Zypp Desk looks in your folder, /opt and /usr/local, and at the menu entries "
-"that belong to no package."
+"Zypp Desk looks in your folder (also ~/bin and ~/.local/bin), /opt and /usr/"
+"local, and at the menu entries that belong to no package. Text scripts do "
+"not show here: they are your own, not installed programs."
 msgstr ""
-"Zypp Desk mira en tu carpeta, /opt y /usr/local, y las entradas del menú que "
-"no son de ningún paquete."
+"Zypp Desk mira en tu carpeta (también ~/bin y ~/.local/bin), /opt y /usr/"
+"local, y las entradas del menú que no son de ningún paquete. Los scripts de "
+"texto no salen aquí: son tuyos, no programas instalados."
 
-#: zypp_desk/pages/scripts.py:611
+#: zypp_desk/pages/scripts.py:698
 msgid "Wait until the installer or uninstaller that is running now ends."
 msgstr ""
 "Espera a que termine el instalador o el desinstalador que se está ejecutando "
 "ahora."
 
-#: zypp_desk/pages/scripts.py:620
+#: zypp_desk/pages/scripts.py:707
 msgid "How to remove it…"
 msgstr "Cómo quitarlo…"
 
-#: zypp_desk/pages/scripts.py:621
+#: zypp_desk/pages/scripts.py:708
 #, python-brace-format
 msgid ""
 "{name} is installed for the whole computer: removing it needs the "
@@ -22669,11 +22766,11 @@ msgstr ""
 "falta la contraseña de administrador, que Zypp Desk no usa para esto. Zypp "
 "Desk te muestra las órdenes que tienes que ejecutar en un terminal."
 
-#: zypp_desk/pages/scripts.py:625 zypp_desk/pages/scripts.py:629
+#: zypp_desk/pages/scripts.py:712 zypp_desk/pages/scripts.py:716
 msgid "Uninstall it…"
 msgstr "Desinstalarlo…"
 
-#: zypp_desk/pages/scripts.py:626
+#: zypp_desk/pages/scripts.py:713
 #, python-brace-format
 msgid ""
 "Runs the uninstaller of {name} ({file}) at once, as you, in the terminal "
@@ -22685,7 +22782,7 @@ msgstr ""
 "pregunta. No es un cambio preparado. La pregunta también ofrece moverlo a la "
 "papelera en lugar de eso."
 
-#: zypp_desk/pages/scripts.py:630
+#: zypp_desk/pages/scripts.py:717
 #, python-brace-format
 msgid ""
 "Runs the uninstaller of {name} ({file}) at once, as you, in a terminal "
@@ -22697,11 +22794,11 @@ msgstr ""
 "cambio preparado. La pregunta también ofrece moverlo a la papelera en lugar "
 "de eso."
 
-#: zypp_desk/pages/scripts.py:634
+#: zypp_desk/pages/scripts.py:721
 msgid "Move what is left to the trash…"
 msgstr "Mover lo que queda a la papelera…"
 
-#: zypp_desk/pages/scripts.py:635
+#: zypp_desk/pages/scripts.py:722
 #, python-brace-format
 msgid ""
 "Moves the menu entries and icons left by {name} to the trash at once, as "
@@ -22712,11 +22809,22 @@ msgstr ""
 "dejado el programa {name}, con tu usuario, después de una pregunta (no es un "
 "cambio preparado). Puedes recuperarlos de la papelera."
 
-#: zypp_desk/pages/scripts.py:637
+#: zypp_desk/pages/scripts.py:725 zypp_desk/pages/scripts.py:729
 msgid "Move it to the trash…"
 msgstr "Moverlo a la papelera…"
 
-#: zypp_desk/pages/scripts.py:638
+#: zypp_desk/pages/scripts.py:726
+#, python-brace-format
+msgid ""
+"{name} has no uninstaller of its own: Zypp Desk moves it, and what goes with "
+"it, to the trash at once, as you, after a question (it is not a prepared "
+"change). You can bring them back from the trash."
+msgstr ""
+"El programa {name} no tiene desinstalador propio: Zypp Desk lo mueve "
+"enseguida a la papelera, con lo que va con él, con tu usuario, después de "
+"una pregunta (no es un cambio preparado). Puedes recuperarlos de la papelera."
+
+#: zypp_desk/pages/scripts.py:730
 #, python-brace-format
 msgid ""
 "{name} has no uninstaller of its own: Zypp Desk moves its folder, menu "
@@ -22728,11 +22836,11 @@ msgstr ""
 "usuario, después de una pregunta (no es un cambio preparado). Puedes "
 "recuperarlos de la papelera."
 
-#: zypp_desk/pages/scripts.py:649
+#: zypp_desk/pages/scripts.py:741
 msgid "The commands are copied: paste them in a terminal."
 msgstr "Se han copiado las órdenes: pégalas en un terminal."
 
-#: zypp_desk/pages/scripts.py:665
+#: zypp_desk/pages/scripts.py:757
 #, python-brace-format
 msgid ""
 "Zypp Desk found nothing of {name} in your folder that it can move to the "
@@ -22741,47 +22849,47 @@ msgstr ""
 "Zypp Desk no ha encontrado nada del programa {name} en tu carpeta que pueda "
 "mover a la papelera."
 
-#: zypp_desk/pages/scripts.py:673
+#: zypp_desk/pages/scripts.py:765
 #, python-brace-format
 msgid "Moving {name} to the trash…"
 msgstr "Moviendo {name} a la papelera…"
 
-#: zypp_desk/pages/scripts.py:683
+#: zypp_desk/pages/scripts.py:775
 #, python-brace-format
 msgid "{name}: {n} thing moved to the trash."
 msgid_plural "{name}: {n} things moved to the trash."
 msgstr[0] "{name}: se ha movido {n} elemento a la papelera."
 msgstr[1] "{name}: se han movido {n} elementos a la papelera."
 
-#: zypp_desk/pages/scripts.py:686
+#: zypp_desk/pages/scripts.py:778
 msgid "These could not be moved to the trash:"
 msgstr "Estos elementos no se han podido mover a la papelera:"
 
-#: zypp_desk/pages/scripts.py:697
+#: zypp_desk/pages/scripts.py:789
 msgid "Choose the installer"
 msgstr "Elegir el instalador"
 
-#: zypp_desk/pages/scripts.py:698
+#: zypp_desk/pages/scripts.py:790
 #, python-brace-format
 msgid "Installers ({patterns})"
 msgstr "Instaladores ({patterns})"
 
-#: zypp_desk/pages/scripts.py:706
+#: zypp_desk/pages/scripts.py:798
 #, python-brace-format
 msgid "Looking inside {file}…"
 msgstr "Mirando qué hay dentro de {file}…"
 
-#: zypp_desk/pages/scripts.py:715 zypp_desk/pages/scripts.py:719
-#: zypp_desk/pages/scripts.py:724 zypp_desk/pages/scripts.py:740
+#: zypp_desk/pages/scripts.py:807 zypp_desk/pages/scripts.py:811
+#: zypp_desk/pages/scripts.py:816 zypp_desk/pages/scripts.py:832
 msgid "Run an installer"
 msgstr "Ejecutar un instalador"
 
-#: zypp_desk/pages/scripts.py:715
+#: zypp_desk/pages/scripts.py:807
 #, python-brace-format
 msgid "{file} could not be read: {error}"
 msgstr "No se ha podido leer {file}: {error}"
 
-#: zypp_desk/pages/scripts.py:720
+#: zypp_desk/pages/scripts.py:812
 #, python-brace-format
 msgid ""
 "Zypp Desk found no installer in {file}. It looks for install.sh, install.pl, "
@@ -22790,49 +22898,49 @@ msgstr ""
 "Zypp Desk no ha encontrado ningún instalador en {file}. Busca install.sh, "
 "install.pl, setup.sh, o un archivo .run o .bin."
 
-#: zypp_desk/pages/scripts.py:724
+#: zypp_desk/pages/scripts.py:816
 #, python-brace-format
 msgid "Zypp Desk does not know how to run {file}."
 msgstr "Zypp Desk no sabe cómo ejecutar {file}."
 
-#: zypp_desk/pages/scripts.py:732
+#: zypp_desk/pages/scripts.py:824
 msgid "Preparing the installer…"
 msgstr "Preparando el instalador…"
 
-#: zypp_desk/pages/scripts.py:740
+#: zypp_desk/pages/scripts.py:832
 #, python-brace-format
 msgid "The installer could not be prepared: {error}"
 msgstr "No se ha podido preparar el instalador: {error}"
 
-#: zypp_desk/pages/scripts.py:752
+#: zypp_desk/pages/scripts.py:844
 msgid "It has ended."
 msgstr "Ha terminado."
 
-#: zypp_desk/pages/scripts.py:753
+#: zypp_desk/pages/scripts.py:845
 #, python-brace-format
 msgid "It has ended with an error (code {code})."
 msgstr "Ha terminado con un error (código {code})."
 
-#: zypp_desk/pages/scripts.py:754
+#: zypp_desk/pages/scripts.py:846
 msgid "Press Enter to close this window."
 msgstr "Pulsa Intro para cerrar esta ventana."
 
-#: zypp_desk/pages/scripts.py:765
+#: zypp_desk/pages/scripts.py:857
 #, python-brace-format
 msgid "The terminal window could not be opened: {error}"
 msgstr "No se ha podido abrir la ventana del terminal: {error}"
 
-#: zypp_desk/pages/scripts.py:775
+#: zypp_desk/pages/scripts.py:867
 #, python-brace-format
 msgid "Installer of {name}"
 msgstr "Instalador del programa {name}"
 
-#: zypp_desk/pages/scripts.py:775
+#: zypp_desk/pages/scripts.py:867
 #, python-brace-format
 msgid "Uninstaller of {name}"
 msgstr "Desinstalador del programa {name}"
 
-#: zypp_desk/pages/scripts.py:821
+#: zypp_desk/pages/scripts.py:913
 #, python-brace-format
 msgid ""
 "The installer {file} is running in the terminal below, where nobody can "
@@ -22843,7 +22951,7 @@ msgstr ""
 "puede escribir: si pregunta algo, no recibirá ninguna respuesta. Cuando "
 "termine, Zypp Desk anotará lo que ha creado."
 
-#: zypp_desk/pages/scripts.py:824
+#: zypp_desk/pages/scripts.py:916
 #, python-brace-format
 msgid ""
 "The uninstaller of {name} is running in the terminal below, where nobody can "
@@ -22852,7 +22960,7 @@ msgstr ""
 "El desinstalador del programa {name} se está ejecutando en el terminal de "
 "abajo, donde nadie puede escribir. Cuando termine, Zypp Desk volverá a mirar."
 
-#: zypp_desk/pages/scripts.py:827
+#: zypp_desk/pages/scripts.py:919
 #, python-brace-format
 msgid ""
 "The installer {file} is running in its own window. Answer its questions "
@@ -22861,7 +22969,7 @@ msgstr ""
 "El instalador {file} se está ejecutando en una ventana propia. Responde allí "
 "lo que te pregunte; cuando termine, Zypp Desk anotará qué ha creado."
 
-#: zypp_desk/pages/scripts.py:830
+#: zypp_desk/pages/scripts.py:922
 #, python-brace-format
 msgid ""
 "The uninstaller of {name} is running in its own window. When it ends, Zypp "
@@ -22870,48 +22978,48 @@ msgstr ""
 "El desinstalador del programa {name} se está ejecutando en una ventana "
 "propia. Cuando termine, Zypp Desk volverá a mirar."
 
-#: zypp_desk/pages/scripts.py:833
+#: zypp_desk/pages/scripts.py:925
 msgid "If its window has already closed, press “It has ended”."
 msgstr "Si su ventana ya se ha cerrado, pulsa «Ya ha terminado»."
 
-#: zypp_desk/pages/scripts.py:873
+#: zypp_desk/pages/scripts.py:965
 #, python-brace-format
 msgid "The window of the uninstaller of {name} closed before it ended."
 msgstr ""
 "La ventana del desinstalador del programa {name} se ha cerrado antes de que "
 "terminara."
 
-#: zypp_desk/pages/scripts.py:875
+#: zypp_desk/pages/scripts.py:967
 #, python-brace-format
 msgid "The uninstaller of {name} ended with an error (code {code})."
 msgstr ""
 "El desinstalador del programa {name} ha terminado con un error (código "
 "{code})."
 
-#: zypp_desk/pages/scripts.py:878
+#: zypp_desk/pages/scripts.py:970
 #, python-brace-format
 msgid "The uninstaller of {name} has ended."
 msgstr "El desinstalador del programa {name} ha terminado."
 
-#: zypp_desk/pages/scripts.py:893
+#: zypp_desk/pages/scripts.py:985
 #, python-brace-format
 msgid "What the installer created could not be noted: {error}"
 msgstr "No se ha podido anotar qué ha creado el instalador: {error}"
 
-#: zypp_desk/pages/scripts.py:902
+#: zypp_desk/pages/scripts.py:994
 msgid "The installer's window closed before it ended."
 msgstr "La ventana del instalador se ha cerrado antes de que terminara."
 
-#: zypp_desk/pages/scripts.py:904
+#: zypp_desk/pages/scripts.py:996
 #, python-brace-format
 msgid "The installer ended with an error (code {code})."
 msgstr "El instalador ha terminado con un error (código {code})."
 
-#: zypp_desk/pages/scripts.py:906
+#: zypp_desk/pages/scripts.py:998
 msgid "The installer has ended."
 msgstr "El instalador ha terminado."
 
-#: zypp_desk/pages/scripts.py:911
+#: zypp_desk/pages/scripts.py:1003
 #, python-brace-format
 msgid "Zypp Desk noted {n} thing it created ({what}): it can remove it later."
 msgid_plural ""
@@ -22923,7 +23031,7 @@ msgstr[1] ""
 "Zypp Desk ha anotado {n} elementos que ha creado ({what}): podrá quitarlos "
 "más adelante."
 
-#: zypp_desk/pages/scripts.py:915
+#: zypp_desk/pages/scripts.py:1007
 msgid "Nothing new appeared in your folder, the menu or /opt."
 msgstr "No ha aparecido nada nuevo en tu carpeta, en el menú ni en /opt."
 
@@ -30404,25 +30512,25 @@ msgstr "ha fallado un script de RPM"
 msgid "see 'man zypper', EXIT CODES"
 msgstr "mira «man zypper», apartado EXIT CODES"
 
-#: zypp_desk/scripts.py:1044
+#: zypp_desk/scripts.py:1047
 msgid "the archive has too many files to be an installer"
 msgstr "el archivo comprimido tiene demasiados archivos para ser un instalador"
 
-#: zypp_desk/scripts.py:1079 zypp_desk/scripts.py:1134
+#: zypp_desk/scripts.py:1082 zypp_desk/scripts.py:1137
 #, python-brace-format
 msgid "it would write outside its own folder: {name}"
 msgstr "escribiría fuera de su propia carpeta: {name}"
 
-#: zypp_desk/scripts.py:1099 zypp_desk/scripts.py:1119
+#: zypp_desk/scripts.py:1102 zypp_desk/scripts.py:1122
 msgid "the archive is too big to be an installer"
 msgstr "el archivo comprimido es demasiado grande para ser un instalador"
 
-#: zypp_desk/scripts.py:1154
+#: zypp_desk/scripts.py:1157
 #, python-brace-format
 msgid "Zypp Desk does not know how to run {file}"
 msgstr "Zypp Desk no sabe cómo ejecutar {file}"
 
-#: zypp_desk/scripts.py:1285
+#: zypp_desk/scripts.py:1289
 msgid "it is not inside your folder"
 msgstr "no está dentro de tu carpeta"
 
@@ -32395,11 +32503,11 @@ msgid_plural "{n} Flatpak changes"
 msgstr[0] "{n} cambio de Flatpak"
 msgstr[1] "{n} cambios de Flatpak"
 
-#: zypp_desk/ui.py:198
+#: zypp_desk/ui.py:208
 msgid "What this window says"
 msgstr "Lo que dice esta ventana"
 
-#: zypp_desk/ui.py:393
+#: zypp_desk/ui.py:403
 msgid "Drag to give the list or the card more room."
 msgstr "Arrastra para dar más espacio a la lista o a la ficha."
 
@@ -32963,6 +33071,23 @@ msgstr ""
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Aquí solo se ejecuta zypper: «{word}» no es ninguna orden de zypper."
+
+#~ msgid ""
+#~ "Programs that are not RPM packages or Flatpaks: they install with their "
+#~ "own installer (a .sh, a .run, a .tgz with install.pl). Zypp Desk cannot "
+#~ "update them, but it tells you where they are and how much room they take, "
+#~ "and it can remove them."
+#~ msgstr ""
+#~ "Programas que no son paquetes RPM ni Flatpak: se instalan con su propio "
+#~ "instalador (un .sh, un .run, un .tgz con install.pl). Zypp Desk no puede "
+#~ "actualizarlos, pero te dice dónde están, cuánto ocupan y puede quitarlos."
+
+#~ msgid ""
+#~ "Zypp Desk looks in your folder, /opt and /usr/local, and at the menu "
+#~ "entries that belong to no package."
+#~ msgstr ""
+#~ "Zypp Desk mira en tu carpeta, /opt y /usr/local, y las entradas del menú "
+#~ "que no son de ningún paquete."
 
 #, python-brace-format
 #~ msgid "This goes with it: it is part of it, or does nothing without it"

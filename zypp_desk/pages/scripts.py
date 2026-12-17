@@ -80,7 +80,34 @@ def _size_text(size):
 
 
 def _where(p, places):
-    return scripts.home_short(p["folder"], places.home) if p.get("folder") else "?"
+    path = p.get("folder") or p.get("cmd")
+    return scripts.home_short(path, places.home) if path else "?"
+
+
+def with_why(why):
+    """What a path that goes with a program is to it (loose.py)."""
+    return {"archive": _("the file it was unpacked from"), "launcher": _("a file that starts it"),
+            "link": _("a link to it"), "library": _("a library it uses"),
+            "ldconf": _("tells the computer where its library is")}.get(why, "")
+
+
+WITH_ICONS = {"archive": "package-x-generic|application-x-archive", "launcher": "application-x-desktop",
+              "link": "emblem-symbolic-link|inode-symlink", "library": "application-x-sharedlib|folder",
+              "ldconf": "text-x-generic|text-plain"}
+
+
+def with_items(p, places, outside_home=False):
+    """One item of a question for each path that goes with the program: (icon, path, what it is · size). With
+    outside_home, only those the commands for the whole computer remove (what is in your folder stays)."""
+    out = []
+    for w in p.get("with", []):
+        if outside_home and scripts.under(w["path"], places.home):
+            continue
+        detail = with_why(w["why"])
+        if w.get("size"):
+            detail += " · " + human_size(w["size"])
+        out.append((WITH_ICONS.get(w["why"], "document-new"), scripts.home_short(w["path"], places.home), detail))
+    return out
 
 
 def _visible(p):
@@ -90,6 +117,10 @@ def _visible(p):
 def _kind_of(path, p, places):
     if p.get("folder") and os.path.normpath(path) == os.path.normpath(p["folder"]):
         return "folder"
+    if p.get("cmd") and os.path.normpath(path) == os.path.normpath(p["cmd"]):
+        return "command"
+    if any(os.path.normpath(path) == os.path.normpath(w["path"]) for w in p.get("with", [])):
+        return "with"
     for kind, d in (("menu", places.app_dir), ("desktop", places.desktop_dir), ("icons", places.icons_dir),
                     ("mime", places.mime_dir)):
         if d is not None and scripts.under(path, d):
@@ -111,6 +142,14 @@ def trash_items(p, paths, places, size=None):
         if size is not None:
             detail += " · " + human_size(size)
         items.append(("folder", scripts.home_short(groups["folder"][0], places.home), detail))
+    if "command" in groups:
+        detail = _("The command itself")
+        if p.get("cmd"):
+            try:
+                detail += " · " + human_size(os.lstat(p["cmd"]).st_size)
+            except OSError:
+                pass
+        items.append(("utilities-terminal", scripts.home_short(groups["command"][0], places.home), detail))
     if "menu" in groups:
         n = len(groups["menu"])
         items.append(("application-x-desktop|application-menu",
@@ -130,6 +169,9 @@ def trash_items(p, paths, places, size=None):
         n = len(groups["mime"])
         items.append(("text-xml|application-xml", ngettext("{n} file type", "{n} file types", n).format(n=n),
                       _("What tells the computer which program opens its files"), short(groups["mime"])))
+    if "with" in groups:
+        gone = set(groups["with"])
+        items += [it for it, w in zip(with_items(p, places), p.get("with", [])) if os.path.normpath(w["path"]) in gone]
     if "other" in groups:
         n = len(groups["other"])
         items.append(("document-new", ngettext("{n} more thing it created", "{n} more things it created", n)
@@ -235,6 +277,11 @@ def system_question(p, places):
                   "uninstallers as the administrator. If you are sure, run these commands in a terminal: sudo asks "
                   "for the password, and the uninstaller may ask you things.")
         warning = None
+    elif p.get("kind") == "command":
+        means = _("removing it needs the administrator password, and Zypp Desk does not delete other programs' files "
+                  "as the administrator. If you are sure, run these commands in a terminal: sudo asks for the "
+                  "password.")
+        warning = _("rm deletes for good: what the administrator deletes does not go to the trash.")
     else:
         means = _("removing it needs the administrator password, and Zypp Desk does not delete other programs' "
                   "folders as the administrator. If you are sure, run these commands in a terminal: sudo asks for "
@@ -243,7 +290,8 @@ def system_question(p, places):
                     "folder first.")
     return title, dict(
         help_topic="expert",
-        icon_name="dialog-password|object-locked", items=[(program_qicon(p), p["name"], _where(p, places))],
+        icon_name="dialog-password|object-locked",
+        items=[(program_qicon(p), p["name"], _where(p, places)), *with_items(p, places, outside_home=True)],
         means=means, warning=warning, commands_=cmds, commands_title=_("The commands to run in a terminal:"),
         password=False, width=700,
         buttons=[("close", _("Close"), False), ("copy", _("Copy the commands"), True)])
@@ -336,8 +384,9 @@ class ScriptsPage(Page):
         lay.setContentsMargins(*PAGE_MARGINS)
         lay.setSpacing(10)
         self.intro = muted(_("Programs that are not RPM packages or Flatpaks: they install with their own "
-                             "installer (a .sh, a .run, a .tgz with install.pl). Zypp Desk cannot update them, but it "
-                             "tells you where they are and how much room they take, and it can remove them."), self)
+                             "installer (a .sh, a .run, a .tgz with install.pl), or were copied into place by hand. "
+                             "Zypp Desk cannot update them, but it tells you where they are and how much room they "
+                             "take, and it can remove them."), self)
         self.intro.setMaximumWidth(800)  # short lines, as in Settings
         lay.addWidget(self.intro)
         self.banner = _Banner(self)
@@ -450,10 +499,36 @@ class ScriptsPage(Page):
                                        "password").format(folder=where)))
         if p.get("folder"):
             rows.append((_("Size"), None))  # filled when du answers
+        elif p.get("size") is not None:
+            text = human_size(p["size"])
+            if p.get("with"):
+                text += " · " + _("with what goes with it")
+            rows.append((_("Size"), text))
+        if p.get("origin"):
+            rows.append((_("From"), _("{origin} (the program itself says so)").format(origin=p["origin"])))
+        if p.get("twin"):
+            pkg, path = p["twin"]
+            rows.append((_("Watch out"), _("the package {package} has a program with the same name ({file}): this "
+                                           "one is a separate copy").format(package=pkg, file=path)))
+        if p.get("with"):
+            parts = []
+            for w in p["with"]:
+                t = f"{scripts.home_short(w['path'], self.places.home)} ({with_why(w['why'])}"
+                if w.get("size", 0) >= (1 << 20):
+                    t += ", " + human_size(w["size"])
+                parts.append(t + ")")
+            rows.append((_("Goes with"), "; ".join(parts)))
         vis = _visible(p)
         if vis:
             text = ngettext("{n} entry ({names})", "{n} entries ({names})", len(vis)).format(
                 n=len(vis), names=", ".join(e["name"] for e in vis))
+        elif p.get("kind") == "command":
+            text = _("none: it starts in a terminal with the command {command}").format(
+                command=os.path.basename(p["cmd"]))
+        elif p.get("launcher") and p.get("launcher_is_link"):
+            text = _("none: it starts with the command {command}").format(command=os.path.basename(p["launcher"]))
+        elif p.get("launcher"):
+            text = _("none: it starts with {file}").format(file=os.path.basename(p["launcher"]))
         else:
             text = _("none")
         if p.get("desktop_copies"):
@@ -466,7 +541,8 @@ class ScriptsPage(Page):
             text = _("none: Zypp Desk can move it to the trash")
         else:
             text = _("none")
-        rows.append((_("Uninstaller"), text))
+        if p.get("kind") != "command":  # a single file: nothing to say about an uninstaller
+            rows.append((_("Uninstaller"), text))
         rec = p.get("recorded")
         if rec:
             when = QLocale().toString(QDateTime.fromSecsSinceEpoch(int(rec.get("finished") or rec.get("started")
@@ -492,7 +568,9 @@ class ScriptsPage(Page):
         tf.setPointSizeF(tf.pointSizeF() * 1.15)
         t.setFont(tf)
         v.addWidget(t)
-        sub = p.get("summary") or self._category(p)
+        sub = p.get("summary") or self._category(p) or {
+            "command": _("A loose command: it belongs to no package and has no menu entry"),
+            "folder": _("A folder with a program, without a menu entry")}.get(p.get("kind"), "")
         if sub:
             v.addWidget(label(sub, small=True, muted=True))
         v.addSpacing(6)
@@ -514,8 +592,9 @@ class ScriptsPage(Page):
         bv = QVBoxLayout()
         bv.setSpacing(6)
         b_open = QPushButton(_("Open its folder"), f)
-        b_open.setEnabled(bool(p.get("folder") and os.path.isdir(p["folder"])))
-        b_open.setToolTip(_("Show {folder} in the file manager").format(folder=_where(p, self.places)))
+        b_open.setEnabled(bool(self._folder_of(p)))
+        b_open.setToolTip(_("Show {folder} in the file manager").format(
+            folder=scripts.home_short(self._folder_of(p) or "?", self.places.home)))
         b_open.clicked.connect(lambda _c=False, x=p: self.open_folder(x))
         text, tip = self.remove_words(p)
         b_rm = QPushButton(text, f)
@@ -574,8 +653,9 @@ class ScriptsPage(Page):
         v = QVBoxLayout()
         v.setSpacing(2)
         v.addWidget(label(_("No other") if some else _("None found"), bold=True))
-        v.addWidget(label(_("Zypp Desk looks in your folder, /opt and /usr/local, and at the menu entries that "
-                            "belong to no package."), small=True, muted=True))
+        v.addWidget(label(_("Zypp Desk looks in your folder (also ~/bin and ~/.local/bin), /opt and /usr/local, "
+                            "and at the menu entries that belong to no package. Text scripts do not show here: they "
+                            "are your own, not installed programs."), small=True, muted=True))
         h.addLayout(v, 1)
         return f
 
@@ -596,9 +676,16 @@ class ScriptsPage(Page):
         return out
 
     # ------------------------------------------------------------ open, uninstall
+    @staticmethod
+    def _folder_of(p):
+        """The folder that "Open its folder" shows: the program's, or the one its command is in."""
+        f = p.get("folder") or (os.path.dirname(p["cmd"]) if p.get("cmd") else None)
+        return f if f and os.path.isdir(f) else None
+
     def open_folder(self, p):
-        if p.get("folder") and os.path.isdir(p["folder"]):
-            QDesktopServices.openUrl(QUrl.fromLocalFile(p["folder"]))
+        f = self._folder_of(p)
+        if f:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(f))
 
     def _say(self, text, kind="ok"):
         color = {"ok": GREEN, "warn": ORANGE, "info": BLUE}.get(kind, BLUE)
@@ -634,6 +721,11 @@ class ScriptsPage(Page):
             return _("Move what is left to the trash…"), _(
                 "Moves the menu entries and icons left by {name} to the trash at once, as you, after a question (it "
                 "is not a prepared change). You can bring them back from the trash.").format(name=name)
+        if p.get("kind"):
+            return _("Move it to the trash…"), _(
+                "{name} has no uninstaller of its own: Zypp Desk moves it, and what goes with it, to the trash at "
+                "once, as you, after a question (it is not a prepared change). You can bring them back from the "
+                "trash.").format(name=name)
         return _("Move it to the trash…"), _(
             "{name} has no uninstaller of its own: Zypp Desk moves its folder, menu entries and icons to the trash at "
             "once, as you, after a question (it is not a prepared change). You can bring them back from the "

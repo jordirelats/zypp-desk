@@ -61,8 +61,18 @@ def heading(text, scale=1.15, parent=None):
     return lbl
 
 
+class CappedLabel(QLabel):
+    """A label that a layout measures at the width it will really have. Qt's layouts ask a label how tall it is at
+    the whole width of the page, even when it has a maximum width (the intros: 800 px, short lines): at 800 px the
+    text takes more lines than they counted, and the room missing was taken from what came below it (the cards of
+    "Own installers" got 18 px less than they need, and their rows overlapped)."""
+
+    def heightForWidth(self, w):
+        return super().heightForWidth(min(w, self.maximumWidth()))
+
+
 def muted(text, parent=None, wrap=True):
-    lbl = QLabel(text, parent)
+    lbl = CappedLabel(text, parent)
     lbl.setWordWrap(wrap)
     lbl.setForegroundRole(lbl.foregroundRole())
     lbl.setStyleSheet("color: palette(placeholder-text);")

@@ -26,6 +26,7 @@ zypp_desk/i18n.py
 zypp_desk/keys.py
 zypp_desk/langcheck.py
 zypp_desk/localrpm.py
+zypp_desk/loose.py
 zypp_desk/mainwindow.py
 zypp_desk/migrate.py
 zypp_desk/mirrors.py
