@@ -89,6 +89,7 @@ zypp_desk/protect.py
 zypp_desk/question.py
 zypp_desk/remote.py
 zypp_desk/repocheck.py
+zypp_desk/repocontents.py
 zypp_desk/repoprio.py
 zypp_desk/repostate.py
 zypp_desk/routine.py

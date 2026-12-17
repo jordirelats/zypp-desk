@@ -333,11 +333,11 @@ class ProgramsPage(Page):
                 icon("folder" if r["url"].startswith(("dir:", "file:", "/")) else "repository"), r["name"],
                 lambda r=r: self.open_repo(r))
 
-    def open_repo(self, r):
-        """Every package of a repository in the list, enabled or not; the field above looks in it."""
+    def open_repo(self, r, name=""):
+        """Every package of a repository in the list, enabled or not; the field above looks in it (for name)."""
         self.list_repo = r
         self.term.blockSignals(True)
-        self.term.clear()
+        self.term.setText(name)
         self.term.blockSignals(False)
         self.open_list("repo")
 
@@ -446,20 +446,8 @@ class ProgramsPage(Page):
 
         self.kind_menu, self.kind_group = radio(_("Kind"), KIND_LABELS, "package")
         self.status_menu, self.status_group = radio(_("Status"), STATUS_LABELS, "all")
-        repo_sub, _group = radio(_("Repository"), [("", _("All repositories"))], "")
-        repo_sub.setObjectName("repo_menu")
         self.opts_btn.setMenu(menu)
         self._show_options()
-
-    # Asked of the menu each time, never kept: with PySide6 6.12 the kept Python object of this submenu was seen
-    # dead while the submenu itself was still there.
-    @property
-    def repo_menu(self):
-        return self.opts_btn.menu().findChild(QMenu, "repo_menu")
-
-    @property
-    def repo_group(self):
-        return self.repo_menu.findChild(QActionGroup)
 
     @staticmethod
     def _chosen(group, default):
@@ -472,14 +460,10 @@ class ProgramsPage(Page):
     def _status(self):
         return self._chosen(self.status_group, "all")
 
-    def _repo(self):
-        return self._chosen(self.repo_group, "") or ""
-
     def _show_options(self):
         """The button says where it looks; its tooltip, everything chosen (as on the Packages page)."""
         on = [k for k, a in self.opts.items() if a.isChecked()]
-        extra = [g.checkedAction().text() for g, default in ((self.kind_group, "package"),
-                                                              (self.status_group, "all"), (self.repo_group, ""))
+        extra = [g.checkedAction().text() for g, default in ((self.kind_group, "package"), (self.status_group, "all"))
                  if g.checkedAction() is not None and g.checkedAction().data() != default]
         n = len(on) + len(extra)
         if not n:
@@ -502,7 +486,7 @@ class ProgramsPage(Page):
 
     def _search_key(self):
         term = self.term.text().strip()
-        return (term, self._kind(), self._status(), self._repo(),
+        return (term, self._kind(), self._status(),
                 tuple(sorted(k for k, a in self.opts.items() if a.isChecked())))
 
     # ------------------------------------------------------------ loading
@@ -551,20 +535,13 @@ class ProgramsPage(Page):
             return
         self.repos = {r["name"]: r for r in res}
         self._fill_repo_btn(res)
-        keep = self._repo()
-        menu, group = self.repo_menu, self.repo_group
-        for a in list(group.actions())[1:]:
-            group.removeAction(a)
-            menu.removeAction(a)
-            a.deleteLater()
-        for r in sorted((r for r in res if r["enabled"]), key=lambda r: r["name"].lower()):
-            a = menu.addAction(r["name"])
-            a.setCheckable(True)
-            a.setData(r["alias"])
-            a.setChecked(r["alias"] == keep)
-            group.addAction(a)
-        if group.checkedAction() is None:
-            group.actions()[0].setChecked(True)
+        if self.list_key == "repo":  # enabled, disabled or removed since: the list says so
+            now = next((r for r in res if r["alias"] == self.list_repo["alias"]), None)
+            if now is None:
+                self.chips["all"].setChecked(True)  # (leaves the list)
+            elif now != self.list_repo:
+                self.list_repo = now
+                self.open_list("repo")
         self.list.viewport().update()
 
     def _locks_loaded(self, res, err):
@@ -632,6 +609,7 @@ class ProgramsPage(Page):
         self.filter = key
         if self.list_key:
             self.list_key = None
+            self.list_results = None  # (a repository's: tens of thousands of packages)
             self.lists_btn.setText(_("More lists") + " ▾")
             self.repo_btn.setText(_("By repository") + " ▾")
             self._show_placeholder()
@@ -662,10 +640,10 @@ class ProgramsPage(Page):
             run_async(repocontents.packages, self.list_repo,
                       on_done=lambda res, err: self._repo_listed(lid, res, err))
         elif key == "retracted":
-            run_async(backend.retracted, repo=self._repo() or None,
+            run_async(backend.retracted, repo=None,
                       on_done=lambda res, err: self._list_loaded(lid, key, res, err))
         elif key != "updates":
-            run_async(backend.search, "", special=key, repo=self._repo() or None,
+            run_async(backend.search, "", special=key, repo=None,
                       on_done=lambda res, err: self._list_loaded(lid, key, res, err))
         self._fill()
 
@@ -753,10 +731,10 @@ class ProgramsPage(Page):
         self._searching = key
         self.search_id += 1
         sid = self.search_id
-        term, kind, status, repo, on = key
+        term, kind, status, on = key
         opts = {k: (k in on) for k in self.opts}
         self._fill()
-        run_async(backend.search, term, kind=kind, status=status, repo=repo or None, **opts,
+        run_async(backend.search, term, kind=kind, status=status, **opts,
                   on_done=lambda res, err: self._searched(sid, key, res, err))
 
     def _searched(self, sid, key, res, err):
@@ -915,7 +893,7 @@ class ProgramsPage(Page):
     def _search_rows(self, term):
         rows = []
         f = self.filter
-        programs_too = self._kind() == "package" and not self._repo()
+        programs_too = self._kind() == "package"
         shown_pkgs = set()
         if f != "packages" and programs_too:
             progs = [a for a in self._programs(term) if self._wanted(a)]
@@ -970,7 +948,7 @@ class ProgramsPage(Page):
         rows = [dict(t=HEAD, text=what, count=len(found))]
         if not self.list_repo["enabled"]:
             for d in found[:MAX_REPO]:
-                d["reader"] = lambda name, _kind, r=self.list_repo: repocontents.packages(r, name)["packages"][0]["info"]
+                d["reader"] = lambda name, _kind, r=self.list_repo: repocontents.info(r, name)
         rows += [dict(t=PKG, d=d, line=d["best"]["edition"] + " · " + d["summary"], checkable=self.list_repo["enabled"])
                  for d in found[:MAX_REPO]]
         if len(found) > MAX_REPO:

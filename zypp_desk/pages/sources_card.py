@@ -8,8 +8,9 @@ their old page does. Every question and dialog is the one of the old page (the p
 
 import shiboken6
 from PySide6.QtCore import QDateTime, QLocale, Qt, QTimer
-from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QSizePolicy, QTabWidget, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                               QListWidget, QListWidgetItem, QSizePolicy, QTabWidget, QToolButton, QTreeWidget,
+                               QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import repocontents, websources
 from ..i18n import _, ngettext, pgettext
@@ -351,10 +352,10 @@ class SourceCard(QWidget):
         """Every package of it, enabled or not, from the list of it that there is here (repocontents)."""
         said = muted(_("Reading what it has…"))
         find = QLineEdit()
-        find.setPlaceholderText(_("Search in {repo}").format(repo=r["name"]))
+        find.setPlaceholderText(_("Search in {repo}").format(repo=sd.title_of(r)))
         find.setClearButtonEnabled(True)
         find.addAction(icon("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
-        mine = QCheckBox(_("Only what you have"))
+        mine = QCheckBox(_("Only what you have from here"))
         lst = QTreeWidget()
         lst.setHeaderLabels([_("Package"), _("Version"), _("You have")])
         lst.setRootIsDecorated(False)
@@ -366,9 +367,20 @@ class SourceCard(QWidget):
         row.addWidget(find, 1)
         row.addWidget(mine)
         get = button(_("See what it has"), "download", None)
-        show = button(_("Open it in Programs"), "go-next", lambda: self.ctx.show_repo(r))
-        show.setToolTip(_("Opens Programs with everything “{name}” has: what each package is, its size, its web site. "
-                          "It changes nothing.").format(name=r["name"]))
+        get.setToolTip(_("Downloads its list of packages to your folder and shows it. “{name}” stays as it is, zypper "
+                         "does not use that copy, and no password is needed.").format(name=r["name"]))
+
+        def chosen():
+            it = lst.currentItem()
+            return it.data(0, Qt.ItemDataRole.UserRole) if it is not None else ""
+
+        def open_it(name=None):
+            self.ctx.show_repo(r, chosen() if name is None else name)
+        show = button(_("Open it in Programs"), "go-next", lambda: open_it())
+        show.setToolTip(_("Opens Programs with everything “{name}” has, and the package you chose: what each one is, "
+                          "its size, its web site. It changes nothing.").format(name=r["name"]))
+        lst.itemDoubleClicked.connect(lambda it, _col: it.data(0, Qt.ItemDataRole.UserRole) and open_it(
+            it.data(0, Qt.ItemDataRole.UserRole)))
         lay.addWidget(said)
         lay.addLayout(row)
         lay.addWidget(lst, 1)
@@ -388,6 +400,7 @@ class SourceCard(QWidget):
                 it = QTreeWidgetItem(lst, [d["name"], d["best"]["edition"], "" if not have else "✓" if d["from_here"] else
                                            _("from elsewhere")])
                 it.setToolTip(0, d["summary"])
+                it.setData(0, Qt.ItemDataRole.UserRole, d["name"])
             if len(got) > PACKAGES_SHOWN:
                 QTreeWidgetItem(lst, [_("…and {n} more.").format(n=len(got) - PACKAGES_SHOWN)]).setFirstColumnSpanned(True)
             lst.resizeColumnToContents(2)
@@ -399,11 +412,22 @@ class SourceCard(QWidget):
                 return
             for w in parts:
                 w.setVisible(bool(res))
-            get.setVisible(not res)
+            folder = repocontents.is_folder(r)
+            get.setVisible(not res and not err and not folder)
+            get.setEnabled(True)
+            get.setText(_("See what it has"))
             if not res:
-                said.setText(_("zypper has no list of this repository, because it is disabled. Zypp Desk can read it from "
-                               "its address: it stays disabled, zypper does not use it, and no password is needed.")
-                             if not err else _("Its list could not be read: {error}").format(error=err))
+                if err:
+                    said.setText(_("Its list could not be read: {error}").format(error=err))
+                elif folder:
+                    said.setText(_("zypper has no list of this folder. Enable it and refresh it to see what it has."))
+                elif r["enabled"]:
+                    said.setText(_("zypper has no list of this repository yet: it makes one when it refreshes it. "
+                                   "Zypp Desk can read it from its address now, and no password is needed."))
+                else:
+                    said.setText(_("zypper has no list of this repository, because it is disabled. Zypp Desk can read "
+                                   "it from its address: it stays disabled, zypper does not use it, and no password "
+                                   "is needed."))
                 return
             data.update(res)
             n = sum(1 for d in res["packages"] if d.get("from_here"))
@@ -418,58 +442,12 @@ class SourceCard(QWidget):
         def ask():
             get.setEnabled(False)
             get.setText(_("Reading…"))
+            said.setText(_("Downloading its list…"))
             run_async(lambda: repocontents.download(r) and repocontents.packages(r), on_done=loaded)
         get.clicked.connect(ask)
         for w in parts + [get]:
             w.hide()
         run_async(repocontents.packages, r, on_done=loaded)
-
-    def _repo_packages(self, lay, r):
-        page = self.page
-        pkgs = sd.packages_of(r, page.installed)
-        if not r["enabled"]:
-            lay.addWidget(muted(_("zypper does not read a disabled repository, so it cannot tell which of your "
-                                  "packages came from it.")))
-            lay.addStretch(1)
-            return
-        if pkgs is None:
-            lay.addWidget(muted(_("Looking for the packages you installed from here…")))
-            lay.addStretch(1)
-            return
-        if not pkgs:
-            lay.addWidget(muted(_("None of your installed packages came from here.")))
-            lay.addStretch(1)
-            return
-        lay.addWidget(muted(ngettext("{n} package you have installed came from here.",
-                                     "{n} packages you have installed came from here.", len(pkgs)).format(n=len(pkgs))))
-        lst = QListWidget()
-        lst.setUniformItemSizes(True)
-        for name, edition, arch in pkgs[:PACKAGES_SHOWN]:
-            it = QListWidgetItem(f"{name}   {edition}")
-            it.setData(Qt.ItemDataRole.UserRole, name)
-            it.setToolTip(f"{name} {edition} {arch}")
-            lst.addItem(it)
-        lay.addWidget(lst, 1)
-        if len(pkgs) > PACKAGES_SHOWN:
-            lay.addWidget(muted(_("…and {n} more.").format(n=len(pkgs) - PACKAGES_SHOWN)))
-        show = button(pgettext("package", "Show it in Programs"), "edit-find", None)
-        show.setEnabled(False)
-        show.setToolTip(_("Choose a package in the list first."))
-
-        def chosen():
-            it = lst.currentItem()
-            name = it.data(Qt.ItemDataRole.UserRole) if it else ""
-            show.setEnabled(bool(name))
-            if name:
-                show.setText(_("Show {name} in Programs").format(name=name) if len(name) <= 24 else
-                             pgettext("package", "Show it in Programs"))
-                show.setToolTip(_("Opens Programs with {name}: its versions, its files, what it needs. It changes "
-                                  "nothing.").format(name=name))
-        lst.currentItemChanged.connect(lambda *_a: chosen())
-        show.clicked.connect(lambda: lst.currentItem() and page.show_package(lst.currentItem().data(
-            Qt.ItemDataRole.UserRole)))
-        lst.itemDoubleClicked.connect(lambda it: page.show_package(it.data(Qt.ItemDataRole.UserRole)))
-        lay.addWidget(show, 0, Qt.AlignmentFlag.AlignLeft)
 
     def _repo_key(self, lay, r):
         page = self.page

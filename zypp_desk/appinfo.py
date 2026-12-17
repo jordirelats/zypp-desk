@@ -18,6 +18,8 @@ import html
 import json
 import os
 import secrets
+import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -109,6 +111,72 @@ def about_html(parts):
     return "".join(out) + ("</ul>" if open_ else "")
 
 
+def _read(langs):
+    """(screenshots, texts) of every program of the catalogues of the computer the window looks after."""
+    out, texts = {}, {}
+    for base in appicons.CATALOG_DIRS:
+        for f in appicons.catalogue_files(base / "xml"):
+            try:
+                for comp in apps._components(f):
+                    cid = (comp.findtext("id") or "").strip()
+                    keys = {cid, _strip(cid), (comp.findtext("pkgname") or "").strip()} - {""}
+                    desktop = comp.get("type") in ("desktop", "desktop-application")
+                    said = _about(comp, langs) if desktop or comp.get("type") == "console-application" else ()
+                    for key in keys if said else ():
+                        texts.setdefault(("rpm", key), said)
+                    shots = _shots(comp, langs) if desktop else ()
+                    for key in keys if shots else ():
+                        out.setdefault(("rpm", key), shots)
+            except Exception:  # noqa: BLE001 (a catalogue that cannot be read: no screenshots from it)
+                continue
+    try:
+        catalogues = list(apps._flatpak_catalogues())
+    except Exception:  # noqa: BLE001
+        catalogues = []
+    for _remote, f, _icons in catalogues:
+        try:
+            for comp in apps._components(f):
+                if comp.get("type") not in ("desktop", "desktop-application"):
+                    continue
+                said = _about(comp, langs)
+                if said:
+                    texts.setdefault(("flatpak", apps._flatpak_id(comp)), said)
+                shots = _shots(comp, langs)
+                if shots:
+                    out.setdefault(("flatpak", apps._flatpak_id(comp)), shots)
+        except Exception:  # noqa: BLE001
+            continue
+    return out, texts
+
+
+# Run as a short process of its own: parsing every catalogue takes a few seconds of Python, and in a thread of the
+# window it would make the window slow all that time.
+_CHILD = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from zypp_desk import appinfo
+out, texts = appinfo._read(json.loads(sys.argv[2]))
+json.dump(dict(out=[[k[0], k[1], v] for k, v in out.items()], texts=[[k[0], k[1], v] for k, v in texts.items()]),
+          sys.stdout)
+"""
+
+
+def _read_apart(langs):
+    """_read() in a process of its own (on this computer); in this one when that fails."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        p = subprocess.run([sys.executable or "python3", "-I", "-c", _CHILD, root, json.dumps(langs)],
+                           capture_output=True, text=True, timeout=300)
+        got = json.loads(p.stdout) if p.returncode == 0 else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        got = None
+    if got is None:
+        return _read(langs)
+    out = {(k, i): tuple(tuple(x) for x in v) for k, i, v in got["out"]}
+    texts = {(k, i): tuple(tuple(x) for x in v) for k, i, v in got["texts"]}
+    return out, texts
+
+
 def index():
     """{(kind, id): screenshots} of every program of the catalogues. Read once per computer the window looks after
     (in a thread: it takes a few seconds the first time)."""
@@ -121,40 +189,8 @@ def index():
         with _lock:
             if _index is not None and _index[0] == where:
                 return _index[1]
-        out, texts = {}, {}
         langs = apps.lang_keys()
-        for base in appicons.CATALOG_DIRS:
-            for f in appicons.catalogue_files(base / "xml"):
-                try:
-                    for comp in apps._components(f):
-                        cid = (comp.findtext("id") or "").strip()
-                        keys = {cid, _strip(cid), (comp.findtext("pkgname") or "").strip()} - {""}
-                        desktop = comp.get("type") in ("desktop", "desktop-application")
-                        said = _about(comp, langs) if desktop or comp.get("type") == "console-application" else ()
-                        for key in keys if said else ():
-                            texts.setdefault(("rpm", key), said)
-                        shots = _shots(comp, langs) if desktop else ()
-                        for key in keys if shots else ():
-                            out.setdefault(("rpm", key), shots)
-                except Exception:  # noqa: BLE001 (a catalogue that cannot be read: no screenshots from it)
-                    continue
-        try:
-            catalogues = list(apps._flatpak_catalogues())
-        except Exception:  # noqa: BLE001
-            catalogues = []
-        for _remote, f, _icons in catalogues:
-            try:
-                for comp in apps._components(f):
-                    if comp.get("type") not in ("desktop", "desktop-application"):
-                        continue
-                    said = _about(comp, langs)
-                    if said:
-                        texts.setdefault(("flatpak", apps._flatpak_id(comp)), said)
-                    shots = _shots(comp, langs)
-                    if shots:
-                        out.setdefault(("flatpak", apps._flatpak_id(comp)), shots)
-            except Exception:  # noqa: BLE001
-                continue
+        out, texts = _read(langs) if host.is_remote() else _read_apart(langs)
         with _lock:
             _index = (where, out, texts)
         return out
