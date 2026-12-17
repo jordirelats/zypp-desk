@@ -1,4 +1,26 @@
 -------------------------------------------------------------------
+Thu Dec 17 07:53:17 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.2.0: what each repository has, and the full description
+  * Programs: “By repository ▾” lists every package of a repository,
+    also of a disabled one (in a submenu); its field looks in it.
+    Nothing is enabled and no password is asked: the list is read
+    from zypper's cache or, when there is none, downloaded to the
+    user's cache and checked against its sum
+  * The card of a package of a disabled repository says what the
+    list says, and its button prepares enabling the repository
+  * Sources: the tab “What it has” of a repository (it was
+    “Packages from here”), with a search, “Only what you have from
+    here”, and a double click that opens the package in Programs
+  * “Search in ▾” no longer has a Repository submenu
+  * The card of a program shows the full description of the
+    AppStream catalogues when it says more than the package's,
+    also for Flatpak apps and in “What do you want to do?”
+  * The catalogues are read by a process of their own: the window
+    is no longer slow the first time a card is shown
+  * Another computer: zypper's cache is read there
+
+-------------------------------------------------------------------
 Wed Dec 16 20:45:39 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.1.3: the box that runs says what it is doing
