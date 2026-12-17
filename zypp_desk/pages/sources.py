@@ -363,7 +363,7 @@ class SourcesPage(Page):
         split.setStretchFactor(0, 3)
         split.setStretchFactor(1, 2)
         left.setMinimumWidth(330)
-        right.setMinimumWidth(320)
+        right.setMinimumWidth(396)  # (with the margins of every page: its tabs keep their room at 940 px, in Spanish)
         lay.addWidget(split, 1)
 
     def _band(self, name, color, icon_name, text, slot, tip):
