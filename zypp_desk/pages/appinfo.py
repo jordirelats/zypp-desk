@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, 
 from .. import appinfo, question
 from ..i18n import _, ngettext
 from ..tasks import run_async
-from ..ui import Card, button, muted
+from ..ui import APP_LINK_COLOR, Card, button, muted
 
 STAR = "#f4b400"
 EMPTY_STAR = "rgba(127,140,141,0.45)"
@@ -53,7 +53,7 @@ def _link(text, slot, tip):
     b = QToolButton()
     b.setText(text)
     b.setAutoRaise(True)
-    b.setStyleSheet("QToolButton { color: palette(link); border: none; padding: 0; }")
+    b.setStyleSheet(f"QToolButton {{ color: {APP_LINK_COLOR}; border: none; padding: 0; }}")
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     b.setToolTip(tip)
     b.clicked.connect(slot)

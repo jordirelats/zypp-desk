@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .. import backend, repoprio
 from ..i18n import _, ngettext
+from ..style import BLUE, GREEN, ORANGE, PURPLE
 
 GROUPS = ("opensuse", "companies", "obs", "folders")
 # how many rows each group shows in "All" before "and N more ›" (the ones that do not answer always show)
@@ -45,6 +46,28 @@ def group_of(r):
 
 
 _OPENSUSE_PARTS = {"oss": "oss", "non-oss": "non-oss", "openh264": "OpenH264"}
+
+
+# The colour of the pill that says where a program or a package comes from: the same on every page (Programs, Apps,
+# Updates, Keys), so that a repository has one colour everywhere
+ORIGIN_COLORS = {"opensuse": GREEN, "repo": PURPLE, "folder": "#7f8c8d", "none": ORANGE, "web": ORANGE,
+                 "flatpak": BLUE}
+
+
+def origin_kind(r):
+    """"opensuse" (openSUSE's own repositories), "folder" (a folder of this computer) or "repo" (any other), for a
+    repository's dict (with at least its alias, name and url)."""
+    if is_folder(r):
+        return "folder"
+    return "opensuse" if repoprio.proposal(r) == 99 else "repo"
+
+
+def origin_color(kind, repo=None):
+    """The colour of an origin pill (ORIGIN_COLORS). kind: "repo" with repo, the repository's dict (None when it is
+    not known: purple), or one of "opensuse", "folder", "none" (no repository), "web", "flatpak"."""
+    if kind == "repo" and repo is not None:
+        kind = origin_kind(repo)
+    return ORIGIN_COLORS.get(kind, PURPLE)
 
 
 def title_of(r):

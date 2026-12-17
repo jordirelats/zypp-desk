@@ -23,6 +23,7 @@ from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPaint
 from PySide6.QtWidgets import QLabel, QListWidget, QStyle, QStyledItemDelegate, QWidget
 
 from ..i18n import _, pgettext
+from ..style import row_hover, row_selected
 from ..ui import discard
 from .markbar import amp, check_rect, paint_check
 from .pkgdetails import NAME_FITS, PackageDetails, table  # noqa: F401 (NAME_FITS: Programs takes it from here)
@@ -228,11 +229,11 @@ class ProgramDelegate(QStyledItemDelegate):
         selected = bool(option.state & QStyle.StateFlag.State_Selected)
         if selected:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(39, 174, 96, 60))
+            p.setBrush(row_selected())
             p.drawRoundedRect(r, 9, 9)
         elif option.state & QStyle.StateFlag.State_MouseOver:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(39, 174, 96, 24))
+            p.setBrush(row_hover())
             p.drawRoundedRect(r, 9, 9)
         shift = 0
         if page.markable(e):

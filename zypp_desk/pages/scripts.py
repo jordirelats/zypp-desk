@@ -32,7 +32,7 @@ from ..runner import Step
 from ..simulation import human_size
 from ..style import BLUE, GREEN, ORANGE
 from ..tasks import run_async
-from ..ui import Page, button, discard, error_box, icon, info_box, muted
+from ..ui import PAGE_MARGINS, Page, button, discard, error_box, icon, info_box, muted
 from .apps import CATEGORIES
 
 ARCHIVE_ICON = "application-x-compressed-tar|package-x-generic"
@@ -333,6 +333,7 @@ class ScriptsPage(Page):
         self.poller.timeout.connect(self._poll)
 
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(*PAGE_MARGINS)
         lay.setSpacing(10)
         self.intro = muted(_("Programs that are not RPM packages or Flatpaks: they install with their own "
                              "installer (a .sh, a .run, a .tgz with install.pl). Zypp Desk cannot update them, but it "

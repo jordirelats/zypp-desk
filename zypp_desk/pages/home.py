@@ -14,7 +14,7 @@ from ..i18n import _, ngettext
 from ..style import GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Card, FlowLayout, Page, button, heading, icon, muted
+from ..ui import Card, FlowLayout, Page, app_link, button, heading, icon, muted
 from .markbar import prepares_line
 
 
@@ -243,7 +243,7 @@ LINKS = Qt.TextInteractionFlag.LinksAccessibleByMouse | Qt.TextInteractionFlag.L
 
 def _link_label(text, parent):
     """A link in a line (“Undo…”): the mouse and the keyboard (Tab reaches it, Enter opens it)."""
-    w = QLabel(f'<a href="go">{html.escape(text)}</a>', parent)
+    w = QLabel(app_link("go", text), parent)
     w.setTextFormat(Qt.TextFormat.RichText)
     w.setTextInteractionFlags(LINKS)
     return w
@@ -326,7 +326,7 @@ class HomePage(Page):
         # what is worth doing now: the routine (the one green button), and the others when they apply
         sugg = QWidget(col)
         self.sugg = FlowLayout(sugg, spacing=8, center=True)
-        self.run_btn = button(_("Update everything…"), "media-playback-start", self._update_everything,
+        self.run_btn = button(_("Update everything…"), "system-software-update", self._update_everything,
                               primary=True)
         self._routine_tip()
         self.b_online = button(_("Search online…"), "internet-services", self._search_online)
@@ -393,7 +393,7 @@ class HomePage(Page):
         move.setWordWrap(True)
         move.setAlignment(Qt.AlignmentFlag.AlignCenter)
         move.setText(html.escape(_("Moving to another computer?")) + " " + " · ".join(
-            f'<a href="{key}">{html.escape(text)}</a>' for key, text in
+            app_link(key, text) for key, text in
             (("export", _("Save this computer's software…")), ("import", _("Open another computer's file…")))))
         move.setTextInteractionFlags(LINKS)  # Tab reaches each link, Enter opens it
         move.linkActivated.connect(self._move)

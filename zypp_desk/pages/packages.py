@@ -12,7 +12,7 @@ from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED, dot
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
-from ..ui import Card, Page, RoomSplitter, button, error_box, icon, info_box, muted, rich_tip, tool
+from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, icon, info_box, muted, rich_tip, tool
 from .markbar import MarkBar, amp, is_checked
 from .pkgdetails import PackageDetails
 
@@ -253,6 +253,7 @@ class PackagesPage(Page):
         split.setStretchFactor(1, 2)
 
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(*PAGE_MARGINS)
         lay.addLayout(top)
         info_row = QHBoxLayout()  # the lists' tabs, how many were found, "Mark all"
         info_row.addWidget(self.lists, 0, Qt.AlignmentFlag.AlignBottom)

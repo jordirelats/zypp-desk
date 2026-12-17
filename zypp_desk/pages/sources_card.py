@@ -19,9 +19,9 @@ from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import ElidedLabel, FlowLayout, button, heading, icon, mono, muted
+from ..ui import APP_LINK_COLOR, ElidedLabel, FlowLayout, button, heading, icon, mono, muted
 from . import sources_data as sd
-from .sources_list import LINK
+from .markbar import amp
 
 GREY = "#95a5a6"
 PREPARES = lambda: _("Each button prepares the change in the bar at the bottom; nothing changes until you "  # noqa: E731
@@ -41,7 +41,7 @@ def link(text, slot, tip="", parent=None):
     b.setText(text)
     b.setAutoRaise(True)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.setStyleSheet(f"QToolButton {{ border: none; color: {LINK}; padding: 1px 2px; }}"
+    b.setStyleSheet(f"QToolButton {{ border: none; color: {APP_LINK_COLOR}; padding: 1px 2px; }}"
                     "QToolButton:hover { text-decoration: underline; }")
     if tip:
         b.setToolTip(tip)
@@ -376,7 +376,9 @@ class SourceCard(QWidget):
 
         def open_it(name=None):
             self.ctx.show_repo(r, chosen() if name is None else name)
-        show = button(_("Open it in Programs"), "go-next", lambda: open_it())
+        title = sd.title_of(r)  # the words of every button that takes you to Programs
+        show = button(_("Show {name} in Programs").format(name=amp(title)) if len(title) <= 20 else
+                      _("Show in Programs"), "go-next", lambda: open_it())
         show.setToolTip(_("Opens Programs with everything “{name}” has, and the package you chose: what each one is, "
                           "its size, its web site. It changes nothing.").format(name=r["name"]))
         lst.itemDoubleClicked.connect(lambda it, _col: it.data(0, Qt.ItemDataRole.UserRole) and open_it(

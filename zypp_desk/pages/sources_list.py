@@ -6,13 +6,13 @@ priority, "Prepared: …"). A group title can say "and 12 more ›": a click sho
 The rows are plain dicts (made by the page); this file only draws them."""
 
 from PySide6.QtCore import QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPainter
+from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPainter, QPalette
 from PySide6.QtWidgets import QFrame, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate
 
+from ..style import row_hover, row_selected
 from .programlist import menu_key
 
 ROW_ROLE = Qt.ItemDataRole.UserRole
-LINK = "#2980b9"
 
 
 def plain(text):
@@ -51,7 +51,7 @@ class RowDelegate(QStyledItemDelegate):
             if more:
                 p.setFont(small)
                 mw = sfm.horizontalAdvance(more)
-                p.setPen(QColor(LINK))
+                p.setPen(pal.color(QPalette.ColorRole.Link))  # a link to the rest: the theme's colour
                 p.drawText(QRect(right - mw, r.top(), mw, r.height()), Qt.AlignmentFlag.AlignVCenter, more)
                 right -= mw + 12
                 p.setFont(f)
@@ -62,9 +62,9 @@ class RowDelegate(QStyledItemDelegate):
             p.restore()
             return
         if option.state & QStyle.StateFlag.State_Selected:
-            p.fillRect(r, QColor(39, 174, 96, 58))
+            p.fillRect(r, row_selected())
         elif option.state & QStyle.StateFlag.State_MouseOver:
-            p.fillRect(r, QColor(39, 174, 96, 20))
+            p.fillRect(r, row_hover())
         p.setPen(QColor(127, 140, 141, 40))
         p.drawLine(r.left(), r.bottom(), r.right(), r.bottom())
         # the dot

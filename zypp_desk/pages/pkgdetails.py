@@ -27,7 +27,7 @@ from ..i18n import _, dots, pgettext
 from ..style import GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
-from ..ui import FlowLayout, button, error_box, focus_chain, heading, icon, info_box, mono, muted, plain
+from ..ui import FlowLayout, button, error_box, focus_chain, heading, icon, info_box, middle_hint, mono, muted, plain
 from .markbar import PREPARES_TEXT, amp, prepares_line
 
 DEP_LABELS = {"Provides": _("Provides"), "Requires": _("Requires"), "Recommends": _("Recommends"),
@@ -367,14 +367,7 @@ class PackageDetails(QWidget):
         self.stack = QStackedWidget(self)
         outer.addWidget(self.stack)
         # nothing chosen yet: a hint instead of an empty card
-        self.hint = muted("", self)
-        self.hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint_page = QWidget(self)
-        hl = QVBoxLayout(hint_page)
-        hl.setContentsMargins(40, 0, 40, 0)  # short lines in the middle of the card
-        hl.addStretch(1)
-        hl.addWidget(self.hint)
-        hl.addStretch(2)
+        hint_page, self.hint = middle_hint("", self)
         self.stack.addWidget(hint_page)
 
         content = QWidget(self)

@@ -32,7 +32,7 @@ from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Card, ElidedLabel, Page, button, heading, icon, muted
+from ..ui import APP_LINK_COLOR, Card, ElidedLabel, PAGE_MARGINS, Page, app_link, button, heading, icon, muted
 from . import computer_facts as facts
 from .drivers import pill
 from .system import MAINTENANCE, MAINTENANCE_BUTTONS, clear_layout, keyboard_links, maintenance_step, nice_bytes
@@ -49,7 +49,7 @@ DEVICE_ICONS = {"graphics": "video-display", "wifi": "network-wireless", "networ
                 "reader": "media-flash-sd-mmc|media-flash"}
 LOCK_ROWS = 7       # the locks shown on the card; the rest in Locks
 QUICK_AGAIN = 60    # seconds: the cheap parts are read again when the page is shown after this long
-LINK_STYLE = (f"QPushButton {{ color: {BLUE}; border: none; padding: 2px 4px; background: transparent; }}"
+LINK_STYLE = (f"QPushButton {{ color: {APP_LINK_COLOR}; border: none; padding: 2px 4px; background: transparent; }}"
               "QPushButton:hover { text-decoration: underline; }"
               "QPushButton:focus { background: rgba(29, 153, 243, 0.18); border-radius: 4px; }")
 
@@ -207,7 +207,7 @@ class ComputerPage(Page):
 
         # ---- the body: the rows at the left, the cards at the right
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(14, 10, 14, 14)
+        outer.setContentsMargins(*PAGE_MARGINS)
         body = QHBoxLayout()
         body.setSpacing(12)
         outer.addLayout(body)
@@ -251,7 +251,7 @@ class ComputerPage(Page):
         # locks
         self.c_locks = Card(None, self)
         self.c_locks.lay.setSpacing(4)
-        self.b_add_lock = button(_("Add…"), None, self.add_lock)
+        self.b_add_lock = button(_("Lock a package…"), "object-locked", self.add_lock)
         self.b_add_lock.setToolTip(_("Opens a window to find packages and prepare their locks."))
         self.lock_head = CardHead("object-locked", _("Locks"), self.b_add_lock)
         self.c_locks.lay.addWidget(self.lock_head)
@@ -265,7 +265,7 @@ class ComputerPage(Page):
         # languages
         self.c_langs = Card(None, self)
         self.c_langs.lay.setSpacing(4)
-        self.b_add_lang = button(_("Add…"), None, self.add_language)
+        self.b_add_lang = button(_("Add a language…"), "list-add", self.add_language)
         self.b_add_lang.setToolTip(_("Opens Languages with every language zypper knows, to prepare one."))
         self.lang_head = CardHead("preferences-desktop-locale", _("Languages"), self.b_add_lang)
         self.c_langs.lay.addWidget(self.lang_head)
@@ -652,7 +652,7 @@ class ComputerPage(Page):
             text = ngettext("{n} package that nothing needs", "{n} packages that nothing needs", n).format(n=n)
         if size:
             text += " · " + nice_bytes(size)
-        b = button(_("Show them in Programs"), None, self.show_unneeded)
+        b = button(_("Show them in Programs"), "go-next", self.show_unneeded)
         b.setToolTip(_("Opens Programs with the packages that nothing needs any more (zypper packages --unneeded)."))
         return StateRow("edit-clear-all", title, text, GREEN if auto else ORANGE, [b],
                         details=[r["name"] for r in items])
@@ -664,7 +664,7 @@ class ComputerPage(Page):
             return StateRow("document-open-recent", title,
                             _("Looking…") if "quick" in self.busy else _("It could not be read."), GREY)
         if s["in_use"]:
-            b = button(_("Show them in History"), None, lambda: self.ctx.go("history"))
+            b = button(_("Show them in History"), "go-next", lambda: self.ctx.go("history"))
             b.setToolTip(_("Opens History, where each change shows its snapshots (it asks for the administrator "
                            "password to read them)."))
             return StateRow("document-open-recent", title, _("snapper keeps one from before and after each change"),
@@ -765,7 +765,7 @@ class ComputerPage(Page):
             if ups:
                 text = ngettext("{n} update for the computer's firmware", "{n} updates for the computer's firmware",
                                 len(ups)).format(n=len(ups))
-                parts.append(f'<a href="updates" style="text-decoration: none;">{html.escape(text)}</a>')
+                parts.append(app_link("updates", text))
             else:
                 parts.append(html.escape(_("nothing new for the computer's firmware")))
         if not parts:

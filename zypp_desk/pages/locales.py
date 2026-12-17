@@ -24,10 +24,10 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, Q
 from .. import backend, host
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
-from ..style import GREEN, ORANGE, RED
+from ..style import GREEN, ORANGE, RED, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Card, Page, RoomSplitter, button, heading, hline, icon, muted
+from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, heading, hline, icon, middle_hint, muted
 from .history import INFO_BOX, command_label, plain_label
 from .markbar import amp, check_rect, paint_check, prepares_line
 
@@ -270,9 +270,9 @@ class LanguageDelegate(QStyledItemDelegate):
         r = option.rect
         p.save()
         if option.state & QStyle.StateFlag.State_Selected:
-            p.fillRect(r, QColor(39, 174, 96, 40))
+            p.fillRect(r, row_selected())
         elif option.state & QStyle.StateFlag.State_MouseOver:
-            p.fillRect(r, QColor(39, 174, 96, 16))
+            p.fillRect(r, row_hover())
         p.setPen(QColor(127, 140, 141, 55))
         p.drawLine(r.left(), r.bottom(), r.right(), r.bottom())
         box = check_rect(r, 12)
@@ -374,6 +374,7 @@ class LocalesPage(Page):
         self.load_error = ""
 
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(*PAGE_MARGINS)
         lay.setSpacing(10)
         intro = muted(_("The languages you want the translations of your programs in. Tick or untick them; the "
                         "changes are prepared in the bar at the bottom."))
@@ -468,9 +469,12 @@ class LocalesPage(Page):
         right.lay.addWidget(self.c_queue)
         self.c_command = command_label("", right)
         right.lay.addWidget(self.c_command)
-        right.lay.addStretch(1)
-        self.c_placeholder = muted(_("Choose a language on the left."), right)
-        right.lay.insertWidget(0, self.c_placeholder)
+        self.c_stretch = QWidget(right)  # the room under the card's parts (hidden while the hint takes it)
+        self.c_stretch.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+        right.lay.addWidget(self.c_stretch, 1)
+        # nothing chosen: the hint in the middle of the card, as on the card of a package
+        self.c_placeholder_box, self.c_placeholder = middle_hint(_("Choose a language on the left."), right)
+        right.lay.insertWidget(0, self.c_placeholder_box, 1)
 
         split = RoomSplitter(Qt.Orientation.Horizontal, self)
         split.setChildrenCollapsible(False)
@@ -795,9 +799,12 @@ class LocalesPage(Page):
             self._kv([])
             self.c_placeholder.setText(_("Choose a language on the left.") if self.entries or not self.load_error
                                        else "")
-            self.c_placeholder.setVisible(bool(self.c_placeholder.text()))
+            hint = bool(self.c_placeholder.text())
+            self.c_placeholder_box.setVisible(hint)
+            self.c_stretch.setVisible(not hint)
             return
-        self.c_placeholder.hide()
+        self.c_placeholder_box.hide()
+        self.c_stretch.show()
         pending = self._pending()
         kind = pending.get(code)
         requested = code in self.requested

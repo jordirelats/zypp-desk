@@ -17,7 +17,7 @@ from .. import APP_ID, backend, diskspace, host, question, repostate, zyppconf
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
-from ..ui import Card, FlowLayout, Page, button, discard, error_box, heading, mono, muted
+from ..ui import APP_LINK, Card, FlowLayout, PAGE_MARGINS, Page, button, discard, error_box, heading, mono, muted
 
 
 def kind_label(kind):
@@ -57,6 +57,7 @@ class ServicesPage(Page):
         self.tree = simple_tree([_("Name"), _("Enabled"), _("Auto-refresh"), _("Type"), _("Repositories"),
                                  _("Address")], self)
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(*PAGE_MARGINS)
         intro = muted(_("A service is a list of repositories kept up to date by its provider (openSUSE's own "
                         "repositories come from one)."))
         intro.setMaximumWidth(800)  # short lines, as in Settings
@@ -329,7 +330,7 @@ class MaintenancePage(Page):
         self._check_buttons = []
         inner = QWidget(self)
         page_lay = QVBoxLayout(inner)
-        page_lay.setContentsMargins(14, 10, 14, 10)
+        page_lay.setContentsMargins(*PAGE_MARGINS)  # (inside its own scroll area: the bar keeps to the edge)
         page_lay.setSpacing(8)
         intro = muted(_("Zypp Desk looks at the software of this computer and tells you what is worth a look, from "
                         "the most to the least important."), inner)
@@ -695,18 +696,16 @@ class MaintenancePage(Page):
         return ""
 
     def _health_icon(self, f):
-        """The icon of a finding's button: the one of the page it leads to (as the buttons of the cards do)."""
+        """The icon of a finding's button: the arrow of every button that takes you to another place of the app, when
+        it opens one; its own when it asks first or runs a task."""
         action = f.get("action")
         if action == "firmware" and "drivers" not in getattr(self.ctx, "pages", {}):
             return "cpu"  # its own question, about the firmware of the hardware
-        key = {"firmware": "drivers", "show-app": "apps", "duplicates": "apps", "vendor": "packages",
-               "repos": "repos", "keys": "keys", "orphans": "packages"}.get(action)
-        if key is None:
-            return "system-run"  # it runs a maintenance task (verify), as the task cards' buttons
-        page = getattr(self.ctx, "pages", {}).get(key)
-        return getattr(page, "icon_name", None) or {"drivers": "cpu", "apps": "applications-all",
-                                                    "packages": "package-x-generic", "repos": "repository",
-                                                    "keys": "security-high"}[key]
+        if action == "vendor":
+            return "package-x-generic"  # its own question, about packages from another vendor
+        if action in ("firmware", "show-app", "duplicates", "repos", "keys", "orphans"):
+            return "go-next"  # it opens Drivers, Programs, Repositories or Keys
+        return "system-run"  # it runs a maintenance task (verify), as the task cards' buttons
 
     def _health_act(self, f):
         """A finding's button: it opens the right place, or asks and prepares the changes."""
@@ -1031,7 +1030,7 @@ class SettingsPage(Page):
         # test of the servers and the program that opens .rpm files belong to this computer, so they are left out
         here = not host.is_remote()
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 10, 14, 14)
+        lay.setContentsMargins(*PAGE_MARGINS)
         lay.setSpacing(12)
         self.routine_card = RoutineCard(ctx, self)
         lay.addWidget(self.routine_card)
@@ -1144,7 +1143,7 @@ def _only_requires():
 
 # ============================================================ health check rows (Maintenance)
 HEALTH_GREY = "#7f8c8d"
-PLAIN_LINK = 'style="text-decoration: none;"'  # links in a sentence, without the underline
+PLAIN_LINK = APP_LINK  # links in a sentence, to another place of the app: without the underline
 LINK_KEYS = Qt.TextInteractionFlag.LinksAccessibleByMouse | Qt.TextInteractionFlag.LinksAccessibleByKeyboard
 
 

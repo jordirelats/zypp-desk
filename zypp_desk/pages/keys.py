@@ -15,11 +15,12 @@ from .. import host
 from .. import keys as keyring
 from ..i18n import _, ngettext, pgettext
 from ..question import confirm
-from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
+from ..style import BLUE, GREEN, ORANGE, PURPLE, RED, row_hover, row_selected
 from ..tasks import run_async
-from ..txqueue import Action
-from ..ui import Card, Page, RoomSplitter, button, error_box, heading, hline, mono, muted
+from ..txqueue import Action, repo_info
+from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, hline, mono, muted
 from .markbar import prepares_line
+from .sources_data import origin_color
 
 GREY = "#7f8c8d"
 AMBER = "#f39c12"
@@ -154,13 +155,11 @@ class KeyDelegate(QStyledItemDelegate):
             return
         k = row["key"]
         if option.state & QStyle.StateFlag.State_Selected:
-            bg = QColor(39, 174, 96, 60)
+            bg = row_selected()
         elif option.state & QStyle.StateFlag.State_MouseOver:
-            bg = QColor(39, 174, 96, 22)
-        elif row.get("odd"):
-            bg = QColor(127, 140, 141, 20)
+            bg = row_hover()
         else:
-            bg = None
+            bg = None  # every row the same, as the other lists of cards (no stripes: those are for tables)
         if bg is not None:
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(bg)
@@ -401,6 +400,7 @@ class KeysPage(Page):
         self.error = ""
         self._round = 0
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(*PAGE_MARGINS)
         self.summary = muted(_("Reading the keys…"), self)
         lay.addWidget(self.summary)
 
@@ -466,11 +466,22 @@ class KeysPage(Page):
                 self.details.show_message(_("The keys could not be read."))
         else:
             self.keys = res or []
+            self._repo_colors()
             n = len(self.keys)
             self.summary.setText(ngettext("You have {n} key. Each one lets you install what it signs.",
                                           "You have {n} keys. Each one lets you install what it signs.", n)
                                  .format(n=n))
         self._fill()
+
+    def _repo_colors(self):
+        """The pill of the repository a key is used by takes that repository's colour, the same as on every page
+        (sources_data.origin_color: openSUSE's own green, the others purple). Read once, from the .repo files."""
+        for k in self.keys:
+            repos = k.get("repos") or []
+            if repos:
+                alias, name, _enabled = repos[0]
+                url = repo_info(alias).get("url") or ""
+                k["repo_color"] = origin_color("repo", dict(alias=alias, name=name, url=url))
 
     # ------------------------------------------------------------ what each key means
     def pills(self, k):
@@ -488,7 +499,8 @@ class KeysPage(Page):
         if k["group"] == "repos":
             repos = k["repos"]
             text = repos[0][0] + (f" +{len(repos) - 1}" if len(repos) > 1 else "")
-            out.append((text, BLUE if any(e for _a, _n, e in repos) else GREY))
+            # grey when none of its repositories is enabled
+            out.append((text, k.get("repo_color", PURPLE) if any(e for _a, _n, e in repos) else GREY))
         elif k["group"] == "packages":
             n = k["packages"]
             out.append((ngettext("{n} package", "{n} packages", n).format(n=n), PURPLE))
@@ -579,9 +591,9 @@ class KeysPage(Page):
             hdr.setData(ROW_ROLE, {"header": f"{titles[group]} · {len(members)}"})
             hdr.setFlags(Qt.ItemFlag.NoItemFlags)
             self.list.addItem(hdr)
-            for i, k in enumerate(members):
+            for k in members:
                 it = QListWidgetItem(key_title(k))  # the text is drawn by the delegate; it is there for screen
-                it.setData(ROW_ROLE, {"key": k, "odd": i % 2 == 0})  # readers and to find a key by typing
+                it.setData(ROW_ROLE, {"key": k})  # readers and to find a key by typing
                 tip = [key_title(k)]
                 if k.get("email"):
                     tip.append(k["email"])

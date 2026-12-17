@@ -23,12 +23,13 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, Q
 
 from .. import apps, appicons, appimages, backend, host, webapps
 from ..i18n import _, ngettext, pgettext
-from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
+from ..style import BLUE, GREEN, ORANGE, PURPLE, RED, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Chip, FlowLayout, Page, button, discard, heading, icon, mono, muted, rich_tip
+from ..ui import Chip, FlowLayout, PAGE_MARGINS, Page, button, discard, heading, icon, mono, muted, rich_tip
 from .home import Tile
 from .markbar import MarkBar, amp, check_rect, is_checked, paint_check, prepares_line
+from .sources_data import origin_color
 
 MARK_ROLE = Qt.ItemDataRole.UserRole + 7  # True on the rows that can be marked (Discover); QListWidgetItem is
 #                                           user-checkable by default, so its flags cannot tell them apart
@@ -173,11 +174,11 @@ class AppDelegate(QStyledItemDelegate):
         r = option.rect.adjusted(4, 2, -4, -2)
         if option.state & QStyle.StateFlag.State_Selected:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(39, 174, 96, 60))
+            p.setBrush(row_selected())
             p.drawRoundedRect(r, 10, 10)
         elif option.state & QStyle.StateFlag.State_MouseOver:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(39, 174, 96, 24))
+            p.setBrush(row_hover())
             p.drawRoundedRect(r, 10, 10)
         shift = 0
         if index.data(MARK_ROLE):  # Discover: mark several
@@ -543,7 +544,7 @@ class AppsPage(Page):
         self.category = None
 
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 10, 14, 6)
+        lay.setContentsMargins(*PAGE_MARGINS)
         lay.setSpacing(10)
 
         # segmented switch between the two tabs
@@ -994,23 +995,29 @@ class AppsPage(Page):
         return None
 
     def origin_badge(self, a):
+        """Where a program comes from, as a pill: the colours of Programs, the same on every page
+        (sources_data.origin_color)."""
         if a["kind"] == "webapp":
             return (_("orphan"), ORANGE) if a["orphan"] else (a["origin_name"], a["color"])
         if a["kind"] == "appimage":
             return (_("orphan"), ORANGE) if a["orphan"] else ("AppImage", INDIGO)
         if a.get("catalogue"):
-            if a.get("alts"):  # one row for both places: 'openSUSE · Flathub'
-                return (" · ".join(self.source_name(s) for s in self.sources(a)), BLUE)
-            return ("openSUSE", GREEN) if a["kind"] == "rpm" else (a["origin_name"], PURPLE)
+            # one row for both places ('openSUSE · Flathub'): the colour of the first one
+            kind = "opensuse" if a["kind"] == "rpm" else "flatpak"
+            if a.get("alts"):
+                return (" · ".join(self.source_name(s) for s in self.sources(a)), origin_color(kind))
+            return ("openSUSE" if a["kind"] == "rpm" else a["origin_name"]), origin_color(kind)
         if a["origin"] == "flatpak":
             return (_("Flatpak · {remote}").format(remote=a["origin_name"].capitalize()
-                                                   if a["origin_name"] == "flathub" else a["origin_name"]), PURPLE)
+                                                   if a["origin_name"] == "flathub" else a["origin_name"]),
+                    origin_color("flatpak"))
         if a["origin"] == "web":
             if a["web_kind"] in ("github", "url", "page") and a["origin_name"]:
-                return _("Web · {site}").format(site=a["origin_name"]), ORANGE
+                return _("Web · {site}").format(site=a["origin_name"]), origin_color("web")
             # a downloaded file, a local folder or a repository that is gone: none of the repositories it has now
-            return _("No repository"), ORANGE
-        return (repo_label(a["origin_name"]), BLUE)
+            return _("No repository"), origin_color("none")
+        repo = dict(alias=a.get("repo_alias") or "", name=a["origin_name"], url=a.get("repo_url") or "")
+        return (repo_label(a["origin_name"]), origin_color("repo", repo))
 
     def badges(self, a):
         out = []
@@ -1755,7 +1762,8 @@ class AppsPage(Page):
         # the repositories, which take a few seconds): they count what the list shows
         known = bool(self._mine())
         for key, c in self.chips.items():
-            c.setText(f"{labels[key]}  {self._origin_count(key)}" if known else labels[key])
+            # the count in brackets, as on the pills of the other pages ("Repositories (44)")
+            c.setText(f"{labels[key]} ({self._origin_count(key)})" if known else labels[key])
 
     def _mine_current(self, cur):
         if not self._filling:
@@ -1883,20 +1891,20 @@ class AppsPage(Page):
                                     "build-bundle), so that it can be installed again even if its remote drops it. "
                                     "It is not a prepared change.")))
         if a["origin"] == "web" and self.local:
-            rest.append(self._btn("app_websources", _("Open Web sources"), "internet-web-browser",
+            rest.append(self._btn("app_websources", _("Open Web sources"), "go-next",
                                   lambda: self.ctx.go("websources"),
                                   _("Go to Web sources, where Zypp Desk looks for new versions of the programs from "
                                     "the web.")))
         if a["kind"] == "flatpak":
             rest.append(self._btn("app_show_flatpak", self._named(_("Show {name} in Flatpak"), _("Show it in Flatpak"),
                                                                   name),
-                                  "flatpak-discover", lambda: self._show_in_flatpak(a),
+                                  "go-next", lambda: self._show_in_flatpak(a),
                                   _("Go to the Flatpak page with {name} selected: its size, runtime and "
                                     "permissions.").format(name=name)))
         else:
             rest.append(self._btn("app_show_packages", self._named(_("Show {name} in Programs"),
                                                                    pgettext("app", "Show it in Programs"), name),
-                                  "package-x-generic", lambda: self._show_in_packages(a),
+                                  "go-next", lambda: self._show_in_packages(a),
                                   _("Go to Programs and search for {package}: its versions, dependencies and "
                                     "files.").format(package=a["package"])))
         self.mine_details.set_buttons(queued + rest, prepares=len(queued))
@@ -2203,7 +2211,7 @@ class AppsPage(Page):
     def _show_packages_btn(self, a):
         return self._btn("disc_show_packages", self._named(_("Show {name} in Programs"), pgettext("app", "Show it in Programs"),
                                                            a["name"]),
-                         "package-x-generic", lambda: self._show_in_packages(a),
+                         "go-next", lambda: self._show_in_packages(a),
                          _("Go to Programs and search for {package}: its versions, dependencies and files.").format(
                              package=a["package"]))
 

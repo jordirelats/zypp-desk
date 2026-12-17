@@ -12,6 +12,18 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication,
 from .i18n import _
 from .style import GREEN
 
+# The room between a page and the edges of the window (left, top, right, bottom): the same on every page, so that
+# the cards do not move from one page to the next. (The start page, "What do you want to do?", has its own wider
+# room around its big search.)
+PAGE_MARGINS = (12, 10, 12, 8)
+
+# A link that takes you to another place of the app, or opens one of its windows: the theme's link colour (readable
+# in the dark theme too), without the underline. Addresses of the web keep theirs. APP_LINK goes in the <a> of a
+# rich text label (app_link() writes the whole <a>); APP_LINK_COLOR is the colour of a flat button that works as
+# such a link.
+APP_LINK = 'style="text-decoration: none;"'
+APP_LINK_COLOR = "palette(link)"
+
 
 def icon(*names):
     for n in names:
@@ -35,6 +47,11 @@ def mono():
     return QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
 
 
+def app_link(href, text):
+    """The <a> of a link to another place of the app, for a rich text label (APP_LINK). text is escaped."""
+    return f'<a href="{html.escape(href, quote=True)}" {APP_LINK}>{html.escape(text)}</a>'
+
+
 def heading(text, scale=1.15, parent=None):
     lbl = QLabel(text, parent)
     f = lbl.font()
@@ -50,6 +67,21 @@ def muted(text, parent=None, wrap=True):
     lbl.setForegroundRole(lbl.foregroundRole())
     lbl.setStyleSheet("color: palette(placeholder-text);")
     return lbl
+
+
+def middle_hint(text, parent=None):
+    """The grey line of a card with nothing chosen yet ("Choose … on the left"), in its middle as on the card of a
+    package: short lines (room at each side), a third of the way down. Returns (box, label): show or hide the box
+    (give it the room of the card: a stretch factor in its layout); the label takes the text."""
+    box = QWidget(parent)
+    lay = QVBoxLayout(box)
+    lay.setContentsMargins(40, 0, 40, 0)
+    lbl = muted(text, box)
+    lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    lay.addStretch(1)
+    lay.addWidget(lbl)
+    lay.addStretch(2)
+    return box, lbl
 
 
 def button(text, icon_name=None, slot=None, primary=False, parent=None):
@@ -458,20 +490,6 @@ def info_box(parent, title, text):
     box = QMessageBox(QMessageBox.Icon.Information, title, text, QMessageBox.StandardButton.Ok, parent)
     plain(box).exec()
     box.deleteLater()
-
-
-def ask(parent, title, text, default_no=False):
-    """A yes/no question. default_no=True for every question that starts a real change as root (or throws
-    something away): then Enter answers No, and only a click (or Alt+Y) on Yes goes on."""
-    box = QMessageBox(QMessageBox.Icon.Question, title, text,
-                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, parent)
-    if default_no:
-        box.setDefaultButton(QMessageBox.StandardButton.No)
-    box.setEscapeButton(QMessageBox.StandardButton.No)
-    try:
-        return plain(box).exec() == QMessageBox.StandardButton.Yes
-    finally:
-        box.deleteLater()
 
 
 class Page(QWidget):

@@ -29,7 +29,7 @@ from ..question import ask_change
 from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED, dot
 from ..tasks import run_async
-from ..ui import Card, Page, RoomSplitter, button, icon, muted
+from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, icon, muted
 from . import sources_data as sd
 from .repos import Checker, check_with_address, checked_as, health_text
 from .programlist import settling
@@ -176,7 +176,9 @@ class SourcesPage(Page):
         self.b_add.setMenu(menu)
 
         self.b_more = QToolButton()
+        self.b_more.setText(_("More"))  # (with its word, as "More" of the other places)
         self.b_more.setIcon(icon("application-menu", "overflow-menu", "open-menu-symbolic"))
+        self.b_more.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.b_more.setToolTip(_("Less common actions, and the full tables of before"))
         self.b_more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.b_more.setAutoRaise(False)
@@ -317,7 +319,7 @@ class SourcesPage(Page):
     # ================================================================ body
     def _make_body(self):
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setContentsMargins(*PAGE_MARGINS)
         lay.setSpacing(8)
         self.keys_band = self._band("keys", ORANGE, "dialog-warning", _("Look at them…"), self.look_at_orphans,
                                     _("Shows these keys and what deleting them means. Their deletion is only "

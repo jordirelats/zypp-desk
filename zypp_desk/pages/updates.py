@@ -36,9 +36,9 @@ from ..txqueue import Action
 from ..runner import PKEXEC_CANCELLED, Step, helper_version
 from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, problems_key, summary_lines,
                           why_not_simulated)
-from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
+from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected
 from ..tasks import run_async
-from ..ui import Card, FlowLayout, Page, RoomSplitter, button, heading, icon, mono, muted
+from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, app_link, button, heading, icon, mono, muted
 from .markbar import amp, paint_check
 from . import sources_data
 from .pkgdetails import PackageDetails, table
@@ -47,7 +47,6 @@ from .twnews import TumbleweedBand
 from . import workstrip
 
 FIRMWARE_COLOR = "#16a085"
-ORIGIN_COLORS = {"repo": BLUE, "flatpak": PURPLE, "web": ORANGE, "firmware": FIRMWARE_COLOR}
 ROW_ROLE = Qt.ItemDataRole.UserRole
 ROW_HEIGHT = 54  # a row of the list (UpdateDelegate)
 LIST_MIN_ROWS = 3  # the list always has room for these, also with the terminal open (huma M6)
@@ -844,11 +843,11 @@ class UpdateDelegate(QStyledItemDelegate):
             return
         if option.state & QStyle.StateFlag.State_Selected:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(39, 174, 96, 60))
+            p.setBrush(row_selected())
             p.drawRoundedRect(r, 10, 10)
         elif option.state & QStyle.StateFlag.State_MouseOver:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(39, 174, 96, 22))
+            p.setBrush(row_hover())
             p.drawRoundedRect(r, 10, 10)
         x = r.left()
         if not row.get("error"):
@@ -876,7 +875,9 @@ class UpdateDelegate(QStyledItemDelegate):
         pill = row["where"] if not row.get("error") else _("could not check")
         pill = sfm.elidedText(pill, Qt.TextElideMode.ElideMiddle, 230)
         pw = sfm.horizontalAdvance(pill) + 18
-        color = QColor("#7f8c8d" if row.get("error") else ORIGIN_COLORS.get(row["kind"], BLUE))
+        # where it comes from, in the colours of every page (sources_data.origin_color); firmware has its own
+        color = QColor("#7f8c8d" if row.get("error") else row.get("color") or (
+            FIRMWARE_COLOR if row["kind"] == "firmware" else sources_data.origin_color(row["kind"])))
         # what is prepared for it, under the pill, as Programs shows it ("● Prepared: to be updated")
         state = "" if row.get("error") else self.page.prepared_state(row)
         sw = min(sfm.horizontalAdvance("● " + state) + 2, int(r.width() * 0.4)) if state else 0
@@ -906,10 +907,11 @@ class UpdateDelegate(QStyledItemDelegate):
         p.setPen(pal.text().color())
         p.drawText(QRect(tx, r.top() + 6, room, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                    QFontMetrics(bold).elidedText(row["name"], Qt.TextElideMode.ElideRight, room))
-        p.setFont(mono())
+        # the versions in the normal letters, as the line under the name of the other lists
+        p.setFont(option.font)
         p.setPen(pal.placeholderText().color())
         p.drawText(QRect(tx, r.top() + 26, low, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                   QFontMetrics(mono()).elidedText(row["version"], Qt.TextElideMode.ElideRight, low))
+                   option.fontMetrics.elidedText(row["version"], Qt.TextElideMode.ElideRight, low))
         p.restore()
 
     def editorEvent(self, event, model, option, index):
@@ -1026,7 +1028,7 @@ class AllTicksBox(QCheckBox):
         pal = self.palette()
         if self.isEnabled() and self.underMouse():  # as a row of the list under the mouse
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(39, 174, 96, 22))
+            p.setBrush(row_hover())
             p.drawRoundedRect(QRectF(self.rect()).adjusted(self._box_x() - 10, 1, -4, -2), 8, 8)
         x = self._box_x()
         box = QRect(x, self.height() // 2 - 8, 16, 16)
@@ -1095,6 +1097,7 @@ class UpdatesPage(Page):
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(*PAGE_MARGINS)
 
         # The routine does not show here while nothing runs: its steps are in Settings › The routine, and what runs is
         # in the band at the top of the window (workstrip), for any job and on every page.
@@ -2607,7 +2610,7 @@ class UpdatesPage(Page):
         if on and not host.is_remote():
             from ..tray import refreshed_text
             fresh, _stale = refreshed_text(backend.repos_refreshed_at())
-            link = '<a href="look">{}</a>'.format(html.escape(_("Look again ›")))
+            link = app_link("look", _("Look again ›"))
             self.look_lbl.setText((html.escape(fresh) + ". " if fresh else "") + link)
             self.look_lbl.setToolTip(_("Asks every repository for what is new. No password: it only refreshes the "
                                        "lists, and never installs anything."))
@@ -2646,14 +2649,13 @@ class UpdatesPage(Page):
         band = self.tw_band
         on = bool(band.there) and self._total > 0
         if on:
-            line = '<a href="brings">{}</a>'.format(html.escape(
-                _("What the new Tumbleweed brings ({version}) ›").format(version=(band.info or {}).get("new") or "")))
+            line = app_link("brings", _("What the new Tumbleweed brings ({version}) ›").format(
+                version=(band.info or {}).get("new") or ""))
             b = band.bug_info
             serious = int((b or {}).get("serious") or 0) + int((b or {}).get("critical") or 0)
             if serious:
-                line += ' · <a href="bugs">{}</a>'.format(html.escape(
-                    ngettext("{n} serious bug reported ›", "{n} serious bugs reported ›", serious).format(
-                        n=_n(serious))))
+                line += " · " + app_link("bugs", ngettext("{n} serious bug reported ›", "{n} serious bugs reported ›",
+                                                          serious).format(n=_n(serious)))
             self.tw_link.setText(line)
             self.tw_link.setAccessibleName(html.unescape(re.sub("<[^>]*>", "", line)).replace(" ›", ""))
             self.tw_link.setToolTip("\n".join(x for x in (band.title.text(), band.brings_lbl.text(),
@@ -2704,12 +2706,17 @@ class UpdatesPage(Page):
         groups = [
             ("repo", _("Packages from the repositories"),
              [dict(kind="repo", name=u["name"], version=f"{u['old']} → {u['edition']}" if u["old"] else u["edition"],
-                   where=u["repo_title"], data=u) for u in (f["repo"] or [])]),
+                   where=u["repo_title"], data=u,
+                   color=sources_data.origin_color("repo", dict(alias=u["repo"], name=u.get("repo_name") or u["repo"],
+                                                                url=u.get("repo_url") or "")))
+              for u in (f["repo"] or [])]),
             ("flatpak", _("Flatpak apps"),
              [dict(kind="flatpak", name=u.get("application") or "", version=u.get("version") or u.get("branch") or "",
-                   where=u.get("origin") or "", data=u) for u in (f["flatpak"] or [])]),
+                   where=u.get("origin") or "", data=u, color=sources_data.origin_color("flatpak"))
+              for u in (f["flatpak"] or [])]),
             ("web", _("Programs from the web"),
              [dict(kind="web", name=u["name"], error=bool(u.get("error")), where=u["where"], data=u,
+                   color=sources_data.origin_color("web"),
                    version=(_("could not check") if u.get("error") else
                             f"{u['old']} → {u['new']}" if u["new"] else _("{old} → file changed").format(old=u["old"])))
               for u in (f["web"] or [])]),
@@ -2722,8 +2729,9 @@ class UpdatesPage(Page):
         for key, label, rows in groups:
             if not rows:
                 continue
-            hdr = QListWidgetItem(label)  # (the text: read by screen readers)
-            hdr.setData(ROW_ROLE, {"header": label})
+            title = f"{label} · {len(rows)}"  # how many, as the titles of the groups of the other lists
+            hdr = QListWidgetItem(title)  # (the text: read by screen readers)
+            hdr.setData(ROW_ROLE, {"header": title})
             hdr.setFlags(Qt.ItemFlag.NoItemFlags)
             self.up_list.addItem(hdr)
             for row in rows:
@@ -3073,8 +3081,7 @@ class UpdatesPage(Page):
                        "say yes."))
         show = getattr(self.ctx, "show_program", None)
         if show is not None:
-            a = menu.addAction(icon("view-list-details", "view-list-text"),
-                               _("Show {name} in Programs").format(name=amp(app)), lambda: show(app))
+            a = menu.addAction(icon("go-next"), _("Show {name} in Programs").format(name=amp(app)), lambda: show(app))
         return menu
 
     # ------------------------------------------------ dup simulation, in its own window

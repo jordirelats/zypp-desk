@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, Q
 
 from .. import backend, finder
 from ..i18n import _, ngettext
-from ..style import BLUE, GREEN, PURPLE, RED
+from ..style import BLUE, GREEN, PURPLE, RED, row_hover, row_selected
 from ..tasks import run_async
 from ..ui import (Card, FlowLayout, RoomSplitter, button, discard, heading, icon, mono, muted, paint_switch,
                   stop_only_if_it_scrolls)
@@ -146,11 +146,11 @@ class ResultDelegate(QStyledItemDelegate):
         if selected:
             path = QPainterPath()
             path.addRoundedRect(QRectF(inner), 7, 7)
-            p.fillPath(path, QColor(39, 174, 96, 48))
+            p.fillPath(path, row_selected())
         elif option.state & QStyle.StateFlag.State_MouseOver and t not in ("note",):
             path = QPainterPath()
             path.addRoundedRect(QRectF(inner), 7, 7)
-            p.fillPath(path, QColor(39, 174, 96, 18))
+            p.fillPath(path, row_hover())
         small = QFont(option.font)
         small.setPointSizeF(option.font.pointSizeF() * 0.88)
         sfm = QFontMetrics(small)

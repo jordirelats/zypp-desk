@@ -24,8 +24,8 @@ import os
 import shiboken6
 from PySide6.QtCore import QLocale, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout, QLineEdit,
-                               QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLineEdit, QListWidget,
+                               QListWidgetItem, QPushButton, QVBoxLayout, QWidget)
 
 from .. import host
 from .. import keys as keyring
@@ -264,15 +264,19 @@ class ChooseDialog(QDialog):
         self.count = question.label("", small=True, muted=True)
         h.addWidget(self.count, 1)
         v.addLayout(h)
-        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
-        for b in bb.buttons():
-            b.setAutoDefault(False)  # Enter in the filter does not close the window
-        self.b_ok = bb.button(QDialogButtonBox.StandardButton.Ok)
+        # buttons that say what they do (no OK and Cancel), in the order of the questions: going back first
+        bb = QHBoxLayout()
+        bb.addStretch(1)
+        self.b_back = QPushButton(_("Leave it as it was"), self)
+        self.b_back.setToolTip(_("Back without changing what was chosen"))
+        self.b_back.clicked.connect(self.reject)
+        self.b_ok = QPushButton(self)  # its words say how many are kept (_count)
         self.b_ok.setToolTip(_("Back to the list of changes with only the ticked ones. Nothing is prepared yet."))
-        bb.button(QDialogButtonBox.StandardButton.Cancel).setToolTip(_("Back without changing what was chosen"))
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        v.addWidget(bb)
+        self.b_ok.clicked.connect(self.accept)
+        for b in (self.b_back, self.b_ok):
+            b.setAutoDefault(False)  # Enter in the filter does not close the window
+            bb.addWidget(b)
+        v.addLayout(bb)
         self._count()
 
     def _filter(self, text):

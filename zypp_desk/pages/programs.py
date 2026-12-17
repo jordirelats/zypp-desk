@@ -26,20 +26,21 @@ from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem,
                                QMenu, QPushButton, QScrollArea, QToolButton, QVBoxLayout)
 
-from .. import (apps, appicons, backend, contextmenu, finished, flatpak, host, protect, repocontents, repoprio, webapps,
+from .. import (apps, appicons, backend, contextmenu, finished, flatpak, host, protect, repocontents, webapps,
                websources)
 from ..i18n import _, dots, ngettext
 from ..runner import Step
-from ..style import BLUE, GREEN, ORANGE, PURPLE
+from ..style import BLUE, GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, flatpak_installation, installation_label
-from ..ui import Card, Chip, ElidedLabel, Page, RoomSplitter, button, icon, rich_tip, tool
+from ..ui import Card, Chip, ElidedLabel, PAGE_MARGINS, Page, RoomSplitter, button, icon, rich_tip, tool
 from .apps import matches
 from . import donow
 from .flatpak import INFO_ROWS, nice_size
 from .markbar import MarkBar, amp
 from .packages import KIND_LABELS, STATUS_LABELS, OptionsButton, PackagesPage
 from .pkgdetails import ABOUT, NO_REPO, table
+from .sources_data import origin_color, origin_kind
 from .programlist import (APP, HEAD, HINT, LINK, NAME_FITS, ONLINE, PKG, ROW_ROLE, CardAdapter, ProgramCard,
                           ProgramDelegate, ProgramList, speak)
 
@@ -232,7 +233,7 @@ class ProgramsPage(Page):
         split.setSizes([440, 820])
         split.setChildrenCollapsible(False)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(12, 10, 12, 8)
+        lay.setContentsMargins(*PAGE_MARGINS)
         lay.addWidget(split, 1)
 
         # ------------------------------------------------ the header: the filters and "More ▾"
@@ -1165,16 +1166,12 @@ class ProgramsPage(Page):
 
     def repo_pill(self, name):
         """Where a package comes from, as a pill: openSUSE (green), another repository (purple, by its name), a
-        local folder (grey) or none (orange)."""
+        local folder (grey) or none (orange). The colours are the same on every page (sources_data.origin_color)."""
         if not name or name in NO_REPO:
-            return _("No repository"), ORANGE
+            return _("No repository"), origin_color("none")
         r = self.repos.get(name)
-        prio = repoprio.proposal(r) if r is not None else None
-        if prio == 99:
-            return "openSUSE", GREEN
-        if prio == 120:
-            return name, GREY
-        return name, PURPLE
+        kind = origin_kind(r) if r is not None else "repo"
+        return ("openSUSE" if kind == "opensuse" else name), origin_color(kind)
 
     def row_pill(self, e):
         t = e["t"]
@@ -1190,13 +1187,13 @@ class ProgramsPage(Page):
         k = a["kind"]
         if k == "rpm":
             if a.get("catalogue"):
-                return "openSUSE", GREEN
+                return "openSUSE", origin_color("opensuse")
             if a["origin"] == "web":
                 return self._apps_page().origin_badge(a)
             return self.repo_pill(a.get("origin_name"))
         if k == "flatpak":
             name = a.get("origin_name") or a.get("remote") or "Flatpak"
-            return (name.capitalize() if name == "flathub" else name), BLUE
+            return (name.capitalize() if name == "flathub" else name), origin_color("flatpak")
         return self._apps_page().origin_badge(a)
 
     def prepared_text(self, name, installed):

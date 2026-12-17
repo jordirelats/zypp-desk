@@ -35,10 +35,10 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBo
 from .. import host, i18n, operations, snapper
 from ..i18n import _, ngettext, pgettext
 from ..runner import PKEXEC_CANCELLED, Step, zypper_subcommand
-from ..style import BLUE, GREEN, ORANGE, RED
+from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected
 from ..tasks import run_async
-from ..ui import (Card, ElidedLabel, FlowLayout, Page, RoomSplitter, button, error_box, heading, icon, info_box, mono,
-                  muted)
+from ..ui import (Card, ElidedLabel, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, app_link, button, error_box, heading,
+                  icon, info_box, middle_hint, mono, muted)
 from .programlist import keyboard_link
 
 ROW_ROLE = Qt.ItemDataRole.UserRole
@@ -859,9 +859,9 @@ class EntryDelegate(QStyledItemDelegate):
             return
         e = self.page.entries[v]
         if option.state & QStyle.StateFlag.State_Selected:
-            p.fillRect(r, QColor(39, 174, 96, 50))
+            p.fillRect(r, row_selected())
         elif option.state & QStyle.StateFlag.State_MouseOver:
-            p.fillRect(r, QColor(127, 140, 141, 22))
+            p.fillRect(r, row_hover())
         p.setPen(line)
         p.drawLine(r.bottomLeft(), r.bottomRight())
         small = self._small(option.font)
@@ -979,8 +979,9 @@ class EntryCard(QWidget):
         v = self.v = QVBoxLayout(self)
         v.setContentsMargins(4, 2, 4, 2)
         v.setSpacing(10)
-        self.placeholder = muted(_("Choose a change on the left to see what it did."), self)
-        v.addWidget(self.placeholder)
+        # nothing chosen: the hint in the middle of the card, as on the card of a package
+        self.placeholder_box, self.placeholder = middle_hint(_("Choose a change on the left to see what it did."), self)
+        v.addWidget(self.placeholder_box, 1)
         names = QVBoxLayout()
         names.setSpacing(2)
         self.title = heading("", 1.3, self)
@@ -1052,7 +1053,7 @@ class EntryCard(QWidget):
         self.snap_line = muted("", self)
         self.snap_line.setTextFormat(Qt.TextFormat.PlainText)
         self.snap_link = QLabel(self)
-        self.snap_link.setText(f'<a href="snapshots">{_("Show them in Snapshots ›")}</a>')
+        self.snap_link.setText(app_link("snapshots", _("Show them in Snapshots ›")))
         self.snap_link.setToolTip(_("Shows this change's snapshots, with “Compare the files…” and “Undo this "
                                     "change…”."))
         self.snap_link.linkActivated.connect(lambda _h: self.page.show_snapshots_of(self.entry))
@@ -1217,7 +1218,8 @@ class EntryCard(QWidget):
         self.entry = e
         for w in self.parts:
             w.setVisible(False)
-        self.placeholder.setVisible(e is None)
+        self.placeholder_box.setVisible(e is None)
+        self.stretch.setVisible(e is not None)  # (the hint takes the room of the card)
         if e is None:
             return
         self.title.setText(e.title)
@@ -1419,7 +1421,7 @@ class HistoryPage(Page):
         self.b_limits.hide()
 
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setContentsMargins(*PAGE_MARGINS)
         # ------------------------------------------------ the band: started from an older snapshot
         self.banner = QFrame(self)
         self.banner.setObjectName("bootbanner")

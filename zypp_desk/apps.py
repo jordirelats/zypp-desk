@@ -216,7 +216,7 @@ def installed():
 
     Returns a list of dicts: id, kind ('rpm'|'flatpak'), name, summary, icon (theme name or path),
     package (rpm name or Flatpak app ID), version, origin ('repo'|'flatpak'|'web'), origin_name
-    (repository name, remote, or the web source), repo_alias, installation, categories.
+    (repository name, remote, or the web source), repo_alias, repo_url, installation, categories.
     """
     langs = lang_keys()
     by_name = desktop_files()  # the first folder wins: the user's copy hides the system one, as in the menu
@@ -253,7 +253,8 @@ def installed():
             origin, origin_name = "repo", r["name"]
         out.append(dict(id=e["desktop"], kind="rpm", name=e["name"] or pkg, summary=e["summary"], icon=e["icon"],
                         package=pkg, version=ver, origin=origin, origin_name=origin_name,
-                        repo_alias=r["alias"] if r else "", installation="", categories=e["categories"],
+                        repo_alias=r["alias"] if r else "", repo_url=r["url"] if r else "", installation="",
+                        categories=e["categories"],
                         web_kind=src.get("type", "github") if src else "", web_note=src.get("note", "") if src else ""))
     if flatpak.available():
         for a in flatpak.installed():

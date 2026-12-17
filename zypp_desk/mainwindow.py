@@ -48,7 +48,7 @@ from .terminal import TerminalPanel
 from .style import ORANGE
 from .txqueue import (PKG_KINDS, REVIEW_GROUP_FROM, Action, Needs, TxQueue, describe_actions, grouped,
                       installed_names, is_file_target, pkg_ident, quoted, repo_info, repo_name, step_actions)
-from .ui import FlowLayout, error_box, focus_chain, icon, info_box, install_focus_rings, mono, take_out
+from .ui import FlowLayout, error_box, focus_chain, icon, info_box, install_focus_rings, mono, plain, take_out
 
 def version_on_disk():
     """The VERSION of the Zypp Desk files on disk now (updating the package replaces them), or None."""
@@ -564,6 +564,11 @@ class MainWindow(QMainWindow):
         self.filters_box = FlowLayout(self.filters_host, spacing=6)
         hh.addWidget(self.filters_host, 1)
         hh.addWidget(self.actions_host)
+        # the row is as tall as a button also when the page has none in it: the title and what is under it do not
+        # move up and down from one page to the next
+        probe = QPushButton(icon("list-add"), "Xg")
+        hh.addStrut(probe.sizeHint().height())
+        probe.deleteLater()
 
         self.split = QSplitter(Qt.Orientation.Vertical, self)
         self.split.addWidget(self.stack)
@@ -2046,6 +2051,21 @@ class MainWindow(QMainWindow):
         else:
             self.runner.answer_password(pw)
 
+    def _close_anyway(self, text):
+        """The question before closing with something still going: buttons that say what they do (as the routine
+        editor's "Back to the usual routine"), and Enter or Esc keeps the window open."""
+        box = QMessageBox(QMessageBox.Icon.Question, _("Close the window?"), text, QMessageBox.StandardButton.NoButton,
+                          self)
+        keep = box.addButton(_("Keep the window open"), QMessageBox.ButtonRole.RejectRole)
+        close = box.addButton(_("Close the window"), QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(keep)
+        box.setEscapeButton(keep)
+        try:
+            plain(box).exec()
+            return box.clickedButton() is close
+        finally:
+            box.deleteLater()
+
     def closeEvent(self, ev):
         if self._held:
             QMessageBox.information(self, APP_NAME, _("The update has not ended yet. Wait until it ends, or stop it "
@@ -2059,14 +2079,14 @@ class MainWindow(QMainWindow):
             ev.ignore()
             return
         web = self.pages.get("websources")
-        if web is not None and web.downloading and QMessageBox.question(
-                self, APP_NAME, _("A program from the web is still downloading. Close anyway? The download stops "
-                                  "and nothing is prepared.")) != QMessageBox.StandardButton.Yes:
+        if web is not None and web.downloading and not self._close_anyway(
+                _("A program from the web is still downloading. Close anyway? The download stops and nothing is "
+                  "prepared.")):
             ev.ignore()
             return
-        if self.remote_mode == "ssh" and self.queue.actions and QMessageBox.question(
-                self, APP_NAME, _("There are prepared changes for {computer} that were not done. Close anyway? They "
-                                  "are not made.").format(computer=self.computer)) != QMessageBox.StandardButton.Yes:
+        if self.remote_mode == "ssh" and self.queue.actions and not self._close_anyway(
+                _("There are prepared changes for {computer} that were not done. Close anyway? They are not "
+                  "made.").format(computer=self.computer)):
             ev.ignore()
             return
         self._agent_off = True

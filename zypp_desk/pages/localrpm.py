@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFrame, QGridLa
 from .. import backend, bridge, localrpm, question, websources
 from ..i18n import _, ngettext
 from ..runner import Step
-from ..style import BLUE, GREEN, ORANGE, RED
+from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
 from ..ui import button, error_box, heading, hline, icon, info_box, mono, muted
@@ -219,11 +219,11 @@ class _FileDelegate(QStyledItemDelegate):
         r = option.rect.adjusted(4, 2, -4, -2)
         if option.state & QStyle.StateFlag.State_Selected:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(39, 174, 96, 60))
+            p.setBrush(row_selected())
             p.drawRoundedRect(r, 10, 10)
         elif option.state & QStyle.StateFlag.State_MouseOver:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(39, 174, 96, 22))
+            p.setBrush(row_hover())
             p.drawRoundedRect(r, 10, 10)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(color))

@@ -21,10 +21,10 @@ from .. import appicons, backend
 from ..i18n import _, ngettext, pgettext
 from ..question import show_help
 from ..runner import Step, zypper_subcommand
-from ..style import BLUE, GREEN, ORANGE, PURPLE
+from ..style import BLUE, GREEN, ORANGE, PURPLE, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Card, Page, RoomSplitter, button, heading, icon, mono, muted
+from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, heading, icon, mono, muted
 from .markbar import MarkBar, amp, check_rect, flash_queued, is_checked, paint_check, prepares_line
 from .system import ask_clean_locks
 
@@ -160,12 +160,13 @@ def plain_label(text="", parent=None, wrap=True):
     return lbl
 
 
-def row_background(option, odd):
+def row_background(option):
+    """Every row the same, as the other lists of cards (no stripes: those are for tables with columns)."""
     if option.state & QStyle.StateFlag.State_Selected:
-        return QColor(39, 174, 96, 60)
+        return row_selected()
     if option.state & QStyle.StateFlag.State_MouseOver:
-        return QColor(39, 174, 96, 22)
-    return QColor(127, 140, 141, 20) if odd else None
+        return row_hover()
+    return None
 
 
 def draw_pills(p, r, pills, font, room):
@@ -226,7 +227,7 @@ class LockDelegate(QStyledItemDelegate):
         p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = option.rect.adjusted(2, 2, -2, -2)
-        bg = row_background(option, e.get("odd"))
+        bg = row_background(option)
         if bg is not None:
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(bg)
@@ -313,7 +314,7 @@ class LockCard(QWidget):
         v.addLayout(btns)
         self.prep_line = prepares_line(self)
         v.addWidget(self.prep_line)
-        self.b_show = button(_("Show in Programs"), "package-x-generic", self._show, parent=self)
+        self.b_show = button(_("Show in Programs"), "go-next", self._show, parent=self)
         srow = QHBoxLayout()
         srow.addWidget(self.b_show)
         srow.addStretch(1)
@@ -528,6 +529,7 @@ class LocksPage(Page):
         self._catalog_tries = 0
 
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(*PAGE_MARGINS)
         # the locks an earlier "leave these as they are" made (problem window): say so, and unlock them in one go
         self.temp_band = QFrame(self)
         self.temp_band.setObjectName("tempband")
@@ -803,7 +805,6 @@ class LocksPage(Page):
         self.list.clear()
         chosen = None
         for i, e in enumerate(self.entries):
-            e["odd"] = i % 2 == 1
             lk = e["lock"]
             it = QListWidgetItem(lk["spec"], self.list)  # the delegate paints the row; the text is for typing to
             it.setData(ROW_ROLE, i)                       # find a lock and for screen readers
@@ -993,7 +994,7 @@ class PickDelegate(QStyledItemDelegate):
         p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = option.rect.adjusted(2, 1, -2, -1)
-        bg = row_background(option, row.get("odd"))
+        bg = row_background(option)
         if bg is not None:
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(bg)
@@ -1160,7 +1161,6 @@ class LockDialog(QDialog):
         self.rows = rows
         self.list.blockSignals(True)
         for i, r in enumerate(rows):
-            r["odd"] = i % 2 == 1
             it = QListWidgetItem(r["name"], self.list)  # painted by PickDelegate; the text is for screen readers
             it.setData(ROW_ROLE, i)
             flags = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable

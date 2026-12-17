@@ -13,7 +13,7 @@ from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
 from ..txqueue import Action, flatpak_installation, installation_label
-from ..ui import Card, FlowLayout, Page, RoomSplitter, button, error_box, heading, muted
+from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, muted
 from .markbar import amp, flash_queued, prepares_line
 
 FLATHUB = ("flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
@@ -236,6 +236,7 @@ class FlatpakPage(Page):
         split.setSizes([560, 320])
         split.setChildrenCollapsible(False)
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(*PAGE_MARGINS)
         intro = muted(_("Flatpak apps run isolated from the system and update separately from zypper. Their changes "
                         "are prepared in the same bar at the bottom; for apps for every user it asks for the "
                         "administrator password, as zypper does. Remotes and unused runtimes change at once, after a "

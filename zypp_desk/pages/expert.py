@@ -27,18 +27,18 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBox
 from .. import backend, question, zyppcmds
 from ..i18n import _, ngettext, user_lang
 from ..runner import Step
-from ..style import GREEN, ORANGE, RED
+from ..style import GREEN, ORANGE, RED, ROW_HOVER_CSS, ROW_SELECTED_CSS
 from ..tasks import run_async
 from ..terminal import BG, FG
 from ..txqueue import Action, is_file_target
-from ..ui import Card, FlowLayout, Page, button, heading, mono
+from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, button, heading, mono
 
 TOGGLE = "__all__"  # the "All commands" row of the list
 
 LIST_STYLE = ("QListWidget#expertcmds { background: transparent; border: none; outline: 0; }"
               "QListWidget#expertcmds::item { padding: 4px 8px; margin: 1px 0px; border-radius: 7px; }"
-              "QListWidget#expertcmds::item:hover { background: rgba(39, 174, 96, 0.10); }"
-              "QListWidget#expertcmds::item:selected { background: rgba(39, 174, 96, 0.22); color: palette(text); }"
+              f"QListWidget#expertcmds::item:hover {{ background: {ROW_HOVER_CSS}; }}"
+              f"QListWidget#expertcmds::item:selected {{ background: {ROW_SELECTED_CSS}; color: palette(text); }}"
               # a thin scroll bar, as the sidebar's
               "QListWidget#expertcmds QScrollBar:vertical { width: 8px; background: transparent; margin: 0; }"
               "QListWidget#expertcmds QScrollBar::handle:vertical { background: rgba(127, 140, 141, 0.45);"
@@ -319,7 +319,7 @@ class ExpertPage(Page):
         self._focus = "form"
 
         outer = QHBoxLayout(self)
-        outer.setContentsMargins(14, 12, 14, 12)
+        outer.setContentsMargins(*PAGE_MARGINS)
         outer.setSpacing(12)
 
         # ---------------------------------------------- the commands
@@ -361,6 +361,7 @@ class ExpertPage(Page):
         row.addWidget(self.line_run)
         tc.lay.addLayout(row)
         self.line_info = _plain("", muted=True, small=True)
+        self.line_info.setMaximumWidth(800)  # short lines, as in Settings
         tc.lay.addWidget(self.line_info)
         self._line_note()
         self._update_line_button()

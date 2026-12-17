@@ -28,7 +28,7 @@ from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Card, Page, RoomSplitter, button, error_box, heading, icon, info_box, muted
+from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, icon, info_box, muted
 from .bridges import RPM_ICON, BridgesBox, ask_bridge, ask_unmapped, queue_bridge, queue_buttons
 
 GREY = "#7f8c8d"
@@ -479,8 +479,11 @@ class WebSourcesPage(Page):
         self.folder_lbl = QLabel(self)
         self.folder_lbl.setTextFormat(Qt.TextFormat.RichText)
         self.folder_lbl.setWordWrap(True)
+        self.folder_lbl.setStyleSheet("color: palette(placeholder-text);")  # grey, as the introduction above it
+        self.folder_lbl.setMaximumWidth(800)  # short lines, as in Settings
         fbar = QHBoxLayout()
         fbar.addWidget(self.folder_lbl, 1)
+        fbar.addStretch()  # (what the line does not take: the button stays at the right)
         self.folder_btn = button(_("Change the folder…"), "folder-open", self.change_folder)
         self.folder_btn.setToolTip(_("Choose another folder for the new versions of the programs from the web. If it "
                                      "is not a zypper repository yet, Zypp Desk offers to prepare adding it in the "
@@ -549,6 +552,7 @@ class WebSourcesPage(Page):
         split.setStretchFactor(1, 3)
         split.setSizes([640, 380])
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(*PAGE_MARGINS)
         intro = muted(_("zypper cannot know about new versions of programs you installed from a file "
                         "downloaded from the web. Here are all of them: say where each one is published "
                         "(GitHub, a fixed address or a download page) and Zypp Desk looks for new versions, "

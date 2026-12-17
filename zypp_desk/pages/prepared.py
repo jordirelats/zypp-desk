@@ -15,7 +15,7 @@ from .. import contextmenu, question
 from ..i18n import _, ngettext, pgettext
 from ..style import GREEN
 from ..txqueue import GROUP_FROM, REVIEW_GROUP_FROM, Action, TxQueue, grouped, installed_names
-from ..ui import button, discard, icon, mono
+from ..ui import APP_LINK_COLOR, button, discard, icon, mono
 from .programlist import menu_key
 
 BAR_STYLE = ("QFrame#preparedbar { background: rgba(39,174,96,0.10); border-top: 2px solid rgba(39,174,96,0.55); }"
@@ -33,7 +33,8 @@ X_STYLE = ("QToolButton { border: 2px solid transparent; border-radius: 12px; pa
            "QToolButton:hover { color: #da4453; }"
            "QToolButton:pressed { color: #b8303f; background: rgba(218,68,83,0.14); }"
            "QToolButton:focus { border-color: palette(highlight); }")
-LINK_STYLE = (f"QToolButton {{ border: 2px solid transparent; border-radius: 6px; color: {'#2980b9'}; padding: 0px 4px; }}"
+LINK_STYLE = (f"QToolButton {{ border: 2px solid transparent; border-radius: 6px; color: {APP_LINK_COLOR};"
+              " padding: 0px 4px; }"
               "QToolButton:hover { text-decoration: underline; }"
               "QToolButton:pressed { color: #1d5f8a; background: rgba(41,128,185,0.12); }"
               "QToolButton:focus { border-color: palette(highlight); }"

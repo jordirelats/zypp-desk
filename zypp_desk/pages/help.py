@@ -18,13 +18,13 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QHBoxLayout, Q
 from .. import APP_ID, APP_NAME, VERSION
 from ..i18n import _
 from ..style import GREEN
-from ..ui import Card, Page, RoomSplitter, button, heading, icon, muted
+from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, heading, icon, muted
 
 HELP_DIR = Path(__file__).resolve().parent.parent / "help"
 HOME = "https://github.com/jordirelats/zypp-desk"
 _TOPIC = re.compile(r"<!--\s*topic:\s*([\w-]+)\s*\|\s*(.*?)\s*-->")
 STYLE = (f"h2 {{ color: {GREEN}; margin-top: 4px; }} h3 {{ margin-top: 14px; }} "
-         "p, li { line-height: 135%; } code { font-family: monospace; } a { color: #2980b9; }")
+         "p, li { line-height: 135%; } code { font-family: monospace; }")  # (links: the theme's link colour)
 
 
 def help_language():
@@ -101,7 +101,7 @@ class HelpPage(Page):
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setContentsMargins(*PAGE_MARGINS)
         split = RoomSplitter(Qt.Orientation.Horizontal, self)
         # the topics and the text, each in a card, as the list and the card of the other pages (B1)
         lc = Card(None, split)
@@ -180,7 +180,7 @@ class AboutPage(Page):
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
         outer = QHBoxLayout(self)
-        outer.setContentsMargins(16, 12, 16, 12)
+        outer.setContentsMargins(*PAGE_MARGINS)
         column = QWidget(self)
         column.setMaximumWidth(self.COLUMN)
         col = QVBoxLayout(column)

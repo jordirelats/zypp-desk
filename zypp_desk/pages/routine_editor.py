@@ -17,7 +17,7 @@ from .. import distro, routine
 from ..i18n import _
 from ..question import enter_presses
 from ..style import BLUE, GREEN, ORANGE, RED
-from ..ui import button, heading, hline, icon, mono, muted, plain, tool
+from ..ui import APP_LINK_COLOR, button, heading, hline, icon, mono, muted, plain, tool
 from ..wheelguard import guard as wheel_guard
 
 MIME = "application/x-zypp-desk-routine-step"
@@ -598,10 +598,10 @@ class RoutineEditorDialog(QDialog):
         from ..question import help_button
         foot.addWidget(help_button(self, "update"))  # as in the questions: Help at the bottom left
         self.hand_btn = tool(_("Write it by hand"), "document-edit", self.toggle_hand, self)
-        self.hand_btn.setStyleSheet("color: palette(link);")
+        self.hand_btn.setStyleSheet(f"color: {APP_LINK_COLOR};")
         foot.addWidget(self.hand_btn)
         proposed = tool(_("Proposed routines…"), "view-list-details", self.open_proposals, self)
-        proposed.setStyleSheet("color: palette(link);")
+        proposed.setStyleSheet(f"color: {APP_LINK_COLOR};")
         proposed.setToolTip(_("Opens ready routines to start from, the first one made for this computer. The one "
                               "you choose replaces these steps; nothing is saved until you save the routine."))
         foot.addWidget(proposed)

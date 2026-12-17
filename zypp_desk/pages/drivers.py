@@ -19,7 +19,7 @@ from ..simulation import human_size
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue, nice_fpr
-from ..ui import Page, button, discard, error_box, heading, icon, mono, muted
+from ..ui import PAGE_MARGINS, Page, button, discard, error_box, heading, icon, mono, muted
 from .markbar import amp, prepares_line
 
 STATUS = {  # status → (pill text, colour)
@@ -208,7 +208,7 @@ class DriversPage(Page):
         self.group_cards = []
         self.items = []
         v = QVBoxLayout(self)
-        v.setContentsMargins(16, 10, 16, 16)
+        v.setContentsMargins(*PAGE_MARGINS)
         v.setSpacing(10)
         intro = muted(_("The hardware of this computer and the driver each part uses. When a proprietary one works "
                         "better (above all NVIDIA's, and Broadcom's for some Wi-Fi cards), Zypp Desk tells you what "

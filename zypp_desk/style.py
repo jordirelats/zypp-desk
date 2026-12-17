@@ -18,12 +18,31 @@ ORANGE = "#f67400"
 RED = "#da4453"
 PURPLE = "#9b59b6"
 
+# The selected row of every list and table, and the row under the mouse: the soft green of the icon, the same in
+# every list (the lists that paint their own rows use row_selected() and row_hover(); the style sheet, the same
+# alpha)
+ROW_SELECTED_ALPHA = 60
+ROW_HOVER_ALPHA = 22
+ROW_SELECTED_CSS = f"rgba(39, 174, 96, {ROW_SELECTED_ALPHA / 255:.3f})"
+ROW_HOVER_CSS = f"rgba(39, 174, 96, {ROW_HOVER_ALPHA / 255:.3f})"
+
+
+def row_selected():
+    """The background of the selected row of a list (a new QColor: the caller may change it)."""
+    return QColor(39, 174, 96, ROW_SELECTED_ALPHA)
+
+
+def row_hover():
+    """The background of the row under the mouse."""
+    return QColor(39, 174, 96, ROW_HOVER_ALPHA)
+
+
 STYLESHEET = f"""
 /* sidebar */
 QListWidget#sidebar {{ background: transparent; border: none; outline: 0; }}
 QListWidget#sidebar::item {{ padding: 0px 8px; margin: 1px 2px; border-radius: 8px; }}
-QListWidget#sidebar::item:hover {{ background: rgba(39, 174, 96, 0.10); }}
-QListWidget#sidebar::item:selected {{ background: rgba(39, 174, 96, 0.22); color: palette(text); }}
+QListWidget#sidebar::item:hover {{ background: {ROW_HOVER_CSS}; }}
+QListWidget#sidebar::item:selected {{ background: {ROW_SELECTED_CSS}; color: palette(text); }}
 QListWidget#sidebar::item:disabled {{ color: palette(placeholder-text); padding-top: 10px; }}
 
 /* the main action of each place */
@@ -79,8 +98,8 @@ QTreeView::item {{ padding: 3px 2px; }}
 
 /* the selected row of every list and table: the soft green of the sidebar (B2), not the theme's blue */
 QTreeView::item:selected, QListView::item:selected, QTableView::item:selected {{
-  background: rgba(39, 174, 96, 0.22); color: palette(text); }}
-QTreeView::branch:selected {{ background: rgba(39, 174, 96, 0.22); }}
+  background: {ROW_SELECTED_CSS}; color: palette(text); }}
+QTreeView::branch:selected {{ background: {ROW_SELECTED_CSS}; }}
 """
 
 

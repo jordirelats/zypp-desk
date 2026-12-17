@@ -28,7 +28,7 @@ from ..runner import Step
 from ..style import GREEN, RED, dot
 from ..tasks import emit_safely, run_async
 from ..txqueue import Action, TxQueue
-from ..ui import Chip, Page, button, discard, error_box, heading, icon, info_box, muted
+from ..ui import APP_LINK_COLOR, Chip, PAGE_MARGINS, Page, button, discard, error_box, heading, icon, info_box, muted
 from .repotools import short
 
 COL_ON, COL_NAME, COL_HEALTH, COL_PRIO, COL_AUTO, COL_KEEP, COL_GPG, COL_URL = range(8)
@@ -519,6 +519,7 @@ class ReposPage(Page):
         self.hint = muted(_("Ticking or unticking prepares the change in the bar at the bottom, as adding and "
                             "removing do; nothing changes until you confirm it. Double-click the priority to change "
                             "it. Lower priority numbers win."), self)
+        self.hint.setMaximumWidth(800)  # short lines, as in Settings
         zl.insertWidget(0, self._priority_band())
         zl.addWidget(self.hint)
 
@@ -550,6 +551,7 @@ class ReposPage(Page):
         self.tabs.currentChanged.connect(lambda _i: self._update_actions())
 
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(*PAGE_MARGINS)
         lay.addWidget(self.yum_box)
         lay.addWidget(self._online_banner())
         lay.addLayout(top)
@@ -575,7 +577,7 @@ class ReposPage(Page):
         self.b_add = button(_("Add a repository…"), "list-add", self.add_repo)
         self.b_add.setToolTip(_("Write the address of a repository (zypper addrepo). It is prepared in the bar at "
                                 "the bottom: nothing changes until you confirm it."))
-        self.b_remove = button(_("Remove…"), "list-remove", self.remove_repo)
+        self.b_remove = button(_("Remove…"), "edit-delete", self.remove_repo)
         self.h_sep = QFrame()
         self.h_sep.setFrameShape(QFrame.Shape.VLine)
         self.h_sep.setFrameShadow(QFrame.Shadow.Sunken)
@@ -1032,7 +1034,7 @@ class ReposPage(Page):
             addr.setToolTip(_("The service {service} sets its address.").format(service=r["service"]) if r["service"]
                             else _("Change the address of “{name}”, or find it again. A window opens; the new "
                                    "address is prepared in the bar at the bottom.").format(name=r["name"]))
-            addr.setStyleSheet("color: #2980b9;")
+            addr.setStyleSheet(f"color: {APP_LINK_COLOR};")
             addr.clicked.connect(lambda _c=False, r=r: self.change_url(r))
             card.url_row.addWidget(addr)
             if r["service"]:
