@@ -1470,7 +1470,7 @@ class WorkStrip(QFrame):
             return _("Waiting for the administrator password…")
         if self.job and len(self.phases) > 1:  # what was asked for: zypper says "installing" also when it updates
             return self.job
-        if self.run_title:  # (one box: the job is the run, "Removing VLC"; the count is in the box)
+        if self.run_title and len(self.phases) <= 1:  # one box: the job is the run, "Removing VLC"; the count is in the box
             return self.run_title
         return self.meter.title(with_count=with_count)
 
