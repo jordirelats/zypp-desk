@@ -77,6 +77,11 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.2.1" date="2026-12-17">
+      <description>
+        <p>The help says what changed in 2.2.0, in the five languages.</p>
+      </description>
+    </release>
     <release version="2.2.0" date="2026-12-17">
       <description>
         <p>Programs can show everything a repository has, also a disabled one, without enabling it or asking for a

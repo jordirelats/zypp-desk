@@ -1,4 +1,16 @@
 -------------------------------------------------------------------
+Thu Dec 17 13:23:58 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.2.1: the help says what 2.2.0 changed, in the five languages
+  * Programs: "By repository ▾", and the full description on the
+    card of a program
+  * Removing a program: the window says the steps and how many
+    packages are added, updated and removed
+  * The band at the top: boxes also for a job of one step
+  * Sources: the tab "What it has" (it was "Packages from here")
+  * Computer: "Lock a package…" and "Add a language…"
+
+-------------------------------------------------------------------
 Thu Dec 17 12:05:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.2.0: what each repository has, and the full description
