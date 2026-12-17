@@ -1,5 +1,5 @@
 -------------------------------------------------------------------
-Thu Dec 17 07:53:17 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+Thu Dec 17 12:05:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.2.0: what each repository has, and the full description
   * Programs: “By repository ▾” lists every package of a repository,
@@ -18,6 +18,19 @@ Thu Dec 17 07:53:17 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     also for Flatpak apps and in “What do you want to do?”
   * The catalogues are read by a process of their own: the window
     is no longer slow the first time a card is shown
+  * Removing a program asks in the same window as installing and
+    updating: the steps in order, what is added, updated and
+    removed, the box to remove also what only it needed, and
+    zypper's commands folded. When zypper finds that more would
+    go, the same window says it in red
+  * The band at the top shows boxes for every job, also a removal,
+    an install or a refresh of one step, with the job's name as
+    its title
+  * The same look everywhere: one page margin, one green for the
+    chosen row, one colour for where a program comes from, links
+    to other places without underline, buttons that say what they
+    do when closing the window, "Lock a package…" and "Add a
+    language…" instead of two "Add…"
   * Another computer: zypper's cache is read there
 
 -------------------------------------------------------------------

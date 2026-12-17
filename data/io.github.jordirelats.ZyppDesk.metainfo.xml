@@ -82,6 +82,8 @@
         <p>Programs can show everything a repository has, also a disabled one, without enabling it or asking for a
           password, and a repository's card in Sources has the same list. The card of a program shows its full
           description from the catalogues.</p>
+        <p>Removing a program asks in the same window as installing and updating, the band at the top shows boxes
+          for every job, and every page has the same margins, colours and links.</p>
       </description>
     </release>
     <release version="2.1.3" date="2026-12-16">
