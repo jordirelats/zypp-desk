@@ -5,7 +5,8 @@
 install(): the figures come from zypper's solver, without a password; "Simulate the installation…" asks zypper itself.
 remove(): 'zypper remove' also takes away, without asking, every package that needs the one it removes. So zypper
 simulates the removal first (with the password, which is then remembered for the real one): when exactly what the window
-said would go goes, it is done; when something else would go too, the window says it, and asks again.
+said would go goes, it is done; when something else would go too, the same window comes back with a red box that says
+it, and asks again.
 """
 
 from .. import forecast, protect, question
@@ -160,8 +161,9 @@ def _after(ctx, then):
 
 
 # ------------------------------------------------------------------ remove
-def remove(ctx, parent, actions, title, expected, then=None):
-    """Remove a program now. expected: the names its window said would go (the program, and what only it needed)."""
+def remove(ctx, parent, actions, title, expected, then=None, said=None):
+    """Remove a program now. expected: the names its window said would go (the program, and what only it needed);
+    said: the steps that window said (pages/removedlg.py), for the window that asks again."""
     if _wait(ctx, parent):
         return
     q = _queue(ctx, actions)
@@ -179,7 +181,7 @@ def remove(ctx, parent, actions, title, expected, then=None):
         kept = protect.protected_rpms(ctx.settings, gone) if gone else []
         if others or kept:
             facts = from_simulation(res)
-            dlg = plan.PlanDialog(parent, plan.remove_plan(title, q.steps(), facts, others, kept), simulated=True)
+            dlg = plan.PlanDialog(parent, plan.remove_plan(title, q.steps(), facts, others, kept, said))
             key = dlg.exec()
             dlg.deleteLater()
             if key != "yes":

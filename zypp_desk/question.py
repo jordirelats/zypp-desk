@@ -87,6 +87,13 @@ class _More(QLabel):
         self.setText(self._open if on else self._closed)
         self.setAccessibleName(self.text().lstrip("▸▾ "))
 
+    def set_closed(self, text):
+        """Other words for the link while the list is closed (what it lists changed)."""
+        self._closed = text
+        if self._target.isHidden():
+            self.setText(text)
+            self.setAccessibleName(text.lstrip("▸▾ "))
+
     def mouseReleaseEvent(self, ev):
         if ev.button() == Qt.MouseButton.LeftButton:
             self._toggle()
@@ -412,6 +419,7 @@ class Question(QDialog):
         rest = self.height() - self._scroll.height()
         want = min(bottom + frame + 2, max(160, int(scr.height() * 0.85) - rest))
         self._scroll.setMinimumHeight(want)
+        self.layout().activate()  # its own minimum follows now, or the resize stops at the old one (never shorter)
         self.resize(self.width(), rest + want)
 
     def exec(self):
@@ -459,6 +467,13 @@ def enter_never(*buttons):
     for b in buttons:
         b.setProperty("enter_presses", False)
         b.installEventFilter(_keys())
+
+
+def enter_free(*buttons):
+    """Undo enter_presses() and enter_never(): Enter on these buttons does what Qt does (a default button takes it)."""
+    for b in buttons:
+        b.setProperty("enter_presses", None)
+        b.removeEventFilter(_keys())
 
 
 def enter_note(button):

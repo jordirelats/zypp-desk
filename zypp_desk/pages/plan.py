@@ -35,6 +35,7 @@ from .updates import _n, join_list, names_text
 
 GREY = "#7f8c8d"
 SHOWN = 400  # names in the folded list, at most
+ICONS = {"update": "system-software-update", "install": "package-new|list-add", "remove": "package-remove|edit-delete"}
 OLD_LISTS_S = 30 * 60  # the figures say when the lists of the repositories are from, when they are older than this
 
 
@@ -59,23 +60,25 @@ def _circle(text, color, size=24):
 
 
 def steps_frame(steps):
-    """What it will do, in order: one frame, a line for each step (title, what it means)."""
+    """What it will do, in order: one frame, a line for each step: (title, what it means), or (title, what it means,
+    False) for a step that is not done this time (grey)."""
     f = question._frame("plansteps")
     v = QVBoxLayout(f)
     v.setContentsMargins(14, 10, 14, 12)
     v.setSpacing(9)
     v.addWidget(question.label(_("What it will do, in this order:") if len(steps) > 1 else _("What it will do:"),
                                muted=True, small=True))
-    for i, (title, detail) in enumerate(steps, 1):
+    for i, (title, detail, *done) in enumerate(steps, 1):
+        on = not done or bool(done[0])
         h = QHBoxLayout()
         h.setSpacing(11)
         pic = QLabel()
-        pic.setPixmap(_circle(i, "#3daee9"))
+        pic.setPixmap(_circle(i, "#3daee9" if on else GREY))
         pic.setFixedSize(24, 24)
         h.addWidget(pic, 0, Qt.AlignmentFlag.AlignTop)
         tv = QVBoxLayout()
         tv.setSpacing(0)
-        tv.addWidget(question.label(title, bold=True))
+        tv.addWidget(question.label(title, bold=True, muted=not on))
         if detail:
             tv.addWidget(question.label(detail, small=True, muted=True))
         h.addLayout(tv, 1)
@@ -133,12 +136,19 @@ def _folded(closed, opened, text):
     body.setContentsMargins(14, 2, 0, 4)
     body.hide()
     row = QHBoxLayout()
-    row.addWidget(question._More(closed, opened, body))
+    w.link = question._More(closed, opened, body)
+    row.addWidget(w.link)
     row.addStretch(1)
     v.addLayout(row)
     v.addWidget(body)
     w.body = body
     return w
+
+
+def set_folded(w, closed, text):
+    """Other words for a list made by _folded(), when what it lists changed: its link while closed, and the list."""
+    w.body.setText(text)
+    w.link.set_closed(closed)
 
 
 def _note(text):
@@ -225,12 +235,11 @@ class PlanDialog(question.Question):
             fh.addWidget(self._commands)
         items.append(self.folds)
         title = plan["sim_title"] if simulated else plan["title"]
-        icons = {"update": "system-software-update", "install": "package-new|list-add",
-                 "remove": "package-remove|edit-delete"}
         super().__init__(
-            parent, title, icon_name=icons[plan["kind"]], lead=plan["lead"], items=items, width=690,
+            parent, title, icon_name=ICONS[plan["kind"]], lead=plan["lead"], items=items, width=690,
             password=plan.get("password", True),
-            buttons=[("no", _("Close") if simulated else _("Not yet"), False, _("Nothing changes."))] + (
+            buttons=[("no", _("Close") if simulated or plan.get("never") else _("Not yet"), False,
+                      _("Nothing changes."))] + (
                 [] if plan.get("never") else
                 # never green when it would do more than what was asked for
                 [("yes", plan["yes"], not plan.get("danger"), "\n".join(plan.get("commands") or []))]))
@@ -664,8 +673,10 @@ def install_plan(title, steps, facts, source="", flatpak=False, app=True):
                 yes=_("Install {name}").format(name=title) if len(title) <= 24 else _("Install it"))
 
 
-def remove_plan(title, steps, facts, others=(), protected=()):
-    """A removal that would take away more than what was asked for (pages/donow.remove), as zypper simulated it."""
+def remove_plan(title, steps, facts, others=(), protected=(), said=None):
+    """A removal that would take away more than what was asked for (pages/donow.remove), as zypper simulated it: the same
+    window as the one that asked first (pages/removedlg.py), with its steps (said), and a red box that says what else
+    would go."""
     from .donow import others_words
     n = len(facts.get("removed") or [])
     danger = []
@@ -682,7 +693,8 @@ def remove_plan(title, steps, facts, others=(), protected=()):
     return dict(kind="remove", title=_("Remove {name}?").format(name=title),
                 sim_title=_("Simulation of the removal of {name}").format(name=title),
                 lead=_("Removing takes the program away from the computer. Your documents stay."),
-                steps=[(ngettext("Remove {n} package", "Remove {n} packages", n).format(n=_n(n)), "")],
+                steps=list(said) if said else [
+                    (ngettext("Remove {n} package", "Remove {n} packages", n).format(n=_n(n)), "")],
                 facts=facts, danger=danger, commands=[_short_command(st) for st in steps], never=bool(protected),
                 yes=ngettext("Remove it", "Remove all {n}", n).format(n=_n(n)))
 
