@@ -1109,7 +1109,7 @@ class MainWindow(QMainWindow):
         self._on_done = on_done
         self._op = None
         self._set_busy(True)
-        self.workstrip.begin(steps)
+        self.workstrip.begin(steps, title)
         if operations.changes_packages(steps):
             # what is installed before it, to know afterwards what it did (and to undo it): the list taken at
             # start or after the last run, unless something changed the packages since. Then it is read again

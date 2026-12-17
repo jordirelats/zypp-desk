@@ -1119,6 +1119,7 @@ class WorkStrip(QFrame):
         self.active = False
         self.steps = []
         self.job = ""  # the job in words, when the page gives them ("Updating the 3 ticked"): set_plan
+        self.run_title = ""  # the title of the run ("Removing VLC"): what was asked for, when there is no job
         self.meter = Meter()
         self.phases = []
         self.waiting = ""  # before the first step: what it waits for (the list of installed packages)
@@ -1234,13 +1235,14 @@ class WorkStrip(QFrame):
             self._gone()
 
     # ------------------------------------------------ MainWindow
-    def begin(self, steps):
+    def begin(self, steps, title=""):
         """A run starts (it shows after SHOW_AFTER_MS, if it is still running). When it is the next run of a job whose
         band is there, it stays there: the page under it does not jump."""
         stays = self._plan is not None and self._shown and not self.isHidden()
         self._gap_timer.stop()
         self.active = True
         self.steps = list(steps)
+        self.run_title = title or ""
         self.meter = Meter()
         self.waiting = ""
         self._meter_i = -1  # the step the meter reads
@@ -1468,6 +1470,8 @@ class WorkStrip(QFrame):
             return _("Waiting for the administrator password…")
         if self.job and len(self.phases) > 1:  # what was asked for: zypper says "installing" also when it updates
             return self.job
+        if self.run_title:  # (one box: the job is the run, "Removing VLC"; the count is in the box)
+            return self.run_title
         return self.meter.title(with_count=with_count)
 
     def _waits_for_password(self, cur):
@@ -1500,13 +1504,14 @@ class WorkStrip(QFrame):
         running = self._phase_states()
         n = len(self.phases)
         multi = n > 1
-        self.inline_bar.setVisible(not multi)
-        self.bar.setVisible(multi)
+        boxes = n >= 1  # 2.2.0: one job, one look: boxes also for a run of one phase (a removal, a refresh)
+        self.inline_bar.setVisible(not boxes)
+        self.bar.setVisible(boxes)
         self.inline_bar.phases = self.phases
         self.bar.phases = self.phases
-        self._top.setStretchFactor(self.title, 1 if multi else 0)
-        title = self._activity_text(with_count=not multi)
-        if multi and running is not None and title == self.job and self.bar.isVisible() \
+        self._top.setStretchFactor(self.title, 1 if boxes else 0)
+        title = self._activity_text(with_count=not boxes)
+        if boxes and running is not None and title == self.job and self.bar.isVisible() \
                 and not self.bar.layout_now()[3]:
             # a narrow window with many boxes: what it is doing goes beside the job (before the band shows, its width is
             # not known yet)
@@ -1522,7 +1527,7 @@ class WorkStrip(QFrame):
         key = (running, tuple(ph.state for ph in self.phases), self._current_index(), bool(self.waiting))
         if emit or key != self._phase_key:  # a new phase or step: the title and the task bar at once
             self._phase_key = key
-            self.bar.setAccessibleName(self._spoken(n) if multi else "")
+            self.bar.setAccessibleName(self._spoken(n) if boxes else "")
             self._emit(running)
 
     def _spoken(self, n):
