@@ -1,4 +1,21 @@
 -------------------------------------------------------------------
+Thu Dec 17 16:10:45 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.2.2: Programs with their own installer, also what was copied
+  into place by hand
+  * Loose commands of /usr/local/bin, /usr/local/sbin, ~/bin and
+    ~/.local/bin that belong to no package, with the libraries
+    they load and the file of ld.so.conf.d that names them; where
+    a Go program comes from
+  * Folders of ~/bin with a program, the archive they came from
+    and a .desktop next to them; folders reached through a link
+  * A package with a program of the same name is said
+  * Removing them includes what goes with them (and sudo ldconfig
+    when a library goes)
+  * Intros of at most 800 px no longer take height from what is
+    below them (rows of a card overlapped)
+
+-------------------------------------------------------------------
 Thu Dec 17 13:23:58 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.2.1: the help says what 2.2.0 changed, in the five languages

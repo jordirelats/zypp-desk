@@ -77,6 +77,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.2.2" date="2026-12-17">
+      <description>
+        <p>Programs with their own installer also shows what was copied into place by hand: loose commands of
+          /usr/local/bin, ~/bin and ~/.local/bin with the libraries they load, folders of ~/bin with the archive they
+          came from, and folders reached through a link. Removing them includes what goes with them.</p>
+      </description>
+    </release>
     <release version="2.2.1" date="2026-12-17">
       <description>
         <p>The help says what changed in 2.2.0, in the five languages.</p>
