@@ -99,11 +99,12 @@ the removals out</b> takes every removal out, and the button that removes them t
 too…</b>) asks first. In the list of orphaned packages, one that something installed still needs cannot be ticked:
 it says who needs it.</p>
 <h3>While it works</h3>
-<p>While Zypp Desk works, a band at the top says what it is doing (for example “Updating the whole computer”) and for
-how long it has been working. When there are several steps, they show as boxes: a number, ✓ when it is done, and the
-box that runs fills with blue as zypper counts (“downloading 494 of 500”). The band is on every page, and only while
-something runs. When zypper writes nothing for a while, the band says that it is still working, and whether it is
-using the processor. The title of the window and the Plasma task bar show the progress too.</p>
+<p>While Zypp Desk works, a band at the top says what it is doing (for example “Updating the whole computer”) and
+for how long it has been working. The steps show as boxes, also when there is only one (removing a program, for
+example): a number, ✓ when it is done, and the box that runs fills with blue as zypper counts (“downloading 494 of
+500”). The band is on every page, and only while something runs. When zypper writes nothing for a while, the band
+says that it is still working, and whether it is using the processor. The title of the window and the Plasma task
+bar show the progress too.</p>
 <h3>When it has finished</h3>
 <p>At the end of an installation, an update or a removal, a big notice says how it went: green when it went well,
 orange when you stopped it or a step that was only an extra failed, red when a step failed. It says what changed
@@ -229,22 +230,27 @@ anything, and how to free space.</p>
 the programs of your repositories, the Flatpak apps, the programs from the web, the web apps of your browsers and
 the AppImages. The pills at the top show one kind at a time (<b>All</b>, <b>Applications</b>, <b>Packages</b>,
 <b>Flatpak</b>, <b>From the web</b>, <b>AppImage</b>), and <b>More lists ▾</b> has the orphaned, unneeded,
-recommended, suggested and retracted packages, and the programs with updates.</p>
+recommended, suggested and retracted packages, and the programs with updates. <b>By repository ▾</b> shows
+everything a repository has, also one that is disabled, without enabling it and without a password: the list comes
+from zypper's cache or is downloaded, and the search field looks in it. On the card of a package from a disabled
+repository, the button prepares enabling that repository.</p>
 <ul>
 <li>Type in the search field: the programs show as you type, and the packages of your repositories when you stop.
 <b>Search in: name ▾</b> also looks in the descriptions, what a package provides or needs, or its files. The last
 row, “Also online”, looks for it outside your repositories.</li>
-<li>The card on the right has the program's information, its versions (double-click one, or press Enter on it, to
+<li>The card on the right has the program's information and its full description (the one of the openSUSE and
+Flathub catalogues when it says more than the package's), its versions (double-click one, or press Enter on it, to
 prepare exactly that one), what it needs, its files and its changes, and, when it has any, its <b>screenshots</b>
 and its <b>ratings</b> from ODRS, the service Discover and GNOME Software use. <b>Read the reviews…</b> shows what
 people wrote. You can turn them off in <a href="page:settings">Settings</a>, on the card <b>Installing and
 removing</b>.</li>
 <li>The card has one button: <b>Install VLC…</b>, or <b>Remove VLC…</b> when you already have it. It opens a window
-that says what will happen, and when you say yes it is done at once. Installing adds the program and what it needs;
-it does not bring the rest up to date. Removing says in that window everything that goes with the program: its own
-parts, and what only it needed, with a box you can untick to keep it. If another program you have would go too, a
-red box says which one, and the button is not green. zypper checks it all once more before anything goes: if
-something else would go too, Zypp Desk says it and asks again.</li>
+that says, step by step, what will happen and how many packages are added, updated and removed, and when you say
+yes it is done at once. Installing adds the program and what it needs; it does not bring the rest up to date.
+Removing says in that window everything that goes with the program: its own parts, and what only it needed, with a
+box you can untick to keep it. If another program you have would go too, a red box says which one, and the button
+is not green. zypper checks it all once more before anything goes: if something else would go too, Zypp Desk says
+it and asks again.</li>
 <li><b>More</b>, next to that button, has the rest: <b>Update VLC…</b> (only this program), <b>Simulate the
 installation of VLC…</b>, <b>Open VLC</b>, <b>Lock VLC</b> (zypper will not update or remove it until you unlock
 it) and <b>Prepare the installation in the bar</b> or, for a program you have, <b>Prepare the removal in the
@@ -354,8 +360,10 @@ time, the services, the disabled ones and the ones that do not answer.</p>
 <ul>
 <li>The card of a repository has <b>Disable</b> (or <b>Enable</b>), <b>✎ Address…</b> (write a new address or find
 it again), <b>Refresh</b> and <b>Remove…</b>. Its tab <b>Information</b> has its priority, with − and +: a smaller
-number wins when the same package is in several repositories. <b>How the priority works…</b> explains it. The tabs
-<b>Packages from here</b> and <b>Key</b> say what you installed from it and who signs it.</li>
+number wins when the same package is in several repositories. <b>How the priority works…</b> explains it. The tab
+<b>What it has</b> lists every package of the repository, also when it is disabled, with a search; <b>Only what you
+have from here</b> leaves what you installed from it, and a double click, or <b>Show in Programs</b>, opens the
+package in Programs. The tab <b>Key</b> says who signs it.</li>
 <li><b>Suggest an order…</b> proposes a priority for each kind of repository. <b>Check the addresses</b> asks every
 repository and remote whether it answers; a red band then offers to disable or remove the ones that fail.
 openSUSE's own are never offered, and when nothing answers at all the band says that the computer seems
@@ -378,8 +386,9 @@ repository, a service or a key asks for the administrator password every time.</
 
 <!-- topic: system | Languages and locks -->
 <h2>Languages and locks</h2>
-<p><a href="page:computer">Computer</a> has a card for each: <b>Locks · 4</b> and <b>Languages</b>, with
-<b>Add…</b>, and <b>More in Locks ›</b> and <b>More in Languages ›</b> for their full pages.</p>
+<p><a href="page:computer">Computer</a> has a card for each: <b>Locks · 4</b> and <b>Languages</b>, with <b>Lock a
+package…</b> and <b>Add a language…</b>, and <b>More in Locks ›</b> and <b>More in Languages ›</b> for their full
+pages.</p>
 <h3>Languages</h3>
 <p>Many programs bring their translations in separate packages (their <code>-lang</code> packages, dictionaries
 and spell checkers), and zypper installs them only for the languages it was asked for. If your computer is in a

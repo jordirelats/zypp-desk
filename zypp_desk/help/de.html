@@ -113,11 +113,11 @@ vorher. In der Liste der verwaisten Pakete lässt sich eines, das etwas Installi
 sagt, wer es braucht.</p>
 <h3>Während es arbeitet</h3>
 <p>Während Zypp Desk arbeitet, sagt ein Streifen oben, was es tut (zum Beispiel „Der ganze Computer wird
-aktualisiert“) und wie lange es schon arbeitet. Sind es mehrere Schritte, erscheinen sie als Kästen: eine Nummer,
-✓, wenn der Schritt fertig ist, und der Kasten, der läuft, füllt sich blau, während zypper zählt („lädt 494 von 500
-herunter“). Der Streifen ist auf jeder Seite da, aber nur, solange etwas läuft. Wenn zypper eine Weile nichts
-schreibt, sagt der Streifen, dass es noch arbeitet und ob es den Prozessor benutzt. Auch der Fenstertitel und die
-Plasma-Taskleiste zeigen den Fortschritt.</p>
+aktualisiert“) und wie lange es schon arbeitet. Die Schritte erscheinen als Kästen, auch wenn es nur einer ist (zum
+Beispiel beim Entfernen eines Programms): eine Nummer, ✓, wenn der Schritt fertig ist, und der Kasten, der läuft,
+füllt sich blau, während zypper zählt („lädt 494 von 500 herunter“). Der Streifen ist auf jeder Seite da, aber nur,
+solange etwas läuft. Wenn zypper eine Weile nichts schreibt, sagt der Streifen, dass es noch arbeitet und ob es den
+Prozessor benutzt. Auch der Fenstertitel und die Plasma-Taskleiste zeigen den Fortschritt.</p>
 <h3>Wenn es fertig ist</h3>
 <p>Am Ende einer Installation, einer Aktualisierung oder eines Entfernens sagt ein großer Hinweis, wie es gelaufen
 ist: grün, wenn es gut gegangen ist, orange, wenn du es angehalten hast oder ein Schritt fehlgeschlagen ist, der nur
@@ -262,26 +262,31 @@ installiert wird, und auch, wie du Platz schaffst.</p>
 <p><a href="page:programs">Programme</a> (Alt+1; Strg+F springt in seine Suche) ist eine einzige Liste dessen, was
 du hast, in Gruppen: die Programme deiner Paketquellen, die Flatpak-Apps, die Programme aus dem Web, die Web-Apps
 deiner Browser und die AppImages. Die Schaltflächen oben zeigen jeweils nur eine Art (<b>Alle</b>,
-<b>Anwendungen</b>, <b>Pakete</b>, <b>Flatpak</b>, <b>Aus dem Web</b>, <b>AppImage</b>), und
-<b>Weitere Listen ▾</b> enthält die verwaisten, nicht benötigten, empfohlenen, vorgeschlagenen und zurückgezogenen
-Pakete sowie die Programme mit Aktualisierungen.</p>
+<b>Anwendungen</b>, <b>Pakete</b>, <b>Flatpak</b>, <b>Aus dem Web</b>, <b>AppImage</b>), und <b>Weitere Listen
+▾</b> enthält die verwaisten, nicht benötigten, empfohlenen, vorgeschlagenen und zurückgezogenen Pakete sowie die
+Programme mit Aktualisierungen. <b>Nach Repository ▾</b> zeigt alles, was eine Paketquelle enthält, auch eine
+deaktivierte, ohne sie zu aktivieren und ohne Passwort: Die Liste kommt aus dem Zwischenspeicher von zypper oder
+wird heruntergeladen, und das Suchfeld sucht darin. Auf der Karte eines Pakets aus einer deaktivierten Paketquelle
+bereitet die Schaltfläche vor, diese Paketquelle zu aktivieren.</p>
 <ul>
 <li>Tippe in das Suchfeld: Die Programme erscheinen beim Tippen, die Pakete deiner Paketquellen, wenn du aufhörst.
 <b>Suchen in: Name ▾</b> sucht auch in den Beschreibungen, in dem, was ein Paket bereitstellt oder braucht, oder in
 seinen Dateien. Die letzte Zeile, „Auch im Internet“, sucht außerhalb deiner Paketquellen danach.</li>
-<li>Die Karte rechts enthält die Informationen des Programms, seine Versionen (ein Doppelklick auf eine oder die
-Eingabetaste bereitet genau diese vor), was es braucht, seine Dateien und seine Änderungen und, wenn es welche hat,
-seine <b>Bildschirmfotos</b> und seine <b>Bewertungen</b> von ODRS, dem Dienst, den Discover und GNOME Software
-verwenden. <b>Rezensionen lesen …</b> zeigt, was andere geschrieben haben. Abschalten kannst du sie in den <a
-href="page:settings">Einstellungen</a>, auf der Karte <b>Installieren und entfernen</b>.</li>
+<li>Die Karte rechts enthält die Informationen des Programms und seine vollständige Beschreibung (die aus den
+Katalogen von openSUSE und Flathub, wenn sie mehr sagt als die des Pakets), seine Versionen (ein Doppelklick auf
+eine oder die Eingabetaste bereitet genau diese vor), was es braucht, seine Dateien und seine Änderungen und, wenn
+es welche hat, seine <b>Bildschirmfotos</b> und seine <b>Bewertungen</b> von ODRS, dem Dienst, den Discover und
+GNOME Software verwenden. <b>Rezensionen lesen …</b> zeigt, was andere geschrieben haben. Abschalten kannst du sie
+in den <a href="page:settings">Einstellungen</a>, auf der Karte <b>Installieren und entfernen</b>.</li>
 <li>Die Karte hat eine einzige Schaltfläche: <b>VLC installieren …</b> oder, wenn du es schon hast, <b>VLC
-entfernen …</b>. Sie öffnet ein Fenster, das sagt, was passieren wird, und wenn du Ja sagst, passiert es sofort.
-Installieren fügt das Programm hinzu und das, was es braucht; den Rest bringt es nicht auf den neuesten Stand. Beim
-Entfernen sagt dasselbe Fenster alles, was mit dem Programm geht: seine eigenen Teile und das, was nur dieses
-Programm gebraucht hat, mit einem Kästchen, dessen Haken du wegnehmen kannst, um es zu behalten. Würde auch ein
-anderes Programm entfernt, das du hast, sagt ein roter Kasten, welches, und die Schaltfläche ist nicht grün. Bevor
-etwas entfernt wird, prüft zypper alles noch einmal: Würde noch etwas anderes mit entfernt, sagt Zypp Desk das und
-fragt noch einmal.</li>
+entfernen …</b>. Sie öffnet ein Fenster, das Schritt für Schritt sagt, was passieren wird und wie viele Pakete
+hinzukommen, aktualisiert und entfernt werden, und wenn du Ja sagst, passiert es sofort. Installieren fügt das
+Programm hinzu und das, was es braucht; den Rest bringt es nicht auf den neuesten Stand. Beim Entfernen sagt
+dasselbe Fenster alles, was mit dem Programm geht: seine eigenen Teile und das, was nur dieses Programm gebraucht
+hat, mit einem Kästchen, dessen Haken du wegnehmen kannst, um es zu behalten. Würde auch ein anderes Programm
+entfernt, das du hast, sagt ein roter Kasten, welches, und die Schaltfläche ist nicht grün. Bevor etwas entfernt
+wird, prüft zypper alles noch einmal: Würde noch etwas anderes mit entfernt, sagt Zypp Desk das und fragt noch
+einmal.</li>
 <li><b>Mehr</b> neben dieser Schaltfläche enthält den Rest: <b>VLC aktualisieren …</b> (nur dieses Programm),
 <b>Installation von VLC simulieren …</b>, <b>VLC öffnen</b>, <b>VLC sperren</b> (zypper aktualisiert oder entfernt
 es nicht, bis du es entsperrst) und <b>Die Installation in der Leiste vorbereiten</b> oder, bei einem Programm, das
@@ -408,9 +413,11 @@ Schaltflächen oben zeigen jeweils nur eine Art, die Dienste, die deaktivierten 
 <ul>
 <li>Die Karte einer Paketquelle hat <b>Deaktivieren</b> (oder <b>Aktivieren</b>), <b>✎ Adresse …</b> (eine neue
 Adresse eingeben oder sie wiederfinden), <b>Neu laden</b> und <b>Entfernen …</b>. Ihre Registerkarte
-<b>Informationen</b> enthält ihre Priorität, mit − und +: Die kleinere Zahl gewinnt, wenn dasselbe Paket in mehreren
-Paketquellen ist. <b>So funktioniert die Priorität …</b> erklärt es. Die Registerkarten <b>Pakete von hier</b> und
-<b>Schlüssel</b> sagen, was du von dort installiert hast und wer sie signiert.</li>
+<b>Informationen</b> enthält ihre Priorität, mit − und +: Die kleinere Zahl gewinnt, wenn dasselbe Paket in
+mehreren Paketquellen ist. <b>So funktioniert die Priorität …</b> erklärt es. Die Registerkarte <b>Inhalt</b>
+listet alle Pakete der Paketquelle auf, auch wenn sie deaktiviert ist, mit einer Suche; <b>Nur, was du von hier
+hast</b> lässt nur stehen, was du von dort installiert hast, und ein Doppelklick oder <b>Unter Programme
+anzeigen</b> öffnet das Paket unter Programme. Die Registerkarte <b>Schlüssel</b> sagt, wer sie signiert.</li>
 <li><b>Reihenfolge vorschlagen …</b> schlägt für jede Art von Paketquelle eine Priorität vor.
 <b>Adressen prüfen</b> fragt jede Paketquelle und jede Flatpak-Quelle, ob sie antwortet; ein roter Streifen bietet
 dann an, die, die nicht funktionieren, zu deaktivieren oder zu entfernen. Die von openSUSE bietet er nie
@@ -439,8 +446,8 @@ Paketquelle, einen Dienst oder einen Schlüssel hinzuzufügen fragt jedes Mal na
 <!-- topic: system | Sprachen und Paketsperren -->
 <h2>Sprachen und Paketsperren</h2>
 <p><a href="page:computer">Computer</a> hat für beide eine Karte: <b>Paketsperren · 4</b> und <b>Sprachen</b>, mit
-<b>Hinzufügen …</b>, und <b>Mehr unter Paketsperren ›</b> und <b>Mehr unter Sprachen ›</b> für ihre vollständigen
-Seiten.</p>
+<b>Paket sperren …</b> und <b>Sprache hinzufügen …</b>, und <b>Mehr unter Paketsperren ›</b> und <b>Mehr unter
+Sprachen ›</b> für ihre vollständigen Seiten.</p>
 <h3>Sprachen</h3>
 <p>Viele Programme bringen ihre Übersetzungen in eigenen Paketen mit (ihre <code>-lang</code>-Pakete, Wörterbücher
 und Rechtschreibprüfungen), und zypper installiert sie nur für die Sprachen, um die es gebeten wurde. Ist dein

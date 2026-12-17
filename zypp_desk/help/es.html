@@ -104,11 +104,11 @@ botón que también los quita (por ejemplo <b>Quitar estos 2 también…</b>) pr
 huérfanos, uno que todavía necesita algún paquete instalado no se puede marcar: dice quién lo necesita.</p>
 <h3>Mientras trabaja</h3>
 <p>Mientras Zypp Desk trabaja, una franja en la parte de arriba dice qué hace (por ejemplo «Actualizando todo el
-ordenador») y cuánto tiempo lleva trabajando. Cuando hay varios pasos, salen en cajas: un número, ✓ cuando ha
-terminado, y la caja que se está ejecutando se llena de azul a medida que zypper cuenta («descargando 494 de 500»).
-La franja está en todas las páginas, y solo mientras se ejecuta algo. Cuando zypper lleva un rato sin escribir
-nada, la franja dice que sigue trabajando, y si está usando el procesador. El título de la ventana y la barra de
-tareas de Plasma también muestran el progreso.</p>
+ordenador») y cuánto tiempo lleva trabajando. Los pasos salen en cajas, también cuando solo hay uno (por ejemplo,
+al quitar un programa): un número, ✓ cuando ha terminado, y la caja que se está ejecutando se llena de azul a
+medida que zypper cuenta («descargando 494 de 500»). La franja está en todas las páginas, y solo mientras se
+ejecuta algo. Cuando zypper lleva un rato sin escribir nada, la franja dice que sigue trabajando, y si está usando
+el procesador. El título de la ventana y la barra de tareas de Plasma también muestran el progreso.</p>
 <h3>Cuando ha terminado</h3>
 <p>Al final de una instalación, una actualización o una desinstalación, un aviso grande dice cómo ha ido: verde
 cuando ha ido bien, naranja cuando lo has detenido o ha fallado un paso que solo era un extra, rojo cuando ha
@@ -239,22 +239,26 @@ grupos: los programas de tus repositorios, las aplicaciones Flatpak, los program
 de tus navegadores y las AppImages. Las pastillas de arriba muestran un tipo cada vez (<b>Todos</b>,
 <b>Aplicaciones</b>, <b>Paquetes</b>, <b>Flatpak</b>, <b>De la web</b>, <b>AppImage</b>), y <b>Más listas ▾</b>
 tiene los paquetes huérfanos, los innecesarios, los recomendados, los sugeridos y los retirados, y los programas
-con actualizaciones.</p>
+con actualizaciones. <b>Por repositorio ▾</b> muestra todo lo que tiene un repositorio, también uno desactivado,
+sin activarlo ni pedir la contraseña: la lista sale de la caché de zypper o se descarga, y el buscador busca en
+ella. En la ficha de un paquete de un repositorio desactivado, el botón prepara activar ese repositorio.</p>
 <ul>
 <li>Escribe en el buscador: los programas salen mientras escribes, y los paquetes de tus repositorios cuando paras.
 <b>Buscar en: nombre ▾</b> también busca en las descripciones, en lo que un paquete proporciona o necesita, o en
 sus archivos. La última fila, «También en internet», lo busca fuera de tus repositorios.</li>
-<li>La ficha de la derecha tiene la información del programa, sus versiones (haz doble clic en una, o pulsa Intro
+<li>La ficha de la derecha tiene la información del programa y su descripción completa (la de los catálogos de
+openSUSE y de Flathub cuando dice más que la del paquete), sus versiones (haz doble clic en una, o pulsa Intro
 sobre ella, para preparar exactamente esa), lo que necesita, sus archivos y sus cambios y, si los tiene, sus
 <b>capturas</b> y sus <b>valoraciones</b> de ODRS, el servicio que usan Discover y GNOME Software. <b>Leer las
 reseñas…</b> muestra lo que ha escrito la gente. Puedes desactivarlas en la <a
 href="page:settings">Configuración</a>, en la tarjeta <b>Instalar y quitar</b>.</li>
 <li>La ficha tiene un solo botón: <b>Instalar VLC…</b>, o <b>Quitar VLC…</b> cuando ya lo tienes. Abre una ventana
-que dice qué pasará y, cuando dices que sí, se hace enseguida. Instalar añade el programa y lo que necesita; no
-pone al día el resto. Quitar dice, en esa misma ventana, todo lo que se va con el programa: sus propias partes, y
-lo que solo necesitaba él, con una casilla que puedes desmarcar para quedártelo. Si también tuviera que irse otro
-programa que tienes, un recuadro rojo dice cuál, y el botón no es verde. Antes de que se vaya nada, zypper lo
-comprueba todo otra vez: si también tuviera que irse algo más, Zypp Desk lo dice y vuelve a preguntar.</li>
+que dice, paso a paso, qué pasará y cuántos paquetes se añaden, se actualizan y se quitan; cuando dices que sí, se
+hace enseguida. Instalar añade el programa y lo que necesita; no pone al día el resto. Quitar dice, en esa misma
+ventana, todo lo que se va con el programa: sus propias partes, y lo que solo necesitaba él, con una casilla que
+puedes desmarcar para quedártelo. Si también tuviera que irse otro programa que tienes, un recuadro rojo dice cuál,
+y el botón no es verde. Antes de que se vaya nada, zypper lo comprueba todo otra vez: si también tuviera que irse
+algo más, Zypp Desk lo dice y vuelve a preguntar.</li>
 <li><b>Más</b>, al lado de ese botón, tiene el resto: <b>Actualizar VLC…</b> (solo este programa), <b>Simular la
 instalación de VLC…</b>, <b>Abrir VLC</b>, <b>Bloquear VLC</b> (zypper no lo actualizará ni lo quitará hasta que lo
 desbloquees) y <b>Preparar la instalación en la barra</b> o, si el programa ya lo tienes, <b>Preparar que se quite
@@ -374,8 +378,10 @@ pastillas de arriba muestran un tipo cada vez, los servicios, los desactivados y
 <li>La ficha de un repositorio tiene <b>Desactivar</b> (o <b>Activar</b>), <b>✎ Dirección…</b> (escribir una
 dirección nueva o volver a encontrarla), <b>Refrescar</b> y <b>Quitar…</b>. Su pestaña <b>Información</b> tiene su
 prioridad, con − y +: cuando el mismo paquete está en varios repositorios, gana el número más pequeño. <b>Cómo
-funciona la prioridad…</b> lo explica. Las pestañas <b>Paquetes de aquí</b> y <b>Clave</b> dicen qué has instalado
-de él y quién lo firma.</li>
+funciona la prioridad…</b> lo explica. La pestaña <b>Qué tiene</b> hace la lista de todos los paquetes del
+repositorio, también cuando está desactivado, con un buscador; <b>Solo los que tienes de aquí</b> deja los que has
+instalado de él, y un doble clic, o <b>Mostrar en Programas</b>, abre el paquete en Programas. La pestaña
+<b>Clave</b> dice quién lo firma.</li>
 <li><b>Proponer un orden…</b> propone una prioridad para cada tipo de repositorio. <b>Comprobar las direcciones</b>
 pregunta a cada repositorio y remoto si responde; entonces una franja roja te propone desactivar o quitar los que
 fallan. Los de openSUSE nunca te los propone, y cuando no responde ninguno, la franja dice que parece que el
@@ -400,7 +406,8 @@ Añadir un repositorio, un servicio o una clave pide la contraseña de administr
 <!-- topic: system | Idiomas y bloqueos -->
 <h2>Idiomas y bloqueos</h2>
 <p><a href="page:computer">Ordenador</a> tiene una tarjeta para cada uno: <b>Bloqueos · 4</b> e <b>Idiomas</b>, con
-<b>Añadir…</b>, y <b>Más en Bloqueos ›</b> y <b>Más en Idiomas ›</b> para sus páginas completas.</p>
+<b>Bloquear un paquete…</b> y <b>Añadir un idioma…</b>, y <b>Más en Bloqueos ›</b> y <b>Más en Idiomas ›</b> para
+sus páginas completas.</p>
 <h3>Idiomas</h3>
 <p>Muchos programas traen sus traducciones en paquetes aparte (sus paquetes <code>-lang</code>, los diccionarios y
 los correctores ortográficos), y zypper solo los instala para los idiomas que se le han pedido. Si tu ordenador

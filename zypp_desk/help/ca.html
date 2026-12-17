@@ -102,10 +102,11 @@ treu (per exemple <b>Treu aquests 2 també…</b>) pregunta abans. A la llista d
 algun paquet instal·lat no es pot marcar: diu qui el necessita.</p>
 <h3>Mentre treballa</h3>
 <p>Mentre Zypp Desk treballa, una franja a dalt diu què fa (per exemple «Actualitzant tot l'ordinador») i quanta
-estona fa que treballa. Quan hi ha més d'un pas, surten en caixes: un número, ✓ quan s'ha acabat, i la caixa que
-s'executa s'omple de blau a mesura que zypper compta («baixant 494 de 500»). La franja és a totes les pàgines, i
-només mentre s'executa alguna cosa. Quan zypper fa estona que no escriu res, la franja diu que continua treballant, i
-si fa servir el processador. El títol de la finestra i la barra de tasques del Plasma també ensenyen com va.</p>
+estona fa que treballa. Els passos surten en caixes, també quan només n'hi ha un (per exemple, en treure un
+programa): un número, ✓ quan s'ha acabat, i la caixa que s'executa s'omple de blau a mesura que zypper compta
+(«baixant 494 de 500»). La franja és a totes les pàgines, i només mentre s'executa alguna cosa. Quan zypper fa
+estona que no escriu res, la franja diu que continua treballant, i si fa servir el processador. El títol de la
+finestra i la barra de tasques del Plasma també ensenyen com va.</p>
 <h3>Quan ha acabat</h3>
 <p>Al final d'una instal·lació, una actualització o una desinstal·lació, un avís gran diu com ha anat: verd quan ha
 anat bé, taronja quan l'has aturat o ha fallat un pas que només era un extra, vermell quan ha fallat un pas. Diu què
@@ -231,24 +232,29 @@ com pots alliberar espai.</p>
 <h2>Instal·lar i treure programes</h2>
 <p><a href="page:programs">Programes</a> (Alt+1; Ctrl+F va al seu cercador) és una sola llista del que tens, per
 grups: els programes dels teus repositoris, les aplicacions Flatpak, els programes de la web, les aplicacions web
-dels navegadors i les AppImages. Les pastilles de dalt ensenyen una mena cada vegada (<b>Tot</b>, <b>Aplicacions</b>,
-<b>Paquets</b>, <b>Flatpak</b>, <b>De la web</b>, <b>AppImage</b>), i <b>Més llistes ▾</b> té els paquets orfes, els
-que ja no calen, els recomanats, els suggerits i els retirats, i els programes amb actualitzacions.</p>
+dels navegadors i les AppImages. Les pastilles de dalt ensenyen una mena cada vegada (<b>Tot</b>,
+<b>Aplicacions</b>, <b>Paquets</b>, <b>Flatpak</b>, <b>De la web</b>, <b>AppImage</b>), i <b>Més llistes ▾</b> té
+els paquets orfes, els que ja no calen, els recomanats, els suggerits i els retirats, i els programes amb
+actualitzacions. <b>Per repositori ▾</b> ensenya tot el que té un repositori, també un de desactivat, sense
+activar-lo ni demanar la contrasenya: la llista surt de la memòria cau de zypper o es baixa, i el cercador hi
+busca. A la fitxa d'un paquet d'un repositori desactivat, el botó prepara activar aquell repositori.</p>
 <ul>
 <li>Escriu al cercador: els programes surten mentre escrius, i els paquets dels teus repositoris quan pares. <b>Cerca
 a: nom ▾</b> també busca a les descripcions, al que un paquet proporciona o necessita, o als seus fitxers. L'última
 fila, «També a internet», el busca fora dels teus repositoris.</li>
-<li>La fitxa de la dreta té la informació del programa, les seves versions (fes doble clic en una, o prem-hi
-Retorn, per preparar exactament aquella), el que necessita, els fitxers i els canvis i, si en té, les
-<b>captures</b> i les <b>valoracions</b> d'ODRS, el servei que fan servir el Discover i el GNOME Programari.
-<b>Llegeix les ressenyes…</b> ensenya el que n'ha escrit la gent. Les pots apagar a la <a
-href="page:settings">Configuració</a>, a la targeta <b>Instal·lar i treure</b>.</li>
-<li>La fitxa té un sol botó: <b>Instal·la VLC…</b>, o <b>Treu VLC…</b> quan ja el tens. Obre una finestra que diu
-què passarà, i quan dius que sí es fa de seguida. Instal·lar afegeix el programa i el que necessita; no posa al dia
-la resta. Treure diu, en aquesta mateixa finestra, tot el que se'n va amb el programa: les seves parts, i el que
-només necessitava ell, amb una casella que pots desmarcar per quedar-t'ho. Si també se n'hagués d'anar un altre
-programa que tens, un requadre vermell diu quin, i el botó no és verd. Abans que se'n vagi res, zypper ho comprova
-tot una altra vegada: si se n'hagués d'anar alguna altra cosa, Zypp Desk t'ho diu i torna a preguntar.</li>
+<li>La fitxa de la dreta té la informació del programa i la seva descripció sencera (la dels catàlegs d'openSUSE i
+de Flathub quan diu més que la del paquet), les seves versions (fes doble clic en una, o prem-hi Retorn, per
+preparar exactament aquella), el que necessita, els fitxers i els canvis i, si en té, les <b>captures</b> i les
+<b>valoracions</b> d'ODRS, el servei que fan servir el Discover i el GNOME Programari. <b>Llegeix les
+ressenyes…</b> ensenya el que n'ha escrit la gent. Les pots apagar a la <a href="page:settings">Configuració</a>, a
+la targeta <b>Instal·lar i treure</b>.</li>
+<li>La fitxa té un sol botó: <b>Instal·la VLC…</b>, o <b>Treu VLC…</b> quan ja el tens. Obre una finestra que diu,
+pas a pas, què passarà i quants paquets s'hi afegeixen, s'actualitzen i se'n treuen, i quan dius que sí es fa de
+seguida. Instal·lar afegeix el programa i el que necessita; no posa al dia la resta. Treure diu, en aquesta mateixa
+finestra, tot el que se'n va amb el programa: les seves parts, i el que només necessitava ell, amb una casella que
+pots desmarcar per quedar-t'ho. Si també se n'hagués d'anar un altre programa que tens, un requadre vermell diu
+quin, i el botó no és verd. Abans que se'n vagi res, zypper ho comprova tot una altra vegada: si se n'hagués d'anar
+alguna altra cosa, Zypp Desk t'ho diu i torna a preguntar.</li>
 <li><b>Més</b>, al costat d'aquest botó, té la resta: <b>Actualitza VLC…</b> (només aquest programa), <b>Simula la
 instal·lació de VLC…</b>, <b>Obre VLC</b>, <b>Bloqueja VLC</b> (zypper no l'actualitzarà ni el traurà fins que el
 desbloquegis) i <b>Prepara la instal·lació a la barra</b> o, si el programa ja el tens, <b>Prepara treure'l a la
@@ -364,8 +370,10 @@ ensenyen una mena cada vegada, els serveis, els desactivats i els que no respone
 <ul>
 <li>La fitxa d'un repositori té <b>Desactiva</b> (o <b>Activa</b>), <b>✎ Adreça…</b> (escriure'n una adreça nova o
 tornar-la a trobar), <b>Refresca</b> i <b>Treu…</b>. La pestanya <b>Informació</b> té la prioritat, amb − i +: quan
-el mateix paquet és a diversos repositoris, guanya el número més petit. <b>Com funciona la prioritat…</b> ho explica.
-Les pestanyes <b>Paquets d'aquí</b> i <b>Clau</b> diuen què n'has instal·lat i qui el signa.</li>
+el mateix paquet és a diversos repositoris, guanya el número més petit. <b>Com funciona la prioritat…</b> ho
+explica. La pestanya <b>Què hi ha</b> fa la llista de tots els paquets del repositori, també quan està desactivat,
+amb un cercador; <b>Només els que tens d'aquí</b> deixa els que n'has instal·lat, i un doble clic, o <b>Mostra a
+Programes</b>, obre el paquet a Programes. La pestanya <b>Clau</b> diu qui el signa.</li>
 <li><b>Proposa un ordre…</b> proposa una prioritat per a cada mena de repositori. <b>Comprova les adreces</b>
 pregunta a cada repositori i remot si respon; llavors una franja vermella et proposa desactivar o treure els que
 fallen. Els d'openSUSE no els proposa mai, i quan no respon cap, la franja diu que sembla que l'ordinador no
@@ -389,8 +397,9 @@ repositori, un servei o una clau demana la contrasenya d'administrador cada vega
 
 <!-- topic: system | Llengües i bloquejos -->
 <h2>Llengües i bloquejos</h2>
-<p>A <a href="page:computer">Ordinador</a> hi ha una targeta per a cadascun: <b>Bloquejos · 4</b> i <b>Llengües</b>,
-amb <b>Afegeix…</b>, i <b>Més a Bloquejos ›</b> i <b>Més a Llengües ›</b> per a les seves pàgines senceres.</p>
+<p>A <a href="page:computer">Ordinador</a> hi ha una targeta per a cadascun: <b>Bloquejos · 4</b> i
+<b>Llengües</b>, amb <b>Bloqueja un paquet…</b> i <b>Afegeix una llengua…</b>, i <b>Més a Bloquejos ›</b> i <b>Més
+a Llengües ›</b> per a les seves pàgines senceres.</p>
 <h3>Llengües</h3>
 <p>Molts programes porten les traduccions en paquets a part (els seus paquets <code>-lang</code>, els diccionaris i
 els correctors ortogràfics), i zypper només els instal·la per a les llengües que li han demanat. Si l'ordinador està

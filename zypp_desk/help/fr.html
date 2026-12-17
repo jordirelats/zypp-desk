@@ -115,11 +115,12 @@ Dans la liste des paquets orphelins, un paquet dont quelque chose d'installé a 
 coché : il dit qui en a besoin.</p>
 <h3>Pendant le travail</h3>
 <p>Pendant que Zypp Desk travaille, une bande en haut dit ce qu'il fait (par exemple « Mise à jour de tout
-l'ordinateur ») et depuis combien de temps il travaille. Quand il y a plusieurs étapes, elles s'affichent sous
-forme de cases : un numéro, ✓ quand l'étape est faite, et la case en cours se remplit de bleu au fur et à mesure
-que zypper compte (« téléchargement 494 sur 500 »). La bande est sur toutes les pages, et seulement pendant que
-quelque chose s'exécute. Quand zypper n'écrit rien pendant un moment, la bande dit qu'il travaille encore, et s'il
-utilise le processeur. Le titre de la fenêtre et la barre des tâches de Plasma montrent aussi l'avancement.</p>
+l'ordinateur ») et depuis combien de temps il travaille. Les étapes s'affichent sous forme de cases, même quand il
+n'y en a qu'une (par exemple quand vous supprimez un programme) : un numéro, ✓ quand l'étape est faite, et la case
+en cours se remplit de bleu au fur et à mesure que zypper compte (« téléchargement 494 sur 500 »). La bande est sur
+toutes les pages, et seulement pendant que quelque chose s'exécute. Quand zypper n'écrit rien pendant un moment, la
+bande dit qu'il travaille encore, et s'il utilise le processeur. Le titre de la fenêtre et la barre des tâches de
+Plasma montrent aussi l'avancement.</p>
 <h3>Quand c'est fini</h3>
 <p>À la fin d'une installation, d'une mise à jour ou d'une suppression, un grand avis dit comment cela s'est
 passé : vert quand tout s'est bien passé, orange quand vous l'avez arrêté ou qu'une étape facultative a échoué,
@@ -264,24 +265,28 @@ avez, par groupes : les programmes de vos dépôts, les applications Flatpak, l
 web de vos navigateurs et les AppImages. Les pastilles du haut montrent un type à la fois (<b>Tout</b>,
 <b>Applications</b>, <b>Paquets</b>, <b>Flatpak</b>, <b>Du web</b>, <b>AppImage</b>), et <b>Autres listes ▾</b>
 contient les paquets orphelins, inutiles, recommandés, suggérés et retirés, et les programmes qui ont des mises à
-jour.</p>
+jour. <b>Par dépôt ▾</b> montre tout ce que contient un dépôt, même désactivé, sans l'activer et sans mot de
+passe : la liste vient du cache de zypper ou est téléchargée, et le champ de recherche y cherche. Sur la carte d'un
+paquet d'un dépôt désactivé, le bouton prépare l'activation de ce dépôt.</p>
 <ul>
 <li>Tapez dans le champ de recherche : les programmes apparaissent au fur et à mesure, et les paquets de vos dépôts
 quand vous vous arrêtez. <b>Rechercher dans : nom ▾</b> cherche aussi dans les descriptions, dans ce qu'un paquet
 fournit ou nécessite, ou dans ses fichiers. La dernière ligne, « Aussi sur Internet », le cherche en dehors de vos
 dépôts.</li>
-<li>La carte de droite contient les informations du programme, ses versions (double-cliquez sur l'une d'elles, ou
-appuyez sur Entrée, pour préparer exactement celle-là), ce dont il a besoin, ses fichiers et ses changements, et,
-quand il en a, ses <b>captures d'écran</b> et ses <b>notes</b> d'ODRS, le service qu'utilisent Discover et GNOME
-Logiciels. <b>Lire les avis…</b> montre ce que les gens ont écrit. Vous pouvez les désactiver dans <a
-href="page:settings">Paramètres</a>, sur la carte <b>Installer et retirer</b>.</li>
+<li>La carte de droite contient les informations du programme et sa description complète (celle des catalogues
+d'openSUSE et de Flathub quand elle en dit plus que celle du paquet), ses versions (double-cliquez sur l'une
+d'elles, ou appuyez sur Entrée, pour préparer exactement celle-là), ce dont il a besoin, ses fichiers et ses
+changements, et, quand il en a, ses <b>captures d'écran</b> et ses <b>notes</b> d'ODRS, le service qu'utilisent
+Discover et GNOME Logiciels. <b>Lire les avis…</b> montre ce que les gens ont écrit. Vous pouvez les désactiver
+dans <a href="page:settings">Paramètres</a>, sur la carte <b>Installer et retirer</b>.</li>
 <li>La carte a un seul bouton : <b>Installer VLC…</b>, ou <b>Supprimer VLC…</b> quand vous l'avez déjà. Il ouvre
-une fenêtre qui dit ce qui va se passer, et quand vous dites oui, c'est fait tout de suite. Installer ajoute le
-programme et ce dont il a besoin ; cela ne met pas le reste à jour. Supprimer dit, dans cette même fenêtre, tout ce
-qui part avec le programme : ses propres parties, et ce dont lui seul avait besoin, avec une case que vous pouvez
-décocher pour le garder. Si un autre programme que vous avez devait partir aussi, un cadre rouge dit lequel, et le
-bouton n'est pas vert. zypper vérifie tout encore une fois avant que quoi que ce soit ne parte : si autre chose
-devait partir aussi, Zypp Desk le dit et redemande.</li>
+une fenêtre qui dit, étape par étape, ce qui va se passer et combien de paquets sont ajoutés, mis à jour et
+supprimés, et quand vous dites oui, c'est fait tout de suite. Installer ajoute le programme et ce dont il a
+besoin ; cela ne met pas le reste à jour. Supprimer dit, dans cette même fenêtre, tout ce qui part avec le
+programme : ses propres parties, et ce dont lui seul avait besoin, avec une case que vous pouvez décocher pour le
+garder. Si un autre programme que vous avez devait partir aussi, un cadre rouge dit lequel, et le bouton n'est pas
+vert. zypper vérifie tout encore une fois avant que quoi que ce soit ne parte : si autre chose devait partir aussi,
+Zypp Desk le dit et redemande.</li>
 <li><b>Plus</b>, à côté de ce bouton, contient le reste : <b>Mettre à jour VLC…</b> (seulement ce programme),
 <b>Simuler l'installation de VLC…</b>, <b>Ouvrir VLC</b>, <b>Verrouiller VLC</b> (zypper ne le mettra pas à jour et
 ne le supprimera pas tant que vous ne l'aurez pas déverrouillé) et <b>Préparer l'installation dans la barre</b> ou,
@@ -407,8 +412,10 @@ haut montrent un type à la fois, les services, ceux qui sont désactivés et ce
 <li>La carte d'un dépôt a <b>Désactiver</b> (ou <b>Activer</b>), <b>✎ Adresse…</b> (écrire une nouvelle adresse ou
 la retrouver), <b>Actualiser</b> et <b>Supprimer…</b>. Son onglet <b>Informations</b> contient sa priorité, avec −
 et + : le plus petit nombre l'emporte quand le même paquet se trouve dans plusieurs dépôts. <b>Comment fonctionne
-la priorité…</b> l'explique. Les onglets <b>Paquets d'ici</b> et <b>Clé</b> disent ce que vous en avez installé et
-qui le signe.</li>
+la priorité…</b> l'explique. L'onglet <b>Contenu</b> liste tous les paquets du dépôt, même quand il est désactivé,
+avec une recherche ; <b>Seulement ce que vous avez d'ici</b> ne garde que ce que vous en avez installé, et un
+double-clic, ou <b>Afficher dans Programmes</b>, ouvre le paquet dans Programmes. L'onglet <b>Clé</b> dit qui le
+signe.</li>
 <li><b>Proposer un ordre…</b> propose une priorité pour chaque type de dépôt. <b>Vérifier les adresses</b> demande
 à chaque dépôt et à chaque dépôt distant s'il répond ; une bande rouge propose alors de désactiver ou de supprimer
 ceux qui échouent. Ceux d'openSUSE ne sont jamais proposés, et quand aucun ne répond, la bande dit que
@@ -433,7 +440,8 @@ Tumbleweed). Ajouter un dépôt, un service ou une clé demande le mot de passe 
 <!-- topic: system | Langues et verrous -->
 <h2>Langues et verrous</h2>
 <p><a href="page:computer">Ordinateur</a> a une carte pour chacun : <b>Verrous · 4</b> et <b>Langues</b>, avec
-<b>Ajouter…</b>, et <b>Plus dans Verrous ›</b> et <b>Plus dans Langues ›</b> pour leurs pages complètes.</p>
+<b>Verrouiller un paquet…</b> et <b>Ajouter une langue…</b>, et <b>Plus dans Verrous ›</b> et <b>Plus dans Langues
+›</b> pour leurs pages complètes.</p>
 <h3>Langues</h3>
 <p>Beaucoup de programmes apportent leurs traductions dans des paquets à part (leurs paquets <code>-lang</code>,
 les dictionnaires et les correcteurs orthographiques), et zypper ne les installe que pour les langues qu'on lui a
