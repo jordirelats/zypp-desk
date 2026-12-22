@@ -87,8 +87,8 @@
           seen in it when it had a quote or an “@”. It also keeps what you wrote until it is sent, and says who gets
           it.</p>
         <p>A security review of the whole program: a downloaded file cannot be changed by another program before it is
-          installed, the password typed in the window cannot be read by another program, and what comes from web pages,
-          packages and repositories can no longer stop the window or look like something else.</p>
+          installed, other programs cannot open the place where the window asks for the password, and what comes from web
+          pages, packages and repositories can no longer stop the window or look like something else.</p>
       </description>
     </release>
     <release version="2.4.0" date="2026-12-22">

@@ -7,8 +7,8 @@ Tue Dec 22 15:56:53 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     helper no longer takes a name with nothing in it, where another
     program of the same user could put another file in time
   * The administrator password typed in the window (without a
-    desktop agent, or for another computer) goes through no place
-    that another program can open
+    desktop agent, or for another computer) goes through a socket,
+    or a terminal that others cannot open while it is asked
   * A saved routine only takes the usual changes
   * rpm reads the open file, never its name: a name could pass for
     another package, or for a signature
