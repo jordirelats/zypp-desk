@@ -119,6 +119,19 @@ NEVER = [
 ]
 
 
+def running(path):
+    """The processes whose command line has that path. From /proc: pgrep is not in every build environment."""
+    out = []
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                if os.fsencode(path) in f.read():
+                    out.append(int(pid))
+        except OSError:  # it has just ended
+            pass
+    return out
+
+
 class Helper(unittest.TestCase):
     def setUp(self):
         self.ran = []
@@ -701,8 +714,7 @@ H.main(sys.argv[1:])
                 if b" DONE " in raw:
                     self.assertIn(raw.split()[-2], (b"105", b"130"))
                     break
-            left = subprocess.run(["pgrep", "-f", self.zypper], capture_output=True, text=True).stdout.split()
-            self.assertEqual(left, [])
+            self.assertEqual(running(self.zypper), [])
 
     def test_refuses(self):
         r, w = os.pipe()  # any program of the user could write to it: /proc/<pid>/fd
