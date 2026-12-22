@@ -5,9 +5,9 @@ import html
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPalette, QPen
-from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication, QFrame, QHBoxLayout, QLabel, QLayout,
-                               QListView, QMessageBox, QPushButton, QSizePolicy, QSplitter, QSplitterHandle,
-                               QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication, QComboBox, QFrame, QHBoxLayout, QLabel,
+                               QLayout, QListView, QMessageBox, QPushButton, QSizePolicy, QSplitter, QSplitterHandle,
+                               QStyle, QStyleOptionComboBox, QStylePainter, QToolButton, QVBoxLayout, QWidget)
 
 from .i18n import _
 from .style import GREEN
@@ -50,6 +50,88 @@ def mono():
 def app_link(href, text):
     """The <a> of a link to another place of the app, for a rich text label (APP_LINK). text is escaped."""
     return f'<a href="{html.escape(href, quote=True)}" {APP_LINK}>{html.escape(text)}</a>'
+
+
+class LinkButton(QToolButton):
+    """A link of its own (it opens a page or a window), as a button for the mouse, the keyboard and a screen reader.
+    It draws only its words, from its very left: under or over other text of a card, both start at the same place
+    (the style's buttons keep some room at each side, a different one in each style)."""
+
+    def __init__(self, text="", slot=None, tip="", parent=None):
+        super().__init__(parent)
+        self.setText(text)
+        self.setAutoRaise(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        if tip:
+            self.setToolTip(tip)
+        if slot is not None:
+            self.clicked.connect(lambda _c=False: slot())
+
+    def _words(self):
+        return self.text().replace("&&", "&")
+
+    def sizeHint(self):
+        fm = self.fontMetrics()
+        return QSize(fm.horizontalAdvance(self._words()) + 2, fm.height() + 6)
+
+    def minimumSizeHint(self):
+        return self.sizeHint()
+
+    def paintEvent(self, _ev):
+        p = QPainter(self)
+        pal = self.palette()
+        if self.hasFocus():  # where the keyboard is
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            c = QColor(pal.color(QPalette.ColorRole.Highlight))
+            c.setAlphaF(0.22)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(c)
+            p.drawRoundedRect(self.rect(), 4, 4)
+        f = self.font()
+        f.setUnderline(self.isEnabled() and (self.underMouse() or self.isDown()))
+        p.setFont(f)
+        p.setPen(pal.color(QPalette.ColorRole.Link) if self.isEnabled() else
+                 pal.color(QPalette.ColorRole.PlaceholderText))
+        fm = self.fontMetrics()
+        words = fm.elidedText(self._words(), Qt.TextElideMode.ElideRight, self.width())
+        p.drawText(self.rect(), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, words)
+
+
+class FitCombo(QComboBox):
+    """A list to choose from in a row that can be narrow: it asks for the room of what is chosen (at most `most`
+    letters), and with less than that its text ends in "…" instead of being cut."""
+
+    def __init__(self, parent=None, least=5, most=28):
+        super().__init__(parent)
+        self._least, self._most = least, most
+        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(least)
+        self.currentTextChanged.connect(self._changed)
+
+    def _changed(self, text):
+        self.setToolTip(text)
+        self.updateGeometry()
+
+    def _frame(self):
+        """What the style adds at the sides of the text."""
+        return super().minimumSizeHint().width() - self.fontMetrics().horizontalAdvance("X") * self._least
+
+    def sizeHint(self):
+        fm = self.fontMetrics()
+        want = min(fm.horizontalAdvance(self.currentText()), fm.averageCharWidth() * self._most)
+        least = super().minimumSizeHint()
+        return QSize(max(least.width(), want + self._frame() + 4), least.height())
+
+    def paintEvent(self, _ev):
+        p = QStylePainter(self)
+        opt = QStyleOptionComboBox()
+        self.initStyleOption(opt)
+        p.drawComplexControl(QStyle.ComplexControl.CC_ComboBox, opt)
+        room = self.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, opt,
+                                           QStyle.SubControl.SC_ComboBoxEditField, self).width()
+        opt.currentText = self.fontMetrics().elidedText(opt.currentText, Qt.TextElideMode.ElideRight, room - 2)
+        p.drawControl(QStyle.ControlElement.CE_ComboBoxLabel, opt)
 
 
 def heading(text, scale=1.15, parent=None):

@@ -6,9 +6,11 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 2.1.** One window says what will happen before it happens (the steps, and how many packages
-> are added, updated and removed), for updating, installing and simulating. With little room on the disk,
-> the update is done in 2, 3 or 4 parts. A window without a sidebar:
+> **Status: 2.3.** The administrator password is asked once, and the window is marked in red while the
+> administrator is open. One window says what will happen before it happens (the steps, and how many packages
+> are added, updated and removed), for updating, installing, removing and simulating. With little room on the
+> disk, the update is done in 2, 3 or 4 parts. Programs shows everything a repository has, also a disabled
+> one. A window without a sidebar:
 > the places are at the top, one search finds programs, packages and tasks, and the changes you want to
 > do together wait in a bar at the bottom. Looking
 > after another computer at home over SSH, screenshots and ratings of programs, installing a
@@ -39,6 +41,10 @@ maintenance — and always see the exact zypper command and its real output.
 | Discover programs by theme, with ratings and where to install them from | Look after another computer at home |
 | --- | --- |
 | ![Discover by theme](docs/screenshots/discover.png) | ![Look after another computer](docs/screenshots/remote.png) |
+
+The administrator password is asked once, and the window is in red while the administrator is open:
+
+![The administrator open, and the choices in Settings](docs/screenshots/admin.png)
 
 ## Install
 
@@ -73,7 +79,8 @@ The window has a **Help** section (F1) in English, Catalan, Spanish, German and 
   change: it waits in a green bar at the bottom of the window, always in sight, where it can be
   taken out, simulated (`--dry-run`) and done when you press “Do it now…”. The administrator
   password is asked once, at the first change, and the window is marked in red until you close it
-  or close the administrator (or choose in Settings to be asked each time). “Stop now” stops it, and “Undo…” prepares the opposite.
+  or close the administrator (or choose in Settings to be asked each time). “Stop now” stops it, and
+  “Undo…” prepares the opposite.
 - **Routines.** Write your update routine the way you type it, for example
   `zypper -v ref ; zypper -v dup -d -l && zypper -v dup ; flatpak update -y`, and run it with one
   click, step by step.
@@ -81,6 +88,8 @@ The window has a **Help** section (F1) in English, Catalan, Spanish, German and 
   repositories, from Flatpak, from files downloaded from the web, AppImages and the web apps of
   Chromium-based browsers, with what can be updated; protect an app so that it is never removed by
   mistake; and the openSUSE and Flathub catalogues to discover programs by theme.
+- **What each repository has.** “By repository” in Programs lists all the packages of one repository, also
+  of one that is disabled, without enabling it or asking for a password.
 - **Screenshots and ratings.** The card of a program shows its screenshots (from the AppStream
   catalogues: the program's own site, or Flathub) and its rating and reviews from ODRS, the service
   Discover and GNOME Software use. Settings can turn it off.
@@ -141,8 +150,11 @@ The window has a **Help** section (F1) in English, Catalan, Spanish, German and 
   twice, and what takes most room.
 - **Moving to another computer.** One file with your repositories and their keys, your programs and
   your settings; opened on the new computer, everything is prepared for you to review.
-- **Every zypper command.** Languages, locks, programs installed with their own `.sh` installer,
-  and an Expert section with every zypper command, on a form or typed as in a terminal.
+- **What no package put there.** Programs installed with their own `.sh` installer, and commands copied
+  by hand to `/usr/local/bin`, `~/bin` or `~/.local/bin`, with the libraries they load: where they came
+  from, how much they take and what goes with them.
+- **Every zypper command.** Languages, locks, and an Expert section with every zypper command, on a form
+  or typed as in a terminal.
 - **Warnings explained.** After every run, each message is shown with how serious it is, what it
   means in plain words and what to do.
 - **Native.** Qt 6 through PySide6, so it follows the Plasma theme (Breeze) and the system icons.

@@ -81,6 +81,7 @@ class SourcesPage(Page):
         self._total = self._done = 0
         self.web_found = {}
         self.filter = "all"
+        self._narrow = 0  # how much the header gives way (_fit_header)
         self.expanded = set()
         self.current = None
         self._rows_by_key = {}
@@ -130,6 +131,7 @@ class SourcesPage(Page):
                 "services": _("Lists of repositories that their provider keeps up to date."),
                 "disabled": _("The repositories, remotes and services that are switched off."),
                 "failing": _("The repositories and remotes whose address did not answer.")}
+        self._pill_tips = tips
         for key in self.FILTERS:
             b = QToolButton()
             b.setCheckable(True)
@@ -183,6 +185,15 @@ class SourcesPage(Page):
         self.b_more.setAutoRaise(False)
         more = QMenu(self.b_more)
         more.setToolTipsVisible(True)
+        # in a narrow window, the two first buttons of the header are here (_fit_header)
+        self.narrow_actions = []
+        for b, slot in ((self.b_propose, self.propose_order), (self.b_check, self.check_all)):
+            a = more.addAction(b.icon(), b.text(), slot)
+            a.setToolTip(b.toolTip())
+            a.setVisible(False)
+            self.narrow_actions.append(a)
+        self.narrow_actions.append(more.addSeparator())
+        self.narrow_actions[-1].setVisible(False)
         a = more.addAction(icon("view-refresh"), _("Refresh all repositories"), self.refresh_all)
         a.setToolTip(_("Refresh the list of packages of every enabled repository now. It installs nothing.")
                      + "\nzypper -n -v refresh")
@@ -238,6 +249,7 @@ class SourcesPage(Page):
         self.a_follow.setVisible(self._web_here())
 
     def _update_more_menu(self):
+        self.narrow_actions[1].setEnabled(self.b_check.isEnabled())  # not while they are being checked
         kp = self._page("keys")
         n = len(self._unused_keys())
         self.a_unused.setText(ngettext("Delete the unused key…", "Delete the {n} unused keys…", n).format(n=n)
@@ -281,15 +293,64 @@ class SourcesPage(Page):
         return {"all": None, "repos": len(self.repos), "flatpak": len(self.merged), "web": len(self.web_names()),
                 "services": len(self.services), "disabled": len(dr) + len(dm) + len(ds), "failing": len(fr) + len(fm)}
 
+    def _pill_words(self, narrow):
+        """The words of each pill. narrow (_fit_header): 2, the programs from the web as in Programs, "From the web";
+        3, without how many there are (the tooltip says it)."""
+        n = self._counts()
+        words = {"all": _("All"), "repos": _("Repositories ({n})"), "flatpak": _("Flatpak ({n})"),
+                 "web": _("Programs from the web ({n})"), "services": _("Services ({n})"),
+                 "disabled": _("Disabled ({n})"), "failing": _("Not answering ({n})")}
+        if narrow >= 2:
+            words["web"] = _("From the web") + " ({n})"
+        if narrow >= 3:
+            words = {k: w.replace("({n})", "").rstrip() for k, w in words.items()}
+        return {k: w.format(n=n[k]) for k, w in words.items()}
+
+    def _fit_header(self):
+        """The pills in one line, beside the buttons: when the window is narrow, first "Suggest an order…" and
+        "Check the addresses" go into the menu of "More", then the pills say less."""
+        host = self.pills["all"].parentWidget()
+        if host is None or host.parentWidget() is None:
+            return  # another page has the header
+        header = host.parentWidget()
+        m = header.layout().contentsMargins()
+        room = header.width() - m.left() - m.right() - header.layout().spacing()
+        actions = self.header_actions()
+        shown = [k for k in self.FILTERS if k in ("all", "repos") or self._counts()[k] or self.filter == k]
+        for narrow in range(4):
+            words = self._pill_words(narrow)
+            width = 0
+            for k in shown:
+                b = self.pills[k]
+                b.ensurePolished()
+                fm = b.fontMetrics()
+                width += b.sizeHint().width() - fm.horizontalAdvance(b.text()) + fm.horizontalAdvance(words[k]) + 6
+            for b in actions[2 if narrow else 0:]:
+                b.ensurePolished()
+                width += b.sizeHint().width() + 6
+            if width <= room:
+                break
+        if narrow != self._narrow:
+            self._narrow = narrow
+            for b in actions[:2]:
+                b.setVisible(not narrow)
+            for a in self.narrow_actions:
+                a.setVisible(bool(narrow))
+        for k, b in self.pills.items():
+            if b.text() != words[k]:
+                b.setText(words[k])
+            tip = self._pill_tips[k] + ("\n" + self._pill_words(0)[k] if narrow >= 2 and k != "all" else "")
+            if b.toolTip() != tip:
+                b.setToolTip(tip)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        QTimer.singleShot(0, self, self._fit_header)  # once the header has its new width
+
     def _pill_texts(self):
         n = self._counts()
-        self.pills["all"].setText(_("All"))
-        self.pills["repos"].setText(_("Repositories ({n})").format(n=n["repos"]))
-        self.pills["flatpak"].setText(_("Flatpak ({n})").format(n=n["flatpak"]))
-        self.pills["web"].setText(_("Programs from the web ({n})").format(n=n["web"]))
-        self.pills["services"].setText(_("Services ({n})").format(n=n["services"]))
-        self.pills["disabled"].setText(_("Disabled ({n})").format(n=n["disabled"]))
-        self.pills["failing"].setText(_("Not answering ({n})").format(n=n["failing"]))
+        for k, w in self._pill_words(self._narrow).items():
+            self.pills[k].setText(w)
         for key in ("flatpak", "web", "services", "disabled", "failing"):
             want = bool(n[key]) or self.filter == key
             b = self.pills[key]
@@ -298,6 +359,7 @@ class SourcesPage(Page):
                 b.setVisible(want)
         if not n[self.filter] and self.filter not in ("all", "repos") and self._read:
             self.set_filter("all")
+        self._fit_header()
 
     def set_filter(self, key):
         if key not in self.pills:

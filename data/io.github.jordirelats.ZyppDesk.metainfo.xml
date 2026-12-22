@@ -77,6 +77,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.3.2" date="2026-12-22">
+      <description>
+        <p>The help is up to date with the administrator that stays open and with the commands copied by hand, in the
+          five languages. In a narrow window, Sources keeps its filters in one line and the lists of Packages keep their
+          whole words.</p>
+      </description>
+    </release>
     <release version="2.3.1" date="2026-12-22">
       <description>
         <p>A review of 2.3.0 with the mouse, the keyboard and a screen reader. The switch that refreshes the lists by

@@ -4,7 +4,7 @@
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QIcon
-from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLineEdit, QMenu, QSizePolicy, QTabBar,
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLineEdit, QMenu, QSizePolicy, QTabBar,
                                QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import appicons, backend, devel, question
@@ -12,7 +12,8 @@ from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED, dot
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
-from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, icon, info_box, muted, rich_tip, tool
+from ..ui import (Card, FitCombo, PAGE_MARGINS, Page, RoomSplitter, button, error_box, icon, info_box, muted, rich_tip,
+                  tool)
 from .markbar import MarkBar, amp, is_checked
 from .pkgdetails import PackageDetails
 
@@ -20,6 +21,7 @@ KIND_LABELS = [("package", _("Packages")), ("pattern", _("Patterns")), ("patch",
                ("product", _("Products")), ("srcpackage", _("Source packages"))]
 STATUS_LABELS = [("all", _("Any status")), ("installed", _("Installed")), ("not-installed", _("Not installed"))]
 # the lists, as tabs over the list of packages: "" is the search typed above
+SEARCH_ROOM = 130  # pixels of the search field, before "Search" gives way to its icon (_fit_line)
 LIST_KEYS = ("", "orphaned", "unneeded", "recommended", "suggested", "retracted")
 
 
@@ -121,32 +123,31 @@ class PackagesPage(Page):
         # with "Search in ▾", the combos and the buttons beside it: 940 px in Catalan, 1,020 in French
         self.term.setMinimumWidth(92)
         self.term.returnPressed.connect(self.search)
-        self.kind = QComboBox(self)
+        self.kind = FitCombo(self)
         for k, label in KIND_LABELS:
             self.kind.addItem(label, k)
-        self.status = QComboBox(self)
+        self.status = FitCombo(self)
         for k, label in STATUS_LABELS:
             self.status.addItem(label, k)
-        self.repo = QComboBox(self)
+        self.repo = FitCombo(self)
         self.repo.addItem(_("All repositories"), "")
         # the combos give way when the window is narrow (a long repository name, German words): the whole
         # text is in the open list and in the tooltip
         for combo in (self.kind, self.status, self.repo):
-            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-            combo.setMinimumContentsLength(5)
-            combo.currentTextChanged.connect(lambda text, c=combo: c.setToolTip(text))
             combo.setToolTip(combo.currentText())
+            combo.currentTextChanged.connect(lambda _t: self._fit_line())
         self.search_btn = button(_("Search"), "edit-find", self.search)
         self.search_btn.setToolTip(_("Look for this text in your repositories, with the options of “Search in” "
                                      "(zypper search). It only shows: nothing is installed or removed."))
         self.online_btn = button(_("Search online…"), "internet-services", self.search_online)
         self.online_btn.setToolTip(_("Look for it in the openSUSE Build Service, in Fedora COPR and on Flathub"))
 
-        top = QHBoxLayout()
-        top.addWidget(self.term, 3)
-        for w, stretch in ((self.kind, 1), (self.status, 1), (self.repo, 2), (self.search_btn, 0),
-                           (self.online_btn, 0)):
-            top.addWidget(w, stretch)
+        top = self._line = QHBoxLayout()
+        self.term.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)  # what the others leave
+        # (only the field stretches: Qt gives a widget with a stretch its least width first, not what it asks for)
+        top.addWidget(self.term, 1)
+        for w in (self.kind, self.status, self.repo, self.search_btn, self.online_btn):
+            top.addWidget(w)
 
         # where and how to look: a menu beside the field (in the window's tone: a ✓ on each option chosen)
         self.opts_btn = OptionsButton(self)
@@ -440,6 +441,27 @@ class PackagesPage(Page):
             self, title, yes, window_title=self._extras_title(kind), icon_name=ic, lead=lead,
             items=[question.item(ic, what, detail, more=list(res["missing"]))], warning=warning,
             commands_=[self._extras_command(res["targets"])], queue=True, width=640)
+
+    def _fit_line(self):
+        """In a narrow window "Search" is only its icon: the lists beside it keep their whole words."""
+        if not hasattr(self, "opts_btn"):
+            return  # still being made
+        b, words = self.search_btn, _("Search")
+        full = b.sizeHint().width()
+        if not b.text():
+            full += b.fontMetrics().horizontalAdvance(words) + 6
+        others = (self.opts_btn, self.kind, self.status, self.repo, self.online_btn)
+        m = self.layout().contentsMargins()
+        need = (full + sum(w.sizeHint().width() for w in others) + SEARCH_ROOM
+                + self._line.spacing() * (len(others) + 1) + m.left() + m.right())
+        text = words if need <= self.width() else ""
+        if b.text() != text:
+            b.setText(text)
+            b.setAccessibleName(words)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._fit_line()
 
     # ------------------------------------------------------------ search in ▾, the lists' tabs
     def _show_options(self):

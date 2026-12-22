@@ -10,7 +10,7 @@ import shiboken6
 from PySide6.QtCore import QDateTime, QLocale, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QSizePolicy, QTabWidget, QToolButton, QTreeWidget,
+                               QListWidget, QListWidgetItem, QSizePolicy, QTabWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import repocontents, websources
@@ -20,7 +20,7 @@ from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import APP_LINK_COLOR, ElidedLabel, FlowLayout, button, heading, icon, mono, muted
+from ..ui import ElidedLabel, FlowLayout, LinkButton, button, heading, icon, mono, muted
 from . import sources_data as sd
 from .markbar import amp
 
@@ -38,16 +38,7 @@ PACKAGES_SHOWN = 1500  # a long list (openSUSE's own: thousands) shows this many
 
 
 def link(text, slot, tip="", parent=None):
-    b = QToolButton(parent)
-    b.setText(text)
-    b.setAutoRaise(True)
-    b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.setStyleSheet(f"QToolButton {{ border: none; color: {APP_LINK_COLOR}; padding: 1px 2px; }}"
-                    "QToolButton:hover { text-decoration: underline; }")
-    if tip:
-        b.setToolTip(tip)
-    b.clicked.connect(lambda _c=False: slot())
-    return b
+    return LinkButton(text, slot, tip, parent)
 
 
 def commands_of(actions):

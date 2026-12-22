@@ -154,7 +154,7 @@ def set_folded(w, closed, text):
 def _note(text):
     """A small grey line between the figures and the rest."""
     lbl = question.label(text, small=True, muted=True)
-    lbl.setContentsMargins(3, 0, 3, 0)
+    lbl.setContentsMargins(0, 0, 3, 0)
     return lbl
 
 

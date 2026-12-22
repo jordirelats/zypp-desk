@@ -21,7 +21,7 @@ from . import adminsession
 from .i18n import _
 from .style import BLUE, GREEN, ORANGE, RED, ROOT_RED
 from .ui import icon as theme_icon
-from .ui import mono, stop_only_if_it_scrolls, white_pixmap
+from .ui import APP_LINK_COLOR, mono, stop_only_if_it_scrolls, white_pixmap
 
 GREY = "#7f8c8d"
 
@@ -75,8 +75,9 @@ class _More(QLabel):
         super().__init__(text_closed, parent)
         self._closed, self._open, self._target = text_closed, text_open, target
         self.setTextFormat(Qt.TextFormat.PlainText)
-        # the keyboard focus must show: a soft blue background
-        self.setStyleSheet(f"QLabel {{ color: {BLUE}; padding: 1px 3px; border-radius: 4px; }} "
+        # the keyboard focus must show: a soft blue background. No room at the left: it starts where the text over it
+        # does, as the other links of the app (ui.LinkButton)
+        self.setStyleSheet(f"QLabel {{ color: {APP_LINK_COLOR}; padding: 1px 3px 1px 0px; border-radius: 4px; }} "
                            "QLabel:focus { background: rgba(29, 153, 243, 0.18); }")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)

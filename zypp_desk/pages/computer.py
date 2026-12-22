@@ -22,7 +22,7 @@ import shiboken6
 from PySide6.QtCore import QLocale, QProcess, Qt, QTime, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu,
-                               QPushButton, QToolButton, QVBoxLayout, QWidget)
+                               QToolButton, QVBoxLayout, QWidget)
 
 from .. import finished, host
 from ..i18n import _, ngettext, pgettext
@@ -32,7 +32,7 @@ from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import APP_LINK_COLOR, Card, ElidedLabel, PAGE_MARGINS, Page, app_link, button, heading, icon, muted
+from ..ui import Card, ElidedLabel, LinkButton, PAGE_MARGINS, Page, app_link, button, heading, icon, muted
 from . import computer_facts as facts
 from .drivers import pill
 from .system import MAINTENANCE, MAINTENANCE_BUTTONS, clear_layout, keyboard_links, maintenance_step, nice_bytes
@@ -49,9 +49,6 @@ DEVICE_ICONS = {"graphics": "video-display", "wifi": "network-wireless", "networ
                 "reader": "media-flash-sd-mmc|media-flash"}
 LOCK_ROWS = 7       # the locks shown on the card; the rest in Locks
 QUICK_AGAIN = 60    # seconds: the cheap parts are read again when the page is shown after this long
-LINK_STYLE = (f"QPushButton {{ color: {APP_LINK_COLOR}; border: none; padding: 2px 4px; background: transparent; }}"
-              "QPushButton:hover { text-decoration: underline; }"
-              "QPushButton:focus { background: rgba(29, 153, 243, 0.18); border-radius: 4px; }")
 
 
 def device_kind_name(kind):
@@ -81,14 +78,7 @@ def dot(color, parent=None, meaning=""):
 
 def link(text, tip, slot):
     """A blue link-like button at the foot of a card: it opens another page."""
-    b = QPushButton(text)
-    b.setFlat(True)
-    b.setAutoDefault(False)
-    b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.setStyleSheet(LINK_STYLE)
-    b.setToolTip(tip)
-    b.clicked.connect(slot)
-    return b
+    return LinkButton(text, slot, tip)
 
 
 def separator(parent=None):

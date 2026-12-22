@@ -1,4 +1,18 @@
 -------------------------------------------------------------------
+Tue Dec 22 11:13:27 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.3.2: the help and the looks, up to date
+  * Help (en, ca, es, de, fr): the administrator that stays open,
+    the commands copied by hand to ~/bin or /usr/local/bin, and
+    undoing the several changes of one job
+  * Sources: in a narrow window the filters stay in one line; two
+    actions of the header go into its menu
+  * Packages: the lists beside the search keep their whole words
+  * Links start where the text of their card does, and show where
+    the keyboard is
+  * The tests of the helper do not need pgrep
+
+-------------------------------------------------------------------
 Tue Dec 22 10:39:08 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.3.1: a review of 2.3.0 (security, mouse, keyboard, looks)
