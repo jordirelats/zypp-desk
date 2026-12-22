@@ -913,9 +913,9 @@ def session(argv):
     checks as alone, nothing more. What comes on our input, a line of JSON each: first the window's mark, then the
     steps; "stop" while one runs is "Stop now" (its gentle stop, once); "end", or the end of the input (the window is
     gone), closes it after the step that runs. From afar the end of the input never comes (ssh does not pass it on to a
-    terminal): there the window writes "here" every minute, and SESSION_SILENCE seconds of silence are its end. We write the line READY, DONE with the exit code after each step, and
-    CLOSED when nothing came for --idle seconds, all after the mark. Every command goes to the system's journal, as
-    pkexec does with the ones it starts itself."""
+    terminal): there the window writes "here" every minute, and SESSION_SILENCE seconds of silence are its end. We
+    write the line READY, DONE with the exit code after each step, and CLOSED when nothing came for --idle seconds, all
+    after the mark. Every command goes to the system's journal, as pkexec does with the ones it starts itself."""
     import queue
     import select
     import shlex
