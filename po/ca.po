@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-22 16:00+0100\n"
+"POT-Creation-Date: 2026-12-22 16:13+0100\n"
 "PO-Revision-Date: 2026-11-25 15:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Catalan\n"
@@ -3125,7 +3125,7 @@ msgstr "Treu tots els canvis. Encara no s'ha fet res, i per tant no es desfà re
 #: zypp_desk/pages/expert.py:1155 zypp_desk/pages/findrepo.py:550
 #: zypp_desk/pages/localrpm.py:564 zypp_desk/pages/locks.py:1106
 #: zypp_desk/pages/operations.py:223 zypp_desk/pages/plan.py:241
-#: zypp_desk/pages/remote.py:642 zypp_desk/pages/report.py:98
+#: zypp_desk/pages/remote.py:642 zypp_desk/pages/report.py:101
 #: zypp_desk/pages/scripts.py:301 zypp_desk/pages/settings_cards.py:731
 #: zypp_desk/pages/system.py:424 zypp_desk/pages/system.py:432
 #: zypp_desk/pages/system.py:504 zypp_desk/pages/system.py:751
@@ -13543,7 +13543,7 @@ msgstr "Copia la llista"
 msgid "Copy the list of what to do by hand to the clipboard, to keep it somewhere"
 msgstr "Copia al porta-retalls la llista del que cal fer a mà, per guardar-la en algun lloc"
 
-#: zypp_desk/pages/migrate.py:672 zypp_desk/pages/report.py:141
+#: zypp_desk/pages/migrate.py:672 zypp_desk/pages/report.py:152
 msgid "Copied ✓"
 msgstr "Copiada ✓"
 
@@ -16839,108 +16839,136 @@ msgstr "Treu {name} ara (amb la contrasenya d'administrador):"
 msgid "Prepares the removal of {name}. Nothing changes until you press “Do it now…”, which runs:"
 msgstr "Prepara treure {name}. Res no canvia fins que prems «Fes-ho ara…», que executa:"
 
-#: zypp_desk/pages/report.py:31
+#: zypp_desk/pages/report.py:32
 msgid "Untick it to leave it out of the report."
 msgstr "Desmarca-ho per no posar-ho a l'avís."
 
-#: zypp_desk/pages/report.py:63
+#: zypp_desk/pages/report.py:64
 msgid "What did you want to do, and what happened?"
 msgstr "Què volies fer, i què ha passat?"
 
-#: zypp_desk/pages/report.py:72
+#: zypp_desk/pages/report.py:73
 msgid "Zypp Desk adds this:"
 msgstr "Zypp Desk hi afegeix això:"
 
-#: zypp_desk/pages/report.py:76
+#: zypp_desk/pages/report.py:77
 msgid "The versions"
 msgstr "Les versions"
 
-#: zypp_desk/pages/report.py:77
+#: zypp_desk/pages/report.py:78
 msgid "The last command, and how it ended"
 msgstr "L'última ordre, i com ha acabat"
 
-#: zypp_desk/pages/report.py:78
+#: zypp_desk/pages/report.py:79
 #, python-brace-format
 msgid "{command} · exit code {code}"
 msgstr "{command} · codi de sortida {code}"
 
-#: zypp_desk/pages/report.py:80
+#: zypp_desk/pages/report.py:81
 msgid "An error inside Zypp Desk"
 msgstr "Una errada dins de Zypp Desk"
 
-#: zypp_desk/pages/report.py:81
+#: zypp_desk/pages/report.py:82
 msgid "▸ Read it"
 msgstr "▸ Llegeix-la"
 
-#: zypp_desk/pages/report.py:81
+#: zypp_desk/pages/report.py:82
 msgid "▾ Hide it"
 msgstr "▾ Amaga-la"
 
-#: zypp_desk/pages/report.py:82
+#: zypp_desk/pages/report.py:83
 #, python-brace-format
 msgid "The last line of the terminal"
 msgid_plural "The last {n} lines of the terminal"
 msgstr[0] "L'última línia del terminal"
 msgstr[1] "Les últimes {n} línies del terminal"
 
-#: zypp_desk/pages/report.py:84
+#: zypp_desk/pages/report.py:85
 msgid "▸ Read them"
 msgstr "▸ Llegeix-les"
 
-#: zypp_desk/pages/report.py:84
+#: zypp_desk/pages/report.py:85
 msgctxt "report"
 msgid "▾ Hide them"
 msgstr "▾ Amaga-les"
 
-#: zypp_desk/pages/report.py:90
+#: zypp_desk/pages/report.py:91
 #, python-brace-format
 msgid "Covered, so that nobody reads it: {what}."
 msgstr "Tapat, perquè no ho llegeixi ningú: {what}."
 
-#: zypp_desk/pages/report.py:93
+#: zypp_desk/pages/report.py:94
 msgid "Report a problem with Zypp Desk"
 msgstr "Informar d'un problema de Zypp Desk"
 
-#: zypp_desk/pages/report.py:94
+#: zypp_desk/pages/report.py:95
 msgid "Say it in your own words. The rest is already written."
 msgstr "Explica-ho amb les teves paraules. La resta ja està escrita."
 
-#: zypp_desk/pages/report.py:95
+#: zypp_desk/pages/report.py:96
+msgid "You send it yourself, by e-mail or on GitHub. There anybody can read it, and you need an account."
+msgstr "L'envies tu, per correu o a GitHub. A GitHub el podrà llegir tothom, i cal un compte."
+
+#: zypp_desk/pages/report.py:98
 msgid "Your browser opens with the report written, and you send it from there. Anybody can read it, and you need an account on GitHub."
 msgstr "S'obre el navegador amb l'avís escrit, i l'envies tu des d'allà. El podrà llegir tothom, i cal un compte de GitHub."
 
-#: zypp_desk/pages/report.py:96
+#: zypp_desk/pages/report.py:99
 msgid "Zypp Desk sends nothing"
 msgstr "Zypp Desk no envia res"
 
-#: zypp_desk/pages/report.py:98
+#: zypp_desk/pages/report.py:101
 msgid "Closes this window. Nothing is sent."
 msgstr "Tanca aquesta finestra. No s'envia res."
 
-#: zypp_desk/pages/report.py:99 zypp_desk/pages/report.py:142
+#: zypp_desk/pages/report.py:102
+msgid "Send it by e-mail…"
+msgstr "Envia-ho per correu…"
+
+#: zypp_desk/pages/report.py:103
+#, python-brace-format
+msgid "Opens a message to {address} in your mail program with the report written. You send it there."
+msgstr "Obre un missatge per a {address} al teu programa de correu amb l'avís escrit. L'envies tu des d'allà."
+
+#: zypp_desk/pages/report.py:105 zypp_desk/pages/report.py:153
 msgid "Copy the text"
 msgstr "Copia el text"
 
-#: zypp_desk/pages/report.py:100
+#: zypp_desk/pages/report.py:106
 msgid "Copies the whole report, to paste it wherever you want."
 msgstr "Copia l'avís sencer, per enganxar-lo on vulguis."
 
-#: zypp_desk/pages/report.py:101
+#: zypp_desk/pages/report.py:107
 msgid "Continue on GitHub…"
 msgstr "Continua a GitHub…"
 
-#: zypp_desk/pages/report.py:102
+#: zypp_desk/pages/report.py:108
 msgid "Opens GitHub in your web browser with the report written. You send it there."
 msgstr "Obre GitHub al navegador amb l'avís escrit. L'envies tu des d'allà."
 
-#: zypp_desk/pages/report.py:151
+#: zypp_desk/pages/report.py:162
 #, python-brace-format
 msgid "The web browser did not open. The report is copied: paste it in {url}"
 msgstr "No s'ha obert el navegador. L'avís està copiat: enganxa'l a {url}"
 
-#: zypp_desk/pages/report.py:155
+#: zypp_desk/pages/report.py:166
 msgid "The report is too long for the address of a web page, so it is copied: on GitHub, paste it with Ctrl+V."
 msgstr "L'avís és massa llarg per a l'adreça d'una pàgina web, i per això s'ha copiat: a GitHub, enganxa'l amb Ctrl+V."
+
+#: zypp_desk/pages/report.py:177
+#, python-brace-format
+msgid "Send it from your mail program. If it did not open, the report is copied too: paste it in a message to {address}"
+msgstr "Envia'l des del teu programa de correu. Si no s'ha obert, l'avís també està copiat: enganxa'l en un missatge per a {address}"
+
+#: zypp_desk/pages/report.py:180
+#, python-brace-format
+msgid "The report is too long for your mail program, so it is copied: paste it with Ctrl+V in the message to {address}"
+msgstr "L'avís és massa llarg per al programa de correu, i per això s'ha copiat: enganxa'l amb Ctrl+V al missatge per a {address}"
+
+#: zypp_desk/pages/report.py:183
+#, python-brace-format
+msgid "No mail program opened. The report is copied: paste it in a message to {address}"
+msgstr "No s'ha obert cap programa de correu. L'avís està copiat: enganxa'l en un missatge per a {address}"
 
 #: zypp_desk/pages/repos.py:54 zypp_desk/pages/repos.py:103
 #: zypp_desk/pages/updates.py:875 zypp_desk/pages/updates.py:2726
@@ -24418,44 +24446,44 @@ msgstr "La carpeta ha de ser un camí sencer, que comenci amb /."
 msgid "The alias of this repository cannot be written in a .repo file."
 msgstr "L'àlies d'aquest repositori no es pot escriure en un fitxer .repo."
 
-#: zypp_desk/report.py:115
+#: zypp_desk/report.py:117
 msgid "‹hidden›"
 msgstr "‹tapat›"
 
-#: zypp_desk/report.py:143
+#: zypp_desk/report.py:145
 msgid "the computer's name"
 msgstr "el nom de l'ordinador"
 
-#: zypp_desk/report.py:143
+#: zypp_desk/report.py:145
 msgid "your folders"
 msgstr "les teves carpetes"
 
-#: zypp_desk/report.py:143
+#: zypp_desk/report.py:145
 msgid "your user name"
 msgstr "el teu nom d'usuari"
 
-#: zypp_desk/report.py:144
+#: zypp_desk/report.py:146
 msgid "addresses of your network"
 msgstr "adreces de la teva xarxa"
 
-#: zypp_desk/report.py:144
+#: zypp_desk/report.py:146
 msgid "e-mail addresses"
 msgstr "adreces de correu"
 
-#: zypp_desk/report.py:145
+#: zypp_desk/report.py:147
 msgid "passwords and keys in addresses"
 msgstr "contrasenyes i claus que hi ha en adreces"
 
-#: zypp_desk/report.py:188
+#: zypp_desk/report.py:190
 msgid "another computer, over SSH"
 msgstr "un altre ordinador, per SSH"
 
-#: zypp_desk/report.py:248
+#: zypp_desk/report.py:250
 msgid "(Write here what you wanted to do, and what happened.)"
 msgstr "(Escriu aquí què volies fer i què ha passat.)"
 
-#. TRANSLATORS: in the web page of the report, where the text (already copied) has to be pasted
-#: zypp_desk/report.py:281
+#. TRANSLATORS: in the web page of the report or in the message, where the text (already copied) has to be pasted
+#: zypp_desk/report.py:289
 msgctxt "report"
 msgid "(Paste here the text that Zypp Desk has copied: Ctrl+V.)"
 msgstr "(Enganxa aquí el text que ha copiat Zypp Desk: Ctrl+V.)"

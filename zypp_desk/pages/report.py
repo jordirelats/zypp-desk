@@ -2,13 +2,14 @@
 """The window that writes a report of a problem for the authors of Zypp Desk (what it says: ../report.py).
 
 The person says what happened; the rest is already written, each part with its box to leave it out, and the lines of the
-terminal can be read before. "Continue on GitHub…" opens the browser with the text in it; "Copy the text" is for any other
-way. The window itself sends nothing.
+terminal can be read before. "Continue on GitHub…" opens the browser with the text in it, and "Send it by e-mail…" a new
+message in the mail program, for who has no account there (with no address for reports, "Copy the text"). The window itself
+sends nothing.
 """
 
 from PySide6.QtCore import QEvent, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QApplication, QCheckBox, QFrame, QPlainTextEdit, QStyle, QVBoxLayout
+from PySide6.QtWidgets import QApplication, QCheckBox, QFrame, QLabel, QPlainTextEdit, QStyle, QVBoxLayout
 
 from .. import question as Q
 from .. import report
@@ -92,10 +93,15 @@ class ReportDialog(Q.Question):
         super().__init__(
             parent, _("Report a problem with Zypp Desk"), icon_name="tools-report-bug",
             lead=_("Say it in your own words. The rest is already written."), items=[field, card],
-            extra=[Q.box("info", _("Your browser opens with the report written, and you send it from there. Anybody "
-                                   "can read it, and you need an account on GitHub."), _("Zypp Desk sends nothing"))],
+            extra=[Q.box("info", _("You send it yourself, by e-mail or on GitHub. There anybody can read it, and you "
+                                   "need an account.") if report.MAIL else
+                         _("Your browser opens with the report written, and you send it from there. Anybody "
+                           "can read it, and you need an account on GitHub."), _("Zypp Desk sends nothing"))],
             password=False, width=640, queue=True,
             buttons=[("no", _("Close"), False, _("Closes this window. Nothing is sent.")),
+                     ("mail", _("Send it by e-mail…"), False,
+                      _("Opens a message to {address} in your mail program with the report written. You send it "
+                        "there.").format(address=report.MAIL)) if report.MAIL else
                      ("copy", _("Copy the text"), False,
                       _("Copies the whole report, to paste it wherever you want.")),
                      ("yes", _("Continue on GitHub…"), True,
@@ -106,9 +112,10 @@ class ReportDialog(Q.Question):
                 p.shown.installEventFilter(self)
         self.said = None
         # neither changes anything in the computer: Enter presses them, as Space does
-        Q.enter_presses(self.buttons["copy"], self.buttons["yes"])
-        b = self.buttons["copy"]
-        b.setMinimumWidth(b.sizeHint().width())  # "Copied ✓" is shorter: the buttons do not move
+        Q.enter_presses(*(b for k, b in self.buttons.items() if k != "no"))
+        if "copy" in self.buttons:
+            b = self.buttons["copy"]
+            b.setMinimumWidth(b.sizeHint().width())  # "Copied ✓" is shorter: the buttons do not move
         field.setFocus(Qt.FocusReason.OtherFocusReason)
         end = field.textCursor()
         end.movePosition(end.MoveOperation.End)
@@ -130,6 +137,8 @@ class ReportDialog(Q.Question):
         if self.said is not None:
             discard(self.said)
         self.said = Q.box(kind, text)
+        for lbl in self.said.findChildren(QLabel):  # an address in it can be copied
+            lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         lay = self._body.layout()
         lay.insertWidget(lay.count() - 1, self.said)
         self.refit()
@@ -137,7 +146,9 @@ class ReportDialog(Q.Question):
 
     def copy(self):
         QApplication.clipboard().setText(self.text())
-        b = self.buttons["copy"]
+        b = self.buttons.get("copy")
+        if b is None:
+            return
         b.setText(_("Copied ✓"))
         QTimer.singleShot(2500, b, lambda: b.setText(_("Copy the text")))
 
@@ -156,8 +167,26 @@ class ReportDialog(Q.Question):
                                "paste it with Ctrl+V."))
         return whole
 
+    def mail(self):
+        """A new message in the mail program. The window stays: whether a program opened is not known (there may be
+        none), so the report is copied too, and it says where to send it."""
+        url, whole = report.address(report.subject(self.words.toPlainText()), self.text(), mail=True)
+        self.copy()
+        opened = QDesktopServices.openUrl(QUrl.fromEncoded(url.encode("ascii")))
+        if opened and whole:
+            text = _("Send it from your mail program. If it did not open, the report is copied too: paste it in a "
+                     "message to {address}")
+        elif opened:
+            text = _("The report is too long for your mail program, so it is copied: paste it with Ctrl+V in the "
+                     "message to {address}")
+        else:
+            text = _("No mail program opened. The report is copied: paste it in a message to {address}")
+        self.say("info" if opened else "warn", text.format(address=report.MAIL))
+
     def _press(self, key):
         if key == "copy":
             self.copy()
+        elif key == "mail":
+            self.mail()
         elif key != "yes" or self.go_on():
             self.press(key)

@@ -24,6 +24,8 @@ from . import APP_NAME, VERSION, host, i18n
 from .i18n import _, pgettext
 
 NEW_REPORT = "https://github.com/jordirelats/zypp-desk/issues/new"
+# where a report goes by e-mail, for who has no account on GitHub; empty: the window only offers to copy it
+MAIL = ""
 # GitHub refuses a longer address (8 KB), and somebody who has to sign in first loses the text of one of more than about
 # 5,000 characters (measured in December 2026)
 MAX_URL = 4800
@@ -271,11 +273,17 @@ def subject(words):
     return first
 
 
-def address(title, body):
-    """(the address of GitHub's page for a new report with the text in it, whether all of it fits)."""
-    url = f"{NEW_REPORT}?title={quote(title, safe='')}&body="
+def address(title, body, mail=False):
+    """(the address of GitHub's page for a new report with the text in it, whether all of it fits). mail: the address
+    that opens a new message to MAIL in the mail program (or in the web page that does its work: the same limit)."""
+    if mail:
+        title = f"[{APP_NAME}] {title or VERSION}"  # the address may be for several programs
+        url = f"mailto:{MAIL}?subject={quote(title, safe='')}&body="
+        body = body.replace("\n", "\r\n")  # as the lines of a message are written (RFC 6068)
+    else:
+        url = f"{NEW_REPORT}?title={quote(title, safe='')}&body="
     whole = url + quote(body, safe="")
     if len(whole) <= MAX_URL:
         return whole, True
-    # TRANSLATORS: in the web page of the report, where the text (already copied) has to be pasted
+    # TRANSLATORS: in the web page of the report or in the message, where the text (already copied) has to be pasted
     return url + quote(pgettext("report", "(Paste here the text that Zypp Desk has copied: Ctrl+V.)"), safe=""), False

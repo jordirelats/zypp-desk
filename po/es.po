@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-22 16:00+0100\n"
-"PO-Revision-Date: 2026-12-22 16:00+0100\n"
+"POT-Creation-Date: 2026-12-22 16:13+0100\n"
+"PO-Revision-Date: 2026-12-22 16:14+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
@@ -3760,7 +3760,7 @@ msgstr ""
 #: zypp_desk/pages/expert.py:1155 zypp_desk/pages/findrepo.py:550
 #: zypp_desk/pages/localrpm.py:564 zypp_desk/pages/locks.py:1106
 #: zypp_desk/pages/operations.py:223 zypp_desk/pages/plan.py:241
-#: zypp_desk/pages/remote.py:642 zypp_desk/pages/report.py:98
+#: zypp_desk/pages/remote.py:642 zypp_desk/pages/report.py:101
 #: zypp_desk/pages/scripts.py:301 zypp_desk/pages/settings_cards.py:731
 #: zypp_desk/pages/system.py:424 zypp_desk/pages/system.py:432
 #: zypp_desk/pages/system.py:504 zypp_desk/pages/system.py:751
@@ -16595,7 +16595,7 @@ msgstr ""
 "Copia al portapapeles la lista de lo que hay que hacer a mano, para "
 "guardarla en algún sitio"
 
-#: zypp_desk/pages/migrate.py:672 zypp_desk/pages/report.py:141
+#: zypp_desk/pages/migrate.py:672 zypp_desk/pages/report.py:152
 msgid "Copied ✓"
 msgstr "Copiada ✓"
 
@@ -20762,73 +20762,81 @@ msgstr ""
 "Prepara quitar {name}. Nada cambia hasta que pulses «Hacerlo ahora…», que "
 "ejecuta:"
 
-#: zypp_desk/pages/report.py:31
+#: zypp_desk/pages/report.py:32
 msgid "Untick it to leave it out of the report."
 msgstr "Desmárcalo para no ponerlo en el informe."
 
-#: zypp_desk/pages/report.py:63
+#: zypp_desk/pages/report.py:64
 msgid "What did you want to do, and what happened?"
 msgstr "¿Qué querías hacer y qué ha pasado?"
 
-#: zypp_desk/pages/report.py:72
+#: zypp_desk/pages/report.py:73
 msgid "Zypp Desk adds this:"
 msgstr "Zypp Desk añade esto:"
 
-#: zypp_desk/pages/report.py:76
+#: zypp_desk/pages/report.py:77
 msgid "The versions"
 msgstr "Las versiones"
 
-#: zypp_desk/pages/report.py:77
+#: zypp_desk/pages/report.py:78
 msgid "The last command, and how it ended"
 msgstr "La última orden y cómo ha acabado"
 
-#: zypp_desk/pages/report.py:78
+#: zypp_desk/pages/report.py:79
 #, python-brace-format
 msgid "{command} · exit code {code}"
 msgstr "{command} · código de salida {code}"
 
-#: zypp_desk/pages/report.py:80
+#: zypp_desk/pages/report.py:81
 msgid "An error inside Zypp Desk"
 msgstr "Un error dentro de Zypp Desk"
 
-#: zypp_desk/pages/report.py:81
+#: zypp_desk/pages/report.py:82
 msgid "▸ Read it"
 msgstr "▸ Léelo"
 
-#: zypp_desk/pages/report.py:81
+#: zypp_desk/pages/report.py:82
 msgid "▾ Hide it"
 msgstr "▾ Ocúltalo"
 
-#: zypp_desk/pages/report.py:82
+#: zypp_desk/pages/report.py:83
 #, python-brace-format
 msgid "The last line of the terminal"
 msgid_plural "The last {n} lines of the terminal"
 msgstr[0] "La última línea del terminal"
 msgstr[1] "Las últimas {n} líneas del terminal"
 
-#: zypp_desk/pages/report.py:84
+#: zypp_desk/pages/report.py:85
 msgid "▸ Read them"
 msgstr "▸ Léelas"
 
-#: zypp_desk/pages/report.py:84
+#: zypp_desk/pages/report.py:85
 msgctxt "report"
 msgid "▾ Hide them"
 msgstr "▾ Ocúltalas"
 
-#: zypp_desk/pages/report.py:90
+#: zypp_desk/pages/report.py:91
 #, python-brace-format
 msgid "Covered, so that nobody reads it: {what}."
 msgstr "Tapado, para que nadie lo lea: {what}."
 
-#: zypp_desk/pages/report.py:93
+#: zypp_desk/pages/report.py:94
 msgid "Report a problem with Zypp Desk"
 msgstr "Informar de un problema de Zypp Desk"
 
-#: zypp_desk/pages/report.py:94
+#: zypp_desk/pages/report.py:95
 msgid "Say it in your own words. The rest is already written."
 msgstr "Explícalo con tus palabras. El resto ya está escrito."
 
-#: zypp_desk/pages/report.py:95
+#: zypp_desk/pages/report.py:96
+msgid ""
+"You send it yourself, by e-mail or on GitHub. There anybody can read it, and "
+"you need an account."
+msgstr ""
+"Lo envías tú, por correo o en GitHub. En GitHub podrá leerlo cualquiera, y "
+"hace falta una cuenta."
+
+#: zypp_desk/pages/report.py:98
 msgid ""
 "Your browser opens with the report written, and you send it from there. "
 "Anybody can read it, and you need an account on GitHub."
@@ -20836,45 +20844,85 @@ msgstr ""
 "Se abre el navegador con el informe escrito y lo envías tú desde allí. Podrá "
 "leerlo cualquiera, y hace falta una cuenta de GitHub."
 
-#: zypp_desk/pages/report.py:96
+#: zypp_desk/pages/report.py:99
 msgid "Zypp Desk sends nothing"
 msgstr "Zypp Desk no envía nada"
 
-#: zypp_desk/pages/report.py:98
+#: zypp_desk/pages/report.py:101
 msgid "Closes this window. Nothing is sent."
 msgstr "Cierra esta ventana. No se envía nada."
 
-#: zypp_desk/pages/report.py:99 zypp_desk/pages/report.py:142
+#: zypp_desk/pages/report.py:102
+msgid "Send it by e-mail…"
+msgstr "Enviarlo por correo…"
+
+#: zypp_desk/pages/report.py:103
+#, python-brace-format
+msgid ""
+"Opens a message to {address} in your mail program with the report written. "
+"You send it there."
+msgstr ""
+"Abre un mensaje para {address} en tu programa de correo con el informe "
+"escrito. Lo envías tú desde allí."
+
+#: zypp_desk/pages/report.py:105 zypp_desk/pages/report.py:153
 msgid "Copy the text"
 msgstr "Copiar el texto"
 
-#: zypp_desk/pages/report.py:100
+#: zypp_desk/pages/report.py:106
 msgid "Copies the whole report, to paste it wherever you want."
 msgstr "Copia el informe entero, para pegarlo donde quieras."
 
-#: zypp_desk/pages/report.py:101
+#: zypp_desk/pages/report.py:107
 msgid "Continue on GitHub…"
 msgstr "Continuar en GitHub…"
 
-#: zypp_desk/pages/report.py:102
+#: zypp_desk/pages/report.py:108
 msgid ""
 "Opens GitHub in your web browser with the report written. You send it there."
 msgstr ""
 "Abre GitHub en el navegador con el informe escrito. Lo envías tú desde allí."
 
-#: zypp_desk/pages/report.py:151
+#: zypp_desk/pages/report.py:162
 #, python-brace-format
 msgid "The web browser did not open. The report is copied: paste it in {url}"
 msgstr ""
 "No se ha abierto el navegador. El informe está copiado: pégalo en {url}"
 
-#: zypp_desk/pages/report.py:155
+#: zypp_desk/pages/report.py:166
 msgid ""
 "The report is too long for the address of a web page, so it is copied: on "
 "GitHub, paste it with Ctrl+V."
 msgstr ""
 "El informe es demasiado largo para la dirección de una página web, y por eso "
 "se ha copiado: en GitHub, pégalo con Ctrl+V."
+
+#: zypp_desk/pages/report.py:177
+#, python-brace-format
+msgid ""
+"Send it from your mail program. If it did not open, the report is copied "
+"too: paste it in a message to {address}"
+msgstr ""
+"Envíalo desde tu programa de correo. Si no se ha abierto, el informe también "
+"está copiado: pégalo en un mensaje para {address}"
+
+#: zypp_desk/pages/report.py:180
+#, python-brace-format
+msgid ""
+"The report is too long for your mail program, so it is copied: paste it with "
+"Ctrl+V in the message to {address}"
+msgstr ""
+"El informe es demasiado largo para tu programa de correo, y por eso se ha "
+"copiado: pégalo con Ctrl+V en el mensaje para {address}"
+
+#: zypp_desk/pages/report.py:183
+#, python-brace-format
+msgid ""
+"No mail program opened. The report is copied: paste it in a message to "
+"{address}"
+msgstr ""
+"No se ha abierto ningún programa de correo. El informe está copiado: pégalo "
+"en un mensaje para {address}"
 
 #: zypp_desk/pages/repos.py:54 zypp_desk/pages/repos.py:103
 #: zypp_desk/pages/updates.py:875 zypp_desk/pages/updates.py:2726
@@ -30418,44 +30466,44 @@ msgstr "La carpeta tiene que ser una ruta completa, que empiece por /."
 msgid "The alias of this repository cannot be written in a .repo file."
 msgstr "El alias de este repositorio no se puede escribir en un archivo .repo."
 
-#: zypp_desk/report.py:115
+#: zypp_desk/report.py:117
 msgid "‹hidden›"
 msgstr "‹oculto›"
 
-#: zypp_desk/report.py:143
+#: zypp_desk/report.py:145
 msgid "the computer's name"
 msgstr "el nombre del ordenador"
 
-#: zypp_desk/report.py:143
+#: zypp_desk/report.py:145
 msgid "your folders"
 msgstr "tus carpetas"
 
-#: zypp_desk/report.py:143
+#: zypp_desk/report.py:145
 msgid "your user name"
 msgstr "tu nombre de usuario"
 
-#: zypp_desk/report.py:144
+#: zypp_desk/report.py:146
 msgid "addresses of your network"
 msgstr "direcciones de tu red"
 
-#: zypp_desk/report.py:144
+#: zypp_desk/report.py:146
 msgid "e-mail addresses"
 msgstr "direcciones de correo"
 
-#: zypp_desk/report.py:145
+#: zypp_desk/report.py:147
 msgid "passwords and keys in addresses"
 msgstr "contraseñas y claves que hay en direcciones"
 
-#: zypp_desk/report.py:188
+#: zypp_desk/report.py:190
 msgid "another computer, over SSH"
 msgstr "otro ordenador, por SSH"
 
-#: zypp_desk/report.py:248
+#: zypp_desk/report.py:250
 msgid "(Write here what you wanted to do, and what happened.)"
 msgstr "(Escribe aquí qué querías hacer y qué ha pasado.)"
 
-#. TRANSLATORS: in the web page of the report, where the text (already copied) has to be pasted
-#: zypp_desk/report.py:281
+#. TRANSLATORS: in the web page of the report or in the message, where the text (already copied) has to be pasted
+#: zypp_desk/report.py:289
 msgctxt "report"
 msgid "(Paste here the text that Zypp Desk has copied: Ctrl+V.)"
 msgstr "(Pega aquí el texto que ha copiado Zypp Desk: Ctrl+V.)"
