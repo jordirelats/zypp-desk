@@ -498,8 +498,8 @@ class Session(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="zypp-desk-test-")
         self.addCleanup(shutil.rmtree, self.dir, True)
-        self.zypper, self.journal, self.slept, self.wrote = (os.path.join(self.dir, n) for n in (
-            "zypper", "journal", "slept", "wrote"))
+        self.zypper, self.journal, self.slept, self.wrote, self.looked = (os.path.join(self.dir, n) for n in (
+            "zypper", "journal", "slept", "wrote", "looked"))
         with open(self.zypper, "w") as f:
             f.write(f"""#!/usr/bin/python3 -I
 import signal, sys, time
@@ -536,7 +536,13 @@ import os, syslog, time
 syslog.syslog = lambda _level, text: open({self.journal!r}, "a").write(text + "\\n")  # not in this computer's journal
 H.SESSION_SILENCE = {self.silence}
 clock = time.clock_gettime
-time.clock_gettime = lambda c: clock(c) + (3600 if os.path.exists({self.slept!r}) else 0)  # the computer slept an hour
+
+def clock_gettime(c):
+    now = clock(c) + (3600 if os.path.exists({self.slept!r}) else 0)  # the computer slept an hour
+    open({self.looked!r}, "w").close()
+    return now
+
+time.clock_gettime = clock_gettime
 H.main(sys.argv[1:])
 """)
 
@@ -620,6 +626,7 @@ H.main(sys.argv[1:])
         p, s = self.start("--idle", "900")
         self.say(s, self.MARK)
         self.until(p, "READY")
+        self.assertTrue(self.wait_for(self.looked))  # it counts the time from here: slept before that would not count
         open(self.slept, "w").close()
         self.say(s, ["run", "zypper", "-n", "refresh"])
         self.assertFalse(any("FAKE" in line for line in self.until(p, "CLOSED")))
