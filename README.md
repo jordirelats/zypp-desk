@@ -6,8 +6,8 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 2.3.** The administrator password is asked once, and the window is marked in red while the
-> administrator is open. One window says what will happen before it happens (the steps, and how many packages
+> **Status: 2.3.** The administrator password is asked once, and the window is marked in red while
+> root mode is open. One window says what will happen before it happens (the steps, and how many packages
 > are added, updated and removed), for updating, installing, removing and simulating. With little room on the
 > disk, the update is done in 2, 3 or 4 parts. Programs shows everything a repository has, also a disabled
 > one. A window without a sidebar:
@@ -42,9 +42,9 @@ maintenance — and always see the exact zypper command and its real output.
 | --- | --- |
 | ![Discover by theme](docs/screenshots/discover.png) | ![Look after another computer](docs/screenshots/remote.png) |
 
-The administrator password is asked once, and the window is in red while the administrator is open:
+The administrator password is asked once, and the window is in red while root mode is open:
 
-![The administrator open, and the choices in Settings](docs/screenshots/admin.png)
+![Root mode, and the choices in Settings](docs/screenshots/admin.png)
 
 ## Install
 
@@ -79,7 +79,7 @@ The window has a **Help** section (F1) in English, Catalan, Spanish, German and 
   change: it waits in a green bar at the bottom of the window, always in sight, where it can be
   taken out, simulated (`--dry-run`) and done when you press “Do it now…”. The administrator
   password is asked once, at the first change, and the window is marked in red until you close it
-  or close the administrator (or choose in Settings to be asked each time). “Stop now” stops it, and
+  or close root mode (or choose in Settings to be asked each time). “Stop now” stops it, and
   “Undo…” prepares the opposite.
 - **Routines.** Write your update routine the way you type it, for example
   `zypper -v ref ; zypper -v dup -d -l && zypper -v dup ; flatpak update -y`, and run it with one
@@ -184,11 +184,11 @@ of root's (`/var/cache/zypp-desk`), checks the copy and gives zypper the copy. T
 repository in a folder of yours (a "local folder"): zypper reads its packages there, as it does with
 `sudo zypper`, and only their signature protects them.
 
-The administrator session is the default. The window is still yours, not root's: only the helper is,
-and it takes its commands from an unnamed socket that no other program can open (it refuses a pipe).
-While it is open there is a red band and a red frame round the window, every question says that the
-password will not be asked, and each command is written in the journal. Settings › Administrator
-password goes back to a password each time.
+Root mode (one password, and then a session of the helper) is the default. The window is still
+yours, not root's: only the helper is, and it takes its commands from an unnamed socket that no
+other program can open (it refuses a pipe). While it is open there is a red band and a red frame
+round the window, every question says that the password will not be asked, and each command is
+written in the journal. Settings › Administrator password goes back to a password each time.
 
 Without a session, root changes made one after the other go to the helper together, with one password, when one of
 them would ask every time (or on another computer, where every call asks): adding a signing key, a

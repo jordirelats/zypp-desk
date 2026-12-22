@@ -60,7 +60,7 @@
       <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/8cbba9b694e819f554f1f7960d3edc447fd7e694/docs/screenshots/remote.png</image>
     </screenshot>
     <screenshot>
-      <caption>The administrator password is asked once, and the window is in red while the administrator is open</caption>
+      <caption>The administrator password is asked once, and the window is in red while root mode is open</caption>
       <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/8cbba9b694e819f554f1f7960d3edc447fd7e694/docs/screenshots/admin.png</image>
     </screenshot>
   </screenshots>
@@ -81,6 +81,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.3.3" date="2026-12-22">
+      <description>
+        <p>What stays open after the password is now called root mode: in the red band, in the title of the window, in
+          the questions and in the help.</p>
+      </description>
+    </release>
     <release version="2.3.2" date="2026-12-22">
       <description>
         <p>The help is up to date with the administrator that stays open and with the commands copied by hand, in the

@@ -1,4 +1,13 @@
 -------------------------------------------------------------------
+Tue Dec 22 13:41:20 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.3.3: root mode
+  * What stays open after the password is called "root mode": in the
+    red band, the title of the window, the questions, Settings, the
+    help and polkit's message
+  * A test of the helper no longer fails by chance
+
+-------------------------------------------------------------------
 Tue Dec 22 11:13:27 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.3.2: the help and the looks, up to date
