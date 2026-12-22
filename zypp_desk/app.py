@@ -259,6 +259,8 @@ def main(argv=None):
     parser.add_argument("--screenshot-delay", type=float, default=6, help=argparse.SUPPRESS)
     args, qt_args = parser.parse_known_args(argv[1:])
 
+    from . import report
+    report.watch_errors()  # what a report of a problem needs most
     app = QApplication([argv[0], *qt_args])
     tasks.collect_in_gui_thread(app)  # never in a worker thread (window and tray alike)
     app.setApplicationName("zypp-desk")

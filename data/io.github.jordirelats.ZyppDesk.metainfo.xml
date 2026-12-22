@@ -81,6 +81,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.4.0" date="2026-12-22">
+      <description>
+        <p>Report a problem from the window: it writes the report with what is needed to look into it, covers what is
+          personal, shows it to you and opens GitHub with it. It sends nothing by itself.</p>
+      </description>
+    </release>
     <release version="2.3.3" date="2026-12-22">
       <description>
         <p>What stays open after the password is now called root mode: in the red band, in the title of the window, in

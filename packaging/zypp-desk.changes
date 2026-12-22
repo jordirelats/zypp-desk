@@ -1,4 +1,16 @@
 -------------------------------------------------------------------
+Tue Dec 22 14:57:18 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.4.0: report a problem from the window
+  * Credits > "Report a problem...", and a link in the red notice when
+    something fails: the report is written with the versions, the
+    last command, the last error inside Zypp Desk and the last lines
+    of the terminal; what says who or where you are is covered, and
+    each part can be left out
+  * Zypp Desk sends nothing: it opens GitHub in the browser with the
+    report in it, or copies it
+
+-------------------------------------------------------------------
 Tue Dec 22 13:41:20 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.3.3: root mode

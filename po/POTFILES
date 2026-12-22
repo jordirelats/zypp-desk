@@ -68,6 +68,7 @@ zypp_desk/pages/programlist.py
 zypp_desk/pages/programs.py
 zypp_desk/pages/remote.py
 zypp_desk/pages/removedlg.py
+zypp_desk/pages/report.py
 zypp_desk/pages/repos.py
 zypp_desk/pages/repotools.py
 zypp_desk/pages/routine_editor.py
@@ -94,6 +95,7 @@ zypp_desk/remote.py
 zypp_desk/repocheck.py
 zypp_desk/repocontents.py
 zypp_desk/repoprio.py
+zypp_desk/report.py
 zypp_desk/repostate.py
 zypp_desk/routine.py
 zypp_desk/rpmwrite.py

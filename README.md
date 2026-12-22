@@ -6,7 +6,7 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 2.3.** The administrator password is asked once, and the window is marked in red while
+> **Status: 2.4.** The administrator password is asked once, and the window is marked in red while
 > root mode is open. One window says what will happen before it happens (the steps, and how many packages
 > are added, updated and removed), for updating, installing, removing and simulating. With little room on the
 > disk, the update is done in 2, 3 or 4 parts. Programs shows everything a repository has, also a disabled
@@ -235,6 +235,13 @@ tools/build-rpm.sh   # builds from the committed tree into build/rpmbuild/RPMS/n
 ```
 
 The spec file is `packaging/zypp-desk.spec`.
+
+## Reporting a problem
+
+In Zypp Desk: Credits › **Report a problem…**, or the link in the red notice when something fails. It writes the report
+for you (the versions, the last command and the last lines of the terminal, with your name, your folders and your
+computer's name covered), shows it, and opens GitHub with it. Zypp Desk sends nothing by itself. Or write it yourself in
+the [list of problems](https://github.com/jordirelats/zypp-desk/issues).
 
 ## Translations
 

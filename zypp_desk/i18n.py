@@ -34,6 +34,11 @@ def dots(text) -> str:
     return _("{text}…").format(text=text)
 
 
+def used_lang() -> str:
+    """The language the window speaks: the one of the translation that was found, or English."""
+    return _t.info().get("language") or "en"
+
+
 def user_lang() -> str:
     """The user's message locale, passed to zypper so the terminal speaks their language."""
     for var in ("LC_ALL", "LC_MESSAGES", "LANG"):

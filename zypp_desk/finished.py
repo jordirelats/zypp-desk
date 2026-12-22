@@ -26,7 +26,7 @@ from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
 from . import host, operations
 from .i18n import _, ngettext
 from .style import GREEN, ORANGE, RED
-from .ui import icon, stop_only_if_it_scrolls
+from .ui import LinkButton, icon, stop_only_if_it_scrolls
 
 QUIET_MS = 2500  # this long with nothing running nor about to run: the job has ended
 REBOOT_EXIT = 102  # zypper: the computer must be restarted
@@ -774,7 +774,8 @@ class FinishedDialog(QDialog):
     """The notice: a coloured head with a big icon, the title and when it ended; the changes in words (as in the
     questions); notes; the buttons (each with its tooltip). Not modal: the window can be used with it open."""
 
-    def __init__(self, parent, info, buttons, apps=()):
+    def __init__(self, parent, info, buttons, apps=(), report=None):
+        """report: opens the window that tells the authors of Zypp Desk about a problem (only when it failed)."""
         super().__init__(parent)
         from . import question as Q
         from . import APP_NAME
@@ -825,6 +826,11 @@ class FinishedDialog(QDialog):
             bv.addWidget(_item(*it))
         for kind, text, title in info["boxes"]:
             bv.addWidget(Q.box(kind, text, title))
+        self.report_link = None
+        if report is not None and info["kind"] == "error":
+            self.report_link = LinkButton(_("Is it Zypp Desk's fault? Report the problem…"), report,
+                                          _("Opens a window with the report already started. Nothing is sent."))
+            bv.addWidget(self.report_link, 0, Qt.AlignmentFlag.AlignLeft)
         bv.addStretch(1)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)

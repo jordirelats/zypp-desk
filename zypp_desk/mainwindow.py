@@ -15,8 +15,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabe
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import (APP_NAME, VERSION, adminsession, appicons, backend, finished, host, operations, pkagent, protect,
-               question,
-               repostate, websources)
+               question, report, repostate, websources)
 from .i18n import _, ngettext
 from .pages.adminband import AdminBand
 from .pages.apps import AppsPage
@@ -29,6 +28,7 @@ from .pages.repos import ReposPage
 from .pages.sources import SourcesPage
 from .pages import donow
 from .pages import remote as remotepage
+from .pages import report as reportpage
 from .pages.home import HomePage
 from .pages.help import AboutPage, HelpPage
 from .pages.history import HistoryPage
@@ -51,6 +51,9 @@ from .style import ORANGE
 from .txqueue import (PKG_KINDS, REVIEW_GROUP_FROM, Action, Needs, TxQueue, describe_actions, grouped,
                       installed_names, is_file_target, pkg_ident, quoted, repo_info, repo_name, step_actions)
 from .ui import FlowLayout, error_box, focus_chain, icon, info_box, install_focus_rings, mono, plain, take_out
+
+EMPTY_TERMINAL = _("zypper's own output appears here while it works.")
+
 
 def version_on_disk():
     """The VERSION of the Zypp Desk files on disk now (updating the package replaces them), or None."""
@@ -481,6 +484,7 @@ class MainWindow(QMainWindow):
         # the job running now (finished.Job): its runs and changes, for the big notice when it ends; it ends when
         # nothing runs nor is about to run for a moment (_job_check)
         self._job, self._notice, self._notifier = None, None, None
+        self._reporting, self._report_words = False, ""
         self._job_timer = QTimer(self)
         self._job_timer.setSingleShot(True)
         self._job_timer.setInterval(finished.QUIET_MS)
@@ -662,7 +666,7 @@ class MainWindow(QMainWindow):
         home_field = getattr(self.pages["home"], "search", None)
         if home_field is not None:
             home_field.setFocus(Qt.FocusReason.OtherFocusReason)
-        self.terminal.view.note(_("zypper's own output appears here while it works."), "info")
+        self.terminal.view.note(EMPTY_TERMINAL, "info")
         # way 1: from afar nobody else can ask for the administrator password: this window's own agent asks. Here,
         # the same when the desktop has no agent of its own (IceWM, Sway…: pkagent.session_agent, in a thread)
         self.pkagent = None
@@ -1368,7 +1372,7 @@ class MainWindow(QMainWindow):
         old = self._notice
         if old is not None and shiboken6.isValid(old):
             old.close()
-        dlg = finished.FinishedDialog(self, info, buttons, apps)
+        dlg = finished.FinishedDialog(self, info, buttons, apps, report=self.report_problem)
         self._notice = dlg
         dlg.show()
         dlg.raise_()
@@ -1385,6 +1389,32 @@ class MainWindow(QMainWindow):
         self._set_terminal(True)
         bar = self.terminal.view.verticalScrollBar()
         bar.setValue(bar.maximum())
+
+    def report_problem(self):
+        """The window that writes a report for the authors of Zypp Desk (pages/report.py). It sends nothing."""
+        if self._reporting:
+            return
+        self._reporting = True
+        lines, block = [], self.terminal.view.document().lastBlock()
+        while block.isValid() and len(lines) < 200:
+            if block.text() != EMPTY_TERMINAL:
+                lines.insert(0, block.text())
+            block = block.previous()
+        st = report.last_step(self.runner.steps)
+        run_async(report.gather, lines, st.display() if st else None, st.code if st else None, report.last_error(),
+                  on_done=self._report_ready)
+
+    def _report_ready(self, data, err):
+        try:
+            if err is not None:
+                data = {"versions": f"{APP_NAME} {VERSION}", "command": "", "code": None, "error": [], "lines": [],
+                        "covered": []}
+            dlg = reportpage.ReportDialog(self, data, self._report_words)
+            sent = dlg.exec() == "yes"
+            self._report_words = "" if sent else dlg.words.toPlainText()  # closed without wanting to: still there
+            dlg.deleteLater()
+        finally:
+            self._reporting = False
 
     def _check_self_update(self):
         """After a run that updated Zypp Desk itself: this window still runs the old version, and a part of it

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-22 14:34+0100\n"
+"POT-Creation-Date: 2026-12-22 16:00+0100\n"
 "PO-Revision-Date: 2026-11-25 14:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: German\n"
@@ -307,7 +307,7 @@ msgid_plural "{list} and {n} more"
 msgstr[0] "{list} und {n} weitere"
 msgstr[1] "{list} und {n} weitere"
 
-#: zypp_desk/drivers.py:1271 zypp_desk/mainwindow.py:80
+#: zypp_desk/drivers.py:1271 zypp_desk/mainwindow.py:83
 #: zypp_desk/pages/history.py:82 zypp_desk/pages/operations.py:59
 #: zypp_desk/pages/packages.py:694 zypp_desk/pages/programs.py:1002
 #: zypp_desk/pages/twnews.py:42 zypp_desk/pages/updates.py:372
@@ -1360,7 +1360,7 @@ msgstr ""
 "Wenn danach etwas nicht funktioniert, suche im Internet nach dem genauen "
 "Text."
 
-#: zypp_desk/finder.py:91 zypp_desk/mainwindow.py:304
+#: zypp_desk/finder.py:91 zypp_desk/mainwindow.py:307
 #: zypp_desk/pages/prepared.py:337
 msgid "Do it now…"
 msgstr "Jetzt ausführen …"
@@ -2610,7 +2610,7 @@ msgstr "Aktuell und aufgeräumt"
 msgid "The update went well"
 msgstr "Die Aktualisierung wurde erfolgreich abgeschlossen"
 
-#: zypp_desk/finished.py:649 zypp_desk/mainwindow.py:1367
+#: zypp_desk/finished.py:649 zypp_desk/mainwindow.py:1371
 #, python-brace-format
 msgid "{name} has been installed"
 msgstr "{name} wurde installiert"
@@ -2805,7 +2805,7 @@ msgstr "{computer} muss neu gestartet werden"
 msgid "The computer needs a restart"
 msgstr "Der Computer muss neu gestartet werden"
 
-#: zypp_desk/finished.py:817 zypp_desk/pages/apps.py:1106
+#: zypp_desk/finished.py:818 zypp_desk/pages/apps.py:1106
 #: zypp_desk/pages/apps.py:1302 zypp_desk/pages/apps.py:1381
 #: zypp_desk/pages/apps.py:1395 zypp_desk/pages/apps.py:1400
 #: zypp_desk/pages/programs.py:1620
@@ -2813,15 +2813,24 @@ msgstr "Der Computer muss neu gestartet werden"
 msgid "Open {name}"
 msgstr "{name} öffnen"
 
-#: zypp_desk/finished.py:818
+#: zypp_desk/finished.py:819
 #, python-brace-format
 msgid "Opens the program you have just installed ({command})."
 msgstr "Öffnet das Programm, das du gerade installiert hast ({command})."
 
-#: zypp_desk/finished.py:822
+#: zypp_desk/finished.py:823
 #, python-brace-format
 msgid "Just installed: {package}"
 msgstr "Gerade installiert: {package}"
+
+#: zypp_desk/finished.py:831
+msgid "Is it Zypp Desk's fault? Report the problem…"
+msgstr "Liegt es an Zypp Desk? Problem melden …"
+
+#: zypp_desk/finished.py:832 zypp_desk/pages/help.py:215
+msgid "Opens a window with the report already started. Nothing is sent."
+msgstr ""
+"Öffnet ein Fenster mit der schon begonnenen Meldung. Es wird nichts gesendet."
 
 #: zypp_desk/health.py:166
 msgid "rpm could not list the installed packages."
@@ -3656,29 +3665,33 @@ msgstr ""
 "funktionieren. Such die Datei, deren Name auf {machine}.rpm oder noarch.rpm "
 "endet."
 
-#: zypp_desk/mainwindow.py:151
+#: zypp_desk/mainwindow.py:55
+msgid "zypper's own output appears here while it works."
+msgstr "Hier erscheint die Ausgabe von zypper, während es arbeitet."
+
+#: zypp_desk/mainwindow.py:154
 #, python-brace-format
 msgid "⤷ Needs step {n}"
 msgstr "⤷ Braucht Schritt {n}"
 
-#: zypp_desk/mainwindow.py:152
+#: zypp_desk/mainwindow.py:155
 #, python-brace-format
 msgid "⤷ Needs steps {list} and {last}"
 msgstr "⤷ Braucht die Schritte {list} und {last}"
 
-#: zypp_desk/mainwindow.py:173
+#: zypp_desk/mainwindow.py:176
 msgid "Take the key out of the prepared changes?"
 msgstr "Den Schlüssel aus den vorbereiteten Änderungen nehmen?"
 
-#: zypp_desk/mainwindow.py:174
+#: zypp_desk/mainwindow.py:177
 msgid "Take the repository out of the prepared changes?"
 msgstr "Die Paketquelle aus den vorbereiteten Änderungen nehmen?"
 
-#: zypp_desk/mainwindow.py:175
+#: zypp_desk/mainwindow.py:178
 msgid "Take this prepared change out?"
 msgstr "Diese vorbereitete Änderung herausnehmen?"
 
-#: zypp_desk/mainwindow.py:180
+#: zypp_desk/mainwindow.py:183
 #, python-brace-format
 msgid ""
 "Without this key, zypper will not trust the repository {repos}. These "
@@ -3693,7 +3706,7 @@ msgstr[1] ""
 "Ohne diesen Schlüssel vertraut zypper den Paketquellen {repos} nicht. Diese "
 "vorbereiteten Änderungen brauchen ihn:"
 
-#: zypp_desk/mainwindow.py:185
+#: zypp_desk/mainwindow.py:188
 msgid ""
 "Without this key, what it signed cannot be checked. These prepared changes "
 "need it:"
@@ -3701,45 +3714,45 @@ msgstr ""
 "Ohne diesen Schlüssel lässt sich nicht prüfen, was damit signiert wurde. "
 "Diese vorbereiteten Änderungen brauchen ihn:"
 
-#: zypp_desk/mainwindow.py:187
+#: zypp_desk/mainwindow.py:190
 msgid "Without this repository, these prepared changes would fail:"
 msgstr ""
 "Ohne diese Paketquelle würden diese vorbereiteten Änderungen fehlschlagen:"
 
-#: zypp_desk/mainwindow.py:189
+#: zypp_desk/mainwindow.py:192
 msgid "These prepared changes need it and would fail without it:"
 msgstr ""
 "Diese vorbereiteten Änderungen hängen davon ab und würden ohne sie "
 "fehlschlagen:"
 
-#: zypp_desk/mainwindow.py:215
+#: zypp_desk/mainwindow.py:218
 msgid "Take both out"
 msgstr "Beide herausnehmen"
 
-#: zypp_desk/mainwindow.py:216
+#: zypp_desk/mainwindow.py:219
 #, python-brace-format
 msgid "Take all {n} out"
 msgid_plural "Take all {n} out"
 msgstr[0] "Alle {n} herausnehmen"
 msgstr[1] "Alle {n} herausnehmen"
 
-#: zypp_desk/mainwindow.py:217
+#: zypp_desk/mainwindow.py:220
 msgid "Take only the key out"
 msgstr "Nur den Schlüssel herausnehmen"
 
-#: zypp_desk/mainwindow.py:218
+#: zypp_desk/mainwindow.py:221
 msgid "Take only the repository out"
 msgstr "Nur die Paketquelle herausnehmen"
 
-#: zypp_desk/mainwindow.py:218
+#: zypp_desk/mainwindow.py:221
 msgid "Take only this one out"
 msgstr "Nur diese herausnehmen"
 
-#: zypp_desk/mainwindow.py:219
+#: zypp_desk/mainwindow.py:222
 msgid "Keep it prepared"
 msgstr "Vorbereitet lassen"
 
-#: zypp_desk/mainwindow.py:220
+#: zypp_desk/mainwindow.py:223
 msgid ""
 "Takes it out of the prepared changes, and what needs it too. Nothing has "
 "been done yet, so nothing is undone."
@@ -3747,7 +3760,7 @@ msgstr ""
 "Nimmt sie aus den vorbereiteten Änderungen, und auch alles, was von ihr "
 "abhängt. Es wurde noch nichts getan, also wird nichts rückgängig gemacht."
 
-#: zypp_desk/mainwindow.py:222
+#: zypp_desk/mainwindow.py:225
 msgid ""
 "Takes only this one out of the prepared changes. What needs it stays, and "
 "may then fail when you press “Do it now…”."
@@ -3755,16 +3768,16 @@ msgstr ""
 "Nimmt nur diese aus den vorbereiteten Änderungen. Was von ihr abhängt, "
 "bleibt und kann dann fehlschlagen, wenn du „Jetzt ausführen …“ drückst."
 
-#: zypp_desk/mainwindow.py:224
+#: zypp_desk/mainwindow.py:227
 msgid "Changes nothing: the prepared changes stay as they are."
 msgstr "Ändert nichts: Die vorbereiteten Änderungen bleiben, wie sie sind."
 
-#: zypp_desk/mainwindow.py:273 zypp_desk/mainwindow.py:278
+#: zypp_desk/mainwindow.py:276 zypp_desk/mainwindow.py:281
 #: zypp_desk/pages/prepared.py:554 zypp_desk/pages/prepared.py:645
 msgid "Prepared changes"
 msgstr "Vorbereitete Änderungen"
 
-#: zypp_desk/mainwindow.py:283
+#: zypp_desk/mainwindow.py:286
 msgid ""
 "Nothing has changed yet. Taking out a prepared change only leaves it out: it "
 "undoes nothing."
@@ -3772,38 +3785,38 @@ msgstr ""
 "Noch hat sich nichts geändert. Eine vorbereitete Änderung herauszunehmen, "
 "lässt sie nur weg: Es wird nichts rückgängig gemacht."
 
-#: zypp_desk/mainwindow.py:296 zypp_desk/pages/prepared.py:565
+#: zypp_desk/mainwindow.py:299 zypp_desk/pages/prepared.py:565
 msgid "Take them all out"
 msgstr "Alle herausnehmen"
 
-#: zypp_desk/mainwindow.py:298
+#: zypp_desk/mainwindow.py:301
 msgid ""
 "Takes every change out. Nothing has been done yet, so nothing is undone."
 msgstr ""
 "Nimmt alle Änderungen heraus. Noch ist nichts geschehen, also wird nichts "
 "rückgängig gemacht."
 
-#: zypp_desk/mainwindow.py:300 zypp_desk/pages/appinfo.py:274
+#: zypp_desk/mainwindow.py:303 zypp_desk/pages/appinfo.py:274
 #: zypp_desk/pages/appinfo.py:381 zypp_desk/pages/expert.py:1147
 #: zypp_desk/pages/expert.py:1155 zypp_desk/pages/findrepo.py:550
 #: zypp_desk/pages/localrpm.py:564 zypp_desk/pages/locks.py:1106
 #: zypp_desk/pages/operations.py:223 zypp_desk/pages/plan.py:241
-#: zypp_desk/pages/remote.py:642 zypp_desk/pages/scripts.py:301
-#: zypp_desk/pages/settings_cards.py:731 zypp_desk/pages/system.py:424
-#: zypp_desk/pages/system.py:432 zypp_desk/pages/system.py:504
-#: zypp_desk/pages/system.py:751 zypp_desk/pages/system.py:752
-#: zypp_desk/pages/twnews.py:386 zypp_desk/pages/twnews.py:419
-#: zypp_desk/pages/updates.py:3167
+#: zypp_desk/pages/remote.py:642 zypp_desk/pages/report.py:98
+#: zypp_desk/pages/scripts.py:301 zypp_desk/pages/settings_cards.py:731
+#: zypp_desk/pages/system.py:424 zypp_desk/pages/system.py:432
+#: zypp_desk/pages/system.py:504 zypp_desk/pages/system.py:751
+#: zypp_desk/pages/system.py:752 zypp_desk/pages/twnews.py:386
+#: zypp_desk/pages/twnews.py:419 zypp_desk/pages/updates.py:3167
 msgid "Close"
 msgstr "Schließen"
 
-#: zypp_desk/mainwindow.py:302 zypp_desk/pages/findrepo.py:551
+#: zypp_desk/mainwindow.py:305 zypp_desk/pages/findrepo.py:551
 #: zypp_desk/pages/locks.py:1107 zypp_desk/pages/settings_cards.py:732
 msgid "Closes this window. What you prepared stays in the bar at the bottom."
 msgstr ""
 "Schließt dieses Fenster. Was du vorbereitet hast, bleibt in der Leiste unten."
 
-#: zypp_desk/mainwindow.py:305
+#: zypp_desk/mainwindow.py:308
 msgid ""
 "Asks first, then makes the prepared changes (with the administrator "
 "password)."
@@ -3811,41 +3824,41 @@ msgstr ""
 "Fragt zuerst und führt dann die vorbereiteten Änderungen aus (mit dem "
 "Administratorpasswort)."
 
-#: zypp_desk/mainwindow.py:361 zypp_desk/pages/prepared.py:306
+#: zypp_desk/mainwindow.py:364 zypp_desk/pages/prepared.py:306
 #: zypp_desk/pages/prepared.py:501
 msgid "No prepared changes."
 msgstr "Keine vorbereiteten Änderungen."
 
-#: zypp_desk/mainwindow.py:369
+#: zypp_desk/mainwindow.py:372
 #, python-brace-format
 msgid "▸ Show the exact commands ({n})"
 msgstr "▸ Genaue Befehle anzeigen ({n})"
 
-#: zypp_desk/mainwindow.py:370
+#: zypp_desk/mainwindow.py:373
 msgid "▾ Hide the exact commands"
 msgstr "▾ Genaue Befehle ausblenden"
 
-#: zypp_desk/mainwindow.py:406 zypp_desk/pages/prepared.py:726
+#: zypp_desk/mainwindow.py:409 zypp_desk/pages/prepared.py:726
 #: zypp_desk/pages/problems.py:331 zypp_desk/question.py:133
 #, python-brace-format
 msgid "▸ Show them ({n})"
 msgstr "▸ Anzeigen ({n})"
 
-#: zypp_desk/mainwindow.py:406 zypp_desk/pages/drivers.py:174
+#: zypp_desk/mainwindow.py:409 zypp_desk/pages/drivers.py:174
 #: zypp_desk/pages/prepared.py:726 zypp_desk/pages/problems.py:331
 #: zypp_desk/question.py:133
 msgid "▾ Hide them"
 msgstr "▾ Ausblenden"
 
-#: zypp_desk/mainwindow.py:411
+#: zypp_desk/mainwindow.py:414
 msgid "✕ Take it out"
 msgstr "✕ Herausnehmen"
 
-#: zypp_desk/mainwindow.py:411
+#: zypp_desk/mainwindow.py:414
 msgid "✕ Take them out"
 msgstr "✕ Herausnehmen"
 
-#: zypp_desk/mainwindow.py:412 zypp_desk/pages/prepared.py:133
+#: zypp_desk/mainwindow.py:415 zypp_desk/pages/prepared.py:133
 #: zypp_desk/pages/prepared.py:477 zypp_desk/pages/prepared.py:747
 msgid ""
 "Takes it out of the prepared changes. Nothing has been done yet, so nothing "
@@ -3854,20 +3867,16 @@ msgstr ""
 "Nimmt sie aus den vorbereiteten Änderungen. Noch ist nichts geschehen, also "
 "wird nichts rückgängig gemacht."
 
-#: zypp_desk/mainwindow.py:463
+#: zypp_desk/mainwindow.py:466
 msgid "from afar"
 msgstr "aus der Ferne"
 
-#: zypp_desk/mainwindow.py:665
-msgid "zypper's own output appears here while it works."
-msgstr "Hier erscheint die Ausgabe von zypper, während es arbeitet."
-
-#: zypp_desk/mainwindow.py:1037 zypp_desk/pages/repos.py:1508
+#: zypp_desk/mainwindow.py:1041 zypp_desk/pages/repos.py:1508
 #, python-brace-format
 msgid "This part is not available: {error}"
 msgstr "Dieser Teil ist nicht verfügbar: {error}"
 
-#: zypp_desk/mainwindow.py:1114 zypp_desk/pages/donow.py:38
+#: zypp_desk/mainwindow.py:1118 zypp_desk/pages/donow.py:38
 #: zypp_desk/pages/updates.py:1354 zypp_desk/pages/updates.py:1368
 #: zypp_desk/pages/updates.py:1544 zypp_desk/pages/updates.py:1769
 #: zypp_desk/pages/updates.py:1792 zypp_desk/pages/updates.py:2347
@@ -3878,49 +3887,49 @@ msgstr "Dieser Teil ist nicht verfügbar: {error}"
 msgid "Wait until the current command finishes."
 msgstr "Warte, bis der laufende Befehl fertig ist."
 
-#: zypp_desk/mainwindow.py:1140 zypp_desk/mainwindow.py:1141
+#: zypp_desk/mainwindow.py:1144 zypp_desk/mainwindow.py:1145
 msgid "Reading the list of installed packages before the change…"
 msgstr "Die Liste der installierten Pakete wird vor der Änderung gelesen …"
 
-#: zypp_desk/mainwindow.py:1167 zypp_desk/runner.py:648 zypp_desk/runner.py:970
+#: zypp_desk/mainwindow.py:1171 zypp_desk/runner.py:648 zypp_desk/runner.py:970
 #, python-brace-format
 msgid "Not run (stopped): {cmd}"
 msgstr "Nicht ausgeführt (angehalten): {cmd}"
 
-#: zypp_desk/mainwindow.py:1204
+#: zypp_desk/mainwindow.py:1208
 msgid "Finished."
 msgstr "Fertig."
 
-#: zypp_desk/mainwindow.py:1206
+#: zypp_desk/mainwindow.py:1210
 msgid "Stopped as you asked: nothing ran."
 msgstr "Wie gewünscht angehalten: Es wurde nichts ausgeführt."
 
-#: zypp_desk/mainwindow.py:1208
+#: zypp_desk/mainwindow.py:1212
 msgid "Stopped as you asked: the steps after it did not run."
 msgstr "Wie gewünscht angehalten: Die Schritte danach wurden nicht ausgeführt."
 
-#: zypp_desk/mainwindow.py:1210
+#: zypp_desk/mainwindow.py:1214
 msgid "Finished with errors."
 msgstr "Mit Fehlern beendet."
 
-#: zypp_desk/mainwindow.py:1355
+#: zypp_desk/mainwindow.py:1359
 msgid "Opens the list of Zypp Desk's changes, with “Undo…”."
 msgstr "Öffnet die Liste der Änderungen durch Zypp Desk, mit „Rückgängig …“."
 
-#: zypp_desk/mainwindow.py:1355 zypp_desk/pages/history.py:1078
+#: zypp_desk/mainwindow.py:1359 zypp_desk/pages/history.py:1078
 #: zypp_desk/pages/operations.py:128
 msgid "Show what it did"
 msgstr "Zeigen, was es getan hat"
 
-#: zypp_desk/mainwindow.py:1358 zypp_desk/pages/frame.py:450
+#: zypp_desk/mainwindow.py:1362 zypp_desk/pages/frame.py:450
 msgid "Show the terminal"
 msgstr "Terminal anzeigen"
 
-#: zypp_desk/mainwindow.py:1358
+#: zypp_desk/mainwindow.py:1362
 msgid "Shows the terminal, with everything that was said while it ran."
 msgstr "Zeigt das Terminal mit allem, was während der Arbeit ausgegeben wurde."
 
-#: zypp_desk/mainwindow.py:1363 zypp_desk/pages/computer.py:615
+#: zypp_desk/mainwindow.py:1367 zypp_desk/pages/computer.py:615
 msgid ""
 "Opens Plasma's restart window, which asks you first. Nothing restarts from "
 "here."
@@ -3928,22 +3937,22 @@ msgstr ""
 "Öffnet das Neustart-Fenster von Plasma, das dich zuerst fragt. Von hier aus "
 "wird nichts neu gestartet."
 
-#: zypp_desk/mainwindow.py:1363 zypp_desk/pages/computer.py:614
+#: zypp_desk/mainwindow.py:1367 zypp_desk/pages/computer.py:614
 msgid "Restart now…"
 msgstr "Jetzt neu starten …"
 
-#: zypp_desk/mainwindow.py:1365
+#: zypp_desk/mainwindow.py:1369
 msgid "Closes this notice."
 msgstr "Schließt diesen Hinweis."
 
-#: zypp_desk/mainwindow.py:1365 zypp_desk/pages/donow.py:37
+#: zypp_desk/mainwindow.py:1369 zypp_desk/pages/donow.py:37
 #: zypp_desk/pages/donow.py:39 zypp_desk/pages/donow.py:52
 #: zypp_desk/pages/donow.py:53 zypp_desk/pages/donow.py:140
 #: zypp_desk/pages/donow.py:143 zypp_desk/pages/mirrorsdlg.py:101
 msgid "OK"
 msgstr "OK"
 
-#: zypp_desk/mainwindow.py:1397
+#: zypp_desk/mainwindow.py:1427
 #, python-brace-format
 msgid ""
 "Zypp Desk {new} is installed now, but this window is still {old}. Close the "
@@ -3953,20 +3962,20 @@ msgstr ""
 "{old}. Schließe das Fenster und öffne es erneut, um die neue Version zu "
 "verwenden."
 
-#: zypp_desk/mainwindow.py:1409 zypp_desk/pages/prepared.py:499
+#: zypp_desk/mainwindow.py:1439 zypp_desk/pages/prepared.py:499
 msgid "Working…"
 msgstr "Wird ausgeführt …"
 
-#: zypp_desk/mainwindow.py:1413 zypp_desk/mainwindow.py:1977
+#: zypp_desk/mainwindow.py:1443 zypp_desk/mainwindow.py:2007
 msgid "Package manager free"
 msgstr "Paketverwaltung nicht belegt"
 
-#: zypp_desk/mainwindow.py:1445 zypp_desk/mainwindow.py:1449
-#: zypp_desk/mainwindow.py:1457
+#: zypp_desk/mainwindow.py:1475 zypp_desk/mainwindow.py:1479
+#: zypp_desk/mainwindow.py:1487
 msgid "Stopping…"
 msgstr "Wird angehalten …"
 
-#: zypp_desk/mainwindow.py:1459
+#: zypp_desk/mainwindow.py:1489
 msgid ""
 "This command cannot be interrupted safely: it ends, and nothing after it "
 "runs."
@@ -3974,7 +3983,7 @@ msgstr ""
 "Dieser Befehl lässt sich nicht sicher unterbrechen: Er läuft zu Ende, und "
 "danach läuft nichts mehr."
 
-#: zypp_desk/mainwindow.py:1461
+#: zypp_desk/mainwindow.py:1491
 msgid ""
 "Stopping: this step has not started, and it will not run. If the password is "
 "being asked, you can cancel it."
@@ -3982,20 +3991,20 @@ msgstr ""
 "Wird angehalten: Dieser Schritt hat nicht begonnen und wird nicht "
 "ausgeführt. Wenn gerade nach dem Passwort gefragt wird, kannst du abbrechen."
 
-#: zypp_desk/mainwindow.py:1464
+#: zypp_desk/mainwindow.py:1494
 msgid "Stopping: zypper finishes the package it is on and does no more."
 msgstr ""
 "Wird angehalten: zypper macht das aktuelle Paket fertig und macht nichts "
 "mehr."
 
-#: zypp_desk/mainwindow.py:1466 zypp_desk/pages/updates.py:1909
+#: zypp_desk/mainwindow.py:1496 zypp_desk/pages/updates.py:1909
 msgid ""
 "Stopping: the command ends as soon as it can, and nothing after it runs."
 msgstr ""
 "Wird angehalten: Der Befehl endet, sobald er kann, und danach läuft nichts "
 "mehr."
 
-#: zypp_desk/mainwindow.py:1506
+#: zypp_desk/mainwindow.py:1536
 #, python-brace-format
 msgid "{names} is no longer installed: it left the prepared changes."
 msgid_plural "{names} are no longer installed: they left the prepared changes."
@@ -4006,7 +4015,7 @@ msgstr[1] ""
 "{names} sind nicht mehr installiert: Sie wurden aus den vorbereiteten "
 "Änderungen genommen."
 
-#: zypp_desk/mainwindow.py:1520
+#: zypp_desk/mainwindow.py:1550
 #, python-brace-format
 msgid ""
 "Not simulated, because their repository is only added or enabled when you "
@@ -4015,11 +4024,11 @@ msgstr ""
 "Nicht simuliert, weil ihre Paketquelle erst hinzugefügt oder aktiviert wird, "
 "wenn du „Jetzt ausführen …“ drückst: {list}"
 
-#: zypp_desk/mainwindow.py:1524
+#: zypp_desk/mainwindow.py:1554
 msgid "Simulate the prepared changes"
 msgstr "Die vorbereiteten Änderungen simulieren"
 
-#: zypp_desk/mainwindow.py:1525
+#: zypp_desk/mainwindow.py:1555
 msgid ""
 "Changes to repositories, signing keys, locks, languages, zypp.conf, Flatpak "
 "apps and firmware cannot be simulated. These commands will run:"
@@ -4028,17 +4037,17 @@ msgstr ""
 "zypp.conf, Flatpak-Apps und Firmware können nicht simuliert werden. Diese "
 "Befehle werden ausgeführt:"
 
-#: zypp_desk/mainwindow.py:1528
+#: zypp_desk/mainwindow.py:1558
 msgid "Simulation of the prepared changes"
 msgstr "Simulation der vorbereiteten Änderungen"
 
-#: zypp_desk/mainwindow.py:1563 zypp_desk/pages/updates.py:1727
+#: zypp_desk/mainwindow.py:1593 zypp_desk/pages/updates.py:1727
 #: zypp_desk/simulation.py:172 zypp_desk/simulation.py:759
 #, python-brace-format
 msgid "Problem: {text}"
 msgstr "Problem: {text}"
 
-#: zypp_desk/mainwindow.py:1565
+#: zypp_desk/mainwindow.py:1595
 msgid ""
 "A lock or an unlock you choose runs at once (a simulation only knows the "
 "locks that exist); the rest is prepared."
@@ -4046,7 +4055,7 @@ msgstr ""
 "Eine Sperre oder Entsperrung, die du wählst, wird sofort ausgeführt (eine "
 "Simulation kennt nur die bestehenden Sperren); der Rest wird vorbereitet."
 
-#: zypp_desk/mainwindow.py:1582
+#: zypp_desk/mainwindow.py:1612
 #, python-brace-format
 msgid "{n} removal taken out of the prepared changes: nothing will be removed."
 msgid_plural ""
@@ -4058,18 +4067,18 @@ msgstr[1] ""
 "{n} Entfernungen aus den vorbereiteten Änderungen genommen: Es wird nichts "
 "entfernt."
 
-#: zypp_desk/mainwindow.py:1627 zypp_desk/mainwindow.py:1650
+#: zypp_desk/mainwindow.py:1657 zypp_desk/mainwindow.py:1680
 #: zypp_desk/pages/problems.py:478 zypp_desk/pages/problems.py:977
 msgid "Choose a solution"
 msgstr "Lösung wählen"
 
-#: zypp_desk/mainwindow.py:1637
+#: zypp_desk/mainwindow.py:1667
 msgid "an upgrade is not prepared first, so these changes are made now."
 msgstr ""
 "Eine Systemaktualisierung wird nicht vorher vorbereitet, daher werden diese "
 "Änderungen jetzt vorgenommen."
 
-#: zypp_desk/mainwindow.py:1638
+#: zypp_desk/mainwindow.py:1668
 msgid ""
 "locks and unlocks are made now, not prepared, because a simulation only "
 "knows the locks that exist."
@@ -4077,11 +4086,11 @@ msgstr ""
 "Sperren und Entsperrungen werden jetzt vorgenommen, nicht vorbereitet, weil "
 "eine Simulation nur die bestehenden Sperren kennt."
 
-#: zypp_desk/mainwindow.py:1641
+#: zypp_desk/mainwindow.py:1671
 msgid "The other choices are prepared."
 msgstr "Die übrigen gewählten Lösungen sind vorbereitet."
 
-#: zypp_desk/mainwindow.py:1645 zypp_desk/pages/problems.py:713
+#: zypp_desk/mainwindow.py:1675 zypp_desk/pages/problems.py:713
 msgid "You can unlock it later in Computer › Locks."
 msgid_plural "You can unlock them later in Computer › Locks."
 msgstr[0] ""
@@ -4089,27 +4098,27 @@ msgstr[0] ""
 msgstr[1] ""
 "Du kannst sie später unter Computer › Paketsperren wieder entsperren."
 
-#: zypp_desk/mainwindow.py:1647
+#: zypp_desk/mainwindow.py:1677
 msgid "Do this now, then simulate again?"
 msgstr "Jetzt ausführen und dann erneut simulieren?"
 
-#: zypp_desk/mainwindow.py:1647
+#: zypp_desk/mainwindow.py:1677
 msgid "Zypp Desk will do this now, then simulate again:"
 msgstr "Zypp Desk macht jetzt Folgendes und simuliert dann erneut:"
 
-#: zypp_desk/mainwindow.py:1649
+#: zypp_desk/mainwindow.py:1679
 msgid "Do this now?"
 msgstr "Jetzt ausführen?"
 
-#: zypp_desk/mainwindow.py:1649
+#: zypp_desk/mainwindow.py:1679
 msgid "Zypp Desk will do this now:"
 msgstr "Zypp Desk macht jetzt Folgendes:"
 
-#: zypp_desk/mainwindow.py:1650
+#: zypp_desk/mainwindow.py:1680
 msgid "Yes, do it now"
 msgstr "Ja, jetzt ausführen"
 
-#: zypp_desk/mainwindow.py:1681
+#: zypp_desk/mainwindow.py:1711
 msgid ""
 "The prepared changes remove packages: they are simulated first, so that you "
 "see everything that would be removed."
@@ -4117,15 +4126,15 @@ msgstr ""
 "Die vorbereiteten Änderungen entfernen Pakete: Sie werden zuerst simuliert, "
 "damit du alles siehst, was entfernt würde."
 
-#: zypp_desk/mainwindow.py:1691
+#: zypp_desk/mainwindow.py:1721
 msgid "before doing the prepared changes"
 msgstr "vor dem Ausführen der vorbereiteten Änderungen"
 
-#: zypp_desk/mainwindow.py:1701
+#: zypp_desk/mainwindow.py:1731
 msgid "Doing the prepared changes"
 msgstr "Vorbereitete Änderungen werden ausgeführt"
 
-#: zypp_desk/mainwindow.py:1717
+#: zypp_desk/mainwindow.py:1747
 msgid ""
 "Something was prepared or taken out after the simulation: this is what is "
 "prepared now."
@@ -4133,7 +4142,7 @@ msgstr ""
 "Nach der Simulation wurde etwas vorbereitet oder herausgenommen: Das ist "
 "jetzt vorbereitet."
 
-#: zypp_desk/mainwindow.py:1720
+#: zypp_desk/mainwindow.py:1750
 msgid ""
 "Something was prepared or taken out while the question was open: this is "
 "what is prepared now."
@@ -4141,11 +4150,11 @@ msgstr ""
 "Während die Frage offen war, wurde etwas vorbereitet oder herausgenommen: "
 "Das ist jetzt vorbereitet."
 
-#: zypp_desk/mainwindow.py:1724
+#: zypp_desk/mainwindow.py:1754
 msgid "it is what you prepared."
 msgstr "Es ist das, was du vorbereitet hast."
 
-#: zypp_desk/mainwindow.py:1726
+#: zypp_desk/mainwindow.py:1756
 msgid ""
 "If a step fails, Zypp Desk stops there: what was done stays done, and the "
 "rest stays prepared."
@@ -4153,11 +4162,11 @@ msgstr ""
 "Wenn ein Schritt fehlschlägt, hält Zypp Desk dort an: Was erledigt ist, "
 "bleibt erledigt, und der Rest bleibt vorbereitet."
 
-#: zypp_desk/mainwindow.py:1729
+#: zypp_desk/mainwindow.py:1759
 msgid "If it fails, it stays prepared."
 msgstr "Wenn es fehlschlägt, bleibt es vorbereitet."
 
-#: zypp_desk/mainwindow.py:1731
+#: zypp_desk/mainwindow.py:1761
 msgid ""
 "“Simulate”, in the bar at the bottom, shows first what else zypper would "
 "install or remove with these changes."
@@ -4165,7 +4174,7 @@ msgstr ""
 "„Simulieren“ in der Leiste unten zeigt vorher, was zypper mit diesen "
 "Änderungen sonst noch installieren oder entfernen würde."
 
-#: zypp_desk/mainwindow.py:1734
+#: zypp_desk/mainwindow.py:1764
 msgid ""
 "Before downloading, Zypp Desk tests the servers for a few seconds and does "
 "not use the slow ones for this download (Settings › Downloads)."
@@ -4174,22 +4183,22 @@ msgstr ""
 "verwendet die langsamen für diesen Download nicht (Einstellungen › "
 "Downloads)."
 
-#: zypp_desk/mainwindow.py:1741
+#: zypp_desk/mainwindow.py:1771
 #, python-brace-format
 msgid "Without the repository “{name}”, Leap is not updated."
 msgstr "Ohne die Paketquelle „{name}“ wird Leap nicht aktualisiert."
 
-#: zypp_desk/mainwindow.py:1742
+#: zypp_desk/mainwindow.py:1772
 #, python-brace-format
 msgid "Without the repository “{name}”, Slowroll is not updated."
 msgstr "Ohne die Paketquelle „{name}“ wird Slowroll nicht aktualisiert."
 
-#: zypp_desk/mainwindow.py:1743
+#: zypp_desk/mainwindow.py:1773
 #, python-brace-format
 msgid "Without the repository “{name}”, Tumbleweed is not updated."
 msgstr "Ohne die Paketquelle „{name}“ wird Tumbleweed nicht aktualisiert."
 
-#: zypp_desk/mainwindow.py:1748
+#: zypp_desk/mainwindow.py:1778
 #, python-brace-format
 msgid "This file is not signed, so nothing can check who made it: {files}."
 msgid_plural ""
@@ -4201,7 +4210,7 @@ msgstr[1] ""
 "Diese Dateien sind nicht signiert, daher kann nichts prüfen, wer sie "
 "erstellt hat: {files}."
 
-#: zypp_desk/mainwindow.py:1752
+#: zypp_desk/mainwindow.py:1782
 msgid ""
 "Keep the computer plugged in and do not turn it off while the firmware is "
 "updated."
@@ -4209,7 +4218,7 @@ msgstr ""
 "Lass den Computer am Strom und schalte ihn nicht aus, während die Firmware "
 "aktualisiert wird."
 
-#: zypp_desk/mainwindow.py:1764
+#: zypp_desk/mainwindow.py:1794
 #, python-brace-format
 msgid ""
 "It will ask for the administrator password up to {n} time: some of these "
@@ -4224,7 +4233,7 @@ msgstr[1] ""
 "Es fragt bis zu {n}-mal nach dem Administratorpasswort: Einige dieser "
 "Änderungen brauchen es jedes Mal."
 
-#: zypp_desk/mainwindow.py:1772
+#: zypp_desk/mainwindow.py:1802
 #, python-brace-format
 msgid ""
 "It is done on {computer}, not on this computer: the command goes there over "
@@ -4239,35 +4248,35 @@ msgstr[1] ""
 "Das geschieht auf {computer}, nicht auf diesem Computer: Die Befehle gehen "
 "per SSH dorthin."
 
-#: zypp_desk/mainwindow.py:1776
+#: zypp_desk/mainwindow.py:1806
 #, python-brace-format
 msgid "Make this change to {computer}?"
 msgid_plural "Make these {n} changes to {computer}?"
 msgstr[0] "Diese Änderung an {computer} vornehmen?"
 msgstr[1] "Diese {n} Änderungen an {computer} vornehmen?"
 
-#: zypp_desk/mainwindow.py:1778
+#: zypp_desk/mainwindow.py:1808
 #, python-brace-format
 msgid "Yes, make the change on {computer}"
 msgid_plural "Yes, make the {n} changes on {computer}"
 msgstr[0] "Ja, Änderung an {computer} vornehmen"
 msgstr[1] "Ja, die {n} Änderungen an {computer} vornehmen"
 
-#: zypp_desk/mainwindow.py:1780 zypp_desk/mainwindow.py:1795
-#: zypp_desk/mainwindow.py:1869 zypp_desk/mainwindow.py:1873
+#: zypp_desk/mainwindow.py:1810 zypp_desk/mainwindow.py:1825
+#: zypp_desk/mainwindow.py:1899 zypp_desk/mainwindow.py:1903
 #: zypp_desk/simulation.py:939
 msgid "Do it now"
 msgstr "Jetzt ausführen"
 
-#: zypp_desk/mainwindow.py:1781 zypp_desk/mainwindow.py:1796
+#: zypp_desk/mainwindow.py:1811 zypp_desk/mainwindow.py:1826
 msgid "Zypp Desk will do this, in this order:"
 msgstr "Zypp Desk macht Folgendes, in dieser Reihenfolge:"
 
-#: zypp_desk/mainwindow.py:1781 zypp_desk/mainwindow.py:1796
+#: zypp_desk/mainwindow.py:1811 zypp_desk/mainwindow.py:1826
 msgid "Zypp Desk will do this:"
 msgstr "Zypp Desk macht Folgendes:"
 
-#: zypp_desk/mainwindow.py:1785
+#: zypp_desk/mainwindow.py:1815
 #, python-brace-format
 msgid "The command it will use on {computer}:"
 msgid_plural "The commands it will use on {computer}, in this order:"
@@ -4275,38 +4284,38 @@ msgstr[0] "Dieser Befehl wird auf {computer} verwendet:"
 msgstr[1] ""
 "Die Befehle, die auf {computer} verwendet werden, in dieser Reihenfolge:"
 
-#: zypp_desk/mainwindow.py:1788 zypp_desk/pages/history.py:386
+#: zypp_desk/mainwindow.py:1818 zypp_desk/pages/history.py:386
 #, python-brace-format
 msgid "It will ask for the root password of {computer}."
 msgstr "Es wird nach dem Root-Passwort von {computer} gefragt."
 
-#: zypp_desk/mainwindow.py:1789
+#: zypp_desk/mainwindow.py:1819
 #, python-brace-format
 msgid "It will ask for the root password of {computer} up to {n} time."
 msgid_plural "It will ask for the root password of {computer} up to {n} times."
 msgstr[0] "Es fragt bis zu {n}-mal nach dem root-Passwort von {computer}."
 msgstr[1] "Es fragt bis zu {n}-mal nach dem root-Passwort von {computer}."
 
-#: zypp_desk/mainwindow.py:1793
+#: zypp_desk/mainwindow.py:1823
 #, python-brace-format
 msgid "Make this change to the computer?"
 msgid_plural "Make these {n} changes to the computer?"
 msgstr[0] "Diese Änderung am Computer vornehmen?"
 msgstr[1] "Diese {n} Änderungen am Computer vornehmen?"
 
-#: zypp_desk/mainwindow.py:1794
+#: zypp_desk/mainwindow.py:1824
 #, python-brace-format
 msgid "Yes, make the change"
 msgid_plural "Yes, make the {n} changes"
 msgstr[0] "Ja, Änderung vornehmen"
 msgstr[1] "Ja, die {n} Änderungen vornehmen"
 
-#: zypp_desk/mainwindow.py:1869
+#: zypp_desk/mainwindow.py:1899
 #, python-brace-format
 msgid "{file} cannot be read any more: {error}"
 msgstr "{file} kann nicht mehr gelesen werden: {error}"
 
-#: zypp_desk/mainwindow.py:1873 zypp_desk/runner.py:106
+#: zypp_desk/mainwindow.py:1903 zypp_desk/runner.py:106
 #, python-brace-format
 msgid ""
 "{file} changed after it was checked, so it is not installed. Take it out of "
@@ -4315,31 +4324,31 @@ msgstr ""
 "{file} wurde nach der Prüfung verändert und wird deshalb nicht installiert. "
 "Nimm die Datei aus den vorbereiteten Änderungen und lade sie erneut herunter."
 
-#: zypp_desk/mainwindow.py:1915
+#: zypp_desk/mainwindow.py:1945
 #, python-brace-format
 msgid "{file} could not be copied to {folder}: {error}"
 msgstr "{file} konnte nicht nach {folder} kopiert werden: {error}"
 
-#: zypp_desk/mainwindow.py:1922
+#: zypp_desk/mainwindow.py:1952
 #, python-brace-format
 msgid "{file} could not be moved to {folder}: {error}"
 msgstr "{file} konnte nicht nach {folder} verschoben werden: {error}"
 
-#: zypp_desk/mainwindow.py:1976
+#: zypp_desk/mainwindow.py:2006
 #, python-brace-format
 msgid "Package manager in use by {proc}"
 msgstr "Paketverwaltung belegt durch {proc}"
 
-#: zypp_desk/mainwindow.py:1980 zypp_desk/pages/home.py:575
+#: zypp_desk/mainwindow.py:2010 zypp_desk/pages/home.py:575
 msgid "No restart needed"
 msgstr "Kein Neustart nötig"
 
-#: zypp_desk/mainwindow.py:1980 zypp_desk/pages/home.py:575
+#: zypp_desk/mainwindow.py:2010 zypp_desk/pages/home.py:575
 #: zypp_desk/tray.py:945 zypp_desk/tray.py:1347
 msgid "Restart needed"
 msgstr "Neustart nötig"
 
-#: zypp_desk/mainwindow.py:1981 zypp_desk/pages/home.py:555
+#: zypp_desk/mainwindow.py:2011 zypp_desk/pages/home.py:555
 #: zypp_desk/pages/home.py:569
 #, python-brace-format
 msgid "{n} repository enabled"
@@ -4347,24 +4356,24 @@ msgid_plural "{n} repositories enabled"
 msgstr[0] "{n} aktive Paketquelle"
 msgstr[1] "{n} aktive Paketquellen"
 
-#: zypp_desk/mainwindow.py:1983
+#: zypp_desk/mainwindow.py:2013
 #, python-brace-format
 msgid "Open the window again for {version}"
 msgstr "Fenster für {version} neu öffnen"
 
-#: zypp_desk/mainwindow.py:1990 zypp_desk/mainwindow.py:2020
+#: zypp_desk/mainwindow.py:2020 zypp_desk/mainwindow.py:2050
 msgid "older than 0.4.1"
 msgstr "älter als 0.4.1"
 
-#: zypp_desk/mainwindow.py:1992
+#: zypp_desk/mainwindow.py:2022
 msgid "Run install.sh from the source folder again."
 msgstr "Führe install.sh im Ordner mit dem Quellcode erneut aus."
 
-#: zypp_desk/mainwindow.py:1994
+#: zypp_desk/mainwindow.py:2024
 msgid "Update the zypp-desk package."
 msgstr "Aktualisiere das Paket zypp-desk."
 
-#: zypp_desk/mainwindow.py:1995
+#: zypp_desk/mainwindow.py:2025
 #, python-brace-format
 msgid ""
 "The helper that runs zypper as root ({path}) is from another version of Zypp "
@@ -4375,7 +4384,7 @@ msgstr ""
 "anderen Version von Zypp Desk: Hilfsprogramm {found}, Fenster {version}. "
 "Manche Änderungen schlagen fehl, bis beide übereinstimmen."
 
-#: zypp_desk/mainwindow.py:2001
+#: zypp_desk/mainwindow.py:2031
 msgid ""
 "The helper that runs zypper as root is not installed, so the window can "
 "search and show information but cannot change anything yet. Run install.sh "
@@ -4385,7 +4394,7 @@ msgstr ""
 "Deshalb kann das Fenster suchen und Informationen anzeigen, aber noch nichts "
 "ändern. Führe install.sh im Ordner mit dem Quellcode aus."
 
-#: zypp_desk/mainwindow.py:2012
+#: zypp_desk/mainwindow.py:2042
 #, python-brace-format
 msgid ""
 "Zypp Desk is not installed on {computer}, so this window can show what it "
@@ -4396,7 +4405,7 @@ msgstr ""
 "zeigen, was es dort gibt, aber nichts ändern: Die Administratorbefehle "
 "laufen dort über das Hilfsprogramm von Zypp Desk."
 
-#: zypp_desk/mainwindow.py:2017
+#: zypp_desk/mainwindow.py:2047
 #, python-brace-format
 msgid ""
 "{computer} has Zypp Desk {theirs}, and this window is {ours}. Some changes "
@@ -4407,29 +4416,29 @@ msgstr ""
 "Änderungen können fehlschlagen, bis beide dieselbe Version haben: "
 "Aktualisiere das Paket zypp-desk auf beiden Computern."
 
-#: zypp_desk/mainwindow.py:2069
+#: zypp_desk/mainwindow.py:2099
 #, python-brace-format
 msgid "Root mode open: from now on, {until}."
 msgstr "Root-Modus aktiv: Von jetzt an gilt: {until}."
 
-#: zypp_desk/mainwindow.py:2070
+#: zypp_desk/mainwindow.py:2100
 msgid "Root mode closed: the next change asks for the password again."
 msgstr ""
 "Root-Modus beendet: Die nächste Änderung fragt wieder nach dem Passwort."
 
-#: zypp_desk/mainwindow.py:2138
+#: zypp_desk/mainwindow.py:2168
 msgid "Close the window?"
 msgstr "Fenster schließen?"
 
-#: zypp_desk/mainwindow.py:2140
+#: zypp_desk/mainwindow.py:2170
 msgid "Keep the window open"
 msgstr "Fenster offen lassen"
 
-#: zypp_desk/mainwindow.py:2141
+#: zypp_desk/mainwindow.py:2171
 msgid "Close the window"
 msgstr "Fenster schließen"
 
-#: zypp_desk/mainwindow.py:2152
+#: zypp_desk/mainwindow.py:2182
 msgid ""
 "The update has not ended yet. Wait until it ends, or stop it with “Stop "
 "now”, before closing the window."
@@ -4437,14 +4446,14 @@ msgstr ""
 "Die Aktualisierung ist noch nicht zu Ende. Warte, bis sie fertig ist, oder "
 "halte sie mit „Jetzt anhalten“ an, bevor du das Fenster schließt."
 
-#: zypp_desk/mainwindow.py:2158
+#: zypp_desk/mainwindow.py:2188
 msgid ""
 "zypper is still working. Wait until it finishes before closing the window."
 msgstr ""
 "zypper arbeitet noch. Warte, bis es fertig ist, bevor du das Fenster "
 "schließt."
 
-#: zypp_desk/mainwindow.py:2164
+#: zypp_desk/mainwindow.py:2194
 msgid ""
 "A program from the web is still downloading. Close anyway? The download "
 "stops and nothing is prepared."
@@ -4452,7 +4461,7 @@ msgstr ""
 "Ein Programm aus dem Web wird noch heruntergeladen. Trotzdem schließen? Der "
 "Download wird abgebrochen und nichts wird vorbereitet."
 
-#: zypp_desk/mainwindow.py:2169
+#: zypp_desk/mainwindow.py:2199
 #, python-brace-format
 msgid ""
 "There are prepared changes for {computer} that were not done. Close anyway? "
@@ -11733,7 +11742,7 @@ msgstr "Installiert"
 msgid "Size on disk"
 msgstr "Belegter Speicherplatz"
 
-#: zypp_desk/pages/flatpak.py:38 zypp_desk/pages/help.py:255
+#: zypp_desk/pages/flatpak.py:38 zypp_desk/pages/help.py:253
 #: zypp_desk/pages/pkgdetails.py:1101
 msgid "License"
 msgstr "Lizenz"
@@ -12431,31 +12440,22 @@ msgid "Opens Zypp Desk's page in your web browser: {url}"
 msgstr "Öffnet die Seite von Zypp Desk in deinem Webbrowser: {url}"
 
 #: zypp_desk/pages/help.py:214
-msgid "Report a problem on GitHub"
-msgstr "Problem auf GitHub melden"
+msgid "Report a problem…"
+msgstr "Problem melden …"
 
-#: zypp_desk/pages/help.py:216
-#, python-brace-format
-msgid ""
-"Opens the list of problems of Zypp Desk in your web browser, to add yours: "
-"{url}"
-msgstr ""
-"Öffnet die Liste der Probleme von Zypp Desk in deinem Webbrowser, damit du "
-"deines hinzufügen kannst: {url}"
-
-#: zypp_desk/pages/help.py:219
+#: zypp_desk/pages/help.py:217
 msgid "Read the license…"
 msgstr "Lizenz lesen …"
 
-#: zypp_desk/pages/help.py:220
+#: zypp_desk/pages/help.py:218
 msgid "Shows the GNU General Public License in a window."
 msgstr "Zeigt die GNU General Public License in einem Fenster."
 
-#: zypp_desk/pages/help.py:230
+#: zypp_desk/pages/help.py:228
 msgid "Credits"
 msgstr "Danksagungen"
 
-#: zypp_desk/pages/help.py:232
+#: zypp_desk/pages/help.py:230
 msgid ""
 "Catalan, Spanish, German and French. To add your language, see "
 "TRANSLATING.md on the web site."
@@ -12463,11 +12463,11 @@ msgstr ""
 "Katalanisch, Spanisch, Deutsch und Französisch. Um deine Sprache "
 "hinzuzufügen, siehe TRANSLATING.md auf der Website."
 
-#: zypp_desk/pages/help.py:232
+#: zypp_desk/pages/help.py:230
 msgid "Translations"
 msgstr "Übersetzungen"
 
-#: zypp_desk/pages/help.py:234
+#: zypp_desk/pages/help.py:232
 msgid ""
 "The package manager of openSUSE, which does all the real work. Zypp Desk "
 "only runs it and shows what it says."
@@ -12475,38 +12475,38 @@ msgstr ""
 "Die Paketverwaltung von openSUSE, die die ganze eigentliche Arbeit macht. "
 "Zypp Desk startet sie nur und zeigt, was sie sagt."
 
-#: zypp_desk/pages/help.py:234
+#: zypp_desk/pages/help.py:232
 msgid "zypper and libzypp"
 msgstr "zypper und libzypp"
 
-#: zypp_desk/pages/help.py:236
+#: zypp_desk/pages/help.py:234
 msgid "RPM"
 msgstr "RPM"
 
-#: zypp_desk/pages/help.py:236
+#: zypp_desk/pages/help.py:234
 msgid "The package format, its database and its signatures."
 msgstr "Das Paketformat, seine Datenbank und seine Signaturen."
 
-#: zypp_desk/pages/help.py:237
+#: zypp_desk/pages/help.py:235
 msgid "Qt and Qt for Python (PySide6)"
 msgstr "Qt und Qt for Python (PySide6)"
 
-#: zypp_desk/pages/help.py:237
+#: zypp_desk/pages/help.py:235
 msgid "The window, its widgets and the Breeze style of KDE Plasma."
 msgstr "Das Fenster, seine Bedienelemente und der Breeze-Stil von KDE Plasma."
 
-#: zypp_desk/pages/help.py:239
+#: zypp_desk/pages/help.py:237
 msgid ""
 "Flatpak apps, firmware updates, and the snapshots to go back after an update."
 msgstr ""
 "Flatpak-Apps, Firmware-Aktualisierungen und die Snapshots, um nach einer "
 "Aktualisierung zurückzugehen."
 
-#: zypp_desk/pages/help.py:239
+#: zypp_desk/pages/help.py:237
 msgid "Flatpak, fwupd and snapper"
 msgstr "Flatpak, fwupd und snapper"
 
-#: zypp_desk/pages/help.py:241
+#: zypp_desk/pages/help.py:239
 msgid ""
 "Asks for the administrator password and lets the small helper run zypper as "
 "root."
@@ -12514,37 +12514,37 @@ msgstr ""
 "Fragt nach dem Administratorpasswort und lässt den kleinen Helfer zypper als "
 "root ausführen."
 
-#: zypp_desk/pages/help.py:241
+#: zypp_desk/pages/help.py:239
 msgid "polkit"
 msgstr "polkit"
 
-#: zypp_desk/pages/help.py:242
+#: zypp_desk/pages/help.py:240
 msgid "AppStream, KDE Breeze icons"
 msgstr "AppStream, KDE-Breeze-Symbole"
 
-#: zypp_desk/pages/help.py:242
+#: zypp_desk/pages/help.py:240
 msgid "The catalogue of programs, their icons and the icons of the window."
 msgstr "Der Programmkatalog, seine Symbole und die Symbole des Fensters."
 
-#: zypp_desk/pages/help.py:244
+#: zypp_desk/pages/help.py:242
 msgid "Open Build Service, Fedora COPR and Flathub"
 msgstr "Open Build Service, Fedora COPR und Flathub"
 
-#: zypp_desk/pages/help.py:244
+#: zypp_desk/pages/help.py:242
 msgid ""
 "Where Search online looks for programs, and where Zypp Desk itself is built."
 msgstr ""
 "Wo „Online suchen“ nach Programmen sucht und wo Zypp Desk selbst gebaut wird."
 
-#: zypp_desk/pages/help.py:246
+#: zypp_desk/pages/help.py:244
 msgid "Tumbleweed, and the people who make it every day."
 msgstr "Tumbleweed und die Menschen, die es jeden Tag machen."
 
-#: zypp_desk/pages/help.py:246 zypp_desk/repoprio.py:31
+#: zypp_desk/pages/help.py:244 zypp_desk/repoprio.py:31
 msgid "openSUSE"
 msgstr "openSUSE"
 
-#: zypp_desk/pages/help.py:265
+#: zypp_desk/pages/help.py:263
 msgid ""
 "The license file was not found. Zypp Desk is under the GNU General Public "
 "License, version 3 or later: https://www.gnu.org/licenses/gpl-3.0.html"
@@ -16776,7 +16776,7 @@ msgstr ""
 "Die Liste dessen, was von Hand zu tun ist, in die Zwischenablage kopieren, "
 "um sie irgendwo aufzubewahren"
 
-#: zypp_desk/pages/migrate.py:672
+#: zypp_desk/pages/migrate.py:672 zypp_desk/pages/report.py:141
 msgid "Copied ✓"
 msgstr "Kopiert ✓"
 
@@ -21004,6 +21004,121 @@ msgid ""
 msgstr ""
 "Bereitet das Entfernen von {name} vor. Nichts ändert sich, bis du „Jetzt "
 "ausführen …“ drückst, was Folgendes ausführt:"
+
+#: zypp_desk/pages/report.py:31
+msgid "Untick it to leave it out of the report."
+msgstr "Wähle es ab, um es aus der Meldung wegzulassen."
+
+#: zypp_desk/pages/report.py:63
+msgid "What did you want to do, and what happened?"
+msgstr "Was wolltest du tun, und was ist passiert?"
+
+#: zypp_desk/pages/report.py:72
+msgid "Zypp Desk adds this:"
+msgstr "Zypp Desk fügt das hinzu:"
+
+#: zypp_desk/pages/report.py:76
+msgid "The versions"
+msgstr "Die Versionen"
+
+#: zypp_desk/pages/report.py:77
+msgid "The last command, and how it ended"
+msgstr "Der letzte Befehl und wie er endete"
+
+#: zypp_desk/pages/report.py:78
+#, python-brace-format
+msgid "{command} · exit code {code}"
+msgstr "{command} · Exit-Code {code}"
+
+#: zypp_desk/pages/report.py:80
+msgid "An error inside Zypp Desk"
+msgstr "Ein Fehler in Zypp Desk"
+
+#: zypp_desk/pages/report.py:81
+msgid "▸ Read it"
+msgstr "▸ Lesen"
+
+#: zypp_desk/pages/report.py:81
+msgid "▾ Hide it"
+msgstr "▾ Ausblenden"
+
+#: zypp_desk/pages/report.py:82
+#, python-brace-format
+msgid "The last line of the terminal"
+msgid_plural "The last {n} lines of the terminal"
+msgstr[0] "Die letzte Zeile des Terminals"
+msgstr[1] "Die letzten {n} Zeilen des Terminals"
+
+#: zypp_desk/pages/report.py:84
+msgid "▸ Read them"
+msgstr "▸ Lesen"
+
+#: zypp_desk/pages/report.py:84
+msgctxt "report"
+msgid "▾ Hide them"
+msgstr "▾ Ausblenden"
+
+#: zypp_desk/pages/report.py:90
+#, python-brace-format
+msgid "Covered, so that nobody reads it: {what}."
+msgstr "Verdeckt, damit es niemand liest: {what}."
+
+#: zypp_desk/pages/report.py:93
+msgid "Report a problem with Zypp Desk"
+msgstr "Ein Problem mit Zypp Desk melden"
+
+#: zypp_desk/pages/report.py:94
+msgid "Say it in your own words. The rest is already written."
+msgstr "Beschreib es mit deinen Worten. Der Rest ist schon geschrieben."
+
+#: zypp_desk/pages/report.py:95
+msgid ""
+"Your browser opens with the report written, and you send it from there. "
+"Anybody can read it, and you need an account on GitHub."
+msgstr ""
+"Dein Browser öffnet sich mit der fertigen Meldung, und du sendest sie von "
+"dort. Jeder kann sie lesen, und du brauchst ein Konto bei GitHub."
+
+#: zypp_desk/pages/report.py:96
+msgid "Zypp Desk sends nothing"
+msgstr "Zypp Desk sendet nichts"
+
+#: zypp_desk/pages/report.py:98
+msgid "Closes this window. Nothing is sent."
+msgstr "Schließt dieses Fenster. Es wird nichts gesendet."
+
+#: zypp_desk/pages/report.py:99 zypp_desk/pages/report.py:142
+msgid "Copy the text"
+msgstr "Text kopieren"
+
+#: zypp_desk/pages/report.py:100
+msgid "Copies the whole report, to paste it wherever you want."
+msgstr "Kopiert die ganze Meldung, um sie irgendwo einzufügen."
+
+#: zypp_desk/pages/report.py:101
+msgid "Continue on GitHub…"
+msgstr "Weiter auf GitHub …"
+
+#: zypp_desk/pages/report.py:102
+msgid ""
+"Opens GitHub in your web browser with the report written. You send it there."
+msgstr ""
+"Öffnet GitHub im Browser mit der fertigen Meldung. Du sendest sie dort."
+
+#: zypp_desk/pages/report.py:151
+#, python-brace-format
+msgid "The web browser did not open. The report is copied: paste it in {url}"
+msgstr ""
+"Der Browser hat sich nicht geöffnet. Die Meldung ist kopiert: Füge sie auf "
+"{url} ein"
+
+#: zypp_desk/pages/report.py:155
+msgid ""
+"The report is too long for the address of a web page, so it is copied: on "
+"GitHub, paste it with Ctrl+V."
+msgstr ""
+"Die Meldung ist zu lang für die Adresse einer Webseite und wurde deshalb "
+"kopiert: Füge sie auf GitHub mit Strg+V ein."
 
 #: zypp_desk/pages/repos.py:54 zypp_desk/pages/repos.py:103
 #: zypp_desk/pages/updates.py:875 zypp_desk/pages/updates.py:2726
@@ -30681,6 +30796,48 @@ msgstr ""
 "Der Alias dieser Paketquelle kann nicht in eine .repo-Datei geschrieben "
 "werden."
 
+#: zypp_desk/report.py:115
+msgid "‹hidden›"
+msgstr "‹verdeckt›"
+
+#: zypp_desk/report.py:143
+msgid "the computer's name"
+msgstr "der Name des Computers"
+
+#: zypp_desk/report.py:143
+msgid "your folders"
+msgstr "deine Ordner"
+
+#: zypp_desk/report.py:143
+msgid "your user name"
+msgstr "dein Benutzername"
+
+#: zypp_desk/report.py:144
+msgid "addresses of your network"
+msgstr "Adressen deines Netzwerks"
+
+#: zypp_desk/report.py:144
+msgid "e-mail addresses"
+msgstr "E-Mail-Adressen"
+
+#: zypp_desk/report.py:145
+msgid "passwords and keys in addresses"
+msgstr "Passwörter und Schlüssel in Adressen"
+
+#: zypp_desk/report.py:188
+msgid "another computer, over SSH"
+msgstr "ein anderer Computer, über SSH"
+
+#: zypp_desk/report.py:248
+msgid "(Write here what you wanted to do, and what happened.)"
+msgstr "(Schreib hier, was du tun wolltest und was passiert ist.)"
+
+#. TRANSLATORS: in the web page of the report, where the text (already copied) has to be pasted
+#: zypp_desk/report.py:281
+msgctxt "report"
+msgid "(Paste here the text that Zypp Desk has copied: Ctrl+V.)"
+msgstr "(Füge hier den Text ein, den Zypp Desk kopiert hat: Strg+V.)"
+
 #: zypp_desk/routine.py:67
 msgid "A quotation mark is not closed."
 msgstr "Ein Anführungszeichen ist nicht geschlossen."
@@ -33767,6 +33924,17 @@ msgstr ""
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Hier läuft nur zypper: „{word}“ ist kein zypper-Befehl."
+
+#~ msgid "Report a problem on GitHub"
+#~ msgstr "Problem auf GitHub melden"
+
+#, python-brace-format
+#~ msgid ""
+#~ "Opens the list of problems of Zypp Desk in your web browser, to add "
+#~ "yours: {url}"
+#~ msgstr ""
+#~ "Öffnet die Liste der Probleme von Zypp Desk in deinem Webbrowser, damit "
+#~ "du deines hinzufügen kannst: {url}"
 
 #, python-brace-format
 #~ msgid "the administrator closes by itself after {n} minute without changes"
@@ -39770,9 +39938,6 @@ msgstr "Hier läuft nur zypper: „{word}“ ist kein zypper-Befehl."
 
 #~ msgid "▸ Show it all"
 #~ msgstr "▸ Alles anzeigen"
-
-#~ msgid "▾ Hide it"
-#~ msgstr "▾ Ausblenden"
 
 #~ msgid "“Run the routine” will go faster."
 #~ msgstr "„Routine ausführen“ geht dann schneller."

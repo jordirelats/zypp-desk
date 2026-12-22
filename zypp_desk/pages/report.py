@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The window that writes a report of a problem for the authors of Zypp Desk (what it says: ../report.py).
+
+The person says what happened; the rest is already written, each part with its box to leave it out, and the lines of the
+terminal can be read before. "Continue on GitHub…" opens the browser with the text in it; "Copy the text" is for any other
+way. The window itself sends nothing.
+"""
+
+from PySide6.QtCore import QEvent, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QApplication, QCheckBox, QFrame, QPlainTextEdit, QStyle, QVBoxLayout
+
+from .. import question as Q
+from .. import report
+from ..i18n import _, ngettext, pgettext
+from ..ui import discard, mono
+
+
+class _Part(QVBoxLayout):
+    """One thing that Zypp Desk adds: its box with the name, what it says and, when they are many, its lines."""
+
+    def __init__(self, title, detail, lines=(), show="", hide=""):
+        super().__init__()
+        self.setSpacing(1)
+        self.box = QCheckBox(title)
+        f = self.box.font()
+        f.setBold(True)
+        self.box.setFont(f)
+        self.box.setChecked(True)
+        self.box.setAccessibleDescription(detail)
+        self.box.setToolTip(_("Untick it to leave it out of the report."))
+        self.addWidget(self.box)
+        s = self.box.style()
+        inner = QVBoxLayout()
+        inner.setSpacing(1)
+        inner.setContentsMargins(s.pixelMetric(QStyle.PixelMetric.PM_IndicatorWidth) +
+                                 s.pixelMetric(QStyle.PixelMetric.PM_CheckBoxLabelSpacing), 0, 0, 0)
+        self.addLayout(inner)
+        if detail:
+            d = Q.label(detail, small=True, muted=True, selectable=True)
+            inner.addWidget(d)
+            self.box.toggled.connect(d.setEnabled)
+        self.shown = self.more = None
+        if lines:
+            self.shown = QFrame()
+            self.shown.setObjectName("reportlines")
+            self.shown.setStyleSheet("QFrame#reportlines { background: rgba(127, 140, 141, 0.12); "
+                                     "border-radius: 8px; }")
+            v = QVBoxLayout(self.shown)
+            v.setContentsMargins(10, 8, 10, 8)
+            v.addWidget(Q.label("\n".join(lines), small=True, selectable=True, font=mono()))
+            self.shown.setVisible(False)
+            self.more = Q._More(show, hide, self.shown)
+            inner.addWidget(self.more)
+            self.addWidget(self.shown)
+            self.box.toggled.connect(self.shown.setEnabled)
+
+
+class ReportDialog(Q.Question):
+    def __init__(self, parent, data, words=""):
+        """data: report.gather(); words: what was written before, when the window was closed without sending it."""
+        field = QPlainTextEdit()
+        field.setPlaceholderText(_("What did you want to do, and what happened?"))
+        field.setAccessibleName(field.placeholderText())
+        field.setPlainText(words)
+        field.setTabChangesFocus(True)
+        field.setFixedHeight(field.fontMetrics().lineSpacing() * 4 + 20)
+        card = Q._frame("reportcard")
+        v = QVBoxLayout(card)
+        v.setContentsMargins(14, 11, 14, 12)
+        v.setSpacing(9)
+        v.addWidget(Q.label(_("Zypp Desk adds this:"), small=True, muted=True))
+        parts = {}
+        covered = ", ".join(data["covered"])
+        for key, args in (
+            ("versions", (_("The versions"), data["versions"])),
+            ("command", (_("The last command, and how it ended"),
+                         _("{command} · exit code {code}").format(command=data["command"], code=data["code"])
+                         if data["code"] is not None else data["command"])),
+            ("error", (_("An error inside Zypp Desk"), data["error"][-1].strip() if data["error"] else "",
+                       data["error"], _("▸ Read it"), _("▾ Hide it"))),
+            ("lines", (ngettext("The last line of the terminal", "The last {n} lines of the terminal",
+                                len(data["lines"])).format(n=len(data["lines"])), "",
+                       data["lines"], _("▸ Read them"), pgettext("report", "▾ Hide them"))),
+        ):
+            if data[key]:
+                parts[key] = _Part(*args)
+                v.addLayout(parts[key])
+        if covered:
+            v.addWidget(Q.label(_("Covered, so that nobody reads it: {what}.").format(what=covered), small=True,
+                                muted=True))
+        super().__init__(
+            parent, _("Report a problem with Zypp Desk"), icon_name="tools-report-bug",
+            lead=_("Say it in your own words. The rest is already written."), items=[field, card],
+            extra=[Q.box("info", _("Your browser opens with the report written, and you send it from there. Anybody "
+                                   "can read it, and you need an account on GitHub."), _("Zypp Desk sends nothing"))],
+            password=False, width=640, queue=True,
+            buttons=[("no", _("Close"), False, _("Closes this window. Nothing is sent.")),
+                     ("copy", _("Copy the text"), False,
+                      _("Copies the whole report, to paste it wherever you want.")),
+                     ("yes", _("Continue on GitHub…"), True,
+                      _("Opens GitHub in your web browser with the report written. You send it there."))])
+        self.data, self.words, self.parts = data, field, parts
+        for p in parts.values():
+            if p.shown is not None:
+                p.shown.installEventFilter(self)
+        self.said = None
+        # neither changes anything in the computer: Enter presses them, as Space does
+        Q.enter_presses(self.buttons["copy"], self.buttons["yes"])
+        b = self.buttons["copy"]
+        b.setMinimumWidth(b.sizeHint().width())  # "Copied ✓" is shorter: the buttons do not move
+        field.setFocus(Qt.FocusReason.OtherFocusReason)
+        end = field.textCursor()
+        end.movePosition(end.MoveOperation.End)
+        field.setTextCursor(end)
+        field.ensureCursorVisible()
+
+    def eventFilter(self, obj, ev):
+        if ev.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent):  # lines shown or hidden
+            self.refit()
+        return super().eventFilter(obj, ev)
+
+    def text(self):
+        """The whole report, as it is written now."""
+        return report.compose(self.words.toPlainText(), self.data,
+                              [k for k, p in self.parts.items() if p.box.isChecked()])
+
+    def say(self, kind, text):
+        """A note at the end of the window (one at a time)."""
+        if self.said is not None:
+            discard(self.said)
+        self.said = Q.box(kind, text)
+        lay = self._body.layout()
+        lay.insertWidget(lay.count() - 1, self.said)
+        self.refit()
+        QTimer.singleShot(60, self, lambda: self._scroll.ensureWidgetVisible(self.said))
+
+    def copy(self):
+        QApplication.clipboard().setText(self.text())
+        b = self.buttons["copy"]
+        b.setText(_("Copied ✓"))
+        QTimer.singleShot(2500, b, lambda: b.setText(_("Copy the text")))
+
+    def go_on(self):
+        """The browser, with the report in it. False when the window has something left to say."""
+        url, whole = report.address(report.subject(self.words.toPlainText()), self.text())
+        if not whole:
+            self.copy()
+        if not QDesktopServices.openUrl(QUrl.fromEncoded(url.encode("ascii"))):
+            self.copy()
+            self.say("warn", _("The web browser did not open. The report is copied: paste it in {url}").format(
+                url=report.NEW_REPORT))
+            return False
+        if not whole:
+            self.say("info", _("The report is too long for the address of a web page, so it is copied: on GitHub, "
+                               "paste it with Ctrl+V."))
+        return whole
+
+    def _press(self, key):
+        if key == "copy":
+            self.copy()
+        elif key != "yes" or self.go_on():
+            self.press(key)
