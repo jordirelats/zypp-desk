@@ -178,9 +178,11 @@ def files_here(args, expected=None):
     change (an .rpm, a .repo file). The helper copies each one as root and checks that SHA-256 (--file): zypper
     reads what was checked here. A file only root can change (zypper rm /usr/bin/x) is left as it is, as the helper
     does (trust.root_safe). expected: the SHA-256 Zypp Desk checked before (expected_files): a file that is not
-    that any more is refused."""
+    that any more, or that is not there now, is refused (it could come back changed while zypper works)."""
     out = {}
     for a in _file_parts(args):
+        if expected and a in expected and not os.path.isfile(a):
+            raise changed_since_checked(a)
         if a in out or not os.path.isfile(a) or trust.root_safe(os.path.realpath(a)):
             continue
         digest = file_sha256(a)
@@ -198,6 +200,8 @@ def files_there(args, expected=None):
     mapping, hashes = upload_files(mine, expected) if mine else ({}, {})
     for a in _file_parts(args):
         there = mapping.get(a, a)
+        if expected and a in expected and there not in hashes and not host.isfile(there):
+            raise changed_since_checked(a)
         if there in hashes or not host.isfile(there):
             continue
         if trust.root_safe(host.realpath(there), lstat=lambda p: host.stat(p, follow_symlinks=False)):

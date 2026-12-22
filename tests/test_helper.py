@@ -135,7 +135,7 @@ def running(path):
 class Helper(unittest.TestCase):
     def setUp(self):
         self.ran = []
-        self.saved = (H.run_child, H.rpm_import, H.os.geteuid, H.copies_folder, H.keep_output)
+        self.saved = (H.run_child, H.rpm_import, H.os.geteuid, H.copies_folder, H.keep_output, H.root_safe)
         H.keep_output = lambda: None  # this process keeps its own output (see Session)
         H.run_child = lambda cmd, env: self.ran.append(list(cmd))
         H.rpm_import = lambda path, fpr, lang: self.ran.append(["rpm-import", path, fpr])
@@ -148,7 +148,7 @@ class Helper(unittest.TestCase):
         self.cwd = os.getcwd()
 
     def tearDown(self):
-        H.run_child, H.rpm_import, H.os.geteuid, H.copies_folder, H.keep_output = self.saved
+        H.run_child, H.rpm_import, H.os.geteuid, H.copies_folder, H.keep_output, H.root_safe = self.saved
         os.chdir(self.cwd)  # main() works from '/'
         shutil.rmtree(self.tmp, ignore_errors=True)
 
@@ -185,6 +185,7 @@ class Helper(unittest.TestCase):
         self.refused(["run", "snapper-rollback"])
 
     def test_trust_takes_them(self):
+        H.root_safe = lambda path: True  # /home and /tmp of the computer that runs this (see test_files, test_gone)
         for args in TRUST_ONLY:
             if any(a.startswith("/") for a in args) and any(os.path.isfile(a) for a in args):
                 continue  # a file of this computer: only with --file (test_files)
@@ -240,6 +241,35 @@ class Helper(unittest.TestCase):
         self.assertNotEqual(self.main(["trust", "--file", f"{good}:{fifo}", "zypper", "-n", "install", "--", fifo]), 0)
         self.assertLess(time.monotonic() - start, 5)
         self.assertEqual(os.listdir(self.copies), [])
+
+    def test_gone(self):
+        """A file the window checked, moved away before the helper looks, may come back changed while zypper works."""
+        gone = os.path.join(self.tmp, "gone.rpm")
+        folder = os.path.join(self.tmp, "folder.rpm")
+        os.mkdir(folder)
+        for name in (gone, folder, os.path.join(self.tmp, "no", "such", "x.rpm"), os.path.relpath(gone, "/")):
+            for args in (["install", "--allow-unsigned-rpm", "--", name], ["install", f"--from={name}", "vlc"],
+                         ["remove", "--", name], ["addrepo", f"-r{name}"]):
+                self.refused(["trust", "zypper", "-n", *args])
+        self.refused(["trust", "zypper", "-n", "addrepo", gone, "mine"])
+        self.assertEqual(self.main(["trust", "zypper", "-n", "addrepo", folder, "mine"]), 0)  # a repository
+        for name in ("no-such-package", "/no-such-folder/x"):  # only root can make them
+            self.assertEqual(self.main(["trust", "zypper", "-n", "install", "--", name]), 0)
+
+    def test_limits(self):
+        """What the caller's limits and signals do to zypper: nothing (own_limits)."""
+        code = ("import importlib.machinery as m, importlib.util as u, resource, signal\n"
+                f"l = m.SourceFileLoader('h', {os.path.join(TOP, 'helper', 'zypp-desk-helper')!r})\n"
+                "h = u.module_from_spec(u.spec_from_loader('h', l)); l.exec_module(h)\n"
+                "resource.setrlimit(resource.RLIMIT_FSIZE, (4096, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))\n"
+                "signal.signal(signal.SIGCHLD, signal.SIG_IGN); signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
+                "signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM])\n"
+                "h.own_limits()\n"
+                "print(resource.getrlimit(resource.RLIMIT_FSIZE)[0] != 4096, signal.getsignal(signal.SIGCHLD).name,\n"
+                "      signal.getsignal(signal.SIGINT) is signal.default_int_handler,\n"
+                "      len(signal.pthread_sigmask(signal.SIG_BLOCK, [])))\n")
+        out = subprocess.run([sys.executable, "-B", "-I", "-c", code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.stdout.split(), ["True", "SIG_DFL", "True", "0"], out.stderr)
 
     def test_flatpak_names(self):
         base = ["run", "flatpak-system", "install", "--system", "--noninteractive", "-y", "--", "flathub"]

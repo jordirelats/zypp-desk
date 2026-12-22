@@ -69,6 +69,7 @@ import json
 import os
 import pwd
 import re
+import resource
 import shutil
 import signal
 import stat
@@ -575,13 +576,23 @@ def root_safe(path):
         cur = os.path.dirname(cur)
 
 
-def _not_theirs(part):
-    """A name zypper might read as a file (absolute, or relative to '/': main() works there): a folder or a name
-    that is not there is left as it is; a file that only root can change, too (an absolute one as its realpath:
-    'zypper rm /usr/bin/x'); any other file is refused, as the user could still change it after the password."""
+def _not_theirs(part, folders=False):
+    """A name zypper might read as a file (absolute, or relative to '/': main() works there). A file that only root
+    can change is left as it is (an absolute one as its realpath: 'zypper rm /usr/bin/x'); any other file is refused,
+    as the user could still change it after the password. A name that is not there, or that is a folder, is only left
+    when nobody but root can put a file in its place while zypper works: a file the window checked may have been
+    moved away on purpose, to come back changed. folders: a folder of anybody's is fine (a repository of the user's
+    own: addrepo)."""
     p = part if os.path.isabs(part) else os.path.join("/", part)
     if not os.path.lexists(p) or os.path.isdir(p):
-        return part
+        if folders and os.path.isdir(p):
+            return part
+        there = os.path.normpath(p)
+        while not os.path.lexists(there):
+            there = os.path.dirname(there)
+        if there == "/" or root_safe(os.path.realpath(there)):
+            return part
+        die(f"it is not a file now, and somebody other than root could put one there: {part}")
     real = os.path.realpath(p)
     if os.path.isfile(real) and root_safe(real):
         return real if os.path.isabs(part) else part
@@ -590,19 +601,23 @@ def _not_theirs(part):
 
 def use_copies(args, copies):
     """zypper's arguments with each file named by --file (an argument, or the value after '=') replaced by root's
-    copy. Any other file is refused unless only root can change it (_not_theirs). Folders and addresses (dir:,
-    file:) are read where they are: only trust takes them (plain)."""
+    copy. Any other file is refused unless only root can change it (_not_theirs). The folder of a new repository and
+    addresses (dir:, file:) are read where they are: only trust takes them (plain)."""
     out = []
+    sub = next((a for a in args if not a.startswith("-")), "")
+    folders = SUBCOMMAND_NAMES.get(sub, sub) in ("addrepo", "addservice")
     for a in args:
         name, eq, value = a.partition("=")
+        if re.match(r"-[^-]", name) and "/" in name:
+            die(f"a file or folder goes in an argument of its own, not joined to a short option: {a}")
         if a in copies:
             a = copies[a]
         elif eq and value in copies:
             a = name + eq + copies[value]
         elif not a.startswith("-"):
-            a = _not_theirs(a)
+            a = _not_theirs(a, folders)
         elif eq and value:
-            a = name + eq + _not_theirs(value)
+            a = name + eq + _not_theirs(value, folders)
         out.append(a)
     return out
 
@@ -1490,6 +1505,27 @@ def history():
         die(f"cannot read {HISTORY}: {e.strerror}", 1)
 
 
+def own_limits():
+    """pkexec keeps the caller's resource limits, ignored signals and blocked signals: another program of the user's
+    could give the window a small file size limit, and rpm would stop half way through a package. zypper works with
+    the usual ones instead. A step of a batch or a session has those of the helper that started it, and the signals
+    start_step blocks until the step can mind them."""
+    if os.environ.get(IN_BATCH):
+        return
+    inf = resource.RLIM_INFINITY
+    for name, soft, hard in (("FSIZE", inf, inf), ("CPU", inf, inf), ("AS", inf, inf), ("DATA", inf, inf),
+                             ("RSS", inf, inf), ("NPROC", inf, inf), ("STACK", 8 << 20, inf), ("CORE", 0, inf),
+                             ("NOFILE", 1024, 524288)):
+        try:
+            resource.setrlimit(getattr(resource, f"RLIMIT_{name}"), (soft, hard))
+        except (OSError, ValueError):
+            pass  # not root (the tests), or more than this system allows
+    for sig in (signal.SIGCHLD, signal.SIGTERM, signal.SIGQUIT, signal.SIGALRM):
+        signal.signal(sig, signal.SIG_DFL)
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.pthread_sigmask(signal.SIG_SETMASK, [])
+
+
 def main(argv):
     # pkexec keeps the caller's umask, and zypper only sets its own under sudo: what zypper, libzypp and this helper
     # make as root (caches, /etc/zypp/locks, new folders) must be readable by everybody and writable by root only
@@ -1592,4 +1628,5 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    own_limits()
     main(sys.argv[1:])
