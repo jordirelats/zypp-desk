@@ -88,6 +88,12 @@ def optional(st):
     return bool(acts) and all(getattr(a, "optional", False) for a in acts)
 
 
+def _at_the_end(st):
+    """The step is only the removal, at the end, of what is no longer needed (it has a name for this notice): the update
+    itself went well."""
+    return getattr(st, "notice_name", None) is not None
+
+
 def _asked(st):
     """[(name, removed)]: what a change step asks for by name (zypper install X, remove Y, install -- X !Y, flatpak
     install ID; removed: True for Y). The step's own list (st.names) when it has one. Never a subcommand, an option's
@@ -635,6 +641,8 @@ def summary(job, finished_at=None, computer=None, explain=True):
             single = None
         elif unused_only:
             title = _("The Flatpak runtimes that were not used have been removed")
+        elif outcome == "partial" and kind == "update" and not _at_the_end(failed):
+            title = _("Updated, but not everything")  # (as the page says)
         else:
             title = {"update": _("Updated and clean") if job.cleaned and outcome == "done" else
                      _("The update went well"),

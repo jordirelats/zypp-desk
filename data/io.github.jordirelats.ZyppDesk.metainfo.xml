@@ -77,6 +77,15 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.3.1" date="2026-12-22">
+      <description>
+        <p>A review of 2.3.0 with the mouse, the keyboard and a screen reader. The switch that refreshes the lists by
+          itself asks first, “Stop now” also works while the password is asked, and what a job did is said whole at the
+          end.</p>
+        <p>Programs with their own installer: a link in ~/bin to a program is only the link, and what another program
+          needs is not offered.</p>
+      </description>
+    </release>
     <release version="2.3.0" date="2026-12-22">
       <description>
         <p>The administrator password is asked once, at the first change, and not again until you close the window.

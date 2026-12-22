@@ -104,7 +104,7 @@ class OperationBand(QFrame):
     def __init__(self, ctx, parent=None):
         super().__init__(parent)
         self.ctx = ctx
-        self.op = None
+        self.op = self.whole = None
         self.setObjectName("opband")
         lay = QHBoxLayout(self)
         lay.setContentsMargins(14, 8, 8, 8)
@@ -129,7 +129,6 @@ class OperationBand(QFrame):
         self.b_show.setToolTip(_("Shows every package this change installed, removed or updated, and its commands, "
                                  "in the list of changes made with Zypp Desk. Nothing changes."))
         self.b_undo = button(_("Undo…"), "edit-undo", self._undo)
-        self.b_undo.setToolTip(UNDO_TIP())
         close = QToolButton(self)
         close.setText("×")
         close.setAutoRaise(True)
@@ -139,18 +138,26 @@ class OperationBand(QFrame):
             lay.addWidget(w)
         self.hide()
 
-    def show_operation(self, op):
-        self.op = op
+    def show_operation(self, op, whole=None):
+        """op: the change just made. whole: what its whole job did, when it made several (an update and, at the end, the
+        removal of what is no longer needed; an update in parts): {removed, installed, changed, n}. History keeps each
+        one apart, and undoes them one by one: "Undo…" opens the list of them."""
+        self.op, self.whole = op, whole
+        said = dict(op, **{k: whole[k] for k in ("removed", "installed", "changed")}) if whole else op
+        self.b_undo.setToolTip(_("This job made several changes: opens the list of them, where each one can be undone, "
+                                 "the newest first. Nothing changes yet.") if whole else UNDO_TIP())
         ok = op.get("outcome") == "done"
         color = "39,174,96" if ok else "246,116,0"
         self.setStyleSheet(f"QFrame#opband {{ border: 1px solid rgba({color},0.6); border-radius: 10px;"
                            f" background: rgba({color},0.08); }}")
         self.pic.setPixmap(icon("dialog-ok-apply" if ok else "dialog-warning", "emblem-ok").pixmap(28, 28))
-        self.title.setText(headline(op))
-        names = [x[0] for x in (op.get("removed") or [])] + [x[0] for x in (op.get("installed") or [])] + \
-                [x[0] for x in (op.get("changed") or [])]
-        extra = _("If something does not work as before, you can undo it.") if ok else \
-            _("You can undo what was done.")
+        self.title.setText(headline(said))
+        names = [x[0] for x in (said.get("removed") or [])] + [x[0] for x in (said.get("installed") or [])] + \
+                [x[0] for x in (said.get("changed") or [])]
+        extra = (ngettext("It was made in {n} change: you can undo it.",
+                          "It was made in {n} changes: you can undo each one.", whole["n"]).format(n=whole["n"]) if whole
+                 else _("If something does not work as before, you can undo it.") if ok else
+                 _("You can undo what was done."))
         self.detail.setText(names_text(names) + ". " + extra)
         self.show()
 
@@ -159,7 +166,9 @@ class OperationBand(QFrame):
             OperationsDialog.open(self.ctx, self, select=self.op["id"])
 
     def _undo(self):
-        if self.op:
+        if self.op and self.whole:
+            self._show()
+        elif self.op:
             undo(self.ctx, self.op, self, busy=self.b_undo)
 
 

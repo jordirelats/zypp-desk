@@ -377,6 +377,7 @@ class ScriptsPage(Page):
         self.error = ""
         self.busy = False
         self.running = None  # the installer or uninstaller running in a terminal window now
+        self._moving = set()  # the programs (ids) on their way to the trash
         self._round = 0
         self._loaded_at = 0.0
         self._size_labels = {}
@@ -767,7 +768,7 @@ class ScriptsPage(Page):
             "trash.").format(name=name)
 
     def uninstall(self, p):
-        if self._wait_first():
+        if p["id"] in self._moving or self._wait_first():  # it is on its way to the trash: the line at the top says so
             return
         if p["state"] == "empty" or p["scope"] == "system":
             title, kw = system_question(p, self.places)
@@ -797,10 +798,12 @@ class ScriptsPage(Page):
             self._trash(p, paths)
 
     def _trash(self, p, paths):
+        self._moving.add(p["id"])
         self._say(_("Moving {name} to the trash…").format(name=p["name"]), "info")
         run_async(scripts.trash, paths, self.places, self.mover, on_done=lambda r, e: self._trashed(p, r, e))
 
     def _trashed(self, p, res, err):
+        self._moving.discard(p["id"])
         if err:
             self._say("")
             error_box(self, self.title, str(err))

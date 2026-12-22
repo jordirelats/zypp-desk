@@ -4,7 +4,7 @@ under the row at the top, with the button that closes it, and a red frame round 
 window says it too (MainWindow.setWindowTitle), and so does every question that changes the computer
 (question.password_row)."""
 
-from PySide6.QtCore import QEvent, QRect, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget
 
@@ -14,6 +14,7 @@ from ..style import ROOT_RED
 from ..ui import ElidedLabel, icon, white_pixmap
 
 FRAME = 5  # pixels of the red frame
+COVER_MS = 600  # after closing it: longer than a double click
 BUTTON = ("QPushButton { background: white; color: #a5281b; border: 1px solid white; border-radius: 6px;"
           " padding: 4px 12px; font-weight: bold; }"
           "QPushButton:hover { background: #fdeceb; }"
@@ -46,7 +47,7 @@ class AdminBand(QFrame):
         self.button = QPushButton(icon("object-locked", "lock"), _("Close the administrator"), self)
         self.button.setStyleSheet(BUTTON)
         self.button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.button.clicked.connect(win.close_admin)
+        self.button.clicked.connect(self._close)
         h.addWidget(self.button)
         self._said = ["", ""]  # what the band says: all of it, and what is left in a narrow window
         self.edge = Edge(win)
@@ -55,6 +56,16 @@ class AdminBand(QFrame):
         self._watch.setInterval(1000)
         self._watch.timeout.connect(self.look)
         self.setVisible(False)
+
+    def _close(self):
+        """The band goes and everything under it moves up: the second click of a double click would press what comes to
+        be there ("Hide the terminal"). For a moment nothing can be pressed at that place."""
+        cover = QWidget(self.win)
+        cover.setGeometry(QRect(self.button.mapTo(self.win, QPoint(0, 0)), self.button.size()))
+        cover.show()
+        cover.raise_()
+        QTimer.singleShot(COVER_MS, cover, cover.deleteLater)
+        self.win.close_admin()
 
     def refresh(self):
         on = adminsession.is_open()

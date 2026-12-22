@@ -465,6 +465,11 @@ class Question(QDialog):
         self._scroll.setMinimumHeight(want)
         self.layout().activate()  # its own minimum follows now, or the resize stops at the old one (never shorter)
         self.resize(self.width(), rest + want)
+        # it grew (what goes with a program is known a moment later): its buttons stay on the screen. Under Wayland the
+        # desktop does it (KWin places it again); an application cannot move its windows there
+        over = self.frameGeometry().bottom() - scr.bottom()
+        if over > 0 and self.isVisible() and QGuiApplication.platformName() != "wayland":
+            self.move(self.x(), max(scr.top(), self.y() - over))
 
     def exec(self):
         super().exec()

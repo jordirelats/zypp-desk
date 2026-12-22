@@ -1141,8 +1141,10 @@ class MainWindow(QMainWindow):
                 self.workstrip.set_waiting(_("Reading the list of installed packages before the change…"))
                 stamp = operations.rpmdb_stamp()
                 run_async(operations.snapshot, on_done=lambda snap, err, st=stamp: self._before_read(snap, st))
+                self.admin_band.look()  # (it could not know yet, in _set_busy)
                 return True
         self._start(steps)
+        self.admin_band.look()
         return True
 
     def _start(self, steps):
@@ -1275,7 +1277,10 @@ class MainWindow(QMainWindow):
             job.add_op(saved, before=op["before"], after=after)
             self._job_kick()
         if hasattr(self, "op_band"):
-            self.op_band.show_operation(saved)
+            whole = None
+            if job is not None and len(job.ops) > 1 and job.before is not None and job.after is not None:
+                whole = dict(operations.diff(job.before, job.after), n=len(job.ops))
+            self.op_band.show_operation(saved, whole)
 
     def _finished_later(self, ok):
         self._finish_pending = False
@@ -1452,6 +1457,9 @@ class MainWindow(QMainWindow):
         self.b_stop.setText(_("Stopping…"))
         if not at_once:
             text = _("This command cannot be interrupted safely: it ends, and nothing after it runs.")
+        elif not self.runner.stop_sent:  # still being prepared, or the password is being asked
+            text = _("Stopping: this step has not started, and it will not run. If the password is being asked, you can "
+                     "cancel it.")
         elif st is not None and st.program == "zypper":
             text = _("Stopping: zypper finishes the package it is on and does no more.")
         else:

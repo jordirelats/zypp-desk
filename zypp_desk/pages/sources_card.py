@@ -69,11 +69,14 @@ class SourceCard(QWidget):
         self.row = None
         self.tabs = None
         self.tab_of = {}  # the tab last chosen, for each kind of card: the next card opens on it
+        self.sought = {}  # "What it has": the repository, what was typed in its search and its box (_repo_contents)
         self.show_row(None)
 
     # ------------------------------------------------------------ building
     def show_row(self, row):
         self.row = row
+        find = self.sought.get("field")
+        self.sought["typing"] = find is not None and shiboken6.isValid(find) and find.hasFocus()
         if self.body is not None:
             self.body.hide()
             self.body.deleteLater()  # (a button of it may be the one being clicked)
@@ -405,6 +408,7 @@ class SourceCard(QWidget):
         lay.addWidget(show, 0, Qt.AlignmentFlag.AlignLeft)
         lay.addStretch(0)
         page, data = self.page, {}
+        typing = self.sought.get("typing") and self.sought.get("alias") == r["alias"]
         parts = [find, mine, lst, show]
 
         def fill():
@@ -431,6 +435,8 @@ class SourceCard(QWidget):
                 w.setVisible(bool(res))
             if get.hasFocus():  # it goes: the keyboard on what came, not on whatever is next
                 (find if res else self.tabs.tabBar()).setFocus()
+            elif res and typing and not self.page.window().focusWidget():
+                find.setFocus()  # you were typing in it when the page was read again
             folder = repocontents.is_folder(r)
             get.setVisible(not res and not err and not folder)
             data["asked"] = False
@@ -455,8 +461,18 @@ class SourceCard(QWidget):
                 n=QLocale().toString(len(res["packages"]))), ngettext("you have {n} from here", "you have {n} from here", n)
                 .format(n=n) if n else _("you have none from here"), _("list of {date}").format(date=when)]))
             fill()
-        find.textChanged.connect(lambda _t: fill())
-        mine.toggled.connect(lambda _on: fill())
+        if self.sought.get("alias") == r["alias"]:  # the page was read again: what you were looking for stays
+            find.setText(self.sought["text"])
+            mine.setChecked(self.sought["mine"])
+        else:
+            self.sought.update(alias=r["alias"], text="", mine=False)
+        self.sought["field"] = find
+
+        def look():
+            self.sought.update(alias=r["alias"], text=find.text(), mine=mine.isChecked())
+            fill()
+        find.textChanged.connect(lambda _t: look())
+        mine.toggled.connect(lambda _on: look())
 
         def ask():
             if data.get("asked"):

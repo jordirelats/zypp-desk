@@ -1,4 +1,28 @@
 -------------------------------------------------------------------
+Tue Dec 22 10:40:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.3.1: a review of 2.3.0 (security, mouse, keyboard, looks)
+  * Administrator: a command that is running ends well when the
+    window dies or the connection is cut; the 15 minutes without
+    changes count the time the computer sleeps; whole commands and
+    their exit codes in the journal; choosing another way in
+    Settings in the middle of a job no longer asks twice
+  * "Stop now" while the password is asked: nothing runs and the
+    administrator does not stay open
+  * The switch of the refresh timer asks first
+  * Keyboard and screen reader: the focus is not lost when the red
+    band goes, a card is read again or a list arrives; names for
+    what had none; opening and closing the administrator is said
+  * Own installers: a link of ~/bin to a program is only the link,
+    what another program needs is not offered, odd names and files
+    no longer stop the search
+  * "What it has" keeps what you typed after a refresh; a list cut
+    half way is not kept; the password of an address is only sent
+    to its server
+  * The band after a job says everything it did, not only its last
+    change; an update that left something out says so
+
+-------------------------------------------------------------------
 Tue Dec 22 09:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.3.0: the administrator password once, until the window closes

@@ -912,6 +912,10 @@ class Runner(QObject):
 
     def _session_ready(self):
         """The password was given: the session is open, and the step that opened it runs."""
+        if self._stop_now and isinstance(self.proc, adminsession.Turn):
+            self._session.close()  # stopped while the password was asked: it does not stay open for nothing
+            self._not_started(self.steps[self.index])
+            return
         st = adminsession.STATE
         st.since, st.orders = time.time(), 0
         self.admin_changed.emit()

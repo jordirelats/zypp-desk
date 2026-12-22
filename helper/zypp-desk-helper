@@ -771,9 +771,9 @@ def run_child(cmd, env):
 
 
 def start_step(args, env):
-    """A step of a batch or of a session ([MODE, ARGS...]): this helper again, as a child. "Stop now" may come before the child is ready
-    for it (Python takes some hundredths of a second to start): the signal waits, blocked, until run_child takes it.
-    Without that it would end the child between starting zypper and minding it, and zypper would go on alone."""
+    """A step of a batch or of a session ([MODE, ARGS...]): this helper again, as a child. "Stop now" may come before the
+    child is ready for it (Python takes some hundredths of a second to start): the signal waits, blocked, until run_child
+    takes it. Without that it would end the child between starting zypper and minding it, and zypper would go on alone."""
     held = step_verb(args[1:]) in STOPPABLE
     before = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS if held else ())
     try:
