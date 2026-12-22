@@ -88,6 +88,7 @@ zypp_desk/pages/websources.py
 zypp_desk/pages/workstrip.py
 zypp_desk/pages/zyppconf.py
 zypp_desk/pkagent.py
+zypp_desk/privacy.py
 zypp_desk/problemgroups.py
 zypp_desk/protect.py
 zypp_desk/question.py

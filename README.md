@@ -42,7 +42,7 @@ maintenance — and always see the exact zypper command and its real output.
 | --- | --- |
 | ![Discover by theme](docs/screenshots/discover.png) | ![Look after another computer](docs/screenshots/remote.png) |
 
-The administrator password is asked once, and the window is in red while root mode is open:
+The administrator password is asked once, and the window has a red frame while root mode is open:
 
 ![Root mode, and the choices in Settings](docs/screenshots/admin.png)
 

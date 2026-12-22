@@ -7,6 +7,9 @@ message in the mail program, for who has no account there (with no address for r
 sends nothing.
 """
 
+import re
+import time
+
 from PySide6.QtCore import QEvent, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QCheckBox, QFrame, QLabel, QPlainTextEdit, QStyle, QVBoxLayout
@@ -14,7 +17,13 @@ from PySide6.QtWidgets import QApplication, QCheckBox, QFrame, QLabel, QPlainTex
 from .. import question as Q
 from .. import report
 from ..i18n import _, ngettext, pgettext
-from ..ui import discard, mono
+from ..ui import announce, discard, mono
+
+
+def _breakable(lines):
+    """The lines, with places to break the words without end (zypper's row of dots): they are not seen, and the text
+    that is sent has none."""
+    return "\n".join(re.sub(r"\S{40}(?=\S)", "\\g<0>\u200b", x) for x in lines)
 
 
 class _Part(QVBoxLayout):
@@ -30,6 +39,7 @@ class _Part(QVBoxLayout):
         self.box.setChecked(True)
         self.box.setAccessibleDescription(detail)
         self.box.setToolTip(_("Untick it to leave it out of the report."))
+        Q.enter_presses(self.box)  # as Space does: the window's own button would close it
         self.addWidget(self.box)
         s = self.box.style()
         inner = QVBoxLayout()
@@ -49,17 +59,19 @@ class _Part(QVBoxLayout):
                                      "border-radius: 8px; }")
             v = QVBoxLayout(self.shown)
             v.setContentsMargins(10, 8, 10, 8)
-            v.addWidget(Q.label("\n".join(lines), small=True, selectable=True, font=mono()))
+            v.addWidget(Q.label(_breakable(lines), small=True, selectable=True, font=mono()))
             self.shown.setVisible(False)
             self.more = Q._More(show, hide, self.shown)
+            self.more.setAccessibleDescription(title)
             inner.addWidget(self.more)
             self.addWidget(self.shown)
             self.box.toggled.connect(self.shown.setEnabled)
 
 
 class ReportDialog(Q.Question):
-    def __init__(self, parent, data, words=""):
-        """data: report.gather(); words: what was written before, when the window was closed without sending it."""
+    def __init__(self, parent, data, words="", without=()):
+        """data: report.gather(); words, without: what was written before and the parts left out, when the window was
+        closed without sending it (unsent())."""
         field = QPlainTextEdit()
         field.setPlaceholderText(_("What did you want to do, and what happened?"))
         field.setAccessibleName(field.placeholderText())
@@ -75,10 +87,11 @@ class ReportDialog(Q.Question):
         covered = ", ".join(data["covered"])
         for key, args in (
             ("versions", (_("The versions"), data["versions"])),
-            ("command", (_("The last command, and how it ended"),
+            ("command", (_("The last command, and how it ended") if data["code"] is not None else _("The last command"),
                          _("{command} · exit code {code}").format(command=data["command"], code=data["code"])
                          if data["code"] is not None else data["command"])),
-            ("error", (_("An error inside Zypp Desk"), data["error"][-1].strip() if data["error"] else "",
+            ("error", (_("An error inside Zypp Desk"),
+                       f"{data['error_time']} · {data['error'][-1].strip()}" if data["error"] else "",
                        data["error"], _("▸ Read it"), _("▾ Hide it"))),
             ("lines", (ngettext("The last line of the terminal", "The last {n} lines of the terminal",
                                 len(data["lines"])).format(n=len(data["lines"])), "",
@@ -86,6 +99,7 @@ class ReportDialog(Q.Question):
         ):
             if data[key]:
                 parts[key] = _Part(*args)
+                parts[key].box.setChecked(key not in without)
                 v.addLayout(parts[key])
         if covered:
             v.addWidget(Q.label(_("Covered, so that nobody reads it: {what}.").format(what=covered), small=True,
@@ -93,10 +107,12 @@ class ReportDialog(Q.Question):
         super().__init__(
             parent, _("Report a problem with Zypp Desk"), icon_name="tools-report-bug",
             lead=_("Say it in your own words. The rest is already written."), items=[field, card],
-            extra=[Q.box("info", _("You send it yourself, by e-mail or on GitHub. There anybody can read it, and you "
-                                   "need an account.") if report.MAIL else
-                         _("Your browser opens with the report written, and you send it from there. Anybody "
-                           "can read it, and you need an account on GitHub."), _("Zypp Desk sends nothing"))],
+            extra=[Q.box("info", " ".join((
+                _("You send it yourself. By e-mail, only {address} gets it. On GitHub anybody can read it, and you need "
+                  "an account.").format(address=report.MAIL) if report.MAIL else
+                _("Your browser opens with the report written, and you send it from there. Anybody "
+                  "can read it, and you need an account on GitHub."),
+                _("What you write yourself is sent as it is: nothing in it is covered."))), _("Zypp Desk sends nothing"))],
             password=False, width=640, queue=True,
             buttons=[("no", _("Close"), False, _("Closes this window. Nothing is sent.")),
                      ("mail", _("Send it by e-mail…"), False,
@@ -110,7 +126,8 @@ class ReportDialog(Q.Question):
         for p in parts.values():
             if p.shown is not None:
                 p.shown.installEventFilter(self)
-        self.said = None
+        self.said = self.sent = None
+        self._opened = 0  # when something was opened: a double click opens one message, not two
         # neither changes anything in the computer: Enter presses them, as Space does
         Q.enter_presses(*(b for k, b in self.buttons.items() if k != "no"))
         if "copy" in self.buttons:
@@ -142,6 +159,7 @@ class ReportDialog(Q.Question):
         lay = self._body.layout()
         lay.insertWidget(lay.count() - 1, self.said)
         self.refit()
+        announce(self, text)
         QTimer.singleShot(60, self, lambda: self._scroll.ensureWidgetVisible(self.said))
 
     def copy(self):
@@ -152,41 +170,58 @@ class ReportDialog(Q.Question):
         b.setText(_("Copied ✓"))
         QTimer.singleShot(2500, b, lambda: b.setText(_("Copy the text")))
 
-    def go_on(self):
-        """The browser, with the report in it. False when the window has something left to say."""
-        url, whole = report.address(report.subject(self.words.toPlainText()), self.text())
-        if not whole:
-            self.copy()
-        if not QDesktopServices.openUrl(QUrl.fromEncoded(url.encode("ascii"))):
-            self.copy()
-            self.say("warn", _("The web browser did not open. The report is copied: paste it in {url}").format(
-                url=report.NEW_REPORT))
-            return False
-        if not whole:
-            self.say("info", _("The report is too long for the address of a web page, so it is copied: on GitHub, "
-                               "paste it with Ctrl+V."))
-        return whole
+    def unsent(self):
+        """(what the person wrote and has not gone anywhere, the parts left out): the next window starts with them."""
+        words = self.words.toPlainText()
+        return "" if words == self.sent else words, [k for k, p in self.parts.items() if not p.box.isChecked()]
 
-    def mail(self):
-        """A new message in the mail program. The window stays: whether a program opened is not known (there may be
-        none), so the report is copied too, and it says where to send it."""
-        url, whole = report.address(report.subject(self.words.toPlainText()), self.text(), mail=True)
+    def _open(self, mail):
+        """(whether something opened with the report in it, whether all of it fits). The window stays in any case: a
+        program that began may still show nothing, so the report is copied too, and a note says where it goes."""
+        url, whole = report.address(report.subject(self.words.toPlainText(), self.data), self.text(), mail=mail)
         self.copy()
         opened = QDesktopServices.openUrl(QUrl.fromEncoded(url.encode("ascii")))
+        if opened:
+            self.sent = self.words.toPlainText()
+            report.forget_error()
+        return opened, whole
+
+    def go_on(self):
+        """The browser, with the report in it."""
+        opened, whole = self._open(False)
+        if opened and whole:
+            text = _("Send it from your web browser. If the page did not open, the report is copied too: paste it at "
+                     "{url}")
+        elif opened:
+            text = _("The report is too long for the address of a web page, so it is copied: on GitHub, "
+                     "paste it with Ctrl+V.")
+        else:
+            text = _("The web browser did not open. The report is copied: paste it at {url}")
+        self.say("info" if opened else "warn", text.format(url=report.NEW_REPORT))
+
+    def mail(self):
+        """A new message in the mail program."""
+        opened, whole = self._open(True)
         if opened and whole:
             text = _("Send it from your mail program. If it did not open, the report is copied too: paste it in a "
                      "message to {address}")
         elif opened:
-            text = _("The report is too long for your mail program, so it is copied: paste it with Ctrl+V in the "
+            text = _("The report is too long to be put in the message, so it is copied: paste it with Ctrl+V in the "
                      "message to {address}")
         else:
             text = _("No mail program opened. The report is copied: paste it in a message to {address}")
         self.say("info" if opened else "warn", text.format(address=report.MAIL))
 
     def _press(self, key):
+        if key in ("mail", "yes"):
+            if time.monotonic() - self._opened < 1:
+                return
+            self._opened = time.monotonic()
         if key == "copy":
             self.copy()
         elif key == "mail":
             self.mail()
-        elif key != "yes" or self.go_on():
+        elif key == "yes":
+            self.go_on()
+        else:
             self.press(key)

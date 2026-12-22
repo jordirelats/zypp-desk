@@ -268,6 +268,17 @@ def discard(w):
     w.deleteLater()
 
 
+def announce(widget, text):
+    """A screen reader says it, wherever the keyboard is (nothing before Qt 6.8)."""
+    try:
+        from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent
+    except ImportError:
+        return
+    said = QAccessibleAnnouncementEvent(widget, text)
+    said.setPoliteness(QAccessible.AnnouncementPoliteness.Assertive)
+    QAccessible.updateAccessibility(said)
+
+
 def take_out(w):
     """Take a widget that is used again out of where it is (what the layout still had to show is shown first: see
     discard())."""

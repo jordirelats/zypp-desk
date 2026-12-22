@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-22 16:13+0100\n"
+"POT-Creation-Date: 2026-12-22 16:55+0100\n"
 "PO-Revision-Date: 2026-11-25 15:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Catalan\n"
@@ -275,7 +275,7 @@ msgid_plural "{list} and {n} more"
 msgstr[0] "{list} i {n} més"
 msgstr[1] "{list} i {n} més"
 
-#: zypp_desk/drivers.py:1271 zypp_desk/mainwindow.py:83
+#: zypp_desk/drivers.py:1271 zypp_desk/mainwindow.py:84
 #: zypp_desk/pages/history.py:82 zypp_desk/pages/operations.py:59
 #: zypp_desk/pages/packages.py:694 zypp_desk/pages/programs.py:1002
 #: zypp_desk/pages/twnews.py:42 zypp_desk/pages/updates.py:372
@@ -1051,7 +1051,7 @@ msgstr "Això ho ha escrit zypper (o un paquet), i Zypp Desk no en té cap expli
 msgid "If something does not work afterwards, search for the exact text on the Internet."
 msgstr "Si després alguna cosa no funciona, busca el text exacte a Internet."
 
-#: zypp_desk/finder.py:91 zypp_desk/mainwindow.py:307
+#: zypp_desk/finder.py:91 zypp_desk/mainwindow.py:308
 #: zypp_desk/pages/prepared.py:337
 msgid "Do it now…"
 msgstr "Fes-ho ara…"
@@ -1071,7 +1071,7 @@ msgstr "Fes-ho ara…"
 msgid "Prepare it"
 msgstr "Prepara-ho"
 
-#: zypp_desk/finder.py:130 zypp_desk/finder.py:637 zypp_desk/pages/home.py:329
+#: zypp_desk/finder.py:130 zypp_desk/finder.py:644 zypp_desk/pages/home.py:329
 #: zypp_desk/pages/home.py:505 zypp_desk/pages/updates.py:1172
 #: zypp_desk/pages/updates.py:1434 zypp_desk/pages/updates.py:1451
 #: zypp_desk/pages/updates.py:1670 zypp_desk/tray.py:962 zypp_desk/tray.py:1107
@@ -1095,7 +1095,7 @@ msgstr "Posa al dia tot l'ordinador: tots els paquets, les aplicacions Flatpak, 
 msgid "Mostly: History keeps what it changed, with “Undo…”. A version no repository has any more cannot come back."
 msgstr "Gairebé sempre: l'Historial guarda què ha canviat, amb «Desfés…». Una versió que ja no té cap repositori no pot tornar."
 
-#: zypp_desk/finder.py:140 zypp_desk/finder.py:639
+#: zypp_desk/finder.py:140 zypp_desk/finder.py:646
 #: zypp_desk/pages/updates.py:1174 zypp_desk/pages/updates.py:1435
 #: zypp_desk/pages/updates.py:1451
 msgid "Simulate the update…"
@@ -1118,7 +1118,7 @@ msgstr "zypper calcula exactament què faria actualitzar-ho tot (amb la contrase
 msgid "Nothing to undo: nothing changes."
 msgstr "No cal desfer res: no canvia res."
 
-#: zypp_desk/finder.py:148 zypp_desk/finder.py:643
+#: zypp_desk/finder.py:148 zypp_desk/finder.py:650
 msgid "Update in parts…"
 msgstr "Actualitza en 2, 3 o 4 vegades…"
 
@@ -1135,7 +1135,7 @@ msgstr "actualitza actualitzar trossos parts vegades cops dues tres poc espai di
 msgid "The window of “Update everything…”, with “In 2 parts” chosen: each part is downloaded, installed and cleaned up before the next one, so the disk does not fill up."
 msgstr "La finestra d'«Actualitza-ho tot…», amb «En 2 vegades» triat: cada tros es baixa, s'instal·la i es neteja abans del següent, i així no s'omple el disc."
 
-#: zypp_desk/finder.py:157 zypp_desk/finder.py:645 zypp_desk/routine.py:180
+#: zypp_desk/finder.py:157 zypp_desk/finder.py:652 zypp_desk/routine.py:180
 msgid "Refresh the repositories"
 msgstr "Refresca els repositoris"
 
@@ -1152,7 +1152,7 @@ msgstr "refresca repositoris llistes metadades nou baixa"
 msgid "Asks every repository for its newest list of packages, then looks for updates again. Nothing is installed."
 msgstr "Demana a cada repositori la seva llista de paquets més nova i després torna a buscar actualitzacions. No s'instal·la res."
 
-#: zypp_desk/finder.py:162 zypp_desk/finder.py:422
+#: zypp_desk/finder.py:162 zypp_desk/finder.py:429
 msgid "Nothing to undo: nothing is installed."
 msgstr "No hi ha res a desfer: no s'instal·la res."
 
@@ -1238,8 +1238,8 @@ msgid "Shows the installed packages that no repository has any more. They are ne
 msgstr "Ensenya els paquets instal·lats que ja no té cap repositori. No s'actualitzen mai."
 
 #: zypp_desk/finder.py:193 zypp_desk/finder.py:246 zypp_desk/finder.py:253
-#: zypp_desk/finder.py:260 zypp_desk/finder.py:268 zypp_desk/finder.py:429
-#: zypp_desk/finder.py:641 zypp_desk/pages/plan.py:242
+#: zypp_desk/finder.py:260 zypp_desk/finder.py:268 zypp_desk/finder.py:386
+#: zypp_desk/finder.py:436 zypp_desk/finder.py:648 zypp_desk/pages/plan.py:242
 #: zypp_desk/pages/updates.py:1669
 msgid "Nothing changes."
 msgstr "No canvia res."
@@ -1431,7 +1431,7 @@ msgstr "revisa salut ordinador problemes manteniment mira"
 msgid "Zypp Desk looks at the software of this computer and tells you what is worth a look, from the most to the least important."
 msgstr "Zypp Desk revisa el programari d'aquest ordinador i et diu què val la pena mirar, del més important al menys important."
 
-#: zypp_desk/finder.py:271 zypp_desk/finder.py:675 zypp_desk/pages/home.py:337
+#: zypp_desk/finder.py:271 zypp_desk/finder.py:682 zypp_desk/pages/home.py:337
 #: zypp_desk/pages/repos.py:577 zypp_desk/pages/sources.py:161
 msgid "Add a repository…"
 msgstr "Afegeix un repositori…"
@@ -1453,7 +1453,7 @@ msgstr "Obre Fonts › Repositoris i el seu «Afegeix un repositori…». El rep
 msgid "Yes: remove the repository in Sources."
 msgstr "Sí: treu el repositori a Fonts."
 
-#: zypp_desk/finder.py:279 zypp_desk/finder.py:677 zypp_desk/pages/keys.py:436
+#: zypp_desk/finder.py:279 zypp_desk/finder.py:684 zypp_desk/pages/keys.py:436
 msgid "Import a key…"
 msgstr "Importa una clau…"
 
@@ -1474,7 +1474,7 @@ msgstr "Llegeix una clau d'un fitxer, d'una adreça o de la seva empremta, ensen
 msgid "Yes: delete the key in Sources › Signing keys."
 msgstr "Sí: esborra la clau a Fonts › Claus de signatura."
 
-#: zypp_desk/finder.py:287 zypp_desk/finder.py:679
+#: zypp_desk/finder.py:287 zypp_desk/finder.py:686
 msgid "Undo the last change…"
 msgstr "Desfés l'últim canvi…"
 
@@ -1491,7 +1491,7 @@ msgstr "Torna a deixar com estaven els paquets que aquest canvi va treure o actu
 msgid "The undoing is prepared: nothing changes until you confirm it."
 msgstr "Es prepara desfer-ho: no canvia res fins que ho confirmes."
 
-#: zypp_desk/finder.py:297 zypp_desk/finder.py:681
+#: zypp_desk/finder.py:297 zypp_desk/finder.py:688
 msgid "Edit the routine…"
 msgstr "Edita la rutina…"
 
@@ -1512,8 +1512,8 @@ msgstr "Les ordres que executa «Actualitza-ho tot», una per pas, i què fa en 
 msgid "Yes: edit it again, or choose one of the proposed routines."
 msgstr "Sí: torna-la a editar, o tria una de les rutines proposades."
 
-#: zypp_desk/finder.py:304 zypp_desk/finder.py:683 zypp_desk/pages/home.py:397
-#: zypp_desk/pages/settings_cards.py:676
+#: zypp_desk/finder.py:304 zypp_desk/finder.py:690 zypp_desk/pages/home.py:397
+#: zypp_desk/pages/settings_cards.py:680
 msgid "Save this computer's software…"
 msgstr "Desa el programari d'aquest ordinador…"
 
@@ -1534,8 +1534,8 @@ msgstr "Desa en un fitxer els repositoris, els programes i la configuració d'aq
 msgid "Nothing changes on this computer."
 msgstr "En aquest ordinador no canvia res."
 
-#: zypp_desk/finder.py:312 zypp_desk/finder.py:684 zypp_desk/pages/home.py:397
-#: zypp_desk/pages/settings_cards.py:679
+#: zypp_desk/finder.py:312 zypp_desk/finder.py:691 zypp_desk/pages/home.py:397
+#: zypp_desk/pages/settings_cards.py:683
 msgid "Open another computer's file…"
 msgstr "Obre el fitxer d'un altre ordinador…"
 
@@ -1609,7 +1609,7 @@ msgctxt "search words"
 msgid "locks lock keep hold freeze version pin"
 msgstr "bloquejos bloqueja mantenir congela versio fixa"
 
-#: zypp_desk/finder.py:337 zypp_desk/finder.py:408
+#: zypp_desk/finder.py:337 zypp_desk/finder.py:415
 msgid "Yes: unlock it in Computer › Locks."
 msgstr "Sí: desbloqueja'l a Ordinador › Bloquejos."
 
@@ -1689,7 +1689,7 @@ msgstr "serveis repositori index"
 
 #: zypp_desk/finder.py:370 zypp_desk/pages/expert.py:306
 #: zypp_desk/pages/expert.py:1141 zypp_desk/pages/expert.py:1151
-#: zypp_desk/pages/expert.py:1206 zypp_desk/pages/settings_cards.py:748
+#: zypp_desk/pages/expert.py:1206 zypp_desk/pages/settings_cards.py:752
 msgid "Expert"
 msgstr "Expert"
 
@@ -1705,7 +1705,7 @@ msgstr "expert zypper ordres avançat terminal opcions"
 #: zypp_desk/finder.py:376 zypp_desk/pages/findrepo.py:543
 #: zypp_desk/pages/frame.py:34 zypp_desk/pages/help.py:98
 #: zypp_desk/pages/locks.py:1099 zypp_desk/pages/problems.py:567
-#: zypp_desk/pages/settings_cards.py:757 zypp_desk/question.py:556
+#: zypp_desk/pages/settings_cards.py:761 zypp_desk/question.py:556
 #: zypp_desk/question.py:571
 msgid "Help"
 msgstr "Ajuda"
@@ -1719,7 +1719,25 @@ msgctxt "search words"
 msgid "help manual guide documentation"
 msgstr "ajuda manual guia documentacio"
 
-#: zypp_desk/finder.py:387 zypp_desk/pages/apps.py:2115
+#: zypp_desk/finder.py:382 zypp_desk/finder.py:704 zypp_desk/pages/help.py:214
+msgid "Report a problem…"
+msgstr "Informa d'un problema…"
+
+#: zypp_desk/finder.py:383
+msgid "Tell the authors of Zypp Desk that something does not work"
+msgstr "Digues als autors de Zypp Desk que alguna cosa no va bé"
+
+#: zypp_desk/finder.py:384
+msgctxt "search words"
+msgid "report problem bug error fails contact authors"
+msgstr "informa informar informe problema errada error falla fallar no funciona contacte autors avisa"
+
+#: zypp_desk/finder.py:385 zypp_desk/finished.py:832
+#: zypp_desk/pages/help.py:215
+msgid "Opens a window with the report already started. Nothing is sent."
+msgstr "Obre una finestra amb l'informe ja començat. No s'envia res."
+
+#: zypp_desk/finder.py:394 zypp_desk/pages/apps.py:2115
 #: zypp_desk/pages/apps.py:2203 zypp_desk/pages/findrepo.py:1366
 #: zypp_desk/pages/findrepo.py:1458 zypp_desk/pages/flatpak.py:345
 #: zypp_desk/pages/packages.py:838 zypp_desk/pages/pkgdetails.py:663
@@ -1728,45 +1746,45 @@ msgstr "ajuda manual guia documentacio"
 msgid "Install {name}"
 msgstr "Instal·la {name}"
 
-#: zypp_desk/finder.py:388
+#: zypp_desk/finder.py:395
 msgid "it says first what it needs, and asks"
 msgstr "primer diu què necessita, i pregunta"
 
-#: zypp_desk/finder.py:389
+#: zypp_desk/finder.py:396
 msgctxt "search words"
 msgid "install add get"
 msgstr "instal·la afegeix posa"
 
-#: zypp_desk/finder.py:390
+#: zypp_desk/finder.py:397
 msgid "Yes: remove it again."
 msgstr "Sí: torna-la a treure."
 
-#: zypp_desk/finder.py:392 zypp_desk/finder.py:793 zypp_desk/pages/apps.py:1112
+#: zypp_desk/finder.py:399 zypp_desk/finder.py:801 zypp_desk/pages/apps.py:1112
 #: zypp_desk/pages/apps.py:1356 zypp_desk/pages/flatpak.py:374
 #: zypp_desk/pages/pkgdetails.py:694 zypp_desk/pages/programlist.py:432
 #, python-brace-format
 msgid "Remove {name}…"
 msgstr "Treu {name}…"
 
-#: zypp_desk/finder.py:393
+#: zypp_desk/finder.py:400
 msgid "and what only it needed"
 msgstr "i el que només necessitava ell"
 
-#: zypp_desk/finder.py:394 zypp_desk/finder.py:400
+#: zypp_desk/finder.py:401 zypp_desk/finder.py:407
 msgctxt "search words"
 msgid "remove uninstall delete"
 msgstr "treu desinstal·la esborra elimina"
 
-#: zypp_desk/finder.py:395 zypp_desk/pages/pkgdetails.py:657
+#: zypp_desk/finder.py:402 zypp_desk/pages/pkgdetails.py:657
 #, python-brace-format
 msgid "Asks whether what only {name} needed goes too, then removes it."
 msgstr "Pregunta si també treu el que només necessitava {name}, i després el treu."
 
-#: zypp_desk/finder.py:396
+#: zypp_desk/finder.py:403
 msgid "Yes: install it again (a repository has it), or History › “Undo…”."
 msgstr "Sí: torna'l a instal·lar (el té un repositori), o Historial › «Desfés…»."
 
-#: zypp_desk/finder.py:398 zypp_desk/pages/apps.py:1876
+#: zypp_desk/finder.py:405 zypp_desk/pages/apps.py:1876
 #: zypp_desk/pages/apps.py:2188 zypp_desk/pages/flatpak.py:330
 #: zypp_desk/pages/plan.py:706 zypp_desk/pages/plan.py:713
 #: zypp_desk/pages/programs.py:1750
@@ -1774,312 +1792,312 @@ msgstr "Sí: torna'l a instal·lar (el té un repositori), o Historial › «Des
 msgid "Uninstall {name}"
 msgstr "Desinstal·la {name}"
 
-#: zypp_desk/finder.py:399
+#: zypp_desk/finder.py:406
 msgid "the Flatpak app; its data stays"
 msgstr "l'aplicació Flatpak; les seves dades es queden"
 
-#: zypp_desk/finder.py:401
+#: zypp_desk/finder.py:408
 msgid "Yes: install it again from its remote."
 msgstr "Sí: torna-la a instal·lar del seu remot."
 
-#: zypp_desk/finder.py:403 zypp_desk/finder.py:807
+#: zypp_desk/finder.py:410 zypp_desk/finder.py:815
 #: zypp_desk/pages/locks.py:1215 zypp_desk/pages/migrate.py:525
 #: zypp_desk/pages/packages.py:839 zypp_desk/pages/pkgdetails.py:690
 #, python-brace-format
 msgid "Lock {name}"
 msgstr "Bloqueja {name}"
 
-#: zypp_desk/finder.py:404
+#: zypp_desk/finder.py:411
 msgid "so that it is neither updated nor removed"
 msgstr "perquè no s'actualitzi ni es tregui"
 
-#: zypp_desk/finder.py:405
+#: zypp_desk/finder.py:412
 msgctxt "search words"
 msgid "lock keep hold freeze"
 msgstr "bloqueja mantenir congela fixa"
 
-#: zypp_desk/finder.py:406
+#: zypp_desk/finder.py:413
 #, python-brace-format
 msgid "Prepares a lock on {name}: zypper will then leave it as it is (no install, update or removal)."
 msgstr "Prepara un bloqueig de {name}: llavors zypper el deixarà com està (no l'instal·larà, ni l'actualitzarà, ni el traurà)."
 
-#: zypp_desk/finder.py:410 zypp_desk/finder.py:804
+#: zypp_desk/finder.py:417 zypp_desk/finder.py:812
 #: zypp_desk/pages/pkgdetails.py:690 zypp_desk/simulation.py:440
 #, python-brace-format
 msgid "Unlock {name}"
 msgstr "Desbloqueja {name}"
 
-#: zypp_desk/finder.py:411
+#: zypp_desk/finder.py:418
 msgid "zypper may install, update or remove it again"
 msgstr "zypper el podrà tornar a instal·lar, actualitzar o treure"
 
-#: zypp_desk/finder.py:412
+#: zypp_desk/finder.py:419
 msgctxt "search words"
 msgid "unlock lock free"
 msgstr "desbloqueja allibera"
 
-#: zypp_desk/finder.py:413
+#: zypp_desk/finder.py:420
 #, python-brace-format
 msgid "Prepares the unlocking of {name}: zypper may then install, update or remove it again."
 msgstr "Prepara desbloquejar {name}: llavors zypper el podrà tornar a instal·lar, actualitzar o treure."
 
-#: zypp_desk/finder.py:415
+#: zypp_desk/finder.py:422
 msgid "Yes: lock it again."
 msgstr "Sí: torna'l a bloquejar."
 
-#: zypp_desk/finder.py:417
+#: zypp_desk/finder.py:424
 #, python-brace-format
 msgid "Download the package of {name}"
 msgstr "Baixa el paquet de {name}"
 
-#: zypp_desk/finder.py:418
+#: zypp_desk/finder.py:425
 msgid "the .rpm or its source, without installing it"
 msgstr "el .rpm o el codi font, sense instal·lar-lo"
 
-#: zypp_desk/finder.py:419
+#: zypp_desk/finder.py:426
 msgctxt "search words"
 msgid "download rpm source save file"
 msgstr "baixa rpm codi font desa fitxer"
 
-#: zypp_desk/finder.py:420
+#: zypp_desk/finder.py:427
 #, python-brace-format
 msgid "Downloads {name} or its source to a folder you choose, without installing anything and without a password (zypper download, as you)."
 msgstr "Baixa {name} o el seu codi font a la carpeta que triïs, sense instal·lar res i sense contrasenya (zypper download, com a tu)."
 
-#: zypp_desk/finder.py:424 zypp_desk/finder.py:829
+#: zypp_desk/finder.py:431 zypp_desk/finder.py:837
 #, python-brace-format
 msgid "Compare where {name} is"
 msgstr "Compara on és {name}"
 
-#: zypp_desk/finder.py:425
+#: zypp_desk/finder.py:432
 msgid "openSUSE, Flathub, the Build Service, COPR, its authors: what each one is good for"
 msgstr "openSUSE, Flathub, el Build Service, COPR, els seus autors: què té de bo cadascun"
 
-#: zypp_desk/finder.py:426
+#: zypp_desk/finder.py:433
 msgctxt "search words"
 msgid "compare where sources online flathub obs copr other"
 msgstr "compara on fonts internet flathub obs copr altres"
 
-#: zypp_desk/finder.py:427
+#: zypp_desk/finder.py:434
 #, python-brace-format
 msgid "Looks for {name} in the openSUSE Build Service, Fedora COPR, Flathub and its authors' web site, and says what is good and bad about each place. Only the name is sent."
 msgstr "Busca {name} a l'openSUSE Build Service, a Fedora COPR, a Flathub i al web dels autors, i diu què té de bo i de dolent cada lloc. Només s'hi envia el nom."
 
-#: zypp_desk/finder.py:440
+#: zypp_desk/finder.py:447
 msgid "At the end of the routine, remove what is no longer needed"
 msgstr "En acabar la rutina, treu el que ja no cal"
 
-#: zypp_desk/finder.py:441
+#: zypp_desk/finder.py:448
 msgctxt "search words"
 msgid "clean unneeded remove end update routine tidy automatic"
 msgstr "neteja innecessaris treu final actualitzacio rutina automatic"
 
-#: zypp_desk/finder.py:444
+#: zypp_desk/finder.py:451
 msgid "At the end of the routine, say what must be restarted"
 msgstr "En acabar la rutina, digues què cal reiniciar"
 
-#: zypp_desk/finder.py:445
+#: zypp_desk/finder.py:452
 msgctxt "search words"
 msgid "restart programs routine after check"
 msgstr "reinicia programes rutina despres comprova"
 
-#: zypp_desk/finder.py:448 zypp_desk/pages/settings_cards.py:212
+#: zypp_desk/finder.py:455 zypp_desk/pages/settings_cards.py:212
 #: zypp_desk/pages/zyppconf.py:29
 msgid "Install recommended packages too"
 msgstr "Instal·la també els paquets recomanats"
 
-#: zypp_desk/finder.py:449
+#: zypp_desk/finder.py:456
 msgctxt "search words"
 msgid "recommended recommends install without plugins codecs translations"
 msgstr "recomanats instal·la sense connectors codecs traduccions"
 
-#: zypp_desk/finder.py:452 zypp_desk/pages/settings_cards.py:215
+#: zypp_desk/finder.py:459 zypp_desk/pages/settings_cards.py:215
 msgid "Accept licenses without asking"
 msgstr "Accepta les llicències sense preguntar"
 
-#: zypp_desk/finder.py:453
+#: zypp_desk/finder.py:460
 msgctxt "search words"
 msgid "licenses license accept agree"
 msgstr "llicencies llicencia accepta"
 
-#: zypp_desk/finder.py:456 zypp_desk/pages/mirrorsdlg.py:281
-#: zypp_desk/pages/settings_cards.py:407
+#: zypp_desk/finder.py:463 zypp_desk/pages/mirrorsdlg.py:281
+#: zypp_desk/pages/settings_cards.py:411
 msgid "Test the servers before downloading"
 msgstr "Prova els servidors abans de baixar"
 
-#: zypp_desk/finder.py:457
+#: zypp_desk/finder.py:464
 msgctxt "search words"
 msgid "servers mirrors test slow download speed"
 msgstr "servidors miralls rèpliques prova lents baixada velocitat"
 
-#: zypp_desk/finder.py:460 zypp_desk/pages/settings_cards.py:563
+#: zypp_desk/finder.py:467 zypp_desk/pages/settings_cards.py:567
 msgid "Show what zypper says"
 msgstr "Mostra què diu zypper"
 
-#: zypp_desk/finder.py:461
+#: zypp_desk/finder.py:468
 msgctxt "search words"
 msgid "terminal show output console zypper"
 msgstr "terminal mostra sortida consola zypper"
 
-#: zypp_desk/finder.py:464 zypp_desk/pages/settings_cards.py:567
+#: zypp_desk/finder.py:471 zypp_desk/pages/settings_cards.py:571
 msgid "Fold a line repeated many times in a row into one"
 msgstr "Plega en una sola línia les que es repeteixen seguides"
 
-#: zypp_desk/finder.py:465
+#: zypp_desk/finder.py:472
 msgctxt "search words"
 msgid "terminal fold repeated lines output"
 msgstr "terminal plega repetides linies sortida"
 
-#: zypp_desk/finder.py:468 zypp_desk/pages/notifysettings.py:115
+#: zypp_desk/finder.py:475 zypp_desk/pages/notifysettings.py:115
 #: zypp_desk/pages/settings_cards.py:62
 msgid "Tell me when there are updates"
 msgstr "Avisa'm quan hi hagi actualitzacions"
 
-#: zypp_desk/finder.py:469
+#: zypp_desk/finder.py:476
 msgctxt "search words"
 msgid "notify notifications tray icon updates tell"
 msgstr "avisa notificacions safata icona actualitzacions"
 
-#: zypp_desk/finder.py:472 zypp_desk/pages/notifysettings.py:142
+#: zypp_desk/finder.py:479 zypp_desk/pages/notifysettings.py:142
 #: zypp_desk/pages/settings_cards.py:85
 msgid "Show a big notice when an installation or an update ends"
 msgstr "Mostra un avís gran quan acabi una instal·lació o una actualització"
 
-#: zypp_desk/finder.py:473
+#: zypp_desk/finder.py:480
 msgctxt "search words"
 msgid "notice notification finished done end job window"
 msgstr "avis notificacio acabat fet final feina finestra"
 
-#: zypp_desk/finder.py:476 zypp_desk/pages/notifysettings.py:138
+#: zypp_desk/finder.py:483 zypp_desk/pages/notifysettings.py:138
 #: zypp_desk/pages/settings_cards.py:82
 msgid "Tell me about firmware too"
 msgstr "Avisa'm també del firmware"
 
-#: zypp_desk/finder.py:477
+#: zypp_desk/finder.py:484
 msgctxt "search words"
 msgid "firmware notify tray tell updates"
 msgstr "firmware avisa safata actualitzacions"
 
-#: zypp_desk/finder.py:480 zypp_desk/pages/appinfo.py:483
+#: zypp_desk/finder.py:487 zypp_desk/pages/appinfo.py:483
 #: zypp_desk/pages/settings_cards.py:234
 msgid "Show the screenshots and the ratings of the programs"
 msgstr "Ensenya les captures i les valoracions dels programes"
 
-#: zypp_desk/finder.py:481
+#: zypp_desk/finder.py:488
 msgctxt "search words"
 msgid "screenshots ratings reviews pictures stars"
 msgstr "captures valoracions ressenyes imatges estrelles"
 
-#: zypp_desk/finder.py:642
+#: zypp_desk/finder.py:649
 msgid "It asks for the administrator password, and nothing changes."
 msgstr "Demana la contrasenya d'administrador, i no canvia res."
 
-#: zypp_desk/finder.py:647
+#: zypp_desk/finder.py:654
 msgid "It starts at once, without a question. Nothing is installed."
 msgstr "Comença de seguida, sense preguntar. No s'instal·la res."
 
-#: zypp_desk/finder.py:651 zypp_desk/finder.py:653
+#: zypp_desk/finder.py:658 zypp_desk/finder.py:660
 msgid "Show them"
 msgstr "Mostra-ho"
 
-#: zypp_desk/finder.py:657 zypp_desk/pages/sources.py:222
+#: zypp_desk/finder.py:664 zypp_desk/pages/sources.py:222
 #: zypp_desk/pages/sources_card.py:712 zypp_desk/pages/websources.py:493
 msgid "Tidy up old versions…"
 msgstr "Neteja les versions antigues…"
 
-#: zypp_desk/finder.py:661 zypp_desk/finder.py:664
+#: zypp_desk/finder.py:668 zypp_desk/finder.py:671
 msgid "It simulates first, then asks: nothing changes until you answer."
 msgstr "Primer ho simula i després pregunta: no canvia res fins que respons."
 
-#: zypp_desk/finder.py:667 zypp_desk/pages/system.py:210
+#: zypp_desk/finder.py:674 zypp_desk/pages/system.py:210
 msgid "Find the programs to restart"
 msgstr "Busca els programes que cal reiniciar"
 
-#: zypp_desk/finder.py:668 zypp_desk/finder.py:671 zypp_desk/finder.py:673
+#: zypp_desk/finder.py:675 zypp_desk/finder.py:678 zypp_desk/finder.py:680
 msgid "It starts at once and only reads: nothing changes."
 msgstr "Comença de seguida i només llegeix: no canvia res."
 
-#: zypp_desk/finder.py:670 zypp_desk/pages/system.py:212
+#: zypp_desk/finder.py:677 zypp_desk/pages/system.py:212
 msgid "Ask if a restart is needed"
 msgstr "Pregunta si cal reiniciar"
 
-#: zypp_desk/finder.py:672 zypp_desk/pages/system.py:214
+#: zypp_desk/finder.py:679 zypp_desk/pages/system.py:214
 msgid "List the licenses"
 msgstr "Llista les llicències"
 
-#: zypp_desk/finder.py:685
+#: zypp_desk/finder.py:692
 msgid "Look after another computer…"
 msgstr "Administra un altre ordinador…"
 
-#: zypp_desk/finder.py:689 zypp_desk/pages/computer.py:244
+#: zypp_desk/finder.py:696 zypp_desk/pages/computer.py:244
 #: zypp_desk/pages/locks.py:586
 msgid "Lock a package…"
 msgstr "Bloqueja un paquet…"
 
-#: zypp_desk/finder.py:769
+#: zypp_desk/finder.py:777
 msgctxt "search words"
 msgid "install get add put remove uninstall delete update upgrade open find search look for the a program app"
 msgstr "instal·la instal·lar instal·lo posa posar afegeix afegir treu treure desinstal·la desinstal·lar esborra esborrar elimina eliminar actualitza actualitzar obre obrir busca buscar cerca cercar baixa baixar vull el la l un una programa aplicació app"
 
-#: zypp_desk/finder.py:798 zypp_desk/finder.py:824
+#: zypp_desk/finder.py:806 zypp_desk/finder.py:832
 #, python-brace-format
 msgid "Install {name}…"
 msgstr "Instal·la {name}…"
 
-#: zypp_desk/finder.py:799
+#: zypp_desk/finder.py:807
 #, python-brace-format
 msgid "Installs {name} (package {package}) from your repositories. A window says first what it needs, and asks."
 msgstr "Instal·la {name} (paquet {package}) des dels teus repositoris. Abans, una finestra diu què necessita i pregunta."
 
-#: zypp_desk/finder.py:810 zypp_desk/pages/pkgdetails.py:425
+#: zypp_desk/finder.py:818 zypp_desk/pages/pkgdetails.py:425
 msgid "The package (.rpm)…"
 msgstr "El paquet (.rpm)…"
 
-#: zypp_desk/finder.py:811 zypp_desk/pages/pkgdetails.py:426
+#: zypp_desk/finder.py:819 zypp_desk/pages/pkgdetails.py:426
 msgid "The source (.src.rpm)…"
 msgstr "El codi font (.src.rpm)…"
 
-#: zypp_desk/finder.py:816
+#: zypp_desk/finder.py:824
 #, python-brace-format
 msgid "Uninstall {name}…"
 msgstr "Desinstal·la {name}…"
 
-#: zypp_desk/finder.py:817
+#: zypp_desk/finder.py:825
 #, python-brace-format
 msgid "Uninstalls the Flatpak app {name}, after asking. Its data in your home folder stays."
 msgstr "Desinstal·la l'aplicació Flatpak {name}, després de preguntar. Les seves dades a la carpeta personal s'hi queden."
 
-#: zypp_desk/finder.py:825
+#: zypp_desk/finder.py:833
 #, python-brace-format
 msgid "Installs the Flatpak app {name} from {remote}, after asking."
 msgstr "Instal·la l'aplicació Flatpak {name} des de {remote}, després de preguntar."
 
-#: zypp_desk/finder.py:910 zypp_desk/pages/apps.py:55
+#: zypp_desk/finder.py:918 zypp_desk/pages/apps.py:55
 #: zypp_desk/pages/frame.py:33 zypp_desk/pages/system.py:1020
 #: zypp_desk/tray.py:910 zypp_desk/tray.py:911
 msgid "Settings"
 msgstr "Configuració"
 
-#: zypp_desk/finder.py:1073
+#: zypp_desk/finder.py:1081
 #, python-brace-format
 msgid "{name} (Flatpak)"
 msgstr "{name} (Flatpak)"
 
-#: zypp_desk/finder.py:1104 zypp_desk/finder.py:1120
+#: zypp_desk/finder.py:1112 zypp_desk/finder.py:1128
 msgid "are freed"
 msgstr "s'alliberen"
 
-#: zypp_desk/finder.py:1108
+#: zypp_desk/finder.py:1116
 msgid "free now on the system disk"
 msgstr "lliures ara al disc del sistema"
 
-#: zypp_desk/finder.py:1115
+#: zypp_desk/finder.py:1123
 msgid "kernel installed"
 msgid_plural "kernels installed"
 msgstr[0] "nucli instal·lat"
 msgstr[1] "nuclis instal·lats"
 
-#: zypp_desk/finder.py:1118
+#: zypp_desk/finder.py:1126
 msgid "can go"
 msgid_plural "can go"
 msgstr[0] "se'n pot anar"
@@ -2131,7 +2149,7 @@ msgstr "Actualitzat i net"
 msgid "The update went well"
 msgstr "L'actualització ha acabat bé"
 
-#: zypp_desk/finished.py:649 zypp_desk/mainwindow.py:1371
+#: zypp_desk/finished.py:649 zypp_desk/mainwindow.py:1372
 #, python-brace-format
 msgid "{name} has been installed"
 msgstr "S'ha instal·lat {name}"
@@ -2331,10 +2349,6 @@ msgstr "Acabat d'instal·lar: {package}"
 #: zypp_desk/finished.py:831
 msgid "Is it Zypp Desk's fault? Report the problem…"
 msgstr "És culpa de Zypp Desk? Informa'n…"
-
-#: zypp_desk/finished.py:832 zypp_desk/pages/help.py:215
-msgid "Opens a window with the report already started. Nothing is sent."
-msgstr "Obre una finestra amb l'avís ja començat. No s'envia res."
 
 #: zypp_desk/health.py:166
 msgid "rpm could not list the installed packages."
@@ -3023,110 +3037,110 @@ msgstr "Aquest paquet està fet per a ordinadors amb processador {arch}. El proc
 msgid "zypper's own output appears here while it works."
 msgstr "Aquí surt la sortida de zypper mentre treballa."
 
-#: zypp_desk/mainwindow.py:154
+#: zypp_desk/mainwindow.py:155
 #, python-brace-format
 msgid "⤷ Needs step {n}"
 msgstr "⤷ Necessita el pas {n}"
 
-#: zypp_desk/mainwindow.py:155
+#: zypp_desk/mainwindow.py:156
 #, python-brace-format
 msgid "⤷ Needs steps {list} and {last}"
 msgstr "⤷ Necessita els passos {list} i {last}"
 
-#: zypp_desk/mainwindow.py:176
+#: zypp_desk/mainwindow.py:177
 msgid "Take the key out of the prepared changes?"
 msgstr "Treure la clau dels canvis preparats?"
 
-#: zypp_desk/mainwindow.py:177
+#: zypp_desk/mainwindow.py:178
 msgid "Take the repository out of the prepared changes?"
 msgstr "Treure el repositori dels canvis preparats?"
 
-#: zypp_desk/mainwindow.py:178
+#: zypp_desk/mainwindow.py:179
 msgid "Take this prepared change out?"
 msgstr "Treure aquest canvi preparat?"
 
-#: zypp_desk/mainwindow.py:183
+#: zypp_desk/mainwindow.py:184
 #, python-brace-format
 msgid "Without this key, zypper will not trust the repository {repos}. These prepared changes need it:"
 msgid_plural "Without this key, zypper will not trust the repositories {repos}. These prepared changes need it:"
 msgstr[0] "Sense aquesta clau, zypper no es refiarà del repositori {repos}. Aquests canvis preparats la necessiten:"
 msgstr[1] "Sense aquesta clau, zypper no es refiarà dels repositoris {repos}. Aquests canvis preparats la necessiten:"
 
-#: zypp_desk/mainwindow.py:188
+#: zypp_desk/mainwindow.py:189
 msgid "Without this key, what it signed cannot be checked. These prepared changes need it:"
 msgstr "Sense aquesta clau, no es pot comprovar el que ha signat. Aquests canvis preparats la necessiten:"
 
-#: zypp_desk/mainwindow.py:190
+#: zypp_desk/mainwindow.py:191
 msgid "Without this repository, these prepared changes would fail:"
 msgstr "Sense aquest repositori, aquests canvis preparats fallarien:"
 
-#: zypp_desk/mainwindow.py:192
+#: zypp_desk/mainwindow.py:193
 msgid "These prepared changes need it and would fail without it:"
 msgstr "Aquests canvis preparats el necessiten, i sense ell fallarien:"
 
-#: zypp_desk/mainwindow.py:218
+#: zypp_desk/mainwindow.py:219
 msgid "Take both out"
 msgstr "Treu-los tots dos"
 
-#: zypp_desk/mainwindow.py:219
+#: zypp_desk/mainwindow.py:220
 #, python-brace-format
 msgid "Take all {n} out"
 msgid_plural "Take all {n} out"
 msgstr[0] "Treu el canvi"
 msgstr[1] "Treu els {n} canvis"
 
-#: zypp_desk/mainwindow.py:220
+#: zypp_desk/mainwindow.py:221
 msgid "Take only the key out"
 msgstr "Treu només la clau"
 
-#: zypp_desk/mainwindow.py:221
+#: zypp_desk/mainwindow.py:222
 msgid "Take only the repository out"
 msgstr "Treu només el repositori"
 
-#: zypp_desk/mainwindow.py:221
+#: zypp_desk/mainwindow.py:222
 msgid "Take only this one out"
 msgstr "Treu només aquest"
 
-#: zypp_desk/mainwindow.py:222
+#: zypp_desk/mainwindow.py:223
 msgid "Keep it prepared"
 msgstr "Deixa-ho preparat"
 
-#: zypp_desk/mainwindow.py:223
+#: zypp_desk/mainwindow.py:224
 msgid "Takes it out of the prepared changes, and what needs it too. Nothing has been done yet, so nothing is undone."
 msgstr "El treu dels canvis preparats, i també el que el necessita. Encara no s'ha fet res, i per això no es desfà res."
 
-#: zypp_desk/mainwindow.py:225
+#: zypp_desk/mainwindow.py:226
 msgid "Takes only this one out of the prepared changes. What needs it stays, and may then fail when you press “Do it now…”."
 msgstr "Només treu aquest dels canvis preparats. El que el necessita s'hi queda, i pot fallar quan premis «Fes-ho ara…»."
 
-#: zypp_desk/mainwindow.py:227
+#: zypp_desk/mainwindow.py:228
 msgid "Changes nothing: the prepared changes stay as they are."
 msgstr "No canvia res: els canvis preparats es queden com estan."
 
-#: zypp_desk/mainwindow.py:276 zypp_desk/mainwindow.py:281
+#: zypp_desk/mainwindow.py:277 zypp_desk/mainwindow.py:282
 #: zypp_desk/pages/prepared.py:554 zypp_desk/pages/prepared.py:645
 msgid "Prepared changes"
 msgstr "Canvis preparats"
 
-#: zypp_desk/mainwindow.py:286
+#: zypp_desk/mainwindow.py:287
 msgid "Nothing has changed yet. Taking out a prepared change only leaves it out: it undoes nothing."
 msgstr "Encara no ha canviat res. Treure un canvi preparat només el deixa fora: no desfà res."
 
-#: zypp_desk/mainwindow.py:299 zypp_desk/pages/prepared.py:565
+#: zypp_desk/mainwindow.py:300 zypp_desk/pages/prepared.py:565
 msgid "Take them all out"
 msgstr "Treu-los tots"
 
-#: zypp_desk/mainwindow.py:301
+#: zypp_desk/mainwindow.py:302
 msgid "Takes every change out. Nothing has been done yet, so nothing is undone."
 msgstr "Treu tots els canvis. Encara no s'ha fet res, i per tant no es desfà res."
 
-#: zypp_desk/mainwindow.py:303 zypp_desk/pages/appinfo.py:274
+#: zypp_desk/mainwindow.py:304 zypp_desk/pages/appinfo.py:274
 #: zypp_desk/pages/appinfo.py:381 zypp_desk/pages/expert.py:1147
 #: zypp_desk/pages/expert.py:1155 zypp_desk/pages/findrepo.py:550
 #: zypp_desk/pages/localrpm.py:564 zypp_desk/pages/locks.py:1106
 #: zypp_desk/pages/operations.py:223 zypp_desk/pages/plan.py:241
-#: zypp_desk/pages/remote.py:642 zypp_desk/pages/report.py:101
-#: zypp_desk/pages/scripts.py:301 zypp_desk/pages/settings_cards.py:731
+#: zypp_desk/pages/remote.py:642 zypp_desk/pages/report.py:117
+#: zypp_desk/pages/scripts.py:301 zypp_desk/pages/settings_cards.py:735
 #: zypp_desk/pages/system.py:424 zypp_desk/pages/system.py:432
 #: zypp_desk/pages/system.py:504 zypp_desk/pages/system.py:751
 #: zypp_desk/pages/system.py:752 zypp_desk/pages/twnews.py:386
@@ -3134,64 +3148,64 @@ msgstr "Treu tots els canvis. Encara no s'ha fet res, i per tant no es desfà re
 msgid "Close"
 msgstr "Tanca"
 
-#: zypp_desk/mainwindow.py:305 zypp_desk/pages/findrepo.py:551
-#: zypp_desk/pages/locks.py:1107 zypp_desk/pages/settings_cards.py:732
+#: zypp_desk/mainwindow.py:306 zypp_desk/pages/findrepo.py:551
+#: zypp_desk/pages/locks.py:1107 zypp_desk/pages/settings_cards.py:736
 msgid "Closes this window. What you prepared stays in the bar at the bottom."
 msgstr "Tanca aquesta finestra. El que has preparat es queda a la barra de baix."
 
-#: zypp_desk/mainwindow.py:308
+#: zypp_desk/mainwindow.py:309
 msgid "Asks first, then makes the prepared changes (with the administrator password)."
 msgstr "Primer pregunta i després fa els canvis preparats (amb la contrasenya d'administrador)."
 
-#: zypp_desk/mainwindow.py:364 zypp_desk/pages/prepared.py:306
+#: zypp_desk/mainwindow.py:365 zypp_desk/pages/prepared.py:306
 #: zypp_desk/pages/prepared.py:501
 msgid "No prepared changes."
 msgstr "No hi ha canvis preparats."
 
-#: zypp_desk/mainwindow.py:372
+#: zypp_desk/mainwindow.py:373
 #, python-brace-format
 msgid "▸ Show the exact commands ({n})"
 msgstr "▸ Mostra les ordres exactes ({n})"
 
-#: zypp_desk/mainwindow.py:373
+#: zypp_desk/mainwindow.py:374
 msgid "▾ Hide the exact commands"
 msgstr "▾ Amaga les ordres exactes"
 
-#: zypp_desk/mainwindow.py:409 zypp_desk/pages/prepared.py:726
+#: zypp_desk/mainwindow.py:410 zypp_desk/pages/prepared.py:726
 #: zypp_desk/pages/problems.py:331 zypp_desk/question.py:133
 #, python-brace-format
 msgid "▸ Show them ({n})"
 msgstr "▸ Mostra'ls ({n})"
 
-#: zypp_desk/mainwindow.py:409 zypp_desk/pages/drivers.py:174
+#: zypp_desk/mainwindow.py:410 zypp_desk/pages/drivers.py:174
 #: zypp_desk/pages/prepared.py:726 zypp_desk/pages/problems.py:331
 #: zypp_desk/question.py:133
 msgid "▾ Hide them"
 msgstr "▾ Amaga'ls"
 
-#: zypp_desk/mainwindow.py:414
+#: zypp_desk/mainwindow.py:415
 msgid "✕ Take it out"
 msgstr "✕ Treu-lo"
 
-#: zypp_desk/mainwindow.py:414
+#: zypp_desk/mainwindow.py:415
 msgid "✕ Take them out"
 msgstr "✕ Treu-los"
 
-#: zypp_desk/mainwindow.py:415 zypp_desk/pages/prepared.py:133
+#: zypp_desk/mainwindow.py:416 zypp_desk/pages/prepared.py:133
 #: zypp_desk/pages/prepared.py:477 zypp_desk/pages/prepared.py:747
 msgid "Takes it out of the prepared changes. Nothing has been done yet, so nothing is undone."
 msgstr "El treu dels canvis preparats. Encara no s'ha fet res, i per tant no es desfà res."
 
-#: zypp_desk/mainwindow.py:466
+#: zypp_desk/mainwindow.py:467
 msgid "from afar"
 msgstr "a distància"
 
-#: zypp_desk/mainwindow.py:1041 zypp_desk/pages/repos.py:1508
+#: zypp_desk/mainwindow.py:1042 zypp_desk/pages/repos.py:1508
 #, python-brace-format
 msgid "This part is not available: {error}"
 msgstr "Aquesta part no està disponible: {error}"
 
-#: zypp_desk/mainwindow.py:1118 zypp_desk/pages/donow.py:38
+#: zypp_desk/mainwindow.py:1119 zypp_desk/pages/donow.py:38
 #: zypp_desk/pages/updates.py:1354 zypp_desk/pages/updates.py:1368
 #: zypp_desk/pages/updates.py:1544 zypp_desk/pages/updates.py:1769
 #: zypp_desk/pages/updates.py:1792 zypp_desk/pages/updates.py:2347
@@ -3202,361 +3216,361 @@ msgstr "Aquesta part no està disponible: {error}"
 msgid "Wait until the current command finishes."
 msgstr "Espera que acabi l'ordre que s'està executant."
 
-#: zypp_desk/mainwindow.py:1144 zypp_desk/mainwindow.py:1145
+#: zypp_desk/mainwindow.py:1145 zypp_desk/mainwindow.py:1146
 msgid "Reading the list of installed packages before the change…"
 msgstr "Llegint la llista de paquets instal·lats abans del canvi…"
 
-#: zypp_desk/mainwindow.py:1171 zypp_desk/runner.py:648 zypp_desk/runner.py:970
+#: zypp_desk/mainwindow.py:1172 zypp_desk/runner.py:648 zypp_desk/runner.py:970
 #, python-brace-format
 msgid "Not run (stopped): {cmd}"
 msgstr "No s'ha executat (aturat): {cmd}"
 
-#: zypp_desk/mainwindow.py:1208
+#: zypp_desk/mainwindow.py:1209
 msgid "Finished."
 msgstr "Acabat."
 
-#: zypp_desk/mainwindow.py:1210
+#: zypp_desk/mainwindow.py:1211
 msgid "Stopped as you asked: nothing ran."
 msgstr "Aturat com has demanat: no s'ha executat res."
 
-#: zypp_desk/mainwindow.py:1212
+#: zypp_desk/mainwindow.py:1213
 msgid "Stopped as you asked: the steps after it did not run."
 msgstr "Aturat com has demanat: els passos següents no s'han executat."
 
-#: zypp_desk/mainwindow.py:1214
+#: zypp_desk/mainwindow.py:1215
 msgid "Finished with errors."
 msgstr "Acabat amb errors."
 
-#: zypp_desk/mainwindow.py:1359
+#: zypp_desk/mainwindow.py:1360
 msgid "Opens the list of Zypp Desk's changes, with “Undo…”."
 msgstr "Obre la llista de canvis de Zypp Desk, amb «Desfés…»."
 
-#: zypp_desk/mainwindow.py:1359 zypp_desk/pages/history.py:1078
+#: zypp_desk/mainwindow.py:1360 zypp_desk/pages/history.py:1078
 #: zypp_desk/pages/operations.py:128
 msgid "Show what it did"
 msgstr "Mostra què ha fet"
 
-#: zypp_desk/mainwindow.py:1362 zypp_desk/pages/frame.py:450
+#: zypp_desk/mainwindow.py:1363 zypp_desk/pages/frame.py:450
 msgid "Show the terminal"
 msgstr "Mostra el terminal"
 
-#: zypp_desk/mainwindow.py:1362
+#: zypp_desk/mainwindow.py:1363
 msgid "Shows the terminal, with everything that was said while it ran."
 msgstr "Ensenya el terminal, amb tot el que s'ha dit mentre treballava."
 
-#: zypp_desk/mainwindow.py:1367 zypp_desk/pages/computer.py:615
+#: zypp_desk/mainwindow.py:1368 zypp_desk/pages/computer.py:615
 msgid "Opens Plasma's restart window, which asks you first. Nothing restarts from here."
 msgstr "Obre la finestra de reiniciar del Plasma, que primer et pregunta. Des d'aquí no es reinicia res."
 
-#: zypp_desk/mainwindow.py:1367 zypp_desk/pages/computer.py:614
+#: zypp_desk/mainwindow.py:1368 zypp_desk/pages/computer.py:614
 msgid "Restart now…"
 msgstr "Reinicia ara…"
 
-#: zypp_desk/mainwindow.py:1369
+#: zypp_desk/mainwindow.py:1370
 msgid "Closes this notice."
 msgstr "Tanca l'avís."
 
-#: zypp_desk/mainwindow.py:1369 zypp_desk/pages/donow.py:37
+#: zypp_desk/mainwindow.py:1370 zypp_desk/pages/donow.py:37
 #: zypp_desk/pages/donow.py:39 zypp_desk/pages/donow.py:52
 #: zypp_desk/pages/donow.py:53 zypp_desk/pages/donow.py:140
 #: zypp_desk/pages/donow.py:143 zypp_desk/pages/mirrorsdlg.py:101
 msgid "OK"
 msgstr "D'acord"
 
-#: zypp_desk/mainwindow.py:1427
+#: zypp_desk/mainwindow.py:1453
 #, python-brace-format
 msgid "Zypp Desk {new} is installed now, but this window is still {old}. Close the window and open it again to use the new version."
 msgstr "Ara hi ha instal·lat Zypp Desk {new}, però aquesta finestra encara és la {old}. Tanca la finestra i torna-la a obrir per fer servir la versió nova."
 
-#: zypp_desk/mainwindow.py:1439 zypp_desk/pages/prepared.py:499
+#: zypp_desk/mainwindow.py:1465 zypp_desk/pages/prepared.py:499
 msgid "Working…"
 msgstr "Treballant…"
 
-#: zypp_desk/mainwindow.py:1443 zypp_desk/mainwindow.py:2007
+#: zypp_desk/mainwindow.py:1469 zypp_desk/mainwindow.py:2033
 msgid "Package manager free"
 msgstr "Gestor de paquets disponible"
 
-#: zypp_desk/mainwindow.py:1475 zypp_desk/mainwindow.py:1479
-#: zypp_desk/mainwindow.py:1487
+#: zypp_desk/mainwindow.py:1501 zypp_desk/mainwindow.py:1505
+#: zypp_desk/mainwindow.py:1513
 msgid "Stopping…"
 msgstr "Aturant…"
 
-#: zypp_desk/mainwindow.py:1489
+#: zypp_desk/mainwindow.py:1515
 msgid "This command cannot be interrupted safely: it ends, and nothing after it runs."
 msgstr "Aquesta ordre no es pot interrompre sense risc: s'acabarà, i després no s'executarà res més."
 
-#: zypp_desk/mainwindow.py:1491
+#: zypp_desk/mainwindow.py:1517
 msgid "Stopping: this step has not started, and it will not run. If the password is being asked, you can cancel it."
 msgstr "Aturant: aquest pas no ha començat, i no s'executarà. Si t'està demanant la contrasenya, la pots cancel·lar."
 
-#: zypp_desk/mainwindow.py:1494
+#: zypp_desk/mainwindow.py:1520
 msgid "Stopping: zypper finishes the package it is on and does no more."
 msgstr "Aturant: zypper acaba el paquet que té entre mans i no en fa cap més."
 
-#: zypp_desk/mainwindow.py:1496 zypp_desk/pages/updates.py:1909
+#: zypp_desk/mainwindow.py:1522 zypp_desk/pages/updates.py:1909
 msgid "Stopping: the command ends as soon as it can, and nothing after it runs."
 msgstr "Aturant: l'ordre acaba tan aviat com pot, i després no s'executa res més."
 
-#: zypp_desk/mainwindow.py:1536
+#: zypp_desk/mainwindow.py:1562
 #, python-brace-format
 msgid "{names} is no longer installed: it left the prepared changes."
 msgid_plural "{names} are no longer installed: they left the prepared changes."
 msgstr[0] "{names} ja no està instal·lat: ha sortit dels canvis preparats."
 msgstr[1] "{names} ja no estan instal·lats: han sortit dels canvis preparats."
 
-#: zypp_desk/mainwindow.py:1550
+#: zypp_desk/mainwindow.py:1576
 #, python-brace-format
 msgid "Not simulated, because their repository is only added or enabled when you press “Do it now…”: {list}"
 msgstr "No s'ha simulat, perquè el seu repositori només s'afegirà o s'activarà quan premis «Fes-ho ara…»: {list}"
 
-#: zypp_desk/mainwindow.py:1554
+#: zypp_desk/mainwindow.py:1580
 msgid "Simulate the prepared changes"
 msgstr "Simula els canvis preparats"
 
-#: zypp_desk/mainwindow.py:1555
+#: zypp_desk/mainwindow.py:1581
 msgid "Changes to repositories, signing keys, locks, languages, zypp.conf, Flatpak apps and firmware cannot be simulated. These commands will run:"
 msgstr "Els canvis de repositoris, claus de signatura, bloquejos, llengües, zypp.conf, aplicacions Flatpak i firmware no es poden simular. S'executaran aquestes ordres:"
 
-#: zypp_desk/mainwindow.py:1558
+#: zypp_desk/mainwindow.py:1584
 msgid "Simulation of the prepared changes"
 msgstr "Simulació dels canvis preparats"
 
-#: zypp_desk/mainwindow.py:1593 zypp_desk/pages/updates.py:1727
+#: zypp_desk/mainwindow.py:1619 zypp_desk/pages/updates.py:1727
 #: zypp_desk/simulation.py:172 zypp_desk/simulation.py:759
 #, python-brace-format
 msgid "Problem: {text}"
 msgstr "Problema: {text}"
 
-#: zypp_desk/mainwindow.py:1595
+#: zypp_desk/mainwindow.py:1621
 msgid "A lock or an unlock you choose runs at once (a simulation only knows the locks that exist); the rest is prepared."
 msgstr "Si tries un bloqueig o un desbloqueig, s'aplica de seguida (una simulació només coneix els bloquejos que ja existeixen); la resta queda preparada."
 
-#: zypp_desk/mainwindow.py:1612
+#: zypp_desk/mainwindow.py:1638
 #, python-brace-format
 msgid "{n} removal taken out of the prepared changes: nothing will be removed."
 msgid_plural "{n} removals taken out of the prepared changes: nothing will be removed."
 msgstr[0] "S'ha tret {n} desinstal·lació dels canvis preparats: no es traurà res."
 msgstr[1] "S'han tret {n} desinstal·lacions dels canvis preparats: no es traurà res."
 
-#: zypp_desk/mainwindow.py:1657 zypp_desk/mainwindow.py:1680
+#: zypp_desk/mainwindow.py:1683 zypp_desk/mainwindow.py:1706
 #: zypp_desk/pages/problems.py:478 zypp_desk/pages/problems.py:977
 msgid "Choose a solution"
 msgstr "Tria una solució"
 
-#: zypp_desk/mainwindow.py:1667
+#: zypp_desk/mainwindow.py:1693
 msgid "an upgrade is not prepared first, so these changes are made now."
 msgstr "una actualització de tot el sistema no es prepara abans, i per això aquests canvis es fan ara."
 
-#: zypp_desk/mainwindow.py:1668
+#: zypp_desk/mainwindow.py:1694
 msgid "locks and unlocks are made now, not prepared, because a simulation only knows the locks that exist."
 msgstr "els bloquejos i els desbloquejos es fan ara, no es preparen, perquè una simulació només coneix els bloquejos que ja existeixen."
 
-#: zypp_desk/mainwindow.py:1671
+#: zypp_desk/mainwindow.py:1697
 msgid "The other choices are prepared."
 msgstr "Les altres opcions han quedat preparades."
 
-#: zypp_desk/mainwindow.py:1675 zypp_desk/pages/problems.py:713
+#: zypp_desk/mainwindow.py:1701 zypp_desk/pages/problems.py:713
 msgid "You can unlock it later in Computer › Locks."
 msgid_plural "You can unlock them later in Computer › Locks."
 msgstr[0] "Més endavant el pots desbloquejar a Ordinador › Bloquejos."
 msgstr[1] "Més endavant els pots desbloquejar a Ordinador › Bloquejos."
 
-#: zypp_desk/mainwindow.py:1677
+#: zypp_desk/mainwindow.py:1703
 msgid "Do this now, then simulate again?"
 msgstr "Fer això ara i tornar a simular?"
 
-#: zypp_desk/mainwindow.py:1677
+#: zypp_desk/mainwindow.py:1703
 msgid "Zypp Desk will do this now, then simulate again:"
 msgstr "Zypp Desk farà això ara i després tornarà a simular:"
 
-#: zypp_desk/mainwindow.py:1679
+#: zypp_desk/mainwindow.py:1705
 msgid "Do this now?"
 msgstr "Fer això ara?"
 
-#: zypp_desk/mainwindow.py:1679
+#: zypp_desk/mainwindow.py:1705
 msgid "Zypp Desk will do this now:"
 msgstr "Zypp Desk farà això ara:"
 
-#: zypp_desk/mainwindow.py:1680
+#: zypp_desk/mainwindow.py:1706
 msgid "Yes, do it now"
 msgstr "Sí, fes-ho ara"
 
-#: zypp_desk/mainwindow.py:1711
+#: zypp_desk/mainwindow.py:1737
 msgid "The prepared changes remove packages: they are simulated first, so that you see everything that would be removed."
 msgstr "Els canvis preparats treuen paquets: primer se simulen, perquè vegis tot el que es trauria."
 
-#: zypp_desk/mainwindow.py:1721
+#: zypp_desk/mainwindow.py:1747
 msgid "before doing the prepared changes"
 msgstr "abans de fer els canvis preparats"
 
-#: zypp_desk/mainwindow.py:1731
+#: zypp_desk/mainwindow.py:1757
 msgid "Doing the prepared changes"
 msgstr "Fent els canvis preparats"
 
-#: zypp_desk/mainwindow.py:1747
+#: zypp_desk/mainwindow.py:1773
 msgid "Something was prepared or taken out after the simulation: this is what is prepared now."
 msgstr "Després de la simulació s'ha preparat o tret algun canvi: això és el que hi ha preparat ara."
 
-#: zypp_desk/mainwindow.py:1750
+#: zypp_desk/mainwindow.py:1776
 msgid "Something was prepared or taken out while the question was open: this is what is prepared now."
 msgstr "Mentre la pregunta era oberta s'ha preparat o tret algun canvi: això és el que hi ha preparat ara."
 
-#: zypp_desk/mainwindow.py:1754
+#: zypp_desk/mainwindow.py:1780
 msgid "it is what you prepared."
 msgstr "és el que has preparat."
 
-#: zypp_desk/mainwindow.py:1756
+#: zypp_desk/mainwindow.py:1782
 msgid "If a step fails, Zypp Desk stops there: what was done stays done, and the rest stays prepared."
 msgstr "Si un pas falla, Zypp Desk s'atura allà: el que ja s'ha fet queda fet, i la resta es queda preparada."
 
-#: zypp_desk/mainwindow.py:1759
+#: zypp_desk/mainwindow.py:1785
 msgid "If it fails, it stays prepared."
 msgstr "Si falla, es queda preparat."
 
-#: zypp_desk/mainwindow.py:1761
+#: zypp_desk/mainwindow.py:1787
 msgid "“Simulate”, in the bar at the bottom, shows first what else zypper would install or remove with these changes."
 msgstr "«Simula-ho», a la barra de baix, et mostra abans què més instal·laria o trauria zypper amb aquests canvis."
 
-#: zypp_desk/mainwindow.py:1764
+#: zypp_desk/mainwindow.py:1790
 msgid "Before downloading, Zypp Desk tests the servers for a few seconds and does not use the slow ones for this download (Settings › Downloads)."
 msgstr "Abans de baixar, Zypp Desk prova els servidors uns segons i no fa servir els lents en aquesta baixada (Configuració › Baixades)."
 
-#: zypp_desk/mainwindow.py:1771
+#: zypp_desk/mainwindow.py:1797
 #, python-brace-format
 msgid "Without the repository “{name}”, Leap is not updated."
 msgstr "Sense el repositori «{name}», Leap no s'actualitza."
 
-#: zypp_desk/mainwindow.py:1772
+#: zypp_desk/mainwindow.py:1798
 #, python-brace-format
 msgid "Without the repository “{name}”, Slowroll is not updated."
 msgstr "Sense el repositori «{name}», Slowroll no s'actualitza."
 
-#: zypp_desk/mainwindow.py:1773
+#: zypp_desk/mainwindow.py:1799
 #, python-brace-format
 msgid "Without the repository “{name}”, Tumbleweed is not updated."
 msgstr "Sense el repositori «{name}», Tumbleweed no s'actualitza."
 
-#: zypp_desk/mainwindow.py:1778
+#: zypp_desk/mainwindow.py:1804
 #, python-brace-format
 msgid "This file is not signed, so nothing can check who made it: {files}."
 msgid_plural "These files are not signed, so nothing can check who made them: {files}."
 msgstr[0] "Aquest fitxer no està signat, i per això res no pot comprovar qui l'ha fet: {files}."
 msgstr[1] "Aquests fitxers no estan signats, i per això res no pot comprovar qui els ha fet: {files}."
 
-#: zypp_desk/mainwindow.py:1782
+#: zypp_desk/mainwindow.py:1808
 msgid "Keep the computer plugged in and do not turn it off while the firmware is updated."
 msgstr "Deixa l'ordinador endollat i no l'apaguis mentre s'actualitza el firmware."
 
-#: zypp_desk/mainwindow.py:1794
+#: zypp_desk/mainwindow.py:1820
 #, python-brace-format
 msgid "It will ask for the administrator password up to {n} time: some of these changes need it every time."
 msgid_plural "It will ask for the administrator password up to {n} times: some of these changes need it every time."
 msgstr[0] "Demanarà la contrasenya d'administrador fins a {n} vegada: alguns d'aquests canvis la necessiten cada vegada."
 msgstr[1] "Demanarà la contrasenya d'administrador fins a {n} vegades: alguns d'aquests canvis la necessiten cada vegada."
 
-#: zypp_desk/mainwindow.py:1802
+#: zypp_desk/mainwindow.py:1828
 #, python-brace-format
 msgid "It is done on {computer}, not on this computer: the command goes there over SSH."
 msgid_plural "They are done on {computer}, not on this computer: the commands go there over SSH."
 msgstr[0] "Es fa a {computer}, no en aquest ordinador: l'ordre hi va per SSH."
 msgstr[1] "Es fan a {computer}, no en aquest ordinador: les ordres hi van per SSH."
 
-#: zypp_desk/mainwindow.py:1806
+#: zypp_desk/mainwindow.py:1832
 #, python-brace-format
 msgid "Make this change to {computer}?"
 msgid_plural "Make these {n} changes to {computer}?"
 msgstr[0] "Fer aquest canvi a {computer}?"
 msgstr[1] "Fer aquests {n} canvis a {computer}?"
 
-#: zypp_desk/mainwindow.py:1808
+#: zypp_desk/mainwindow.py:1834
 #, python-brace-format
 msgid "Yes, make the change on {computer}"
 msgid_plural "Yes, make the {n} changes on {computer}"
 msgstr[0] "Sí, fes el canvi a {computer}"
 msgstr[1] "Sí, fes els {n} canvis a {computer}"
 
-#: zypp_desk/mainwindow.py:1810 zypp_desk/mainwindow.py:1825
-#: zypp_desk/mainwindow.py:1899 zypp_desk/mainwindow.py:1903
+#: zypp_desk/mainwindow.py:1836 zypp_desk/mainwindow.py:1851
+#: zypp_desk/mainwindow.py:1925 zypp_desk/mainwindow.py:1929
 #: zypp_desk/simulation.py:939
 msgid "Do it now"
 msgstr "Fes-ho ara"
 
-#: zypp_desk/mainwindow.py:1811 zypp_desk/mainwindow.py:1826
+#: zypp_desk/mainwindow.py:1837 zypp_desk/mainwindow.py:1852
 msgid "Zypp Desk will do this, in this order:"
 msgstr "Zypp Desk farà això, en aquest ordre:"
 
-#: zypp_desk/mainwindow.py:1811 zypp_desk/mainwindow.py:1826
+#: zypp_desk/mainwindow.py:1837 zypp_desk/mainwindow.py:1852
 msgid "Zypp Desk will do this:"
 msgstr "Zypp Desk farà això:"
 
-#: zypp_desk/mainwindow.py:1815
+#: zypp_desk/mainwindow.py:1841
 #, python-brace-format
 msgid "The command it will use on {computer}:"
 msgid_plural "The commands it will use on {computer}, in this order:"
 msgstr[0] "L'ordre que farà servir a {computer}:"
 msgstr[1] "Les ordres que farà servir a {computer}, en aquest ordre:"
 
-#: zypp_desk/mainwindow.py:1818 zypp_desk/pages/history.py:386
+#: zypp_desk/mainwindow.py:1844 zypp_desk/pages/history.py:386
 #, python-brace-format
 msgid "It will ask for the root password of {computer}."
 msgstr "Demanarà la contrasenya de root de l'ordinador {computer}."
 
-#: zypp_desk/mainwindow.py:1819
+#: zypp_desk/mainwindow.py:1845
 #, python-brace-format
 msgid "It will ask for the root password of {computer} up to {n} time."
 msgid_plural "It will ask for the root password of {computer} up to {n} times."
 msgstr[0] "Demanarà la contrasenya de root de {computer} fins a {n} vegada."
 msgstr[1] "Demanarà la contrasenya de root de {computer} fins a {n} vegades."
 
-#: zypp_desk/mainwindow.py:1823
+#: zypp_desk/mainwindow.py:1849
 #, python-brace-format
 msgid "Make this change to the computer?"
 msgid_plural "Make these {n} changes to the computer?"
 msgstr[0] "Fer aquest canvi a l'ordinador?"
 msgstr[1] "Fer aquests {n} canvis a l'ordinador?"
 
-#: zypp_desk/mainwindow.py:1824
+#: zypp_desk/mainwindow.py:1850
 #, python-brace-format
 msgid "Yes, make the change"
 msgid_plural "Yes, make the {n} changes"
 msgstr[0] "Sí, fes el canvi"
 msgstr[1] "Sí, fes els {n} canvis"
 
-#: zypp_desk/mainwindow.py:1899
+#: zypp_desk/mainwindow.py:1925
 #, python-brace-format
 msgid "{file} cannot be read any more: {error}"
 msgstr "Ja no es pot llegir {file}: {error}"
 
-#: zypp_desk/mainwindow.py:1903 zypp_desk/runner.py:106
+#: zypp_desk/mainwindow.py:1929 zypp_desk/runner.py:106
 #, python-brace-format
 msgid "{file} changed after it was checked, so it is not installed. Take it out of the prepared changes and download it again."
 msgstr "{file} ha canviat després de comprovar-lo, i per això no s'instal·la. Treu-lo dels canvis preparats i torna'l a baixar."
 
-#: zypp_desk/mainwindow.py:1945
+#: zypp_desk/mainwindow.py:1971
 #, python-brace-format
 msgid "{file} could not be copied to {folder}: {error}"
 msgstr "No s'ha pogut copiar {file} a {folder}: {error}"
 
-#: zypp_desk/mainwindow.py:1952
+#: zypp_desk/mainwindow.py:1978
 #, python-brace-format
 msgid "{file} could not be moved to {folder}: {error}"
 msgstr "No s'ha pogut moure {file} a {folder}: {error}"
 
-#: zypp_desk/mainwindow.py:2006
+#: zypp_desk/mainwindow.py:2032
 #, python-brace-format
 msgid "Package manager in use by {proc}"
 msgstr "Gestor de paquets ocupat per {proc}"
 
-#: zypp_desk/mainwindow.py:2010 zypp_desk/pages/home.py:575
+#: zypp_desk/mainwindow.py:2036 zypp_desk/pages/home.py:575
 msgid "No restart needed"
 msgstr "No cal reiniciar"
 
-#: zypp_desk/mainwindow.py:2010 zypp_desk/pages/home.py:575
+#: zypp_desk/mainwindow.py:2036 zypp_desk/pages/home.py:575
 #: zypp_desk/tray.py:945 zypp_desk/tray.py:1347
 msgid "Restart needed"
 msgstr "Cal reiniciar"
 
-#: zypp_desk/mainwindow.py:2011 zypp_desk/pages/home.py:555
+#: zypp_desk/mainwindow.py:2037 zypp_desk/pages/home.py:555
 #: zypp_desk/pages/home.py:569
 #, python-brace-format
 msgid "{n} repository enabled"
@@ -3564,76 +3578,76 @@ msgid_plural "{n} repositories enabled"
 msgstr[0] "{n} repositori actiu"
 msgstr[1] "{n} repositoris actius"
 
-#: zypp_desk/mainwindow.py:2013
+#: zypp_desk/mainwindow.py:2039
 #, python-brace-format
 msgid "Open the window again for {version}"
 msgstr "Torna a obrir la finestra per a la versió {version}"
 
-#: zypp_desk/mainwindow.py:2020 zypp_desk/mainwindow.py:2050
+#: zypp_desk/mainwindow.py:2046 zypp_desk/mainwindow.py:2076
 msgid "older than 0.4.1"
 msgstr "anterior a la 0.4.1"
 
-#: zypp_desk/mainwindow.py:2022
+#: zypp_desk/mainwindow.py:2048
 msgid "Run install.sh from the source folder again."
 msgstr "Torna a executar install.sh des de la carpeta del codi."
 
-#: zypp_desk/mainwindow.py:2024
+#: zypp_desk/mainwindow.py:2050
 msgid "Update the zypp-desk package."
 msgstr "Actualitza el paquet zypp-desk."
 
-#: zypp_desk/mainwindow.py:2025
+#: zypp_desk/mainwindow.py:2051
 #, python-brace-format
 msgid "The helper that runs zypper as root ({path}) is from another version of Zypp Desk: helper {found}, window {version}. Some changes will fail until both match."
 msgstr "L'ajudant que executa zypper com a root ({path}) és d'una altra versió de Zypp Desk: ajudant {found}, finestra {version}. Alguns canvis fallaran fins que no coincideixin totes dues versions."
 
-#: zypp_desk/mainwindow.py:2031
+#: zypp_desk/mainwindow.py:2057
 msgid "The helper that runs zypper as root is not installed, so the window can search and show information but cannot change anything yet. Run install.sh from the source folder."
 msgstr "L'ajudant que executa zypper com a root no està instal·lat. Per això la finestra pot cercar i mostrar informació, però encara no pot canviar res. Executa install.sh des de la carpeta del codi."
 
-#: zypp_desk/mainwindow.py:2042
+#: zypp_desk/mainwindow.py:2068
 #, python-brace-format
 msgid "Zypp Desk is not installed on {computer}, so this window can show what it has but cannot change anything: its administrator commands go through Zypp Desk's helper there."
 msgstr "Zypp Desk no està instal·lat a {computer}: aquesta finestra pot ensenyar què hi ha, però no hi pot canviar res, perquè les ordres d'administrador passen per l'ajudant de Zypp Desk d'allà."
 
-#: zypp_desk/mainwindow.py:2047
+#: zypp_desk/mainwindow.py:2073
 #, python-brace-format
 msgid "{computer} has Zypp Desk {theirs}, and this window is {ours}. Some changes may fail until both have the same version: update the zypp-desk package on both computers."
 msgstr "{computer} té el Zypp Desk {theirs}, i aquesta finestra és la {ours}. Alguns canvis poden fallar fins que tots dos tinguin la mateixa versió: actualitza el paquet zypp-desk als dos ordinadors."
 
-#: zypp_desk/mainwindow.py:2099
+#: zypp_desk/mainwindow.py:2125
 #, python-brace-format
-msgid "Root mode open: from now on, {until}."
-msgstr "Mode root obert: a partir d'ara, {until}."
+msgid "From now on, {until}."
+msgstr "A partir d'ara, {until}."
 
-#: zypp_desk/mainwindow.py:2100
+#: zypp_desk/mainwindow.py:2126
 msgid "Root mode closed: the next change asks for the password again."
 msgstr "Mode root tancat: el pròxim canvi tornarà a demanar la contrasenya."
 
-#: zypp_desk/mainwindow.py:2168
+#: zypp_desk/mainwindow.py:2192
 msgid "Close the window?"
-msgstr "Vols tancar la finestra?"
+msgstr "Tancar la finestra?"
 
-#: zypp_desk/mainwindow.py:2170
+#: zypp_desk/mainwindow.py:2194
 msgid "Keep the window open"
 msgstr "Deixa la finestra oberta"
 
-#: zypp_desk/mainwindow.py:2171
+#: zypp_desk/mainwindow.py:2195
 msgid "Close the window"
 msgstr "Tanca la finestra"
 
-#: zypp_desk/mainwindow.py:2182
+#: zypp_desk/mainwindow.py:2206
 msgid "The update has not ended yet. Wait until it ends, or stop it with “Stop now”, before closing the window."
 msgstr "L'actualització encara no ha acabat. Espera que acabi, o atura-la amb «Atura ara», abans de tancar la finestra."
 
-#: zypp_desk/mainwindow.py:2188
+#: zypp_desk/mainwindow.py:2212
 msgid "zypper is still working. Wait until it finishes before closing the window."
 msgstr "zypper encara treballa. Espera que acabi abans de tancar la finestra."
 
-#: zypp_desk/mainwindow.py:2194
+#: zypp_desk/mainwindow.py:2218
 msgid "A program from the web is still downloading. Close anyway? The download stops and nothing is prepared."
 msgstr "Encara s'està baixant un programa de la web. Vols tancar igualment? La baixada s'atura i no es prepara res."
 
-#: zypp_desk/mainwindow.py:2199
+#: zypp_desk/mainwindow.py:2223
 #, python-brace-format
 msgid "There are prepared changes for {computer} that were not done. Close anyway? They are not made."
 msgstr "Hi ha canvis preparats per a {computer} que no s'han fet. Vols tancar igualment? No es faran."
@@ -6797,7 +6811,7 @@ msgid "Prepares adding the language in the bar at the bottom; nothing changes un
 msgstr "Prepara afegir la llengua a la barra de baix; no canvia res fins que el confirmes."
 
 #: zypp_desk/pages/computer.py:876 zypp_desk/pages/findpanel.py:42
-#: zypp_desk/pages/markbar.py:29 zypp_desk/pages/settings_cards.py:729
+#: zypp_desk/pages/markbar.py:29 zypp_desk/pages/settings_cards.py:733
 #: zypp_desk/pages/sources_card.py:28
 msgid "Each button prepares the change in the bar at the bottom; nothing changes until you confirm it."
 msgstr "Cada botó prepara el canvi a la barra de baix; no canvia res fins que el confirmes."
@@ -9121,7 +9135,7 @@ msgstr "Preparat a la barra de baix: el repositori {project}."
 #: zypp_desk/pages/findrepo.py:1640
 #, python-brace-format
 msgid "Add the repository {project} ({chroot}) and install {name} from it?"
-msgstr "Vols afegir el repositori {project} ({chroot}) i instal·lar-ne {name}?"
+msgstr "Afegir el repositori {project} ({chroot}) i instal·lar-ne {name}?"
 
 #: zypp_desk/pages/findrepo.py:1641 zypp_desk/pages/findrepo.py:1973
 #: zypp_desk/pages/localrpm.py:598
@@ -10023,10 +10037,6 @@ msgstr "Obre el web"
 #, python-brace-format
 msgid "Opens Zypp Desk's page in your web browser: {url}"
 msgstr "Obre la pàgina de Zypp Desk al navegador web: {url}"
-
-#: zypp_desk/pages/help.py:214
-msgid "Report a problem…"
-msgstr "Informa d'un problema…"
 
 #: zypp_desk/pages/help.py:217
 msgid "Read the license…"
@@ -11094,7 +11104,7 @@ msgstr "Desfés aquest canvi"
 #: zypp_desk/pages/history.py:2069
 #, python-brace-format
 msgid "Undo “{title}”?"
-msgstr "Vols desfer «{title}»?"
+msgstr "Desfer «{title}»?"
 
 #: zypp_desk/pages/history.py:2070
 msgid "Undo the change"
@@ -11140,7 +11150,7 @@ msgstr "snapper l'ha posada per defecte. Reinicia l'ordinador per acabar."
 #: zypp_desk/pages/history.py:2129
 #, python-brace-format
 msgid "Keep snapshot #{n}?"
-msgstr "Vols conservar la instantània #{n}?"
+msgstr "Conservar la instantània #{n}?"
 
 #: zypp_desk/pages/history.py:2129 zypp_desk/pages/history.py:2150
 msgid "Keep this snapshot"
@@ -11662,8 +11672,8 @@ msgstr[1] "Prepara a la barra de baix l'esborrament de les {n} claus (rpmkeys --
 #, python-brace-format
 msgid "Delete {n} key that no repository uses and that signed none of your packages?"
 msgid_plural "Delete these {n} keys that no repository uses and that signed none of your packages?"
-msgstr[0] "Vols esborrar {n} clau que no fa servir cap repositori i que no ha signat cap dels teus paquets?"
-msgstr[1] "Vols esborrar aquestes {n} claus que no fa servir cap repositori i que no han signat cap dels teus paquets?"
+msgstr[0] "Esborrar {n} clau que no fa servir cap repositori i que no ha signat cap dels teus paquets?"
+msgstr[1] "Esborrar aquestes {n} claus que no fa servir cap repositori i que no han signat cap dels teus paquets?"
 
 #: zypp_desk/pages/keys.py:668
 msgid "Delete the unused keys"
@@ -12408,7 +12418,7 @@ msgid "Needs"
 msgstr "Necessita"
 
 #: zypp_desk/pages/localrpm.py:922 zypp_desk/pages/notifysettings.py:295
-#: zypp_desk/pages/repotools.py:362 zypp_desk/pages/settings_cards.py:388
+#: zypp_desk/pages/repotools.py:362 zypp_desk/pages/settings_cards.py:392
 #: zypp_desk/question.py:220
 msgid "The commands it will use, in this order:"
 msgstr "Les ordres que farà servir, en aquest ordre:"
@@ -13071,7 +13081,7 @@ msgid "AppImages, web apps, programs with their own installer: they cannot be in
 msgstr "AppImages, aplicacions web, programes amb instal·lador propi: no es poden instal·lar automàticament."
 
 #: zypp_desk/pages/migrate.py:125 zypp_desk/pages/migrate.py:213
-#: zypp_desk/pages/settings_cards.py:684
+#: zypp_desk/pages/settings_cards.py:688
 msgid "Move to another computer"
 msgstr "Canvia d'ordinador"
 
@@ -13543,7 +13553,7 @@ msgstr "Copia la llista"
 msgid "Copy the list of what to do by hand to the clipboard, to keep it somewhere"
 msgstr "Copia al porta-retalls la llista del que cal fer a mà, per guardar-la en algun lloc"
 
-#: zypp_desk/pages/migrate.py:672 zypp_desk/pages/report.py:152
+#: zypp_desk/pages/migrate.py:672 zypp_desk/pages/report.py:170
 msgid "Copied ✓"
 msgstr "Copiada ✓"
 
@@ -13773,7 +13783,7 @@ msgid "In this download"
 msgstr "En aquesta baixada"
 
 #: zypp_desk/pages/mirrorsdlg.py:171 zypp_desk/pages/mirrorsdlg.py:337
-#: zypp_desk/pages/settings_cards.py:468
+#: zypp_desk/pages/settings_cards.py:472
 msgid "all of them used"
 msgstr "es fan servir tots"
 
@@ -13796,20 +13806,20 @@ msgid "The minimum speed is only for that download too: a server that stays slow
 msgstr "La velocitat mínima també és només per a aquella baixada: un servidor que va més a poc a poc durant un minut es deixa pel següent, i si tots hi van, Zypp Desk torna a baixar sense mínim."
 
 #: zypp_desk/pages/mirrorsdlg.py:249 zypp_desk/pages/mirrorsdlg.py:351
-#: zypp_desk/pages/settings_cards.py:518
+#: zypp_desk/pages/settings_cards.py:522
 msgid "Testing…"
 msgstr "Provant…"
 
 #: zypp_desk/pages/mirrorsdlg.py:251 zypp_desk/pages/mirrorsdlg.py:352
-#: zypp_desk/pages/settings_cards.py:519
+#: zypp_desk/pages/settings_cards.py:523
 msgid "tested by hand"
 msgstr "provats a mà"
 
-#: zypp_desk/pages/mirrorsdlg.py:275 zypp_desk/pages/settings_cards.py:396
+#: zypp_desk/pages/mirrorsdlg.py:275 zypp_desk/pages/settings_cards.py:400
 msgid "Downloads"
 msgstr "Baixades"
 
-#: zypp_desk/pages/mirrorsdlg.py:286 zypp_desk/pages/settings_cards.py:398
+#: zypp_desk/pages/mirrorsdlg.py:286 zypp_desk/pages/settings_cards.py:402
 msgid "Before downloading packages, Zypp Desk tests the servers of the repositories and does not use the ones that are much slower than the others or do not have today's files. From what they gave, it also sets a minimum speed for that download, so that a server that slows down in the middle is left for the next one. It takes a few seconds and a few MiB of data: on a phone's data you may want it off."
 msgstr "Abans de baixar paquets, Zypp Desk prova els servidors dels repositoris i no fa servir els que són molt més lents que els altres o no tenen els fitxers d'avui. Amb el que han donat, també posa una velocitat mínima a aquella baixada, perquè un servidor que s'alenteix a mitja baixada es deixi pel següent. Costa uns segons i unes poques MiB de dades: si fas servir les dades del mòbil, potser el voldràs apagar."
 
@@ -13821,52 +13831,52 @@ msgstr "Es fa abans de les baixades de la rutina, «Actualitza en 2, 3 o 4 vegad
 msgid "On: the servers are tested before the downloads of Zypp Desk. Off: zypper chooses them as always (servers left aside by an earlier test stay aside until zypper downloads its list again, two hours at the most)."
 msgstr "Encès: es proven els servidors abans de les baixades de Zypp Desk. Apagat: zypper els tria com sempre (els servidors que una prova anterior havia deixat de banda hi continuen fins que zypper torna a baixar la llista, com a molt dues hores)."
 
-#: zypp_desk/pages/mirrorsdlg.py:311 zypp_desk/pages/settings_cards.py:419
+#: zypp_desk/pages/mirrorsdlg.py:311 zypp_desk/pages/settings_cards.py:423
 msgid "Show the last test…"
 msgstr "Mostra la darrera prova…"
 
-#: zypp_desk/pages/mirrorsdlg.py:312 zypp_desk/pages/settings_cards.py:420
+#: zypp_desk/pages/mirrorsdlg.py:312 zypp_desk/pages/settings_cards.py:424
 msgid "Each server of the last test, its speed and whether the download used it."
 msgstr "Cada servidor de la darrera prova, la seva velocitat i si la baixada el va fer servir."
 
 #: zypp_desk/pages/mirrorsdlg.py:313 zypp_desk/pages/mirrorsdlg.py:359
-#: zypp_desk/pages/settings_cards.py:421 zypp_desk/pages/settings_cards.py:526
+#: zypp_desk/pages/settings_cards.py:425 zypp_desk/pages/settings_cards.py:530
 msgid "Test them now…"
 msgstr "Prova'ls ara…"
 
-#: zypp_desk/pages/mirrorsdlg.py:314 zypp_desk/pages/settings_cards.py:422
+#: zypp_desk/pages/mirrorsdlg.py:314 zypp_desk/pages/settings_cards.py:426
 msgid "Tests the servers now and shows what it found. It downloads no package, asks for no password and changes nothing."
 msgstr "Prova els servidors ara i ensenya què ha trobat. No baixa cap paquet, no demana contrasenya i no canvia res."
 
-#: zypp_desk/pages/mirrorsdlg.py:328 zypp_desk/pages/settings_cards.py:459
+#: zypp_desk/pages/mirrorsdlg.py:328 zypp_desk/pages/settings_cards.py:463
 msgid "No test yet."
 msgstr "Encara no s'ha fet cap prova."
 
-#: zypp_desk/pages/mirrorsdlg.py:334 zypp_desk/pages/settings_cards.py:465
+#: zypp_desk/pages/mirrorsdlg.py:334 zypp_desk/pages/settings_cards.py:469
 #, python-brace-format
 msgid "Last test: {when} · no repository to test"
 msgstr "Darrera prova: {when} · cap repositori per provar"
 
-#: zypp_desk/pages/mirrorsdlg.py:339 zypp_desk/pages/settings_cards.py:470
+#: zypp_desk/pages/mirrorsdlg.py:339 zypp_desk/pages/settings_cards.py:474
 #, python-brace-format
 msgid "{n} would not be used"
 msgid_plural "{n} would not be used"
 msgstr[0] "{n} no es faria servir"
 msgstr[1] "{n} no es farien servir"
 
-#: zypp_desk/pages/mirrorsdlg.py:341 zypp_desk/pages/settings_cards.py:472
+#: zypp_desk/pages/mirrorsdlg.py:341 zypp_desk/pages/settings_cards.py:476
 #, python-brace-format
 msgid "{n} was not used"
 msgid_plural "{n} were not used"
 msgstr[0] "{n} no es va fer servir"
 msgstr[1] "{n} no es van fer servir"
 
-#: zypp_desk/pages/mirrorsdlg.py:342 zypp_desk/pages/settings_cards.py:473
+#: zypp_desk/pages/mirrorsdlg.py:342 zypp_desk/pages/settings_cards.py:477
 #, python-brace-format
 msgid "Last test: {when} · {servers}, {unused}"
 msgstr "Darrera prova: {when} · {servers}, {unused}"
 
-#: zypp_desk/pages/mirrorsdlg.py:343 zypp_desk/pages/settings_cards.py:474
+#: zypp_desk/pages/mirrorsdlg.py:343 zypp_desk/pages/settings_cards.py:478
 #, python-brace-format
 msgid "{n} server"
 msgid_plural "{n} servers"
@@ -13875,9 +13885,9 @@ msgstr[1] "{n} servidors"
 
 #: zypp_desk/pages/notifysettings.py:110 zypp_desk/pages/notifysettings.py:248
 #: zypp_desk/pages/notifysettings.py:293 zypp_desk/pages/settings_cards.py:129
-#: zypp_desk/pages/settings_cards.py:355 zypp_desk/pages/settings_cards.py:386
+#: zypp_desk/pages/settings_cards.py:359 zypp_desk/pages/settings_cards.py:390
 msgid "Notifications"
-msgstr "Notificacions"
+msgstr "Avisos"
 
 #: zypp_desk/pages/notifysettings.py:121 zypp_desk/pages/settings_cards.py:75
 msgid "Check every"
@@ -13918,68 +13928,68 @@ msgstr "Per activar-lo o desactivar-lo cal la contrasenya d'administrador."
 msgid "What the timer runs:"
 msgstr "Què executa el temporitzador:"
 
-#: zypp_desk/pages/notifysettings.py:263 zypp_desk/pages/settings_cards.py:539
+#: zypp_desk/pages/notifysettings.py:263 zypp_desk/pages/settings_cards.py:543
 msgid "Download updates ahead"
 msgstr "Baixa les actualitzacions per endavant"
 
-#: zypp_desk/pages/notifysettings.py:271 zypp_desk/pages/settings_cards.py:364
+#: zypp_desk/pages/notifysettings.py:271 zypp_desk/pages/settings_cards.py:368
 msgid "Download the updates ahead?"
-msgstr "Vols baixar les actualitzacions per endavant?"
+msgstr "Baixar les actualitzacions per endavant?"
 
-#: zypp_desk/pages/notifysettings.py:272 zypp_desk/pages/settings_cards.py:365
+#: zypp_desk/pages/notifysettings.py:272 zypp_desk/pages/settings_cards.py:369
 msgid "Download the next upgrade ahead, without installing it"
 msgstr "Baixar per endavant la pròxima actualització, sense instal·lar-la"
 
-#: zypp_desk/pages/notifysettings.py:273 zypp_desk/pages/settings_cards.py:366
+#: zypp_desk/pages/notifysettings.py:273 zypp_desk/pages/settings_cards.py:370
 msgid "Each time the system timer refreshes the repositories, it also downloads the packages of the next upgrade. They wait in zypper's cache (/var/cache/zypp/packages) until “Update everything” installs them."
 msgstr "Cada vegada que el temporitzador del sistema refresca els repositoris, també baixa els paquets de la pròxima actualització. Es queden a la memòria cau de zypper (/var/cache/zypp/packages) fins que «Actualitza-ho tot» els instal·li."
 
-#: zypp_desk/pages/notifysettings.py:276 zypp_desk/pages/settings_cards.py:369
+#: zypp_desk/pages/notifysettings.py:276 zypp_desk/pages/settings_cards.py:373
 #, python-brace-format
 msgid "“Update everything” will go faster, and a big upgrade can take a few gigabytes on the disk until then. It only downloads when the computer is plugged in and the connection is not metered (a phone hotspot). While it downloads, the computer does not go to sleep, also when you close the lid: for {minutes} minutes at most, then it goes on at the next run."
 msgstr "«Actualitza-ho tot» anirà més de pressa, i fins llavors una actualització gran pot ocupar uns quants gigabytes al disc. Només baixa quan l'ordinador està endollat i no fa servir una connexió amb límit de dades (com el punt d'accés d'un mòbil). Mentre baixa, l'ordinador no se suspèn, ni tan sols si tanques la tapa. Això dura {minutes} minuts com a màxim: el que falti es baixa a la pròxima execució."
 
 #: zypp_desk/pages/notifysettings.py:281 zypp_desk/pages/notifysettings.py:289
-#: zypp_desk/pages/settings_cards.py:374 zypp_desk/pages/settings_cards.py:382
+#: zypp_desk/pages/settings_cards.py:378 zypp_desk/pages/settings_cards.py:386
 msgid "Now, once:"
 msgstr "Ara, una vegada:"
 
 #: zypp_desk/pages/notifysettings.py:282 zypp_desk/pages/notifysettings.py:290
-#: zypp_desk/pages/settings_cards.py:375 zypp_desk/pages/settings_cards.py:383
+#: zypp_desk/pages/settings_cards.py:379 zypp_desk/pages/settings_cards.py:387
 msgid "Then, each time the timer runs (as root, without asking):"
 msgstr "Després, cada vegada que s'executi el temporitzador (com a root, sense preguntar):"
 
-#: zypp_desk/pages/notifysettings.py:283 zypp_desk/pages/settings_cards.py:376
+#: zypp_desk/pages/notifysettings.py:283 zypp_desk/pages/settings_cards.py:380
 msgid "Yes, download ahead"
 msgstr "Sí, baixa-les per endavant"
 
-#: zypp_desk/pages/notifysettings.py:285 zypp_desk/pages/settings_cards.py:378
+#: zypp_desk/pages/notifysettings.py:285 zypp_desk/pages/settings_cards.py:382
 msgid "Stop downloading the updates ahead?"
-msgstr "Vols deixar de baixar les actualitzacions per endavant?"
+msgstr "Deixar de baixar les actualitzacions per endavant?"
 
-#: zypp_desk/pages/notifysettings.py:286 zypp_desk/pages/settings_cards.py:379
+#: zypp_desk/pages/notifysettings.py:286 zypp_desk/pages/settings_cards.py:383
 msgid "Stop downloading the next upgrade ahead"
 msgstr "Deixar de baixar per endavant la pròxima actualització"
 
-#: zypp_desk/pages/notifysettings.py:287 zypp_desk/pages/settings_cards.py:380
+#: zypp_desk/pages/notifysettings.py:287 zypp_desk/pages/settings_cards.py:384
 msgid "The system timer only refreshes the repositories again."
 msgstr "A partir d'ara, el temporitzador del sistema només refresca els repositoris."
 
-#: zypp_desk/pages/notifysettings.py:288 zypp_desk/pages/settings_cards.py:381
+#: zypp_desk/pages/notifysettings.py:288 zypp_desk/pages/settings_cards.py:385
 msgid "what was already downloaded stays until the next upgrade uses it."
 msgstr "el que ja s'ha baixat es queda fins que ho faci servir la pròxima actualització."
 
-#: zypp_desk/pages/notifysettings.py:292 zypp_desk/pages/settings_cards.py:385
+#: zypp_desk/pages/notifysettings.py:292 zypp_desk/pages/settings_cards.py:389
 msgid "Yes, stop downloading ahead"
 msgstr "Sí, deixa de baixar-les per endavant"
 
 #: zypp_desk/pages/notifysettings.py:305 zypp_desk/pages/settings_cards.py:160
-#: zypp_desk/pages/settings_cards.py:351
+#: zypp_desk/pages/settings_cards.py:355
 msgid "Turn off the refresh timer"
 msgstr "Desactiva el temporitzador que refresca les llistes"
 
 #: zypp_desk/pages/notifysettings.py:305 zypp_desk/pages/settings_cards.py:160
-#: zypp_desk/pages/settings_cards.py:344
+#: zypp_desk/pages/settings_cards.py:345
 msgid "Turn on the refresh timer"
 msgstr "Activa el temporitzador que refresca les llistes"
 
@@ -15446,8 +15456,8 @@ msgstr "(tros {i} de {n})"
 #, python-brace-format
 msgid "{names} cannot be updated on its own: it goes with the next whole update."
 msgid_plural "{names} cannot be updated on their own: they go with the next whole update."
-msgstr[0] "{names} no es pot actualitzar per separat: anirà amb la propera actualització sencera."
-msgstr[1] "{names} no es poden actualitzar per separat: aniran amb la propera actualització sencera."
+msgstr[0] "{names} no es pot actualitzar per separat: anirà amb la pròxima actualització sencera."
+msgstr[1] "{names} no es poden actualitzar per separat: aniran amb la pròxima actualització sencera."
 
 #: zypp_desk/pages/plan.py:597
 #, python-brace-format
@@ -15535,8 +15545,8 @@ msgstr "Actualitzar posa al dia el que ja tens."
 #, python-brace-format
 msgid "The other one stays as it is until the next whole update."
 msgid_plural "The other {n} stay as they are until the next whole update."
-msgstr[0] "L'altre es queda com està fins a la propera actualització sencera."
-msgstr[1] "Els altres {n} es queden com estan fins a la propera actualització sencera."
+msgstr[0] "L'altre es queda com està fins a la pròxima actualització sencera."
+msgstr[1] "Els altres {n} es queden com estan fins a la pròxima actualització sencera."
 
 #: zypp_desk/pages/plan.py:657
 #, python-brace-format
@@ -15977,7 +15987,7 @@ msgstr "Mostra només els paquets de la cerca"
 
 #: zypp_desk/pages/programs.py:59
 msgid "Show only the programs that come from no repository you have now: files downloaded from the web, a local folder, or a repository that is gone; and the web apps of your browsers"
-msgstr "Mostra només els programes que no vénen de cap repositori que tinguis ara: fitxers baixats de la web, una carpeta local o un repositori que ja no hi és; i les aplicacions web dels navegadors"
+msgstr "Mostra només els programes que no venen de cap repositori que tinguis ara: fitxers baixats de la web, una carpeta local o un repositori que ja no hi és; i les aplicacions web dels navegadors"
 
 #: zypp_desk/pages/programs.py:85
 msgid "Programs with updates"
@@ -16067,7 +16077,7 @@ msgstr "Prepara «flatpak update» a la barra de baix: totes les aplicacions i e
 
 #: zypp_desk/pages/programs.py:412
 msgid "Prepares the installation of the flatpak package in the bar at the bottom (zypper install flatpak). Flatpak apps run isolated from the system and come from their own repositories, such as Flathub."
-msgstr "Prepara la instal·lació del paquet flatpak a la barra de baix (zypper install flatpak). Les aplicacions Flatpak funcionen aïllades del sistema i vénen dels seus propis repositoris, com Flathub."
+msgstr "Prepara la instal·lació del paquet flatpak a la barra de baix (zypper install flatpak). Les aplicacions Flatpak funcionen aïllades del sistema i venen dels seus propis repositoris, com Flathub."
 
 #: zypp_desk/pages/programs.py:418
 msgid "Looks in your repositories for the -devel package of every package you have (for example glibc-devel for glibc): the files to build programs that use it. A question says how many first."
@@ -16311,7 +16321,7 @@ msgstr "Tanca la connexió (aquesta finestra)"
 msgid "Other computers at home"
 msgstr "Altres ordinadors de casa"
 
-#: zypp_desk/pages/remote.py:210 zypp_desk/pages/settings_cards.py:666
+#: zypp_desk/pages/remote.py:210 zypp_desk/pages/settings_cards.py:670
 msgid "Another computer…"
 msgstr "Un altre ordinador…"
 
@@ -16839,136 +16849,150 @@ msgstr "Treu {name} ara (amb la contrasenya d'administrador):"
 msgid "Prepares the removal of {name}. Nothing changes until you press “Do it now…”, which runs:"
 msgstr "Prepara treure {name}. Res no canvia fins que prems «Fes-ho ara…», que executa:"
 
-#: zypp_desk/pages/report.py:32
+#: zypp_desk/pages/report.py:41
 msgid "Untick it to leave it out of the report."
-msgstr "Desmarca-ho per no posar-ho a l'avís."
+msgstr "Desmarca-ho per no posar-ho a l'informe."
 
-#: zypp_desk/pages/report.py:64
+#: zypp_desk/pages/report.py:76
 msgid "What did you want to do, and what happened?"
 msgstr "Què volies fer, i què ha passat?"
 
-#: zypp_desk/pages/report.py:73
+#: zypp_desk/pages/report.py:85
 msgid "Zypp Desk adds this:"
 msgstr "Zypp Desk hi afegeix això:"
 
-#: zypp_desk/pages/report.py:77
+#: zypp_desk/pages/report.py:89
 msgid "The versions"
 msgstr "Les versions"
 
-#: zypp_desk/pages/report.py:78
+#: zypp_desk/pages/report.py:90
+msgid "The last command"
+msgstr "L'última ordre"
+
+#: zypp_desk/pages/report.py:90
 msgid "The last command, and how it ended"
 msgstr "L'última ordre, i com ha acabat"
 
-#: zypp_desk/pages/report.py:79
+#: zypp_desk/pages/report.py:91
 #, python-brace-format
 msgid "{command} · exit code {code}"
 msgstr "{command} · codi de sortida {code}"
 
-#: zypp_desk/pages/report.py:81
+#: zypp_desk/pages/report.py:93
 msgid "An error inside Zypp Desk"
-msgstr "Una errada dins de Zypp Desk"
+msgstr "Un error dins de Zypp Desk"
 
-#: zypp_desk/pages/report.py:82
+#: zypp_desk/pages/report.py:95
 msgid "▸ Read it"
-msgstr "▸ Llegeix-la"
+msgstr "▸ Llegeix-lo"
 
-#: zypp_desk/pages/report.py:82
+#: zypp_desk/pages/report.py:95
 msgid "▾ Hide it"
-msgstr "▾ Amaga-la"
+msgstr "▾ Amaga'l"
 
-#: zypp_desk/pages/report.py:83
+#: zypp_desk/pages/report.py:96
 #, python-brace-format
 msgid "The last line of the terminal"
 msgid_plural "The last {n} lines of the terminal"
 msgstr[0] "L'última línia del terminal"
 msgstr[1] "Les últimes {n} línies del terminal"
 
-#: zypp_desk/pages/report.py:85
+#: zypp_desk/pages/report.py:98
 msgid "▸ Read them"
 msgstr "▸ Llegeix-les"
 
-#: zypp_desk/pages/report.py:85
+#: zypp_desk/pages/report.py:98
 msgctxt "report"
 msgid "▾ Hide them"
 msgstr "▾ Amaga-les"
 
-#: zypp_desk/pages/report.py:91
+#: zypp_desk/pages/report.py:105
 #, python-brace-format
 msgid "Covered, so that nobody reads it: {what}."
 msgstr "Tapat, perquè no ho llegeixi ningú: {what}."
 
-#: zypp_desk/pages/report.py:94
+#: zypp_desk/pages/report.py:108
 msgid "Report a problem with Zypp Desk"
 msgstr "Informar d'un problema de Zypp Desk"
 
-#: zypp_desk/pages/report.py:95
+#: zypp_desk/pages/report.py:109
 msgid "Say it in your own words. The rest is already written."
 msgstr "Explica-ho amb les teves paraules. La resta ja està escrita."
 
-#: zypp_desk/pages/report.py:96
-msgid "You send it yourself, by e-mail or on GitHub. There anybody can read it, and you need an account."
-msgstr "L'envies tu, per correu o a GitHub. A GitHub el podrà llegir tothom, i cal un compte."
+#: zypp_desk/pages/report.py:111
+#, python-brace-format
+msgid "You send it yourself. By e-mail, only {address} gets it. On GitHub anybody can read it, and you need an account."
+msgstr "L'envies tu. Per correu, només arriba a {address}. A GitHub el podrà llegir tothom, i cal un compte."
 
-#: zypp_desk/pages/report.py:98
+#: zypp_desk/pages/report.py:113
 msgid "Your browser opens with the report written, and you send it from there. Anybody can read it, and you need an account on GitHub."
-msgstr "S'obre el navegador amb l'avís escrit, i l'envies tu des d'allà. El podrà llegir tothom, i cal un compte de GitHub."
+msgstr "S'obre el navegador amb l'informe escrit, i l'envies tu des d'allà. El podrà llegir tothom, i cal un compte de GitHub."
 
-#: zypp_desk/pages/report.py:99
+#: zypp_desk/pages/report.py:115
+msgid "What you write yourself is sent as it is: nothing in it is covered."
+msgstr "El que escrius tu s'envia tal com és: no se'n tapa res."
+
+#: zypp_desk/pages/report.py:115
 msgid "Zypp Desk sends nothing"
 msgstr "Zypp Desk no envia res"
 
-#: zypp_desk/pages/report.py:101
+#: zypp_desk/pages/report.py:117
 msgid "Closes this window. Nothing is sent."
 msgstr "Tanca aquesta finestra. No s'envia res."
 
-#: zypp_desk/pages/report.py:102
+#: zypp_desk/pages/report.py:118
 msgid "Send it by e-mail…"
 msgstr "Envia-ho per correu…"
 
-#: zypp_desk/pages/report.py:103
+#: zypp_desk/pages/report.py:119
 #, python-brace-format
 msgid "Opens a message to {address} in your mail program with the report written. You send it there."
-msgstr "Obre un missatge per a {address} al teu programa de correu amb l'avís escrit. L'envies tu des d'allà."
+msgstr "Obre un missatge per a {address} al teu programa de correu amb l'informe escrit. L'envies tu des d'allà."
 
-#: zypp_desk/pages/report.py:105 zypp_desk/pages/report.py:153
+#: zypp_desk/pages/report.py:121 zypp_desk/pages/report.py:171
 msgid "Copy the text"
 msgstr "Copia el text"
 
-#: zypp_desk/pages/report.py:106
+#: zypp_desk/pages/report.py:122
 msgid "Copies the whole report, to paste it wherever you want."
-msgstr "Copia l'avís sencer, per enganxar-lo on vulguis."
+msgstr "Copia l'informe sencer, per enganxar-lo on vulguis."
 
-#: zypp_desk/pages/report.py:107
+#: zypp_desk/pages/report.py:123
 msgid "Continue on GitHub…"
 msgstr "Continua a GitHub…"
 
-#: zypp_desk/pages/report.py:108
+#: zypp_desk/pages/report.py:124
 msgid "Opens GitHub in your web browser with the report written. You send it there."
-msgstr "Obre GitHub al navegador amb l'avís escrit. L'envies tu des d'allà."
+msgstr "Obre GitHub al navegador amb l'informe escrit. L'envies tu des d'allà."
 
-#: zypp_desk/pages/report.py:162
+#: zypp_desk/pages/report.py:193
 #, python-brace-format
-msgid "The web browser did not open. The report is copied: paste it in {url}"
-msgstr "No s'ha obert el navegador. L'avís està copiat: enganxa'l a {url}"
+msgid "Send it from your web browser. If the page did not open, the report is copied too: paste it at {url}"
+msgstr "Envia'l des del navegador. Si la pàgina no s'ha obert, l'informe també està copiat: enganxa'l a {url}"
 
-#: zypp_desk/pages/report.py:166
+#: zypp_desk/pages/report.py:196
 msgid "The report is too long for the address of a web page, so it is copied: on GitHub, paste it with Ctrl+V."
-msgstr "L'avís és massa llarg per a l'adreça d'una pàgina web, i per això s'ha copiat: a GitHub, enganxa'l amb Ctrl+V."
+msgstr "L'informe és massa llarg per a l'adreça d'una pàgina web, i per això s'ha copiat: a GitHub, enganxa'l amb Ctrl+V."
 
-#: zypp_desk/pages/report.py:177
+#: zypp_desk/pages/report.py:199
+#, python-brace-format
+msgid "The web browser did not open. The report is copied: paste it at {url}"
+msgstr "No s'ha obert el navegador. L'informe està copiat: enganxa'l a {url}"
+
+#: zypp_desk/pages/report.py:206
 #, python-brace-format
 msgid "Send it from your mail program. If it did not open, the report is copied too: paste it in a message to {address}"
-msgstr "Envia'l des del teu programa de correu. Si no s'ha obert, l'avís també està copiat: enganxa'l en un missatge per a {address}"
+msgstr "Envia'l des del teu programa de correu. Si no s'ha obert, l'informe també està copiat: enganxa'l en un missatge per a {address}"
 
-#: zypp_desk/pages/report.py:180
+#: zypp_desk/pages/report.py:209
 #, python-brace-format
-msgid "The report is too long for your mail program, so it is copied: paste it with Ctrl+V in the message to {address}"
-msgstr "L'avís és massa llarg per al programa de correu, i per això s'ha copiat: enganxa'l amb Ctrl+V al missatge per a {address}"
+msgid "The report is too long to be put in the message, so it is copied: paste it with Ctrl+V in the message to {address}"
+msgstr "L'informe és massa llarg per posar-lo al missatge, i per això s'ha copiat: enganxa'l amb Ctrl+V al missatge per a {address}"
 
-#: zypp_desk/pages/report.py:183
+#: zypp_desk/pages/report.py:212
 #, python-brace-format
 msgid "No mail program opened. The report is copied: paste it in a message to {address}"
-msgstr "No s'ha obert cap programa de correu. L'avís està copiat: enganxa'l en un missatge per a {address}"
+msgstr "No s'ha obert cap programa de correu. L'informe està copiat: enganxa'l en un missatge per a {address}"
 
 #: zypp_desk/pages/repos.py:54 zypp_desk/pages/repos.py:103
 #: zypp_desk/pages/updates.py:875 zypp_desk/pages/updates.py:2726
@@ -18942,242 +18966,250 @@ msgstr "no hi ha cap programa triat per obrir-lo"
 msgid "Zypp Desk's menu entry is not installed (install.sh or the zypp-desk package adds it), so it cannot be chosen yet."
 msgstr "L'entrada de Zypp Desk al menú no està instal·lada (l'afegeix install.sh o el paquet zypp-desk), i per això encara no es pot triar."
 
-#: zypp_desk/pages/settings_cards.py:343
-msgid "Refresh the lists by itself?"
-msgstr "Vols que les llistes es refresquin soles?"
+#: zypp_desk/pages/settings_cards.py:344
+msgid "Refresh the lists every six hours?"
+msgstr "Refrescar les llistes cada sis hores?"
 
-#: zypp_desk/pages/settings_cards.py:345
+#: zypp_desk/pages/settings_cards.py:346
 msgid "The lists of the repositories are refreshed every six hours, and when the computer starts. It never installs anything by itself."
 msgstr "Les llistes dels repositoris es refresquen cada sis hores i quan s'engega l'ordinador. Mai no instal·la res tot sol."
 
-#: zypp_desk/pages/settings_cards.py:347
+#: zypp_desk/pages/settings_cards.py:349
+msgid "Each time, the packages of the next upgrade are downloaded too"
+msgstr "Cada vegada, també es baixen els paquets de la pròxima actualització"
+
+#: zypp_desk/pages/settings_cards.py:350
+msgid "“Download the updates ahead” is on. They are not installed."
+msgstr "«Baixa les actualitzacions per endavant» està activat. No s'instal·len."
+
+#: zypp_desk/pages/settings_cards.py:351
 msgid "the notifications will know what is new without you doing anything."
 msgstr "els avisos sabran què hi ha de nou sense que hagis de fer res."
 
-#: zypp_desk/pages/settings_cards.py:348
+#: zypp_desk/pages/settings_cards.py:352
 msgid "Yes, turn it on"
 msgstr "Sí, activa'l"
 
-#: zypp_desk/pages/settings_cards.py:350
-msgid "Stop refreshing the lists by itself?"
-msgstr "Vols que les llistes deixin de refrescar-se soles?"
+#: zypp_desk/pages/settings_cards.py:354
+msgid "Stop refreshing the lists every six hours?"
+msgstr "Deixar de refrescar les llistes cada sis hores?"
 
-#: zypp_desk/pages/settings_cards.py:352
-msgid "Nothing refreshes the lists of the repositories by itself any more."
+#: zypp_desk/pages/settings_cards.py:356
+msgid "The lists of the repositories are no longer refreshed on their own."
 msgstr "Les llistes dels repositoris ja no es refresquen soles."
 
-#: zypp_desk/pages/settings_cards.py:353
+#: zypp_desk/pages/settings_cards.py:357
 msgid "the notifications will only know what is new after you look for new updates or update."
 msgstr "els avisos només sabran què hi ha de nou quan busquis actualitzacions noves o actualitzis."
 
-#: zypp_desk/pages/settings_cards.py:354
+#: zypp_desk/pages/settings_cards.py:358
 msgid "Yes, turn it off"
 msgstr "Sí, desactiva'l"
 
-#: zypp_desk/pages/settings_cards.py:403
+#: zypp_desk/pages/settings_cards.py:407
 msgid "It runs before the downloads of the routine, “Update in parts”, “Update everything now”, “Only download the update” and “Do it now…” when the prepared changes are big. The test asks for no password; leaving servers aside asks for the usual one."
 msgstr "Es fa abans de les baixades de la rutina, «Actualitza en 2, 3 o 4 vegades», «Actualitza-ho tot ara», «Només baixa l'actualització» i «Fes-ho ara…» quan els canvis preparats són grans. La prova no demana contrasenya; deixar servidors de banda demana la de sempre."
 
-#: zypp_desk/pages/settings_cards.py:407
+#: zypp_desk/pages/settings_cards.py:411
 msgid "and leave the slow ones aside"
 msgstr "i deixa de banda els lents"
 
-#: zypp_desk/pages/settings_cards.py:432
+#: zypp_desk/pages/settings_cards.py:436
 msgid "Minimum speed"
 msgstr "Velocitat mínima"
 
-#: zypp_desk/pages/settings_cards.py:432
+#: zypp_desk/pages/settings_cards.py:436
 msgid "if a server downloads slower, another one is used"
 msgstr "si un servidor baixa més lent, se'n fa servir un altre"
 
-#: zypp_desk/pages/settings_cards.py:436
+#: zypp_desk/pages/settings_cards.py:440
 msgid "Each time the system timer refreshes the repositories, it also downloads the packages of the next upgrade, without installing them. Changing it asks first, and needs the administrator password."
 msgstr "Cada vegada que el temporitzador del sistema refresca els repositoris, també baixa els paquets de la pròxima actualització, sense instal·lar-los. Canviar-ho primer pregunta, i cal la contrasenya d'administrador."
 
-#: zypp_desk/pages/settings_cards.py:439
+#: zypp_desk/pages/settings_cards.py:443
 msgid "Download the updates ahead"
 msgstr "Baixa les actualitzacions per endavant"
 
-#: zypp_desk/pages/settings_cards.py:440
+#: zypp_desk/pages/settings_cards.py:444
 msgid "without installing, each time the timer refreshes"
 msgstr "sense instal·lar, cada vegada que refresca el temporitzador"
 
-#: zypp_desk/pages/settings_cards.py:493
+#: zypp_desk/pages/settings_cards.py:497
 #, python-brace-format
 msgid "{speed}, yours"
 msgstr "{speed}, la teva"
 
-#: zypp_desk/pages/settings_cards.py:494
+#: zypp_desk/pages/settings_cards.py:498
 msgid "zypp.conf has a minimum of its own (download.min_download_speed): Zypp Desk keeps it and sets none. Change it in zypp.conf."
 msgstr "El zypp.conf té un mínim propi (download.min_download_speed): Zypp Desk el respecta i no en posa cap. Canvia'l al zypp.conf."
 
-#: zypp_desk/pages/settings_cards.py:497
+#: zypp_desk/pages/settings_cards.py:501
 msgctxt "speed"
 msgid "Automatic"
 msgstr "Automàtica"
 
-#: zypp_desk/pages/settings_cards.py:498
+#: zypp_desk/pages/settings_cards.py:502
 msgid "After the test of the servers, Zypp Desk sets a minimum for that download only, from the speeds it measured. A server that stays slower for a minute is left for the next one; if every server is that slow, it downloads once more without a minimum."
 msgstr "Després de la prova dels servidors, Zypp Desk posa un mínim només per a aquella baixada, a partir de les velocitats que ha mesurat. Un servidor que va més lent durant un minut es deixa pel següent; si tots van així de lents, torna a baixar sense mínim."
 
-#: zypp_desk/pages/settings_cards.py:503
+#: zypp_desk/pages/settings_cards.py:507
 #, python-brace-format
 msgid "Last time: {speed}."
 msgstr "L'última vegada: {speed}."
 
-#: zypp_desk/pages/settings_cards.py:505
+#: zypp_desk/pages/settings_cards.py:509
 msgctxt "speed"
 msgid "None"
 msgstr "Cap"
 
-#: zypp_desk/pages/settings_cards.py:506
+#: zypp_desk/pages/settings_cards.py:510
 msgid "Without the test of the servers, Zypp Desk sets no minimum: zypper keeps a slow server."
 msgstr "Sense la prova dels servidors, Zypp Desk no posa cap mínim: zypper es queda un servidor lent."
 
-#: zypp_desk/pages/settings_cards.py:557
+#: zypp_desk/pages/settings_cards.py:561
 msgctxt "settings"
 msgid "The terminal"
 msgstr "El terminal"
 
-#: zypp_desk/pages/settings_cards.py:560
+#: zypp_desk/pages/settings_cards.py:564
 msgid "zypper's own output, under the page: what it says, line by line. The same as “Show the terminal” at the top right."
 msgstr "La sortida de zypper, sota la pàgina: el que diu, línia per línia. El mateix que «Mostra el terminal», a dalt a la dreta."
 
-#: zypp_desk/pages/settings_cards.py:563
+#: zypp_desk/pages/settings_cards.py:567
 msgid "under the page, from the first time something runs"
 msgstr "sota la pàgina, des de la primera vegada que s'executa alguna cosa"
 
-#: zypp_desk/pages/settings_cards.py:565
+#: zypp_desk/pages/settings_cards.py:569
 msgid "A line that zypper repeats many times in a row shows once, with how many times."
 msgstr "Una línia que zypper repeteix moltes vegades seguides surt una sola vegada, amb quantes vegades."
 
-#: zypp_desk/pages/settings_cards.py:617
+#: zypp_desk/pages/settings_cards.py:621
 msgctxt "settings"
 msgid "Administrator password"
 msgstr "Contrasenya d'administrador"
 
-#: zypp_desk/pages/settings_cards.py:623
+#: zypp_desk/pages/settings_cards.py:627
 msgid "Once, until you close the window"
 msgstr "Una vegada, fins que tanquis la finestra"
 
-#: zypp_desk/pages/settings_cards.py:624
+#: zypp_desk/pages/settings_cards.py:628
 msgid "like YaST: asked at the first change; then the changes go without asking"
 msgstr "com el YaST: la demana al primer canvi, i els altres ja es fan sense demanar-la"
 
-#: zypp_desk/pages/settings_cards.py:625
+#: zypp_desk/pages/settings_cards.py:629
 #, python-brace-format
 msgid "Once, until {n} minute without changes"
 msgid_plural "Once, until {n} minutes without changes"
 msgstr[0] "Una vegada, fins que passi {n} minut sense canvis"
 msgstr[1] "Una vegada, fins que passin {n} minuts sense canvis"
 
-#: zypp_desk/pages/settings_cards.py:627
+#: zypp_desk/pages/settings_cards.py:631
 msgid "the same, but it closes by itself if you leave the window open"
 msgstr "igual, però es tanca sol si et deixes la finestra oberta"
 
-#: zypp_desk/pages/settings_cards.py:628
+#: zypp_desk/pages/settings_cards.py:632
 msgid "Each time it is needed"
 msgstr "Cada vegada que calgui"
 
-#: zypp_desk/pages/settings_cards.py:629
+#: zypp_desk/pages/settings_cards.py:633
 msgid "remembered 5 minutes for the usual changes; a key, a new repository or an .rpm file always ask"
 msgstr "la recorda 5 minuts per als canvis habituals; una clau, un repositori nou o un fitxer .rpm la demanen sempre"
 
-#: zypp_desk/pages/settings_cards.py:631
+#: zypp_desk/pages/settings_cards.py:635
 msgid "From the next change on. If root mode is open, it closes."
 msgstr "A partir del pròxim canvi. Si el mode root és obert, es tanca."
 
-#: zypp_desk/pages/settings_cards.py:664
+#: zypp_desk/pages/settings_cards.py:668
 msgctxt "settings"
 msgid "Another computer"
 msgstr "Un altre ordinador"
 
-#: zypp_desk/pages/settings_cards.py:670
+#: zypp_desk/pages/settings_cards.py:674
 msgid "This window already shows another computer: close it to look after a different one."
 msgstr "Aquesta finestra ja mostra un altre ordinador: tanca-la per administrar-ne un de diferent."
 
-#: zypp_desk/pages/settings_cards.py:673
+#: zypp_desk/pages/settings_cards.py:677
 msgid "Choose another computer at home and how to look after it: its own window here, or this window over SSH. Nothing changes until you connect."
 msgstr "Tria un altre ordinador de casa i com l'administres: una finestra pròpia aquí, o aquesta finestra per SSH. No canvia res fins que et connectes."
 
-#: zypp_desk/pages/settings_cards.py:675
+#: zypp_desk/pages/settings_cards.py:679
 msgid "Look after another computer at home"
 msgstr "Administra un altre ordinador de casa"
 
-#: zypp_desk/pages/settings_cards.py:675
+#: zypp_desk/pages/settings_cards.py:679
 msgid "over SSH"
 msgstr "per SSH"
 
-#: zypp_desk/pages/settings_cards.py:677
+#: zypp_desk/pages/settings_cards.py:681
 msgid "Opens a window to choose what goes in the file and where to save it. Nothing changes on this computer."
 msgstr "Obre una finestra per triar què va al fitxer i on desar-lo. No canvia res en aquest ordinador."
 
-#: zypp_desk/pages/settings_cards.py:680
+#: zypp_desk/pages/settings_cards.py:684
 msgid "Choose a file saved on another computer: Zypp Desk shows what it has. The changes to the system you choose are prepared in the bar at the bottom and run when you press “Do it now…”; the routine, the protected apps and the programs from the web change as soon as you answer."
 msgstr "Tria un fitxer desat en un altre ordinador: Zypp Desk mostra què conté. Els canvis del sistema que triïs es preparen a la barra de baix i s'executen quan prems «Fes-ho ara…»; la rutina, les aplicacions protegides i els programes de la web canvien tan bon punt responguis."
 
-#: zypp_desk/pages/settings_cards.py:685
+#: zypp_desk/pages/settings_cards.py:689
 msgid "the repositories, programs and settings, in a .zdesk file; no passwords or documents"
 msgstr "els repositoris, els programes i la configuració, en un fitxer .zdesk; sense contrasenyes ni documents"
 
-#: zypp_desk/pages/settings_cards.py:687
+#: zypp_desk/pages/settings_cards.py:691
 msgid "Save in a file the repositories, programs and settings of this computer. On the other computer, open the file with Zypp Desk: the changes to the system are prepared in the bar at the bottom, for you to look at before you press “Do it now…”; the routine, the protected apps and the programs from the web change as soon as you answer. The file has no passwords or documents."
 msgstr "Desa en un fitxer els repositoris, els programes i la configuració d'aquest ordinador. A l'altre ordinador, obre el fitxer amb Zypp Desk: els canvis del sistema es preparen a la barra de baix perquè els revisis abans de prémer «Fes-ho ara…»; la rutina, les aplicacions protegides i els programes de la web canvien tan bon punt responguis. El fitxer no conté contrasenyes ni documents."
 
-#: zypp_desk/pages/settings_cards.py:713 zypp_desk/pages/zyppconf.py:297
+#: zypp_desk/pages/settings_cards.py:717 zypp_desk/pages/zyppconf.py:297
 msgid "How zypper works"
 msgstr "Com funciona zypper"
 
-#: zypp_desk/pages/settings_cards.py:741
+#: zypp_desk/pages/settings_cards.py:745
 msgctxt "settings"
 msgid "For experts"
 msgstr "Per a experts"
 
-#: zypp_desk/pages/settings_cards.py:745
+#: zypp_desk/pages/settings_cards.py:749
 msgid "Open Expert"
 msgstr "Obre Expert"
 
-#: zypp_desk/pages/settings_cards.py:746
+#: zypp_desk/pages/settings_cards.py:750
 msgid "Opens Expert: every zypper command with its options, as a form, to copy, simulate, prepare or run."
 msgstr "Obre Expert: totes les ordres de zypper amb les seves opcions, com un formulari, per copiar, simular, preparar o executar."
 
-#: zypp_desk/pages/settings_cards.py:748
+#: zypp_desk/pages/settings_cards.py:752
 msgid "All of zypper's commands"
 msgstr "Totes les ordres de zypper"
 
-#: zypp_desk/pages/settings_cards.py:749
+#: zypp_desk/pages/settings_cards.py:753
 msgid "Change zypp.conf…"
 msgstr "Canvia el zypp.conf…"
 
-#: zypp_desk/pages/settings_cards.py:750
+#: zypp_desk/pages/settings_cards.py:754
 msgid "Opens a window with a few zypp.conf settings in plain words: recommended packages, kernels to keep, connections, speed, vendor change. A change is prepared in the bar at the bottom."
 msgstr "Obre una finestra amb uns quants paràmetres del zypp.conf explicats en paraules: paquets recomanats, nuclis que es guarden, connexions, velocitat, canvi de proveïdor. Cada canvi es prepara a la barra de baix."
 
-#: zypp_desk/pages/settings_cards.py:753
+#: zypp_desk/pages/settings_cards.py:757
 msgid "how zypper works inside, for every program"
 msgstr "com treballa zypper per dins, per a tots els programes"
 
-#: zypp_desk/pages/settings_cards.py:755
+#: zypp_desk/pages/settings_cards.py:759
 msgid "Open the Help"
 msgstr "Obre l'Ajuda"
 
-#: zypp_desk/pages/settings_cards.py:756
+#: zypp_desk/pages/settings_cards.py:760
 msgid "Opens the Help of Zypp Desk (F1)."
 msgstr "Obre l'Ajuda de Zypp Desk (F1)."
 
-#: zypp_desk/pages/settings_cards.py:758
+#: zypp_desk/pages/settings_cards.py:762
 msgid "Open About"
 msgstr "Obre els Crèdits"
 
-#: zypp_desk/pages/settings_cards.py:759
+#: zypp_desk/pages/settings_cards.py:763
 msgid "Opens About: the version, the license and who made Zypp Desk."
 msgstr "Obre els Crèdits: la versió, la llicència i qui ha fet Zypp Desk."
 
-#: zypp_desk/pages/settings_cards.py:760
+#: zypp_desk/pages/settings_cards.py:764
 msgid "About Zypp Desk"
 msgstr "Quant a Zypp Desk"
 
-#: zypp_desk/pages/settings_cards.py:760
+#: zypp_desk/pages/settings_cards.py:764
 #, python-brace-format
 msgid "{version} · credits"
 msgstr "{version} · crèdits"
@@ -19303,7 +19335,7 @@ msgstr "Tots els repositoris que té zypper, actius o no, per tipus."
 
 #: zypp_desk/pages/sources.py:128
 msgid "The places Flatpak apps come from."
-msgstr "D'on vénen les aplicacions Flatpak."
+msgstr "D'on venen les aplicacions Flatpak."
 
 #: zypp_desk/pages/sources.py:129
 msgid "The programs you installed from a file downloaded from the web, and where Zypp Desk looks for their new versions."
@@ -19339,7 +19371,7 @@ msgstr "Afegeix un remot de Flatpak…"
 
 #: zypp_desk/pages/sources.py:169
 msgid "A place Flatpak apps come from, by its name and address. A question comes first; then it is added at once."
-msgstr "Un lloc d'on vénen aplicacions Flatpak, pel seu nom i adreça. Primer hi ha una pregunta; després s'afegeix de seguida."
+msgstr "Un lloc d'on venen aplicacions Flatpak, pel seu nom i adreça. Primer hi ha una pregunta; després s'afegeix de seguida."
 
 #: zypp_desk/pages/sources.py:171 zypp_desk/pages/sources_card.py:705
 #: zypp_desk/pages/websources.py:516
@@ -20166,7 +20198,7 @@ msgstr "openSUSE · la base del sistema"
 
 #: zypp_desk/pages/sources_data.py:133
 msgid "Codecs · VLC and the codecs come from here"
-msgstr "Còdecs · VLC i els còdecs vénen d'aquí"
+msgstr "Còdecs · VLC i els còdecs venen d'aquí"
 
 #: zypp_desk/pages/sources_data.py:135
 msgid "OBS project · newer versions made by an openSUSE group"
@@ -22016,7 +22048,7 @@ msgstr "S'ha aturat la rutina: els passos següents no s'han executat."
 
 #: zypp_desk/pages/updates.py:2376
 msgid "before “Update in parts”"
-msgstr "abans d'«Actualitza a trossos»"
+msgstr "abans d'«Actualitza en 2, 3 o 4 vegades»"
 
 #: zypp_desk/pages/updates.py:2470 zypp_desk/pages/updates.py:3356
 #: zypp_desk/pages/updates.py:3737 zypp_desk/simulation.py:84
@@ -23791,6 +23823,34 @@ msgstr "Prepara els valors per defecte"
 msgid "Zypp Desk's file ({file}) will be deleted when you press “Do it now…”, and the values of openSUSE and of libzypp apply again."
 msgstr "El fitxer de Zypp Desk ({file}) s'esborrarà quan premis «Fes-ho ara…», i tornaran a valer els valors d'openSUSE i de libzypp."
 
+#: zypp_desk/privacy.py:125 zypp_desk/privacy.py:201
+msgid "‹hidden›"
+msgstr "‹tapat›"
+
+#: zypp_desk/privacy.py:274
+msgid "the computer's name"
+msgstr "el nom de l'ordinador"
+
+#: zypp_desk/privacy.py:274
+msgid "your folders"
+msgstr "les teves carpetes"
+
+#: zypp_desk/privacy.py:274
+msgid "your user name"
+msgstr "el teu nom d'usuari"
+
+#: zypp_desk/privacy.py:275
+msgid "addresses of your network"
+msgstr "adreces de la teva xarxa"
+
+#: zypp_desk/privacy.py:275
+msgid "e-mail addresses"
+msgstr "adreces de correu"
+
+#: zypp_desk/privacy.py:276
+msgid "passwords and keys in addresses"
+msgstr "contrasenyes i claus que hi ha en adreces"
+
 #: zypp_desk/problemgroups.py:493 zypp_desk/simulation.py:410
 #, python-brace-format
 msgid "Keep {pkg} as it is"
@@ -24446,44 +24506,16 @@ msgstr "La carpeta ha de ser un camí sencer, que comenci amb /."
 msgid "The alias of this repository cannot be written in a .repo file."
 msgstr "L'àlies d'aquest repositori no es pot escriure en un fitxer .repo."
 
-#: zypp_desk/report.py:117
-msgid "‹hidden›"
-msgstr "‹tapat›"
-
-#: zypp_desk/report.py:145
-msgid "the computer's name"
-msgstr "el nom de l'ordinador"
-
-#: zypp_desk/report.py:145
-msgid "your folders"
-msgstr "les teves carpetes"
-
-#: zypp_desk/report.py:145
-msgid "your user name"
-msgstr "el teu nom d'usuari"
-
-#: zypp_desk/report.py:146
-msgid "addresses of your network"
-msgstr "adreces de la teva xarxa"
-
-#: zypp_desk/report.py:146
-msgid "e-mail addresses"
-msgstr "adreces de correu"
-
-#: zypp_desk/report.py:147
-msgid "passwords and keys in addresses"
-msgstr "contrasenyes i claus que hi ha en adreces"
-
-#: zypp_desk/report.py:190
+#: zypp_desk/report.py:105 zypp_desk/report.py:118
 msgid "another computer, over SSH"
 msgstr "un altre ordinador, per SSH"
 
-#: zypp_desk/report.py:250
+#: zypp_desk/report.py:183
 msgid "(Write here what you wanted to do, and what happened.)"
 msgstr "(Escriu aquí què volies fer i què ha passat.)"
 
 #. TRANSLATORS: in the web page of the report or in the message, where the text (already copied) has to be pasted
-#: zypp_desk/report.py:289
+#: zypp_desk/report.py:227
 msgctxt "report"
 msgid "(Paste here the text that Zypp Desk has copied: Ctrl+V.)"
 msgstr "(Enganxa aquí el text que ha copiat Zypp Desk: Ctrl+V.)"
@@ -26546,11 +26578,11 @@ msgid_plural "{n} Flatpak changes"
 msgstr[0] "{n} canvi de Flatpak"
 msgstr[1] "{n} canvis de Flatpak"
 
-#: zypp_desk/ui.py:300
+#: zypp_desk/ui.py:311
 msgid "What this window says"
 msgstr "El que diu aquesta finestra"
 
-#: zypp_desk/ui.py:495
+#: zypp_desk/ui.py:506
 msgid "Drag to give the list or the card more room."
 msgstr "Arrossega per donar més lloc a la llista o a la fitxa."
 
@@ -27028,6 +27060,9 @@ msgstr "No cal sudo: Zypp Desk mateix demana la contrasenya d'administrador quan
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Aquí només s'executa zypper: «{word}» no és cap ordre de zypper."
+
+#~ msgid "You send it yourself, by e-mail or on GitHub. On GitHub anybody can read it, and you need an account."
+#~ msgstr "L'envies tu, per correu o a GitHub. A GitHub el podrà llegir tothom, i cal un compte."
 
 #~ msgid "Report a problem on GitHub"
 #~ msgstr "Informa d'un problema a GitHub"

@@ -830,6 +830,7 @@ class FinishedDialog(QDialog):
         if report is not None and info["kind"] == "error":
             self.report_link = LinkButton(_("Is it Zypp Desk's fault? Report the problem…"), report,
                                           _("Opens a window with the report already started. Nothing is sent."))
+            Q.enter_presses(self.report_link)
             bv.addWidget(self.report_link, 0, Qt.AlignmentFlag.AlignLeft)
         bv.addStretch(1)
         scroll = QScrollArea()
@@ -863,6 +864,8 @@ class FinishedDialog(QDialog):
                 b.setMinimumWidth(130)
             else:
                 b.setAutoDefault(False)
+                # (Plasma's restart window restarts by itself after a while)
+                (Q.enter_never if key == "reboot" else Q.enter_presses)(b)
             b.clicked.connect(lambda _c=False, f_=fn: self._press(f_))
             bh.addWidget(b)
             self.buttons[key] = b

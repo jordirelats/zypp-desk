@@ -60,7 +60,7 @@
       <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/remote.png</image>
     </screenshot>
     <screenshot>
-      <caption>The administrator password is asked once, and the window is in red while root mode is open</caption>
+      <caption>The administrator password is asked once, and the window has a red frame while root mode is open</caption>
       <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/admin.png</image>
     </screenshot>
   </screenshots>
@@ -81,6 +81,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.4.1" date="2026-12-22">
+      <description>
+        <p>The report of a problem covers more of what is personal: a password in the address of a repository could be
+          seen in it when it had a quote or an “@”. It also keeps what you wrote until it is sent, and says who gets
+          it.</p>
+      </description>
+    </release>
     <release version="2.4.0" date="2026-12-22">
       <description>
         <p>Report a problem from the window: it writes the report with what is needed to look into it, covers what is

@@ -521,6 +521,13 @@ def info():
     return dict(_info[1])
 
 
+def known_info():
+    """What info() has said before (None: the other computer has not answered yet). It never waits for it."""
+    if not _TARGET:
+        return info()
+    return dict(_info[1]) if _info is not None and _info[0] == _TARGET["dest"] else None
+
+
 def hostname():
     if not _TARGET:
         import socket

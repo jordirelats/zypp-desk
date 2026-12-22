@@ -377,6 +377,13 @@ def _task_table(_, pgettext):
             summary=_("How Zypp Desk works (F1)"),
             words=pgettext("search words", "help manual guide documentation"),
             undo=""),
+        "report": dict(
+            icon="tools-report-bug", page="about",
+            title=_("Report a problem…"),
+            summary=_("Tell the authors of Zypp Desk that something does not work"),
+            words=pgettext("search words", "report problem bug error fails contact authors"),
+            what=_("Opens a window with the report already started. Nothing is sent."),
+            undo=_("Nothing changes.")),
     }
 
 
@@ -694,6 +701,7 @@ ACTIONS = {
     "services": dict(open="services"),
     "expert": dict(open="expert"),
     "help": dict(open="help"),
+    "report": dict(now=lambda ctx, _parent: ctx.report_problem(), now_label=lambda: _("Report a problem…"), opens=True),
 }
 
 _flatpak_known = {}

@@ -10,7 +10,7 @@ import shiboken6
 from pathlib import Path
 
 from PySide6.QtCore import QLocale, QSize, Qt, QTimer
-from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent, QIcon, QKeySequence, QShortcut
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -50,9 +50,10 @@ from .terminal import TerminalPanel
 from .style import ORANGE
 from .txqueue import (PKG_KINDS, REVIEW_GROUP_FROM, Action, Needs, TxQueue, describe_actions, grouped,
                       installed_names, is_file_target, pkg_ident, quoted, repo_info, repo_name, step_actions)
-from .ui import FlowLayout, error_box, focus_chain, icon, info_box, install_focus_rings, mono, plain, take_out
+from .ui import FlowLayout, announce, error_box, focus_chain, icon, info_box, install_focus_rings, mono, plain, take_out
 
 EMPTY_TERMINAL = _("zypper's own output appears here while it works.")
+REPORT_WAIT = 4000  # ms: the report of a problem does not wait longer for another computer
 
 
 def version_on_disk():
@@ -484,7 +485,7 @@ class MainWindow(QMainWindow):
         # the job running now (finished.Job): its runs and changes, for the big notice when it ends; it ends when
         # nothing runs nor is about to run for a moment (_job_check)
         self._job, self._notice, self._notifier = None, None, None
-        self._reporting, self._report_words = False, ""
+        self._reporting, self._report_left = False, ("", [])
         self._job_timer = QTimer(self)
         self._job_timer.setSingleShot(True)
         self._job_timer.setInterval(finished.QUIET_MS)
@@ -1372,7 +1373,8 @@ class MainWindow(QMainWindow):
         old = self._notice
         if old is not None and shiboken6.isValid(old):
             old.close()
-        dlg = finished.FinishedDialog(self, info, buttons, apps, report=self.report_problem)
+        about = self._report_about(info.get("failed"))
+        dlg = finished.FinishedDialog(self, info, buttons, apps, report=lambda: self.report_problem(about))
         self._notice = dlg
         dlg.show()
         dlg.raise_()
@@ -1390,28 +1392,52 @@ class MainWindow(QMainWindow):
         bar = self.terminal.view.verticalScrollBar()
         bar.setValue(bar.maximum())
 
-    def report_problem(self):
-        """The window that writes a report for the authors of Zypp Desk (pages/report.py). It sends nothing."""
-        if self._reporting:
-            return
-        self._reporting = True
+    def _report_about(self, step=None):
+        """What a report opened now is about: (the end of the terminal, the command, its exit code). step: the one that
+        failed, when it is known (others may have run after it)."""
         lines, block = [], self.terminal.view.document().lastBlock()
         while block.isValid() and len(lines) < 200:
             if block.text() != EMPTY_TERMINAL:
                 lines.insert(0, block.text())
             block = block.previous()
-        st = report.last_step(self.runner.steps)
-        run_async(report.gather, lines, st.display() if st else None, st.code if st else None, report.last_error(),
-                  on_done=self._report_ready)
+        st = step or report.last_step(self.runner.steps)
+        return lines, st.display() if st else None, st.code if st else None
 
-    def _report_ready(self, data, err):
-        try:
+    def report_problem(self, about=None):
+        """The window that writes a report for the authors of Zypp Desk (pages/report.py). It sends nothing. about: what
+        a notice was about, when it opens from one (something else may have run since)."""
+        if self._reporting:
+            return
+        self._reporting = True
+        QApplication.setOverrideCursor(Qt.CursorShape.BusyCursor)
+        args = (*(about or self._report_about()), report.last_error())
+        first, typed = [], self._typing()  # the answer that came first; what a field said when it was asked for
+
+        def ready(data, err):
+            if first:
+                return
+            first.append(True)
+            QApplication.restoreOverrideCursor()
             if err is not None:
-                data = {"versions": f"{APP_NAME} {VERSION}", "command": "", "code": None, "error": [], "lines": [],
-                        "covered": []}
-            dlg = reportpage.ReportDialog(self, data, self._report_words)
-            sent = dlg.exec() == "yes"
-            self._report_words = "" if sent else dlg.words.toPlainText()  # closed without wanting to: still there
+                data = {"versions": f"{APP_NAME} {VERSION}", "command": "", "code": None, "error": [],
+                        "error_time": "", "lines": [], "covered": []}
+            self._open_report(data, typed)
+
+        run_async(report.gather, *args, on_done=ready)
+        # another computer that does not answer: without its versions
+        QTimer.singleShot(REPORT_WAIT, self, lambda: first or run_async(report.gather, *args, True, on_done=ready))
+
+    def _open_report(self, data, typed):
+        """While another window asks something or you write in a field, it waits: it would take the letters (of a
+        password too)."""
+        now = self._typing()
+        if QApplication.activeModalWidget() is not None or now != typed:
+            QTimer.singleShot(700, self, lambda: self._open_report(data, now))
+            return
+        try:
+            dlg = reportpage.ReportDialog(self, data, *self._report_left)
+            dlg.exec()
+            self._report_left = dlg.unsent()  # closed without wanting to: still there the next time
             dlg.deleteLater()
         finally:
             self._reporting = False
@@ -2096,12 +2122,10 @@ class MainWindow(QMainWindow):
             return
         self._admin_was = on
         self.setWindowTitle(self._title)
-        text = (_("Root mode open: from now on, {until}.").format(until=adminsession.until_words()) if on else
+        text = (_("From now on, {until}.").format(until=adminsession.until_words()) if on else
                 _("Root mode closed: the next change asks for the password again."))
         self.terminal.view.note(text, "info")
-        said = QAccessibleAnnouncementEvent(self, text)  # a screen reader says it, wherever the keyboard is
-        said.setPoliteness(QAccessible.AnnouncementPoliteness.Assertive)
-        QAccessible.updateAccessibility(said)
+        announce(self, text)
         for w in QApplication.topLevelWidgets():  # a question that is open says it as it is now
             for row in w.findChildren(question.PasswordRow):
                 row.refresh()

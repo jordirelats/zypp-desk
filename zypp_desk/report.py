@@ -5,16 +5,15 @@ Zypp Desk sends nothing. It writes the text (what the person says, the versions,
 the terminal), shows all of it, and opens the page of GitHub for a new report with the text in it; the person sends it
 from there, or copies it.
 
-A report is public, so what says who or where you are is covered before it is shown: the user's name, the home folder and
-the folders in it, the name of the computer, e-mail addresses, the addresses of the home network, and the passwords and
-keys that an address carries. The person's own words stay as they are.
+A report is public, so what says who or where you are is covered before it is shown (privacy.py). The person's own words
+stay as they are.
 """
 
 import os
-import pwd
 import re
 import sys
 import threading
+import time
 import traceback
 from urllib.parse import quote
 
@@ -22,6 +21,7 @@ from PySide6.QtCore import QLocale
 
 from . import APP_NAME, VERSION, host, i18n
 from .i18n import _, pgettext
+from .privacy import cover, covered_words, people
 
 NEW_REPORT = "https://github.com/jordirelats/zypp-desk/issues/new"
 # where a report goes by e-mail, for who has no account on GitHub; empty: the window only offers to copy it
@@ -36,7 +36,7 @@ LINE_LENGTH = 220
 COMMAND_LENGTH = 300
 
 # ------------------------------------------------------------------ errors of the program itself
-_last_error = None
+_last_error = None  # (its text, when: "15:12")
 
 
 def watch_errors():
@@ -48,7 +48,7 @@ def watch_errors():
         global _last_error
         try:
             if value is not None and not isinstance(value, (KeyboardInterrupt, SystemExit)):
-                _last_error = "".join(traceback.format_exception(kind, value, tb))
+                _last_error = "".join(traceback.format_exception(kind, value, tb)), time.strftime("%H:%M")
         except Exception:  # an error that cannot even be written: the hook must not add another one
             pass
 
@@ -64,88 +64,14 @@ def watch_errors():
 
 
 def last_error():
+    """(its text, the time) of the last one, or None."""
     return _last_error
 
 
-# ------------------------------------------------------------------ what is covered
-# the name of a computer or a user that is nobody's: covering it would only spoil the text
-_COMMON_HOSTS = {"localhost", "linux", "opensuse", "tumbleweed", "suse", "leap"}
-_COMMON_NAMES = {"root", "user", "guest", "admin", "linux", "opensuse", "suse"}
-_NOT_MAIL = {"service", "socket", "timer", "target", "mount", "automount", "path", "slice", "scope", "device", "swap"}
-_MAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.([A-Za-z][\w-]+)")
-_LOGIN = re.compile(r"(\b[a-z][a-z0-9+.-]*://)[^\s/@'\"]+@", re.I)
-_QUERY = re.compile(r"(\b[a-z][a-z0-9+.-]*://[^\s?'\"]+\?)[^\s'\"]+", re.I)
-_HOME_NET = re.compile(r"(?<![\w.-])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?![\w-]|\.\d)")
-_QUOTED_FOLDER = re.compile(r"(['\"])~/([^'\"\n]+)\1")
-# (folders with spaces too: from "~/" to the last "/" that can be of the same path)
-_FOLDER = re.compile(r"(?<![\w'\"])~/((?:[^/\n'\"~:]*[^/\n'\"~:\s]/)*[^\s'\":,;()/]+)")
-
-
-def people():
-    """Who and where: {"names", "homes", "computers"} of this computer and of the one the window looks after."""
-    me = pwd.getpwuid(os.getuid())
-    names, homes, computers = {me.pw_name}, {me.pw_dir, os.path.expanduser("~")}, {os.uname().nodename}
-    full = (me.pw_gecos or "").split(",")[0].strip()
-    if len(full) > 3:
-        names.add(full)
-    if host.is_remote():
-        there = host.target()
-        user, at, address = there["dest"].rpartition("@")
-        if at:
-            names.add(user)
-        computers |= {address, there["name"]}
-        try:
-            info = host.info()
-            homes.add(info["home"])
-            computers.add(info["node"])
-        except Exception:  # it does not answer: what is known from here is covered all the same
-            pass
-    computers |= {c.split(".")[0] for c in computers if c and not c.replace(".", "").isdigit()}
-    return {"names": {n for n in names if n and n.lower() not in _COMMON_NAMES},
-            "homes": {h.rstrip("/") for h in homes if h and h.rstrip("/") not in ("", "/root")},
-            "computers": {c for c in computers if c and len(c) > 1 and c.lower() not in _COMMON_HOSTS}}
-
-
-def _short_folder(path):
-    """~/Documents/Taxes/x.rpm → ~/…/x.rpm. A hidden folder (settings, cache) says nothing about anybody."""
-    parts = path.split("/")
-    return "~/" + (path if parts[0].startswith(".") or len(parts) < 2 or not parts[1] else "…/" + parts[-1])
-
-
-def cover(text, who):
-    """(the text without what says who or where you are, the set of kinds of things covered)."""
-    hidden, kinds = _("‹hidden›"), set()
-
-    def swap(kind, pattern, new, s, flags=0):
-        def once(m):
-            out = new(m) if callable(new) else new
-            if out != m.group(0):
-                kinds.add(kind)
-            return out
-        return re.sub(pattern, once, s, flags=flags)
-
-    text = swap("keys", _LOGIN, lambda m: m.group(1) + hidden + "@", text)
-    text = swap("keys", _QUERY, lambda m: m.group(1) + hidden, text)
-    text = swap("mail", _MAIL, lambda m: m.group(0) if m.group(1).lower() in _NOT_MAIL else hidden, text)
-    for h in sorted(who["homes"], key=len, reverse=True):
-        text = swap("home", re.escape(h) + r"(?![\w.-])", "~", text)
-    text = swap("home", _QUOTED_FOLDER, lambda m: m.group(1) + _short_folder(m.group(2)) + m.group(1), text)
-    text = swap("home", _FOLDER, lambda m: _short_folder(m.group(1)), text)
-    # the longest first: "Ann Smith" before "ann"
-    for n in sorted(who["computers"], key=len, reverse=True):
-        text = swap("computer", r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", hidden, text, re.I)
-    for n in sorted(who["names"], key=len, reverse=True):
-        text = swap("user", r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", hidden, text)
-    text = swap("network", _HOME_NET, hidden, text)
-    return text, kinds
-
-
-def covered_words(kinds):
-    """What was covered, in words, for the window."""
-    words = (("user", _("your user name")), ("home", _("your folders")), ("computer", _("the computer's name")),
-             ("mail", _("e-mail addresses")), ("network", _("addresses of your network")),
-             ("keys", _("passwords and keys in addresses")))
-    return [w for k, w in words if k in kinds]
+def forget_error():
+    """It is in a report: the next one does not say it again."""
+    global _last_error
+    _last_error = None
 
 
 # ------------------------------------------------------------------ what the report says
@@ -172,9 +98,11 @@ def language():
     return "English" if code.startswith("en") else QLocale(code).nativeLanguageName() or code
 
 
-def versions():
+def versions(quick=False):
     """[Zypp Desk, the system, zypper, the desktop, the language]: the first line of every report."""
     from . import distro
+    if quick:
+        return [f"{APP_NAME} {VERSION}", language()] + ([_("another computer, over SSH")] if host.is_remote() else [])
     out = [f"{APP_NAME} {VERSION}"]
     try:
         system = distro.current()
@@ -209,6 +137,8 @@ def _tail(lines, most, room):
             continue
         line = line.rstrip()
         line = line if len(line) <= LINE_LENGTH else line[:LINE_LENGTH] + "…"
+        while not out and _room(line + "\n") > room and len(line) > 20:  # the end always says something
+            line = line[:len(line) * 3 // 4].rstrip("…") + "…"
         room -= _room(line + "\n")
         if room < 0 or len(out) >= most:
             break
@@ -216,9 +146,10 @@ def _tail(lines, most, room):
     return out
 
 
-def gather(lines, command=None, code=None, error=None):
+def gather(lines, command=None, code=None, error=None, quick=False):
     """Everything the report says apart from the person's words, already covered. In a thread: it asks rpm, and the
-    other computer. lines: the end of the terminal; command, code: of the last step; error: last_error()."""
+    other computer (quick: it asks nobody). lines: the end of the terminal; command, code: of the last step; error:
+    last_error()."""
     who = people()
     kinds = set()
 
@@ -227,11 +158,13 @@ def gather(lines, command=None, code=None, error=None):
         kinds.update(k)
         return text
 
-    data = {"versions": " · ".join(versions()), "command": "", "code": code, "error": [], "lines": []}
+    data = {"versions": " · ".join(versions(quick)), "command": "", "code": code, "error": [], "error_time": "",
+            "lines": []}
     if command:
-        c = clean(" ".join(command.split()))
+        c = clean("$ " + " ".join(command.split()))[2:]
         data["command"] = c if len(c) <= COMMAND_LENGTH else c[:COMMAND_LENGTH] + "…"
     if error:
+        error, data["error_time"] = error
         data["error"] = _tail(clean(error).splitlines(), 12, ERROR_ROOM)
     data["lines"] = _tail(clean("\n".join(lines)).splitlines(), MAX_LINES, LINES_ROOM)
     data["covered"] = covered_words(kinds)
@@ -258,26 +191,31 @@ def compose(words, data, parts=("versions", "command", "error", "lines")):
         out.append(f"**Last command:** {tick}{space}{c}{space}{tick}"
                    + (f" (exit code {data['code']})" if data["code"] is not None else ""))
     if "error" in parts and data["error"]:
-        out.append("**Error inside Zypp Desk:**\n" + _block(data["error"]))
+        out.append(f"**Error inside Zypp Desk ({data['error_time']}):**\n" + _block(data["error"]))
     if "lines" in parts and data["lines"]:
         out.append(f"**Terminal, last lines ({len(data['lines'])}):**\n" + _block(data["lines"]))
     return "\n\n".join(out) + "\n"
 
 
-def subject(words):
-    """The title of the report: the first sentence of what the person says."""
+def subject(words, data=None):
+    """The title of the report: the first sentence of what the person says, or else the command (data: gather())."""
     first = next((x.strip() for x in words.splitlines() if x.strip()), "")
+    if not first and data and data["command"]:
+        first = data["command"] + (f" (exit code {data['code']})" if data["code"] is not None else "")
+    if not first and data and data["error"]:
+        first = data["error"][-1].strip()
     first = re.split(r"(?<=[.!?])\s", first)[0].rstrip(".")
     if len(first) > 80:
         first = first[:80].rsplit(" ", 1)[0].rstrip(",;:") + "…"
-    return first
+    return first or f"{APP_NAME} {VERSION}"
 
 
 def address(title, body, mail=False):
     """(the address of GitHub's page for a new report with the text in it, whether all of it fits). mail: the address
     that opens a new message to MAIL in the mail program (or in the web page that does its work: the same limit)."""
+    title, body = (x.encode("utf-8", "replace").decode("utf-8") for x in (title, body))  # (a name of a file, pasted)
     if mail:
-        title = f"[{APP_NAME}] {title or VERSION}"  # the address may be for several programs
+        title = f"[{APP_NAME}] {title}"  # the address may be for several programs
         url = f"mailto:{MAIL}?subject={quote(title, safe='')}&body="
         body = body.replace("\n", "\r\n")  # as the lines of a message are written (RFC 6068)
     else:

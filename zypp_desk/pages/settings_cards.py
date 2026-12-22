@@ -339,17 +339,21 @@ class InstallCard(SettingsCard):
 # ================================================================== Downloads
 def ask_timer(parent, on, step):
     """The question before turning the refresh timer on or off (a change as root), like that of ask_download_ahead."""
+    from .notifysettings import _ahead
     if on:
-        title = _("Refresh the lists by itself?")
+        title = _("Refresh the lists every six hours?")
         items = [("view-refresh", _("Turn on the refresh timer"),
                   _("The lists of the repositories are refreshed every six hours, and when the computer starts. It "
                     "never installs anything by itself."))]
+        if _ahead():
+            items.append(("folder-download|download", _("Each time, the packages of the next upgrade are downloaded too"),
+                          _("“Download the updates ahead” is on. They are not installed.")))
         means = _("the notifications will know what is new without you doing anything.")
         yes = _("Yes, turn it on")
     else:
-        title = _("Stop refreshing the lists by itself?")
+        title = _("Stop refreshing the lists every six hours?")
         items = [("view-refresh", _("Turn off the refresh timer"),
-                  _("Nothing refreshes the lists of the repositories by itself any more."))]
+                  _("The lists of the repositories are no longer refreshed on their own."))]
         means = _("the notifications will only know what is new after you look for new updates or update.")
         yes = _("Yes, turn it off")
     return question.confirm(parent, title, yes, window_title=_("Notifications"), icon_name="view-refresh",

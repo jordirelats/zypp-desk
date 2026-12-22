@@ -1,4 +1,22 @@
 -------------------------------------------------------------------
+Tue Dec 22 15:56:53 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.4.1: a review of the report of a problem (personal data, mouse,
+  keyboard, texts)
+  * A password in the address of a repository is always covered:
+    2.4.0 let it out when it had a quote or an "@" in it
+  * Folders of anybody, of a disk or with any sign in their name,
+    the user and address behind a name of ~/.ssh/config, keys,
+    names of computers and IPv6 and card addresses are covered too
+  * The window waits while you write in another one; what you wrote
+    is kept until it is sent, and the report is always copied
+  * From the red notice, the report is about the step that failed,
+    and Enter opens it
+  * It says who gets an e-mail, and that your words are not covered
+  * "Report a problem..." is found in the search of the first page
+  * 80 corrections in the Catalan, Spanish, German and French texts
+
+-------------------------------------------------------------------
 Tue Dec 22 14:57:18 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.4.0: report a problem from the window
