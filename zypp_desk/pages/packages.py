@@ -20,8 +20,8 @@ from .pkgdetails import PackageDetails
 KIND_LABELS = [("package", _("Packages")), ("pattern", _("Patterns")), ("patch", _("Patches")),
                ("product", _("Products")), ("srcpackage", _("Source packages"))]
 STATUS_LABELS = [("all", _("Any status")), ("installed", _("Installed")), ("not-installed", _("Not installed"))]
-# the lists, as tabs over the list of packages: "" is the search typed above
 SEARCH_ROOM = 130  # pixels of the search field, before "Search" gives way to its icon (_fit_line)
+# the lists, as tabs over the list of packages: "" is the search typed above
 LIST_KEYS = ("", "orphaned", "unneeded", "recommended", "suggested", "retracted")
 
 
