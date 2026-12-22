@@ -13,6 +13,8 @@ are loaded from the file and its commands are replaced. The RPM's %check runs it
   changed file, a FIFO, a link, a folder or a file that was not named this way are refused, unless only root can
   change it (zypper rm /usr/bin/x);
 - the helper works with umask 022, from '/', and says it started when it is on a terminal;
+- a session (the third mode) takes its orders only from an unnamed socket or a terminal, runs each step as this helper
+  again with the same checks, passes "stop" on once, and closes with the window, when told, or when it is idle;
 - a window from before 1.0.0 is told to open again; zypp-desk-check-now counts the time the computer slept;
 - Flatpak names that flatpak would read as files are refused; zypp-desk-check-now takes no arguments;
 - mirrors-drop only takes entries out of libzypp's mirror lists (never adds one, never follows a link, leaves a list
@@ -471,6 +473,197 @@ class Helper(unittest.TestCase):
         prog = os.path.join(TOP, "helper", "zypp-desk-check-now")
         p = subprocess.run([sys.executable, "-I", prog, "--now"], capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
+
+
+class Session(unittest.TestCase):
+    """zypp-desk-helper session, "as root" through a small driver that loads the real helper (geteuid 0, a zypper that
+    only writes what it was asked). Each step of the session is that driver again, as a child."""
+    MARK = "0123456789abcdef" * 2
+    silence = 300
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="zypp-desk-test-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.zypper = os.path.join(self.dir, "zypper")
+        with open(self.zypper, "w") as f:
+            f.write("""#!/usr/bin/python3 -I
+import signal, sys, time
+hits = []
+signal.signal(signal.SIGINT, lambda *_: hits.append(1))
+print("FAKE", *sys.argv[1:], flush=True)
+if "slow" in sys.argv:
+    end = time.monotonic() + 20
+    while not hits and time.monotonic() < end:
+        time.sleep(0.02)
+    time.sleep(0.6)
+    print("SIGINT", len(hits), flush=True)
+    sys.exit(105)
+sys.exit(4 if "fails" in sys.argv else 0)
+""")
+        os.chmod(self.zypper, 0o755)
+        self.driver = os.path.join(self.dir, "driver.py")
+        with open(self.driver, "w") as f:
+            f.write(f"""import importlib.machinery, importlib.util, sys
+loader = importlib.machinery.SourceFileLoader("h", {os.path.join(TOP, 'helper', 'zypp-desk-helper')!r})
+H = importlib.util.module_from_spec(importlib.util.spec_from_loader("h", loader))
+loader.exec_module(H)
+H.os.geteuid = lambda: 0
+H.ZYPPER, H.__file__, H.SESSION_IDLE = {self.zypper!r}, {self.driver!r}, (1, 86400)
+H.forget_speed_dropin = H.keep_mirror_lists = lambda *a, **k: None
+import syslog
+syslog.syslog = lambda *a: None  # not in this computer's journal
+H.SESSION_SILENCE = {self.silence}
+H.main(sys.argv[1:])
+""")
+
+    def start(self, *args, stdin=None):
+        import socket
+        ours, theirs = (None, stdin) if stdin is not None else socket.socketpair()
+        p = subprocess.Popen([sys.executable, "-I", self.driver, "session", *args], stdin=theirs,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        if ours is not None:
+            theirs.close()
+            self.addCleanup(ours.close)
+        return p, ours
+
+    def say(self, sock, *orders):
+        import json
+        for o in orders:
+            sock.sendall(json.dumps(o).encode() + b"\n")
+
+    def until(self, p, word):
+        """The lines up to the helper's line that says word."""
+        lines = []
+        for raw in p.stdout:
+            lines.append(raw.decode().rstrip())
+            if lines[-1] == f"==== ZYPP DESK {self.MARK} {word} ====":
+                return lines
+        self.fail(f"{word} never came: {lines}")
+
+    def test_steps_one_by_one(self):
+        p, s = self.start()
+        self.say(s, self.MARK)
+        self.until(p, "READY")
+        self.say(s, ["run", "--lang", "C", "zypper", "-n", "install", "--", "vlc"])
+        self.assertTrue(any(line.startswith("FAKE") and line.endswith("install -- vlc")
+                            for line in self.until(p, "DONE 0")))
+        self.say(s, ["run", "zypper", "-n", "install", "--", "fails"])
+        self.until(p, "DONE 4")  # its own exit code, and the session goes on
+        # the usual path refuses here too what it refuses alone, and trust what is never accepted
+        self.say(s, ["run", "zypper", "-n", "addrepo", "https://example.org/x", "x"])
+        self.assertTrue(any("refused through the quick path" in line for line in self.until(p, "DONE 2")))
+        self.say(s, ["trust", "zypper", "--root", "/x", "-n", "install", "vlc"])
+        self.assertFalse(any(line.startswith("FAKE") for line in self.until(p, "DONE 2")))
+        names = [f"package-{i}" for i in range(20000)]  # an update of the whole system, by name
+        self.say(s, ["run", "zypper", "-n", "install", "--", *names])
+        self.assertTrue(any(line.endswith("package-19999") for line in self.until(p, "DONE 0")))
+        self.say(s, "end")
+        self.assertEqual(p.wait(10), 0)
+
+    def test_closes_with_the_window(self):
+        p, s = self.start()
+        self.say(s, self.MARK)
+        self.until(p, "READY")
+        self.say(s, ["run", "zypper", "-n", "refresh"])
+        s.close()  # the step that runs ends, and then the session
+        self.until(p, "DONE 0")
+        self.assertEqual(p.wait(10), 0)
+
+    def test_stop_reaches_the_step_once(self):
+        p, s = self.start()
+        self.say(s, self.MARK)
+        self.until(p, "READY")
+        self.say(s, ["run", "zypper", "-n", "install", "--", "slow"])
+        for raw in p.stdout:
+            if raw.startswith(b"FAKE"):
+                break
+        self.say(s, "stop", "stop", "stop")  # a second SIGINT would make zypper give up half-way
+        self.assertIn("SIGINT 1", self.until(p, "DONE 105"))
+        self.say(s, "stop", ["run", "zypper", "-n", "refresh"])  # with nothing running it stops nothing
+        self.until(p, "DONE 0")
+
+    def test_idle(self):
+        p, s = self.start("--idle", "1")
+        self.say(s, self.MARK)
+        self.until(p, "CLOSED")
+        self.assertEqual(p.wait(10), 0)
+
+    def test_refuses(self):
+        r, w = os.pipe()  # any program of the user could write to it: /proc/<pid>/fd
+        self.addCleanup(os.close, r)
+        self.addCleanup(os.close, w)
+        p, _s = self.start(stdin=r)
+        self.assertIn(b"other programs can write", p.stdout.read())
+        self.assertEqual(p.wait(10), 2)
+        for args in (["--idle"], ["--idle", "0"], ["--idle", "x"], ["--idle", "999999"], ["zypper", "-n", "ref"]):
+            p, _s = self.start(*args)
+            self.assertEqual(p.wait(10), 2, args)
+        p, s = self.start()  # no mark first
+        self.say(s, ["run", "zypper", "-n", "refresh"])
+        self.assertEqual(p.wait(10), 2)
+        self.assertNotIn(b"FAKE", p.stdout.read())
+        for bad in ("other", 3, [], ["run"], ["zypper", "-n", "refresh"], ["session", "x"], ["run", "trust", "history"],
+                    ["trust", "--batch", self.MARK], ["trust", "session"], ["run", "zypper", 1], {"a": 1}):
+            p, s = self.start()
+            self.say(s, self.MARK, bad)
+            self.assertEqual(p.wait(10), 2, bad)
+            self.assertNotIn(b"FAKE", p.stdout.read())
+
+    def test_socket_cannot_be_opened_from_outside(self):
+        """What private_input counts on: /proc/<pid>/fd/<n> of a socket cannot be opened, that of a pipe can."""
+        import socket
+        a, b = socket.socketpair()
+        r, w = os.pipe()
+        try:
+            with self.assertRaises(OSError):
+                os.open(f"/proc/self/fd/{a.fileno()}", os.O_WRONLY)
+            os.close(os.open(f"/proc/self/fd/{w}", os.O_WRONLY))
+        finally:
+            a.close(), b.close(), os.close(r), os.close(w)
+
+    def test_terminal(self):
+        """From afar its input is a terminal: a long order arrives whole, and nothing is shown back."""
+        import json
+        import pty
+        ours, theirs = pty.openpty()
+        self.addCleanup(os.close, ours)
+        p, _s = self.start(stdin=theirs)
+        os.close(theirs)
+        lines = [p.stdout.readline()]
+        self.assertEqual(lines[0].decode().rstrip(), H.HELPER_MARK)
+        # the window writes its mark only after that line
+        os.write(ours, json.dumps(self.MARK).encode() + b"\n")
+        self.until(p, "READY")
+        data = json.dumps(["run", "zypper", "-n", "install", "--", *(f"package-{i}" for i in range(1500))]).encode()
+        self.assertGreater(len(data), 4096)
+        data += b"\n"
+        while data:
+            data = data[os.write(ours, data[:1024]):]
+        self.assertTrue(any(line.endswith("package-1499") for line in self.until(p, "DONE 0")))
+
+    def test_terminal_without_a_word(self):
+        """From afar the end of the window does not reach the terminal: silence is its end, unless it says "here"."""
+        import json
+        import pty
+        with open(self.driver) as f:
+            text = f.read()
+        with open(self.driver, "w") as f:
+            f.write(text.replace("SESSION_SILENCE = 300", "SESSION_SILENCE = 1.5"))
+        ours, theirs = pty.openpty()
+        self.addCleanup(os.close, ours)
+        p, _s = self.start(stdin=theirs)
+        os.close(theirs)
+        p.stdout.readline()
+        os.write(ours, json.dumps(self.MARK).encode() + b"\n")
+        self.until(p, "READY")
+        for _i in range(5):
+            time.sleep(0.5)
+            os.write(ours, b'"here"\n')
+        self.assertIsNone(p.poll())
+        self.assertEqual(p.wait(10), 0)
 
 
 class MirrorsDrop(unittest.TestCase):

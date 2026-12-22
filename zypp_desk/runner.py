@@ -8,7 +8,9 @@ mode, which picks polkit's action: run, where the password is remembered a few m
 computer only, for the usual changes; trust (trust.py), where it is asked every time, for everything else. Files
 a zypper step names go with their SHA-256 (--file): the helper copies them as root and checks them. Root steps
 next to each other go to the helper together, with one password, when one of them would ask every time, and on
-another computer, where every call asks (batch_end); each one still shows, ends and counts as itself. Other
+another computer, where every call asks (batch_end); each one still shows, ends and counts as itself. With the
+administrator session (adminsession.py: what Settings says, STATE.mode) none of that is needed: the first root step
+opens it, with one password, and every root step goes through it, one by one, until it closes. Other
 commands (read-only zypper, the user's own Flatpak installation, fwupdmgr) run as the user.
 """
 
@@ -16,13 +18,13 @@ import codecs
 import hashlib
 import os
 import re
-import secrets
 import shlex
 import tempfile
+import time
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
-from . import HELPER_PATHS, host, tasks, trust
+from . import HELPER_PATHS, adminsession, host, tasks, trust
 from .i18n import _, user_lang
 
 SUCCESS = {0, 100, 101, 102, 103, 106, 107}
@@ -74,7 +76,7 @@ SLOW_EXIT = 8
 SLOW_RE = re.compile(r"\bCurl error (\(28\)|28\b)|Operation too slow")
 MIN_SPEED_HELPER = (1, 3, 0)  # the first helper that takes --min-speed
 KEEP_AUTO_HELPER = (2, 1, 0)  # the first helper that takes --keep-auto
-BATCH_LINE = re.compile(r"(READY|DONE (-?[0-9]{1,4})) ====\r?\n")
+SESSION_HELPER = (2, 3, 0)  # the first helper with sessions (adminsession.py)
 # what polkit's own agent (pkexec's, on the terminal of the other computer) says: hidden, the window asks instead
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 IDENTITY = re.compile(r"^\s*(\d+)[.:]\s+(.*)$")
@@ -364,7 +366,10 @@ def batch_end(steps, i, remote):
 def password_asks(steps, remote):
     """How many times a run of these steps asks for the password, at most (a step that fails stops the next ones):
     once for each call of the helper that asks every time (several steps together, a trust step alone, any call on
-    another computer), and once for the usual changes here, which polkit then remembers a few minutes."""
+    another computer), and once for the usual changes here, which polkit then remembers a few minutes. With the
+    administrator session: once when it has to open, never while it is open."""
+    if adminsession.STATE.mode != "each" or adminsession.is_open():
+        return int(any(s.root for s in steps) and not adminsession.is_open())
     asks, usual, i = 0, False, 0
     while i < len(steps):
         if not steps[i].root:
@@ -379,52 +384,20 @@ def password_asks(steps, remote):
     return asks + usual
 
 
-class _Batch:
+class _Batch(adminsession.Marks):
     """Root steps first..last in one call of the helper (its --batch): one password. The helper waits for an order
     before each step ("go", "skip", "end") and writes READY before the first and DONE with the exit code after each
     one, after a mark of this call."""
 
     def __init__(self, first, last):
+        super().__init__()
         self.first, self.last = first, last
-        self.mark = secrets.token_hex(16)
-        self.head = f"==== ZYPP DESK {self.mark} "
         self.sent = 0  # orders written, one for each step from the first
         self.running = True  # a step of it is running: the first one from the start (its password is part of it)
         self.shown = first  # the step whose start the window has shown
-        self.buf = ""  # output that may be the start of one of the helper's lines
 
     def inside(self, i):
         return self.first <= i <= self.last
-
-    def split(self, text):
-        """The output, cut at the helper's lines: [("text", …), ("ready", None), ("done", code)…]."""
-        buf, self.buf, out = self.buf + text, "", []
-        while buf:
-            at = buf.find(self.head)
-            if at < 0:
-                keep = 0  # the end may be the start of the mark
-                for k in range(min(len(self.head) - 1, len(buf)), 0, -1):
-                    if self.head.startswith(buf[-k:]):
-                        keep = k
-                        break
-                if len(buf) > keep:
-                    out.append(("text", buf[:len(buf) - keep]))
-                self.buf = buf[len(buf) - keep:]
-                break
-            if at:
-                out.append(("text", buf[:at]))
-            rest = buf[at + len(self.head):]
-            if "\n" not in rest:
-                self.buf = buf[at:]
-                break
-            m = BATCH_LINE.match(rest)
-            if not m:  # not one of its lines: plain output
-                out.append(("text", self.head))
-                buf = rest
-                continue
-            out.append(("done", int(m.group(2))) if m.group(2) is not None else ("ready", None))
-            buf = rest[m.end():]
-        return out
 
 
 def zypper_subcommand(args):
@@ -563,6 +536,8 @@ class Runner(QObject):
     counted = Signal(int, int, str)
     # a prepared step (Step.prepare) starts its command now: what it said and counted is over (a password may follow)
     command_started = Signal(int)
+    # the administrator session opened, did one more command, or closed (adminsession.STATE)
+    admin_changed = Signal()
     # from the thread that prepares a step, to the window's thread (queued: these go to methods of the runner)
     _prep_said = Signal(object, str)
     _prep_counted = Signal(object, int, int, str)
@@ -587,6 +562,8 @@ class Runner(QObject):
         self._auth_cancelled = False
         self._asking = False
         self._batch = None  # the steps of the running call of the helper, when it runs several (_Batch)
+        self._session = None  # the administrator session (adminsession.Session), while its helper runs
+        self._plain_there = False  # in this run: the helper of the other computer is from before the sessions
         self._prep_said.connect(self._prep_text)
         self._prep_counted.connect(self._prep_count)
 
@@ -610,6 +587,7 @@ class Runner(QObject):
         self.stopped = False
         self.stop_sent = False
         self._stop_now = False
+        self._plain_there = False
         _VERSION_THERE.clear()  # the other computer may have a new helper since the last run
         self._next()
         return True
@@ -625,6 +603,8 @@ class Runner(QObject):
             return False
         if self.proc.state() == QProcess.ProcessState.NotRunning:
             return True  # still being prepared (its files hashed or copied): it will not start (_not_started)
+        if isinstance(self.proc, adminsession.Turn) and not self.proc.sent:
+            return True  # the session's password is being asked: it will not start either (_session_ready)
         st = self.steps[self.index]
         b = self._batch
         if st.root and (self._tty and not getattr(self, "_helper_started", True) or b is not None and not b.running):
@@ -760,8 +740,11 @@ class Runner(QObject):
     def _start_now(self, st):
         """The rest of _start: the step's command line in the terminal, then the step itself."""
         self.note.emit(("# " if st.root else "$ ") + st.display(), "prompt")
+        self._launch(st)
+
+    def _launch(self, st):
         if host.is_remote():
-            last = batch_end(self.steps, self.index, True)
+            last = self.index if self._session_there() else batch_end(self.steps, self.index, True)
             if last > self.index:
                 self._batch = _Batch(self.index, last)
                 steps = self.steps[self.index:last + 1]
@@ -793,6 +776,14 @@ class Runner(QObject):
                 return
             if st.program != "zypper" and st.program not in ROOT_VERBS:
                 raise ValueError(f"not a helper command: {st.program}")
+            if self._wants_session(helper):
+                proc = self.proc
+                if st.program == "zypper" and _file_parts(st.args):
+                    tasks.run_async(files_here, st.args, expected_files(st), on_done=lambda r, e, st=st, proc=proc,
+                                    h=helper: self._launch_session(st, proc, h, st.args, r, e))
+                else:
+                    self._launch_session(st, proc, helper, st.args, {}, None)
+                return
             last = batch_end(self.steps, self.index, False)
             if last > self.index:
                 self._batch = _Batch(self.index, last)
@@ -829,15 +820,134 @@ class Runner(QObject):
             return
         if trust.needed(st):
             self.note.emit(trust.note(st), "info")
-        speed = []
-        if st.min_speed and st.program == "zypper":
-            if helper_at_least(helper, MIN_SPEED_HELPER):
-                speed = ["--min-speed", str(int(st.min_speed))]
-            else:  # a helper from before 1.3.0 (the package not updated yet): the download goes without it
-                st.min_speed = None
-        self.proc.start("/usr/bin/pkexec", [helper, trust.mode(st), "--lang", st.lang, *speed,
+        self.proc.start("/usr/bin/pkexec", [helper, trust.mode(st), "--lang", st.lang, *self._speed_args(st, helper),
                                             *keep_auto_args(st, None), *file_args(hashes), st.program,
                                             *st.args])  # never a pkexec found earlier in PATH
+
+    @staticmethod
+    def _speed_args(st, helper):
+        if not (st.min_speed and st.program == "zypper") or host.is_remote():
+            return []
+        if helper_at_least(helper, MIN_SPEED_HELPER):
+            return ["--min-speed", str(int(st.min_speed))]
+        st.min_speed = None  # a helper from before 1.3.0 (the package not updated yet): the download goes without it
+        return []
+
+    # ------------------------------------------------ the administrator session (adminsession.py)
+    def _wants_session(self, helper, version=None):
+        """True when this root step goes through the session: the one that is open, or one that opens now."""
+        s = self._session
+        if s is not None and s.open and not s.closing:
+            return True
+        return adminsession.STATE.mode != "each" and helper_at_least(helper, SESSION_HELPER, version)
+
+    def _session_there(self):
+        """On the other computer: its helper's version is only known once the step is prepared (_launch_remote)."""
+        return adminsession.STATE.mode != "each" and not self._plain_there
+
+    def _launch_session(self, st, proc, helper, args, hashes, error, version=None):
+        """Start a root step in the session, and open the session first when there is none (its password). args: the
+        step's, with the names its files have on the other computer."""
+        if proc is not self.proc or self.proc is None:
+            return  # the run ended meanwhile
+        if self._not_started(st):
+            return
+        if error is not None:
+            self._fail_now(_("The files of this step could not be read: {error}").format(error=error))
+            return
+        self._put_in_session(helper, [trust.mode(st), "--lang", st.lang, *self._speed_args(st, helper),
+                                      *keep_auto_args(st, version),
+                                      *(file_args(hashes) if st.program == "zypper" else []), st.program, *args])
+
+    def _put_in_session(self, helper, order):
+        self._tty = host.is_remote()  # what it says goes through polkit's filter, and its password is asked here
+        s = self._session
+        if s is None or s.closing or s.over:
+            try:
+                s = self._open_session(helper)
+            except OSError:
+                self._fail_now(_("Could not start {prog}.").format(prog="pkexec"))
+                return
+        elif s.open:
+            self._ask_root, self._helper_started = False, True
+        if self.proc is not None:
+            self.proc.deleteLater()
+        self.proc = adminsession.Turn(s, order)
+        if s.open:
+            self.proc.send()
+
+    def _open_session(self, helper):
+        argv = ["/usr/bin/pkexec", helper, "session"]  # never a pkexec found earlier in PATH
+        if adminsession.STATE.mode == "idle":
+            argv += ["--idle", str(adminsession.IDLE_S)]
+        there = host.is_remote()
+        if there:
+            argv = host.ssh_argv(argv, env={"LC_ALL": "C", "LANG": "C"}, tty=True)
+            self._pending = ""
+            self._auth = self._auth_failed = self._auth_cancelled = self._asking = False
+            self._auth_lines = []
+            self._ask_root, self._helper_started = True, False
+        s = adminsession.Session(argv, look=self._filter_tty if there else None, parent=self)
+        s.helper = helper
+        s.text.connect(self._session_text)
+        s.ready.connect(self._session_ready)
+        s.done.connect(self._session_done)
+        s.ended.connect(lambda code, s=s: self._session_ended(s, code))
+        self._session = s
+        if not there:
+            s.begin()
+        return s
+
+    def close_admin(self):
+        """Close the session: at once, or after the step that runs. The next change asks for the password again."""
+        if self._session is not None:
+            self._session.close()
+
+    def _session_text(self, text):
+        if isinstance(self.proc, adminsession.Turn):
+            self._append(text)
+        elif text.strip():  # what a program left behind by a step says later
+            self.output.emit(text)
+
+    def _session_ready(self):
+        """The password was given: the session is open, and the step that opened it runs."""
+        st = adminsession.STATE
+        st.since, st.orders = time.time(), 0
+        self.admin_changed.emit()
+        if isinstance(self.proc, adminsession.Turn) and not self._not_started(self.steps[self.index]):
+            self.proc.send()
+
+    def _session_done(self, code):
+        if not isinstance(self.proc, adminsession.Turn) or not self.proc.sent:
+            return
+        adminsession.STATE.orders += 1
+        self.admin_changed.emit()
+        st = self.steps[self.index]
+        if self._slow_again(st, code):
+            return
+        self._end_session_step(st, code, own=True)
+
+    def _end_session_step(self, st, code, own):
+        self._end_step(st, code, own=own, emit=False)
+        self.proc = None
+        self._tty = False
+        self.step_finished.emit(self.index, st.code)
+        self._next()
+
+    def _session_ended(self, s, code):
+        """The session is over: closed by the window, idle, its password refused, or the connection lost."""
+        if s is self._session:
+            self._session = None
+            adminsession.STATE.since = None
+            self.admin_changed.emit()
+        s.deleteLater()
+        turn = self.proc
+        if not isinstance(turn, adminsession.Turn) or turn.session is not s:
+            return
+        if s.went_idle:  # it closed at the very moment this step was sent: the step never ran
+            self._put_in_session(s.helper, turn.args)
+            return
+        self._end_session_step(self.steps[self.index], code or -1, own=False)
 
     def _not_started(self, st):
         """"Stop now" was pressed while this step was being prepared (its files hashed or copied): it does not
@@ -902,10 +1012,18 @@ class Runner(QObject):
                     self._fail_now(_("Zypp Desk is not installed on {computer}: its administrator commands go "
                                      "through Zypp Desk's helper there.").format(computer=host.name()))
                 return
-            if trust.needed(st):
-                self.note.emit(trust.note(st), "info")
             if st.program != "zypper" and st.program not in ROOT_VERBS:
                 raise ValueError(f"not a helper command: {st.program}")
+            if self._session_there():
+                if self._wants_session(helper, version or ""):
+                    self._launch_session(st, self.proc, helper, args, hashes, None, version or "")
+                    return
+                self._plain_there = True  # a helper from before 2.3.0: its steps together again (batch_end)
+                self._tty = False
+                self._launch(st)
+                return
+            if trust.needed(st):
+                self.note.emit(trust.note(st), "info")
             # pkexec in English: the window reads its question ("Password:")
             argv = host.ssh_argv(["/usr/bin/pkexec", helper, trust.mode(st), "--lang", st.lang,
                                   *keep_auto_args(st, version or ""), *(file_args(hashes) if st.program == "zypper" else []), st.program, *args],
@@ -1055,6 +1173,9 @@ class Runner(QObject):
             return False
         if s == HELPER_MARK:
             self._helper_started, self._auth = True, False
+            if isinstance(self.proc, adminsession.Turn):
+                self.proc.session.begin()
+                return True
             st = self.steps[self.index] if 0 <= self.index < len(self.steps) else None
             if self._stop_now and self._batch is None and st is not None and st.program in STOPPABLE_ROOT \
                     and self.proc is not None:  # "Stop now" while its password was asked: now it can reach it

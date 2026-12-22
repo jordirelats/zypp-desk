@@ -31,7 +31,7 @@ service=$(mktemp)
 check=$(mktemp)
 trap 'rm -f "$tmp" "$service" "$check"' EXIT
 sed -e "s|@HELPER@|$HELPER|" -e "s|@CHECK@|$CHECK_NOW|" \
-    -e "s#\"$APP_ID\.\(run\|trust\|check\)\"#\"$APP_ID.\1-local\"#" \
+    -e "s#\"$APP_ID\.\(run\|trust\|session\|check\)\"#\"$APP_ID.\1-local\"#" \
     "$SRC/data/$APP_ID.policy.in" > "$tmp"
 sed -e "s|@REFRESH@|$REFRESH|" "$SRC/data/zypp-desk-refresh.service" > "$service"
 # "Look for new updates" in the tray: the same refresh at once, started by zypp-desk-check-now

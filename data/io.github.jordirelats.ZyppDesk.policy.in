@@ -2,8 +2,8 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later
-     Zypp Desk: three actions. pkexec picks one by the program's path and its first argument (exec.argv1), so the
-     two actions of the helper both carry argv1: with one of them only, the order polkit lists them in would decide.
+     Zypp Desk: four actions. pkexec picks one by the program's path and its first argument (exec.argv1), so the
+     three actions of the helper all carry argv1: with some of them only, the order polkit lists them in would decide.
      - run: zypp-desk-helper run …, the usual changes only (the helper checks each zypper subcommand against a
        strict list of options, and refuses files, addresses, keys, new repositories and services, lowered signature
        checks and undoing snapshots). The password is remembered for a few minutes only for the user at the
@@ -11,6 +11,10 @@
        (allow_any: SSH, another computer) or from an inactive session, it is asked every time.
      - trust: zypp-desk-helper trust …, everything else the helper accepts. The password is asked every time, as
        PackageKit's system-trust-signing-key and package-install-untrusted.
+     - session: zypp-desk-helper session, which stays open and takes the commands of the window one by one, each with
+       the same checks, until the window closes it (or after the idle time chosen). The password is asked every time
+       one is opened, never remembered: the session itself is what is remembered, in sight (a red band and a red
+       frame in the window), as Cockpit's root-bridge.
      - check: zypp-desk-check-now (no arguments), which only starts zypp-desk-check.service (refresh the lists,
        never install). No password for the user at the computer, nobody else, as PackageKit's
        system-sources-refresh. -->
@@ -56,6 +60,26 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">@HELPER@</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">trust</annotate>
+  </action>
+  <action id="io.github.jordirelats.ZyppDesk.session">
+    <description>Open Zypp Desk's administrator session</description>
+    <description xml:lang="ca">Obrir l'administrador de Zypp Desk</description>
+    <description xml:lang="de">Die Administratorsitzung von Zypp Desk öffnen</description>
+    <description xml:lang="fr">Ouvrir la session administrateur de Zypp Desk</description>
+    <description xml:lang="es">Abrir el administrador de Zypp Desk</description>
+    <message>Zypp Desk needs the administrator password to open its administrator session: until you close the window, or close the session in it, it installs, updates and removes software, and adds repositories and signing keys, without asking for the password again</message>
+    <message xml:lang="ca">Zypp Desk necessita la contrasenya d'administrador per obrir l'administrador: fins que tanquis la finestra, o que hi tanquis l'administrador, instal·larà, actualitzarà i traurà programari, i afegirà repositoris i claus de signatura, sense tornar a demanar la contrasenya</message>
+    <message xml:lang="de">Zypp Desk benötigt das Administratorpasswort, um seine Administratorsitzung zu öffnen: Bis du das Fenster oder darin die Sitzung schließt, installiert, aktualisiert und entfernt es Software und fügt Paketquellen und Signaturschlüssel hinzu, ohne erneut nach dem Passwort zu fragen</message>
+    <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour ouvrir sa session administrateur : jusqu'à ce que vous fermiez la fenêtre, ou la session dans celle-ci, il installe, met à jour et supprime des logiciels, et ajoute des dépôts et des clés de signature, sans redemander le mot de passe</message>
+    <message xml:lang="es">Zypp Desk necesita la contraseña de administrador para abrir el administrador: hasta que cierres la ventana, o cierres el administrador en ella, instalará, actualizará y quitará software, y añadirá repositorios y claves de firma, sin volver a pedir la contraseña</message>
+    <icon_name>io.github.jordirelats.ZyppDesk</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@HELPER@</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">session</annotate>
   </action>
   <action id="io.github.jordirelats.ZyppDesk.check">
     <description>Look for new updates</description>

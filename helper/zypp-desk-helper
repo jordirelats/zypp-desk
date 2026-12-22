@@ -17,6 +17,8 @@ Usage (MODE is run or trust, always first: polkit picks the action by it, see be
     zypp-desk-helper MODE mirrors-drop ALIAS URL [ALIAS URL]...
     zypp-desk-helper MODE --batch MARK --step COUNT ARGS... --step COUNT ARGS...   (several of the above, one
         password: see batch())
+    zypp-desk-helper session [--idle SECONDS]   (stays open and takes the commands above one by one on its input:
+        the administrator session, see session())
 
 It runs zypper with a fixed list of subcommands, and only with global options from a short
 list: nothing that points zypper at another root, configuration or cache directory. Flatpak
@@ -25,7 +27,7 @@ password for them, and flatpak run without a terminal cannot ask it): only insta
 uninstall, only with --system, with checked names, never --delete-data (that is the data in a
 home folder: the window deletes the user's as the user). Keep it small and easy to review.
 
-Two polkit actions name this file (data/*.policy), told apart by the first argument
+Three polkit actions name this file (data/*.policy), told apart by the first argument
 (org.freedesktop.policykit.exec.argv1; pkexec matches it exactly, after resolving the path):
 - run (io.github.jordirelats.ZyppDesk.run): the administrator password, remembered for a few minutes for the user
   at the computer (auth_admin_keep), never from afar or from an inactive session. Only what cannot make the computer
@@ -35,6 +37,11 @@ Two polkit actions name this file (data/*.policy), told apart by the first argum
 - trust (io.github.jordirelats.ZyppDesk.trust): the password every time. Everything this helper accepts at all.
   That is openSUSE's precedent for PackageKit (system-trust-signing-key and package-install-untrusted ask every
   time) and for org.freedesktop.policykit.exec.
+- session (io.github.jordirelats.ZyppDesk.session): the password every time a session is opened, and then none until it
+  closes: with the window, with its button, or after the idle time it was opened with. It is what Cockpit does with
+  its administrative access (org.cockpit-project.cockpit.root-bridge): the window stays an ordinary program of the
+  user, and only this file runs as root, with the same closed list of commands and the same checks for each one. Its
+  input must be something no other program can write to (private_input).
 Any other first argument matches neither action (pkexec falls back to org.freedesktop.policykit.exec) and is
 refused here.
 
@@ -72,7 +79,7 @@ import unicodedata
 
 ZYPPER = "/usr/bin/zypper"
 # The window compares this with its own version and asks to reinstall the helper when they differ.
-VERSION = "2.2.2"
+VERSION = "2.3.0"
 RPM = "/usr/bin/rpm"
 HISTORY = "/var/log/zypp/history"
 
@@ -169,6 +176,10 @@ GPG = "/usr/bin/gpg"
 SYSTEMCTL = "/usr/bin/systemctl"
 TIMER = "zypp-desk-refresh.timer"  # refreshes the lists every few hours (zypp-desk-refresh); never installs
 MODES = ("run", "trust")  # the first argument: polkit's action (see the docstring)
+SESSION = "session"  # the third action: several commands, one by one, with one password (session())
+SESSION_IDLE = (60, 86400)  # --idle: seconds without commands after which it closes by itself
+SESSION_SILENCE = 300  # from afar the window says "here" every minute; after this long without a word, it is gone
+SESSION_ORDER_MAX = 1 << 20  # bytes of one order (a line of JSON): the names of an update of the whole system fit
 # The first line on a terminal (a step run on another computer through ssh -tt): from here on the window takes
 # nothing it reads as polkit's question for the password (zypp_desk/runner.py, HELPER_MARK).
 HELPER_MARK = "==== ZYPP DESK HELPER STARTED ===="
@@ -806,7 +817,7 @@ def batch(mode, argv):
     if any(os.isatty(fd) for fd in (0, 1, 2)):  # see main
         print(HELPER_MARK, flush=True)
     quiet_input()
-    orders = queue.Queue()
+    orders = queue.SimpleQueue()  # its put() may be called from a signal handler
     running = []  # [the child, its command]
 
     def stop():
@@ -849,6 +860,176 @@ def batch(mode, argv):
         running.clear()
         code = code if code >= 0 else 128 - code
         print(f"{head} DONE {code} ====", flush=True)
+    sys.exit(0)
+
+
+def private_input():
+    """True when no other program of the user can write on our input. A pipe would not do: whoever may open
+    /proc/<pid of the window>/fd/<n> can write to it, and every program of the same user may. A socket cannot be
+    opened that way (ENXIO); one without a name cannot be connected to either. From afar the input is the terminal
+    sshd made for this connection: only sshd holds its other end."""
+    import socket
+    if os.isatty(0):
+        return True
+    if not stat.S_ISSOCK(os.fstat(0).st_mode):
+        return False
+    with socket.socket(fileno=os.dup(0)) as s:
+        return s.family == socket.AF_UNIX and not s.getsockname() and not s.getpeername()
+
+
+def raw_input():
+    """From afar (a terminal): the orders come as they are written, with no limit to the length of a line, no
+    characters that mean something else, and not shown back."""
+    if not os.isatty(0):
+        return
+    import termios
+    attrs = termios.tcgetattr(0)
+    attrs[0] &= ~(termios.ICRNL | termios.INLCR | termios.IGNCR | termios.IXON | termios.IXOFF | termios.ISTRIP)
+    attrs[3] &= ~(termios.ECHO | termios.ICANON | termios.ISIG | termios.IEXTEN)
+    attrs[6][termios.VMIN], attrs[6][termios.VTIME] = 1, 0
+    termios.tcsetattr(0, termios.TCSANOW, attrs)
+
+
+def session_order(line):
+    """An order of the window, a line of JSON: a string (its mark, "end") or a step: [MODE, ARGS...]."""
+    if len(line) > SESSION_ORDER_MAX:
+        die("an order of the session is too long")
+    try:
+        order = json.loads(line)
+    except (ValueError, RecursionError):
+        die("an order of the session could not be read")
+    if isinstance(order, str):
+        return order
+    if not isinstance(order, list) or len(order) < 2 or not all(isinstance(a, str) and "\0" not in a for a in order):
+        die("an order of the session is a string or a list of strings")
+    if order[0] not in MODES or order[1] in (*MODES, SESSION, "--batch"):
+        die("a step of a session is one command, with its mode")
+    return order
+
+
+def session(argv):
+    """The administrator session: one password (its own polkit action), and then the commands the window sends, one by
+    one, until it closes. Each command is this helper again, as a child, with its mode and its arguments: the same
+    checks as alone, nothing more. What comes on our input, a line of JSON each: first the window's mark, then the
+    steps; "stop" while one runs is "Stop now" (its gentle stop, once); "end", or the end of the input (the window is
+    gone), closes it after the step that runs. From afar the end of the input never comes (ssh does not pass it on to a
+    terminal): there the window writes "here" every minute, and SESSION_SILENCE seconds of silence are its end. We write the line READY, DONE with the exit code after each step, and
+    CLOSED when nothing came for --idle seconds, all after the mark. Every command goes to the system's journal, as
+    pkexec does with the ones it starts itself."""
+    import queue
+    import select
+    import shlex
+    import signal
+    import syslog
+    import threading
+    idle = None
+    if argv:
+        if len(argv) != 2 or argv[0] != "--idle" or not ASCII_NUM.fullmatch(argv[1]) \
+                or not SESSION_IDLE[0] <= int(argv[1]) <= SESSION_IDLE[1]:
+            die(f"a session takes only --idle, with {SESSION_IDLE[0]} to {SESSION_IDLE[1]} seconds")
+        idle = int(argv[1])
+    if os.geteuid() != 0:
+        die("must run as root (through pkexec)")
+    if not private_input():
+        die("the orders of a session must come through an unnamed socket or a terminal: other programs can write "
+            "to a pipe")
+    raw_input()  # before the window knows we are here: nothing it writes is shown back or cut
+    if any(os.isatty(fd) for fd in (0, 1, 2)):  # see main
+        print(HELPER_MARK, flush=True)
+    orders = queue.SimpleQueue()  # its put() may be called from a signal handler
+    lock = threading.RLock()  # stop() also runs in a signal handler
+    now = {"child": None, "verb": "", "told": False}  # the step that runs
+    came = [0, 0]  # steps read so far; the last one "stop" was for (it may come before that step has started)
+
+    def stop():
+        with lock:
+            child = now["child"]
+            if child is not None and not now["told"] and child.poll() is None and now["verb"] in STOPPABLE:
+                now["told"] = True  # once: a second SIGINT makes zypper give up half-way
+                child.send_signal(signal.SIGINT)
+
+    def watch():
+        buf, afar = b"", os.isatty(0)
+        while True:
+            try:
+                if afar and not select.select([0], [], [], SESSION_SILENCE)[0]:
+                    break
+                data = os.read(0, 65536)
+            except (OSError, ValueError):
+                break
+            if not data:
+                break
+            *lines, buf = (buf + data).split(b"\n")
+            for line in lines:
+                line = line.strip()
+                if line == b'"stop"':
+                    came[1] = came[0]
+                    stop()
+                elif line and line != b'"here"':
+                    came[0] += line[:1] == b"["
+                    orders.put(line)
+            if len(buf) > SESSION_ORDER_MAX:
+                break
+        orders.put(None)  # the window is gone
+
+    threading.Thread(target=watch, daemon=True).start()
+    for sig in (signal.SIGINT, signal.SIGTERM):  # as in run_child: the running step stops gently, and no more
+        signal.signal(sig, lambda _s, _f: (orders.put(None), stop()))
+    try:
+        line = orders.get(timeout=30)
+    except queue.Empty:
+        line = None
+    mark = session_order(line) if line is not None else ""
+    if not isinstance(mark, str) or not BATCH_MARK_RE.fullmatch(mark):
+        die("a session starts with the window's mark, 16 to 64 hexadecimal digits")
+
+    def log(text):
+        text = "".join(c if c.isprintable() else "?" for c in text)
+        syslog.syslog(syslog.LOG_NOTICE, f"user {uid}: {text}"[:2000])
+
+    uid = caller_uid()
+    syslog.openlog("zypp-desk-helper", syslog.LOG_PID, syslog.LOG_AUTHPRIV)
+    me = os.path.realpath(__file__)
+    env = dict(os.environ, **{IN_BATCH: "1"})
+    head = f"==== ZYPP DESK {mark}"
+    log("administrator session opened")
+    print(f"{head} READY ====", flush=True)
+    done = 0
+    while True:
+        try:
+            line = orders.get(timeout=idle)
+        except queue.Empty:
+            print(f"{head} CLOSED ====", flush=True)
+            break
+        step = session_order(line) if line is not None else "end"
+        if step == "end":
+            break
+        if isinstance(step, str):
+            die("unknown order of the session")
+        done += 1
+        forget_speed_dropin()
+        log("COMMAND=" + shlex.join(step))
+        try:
+            child = subprocess.Popen([sys.executable, "-I", me, *step], stdin=subprocess.DEVNULL, env=env)
+        except (OSError, ValueError) as e:  # an argument longer than the system takes
+            print(f"zypp-desk-helper: {e}", flush=True)
+            print(f"{head} DONE 1 ====", flush=True)
+            continue
+        with lock:
+            now.update(child=child, verb=step_verb(step[1:]), told=False)
+        if came[1] >= done:
+            stop()
+        while True:
+            try:
+                code = child.wait()
+                break
+            except InterruptedError:
+                continue
+        with lock:
+            now["child"] = None
+        code = code if code >= 0 else 128 - code
+        print(f"{head} DONE {code} ====", flush=True)
+    log("administrator session closed")
     sys.exit(0)
 
 
@@ -1225,8 +1406,12 @@ def main(argv):
     os.chdir("/")  # a relative name never means a folder of the caller's
     if argv and argv[0] == "--lang":  # a window from before 1.0.0, still open after the update
         die("Zypp Desk was updated while its window was open: close the window and open it again")
+    if argv and argv[0] == SESSION:
+        if os.environ.get(IN_BATCH):
+            die("a step of a session is one command")
+        session(argv[1:])
     if not argv or argv[0] not in MODES:
-        die("the first argument must be run or trust (it chooses the polkit action)")
+        die("the first argument must be run, trust or session (it chooses the polkit action)")
     mode, argv = argv[0], argv[1:]
     if argv and argv[0] == "--batch":
         if os.environ.get(IN_BATCH):
