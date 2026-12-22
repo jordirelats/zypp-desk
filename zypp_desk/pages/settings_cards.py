@@ -628,7 +628,7 @@ class PasswordCard(SettingsCard):
                 ("each", _("Each time it is needed"),
                  _("remembered 5 minutes for the usual changes; a key, a new repository or an .rpm file always ask"))):
             rb = QRadioButton(self)
-            rb.setToolTip(_("From the next change on. If the administrator is open, it closes."))
+            rb.setToolTip(_("From the next change on. If root mode is open, it closes."))
             self.group.addButton(rb)
             self.radios[key] = rb
             row = OptionRow(title, sub, [rb], parent=self)

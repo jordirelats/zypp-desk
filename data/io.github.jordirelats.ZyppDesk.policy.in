@@ -62,16 +62,16 @@
     <annotate key="org.freedesktop.policykit.exec.argv1">trust</annotate>
   </action>
   <action id="io.github.jordirelats.ZyppDesk.session">
-    <description>Open Zypp Desk's administrator session</description>
-    <description xml:lang="ca">Obrir l'administrador de Zypp Desk</description>
-    <description xml:lang="de">Die Administratorsitzung von Zypp Desk öffnen</description>
-    <description xml:lang="fr">Ouvrir la session administrateur de Zypp Desk</description>
-    <description xml:lang="es">Abrir el administrador de Zypp Desk</description>
-    <message>Zypp Desk needs the administrator password to open its administrator session: until you close the window, or close the session in it, it installs, updates and removes software, and adds repositories and signing keys, without asking for the password again</message>
-    <message xml:lang="ca">Zypp Desk necessita la contrasenya d'administrador per obrir l'administrador: fins que tanquis la finestra, o que hi tanquis l'administrador, instal·larà, actualitzarà i traurà programari, i afegirà repositoris i claus de signatura, sense tornar a demanar la contrasenya</message>
-    <message xml:lang="de">Zypp Desk benötigt das Administratorpasswort, um seine Administratorsitzung zu öffnen: Bis du das Fenster oder darin die Sitzung schließt, installiert, aktualisiert und entfernt es Software und fügt Paketquellen und Signaturschlüssel hinzu, ohne erneut nach dem Passwort zu fragen</message>
-    <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour ouvrir sa session administrateur : jusqu'à ce que vous fermiez la fenêtre, ou la session dans celle-ci, il installe, met à jour et supprime des logiciels, et ajoute des dépôts et des clés de signature, sans redemander le mot de passe</message>
-    <message xml:lang="es">Zypp Desk necesita la contraseña de administrador para abrir el administrador: hasta que cierres la ventana, o cierres el administrador en ella, instalará, actualizará y quitará software, y añadirá repositorios y claves de firma, sin volver a pedir la contraseña</message>
+    <description>Open Zypp Desk's root mode</description>
+    <description xml:lang="ca">Obrir el mode root de Zypp Desk</description>
+    <description xml:lang="de">Den Root-Modus von Zypp Desk starten</description>
+    <description xml:lang="fr">Ouvrir le mode root de Zypp Desk</description>
+    <description xml:lang="es">Abrir el modo root de Zypp Desk</description>
+    <message>Zypp Desk needs the administrator password to open its root mode: until you close the window, or close root mode in it, it installs, updates and removes software, and adds repositories and signing keys, without asking for the password again</message>
+    <message xml:lang="ca">Zypp Desk necessita la contrasenya d'administrador per obrir el mode root: fins que tanquis la finestra, o que hi tanquis el mode root, instal·larà, actualitzarà i traurà programari, i afegirà repositoris i claus de signatura, sense tornar a demanar la contrasenya</message>
+    <message xml:lang="de">Zypp Desk benötigt das Administratorpasswort, um seinen Root-Modus zu starten: Bis du das Fenster schließt oder darin den Root-Modus beendest, installiert, aktualisiert und entfernt es Software und fügt Paketquellen und Signaturschlüssel hinzu, ohne erneut nach dem Passwort zu fragen</message>
+    <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour ouvrir son mode root : jusqu'à ce que vous fermiez la fenêtre, ou le mode root dans celle-ci, il installe, met à jour et supprime des logiciels, et ajoute des dépôts et des clés de signature, sans redemander le mot de passe</message>
+    <message xml:lang="es">Zypp Desk necesita la contraseña de administrador para abrir el modo root: hasta que cierres la ventana, o cierres el modo root en ella, instalará, actualizará y quitará software, y añadirá repositorios y claves de firma, sin volver a pedir la contraseña</message>
     <icon_name>io.github.jordirelats.ZyppDesk</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>

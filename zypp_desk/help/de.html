@@ -54,24 +54,25 @@ die fünf Bereiche als Karten, die sagen, wie es um jeden steht, und die Liste <
 Desk.</p>
 <h3>Das Administratorpasswort</h3>
 <p>Für Änderungen am System ist das Administratorpasswort nötig. Zypp Desk fragt bei der ersten Änderung danach,
-und von da an ist der Administrator offen: Die weiteren Änderungen laufen ohne Nachfrage, bis du das Fenster
-schließt. Du siehst es die ganze Zeit: Oben steht in einem roten Streifen <b>ADMINISTRATOR OFFEN</b>, das Fenster
-hat einen roten Rahmen, und jede Frage sagt, dass es sofort geschieht.</p>
+und von da an ist der <b>Root-Modus</b> aktiv (root ist der Administrator eines Linux-Systems): Die weiteren
+Änderungen laufen ohne Nachfrage, bis du das Fenster schließt. Du siehst es die ganze Zeit: Oben steht in einem
+roten Streifen <b>ROOT-MODUS</b>, das Fenster hat einen roten Rahmen, und jede Frage sagt, dass es sofort
+geschieht.</p>
 <ul>
-<li><b>Administrator schließen</b> im roten Streifen schließt ihn, wann immer du willst. Die nächste Änderung fragt
+<li><b>Root-Modus beenden</b> im roten Streifen beendet ihn, wann immer du willst. Die nächste Änderung fragt
 wieder nach dem Passwort; sonst ändert sich nichts.</li>
-<li>Solange er offen ist, kann jeder, der vor diesem Fenster sitzt, den Computer ohne Passwort verändern. Wenn du
-den Computer allein lässt, schließ den Administrator oder sperre den Bildschirm.</li>
+<li>Solange er aktiv ist, kann jeder, der vor diesem Fenster sitzt, den Computer ohne Passwort verändern. Wenn du
+den Computer allein lässt, beende den Root-Modus oder sperre den Bildschirm.</li>
 <li>Wie es funktioniert, wählst du in den <a href="page:settings">Einstellungen</a> auf der Karte
 <b>Administratorpasswort</b>: <b>Einmal, bis du das Fenster schließt</b>, <b>Einmal, bis 15 Minuten ohne Änderungen
-vergehen</b> (er schließt sich von selbst) oder <b>Jedes Mal, wenn es nötig ist</b>.</li>
+vergehen</b> (er endet von selbst) oder <b>Jedes Mal, wenn es nötig ist</b>.</li>
 <li>Mit <b>Jedes Mal, wenn es nötig ist</b> merkt sich der Computer das Passwort fünf Minuten lang für die üblichen
 Änderungen (installieren, aktualisieren, entfernen, Sperren, Sprachen, neu laden, Paketquellen und Dienste
 aktivieren oder deaktivieren). Wodurch der Computer etwas Neuem vertraut, das fragt jedes Mal: einen Schlüssel
 importieren, eine Paketquelle oder einen Dienst hinzufügen, eine <code>.rpm</code>-Datei installieren, die
 Signaturprüfungen lockern, auf ein neueres Leap umsteigen, einen Snapshot rückgängig machen und alles, was unter
 Experte eingegeben wird.</li>
-<li>Firmware fragt selbst nach dem Passwort, auch wenn der Administrator offen ist: Das macht ein anderes Programm
+<li>Firmware fragt selbst nach dem Passwort, auch wenn der Root-Modus aktiv ist: Das macht ein anderes Programm
 des Systems (fwupd).</li>
 </ul>
 

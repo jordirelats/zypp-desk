@@ -56,14 +56,14 @@ chacune avec <b>Défaire…</b>. Dans Plasma, Configuration du système › Syst
 ouvre aussi Zypp Desk.</p>
 <h3>Le mot de passe administrateur</h3>
 <p>Modifier le système demande le mot de passe administrateur. Zypp Desk le demande à la première modification, et
-dès lors l'administrateur reste ouvert : les autres modifications se font sans le demander, jusqu'à ce que vous
-fermiez la fenêtre. Vous le voyez tout le temps : une bande rouge en haut dit <b>ADMINISTRATEUR OUVERT</b>, la
-fenêtre a un cadre rouge, et chaque question dit que ce sera fait tout de suite.</p>
+dès lors le <b>mode root</b> reste ouvert (root est l'administrateur d'un système Linux) : les autres modifications
+se font sans le demander, jusqu'à ce que vous fermiez la fenêtre. Vous le voyez tout le temps : une bande rouge en
+haut dit <b>MODE ROOT</b>, la fenêtre a un cadre rouge, et chaque question dit que ce sera fait tout de suite.</p>
 <ul>
-<li><b>Fermer l'administrateur</b>, dans la bande rouge, le ferme quand vous voulez. La modification suivante
+<li><b>Quitter le mode root</b>, dans la bande rouge, le ferme quand vous voulez. La modification suivante
 redemande le mot de passe ; rien d'autre ne change.</li>
 <li>Tant qu'il est ouvert, toute personne devant cette fenêtre peut modifier l'ordinateur sans le mot de passe. Si
-vous laissez l'ordinateur seul, fermez l'administrateur ou verrouillez l'écran.</li>
+vous laissez l'ordinateur seul, quittez le mode root ou verrouillez l'écran.</li>
 <li>Vous choisissez comment il fonctionne dans <a href="page:settings">Paramètres</a>, sur la carte <b>Mot de passe
 administrateur</b> : <b>Une fois, jusqu'à ce que vous fermiez la fenêtre</b>, <b>Une fois, jusqu'à 15 minutes sans
 modification</b> (il se ferme tout seul) ou <b>Chaque fois que c'est nécessaire</b>.</li>
@@ -73,7 +73,7 @@ désactiver des dépôts et des services). Ce qui fait que l'ordinateur fait con
 demande chaque fois : importer une clé, ajouter un dépôt ou un service, installer un fichier <code>.rpm</code>,
 abaisser les vérifications de signature, passer à une Leap plus récente, défaire un instantané et tout ce qui est
 tapé dans Expert.</li>
-<li>Le micrologiciel demande le mot de passe de son côté, même avec l'administrateur ouvert : c'est un autre
+<li>Le micrologiciel demande le mot de passe de son côté, même avec le mode root ouvert : c'est un autre
 programme du système qui s'en charge (fwupd).</li>
 </ul>
 

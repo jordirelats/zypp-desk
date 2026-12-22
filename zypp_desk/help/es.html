@@ -51,14 +51,14 @@ que dicen cómo está cada uno, y los <b>Últimos cambios</b>, cada uno con <b>D
 del sistema › Sistema › <b>Software y actualizaciones</b> también abre Zypp Desk.</p>
 <h3>La contraseña de administrador</h3>
 <p>Para cambiar el sistema hace falta la contraseña de administrador. Zypp Desk la pide en el primer cambio, y
-desde entonces el administrador queda abierto: los demás cambios se hacen sin pedirla, hasta que cierras la
-ventana. Lo ves todo el tiempo: una franja roja arriba dice <b>ADMINISTRADOR ABIERTO</b>, la ventana tiene un marco
-rojo, y cada pregunta dice que se hará enseguida.</p>
+desde entonces queda abierto el <b>modo root</b> (root es el administrador de un sistema Linux): los demás cambios
+se hacen sin pedirla, hasta que cierras la ventana. Lo ves todo el tiempo: una franja roja arriba dice <b>MODO
+ROOT</b>, la ventana tiene un marco rojo, y cada pregunta dice que se hará enseguida.</p>
 <ul>
-<li><b>Cerrar el administrador</b>, en la franja roja, lo cierra cuando quieras. El cambio siguiente vuelve a pedir
+<li><b>Cerrar el modo root</b>, en la franja roja, lo cierra cuando quieras. El cambio siguiente vuelve a pedir
 la contraseña; no cambia nada más.</li>
 <li>Mientras está abierto, cualquiera que esté delante de esta ventana puede cambiar el ordenador sin la
-contraseña. Si dejas el ordenador solo, cierra el administrador o bloquea la pantalla.</li>
+contraseña. Si dejas el ordenador solo, cierra el modo root o bloquea la pantalla.</li>
 <li>Eliges cómo funciona en la <a href="page:settings">Configuración</a>, en la tarjeta <b>Contraseña de
 administrador</b>: <b>Una vez, hasta que cierres la ventana</b>, <b>Una vez, hasta que pasen 15 minutos sin
 cambios</b> (se cierra solo) o <b>Cada vez que haga falta</b>.</li>
@@ -67,7 +67,7 @@ habituales (instalar, actualizar, quitar, bloqueos, idiomas, refrescar, activar 
 servicios). Lo que hace que el ordenador confíe en algo nuevo la pide cada vez: importar una clave, añadir un
 repositorio o un servicio, instalar un archivo <code>.rpm</code>, rebajar las comprobaciones de firma, pasar a una
 versión más nueva de Leap, deshacer una instantánea y cualquier cosa escrita en Experto.</li>
-<li>El firmware pide la contraseña por su cuenta, también con el administrador abierto: lo hace otro programa del
+<li>El firmware pide la contraseña por su cuenta, también con el modo root abierto: lo hace otro programa del
 sistema (fwupd).</li>
 </ul>
 

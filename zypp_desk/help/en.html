@@ -49,14 +49,14 @@ is, and the <b>Last changes</b>, each with <b>Undo…</b>. In Plasma, System Set
 updates</b> opens Zypp Desk too.</p>
 <h3>The administrator password</h3>
 <p>Changing the system needs the administrator password. Zypp Desk asks for it at the first change, and from then
-on the administrator is open: the other changes go without asking, until you close the window. You see it all the
-time: a red band at the top says <b>ADMINISTRATOR OPEN</b>, the window has a red frame, and every question says
-that it will be done at once.</p>
+on <b>root mode</b> is open (root is the administrator of a Linux system): the other changes go without asking,
+until you close the window. You see it all the time: a red band at the top says <b>ROOT MODE</b>, the window has a
+red frame, and every question says that it will be done at once.</p>
 <ul>
-<li><b>Close the administrator</b>, in the red band, closes it whenever you want. The next change asks for the
+<li><b>Close root mode</b>, in the red band, closes it whenever you want. The next change asks for the
 password again; nothing else changes.</li>
 <li>While it is open, anyone at this window can change the computer without the password. If you leave the computer
-alone, close the administrator or lock the screen.</li>
+alone, close root mode or lock the screen.</li>
 <li>You choose how it works in <a href="page:settings">Settings</a>, on the card <b>Administrator password</b>:
 <b>Once, until you close the window</b>, <b>Once, until 15 minutes without changes</b> (it closes by itself) or
 <b>Each time it is needed</b>.</li>
@@ -65,7 +65,7 @@ alone, close the administrator or lock the screen.</li>
 What makes the computer trust something new asks every time: importing a key, adding a repository or a service,
 installing an <code>.rpm</code> file, lowering the signature checks, moving to a newer Leap, undoing a snapshot and
 anything typed in Expert.</li>
-<li>Firmware asks for the password on its own, also with the administrator open: another program of the system does
+<li>Firmware asks for the password on its own, also in root mode: another program of the system does
 it (fwupd).</li>
 </ul>
 

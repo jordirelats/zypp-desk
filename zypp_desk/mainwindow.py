@@ -2025,7 +2025,7 @@ class MainWindow(QMainWindow):
     def setWindowTitle(self, text):
         """The title of the window, which also says that the administrator is open (seen from the task bar)."""
         self._title = text
-        super().setWindowTitle(f"{text} — {_('ADMINISTRATOR')}" if adminsession.is_open() else text)
+        super().setWindowTitle(f"{text} — ROOT" if adminsession.is_open() else text)
 
     def apply_admin_mode(self, version=None):
         """What Settings says about the administrator password, when the helper knows it. version: the helper's, when
@@ -2066,8 +2066,8 @@ class MainWindow(QMainWindow):
             return
         self._admin_was = on
         self.setWindowTitle(self._title)
-        text = (_("Administrator open: from now on, {until}.").format(until=adminsession.until_words()) if on else
-                _("Administrator closed: the next change asks for the password again."))
+        text = (_("Root mode open: from now on, {until}.").format(until=adminsession.until_words()) if on else
+                _("Root mode closed: the next change asks for the password again."))
         self.terminal.view.note(text, "info")
         said = QAccessibleAnnouncementEvent(self, text)  # a screen reader says it, wherever the keyboard is
         said.setPoliteness(QAccessible.AnnouncementPoliteness.Assertive)

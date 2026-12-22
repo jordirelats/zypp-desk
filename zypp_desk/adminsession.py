@@ -262,10 +262,10 @@ class Turn:
 def until_words():
     """How long a session that opens now stays open (after "…, and")."""
     if STATE.mode == "idle":
-        return ngettext("the administrator closes by itself after {n} minute without changes",
-                        "the administrator closes by itself after {n} minutes without changes",
+        return ngettext("root mode closes by itself after {n} minute without changes",
+                        "root mode closes by itself after {n} minutes without changes",
                         IDLE_S // 60).format(n=IDLE_S // 60)
-    return _("the administrator stays open until you close the window")
+    return _("root mode stays open until you close the window")
 
 
 def footer():
@@ -274,9 +274,9 @@ def footer():
     pc = STATE.computer
     if is_open():
         if pc:
-            return _("Administrator open on {computer}: it is done at once, without asking for the password.").format(
+            return _("Root mode is open on {computer}: it is done at once, without asking for the password.").format(
                 computer=pc)
-        return _("Administrator open: it is done at once, without asking for the password.")
+        return _("Root mode is open: it is done at once, without asking for the password.")
     if STATE.mode == "each":
         return None
     if pc:
