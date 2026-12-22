@@ -105,7 +105,7 @@ _SYSTEM = (r"usr|etc|var|run|tmp|opt|boot|dev|proc|sys|lib\w*|s?bin|srv|root|app
 _STOP = re.compile(r"\s[(\[](?=\d+[/ )\]%])|\s[\[|→]|[:;.](?=\s|$)|,(?=\s+\d|\s*[/~]|\s*$)|[)\]>\"](?=\W|$)|\s+(?:--?[a-z]|&&|\|)")
 _PAIRS = {")": "(", "]": "[", ">": "<", '"': '"'}
 
-_GOES_ON = re.compile(r"[:;,.] (?=[^\s/])[^/]*[^\s\d/]/")  # (not "failed, 1/3", nor another path after it)
+_GOES_ON = re.compile(r"[:;,.] (?=[^\s/])[^/]*[^\s/]/(?=[^\s\d]|$)")  # (not "failed, 1/3", nor another path after it)
 
 
 def _roots(homes):
