@@ -1281,6 +1281,7 @@ class UpdatesPage(Page):
         self._system_shown = distro.kind()  # what the words and the dup window say now ('' until known)
         self.show_routine()
         ctx.runner.step_finished.connect(self._step_finished)
+        ctx.runner.step_started.connect(self._forget_no)
         ctx.runner.finished.connect(self._any_run_finished)
         # which openSUSE: on another computer it is read over ssh, in a thread; then the words, the routine and,
         # on Leap, whether a newer Leap is out
@@ -1400,6 +1401,11 @@ class UpdatesPage(Page):
         self.result_lbl.setStyleSheet(f"color: {ORANGE};" if problem else "")
         self.result_lbl.setText(text)
         self.result_lbl.setVisible(bool(text))
+
+    def _forget_no(self, _i):
+        """“Nothing has been changed” was the answer to a “Not yet”: it goes when anything runs, here or elsewhere."""
+        if self.result_lbl.text() == _("Nothing has been changed."):
+            self._routine_say("")
 
     def _clean_wanted(self):
         return bool(self.ctx.settings.get("clean_unneeded", True))
