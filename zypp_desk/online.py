@@ -31,7 +31,7 @@ import xml.etree.ElementTree as ET
 from functools import cmp_to_key
 from pathlib import Path
 
-from . import host, keys
+from . import host, keys, pictures
 from .backend import ENV_C, vercmp
 from .i18n import _
 from .websources import USER_AGENT, https_open
@@ -76,7 +76,9 @@ def package_term(term):
 def plain_description(text, limit=700):
     """A description from the network as plain text to show: the lines of a paragraph joined, paragraphs and
     list items kept, HTML tags and Markdown marks left out (a link keeps its text), at most `limit` characters."""
-    text = (text or "").replace("\r", "")
+    # cut first: whoever writes a project can make its description 1 MB of "[a[a[a…", and these expressions look at
+    # each "[" as far as the end (the window would stop for hours)
+    text = (text or "")[:limit * 6].replace("\r", "")
     text = re.sub(r"(?i)<li[^>]*>", "\n• ", text)
     text = re.sub(r"(?i)</(p|ul|ol)>|<br\s*/?>", "\n\n", text)
     text = re.sub(r"<[^>]+>", "", text)
@@ -474,18 +476,17 @@ def _cache_dir(sub):
 
 
 def icon_file(url):
-    """Download a small icon (Flathub) once; later calls take it from ~/.cache/zypp-desk/icons."""
+    """Download a small icon (Flathub) once; later calls take it from ~/.cache/zypp-desk/icons. None when it is not a
+    picture that can be shown."""
     if not url.startswith("https://"):
         return None
-    name = hashlib.sha1(url.encode()).hexdigest() + (".svg" if url.endswith(".svg") else ".png")
-    path = _cache_dir("icons") / name
-    if path.is_file() and path.stat().st_size > 0:
-        return str(path)
-    data = _get(url, limit=512 * 1024)
-    tmp = path.with_suffix(path.suffix + ".part")
-    tmp.write_bytes(data)
-    tmp.replace(path)
-    return str(path)
+    path = _cache_dir("icons") / (hashlib.sha1(url.encode()).hexdigest() + ".png")
+    if not (path.is_file() and path.stat().st_size > 0):
+        data = _get(url, limit=512 * 1024)
+        tmp = path.with_suffix(path.suffix + ".part")
+        tmp.write_bytes(data)
+        tmp.replace(path)
+    return str(path) if pictures.can_show(path) else None
 
 
 def fetch_key(url):

@@ -217,10 +217,12 @@ def _connect_remote(args):
     from PySide6.QtWidgets import QMessageBox
     from . import host, remote
     from .i18n import _
+    from .ui import tip_text
     dest = args.remote
     user, _sep, address = dest.rpartition("@")
     if not remote.valid_dest(user, address):
-        QMessageBox.critical(None, APP_NAME, _("“{dest}” is not an address of a computer.").format(dest=dest))
+        QMessageBox.critical(None, APP_NAME, tip_text(_("“{dest}” is not an address of a computer.").format(
+            dest=dest)))
         return False
     try:
         host.set_target(dest, args.remote_name, args.remote_port)
@@ -231,9 +233,9 @@ def _connect_remote(args):
         err = (p.stderr or "").strip().splitlines()[-1:] if p.returncode != 0 else None
     if p is None or p.returncode != 0:
         why = err if isinstance(err, str) else " ".join(err or []) or _("it does not answer")
-        QMessageBox.critical(None, APP_NAME, _("This window cannot work on {computer}: {why}\n\nTest the connection "
-                                               "in “Another computer…” of a window of this computer.").format(
-            computer=args.remote_name or address, why=why))
+        QMessageBox.critical(None, APP_NAME, tip_text(
+            _("This window cannot work on {computer}: {why}\n\nTest the connection in “Another computer…” of a window "
+              "of this computer.").format(computer=args.remote_name or address, why=why)))
         host.clear_target()
         return False
     host.set_name(args.remote_name or p.stdout.strip() or address)

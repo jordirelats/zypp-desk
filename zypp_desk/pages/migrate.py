@@ -399,6 +399,10 @@ class ImportDialog(question.Question):
             out.append(_("not encrypted (http): anybody on the network could change what it sends"))
         if "priority" in r.get("risks", ()):
             out.append(_("priority {n}: it comes before openSUSE's repositories").format(n=r.get("priority", "?")))
+        if "allow-unsigned-repo" in r.get("risks", ()):
+            out.append(_("its list of packages may be without a signature"))
+        if "allow-unsigned-package" in r.get("risks", ()):
+            out.append(_("its packages may be without a signature"))
         return out
 
     def _queue_count(self):
@@ -442,10 +446,10 @@ class ImportDialog(question.Question):
             risky = [r for r in p["repos"] if r.get("risks") and r["alias"] not in self.sel_repos]
             if risky:
                 detail += "\n" + ngettext(
-                    "{n} more is not ticked: it is not encrypted (http), or it comes before openSUSE's repositories. "
-                    "Tick it in “Choose the repositories…” only if you trust it.",
-                    "{n} more are not ticked: they are not encrypted (http), or they come before openSUSE's "
-                    "repositories. Tick them in “Choose the repositories…” only if you trust them.",
+                    "{n} more is not ticked: it is not encrypted (http), it may bring packages without a signature, "
+                    "or it comes before openSUSE's repositories. Tick it in “Choose the repositories…” only if you trust it.",
+                    "{n} more are not ticked: they are not encrypted (http), they may bring packages without a "
+                    "signature, or they come before openSUSE's repositories. Tick them in “Choose the repositories…” only if you trust them.",
                     len(risky)).format(n=_num(len(risky)))
             more = []  # one entry a repository (its key and what could do harm under it): “Show them (n)”
             for r in repos:

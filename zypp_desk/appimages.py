@@ -33,10 +33,11 @@ import struct
 import subprocess
 import threading
 import time
+import unicodedata
 import urllib.parse
 from pathlib import Path
 
-from . import websources
+from . import pictures, websources
 from .backend import vercmp
 from .i18n import _, user_lang
 from .webapps import _exec_words
@@ -435,10 +436,12 @@ def read_embedded(path, st=None):
     try:
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
         if not (meta.get("why") == "notool" and tool):  # unsquashfs installed since: read it now
-            if meta.get("icon_file") and not os.path.isfile(meta["icon_file"]):
-                meta["icon_file"] = ""
-            os.utime(d)  # still used: the cache cleaning keeps it
-            return meta
+            icon = meta.get("icon_file") or ""
+            if icon and not os.path.isfile(icon):
+                meta["icon_file"] = icon = ""
+            if not icon or (icon.endswith(".png") and pictures.can_show(icon)):  # (before 2.4.1, an SVG as it came)
+                os.utime(d)  # still used: the cache cleaning keeps it
+                return meta
     except (OSError, ValueError):
         pass
     meta = _extract(path, tool, d)
@@ -493,12 +496,15 @@ def _extract(path, tool, d):
             continue
         try:
             d.mkdir(parents=True, exist_ok=True, mode=0o700)
-            target = d / f"icon.{kind}"
-            target.write_bytes(data)
-            meta["icon_file"] = str(target)
+            target = d / "icon.png"
+            if kind == "png":
+                target.write_bytes(data)
+            if pictures.can_show(target) if kind == "png" else pictures.paint_svg(data, target):
+                meta["icon_file"] = str(target)
+                break
+            target.unlink(missing_ok=True)
         except OSError:
             pass
-        break
     return meta
 
 
@@ -650,6 +656,9 @@ def write_menu_entry(app):
     X-Zypp-Desk-AppImage=true) and its icon in the user's icon folder. Returns the .desktop path. An entry Zypp
     Desk wrote before for the same file is written again (after a new version, say)."""
     path = app["path"]
+    if any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in path):  # a line break would write lines of its own
+        raise ValueError(_("The name of the file or of its folder has a character that cannot go in the menu. Rename "
+                           "it first."))
     folder = applications_dir()
     folder.mkdir(parents=True, exist_ok=True)
     mine = next((e["desktop"] for e in menu_entries() if e["ours"] and

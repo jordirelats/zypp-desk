@@ -101,7 +101,8 @@ _BAD_LINK = re.compile(r"windows|macos|\bmac\b|android|\bios\b|blog|news|forum|c
 _BAD_FILE = re.compile(r"\.(zip|exe|dmg|msi|deb|rpm|apk|appimage|tar|gz|xz|png|jpe?g|svg|pdf)$", re.I)
 _BAD_TEXT_FILE = re.compile(r"\.(zip|exe|dmg|msi|deb|apk|appimage|tar\.\w+|tgz)\s*$", re.I)
 _URL = r"https?://[^\s\"'<>()\\`]+"
-_REPO_FILE = re.compile(_URL + r"\.repo\b")
+_ADDRESS = re.compile(_URL)
+_REPO_FILE = re.compile(r".*\.repo\b")  # in one address already found: with _URL before it, "https://https://…" takes hours
 _ZYPPER_AR = re.compile(r"zypper\s+(?:-\S+\s+)*(?:ar|addrepo)\s+(?:-\S+\s+)*(" + _URL + r")")
 _RPM_IMPORT = re.compile(r"rpm\s+(?:-\S+\s+)*--import\s+(" + _URL + r")")
 # a value of a .repo line as written in a page: "\$basearch" is kept, an escaped newline or quote (JSON) ends it
@@ -612,13 +613,18 @@ def _ini_near(text, start):
             "gpgkey": key.group(1) if key else "", "repo_gpgcheck": rg.group(1) if rg else None}
 
 
+def repo_files(text):
+    """The addresses of .repo files written in a page."""
+    return [m.group(0) for u in _ADDRESS.findall(text) if ".repo" in u and (m := _REPO_FILE.match(u))]
+
+
 def candidates(text, links, page):
     """What a page says about RPM repositories: [dict(kind, url, gpgkey, name, page)]."""
     found = []
     for m in _BASEURL.finditer(text):
         ini = _ini_near(text, m.start())
         found.append(dict(kind="baseurl", url=m.group(1), page=page, **ini))
-    for url in set(_REPO_FILE.findall(text)) | {h for h, _t in links if re.search(r"\.repo$", h.split("?")[0])}:
+    for url in set(repo_files(text)) | {h for h, _t in links if re.search(r"\.repo$", h.split("?")[0])}:
         found.append(dict(kind="repofile", url=url, page=page, gpgkey="", name="", section="", repo_gpgcheck=None))
     for url in _ZYPPER_AR.findall(text):
         if not url.endswith(".repo"):
@@ -716,6 +722,9 @@ def _primary_stream(data, name, stack):
     return io.BufferedReader(_Capped(f, MAX_PRIMARY_XML))
 
 
+MAX_ELEMENTS = 50_000  # of one package: a kernel with all it provides has some thousands
+
+
 def read_repo(base):
     """dict(signed_metadata, packages={name: dict(name, version, arch, summary, description, url, location,
     size)}) of the repository at base (an https address ending in /)."""
@@ -731,13 +740,19 @@ def read_repo(base):
     if not href or ".." in href or href.startswith("/"):
         raise Error(_("This address is not an RPM repository."))
     data = _get(base + href, MAX_PRIMARY)
-    packages, stack, n = {}, [], 0
+    packages, stack, n, held, top = {}, [], 0, 0, None
     arch = _arch()
     try:
-        for _ev, el in ET.iterparse(_primary_stream(data, href, stack)):
-            if el.tag == NS_COMMON + "package":
+        for ev, el in ET.iterparse(_primary_stream(data, href, stack), events=("start", "end")):
+            if ev == "start":
+                top = el if top is None else top
+                held += 1  # the elements in memory: those since the last package
+                if held > MAX_ELEMENTS:
+                    raise Error(_("The package list is not like that of a repository."))
+            elif el.tag == NS_COMMON + "package":
                 _add_package(packages, el, arch)
-                el.clear()
+                top.clear()
+                held = 0
                 n += 1
                 if not n % 2000:
                     _check_cancel()

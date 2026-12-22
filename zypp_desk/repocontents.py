@@ -26,6 +26,7 @@ import xml.etree.ElementTree as ET
 
 from . import host
 from .i18n import _
+from .websources import https_open
 
 SOLV_CACHE = "/var/cache/zypp/solv"
 TIMEOUT_S = 120
@@ -44,11 +45,12 @@ class NoSolv(OSError):
 # asked of rpm here; else {name: [edition, arch]})). Out: the packages as JSON. Exit 3: no python3-solv; 4: the file is
 # not there; 5: it cannot be read.
 READER = r"""
-import json, os, subprocess, sys
+import json, os, resource, subprocess, sys
 try:
     import solv
 except ImportError:
     sys.exit(3)
+resource.setrlimit(resource.RLIMIT_AS, (3 << 30,) * 2)  # a small file can hold a list as big as the memory
 ask = json.load(sys.stdin)
 pool = solv.Pool()
 pool.setarch()
@@ -150,11 +152,12 @@ def is_folder(repo):
 
 
 def _at(url, rel):
-    """rel at the repository's address url (whose query, for example a token, is kept)."""
+    """rel at the repository's address url (whose query, for example a token, is kept: for that server only)."""
     u = urllib.parse.urlsplit(url)
     base = urllib.parse.urlunsplit((u.scheme, u.netloc, u.path.rstrip("/") + "/", "", ""))
     out = urllib.parse.urljoin(base, rel)
-    return out + ("?" + u.query if u.query and "?" not in out else "")
+    same = urllib.parse.urlsplit(out)[:2] == (u.scheme, u.netloc)
+    return out + ("?" + u.query if u.query and same and "?" not in out else "")
 
 
 def _open(url, timeout=20):
@@ -168,7 +171,8 @@ def _open(url, timeout=20):
         req.add_unredirected_header("Authorization", "Basic " + base64.b64encode(
             urllib.parse.unquote_to_bytes(user)).decode("ascii"))
     try:
-        return urllib.request.urlopen(req, timeout=timeout)
+        # (an address that begins as https never goes on as http, where somebody on the network could change the list)
+        return (https_open if u.scheme == "https" else urllib.request.urlopen)(req, timeout=timeout)
     except urllib.error.HTTPError as e:
         raise OSError(_("its address answered “{error}”").format(error=f"{e.code} {e.reason}")) from None
     except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as e:

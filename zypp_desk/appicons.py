@@ -191,7 +191,7 @@ def fetch(paths, known=None):
             except OSError:
                 got = {}
             for q, data in got.items():
-                if data is not None and len(data) <= MAX_ICON and _keep_copy(shown(q), data, known.get(q)):
+                if q in group and data is not None and len(data) <= MAX_ICON and _keep_copy(shown(q), data, known.get(q)):
                     out[q] = shown(q)
             group, size = [], 0
     return out

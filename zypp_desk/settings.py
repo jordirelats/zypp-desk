@@ -89,7 +89,7 @@ class Settings(dict):
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(json.dumps(self, indent=2, ensure_ascii=False))
-            os.chmod(tmp, 0o644)
+            os.chmod(tmp, 0o600)  # it names the other computers
             os.replace(tmp, p)
         except BaseException:
             try:

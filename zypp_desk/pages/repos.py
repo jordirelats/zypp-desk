@@ -28,7 +28,8 @@ from ..runner import Step
 from ..style import GREEN, RED, dot
 from ..tasks import emit_safely, run_async
 from ..txqueue import Action, TxQueue
-from ..ui import APP_LINK_COLOR, Chip, PAGE_MARGINS, Page, button, discard, error_box, heading, icon, info_box, muted
+from ..ui import (APP_LINK_COLOR, Chip, PAGE_MARGINS, Page, button, discard, error_box, heading, icon, info_box, muted,
+                  tip_text)
 from .repotools import short
 
 COL_ON, COL_NAME, COL_HEALTH, COL_PRIO, COL_AUTO, COL_KEEP, COL_GPG, COL_URL = range(8)
@@ -965,8 +966,8 @@ class ReposPage(Page):
                 tip.append(_("Alias: {alias}").format(alias=r["alias"]))
             if r["service"]:
                 tip.append(f"{_('service')}: {r['service']}")
-            it.setToolTip(COL_NAME, "\n".join(tip))
-            it.setToolTip(COL_URL, r["url"] + (f"\n→ {o['url']}" if o.get("url") else ""))
+            it.setToolTip(COL_NAME, tip_text("\n".join(tip)))
+            it.setToolTip(COL_URL, tip_text(r["url"] + (f"\n→ {o['url']}" if o.get("url") else "")))
             if o or removing:
                 f = it.font(COL_NAME)
                 f.setItalic(True)
@@ -1016,7 +1017,7 @@ class ReposPage(Page):
                       "you confirm it.")
             on = QCheckBox(_("Enabled"), card)
             on.setChecked(enabled)
-            on.setToolTip(_("zypper uses “{name}” only while it is enabled.").format(name=r["name"]) + " " + later)
+            on.setToolTip(tip_text(_("zypper uses “{name}” only while it is enabled.").format(name=r["name"]) + " " + later))
             on.toggled.connect(lambda v, r=r: self._queue_change(r, "enabled", v))
             ref = QCheckBox(_("Auto-refresh"), card)
             ref.setToolTip(_("zypper refreshes “{name}” by itself before it installs or updates.").format(
@@ -1203,7 +1204,7 @@ class ReposPage(Page):
             it = QTreeWidgetItem([rm.get("title") or rm["name"], "", _("yes") if rm["enabled"] else _("no"), inst,
                                   rm["url"]])
             it.setData(0, Qt.ItemDataRole.UserRole, rm)
-            it.setToolTip(FCOL_NAME, rm["name"])
+            it.setToolTip(FCOL_NAME, tip_text(rm["name"]))
             if not rm["enabled"]:
                 it.setForeground(FCOL_NAME, QBrush(QColor("gray")))
             self.ftree.addTopLevelItem(it)

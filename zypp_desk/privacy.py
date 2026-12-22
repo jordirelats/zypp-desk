@@ -78,10 +78,11 @@ _QUOTED = re.compile(r"(?<!\w)(['\"])([^\n]+?)\1(?!\w)")
 _URL = re.compile(r"(?<![\w+.-])(?:([a-z][a-z0-9+.-]{0,20})://|(plugin|iso|hd|cd|dvd):)", re.I)
 _LOCAL = {"file", "dir", "plaindir", "iso", "hd", "cd", "dvd"}
 _PORT = re.compile(r"(?:\[[^\]\s]*\]|[^:]*)(?::\d*)?[^\w:]*")
-_NAMED_KEY = re.compile(r"(?i)\b((?:pass(?:word|wd|phrase)?|proxypass|proxyuser|username|(?:\w*[_-])?(?:token|secret|api[_-]?key))"
-                        r"\s*=\s*)(\"[^\"\n]*\"|'[^'\n]*'|[^\s&]+)")
+_NAMED_KEY = re.compile(r"(?i)\b((?:proxypass|proxyuser|username|contrasenya|contraseña|passwort|kennwort|mot de passe|(?:\w*[_-])?(?:pass(?:word|wd|phrase)?|token|secret|api[ _-]?key))"
+                        r"[\"']?\s*(?:=\s*|:\s*(?!//)))(\"[^\"\n]*\"|'[^'\n]*'|(?<=[=\s])(?<!:\s)[^\s&]+|(?<=[:\s])[^\n]+)")
+_CODED_PATH = re.compile(r"(?i)(?:%2F)+(?:(?:var%2F)?home|run%2Fmedia|media|mnt)(?:%2F)[^\s/'\"&?#]+")  # /home/… in an address
 _HEADER = re.compile(r"(?i)\b((?:proxy-)?authorization|(?:set-)?cookie|x-[\w-]*(?:key|token))(\s*:\s*)\S.*")
-_KNOWN_KEY = re.compile(r"\b(?:gh[a-z]_|github_pat_|glpat-|sk-)[\w-]{16,}")
+_KNOWN_KEY = re.compile(r"(?i:(?<=\bbearer )[^\s\"']{8,})|\b(?:gh[a-z]_|github_pat_|glpat-|sk-)[\w-]{16,}")
 _BARE_LOGIN = re.compile(r"(?<![\w:.])[^\s/@:'\"]+:[^\s/@:]+@(?=[\w-]+\.[\w.-]+)")
 _MAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.(xn--[\w-]+|[^\W\d_]{2,})(?![\w-])")
 _NOT_MAIL = {"service", "socket", "timer", "target", "mount", "automount", "path", "slice", "scope", "device", "swap",
@@ -111,7 +112,7 @@ _GOES_ON = re.compile(r"[:;,.] (?=[^\s/])[^/]*[^\s/]/(?=[^\s\d]|$)")  # (not "fa
 def _roots(homes):
     known = "|".join(re.escape(h) for h in sorted(homes, key=len, reverse=True))
     return re.compile((rf"(?P<known>(?<![\w.~-])(?:{known})(?![\w.-]))|" if known else "")
-                      + r"(?P<home>(?<![\w.~-])/(?:var/)?home/[^/\s'\":;,()]+|\$\{?HOME\b\}?|"
+                      + r"(?P<home>(?:(?<![\w.~-])|(?<=\s-[a-zA-Z]))/(?:var/)?home/[^/\s'\":;,()]+|\$\{?HOME\b\}?|"
                         r"(?:(?<![\w.~/-])|(?<=\s-[a-zA-Z]))~(?:[a-z_][\w-]*)?(?=/))"
                         r"|(?P<disk>(?<![\w.~-])/(?:run/media|media|mnt)(?=/[^\s/]))"
                       + rf"|(?P<other>(?:(?<![\w.~:/›…%-])|(?<=[^/]:)|(?<=:///)|(?<=://))/(?!(?:{_SYSTEM})/)(?=[^\s/'\"]+/))", re.ASCII)
@@ -147,7 +148,7 @@ def _paths(line, roots, shell):
         if end is not None:
             end = min(end, limit)
         else:
-            space = re.compile(r"[\s'\"]|$").search(line, p).start()
+            space = re.compile(r"(?<!\\)[\s'\"]|$").search(line, p).start()  # (Taxes\ 2024/x.rpm is one path)
             inner = line[p:space].split("/")
             # (what follows ": " may still be of the path: "Letters: 2024/x.rpm")
             # (and a ")" ends it only when its "(" is before the path)
@@ -248,6 +249,7 @@ def cover(text, who):
         line = "".join(pieces) + line[url.end:]
         line = swap("keys", _NAMED_KEY, lambda m: m.group(1) + hidden, line)
         line = swap("keys", _HEADER, lambda m: m.group(1) + m.group(2) + hidden, line)
+        line = swap("home", _CODED_PATH, hidden, line)
         new = _paths(line, roots, shell)
         if new != line:
             kinds.add("home")

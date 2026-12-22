@@ -26,7 +26,7 @@ from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, PURPLE, RED, row_hover, row_selected, title_grey
 from ..tasks import run_async
 from ..ui import (Card, FlowLayout, RoomSplitter, button, discard, heading, icon, mono, muted, paint_switch,
-                  stop_only_if_it_scrolls)
+                  stop_only_if_it_scrolls, tip_text)
 from .pkgdetails import ABOUT, PackageDetails
 
 ROW_ROLE = Qt.ItemDataRole.UserRole + 21
@@ -1068,7 +1068,7 @@ class FindPanel(QWidget):
                 if row["type"] in ("header", "gap", "note"):
                     it.setFlags(Qt.ItemFlag.NoItemFlags)
                 else:
-                    it.setToolTip(self._row_tip(row))
+                    it.setToolTip(tip_text(self._row_tip(row)))
                     it.setData(Qt.ItemDataRole.AccessibleDescriptionRole, self.row_description(row))
                     if choose is None and (cur_key is None or row.get("key") == cur_key):
                         choose = it

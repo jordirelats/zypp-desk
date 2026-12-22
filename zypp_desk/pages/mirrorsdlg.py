@@ -16,7 +16,7 @@ from .. import mirrors, question
 from ..i18n import _, ngettext
 from ..style import GREEN, RED
 from ..tasks import run_async
-from ..ui import Card, button, icon, muted
+from ..ui import Card, button, icon, muted, tip_text
 from .zyppconf import Switch
 
 GREY = "#7f8c8d"
@@ -179,7 +179,7 @@ class ResultsDialog(QDialog):
             top.setFont(0, bold)
             top.setIcon(0, icon("folder-network", "folder"))
             alias = r.get("alias", "")
-            top.setToolTip(0, alias if (r.get("name") or alias) == alias else f"{r.get('name')}\n{alias}")
+            top.setToolTip(0, tip_text(alias if (r.get("name") or alias) == alias else f"{r.get('name')}\n{alias}"))
             top.setToolTip(2, says)
             self.tree.addTopLevelItem(top)
             rows += 1
@@ -190,9 +190,9 @@ class ResultsDialog(QDialog):
                 words = mark + mirrors.why_text(s)
                 speed = speed_text(s.get("speed")) if verdict != "always" else "—"
                 it = QTreeWidgetItem([s.get("host", ""), speed, words])
-                it.setToolTip(0, s.get("url", ""))
+                it.setToolTip(0, tip_text(s.get("url", "")))
                 it.setToolTip(1, speed)
-                it.setToolTip(2, words)
+                it.setToolTip(2, tip_text(words))
                 color = GREY if verdict == "always" or unsure else GREEN if verdict == "in" else RED
                 it.setForeground(2, QBrush(QColor(color)))
                 if verdict not in ("in", "always"):

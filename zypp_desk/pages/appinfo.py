@@ -489,8 +489,9 @@ def media_card(ctx, parent=None):
     cb.toggled.connect(changed)
     card.lay.addWidget(cb)
     card.lay.addWidget(muted(_("When you open the card of a program, Zypp Desk asks the program's web site or Flathub "
-                               "for its screenshots, and odrs.gnome.org for its ratings. Those sites see your IP "
-                               "address, as when you open a web page; nothing else is sent to them. They are kept in "
-                               "the cache, and without the internet the card stays as it was.")))
+                               "for its screenshots, and odrs.gnome.org for its ratings. Those sites see which program "
+                               "it is and your IP address, as when you open a web page; when you read the reviews, "
+                               "odrs.gnome.org also gets its version and your language. They are kept in the cache, "
+                               "and without the internet the card stays as it was.")))
     card.checkbox = cb
     return card

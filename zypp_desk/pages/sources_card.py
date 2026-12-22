@@ -20,7 +20,7 @@ from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import ElidedLabel, FlowLayout, LinkButton, button, heading, icon, mono, muted
+from ..ui import ElidedLabel, FlowLayout, LinkButton, button, heading, icon, mono, muted, tip_text
 from . import sources_data as sd
 from .markbar import amp
 
@@ -264,7 +264,7 @@ class SourceCard(QWidget):
         url = o.get("url") or r["url"]
         addr = ElidedLabel(url)
         addr.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        addr.setToolTip(r["url"] + (f"\n→ {o['url']}" if o.get("url") else ""))
+        addr.setToolTip(tip_text(r["url"] + (f"\n→ {o['url']}" if o.get("url") else "")))
         if o.get("url"):
             addr.setStyleSheet(f"color: {BLUE}; font-style: italic;")
         self._kv(g, _("Address"), addr)
@@ -411,7 +411,7 @@ class SourceCard(QWidget):
                 have = d["installed"]
                 it = QTreeWidgetItem(lst, [d["name"], d["best"]["edition"], "" if not have else "✓" if d["from_here"] else
                                            _("from elsewhere")])
-                it.setToolTip(0, d["summary"])
+                it.setToolTip(0, tip_text(d["summary"]))
                 it.setData(0, Qt.ItemDataRole.UserRole, d["name"])
             if len(got) > PACKAGES_SHOWN:
                 QTreeWidgetItem(lst, [_("…and {n} more.").format(n=len(got) - PACKAGES_SHOWN)]).setFirstColumnSpanned(True)

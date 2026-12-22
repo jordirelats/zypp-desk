@@ -87,6 +87,7 @@ zypp_desk/pages/updates.py
 zypp_desk/pages/websources.py
 zypp_desk/pages/workstrip.py
 zypp_desk/pages/zyppconf.py
+zypp_desk/pictures.py
 zypp_desk/pkagent.py
 zypp_desk/privacy.py
 zypp_desk/problemgroups.py
@@ -105,6 +106,7 @@ zypp_desk/scripts.py
 zypp_desk/settings.py
 zypp_desk/simulation.py
 zypp_desk/snapper.py
+zypp_desk/sockproc.py
 zypp_desk/sources.py
 zypp_desk/style.py
 zypp_desk/tasks.py

@@ -51,6 +51,7 @@ import socket
 import subprocess
 import tempfile
 import time
+import unicodedata
 import urllib.parse
 from collections import Counter
 from pathlib import Path
@@ -106,9 +107,14 @@ ARCH_RE = re.compile(r"[a-z0-9_]{1,20}")
 # by what they provide; see _system_packages)
 HARDWARE_RE = re.compile(r"^(gpg-pubkey|kernel-firmware(-.+)?|ucode-.+|.+-kmp-.+|(grub2|shim|systemd-boot|sdbootutil)"
                          r"(-.+)?|zypp-desk-bridge-.+)$")
-# characters never shown from a file: control characters and those that turn the direction of the text around
-# (a name could look like another one)
-_HIDDEN_RE = re.compile("[\x00-\x1f\x7f-\x9f​-‏‪-‮⁦-⁩﻿]")
+
+
+def _hidden(c):
+    """A character never shown from a file: those of control, those that are not seen and those that turn the direction
+    of the text around (a name could look like another one)."""
+    return unicodedata.category(c) in ("Cc", "Cf", "Co", "Cs", "Zl", "Zp")
+
+
 # a query word in an address that carries a secret: such an address is never written to the file
 _SECRET_WORDS = ("credentials", "token", "auth", "key", "pass", "secret", "sig", "session", "login", "user")
 _URL_CHARS = re.compile(r"[A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]+")
@@ -125,7 +131,7 @@ def text(value, limit=200):
     None when it is not a string."""
     if not isinstance(value, str):
         return None
-    value = _HIDDEN_RE.sub(" ", value)
+    value = "".join(" " if _hidden(c) else c for c in value)
     value = re.sub(r"\s+", " ", value).strip()
     return value if len(value) <= limit else value[:limit - 1].rstrip() + "…"
 
@@ -187,7 +193,7 @@ def check_relative(value):
     if not isinstance(value, str) or not value or len(value) > 300 or value.startswith(("/", "~")):
         return None
     parts = value.split("/")
-    if any(p in ("", ".", "..") or _HIDDEN_RE.search(p) for p in parts):
+    if any(p in ("", ".", "..") or any(map(_hidden, p)) for p in parts):
         return None
     if parts[0].startswith(".") and parts[0] != ".local":
         return None
@@ -1051,7 +1057,7 @@ def clean(data):
     routine = data.get("routine")
     out["routine"] = ""
     if isinstance(routine, str) and routine.strip():
-        if len(routine) <= 2000 and not _HIDDEN_RE.search(routine):
+        if len(routine) <= 2000 and not any(map(_hidden, routine)):
             problem = routine_problem(routine.strip())
             if problem:
                 refuse(_("Routine"), routine.strip(), problem)
@@ -1272,6 +1278,8 @@ def plan(data, here, queued=None, remote_add=False):
             risks.append("http")
         if r["priority"] < SAFE_PRIORITY and not r.get("home_folder"):
             risks.append("priority")
+        if opts["gpg"] != "default":
+            risks.append(opts["gpg"])
         out["repos"].append({"alias": alias, "name": r["name"], "url": url, "opts": opts, "keys": r["keys"],
                              "local": bool(r.get("home_folder")), "file_alias": r["alias"], "risks": risks,
                              "priority": r["priority"]})

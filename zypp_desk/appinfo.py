@@ -24,7 +24,7 @@ import threading
 import time
 import urllib.parse
 
-from . import appicons, apps, host
+from . import appicons, apps, host, pictures
 from .i18n import user_lang
 from .online import SearchError, _cache_dir, _get
 
@@ -224,15 +224,16 @@ def picture(url):
     if not url.startswith("https://"):
         raise SearchError("not https")
     ext = os.path.splitext(urllib.parse.urlsplit(url).path)[1].lower()
-    if ext not in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".svg"):
+    if ext not in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif"):
         ext = ".img"
     path = _cache_dir("screenshots") / (hashlib.sha1(url.encode()).hexdigest() + ext)
-    if path.is_file() and path.stat().st_size > 0:
-        return str(path)
-    data = _get(url, accept="image/*", limit=MAX_PICTURE)
-    tmp = path.with_suffix(path.suffix + ".part")
-    tmp.write_bytes(data)
-    tmp.replace(path)
+    if not (path.is_file() and path.stat().st_size > 0):
+        data = _get(url, accept="image/*", limit=MAX_PICTURE)
+        tmp = path.with_suffix(path.suffix + ".part")
+        tmp.write_bytes(data)
+        tmp.replace(path)
+    if not pictures.can_show(path):  # a drawing (SVG), a huge one, or no picture at all
+        raise SearchError("not a picture that can be shown")
     return str(path)
 
 
@@ -288,20 +289,13 @@ def average(r):
 
 
 def _user_hash():
-    """A random id of this user for ODRS (it asks for one, to tell its readers apart): made once, says nothing."""
-    path = _cache_dir("odrs") / "id"
+    """What ODRS asks for to tell its readers apart: another random number each time. Zypp Desk neither votes nor
+    writes, so nobody needs to know that it is the same person who read about two programs."""
     try:
-        h = path.read_text(encoding="ascii").strip()
-        if len(h) == 40:
-            return h
+        (_cache_dir("odrs") / "id").unlink(missing_ok=True)  # until 2.4.0 it was always the same one
     except OSError:
         pass
-    h = secrets.token_hex(20)
-    try:
-        path.write_text(h, encoding="ascii")
-    except OSError:
-        pass
-    return h
+    return secrets.token_hex(20)
 
 
 def _locale():
@@ -329,8 +323,7 @@ def reviews(app, other_languages=False, limit=20):
                 raise
             continue
         for r in got if isinstance(got, list) else []:
-            rid = r.get("review_id")
-            if rid in seen or not isinstance(r, dict):
+            if not isinstance(r, dict) or (rid := str(r.get("review_id"))) in seen:
                 continue
             seen.add(rid)
             try:

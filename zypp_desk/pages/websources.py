@@ -1336,7 +1336,8 @@ class WebSourcesPage(Page):
             self._drop(path)
             view.note(_("Stopped as you asked: nothing of the download stays."), "info")
             return
-        warnings = [_("It is not signed.") + " " + pending["unsigned"]] if pending["unsigned"] else []
+        warnings = [" ".join((_("It is not signed."), _("From {where}.").format(where=websources.origin_text(s)),
+                              pending["unsigned"]))] if pending["unsigned"] else []
         if err or not plan:
             # the look failed (rpm or zypper): the program goes to the queue as before, Simulate tells the rest
             view.note(_("Could not look at what it needs: {error}").format(error=err or "?"), "error")

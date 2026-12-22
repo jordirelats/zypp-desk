@@ -3,6 +3,7 @@
 
 import html
 
+from PySide6 import QtGui
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication, QComboBox, QFrame, QHBoxLayout, QLabel,
@@ -41,6 +42,15 @@ def rich_tip(title, summary="", description="", notes=()):
         parts.append(html.escape(description).replace("\n", "<br>"))
     parts += ["<i>" + html.escape(n) + "</i>" for n in notes if n]
     return "<qt>" + "<br><br>".join(parts) + "</qt>"
+
+
+def tip_text(text):
+    """Text that may come from outside (a package, a web site, another computer), for a tooltip or a message box: Qt
+    reads as HTML what looks like HTML, with its pictures and line breaks. This is shown as it is written."""
+    text = text or ""
+    if not QtGui.Qt.mightBeRichText(text):  # (QtCore's Qt does not have it)
+        return text
+    return "<qt>" + html.escape(text).replace("\n", "<br>") + "</qt>"
 
 
 def mono():
@@ -155,6 +165,7 @@ class CappedLabel(QLabel):
 
 def muted(text, parent=None, wrap=True):
     lbl = CappedLabel(text, parent)
+    lbl.setTextFormat(Qt.TextFormat.PlainText)  # often names and errors from outside: never read as HTML
     lbl.setWordWrap(wrap)
     lbl.setForegroundRole(lbl.foregroundRole())
     lbl.setStyleSheet("color: palette(placeholder-text);")
@@ -225,7 +236,7 @@ class ElidedLabel(QLabel):
 
     def set_full_text(self, text):
         self._full = text or ""
-        self.setToolTip(self._full if len(self._full) > 60 else "")
+        self.setToolTip(tip_text(self._full) if len(self._full) > 60 else "")
         self._elide()
 
     def full_text(self):

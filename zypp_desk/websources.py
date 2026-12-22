@@ -79,9 +79,14 @@ def load():
 def save(sources):
     p = _path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(sources, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(p)
+    fd, tmp = tempfile.mkstemp(prefix=".web-sources-", suffix=".tmp", dir=p.parent)  # (0600: an address can have a key)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(sources, indent=2, ensure_ascii=False))
+        os.replace(tmp, p)
+    except BaseException:
+        os.unlink(tmp)
+        raise
 
 
 def new_source(package, kind, folder="", *, repo="", pattern="", url="", page="", note="", tag_prefix=""):

@@ -1,8 +1,25 @@
 -------------------------------------------------------------------
 Tue Dec 22 15:56:53 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
-- 2.4.1: a review of the report of a problem (personal data, mouse,
-  keyboard, texts)
+- 2.4.1: two reviews: the report of a problem (personal data, mouse,
+  keyboard, texts) and the security of the whole program
+  * A file accepted without a signature is the one installed: the
+    helper no longer takes a name with nothing in it, where another
+    program of the same user could put another file in time
+  * The administrator password typed in the window (without a
+    desktop agent, or for another computer) goes through no place
+    that another program can open
+  * A saved routine only takes the usual changes
+  * rpm reads the open file, never its name: a name could pass for
+    another package, or for a signature
+  * Pictures and icons from outside have a limit of size, and SVG
+    ones are painted apart; a long description or web page no
+    longer stops the window; texts from outside are never HTML
+  * Repositories are known by their server, not by their name; one
+    of a .zdesk file that takes packages without a signature comes
+    unticked
+  * ODRS gets another random number each time, and Settings says
+    what is sent
   * A password in the address of a repository is always covered:
     2.4.0 let it out when it had a quote or an "@" in it
   * Folders of anybody, of a disk or with any sign in their name,

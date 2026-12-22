@@ -18,7 +18,7 @@ from .. import question, twnews
 from ..i18n import _, ngettext
 from ..style import GREEN, ORANGE, RED
 from ..tasks import run_async
-from ..ui import FlowLayout, button, icon
+from ..ui import FlowLayout, button, icon, tip_text
 
 GREY = question.GREY
 DOT_COLORS = {"green": GREEN, "orange": ORANGE, "red": RED}
@@ -327,7 +327,7 @@ class TumbleweedBand(QFrame):
         if r is None:
             self.brings_lbl.setText(_("What it brings cannot be read now.") if err is not None
                                     else _("Looking at what it brings…"))
-            self.brings_lbl.setToolTip(str(err) if err is not None else "")
+            self.brings_lbl.setToolTip(tip_text(str(err) if err is not None else ""))
             self.b_brings.setEnabled(False)
             self.b_brings.setToolTip(_("What it brings could not be read: download.opensuse.org does not answer. "
                                        "Nothing changes.") if err is not None else _("Looking…"))
@@ -343,7 +343,7 @@ class TumbleweedBand(QFrame):
             self.dot.setStyleSheet(f"color: {GREY};")
             self.bugs_lbl.setText(_("Bugzilla cannot be asked now.") if err is not None
                                   else _("Looking at Bugzilla…"))
-            self.bugs_lbl.setToolTip(str(err) if err is not None else "")
+            self.bugs_lbl.setToolTip(tip_text(str(err) if err is not None else ""))
             self.b_bugs.setEnabled(False)
             self.b_bugs.setToolTip(_("The new bugs could not be read: Bugzilla does not answer. Nothing changes.")
                                    if err is not None else _("Looking…"))
@@ -397,8 +397,8 @@ class TumbleweedBand(QFrame):
                 x["summary"][:SUMMARY_SHOWN].rstrip() + "…"
             it = question.item(_bug_icon(x), title, f"{x['component']} · {x['severity']} · #{x['id']}")
             it.setCursor(Qt.CursorShape.PointingHandCursor)
-            it.setToolTip(x["summary"] + "\n\n" + _("Opens bug #{number} in Bugzilla, in your browser. Nothing "
-                                                    "changes.").format(number=x["id"]))
+            it.setToolTip(tip_text(x["summary"] + "\n\n" + _(
+                "Opens bug #{number} in Bugzilla, in your browser. Nothing changes.").format(number=x["id"])))
             it.installEventFilter(_OpenOnClick(twnews.bug_url(x["id"]), it))
             items.append(it)
         rest = b["bugs"][ITEMS_SHOWN:]

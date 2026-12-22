@@ -38,7 +38,8 @@ from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, prob
                           why_not_simulated)
 from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected, title_grey
 from ..tasks import run_async
-from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, app_link, button, heading, icon, mono, muted
+from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, app_link, button, heading, icon, mono, muted, \
+    tip_text
 from .markbar import amp, paint_check
 from . import sources_data
 from .pkgdetails import PackageDetails, table
@@ -2746,8 +2747,8 @@ class UpdatesPage(Page):
                 it.setData(ROW_ROLE, row)
                 speak(it, self._spoken(row))
                 # the row elides long names and versions: the tooltip has them whole
-                it.setToolTip(f"{row['name']}\n{row['where']}" if row.get("error") else
-                              "\n".join(x for x in (row["name"], row["version"], row["where"]) if x))
+                it.setToolTip(tip_text(f"{row['name']}\n{row['where']}" if row.get("error") else
+                                       "\n".join(x for x in (row["name"], row["version"], row["where"]) if x)))
                 if row.get("error"):
                     it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
                 else:

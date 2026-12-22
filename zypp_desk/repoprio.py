@@ -39,20 +39,35 @@ def tiers():
     ]
 
 
+# the servers of Packman (packman.links2linux.org says which they are)
+_PACKMAN = {"ftp.gwdg.de", "ftp.fau.de", "ftp.halifax.rwth-aachen.de", "mirror.karneval.cz", "mirrors.aliyun.com",
+            "mirrors.tuna.tsinghua.edu.cn", "mirrors.ustc.edu.cn", "mirror.sjtu.edu.cn", "mirrors.hust.edu.cn"}
+
+
+def _is_of(server, *domains):
+    return any(server == d or server.endswith("." + d) for d in domains)
+
+
 def proposal(repo):
-    """The suggested priority of a repository (a dict from backend.repos())."""
-    alias, url = (repo.get("alias") or "").lower(), (repo.get("url") or "").lower()
-    name = (repo.get("name") or "").lower()
-    if "videolan" in alias or "videolan" in url or "packman" in url or "packman" in name:
+    """The suggested priority of a repository (a dict from backend.repos()). By its server, never by its name, its alias
+    or a piece of its address: those are chosen by whoever offers it, who could so go before openSUSE or look like it."""
+    url = (repo.get("url") or "").lower()
+    try:
+        parts = urllib.parse.urlsplit(url)
+        server, path = (parts.hostname or "").rstrip("."), parts.path
+    except ValueError:
+        server = path = ""
+    if _is_of(server, "videolan.org", "links2linux.de", "links2linux.org", "packman.inode.at") \
+            or (server in _PACKMAN and "/packman/" in path):
         return 90
-    if alias.startswith("opensuse:") or "cdn.opensuse.org" in url or "codecs.opensuse.org" in url \
-            or re.search(r"download\.opensuse\.org/(tumbleweed|update|distribution|slowroll|history)/", url):
+    if server in ("cdn.opensuse.org", "codecs.opensuse.org") or server == "download.opensuse.org" and re.match(
+            r"/+(tumbleweed|update|distribution|slowroll|history|debug|source|ports)/", path):
         return 99
     if url.startswith(("dir:", "file:", "/")) or repo.get("type") == "plaindir":
         return 120
-    if "/repositories/home:" in url or "copr" in url:
+    if "/repositories/home:" in path or "copr" in server:
         return 110
-    if "download.opensuse.org/repositories/" in url:
+    if server == "download.opensuse.org" and path.lstrip("/").startswith("repositories/"):
         return 105
     return 100
 

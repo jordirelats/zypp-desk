@@ -33,7 +33,7 @@ from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
-from ..ui import button, error_box, heading, hline, icon, info_box, mono, muted
+from ..ui import button, error_box, heading, hline, icon, info_box, mono, muted, tip_text
 from . import bridges as bridgeui
 from .repotools import personal_project_question
 from .websources import fmt_size, home_short, local_state, short_name
@@ -74,7 +74,7 @@ class _Link(QLabel):
         # a thin frame only with the keyboard focus, so that it shows where Tab is
         self.setStyleSheet(f"QLabel {{ color: {BLUE}; border: 1px solid transparent; border-radius: 3px; }}"
                            "QLabel:focus { border-color: palette(highlight); }")
-        self.setToolTip(url)
+        self.setToolTip(tip_text(url))
         if self._web():
             self.setCursor(Qt.CursorShape.PointingHandCursor)
             self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -853,7 +853,7 @@ class LocalRpmDialog(QDialog):
             s = _label(info["summary"])
             s.setStyleSheet("color: palette(placeholder-text);")
             if info["description"]:
-                s.setToolTip(info["description"])
+                s.setToolTip(tip_text(info["description"][:1500]))
             names.addWidget(s)
         top.addLayout(names, 1)
         v.addLayout(top)
@@ -908,7 +908,7 @@ class LocalRpmDialog(QDialog):
                 who = info["signer_name"].split(" <")[0].strip() or _("a key rpm trusts")
                 lbl = _label("✓ " + _("signed by {who} (key {key}); rpm checked it").format(
                     who=who, key=info["keyid"][-8:]), color=GREEN)
-                lbl.setToolTip(info["signer_name"])
+                lbl.setToolTip(tip_text(info["signer_name"]))
                 add(_("Signature"), lbl)
             if not info["refuse"]:
                 add(_("Needs"), *self._needs_labels(it))
@@ -950,7 +950,7 @@ class LocalRpmDialog(QDialog):
                     n=len(have) - MAX_PROVIDERS)
             ok = _label("✓ " + ngettext("you have it", "you have them", len(have)), wrap=False, color=GREEN)
             names = _label(shown, wrap=len(shown) > 60)
-            names.setToolTip("\n".join(have))
+            names.setToolTip(tip_text("\n".join(have)))
             if len(shown) > 60:  # a long list wraps, and the tick goes under it
                 out += [names, ok]
             else:
@@ -976,7 +976,7 @@ class LocalRpmDialog(QDialog):
                                   "{n} things you do not have: zypper will look for them in your repositories "
                                   "({list}). Simulate to see whether they are found.", len(miss))
                          .format(n=len(miss), list=shown), color=ORANGE)
-            lbl.setToolTip("\n".join(miss))
+            lbl.setToolTip(tip_text("\n".join(miss)))
             out.append(lbl)
         return out
 
@@ -993,7 +993,7 @@ class LocalRpmDialog(QDialog):
                                   "{list}: your repositories have them; zypper installs them with the program.",
                                   len(plan["available"])).format(list=self._short_list(plan["available"])),
                          color=GREEN)
-            lbl.setToolTip("\n".join(plan["available"]))
+            lbl.setToolTip(tip_text("\n".join(plan["available"])))
             out.append(lbl)
         if plan["kept"]:
             names = [m["text"] for m in plan["kept"]]
@@ -1014,7 +1014,7 @@ class LocalRpmDialog(QDialog):
             missing = [r for r, _w in plan["unmapped"]]
             lbl = _label(ngettext("✗ openSUSE does not have: {list}", "✗ openSUSE does not have: {list}",
                                   len(missing)).format(list=self._short_list(missing)), color=RED)
-            lbl.setToolTip("\n".join(f"{r}: {w}" for r, w in plan["unmapped"]))
+            lbl.setToolTip(tip_text("\n".join(f"{r}: {w}" for r, w in plan["unmapped"])))
             out.append(lbl)
         if not out:
             out.append(_label(_("nothing that you do not have already")))
