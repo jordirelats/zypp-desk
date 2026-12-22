@@ -482,6 +482,8 @@ class Step:
             if a == ["--reset"]:
                 return "rm /etc/zypp/zypp.conf.d/50-zypp-desk.conf"
             return "/etc/zypp/zypp.conf.d/50-zypp-desk.conf ← " + " ".join(shlex.quote(x) for x in a)
+        if self.program == "refresh-timer" and a in (["on"], ["off"]):  # the command itself, not both
+            return f"systemctl {'enable' if a == ['on'] else 'disable'} --now zypp-desk-refresh.timer"
         if self.program == "download-ahead":
             flag = "/etc/zypp-desk/download-ahead"
             return f"touch {flag}" if a == ["on"] else f"rm {flag}"
