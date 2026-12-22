@@ -70,7 +70,7 @@ class ServicesPage(Page):
         self.b_refresh = button(_("Refresh the services"), "view-refresh",
                               lambda: self.ctx.run([Step("zypper", list(args))], _("Refresh services"),
                                                    on_done=lambda ok: self.ctx.after_change()))
-        self.b_refresh.setToolTip(_("Asks every service for its list of repositories again, now. It asks for the "
+        self.b_refresh.setToolTip(_("Asks every service for its list of repositories again, now. It needs the "
                                     "administrator password.") + "\n" + Step("zypper", args).display())
         self.b_toggle = button(_("Enable or disable…"), "system-run", self.toggle)
         self.tree.currentItemChanged.connect(lambda _cur, _prev: self._toggle_label())
@@ -359,7 +359,7 @@ class MaintenancePage(Page):
                 sim_step = Step("zypper", ["-n", "-v", *sim])
                 b = button(sim_label, "media-playback-start",
                            lambda _c=False, st=sim_step, t=title: self.ctx.run([Step(st.program, list(st.args))], t))
-                b.setToolTip(_("Shows in the terminal what it would do, without changing anything. It asks for the "
+                b.setToolTip(_("Shows in the terminal what it would do, without changing anything. It needs the "
                                "administrator password.") + "\n" + sim_step.display())
                 row.addWidget(b)
             if key == "clean":  # (2.0.1) one rule for the cache: it is prepared in the bar at the bottom
@@ -505,7 +505,7 @@ class MaintenancePage(Page):
                         items=[("computer", ngettext("zypp.conf keeps your kernel", "zypp.conf keeps all your {n} "
                                                      "kernels", total).format(n=total), kept_text)],
                         means=_("nothing needs to be done. If you run it anyway, it only cleans up what is left of "
-                                "kernels that are gone, and it asks for the administrator password."))
+                                "kernels that are gone, and it needs the administrator password."))
         items = [("computer", ngettext("Remove {n} old Linux kernel", "Remove {n} old Linux kernels",
                                        n).format(n=n),
                   _("These stay: {list}.").format(list=kept_text), list(plan["remove"]))]

@@ -48,6 +48,7 @@ class AdminBand(QFrame):
         self.button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.button.clicked.connect(win.close_admin)
         h.addWidget(self.button)
+        self._said = ["", ""]  # what the band says: all of it, and what is left in a narrow window
         self.edge = Edge(win)
         # while something runs it cannot be closed; a job of several runs starts and ends without telling
         self._watch = QTimer(self)
@@ -66,13 +67,25 @@ class AdminBand(QFrame):
                 n = adminsession.IDLE_S // 60
                 words.append(ngettext("closes after {n} minute without changes",
                                       "closes after {n} minutes without changes", n).format(n=n))
-            self.words.set_full_text(" · ".join(words))
+            self._said = [" · ".join(words), " · ".join(words[1:])]
+            self._fit()
             self.button.setAccessibleDescription(" · ".join(words))  # a screen reader says them with the button
             self.look()
         if on != self.isVisibleTo(self.parentWidget()):
             self.setVisible(on)
             self.edge.show_round(on)
             (self._watch.start if on else self._watch.stop)()
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        QTimer.singleShot(0, self, self._fit)  # once the words have their new width
+
+    def _fit(self):
+        """In a narrow window, since when and how many commands: the title and the frame already say the rest."""
+        whole, short = self._said
+        room = self.words.width() >= self.words.fontMetrics().horizontalAdvance(whole)
+        self.words.set_full_text(whole if room else short)
+        self.words.setToolTip(whole)
 
     def look(self):
         """Whether it can be closed now."""
@@ -105,7 +118,7 @@ class Edge(QWidget):
         self.raise_()
 
     def eventFilter(self, _obj, ev):
-        if ev.type() == QEvent.Type.Resize and self.isVisible():
+        if ev.type() == QEvent.Type.Resize and not self.isHidden():  # also while the window is not on screen
             self._place()
         return False
 

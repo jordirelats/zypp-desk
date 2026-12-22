@@ -354,7 +354,7 @@ class ExpertPage(Page):
         self.line.setPlaceholderText("zypper se vlc")
         self.line.setClearButtonEnabled(True)
         self.line.returnPressed.connect(self.run_typed)  # a change still asks first, and there Enter is "Not yet"
-        self.line.textEdited.connect(lambda _t: self._line_edited())
+        self.line.textChanged.connect(lambda _t: self._line_edited())  # also ↑ and ↓, which write it
         row.addWidget(self.line, 1)
         self.line_run = button(_("Run this line"), "system-run", self.run_typed)
         self.line_run.setAutoDefault(False)
@@ -581,7 +581,8 @@ class ExpertPage(Page):
             v.addWidget(_plain("● " + _("It only reads: it runs as you, without the password."), small=True,
                                color=GREEN))
         elif cmd.mode == "root":
-            v.addWidget(_plain("● " + _("It changes the system: it asks you first, then the administrator password."),
+            v.addWidget(_plain("● " + _("It changes the system: it asks you first, and it needs the administrator "
+                                       "password."),
                                small=True, color=ORANGE))
         else:
             v.addWidget(question.box("warn", zyppcmds.reason_text(cmd)))
@@ -810,7 +811,7 @@ class ExpertPage(Page):
                                     "not a prepared change): {command}").format(command=shown or "zypper " + cmd.name))
         elif cmd is not None and cmd.mode == "root":  # with --dry-run: it changes nothing, but needs the password
             self.b_run.setToolTip(_("Runs it at once with --dry-run, as administrator: zypper shows what it would do "
-                                    "and changes nothing. It asks for the administrator password: {command}. The "
+                                    "and changes nothing. It needs the administrator password: {command}. The "
                                     "output goes to the terminal below.").format(command=shown or "zypper " + cmd.name))
         elif cmd is not None:
             self.b_run.setToolTip(_("Runs it at once, as you, without the password: {command}. The output goes to "
@@ -820,7 +821,7 @@ class ExpertPage(Page):
         self.b_sim.setVisible(cmd is not None and cmd.has_dry_run)
         self.b_sim.setEnabled(ok)
         self.b_sim.setToolTip(_("Runs it with --dry-run at once: zypper shows what it would do and changes nothing. "
-                                "It still asks for the administrator password when the command needs it."))
+                                "It still needs the administrator password when the command needs it."))
         # disabled, it says why, as the Run button does (missing arguments, a quote not closed, no command)
         plan, why = self.queue_plan() if ok else (None, problem or self.b_run.toolTip())
         self.b_queue.setText(_("Prepare this command"))
@@ -891,7 +892,7 @@ class ExpertPage(Page):
                         "prepared change): {command}").format(command=parsed.display())
             elif parsed.root:
                 tip = _("Runs it at once with --dry-run, as administrator: zypper shows what it would do and changes "
-                        "nothing. It asks for the administrator password: {command}. The output goes to the terminal "
+                        "nothing. It needs the administrator password: {command}. The output goes to the terminal "
                         "below.").format(command=parsed.display())
             else:
                 tip = _("Runs it at once, as you, without the password: {command}. The output goes to the terminal "

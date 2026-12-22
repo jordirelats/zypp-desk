@@ -186,7 +186,7 @@ class SourcesPage(Page):
         a.setToolTip(_("Refresh the list of packages of every enabled repository now. It installs nothing.")
                      + "\nzypper -n -v refresh")
         a = more.addAction(icon("view-refresh"), _("Refresh the services"), self.refresh_services)
-        a.setToolTip(_("Asks every service for its list of repositories again, now. It asks for the administrator "
+        a.setToolTip(_("Asks every service for its list of repositories again, now. It needs the administrator "
                        "password.") + "\nzypper -n -v refresh-services")
         a = more.addAction(icon("edit-clear"), _("Prepare the clean-up"), self.clean_cache)
         a.setToolTip(_("Prepares cleaning zypper's cache in the bar at the bottom: the downloaded packages and the "

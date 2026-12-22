@@ -312,7 +312,7 @@ class ComputerPage(Page):
                     st = Step("zypper", ["-n", "-v", *sim])
                     s = menu.addAction(icon("media-playback-start"), sim_label,
                                        lambda _c=False, k=key: self.simulate(k))
-                    s.setToolTip(_("Shows in the terminal what it would do, without changing anything. It asks for "
+                    s.setToolTip(_("Shows in the terminal what it would do, without changing anything. It needs "
                                    "the administrator password.") + "\n" + st.display())
                     self.task_actions["sim-" + key] = s
         sec = menu.addSection(_("Snapshots"))
@@ -665,7 +665,7 @@ class ComputerPage(Page):
                             _("Looking…") if "quick" in self.busy else _("It could not be read."), GREY)
         if s["in_use"]:
             b = button(_("Show them in History"), "go-next", lambda: self.ctx.go("history"))
-            b.setToolTip(_("Opens History, where each change shows its snapshots (it asks for the administrator "
+            b.setToolTip(_("Opens History, where each change shows its snapshots (it needs the administrator "
                            "password to read them)."))
             return StateRow("document-open-recent", title, _("snapper keeps one from before and after each change"),
                             GREEN, [b])

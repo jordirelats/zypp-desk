@@ -15,7 +15,7 @@ from .. import host
 from .. import keys as keyring
 from ..i18n import _, ngettext, pgettext
 from ..question import confirm
-from ..style import BLUE, GREEN, ORANGE, PURPLE, RED, row_hover, row_selected
+from ..style import BLUE, GREEN, ORANGE, PURPLE, RED, row_hover, row_selected, title_grey
 from ..tasks import run_async
 from ..txqueue import Action, repo_info
 from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, hline, mono, muted
@@ -148,7 +148,7 @@ class KeyDelegate(QStyledItemDelegate):
             f.setCapitalization(QFont.Capitalization.AllUppercase)
             f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
             p.setFont(f)
-            p.setPen(pal.placeholderText().color())
+            p.setPen(title_grey(pal))
             p.drawText(r.adjusted(8, 0, 0, -4), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom,
                        row["header"])
             p.restore()

@@ -705,7 +705,7 @@ class SourceCard(QWidget):
         tog.setToolTip(_("Asks first, then changes it at once, with its repositories.") + "\n" +
                        Step("zypper", ["modifyservice", flag, "--", s["alias"]]).display())
         ref = button(_("Refresh the services"), "view-refresh", page.refresh_services)
-        ref.setToolTip(_("Asks every service for its list of repositories again, now. It asks for the administrator "
+        ref.setToolTip(_("Asks every service for its list of repositories again, now. It needs the administrator "
                          "password.") + "\n" + Step("zypper", ["-n", "-v", "refresh-services"]).display())
         self._buttons([tog, ref], AT_ONCE())
         g = self._grid(self.v)

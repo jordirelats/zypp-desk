@@ -147,7 +147,7 @@ class NotificationsCard(SettingsCard):
         else:
             about = _("To know what is new, the repositories must be refreshed. A system timer does it as root, "
                       "without asking for a password. It only refreshes: it never installs anything by itself.")
-        tip = "\n".join([about, _("Turning it on or off asks for the administrator password."), "",
+        tip = "\n".join([about, _("Turning it on or off needs the administrator password."), "",
                          _("What the timer runs:")] + cmds)
         self.timer_row.title.setToolTip(tip)
         self.timer_row.sub.setToolTip(tip)
@@ -412,7 +412,7 @@ class DownloadsCard(SettingsCard):
         from .notifysettings import _ahead
         self.sw_ahead = _switch(_ahead(), _("Each time the system timer refreshes the repositories, it also downloads "
                                             "the packages of the next upgrade, without installing them. Changing it "
-                                            "asks first, then for the administrator password."), self)
+                                            "asks first, and needs the administrator password."), self)
         self.ahead_row = self.add(OptionRow(_("Download the updates ahead"),
                                             _("without installing, each time the timer refreshes"), [self.sw_ahead],
                                             parent=self))

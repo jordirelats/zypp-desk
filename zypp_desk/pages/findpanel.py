@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, Q
 
 from .. import backend, finder
 from ..i18n import _, ngettext
-from ..style import BLUE, GREEN, PURPLE, RED, row_hover, row_selected
+from ..style import BLUE, GREEN, PURPLE, RED, row_hover, row_selected, title_grey
 from ..tasks import run_async
 from ..ui import (Card, FlowLayout, RoomSplitter, button, discard, heading, icon, mono, muted, paint_switch,
                   stop_only_if_it_scrolls)
@@ -136,7 +136,7 @@ class ResultDelegate(QStyledItemDelegate):
             f.setCapitalization(QFont.Capitalization.AllUppercase)
             f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
             p.setFont(f)
-            p.setPen(pal.placeholderText().color())
+            p.setPen(title_grey(pal))
             p.drawText(r.adjusted(12, 0, -10, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                        QFontMetrics(f).elidedText(row["text"], Qt.TextElideMode.ElideRight, r.width() - 24))
             p.restore()

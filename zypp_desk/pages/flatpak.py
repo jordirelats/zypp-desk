@@ -238,7 +238,7 @@ class FlatpakPage(Page):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(*PAGE_MARGINS)
         intro = muted(_("Flatpak apps run isolated from the system and update separately from zypper. Their changes "
-                        "are prepared in the same bar at the bottom; for apps for every user it asks for the "
+                        "are prepared in the same bar at the bottom; for apps for every user it needs the "
                         "administrator password, as zypper does. Remotes and unused runtimes change at once, after a "
                         "question."))
         intro.setMaximumWidth(800)  # short lines, as in Settings

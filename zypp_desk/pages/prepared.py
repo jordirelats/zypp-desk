@@ -335,8 +335,8 @@ class PreparedBar(QFrame):
                                 "removed, without changing anything (with the administrator password)."))
         h.addWidget(self.b_sim)
         self.b_apply = button(_("Do it now…"), "dialog-ok-apply", lambda: win.apply_queue(), primary=True)
-        self.b_apply.setToolTip(_("Makes the prepared changes: Zypp Desk asks first, and the question says how many "
-                                  "times it will ask for the administrator password."))
+        self.b_apply.setToolTip(_("Makes the prepared changes: Zypp Desk asks first, and the question says whether "
+                                  "it will ask for the administrator password."))
         h.addWidget(self.b_apply)
         # the buttons side by side, one height (the green one has its own padding)
         for b in (self.b_stop, self.b_sim, self.b_apply):

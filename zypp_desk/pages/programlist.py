@@ -23,7 +23,7 @@ from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPaint
 from PySide6.QtWidgets import QLabel, QListWidget, QStyle, QStyledItemDelegate, QWidget
 
 from ..i18n import _, pgettext
-from ..style import row_hover, row_selected
+from ..style import row_hover, row_selected, title_grey
 from ..ui import discard
 from .markbar import amp, check_rect, paint_check
 from .pkgdetails import NAME_FITS, PackageDetails, table  # noqa: F401 (NAME_FITS: Programs takes it from here)
@@ -191,7 +191,7 @@ class ProgramDelegate(QStyledItemDelegate):
 
     @staticmethod
     def _grey(option):
-        return option.palette.color(QPalette.ColorRole.PlaceholderText)
+        return title_grey(option.palette)
 
     def _head(self, p, option, index, e):
         r = option.rect

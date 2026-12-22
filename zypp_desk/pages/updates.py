@@ -36,7 +36,7 @@ from ..txqueue import Action
 from ..runner import PKEXEC_CANCELLED, Step, helper_version
 from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, problems_key, summary_lines,
                           why_not_simulated)
-from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected
+from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected, title_grey
 from ..tasks import run_async
 from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, app_link, button, heading, icon, mono, muted
 from .markbar import amp, paint_check
@@ -837,7 +837,7 @@ class UpdateDelegate(QStyledItemDelegate):
             f.setCapitalization(QFont.Capitalization.AllUppercase)
             f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
             p.setFont(f)
-            p.setPen(pal.placeholderText().color())
+            p.setPen(title_grey(pal))
             p.drawText(r.adjusted(8, 0, 0, -2), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom, row["header"])
             p.restore()
             return

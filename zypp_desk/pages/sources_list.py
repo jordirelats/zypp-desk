@@ -9,7 +9,7 @@ from PySide6.QtCore import QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPainter, QPalette
 from PySide6.QtWidgets import QFrame, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate
 
-from ..style import row_hover, row_selected
+from ..style import row_hover, row_selected, title_grey
 from .programlist import menu_key
 
 ROW_ROLE = Qt.ItemDataRole.UserRole
@@ -55,7 +55,7 @@ class RowDelegate(QStyledItemDelegate):
                 p.drawText(QRect(right - mw, r.top(), mw, r.height()), Qt.AlignmentFlag.AlignVCenter, more)
                 right -= mw + 12
                 p.setFont(f)
-            p.setPen(pal.placeholderText().color())
+            p.setPen(title_grey(pal))
             p.drawText(QRect(r.left() + 12, r.top(), max(10, right - r.left() - 12), r.height()),
                        Qt.AlignmentFlag.AlignVCenter, QFontMetrics(f).elidedText(
                            row.get("title") or "", Qt.TextElideMode.ElideRight, max(10, right - r.left() - 12)))

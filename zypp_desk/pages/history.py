@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBo
 from .. import host, i18n, operations, snapper
 from ..i18n import _, ngettext, pgettext
 from ..runner import PKEXEC_CANCELLED, Step, zypper_subcommand
-from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected
+from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected, title_grey
 from ..tasks import run_async
 from ..ui import (Card, ElidedLabel, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, app_link, button, error_box, heading,
                   icon, info_box, middle_hint, mono, muted)
@@ -853,7 +853,7 @@ class EntryDelegate(QStyledItemDelegate):
             f.setCapitalization(QFont.Capitalization.AllUppercase)
             f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 106)
             p.setFont(f)
-            p.setPen(dim)
+            p.setPen(title_grey(pal))
             p.drawText(r.adjusted(12, 0, -8, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, v)
             p.restore()
             return
@@ -1203,7 +1203,7 @@ class EntryCard(QWidget):
         if not can:
             return
         self.b_compare.setToolTip(_("Lists the files snapper saw change between #{pre} and #{post}, in a window. "
-                                    "It asks for the administrator password. Nothing changes.").format(
+                                    "It needs the administrator password. Nothing changes.").format(
             pre=pre, post=post) + "\n" + Step("snapper-status", [str(pre), str(post)]).display())
         # started from an older snapshot (read-only): nothing can be put back until it is kept or left
         booted_old = snapper.boot_state(page.info) is not None
@@ -1371,7 +1371,7 @@ class HistoryPage(Page):
                 ("remove", pgettext("history filter", "Removed"), _("Only the changes that removed packages")),
                 ("snapshots", pgettext("history filter", "Snapshots"),
                  _("The snapshots snapper took of the system: around each change of packages, by hand and every "
-                   "hour. Reading them asks for the administrator password."))):
+                   "hour. Reading them needs the administrator password."))):
             b = QToolButton()
             b.setText(text)
             b.setToolTip(tip)
@@ -1398,7 +1398,7 @@ class HistoryPage(Page):
         self.switch = Switch(self.switch_box)
         tip = _("Adds zypper's own history (/var/log/zypp/history) to the list: what was done from a terminal, with "
                 "YaST or with Discover, and the older changes Zypp Desk no longer keeps. Only root can read it, so "
-                "it asks for the administrator password once. Nothing changes.")
+                "it needs the administrator password. Nothing changes.")
         for w in (self.switch_label, self.switch):
             w.setToolTip(tip)
         self.switch.setAccessibleName(self.switch_label.text())
@@ -1410,10 +1410,10 @@ class HistoryPage(Page):
         # with snapper's "root" configuration, in Snapshots: both open a question first
         self.b_take = button(_("Take a snapshot…"), "camera-photo", self.take_snapshot, parent=self.actions)
         self.b_take.setToolTip(_("Asks first, then saves the system as it is now in a snapshot, which snapper keeps "
-                                 "until you delete it. It asks for the administrator password."))
+                                 "until you delete it. It needs the administrator password."))
         self.b_limits = button(_("How many are kept…"), "configure", self.snapshot_limits, parent=self.actions)
         self.b_limits.setToolTip(_("Shows how many snapshots snapper keeps before it deletes the oldest ones, and "
-                                   "lets you change it. Reading them asks for the administrator password; nothing "
+                                   "lets you change it. Reading them needs the administrator password; nothing "
                                    "changes until you save."))
         ah.addWidget(self.b_take)
         ah.addWidget(self.b_limits)
@@ -1493,7 +1493,7 @@ class HistoryPage(Page):
         row.addStretch(1)
         nv.addLayout(row)
         self.b_read = button(_("Read the snapshots"), "view-refresh", self.load, parent=note_page)
-        self.b_read.setToolTip(_("Reads snapper's list and zypper's history. It asks for the administrator "
+        self.b_read.setToolTip(_("Reads snapper's list and zypper's history. It needs the administrator "
                                  "password. Nothing changes."))
         nv.addWidget(self.b_read, 0, Qt.AlignmentFlag.AlignHCenter)
         nv.addStretch(2)
@@ -1560,7 +1560,7 @@ class HistoryPage(Page):
 
     @staticmethod
     def _load_tip():
-        text = _("Reads what zypper changed (/var/log/zypp/history). It asks for the administrator password. "
+        text = _("Reads what zypper changed (/var/log/zypp/history). It needs the administrator password. "
                  "Nothing changes.")
         if snapper.snapper_installed():
             text += " " + _("The list of snapshots is read at the same time.")
@@ -1875,8 +1875,8 @@ class HistoryPage(Page):
         if snaps and not self.hist_loaded:
             self.note_icon.setPixmap(icon("camera-photo", "view-history").pixmap(48, 48))
             self.note_title.setText(_("The snapshots need the administrator password"))
-            text = _("snapper's list can only be read by root. Nothing is read until you ask, and then the "
-                     "password is asked once (zypper's history is read at the same time).")
+            text = _("snapper's list can only be read by root. Nothing is read until you ask; zypper's "
+                     "history is read at the same time.")
             err = getattr(self, "_read_error", "")
             self.note_text.setText(text + ("\n\n" + err if err else ""))
             self.b_read.setVisible(True)

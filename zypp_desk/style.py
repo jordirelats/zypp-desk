@@ -8,7 +8,7 @@ green and the status colours are fixed.
 from functools import lru_cache
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 
 GREEN = "#27ae60"
 GREEN_DARK = "#1c9450"
@@ -26,6 +26,12 @@ ROW_SELECTED_ALPHA = 60
 ROW_HOVER_ALPHA = 22
 ROW_SELECTED_CSS = f"rgba(39, 174, 96, {ROW_SELECTED_ALPHA / 255:.3f})"
 ROW_HOVER_CSS = f"rgba(39, 174, 96, {ROW_HOVER_ALPHA / 255:.3f})"
+
+
+def title_grey(palette):
+    """The grey of the title of a group in a list. The row of a title cannot be chosen, so Qt paints it with the
+    colours of what is disabled, too pale to read: these are the ones of the rest of the window."""
+    return palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.PlaceholderText)
 
 
 def row_selected():

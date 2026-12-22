@@ -564,7 +564,7 @@ def check_orphans(facts):
     if not n:
         return [finding(OK, _("No orphaned packages"),
                         _("Every installed package comes from one of your repositories. Broken dependencies are "
-                          "looked for by “Check dependencies”, which asks for the administrator password."),
+                          "looked for by “Check dependencies”, which needs the administrator password."),
                         "verify", _("Check the dependencies…"), check="orphans")]
     size = sum(p["size"] for p in orphans)
     return [finding(LOW, ngettext("{n} package that no repository has", "{n} packages that no repository has",

@@ -154,7 +154,7 @@ class NotifyCard(Card):
         self.lay.addWidget(line)
         # the package does not turn the timer on by itself (openSUSE's rule for services): it is turned on here
         self.sw_timer, row = self._switch_row(_("Refresh the lists every six hours"), False,
-                                              _("Turning it on or off asks for the administrator password."))
+                                              _("Turning it on or off needs the administrator password."))
         self.sw_timer.setEnabled(False)  # until its state is read
         self.lay.addWidget(row)
         self.about_timer = muted("", self)  # what the timer does (it changes with the download ahead)
