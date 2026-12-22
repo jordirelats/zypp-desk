@@ -700,8 +700,9 @@ H.main(sys.argv[1:])
     def test_stop_at_any_moment(self):
         """"Stop now" in the first instants of a step: it ends (105, or 130 when zypper had not started), and no zypper
         is left alone."""
-        with open(self.zypper, "w") as f:  # a shell: Python says 1 when SIGINT comes while it starts
-            f.write("#!/bin/sh\ntrap 'exit 105' INT\nfor i in $(seq 200); do sleep 0.05; done\n")
+        # a shell: Python says 1 when SIGINT comes while it starts. No $(…) in it: bash loses a SIGINT that comes then
+        with open(self.zypper, "w") as f:
+            f.write("#!/bin/sh\ntrap 'exit 105' INT\ni=0\nwhile [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done\n")
         p, s = self.start()
         self.say(s, self.MARK)
         self.until(p, "READY")
