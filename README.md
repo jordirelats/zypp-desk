@@ -240,8 +240,9 @@ The spec file is `packaging/zypp-desk.spec`.
 
 In Zypp Desk: Credits › **Report a problem…**, or the link in the red notice when something fails. It writes the report
 for you (the versions, the last command and the last lines of the terminal, with your name, your folders and your
-computer's name covered), shows it, and opens GitHub with it. Zypp Desk sends nothing by itself. Or write it yourself in
-the [list of problems](https://github.com/jordirelats/zypp-desk/issues).
+computer's name covered), shows it, and opens GitHub or your mail program with it. Zypp Desk sends nothing by itself. Or
+write it yourself in the [list of problems](https://github.com/jordirelats/zypp-desk/issues), or to appsdejordi@gmail.com
+if you have no account there.
 
 ## Translations
 

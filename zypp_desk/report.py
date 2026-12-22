@@ -25,7 +25,7 @@ from .i18n import _, pgettext
 
 NEW_REPORT = "https://github.com/jordirelats/zypp-desk/issues/new"
 # where a report goes by e-mail, for who has no account on GitHub; empty: the window only offers to copy it
-MAIL = ""
+MAIL = "appsdejordi@gmail.com"
 # GitHub refuses a longer address (8 KB), and somebody who has to sign in first loses the text of one of more than about
 # 5,000 characters (measured in December 2026)
 MAX_URL = 4800

@@ -8,7 +8,8 @@ Tue Dec 22 14:57:18 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     of the terminal; what says who or where you are is covered, and
     each part can be left out
   * Zypp Desk sends nothing: it opens GitHub in the browser with the
-    report in it, or copies it
+    report in it, or a message in the mail program for who has no
+    account there, with the report copied too
 
 -------------------------------------------------------------------
 Tue Dec 22 13:41:20 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
