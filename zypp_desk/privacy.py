@@ -101,10 +101,11 @@ _FILE_END, _FIRST_FILE = re.compile(_FILE + r"$", re.I), re.compile(r".*?" + _FI
 # the folders of the system, and those of a repository or of a package: any other at the top is a disk of yours
 _SYSTEM = (r"usr|etc|var|run|tmp|opt|boot|dev|proc|sys|lib\w*|s?bin|srv|root|app|newroot|home|mnt|media|media\.\d+|repodata|"
            r"suse|noarch|x86_64\w*|i[3-6]86|aarch64|armv\w+|ppc64\w*|s390x|riscv64|(?:no)?src|boot|EFI|docu")
-# where a path stops when nothing marks its end
-_STOP = re.compile(r"\s[(\[|→]|[:;,.](?=\s|$)|[)\]>\"](?=\W|$)|\s+(?:-{1,2}[a-z]|&&|\|)")
+# where a path stops when nothing marks its end (a folder may have commas and brackets in its name: "Taxes (2024), old")
+_STOP = re.compile(r"\s[(\[](?=\d+[/ )\]%])|\s[\[|→]|[:;.](?=\s|$)|,(?=\s+\d|\s*[/~]|\s*$)|[)\]>\"](?=\W|$)|\s+(?:--?[a-z]|&&|\|)")
+_PAIRS = {")": "(", "]": "[", ">": "<", '"': '"'}
 
-_GOES_ON = re.compile(r"[:;,.] [^\s/:]+/")
+_GOES_ON = re.compile(r"[:;,.] (?=[^\s/])[^/]*[^\s\d/]/")  # (not "failed, 1/3", nor another path after it)
 
 
 def _roots(homes):
@@ -149,8 +150,10 @@ def _paths(line, roots, shell):
             space = re.compile(r"[\s'\"]|$").search(line, p).start()
             inner = line[p:space].split("/")
             # (what follows ": " may still be of the path: "Letters: 2024/x.rpm")
-            stop = None if shell else next((s for s in _STOP.finditer(line, p)
-                                            if not _GOES_ON.match(line, s.start())), None)
+            # (and a ")" ends it only when its "(" is before the path)
+            stop = None if shell else next(
+                (s for s in _STOP.finditer(line, p) if not _GOES_ON.match(line, s.start())
+                 and _PAIRS.get(s.group(0), "") in line[:begin]), None)
             end = min(limit, space if shell or "zypp-desk" in inner[:5] else stop.start() if stop else len(line))
             first = _FIRST_FILE.match(line[p:end])
             if first:
