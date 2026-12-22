@@ -148,6 +148,7 @@ class StepTile(QFrame):
             switch.setParent(self)
             top.addWidget(switch, 0, Qt.AlignmentFlag.AlignTop)
             switch.show()  # (setParent hides it)
+            switch.setAccessibleName(title)
             switch.toggled.connect(self._look)
         v.addLayout(top)
         self.cmd = ElidedLabel(command, self)

@@ -308,6 +308,7 @@ class ProgramsPage(Page):
             a.setToolTip(LIST_TIPS[key])
             self.list_actions[key] = a
         self.lists_btn.setMenu(menu)
+        menu.aboutToHide.connect(lambda: QTimer.singleShot(0, self, self._mark_filter))
         self.repo_btn = pill(Chip(_("By repository") + " ▾"))
         self.repo_btn.setAccessibleName(_("By repository"))
         self.repo_btn.setObjectName("filter_repo")
@@ -317,6 +318,19 @@ class ProgramsPage(Page):
                                    "enabled or installed."))
         self.filter_group.addButton(self.repo_btn)
         self.repo_btn.setMenu(QMenu(self.repo_btn))
+        self.repo_btn.menu().aboutToHide.connect(lambda: QTimer.singleShot(0, self, self._mark_filter))
+
+    def _mark_filter(self):
+        """The pill of what the list shows is the marked one: a menu that closes without choosing left its own marked.
+        What each menu button shows is in its name, for a screen reader."""
+        now = (self.repo_btn if self.list_key == "repo" else self.lists_btn if self.list_key else
+               self.chips.get(self.filter))
+        if now is not None and not now.isChecked():
+            now.blockSignals(True)  # (nothing was chosen: the list stays as it is)
+            now.setChecked(True)
+            now.blockSignals(False)
+        for b, name in ((self.lists_btn, _("More lists")), (self.repo_btn, _("By repository"))):
+            b.setAccessibleName(f"{name}: {b.text().removesuffix(' ▾')}" if b is now else name)
 
     def header_filters(self):
         return list(self.chips.values()) + [self.lists_btn, self.repo_btn]
@@ -614,6 +628,7 @@ class ProgramsPage(Page):
             self.lists_btn.setText(_("More lists") + " ▾")
             self.repo_btn.setText(_("By repository") + " ▾")
             self._show_placeholder()
+            self._mark_filter()
             self.marking = self.mark_btn.isChecked()
             self.marks.clear()
         self._fill()
@@ -629,6 +644,7 @@ class ProgramsPage(Page):
             self.lists_btn.setText(dict(LISTS)[key] + " ▾")
             self.lists_btn.setChecked(True)
             self.repo_btn.setText(_("By repository") + " ▾")
+        self._mark_filter()
         self._show_placeholder()
         self.marks.clear()
         self.marking = key != "updates"

@@ -11,6 +11,8 @@ What counts:
 - a folder of ~/bin with an ELF program in it, and no menu entry: the archive it came from (the same name, next to
   it) and a .desktop file next to it that starts it go with it;
 - a folder (anywhere a program's folder can be) reached through a link of those bin folders: the link goes with it.
+  When the folder may hold more than that program (a project of yours, a folder of many tools), only the link counts:
+  what it leads to stays (link_folder).
 A link in those bin folders to a program found some other way goes with that program too.
 
 The libraries are read from the program file itself (its ELF header: what it needs and where it looks), never by
@@ -20,6 +22,7 @@ running it or ldd. Nothing here deletes anything. No Qt here: plain Python, run 
 import glob
 import os
 import re
+import stat
 import struct
 import subprocess
 from pathlib import Path
@@ -34,14 +37,32 @@ MAX_DEEP = 4000  # entries of a folder of ~/bin looked at for an ELF program, at
 LIB_ARCHIVES = (".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.bz2", ".tbz2", ".tbz", ".tar.zst", ".tar", ".zip")
 LIB_DIRS = ("/lib64", "/usr/lib64", "/lib", "/usr/lib")  # where the dynamic loader looks last
 ARCHIVE_VERSION = re.compile(r"[-_ ]v?(\d+(?:\.\d+)+)")
+# what may follow the program's name in the name of its archive (foo-1.2.tar.gz, not foo-bar-1.0.tar.gz)
+ARCHIVE_REST = re.compile(r"[-_. ]+(v?\d|linux|x86|x64|amd64|i[3-6]86|aarch64|arm64|qt\d|bin\b|portable|static)")
+LIBRARY = re.compile(r".\.so(\.\d+)*$")
+LIBRARY_NEEDED = re.compile(r"[^/]+\.so(\.[\w.+-]+)?")
+MAX_NAMES = 512  # libraries one program file may ask for, at most
+VERSION_CONTROL = (".git", ".hg", ".svn", ".bzr", ".jj", "CVS")
+PROJECT_FILES = ("Makefile", "CMakeLists.txt", "meson.build", "Cargo.toml", "go.mod", "package.json", "pyproject.toml",
+                 "setup.py", "configure.ac", "build.gradle", "pom.xml")
+BUILD_DIRS = re.compile(r"_?build(dir)?|target|dist|out|debug|release|cmake-build.*", re.I)
 
 
 # ------------------------------------------------------------------ reading an ELF file
 
+def _open_file(path):
+    """An ordinary file, open to read; OSError for anything else (opening a pipe would wait for ever)."""
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError(f"not an ordinary file: {path}")
+    return os.fdopen(fd, "rb")
+
+
 def elf_kind(path):
     """'elf' for an ELF program file, 'appimage' for an AppImage, None for anything else (a text script…)."""
     try:
-        with open(path, "rb") as f:
+        with _open_file(path) as f:
             head = f.read(16)
     except OSError:
         return None
@@ -55,7 +76,7 @@ def elf_dynamic(path):
     (DT_RUNPATH, or DT_RPATH), read from the file; ([], []) when it has none or cannot be read. Plain reading:
     nothing of the file runs."""
     try:
-        with open(path, "rb") as f:
+        with _open_file(path) as f:
             head = f.read(64)
             if len(head) < 52 or not head.startswith(b"\x7fELF"):
                 return [], []
@@ -112,17 +133,19 @@ def elf_dynamic(path):
                 return [], []
             f.seek(base)
             strings = f.read(min(strsz or (1 << 20), 1 << 20))
-    except (OSError, struct.error):
+    except (OSError, struct.error, ValueError, OverflowError):  # (the last two: a damaged file with absurd places)
         return [], []
 
-    def text(o):
-        if o >= len(strings):
+    def text(o, most):
+        """The name at that place; "" when it is longer than a name can be."""
+        if not 0 <= o < len(strings):
             return ""
-        return strings[o:strings.find(b"\0", o) if b"\0" in strings[o:] else None].decode("utf-8", "replace")
+        end = strings.find(b"\0", o, o + most + 1)
+        return strings[o:end].decode("utf-8", "replace") if end >= 0 else ""
 
-    runpath = [text(v) for t, v in paths if t == 29] or [text(v) for t, v in paths if t == 15]
+    runpath = [text(v, 4096) for t, v in paths[:8] if t == 29] or [text(v, 4096) for t, v in paths[:8] if t == 15]
     search = [d for r in runpath for d in r.split(":") if d]
-    return [n for n in (text(v) for v in needed) if n and "/" not in n], search
+    return [n for n in (text(v, 255) for v in needed[:MAX_NAMES]) if LIBRARY_NEEDED.fullmatch(n)], search
 
 
 def go_module(path, limit=MAX_READ):
@@ -131,7 +154,7 @@ def go_module(path, limit=MAX_READ):
     found_mark = False
     tail = b""
     try:
-        with open(path, "rb") as f:
+        with _open_file(path) as f:
             done = 0
             while done < limit:
                 chunk = f.read(4 << 20)
@@ -197,7 +220,7 @@ def resolve_libs(path, places):
     for name in needed:
         for d, conf in dirs:
             p = os.path.join(d, name)
-            if os.path.isfile(p):
+            if elf_kind(p) == "elf":
                 out[os.path.normpath(p)] = conf
                 break
     return out
@@ -211,11 +234,12 @@ def bin_dirs(places):
 
 
 def _entries(folder, limit=MAX_TOP):
+    from .scripts import showable
     try:
         with os.scandir(folder) as it:
             out = []
             for e in it:
-                if not e.name.startswith(".") and "\n" not in e.path:
+                if not e.name.startswith(".") and showable(e.path):
                     out.append(e)
                     if len(out) >= limit:
                         break
@@ -235,7 +259,7 @@ def _elf_inside(folder, depth=2):
             if seen > MAX_DEEP:
                 return out
             p = os.path.join(root, n)
-            if ".so" in n or not os.access(p, os.X_OK) or os.path.islink(p):
+            if LIBRARY.search(n) or not os.access(p, os.X_OK) or os.path.islink(p):
                 continue
             if elf_kind(p) == "elf":
                 out.append(p)
@@ -265,8 +289,8 @@ def _next_to(folder, scripts, places):
         if not e.is_file(follow_symlinks=False):
             continue
         low = e.name.lower()
-        if low.endswith(LIB_ARCHIVES) and low.startswith(name) and low[len(name):len(name) + 1] in ("", "-", "_",
-                                                                                                    ".", " "):
+        ext = next((x for x in LIB_ARCHIVES if low.endswith(x)), None)
+        if ext and (low == name + ext or low.startswith(name) and ARCHIVE_REST.match(low[len(name):])):
             out.append((e.path, "archive"))
         elif low.endswith(".desktop"):
             d = scripts.read_desktop(e.path)
@@ -291,7 +315,7 @@ def _twin(names, places, exclude):
             continue
         try:
             p = subprocess.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", c], capture_output=True, text=True,
-                               env=ENV_C, timeout=30)
+                               errors="surrogateescape", env=ENV_C, timeout=30)
         except (OSError, subprocess.SubprocessError):
             return None
         if p.returncode == 0 and p.stdout.strip():
@@ -321,19 +345,73 @@ def _size(paths):
 
 
 def _only_libraries(folder, limit=64):
-    """The folder holds only shared libraries (files or links named *.so*), no subfolders and no other files: then it
-    can go whole with the program that loads them (/usr/lib/<vendor>), never a folder that holds other things too
+    """The folder holds only shared libraries (files or links named *.so, *.so.1), no subfolders and no other files: it
+    can then go whole with the program that loads them (/usr/lib/<vendor>), never a folder that holds other things too
     (~/.local/lib, with Python's packages)."""
     try:
         with os.scandir(folder) as it:
             n = 0
             for e in it:
                 n += 1
-                if n > limit or e.is_dir(follow_symlinks=False) or ".so" not in e.name or e.name.startswith("."):
+                if n > limit or e.is_dir(follow_symlinks=False) or not LIBRARY.search(e.name) or e.name.startswith("."):
                     return False
             return n > 0
     except OSError:
         return False
+
+
+def _related(program, folder):
+    """The program and its folder have (almost) the same name: 'eina' in Eina-2.1."""
+    a, b = (re.sub(r"[^a-z]", "", re.sub(r"[-_. ]v?\d.*$", "", x.lower())) for x in (program, folder))
+    return min(len(a), len(b)) >= 2 and (a.startswith(b) or b.startswith(a))
+
+
+def link_folder(real, places):
+    """The folder of the program a link leads to, when the whole folder is that program's; None when it may hold other
+    things too: a project of yours (version control, a Makefile, a build folder), a folder of tools (~/go/bin), a
+    folder with documents or with another name. Up from the program only through a version (powershell/7.6) or the usual
+    parts of a program (bin, lib…)."""
+    from . import scripts
+    found = scripts._root_of(real, places)
+    if not found:
+        return None
+    root, containers, _scope = found
+    top, versioned = Path(os.path.dirname(real)), False
+    while True:
+        rel = top.relative_to(root).as_posix() if scripts.under(top, root) else "."
+        if rel == "." or rel in containers:
+            return None
+        if re.fullmatch(r"v?\d+(\.\d+)*", top.name):
+            versioned = True
+        elif top.name.lower() not in scripts.LAYOUT_DIRS:
+            break
+        top = top.parent
+    if not (versioned or _related(os.path.basename(real), top.name)) or BUILD_DIRS.fullmatch(top.name):
+        return None
+    if scripts._has_documents(top) or any(os.path.lexists(top / x) for x in PROJECT_FILES):
+        return None
+    for d in (top, *top.parents):
+        if d == Path(root):
+            break
+        if any(os.path.lexists(d / x) for x in VERSION_CONTROL):
+            return None
+    return top
+
+
+def needed_in(folders):
+    """The names of the libraries that the programs and libraries of these folders ask for."""
+    out, seen = set(), 0
+    for folder in folders:
+        for root, dirs, files in os.walk(folder):
+            dirs.sort()
+            for n in sorted(files):
+                seen += 1
+                if seen > 5 * MAX_DEEP:
+                    return None  # too many to know
+                p = os.path.join(root, n)
+                if not os.path.islink(p) and (os.access(p, os.X_OK) or LIBRARY.search(n)) and elf_kind(p):
+                    out.update(elf_dynamic(p)[0])
+    return out
 
 
 def _base(scripts, name, folder, scope, **kw):
@@ -341,7 +419,7 @@ def _base(scripts, name, folder, scope, **kw):
          "summary": "", "categories": [], "icon": "", "icon_file": None, "folder": str(folder) if folder else None,
          "scope": scope, "state": "ok", "entries": [], "desktop_copies": [], "icons": [], "mime_files": [],
          "recorded": None, "extra": [], "uninstaller": None, "progs": [], "with": [], "twin": None,
-         "origin": ""}
+         "origin": "", "link_to": None}
     p.update(kw)
     return p
 
@@ -412,8 +490,15 @@ def find(places, known, owned):
                 continue
             if elf_kind(real) != "elf" or any(_under(real, b) for b in bin_dirs(places)):
                 continue  # not a program, or a loose command, found itself
-            folder, _scope = scripts.program_folder(os.path.dirname(real), places)
-            if folder is None:
+            if scripts._root_of(real, places) is None:
+                continue  # a program elsewhere: not one of these
+            folder = link_folder(real, places)
+            if folder is None:  # only the link is a program put in place by hand; what it leads to stays
+                name, scope = os.path.basename(written), "home" if scripts.under(written, home) else "system"
+                p = _base(scripts, name, None, scope, kind="command", cmd=written, progs=[written], link_to=real,
+                          origin=go_module(real), icon="utilities-terminal", size=0)
+                p["twin"] = _twin([name], places, [os.path.dirname(written), os.path.dirname(real)])
+                out.append(p)
                 continue
             folder = str(folder)
             if owned(scripts._opt_samples(folder)):
@@ -443,6 +528,11 @@ def find(places, known, owned):
     for c, d in libs.items():
         for x in d:
             users.setdefault(x, set()).add(c)
+    # the names the other programs found ask for (one of /opt may use the library of a command): those stay
+    elsewhere = needed_in(sorted(found)) if any(x not in owned_more for x in lib_paths) else set()
+
+    def used_elsewhere(name):
+        return elsewhere is None or name in elsewhere
     # folders of many programs' libraries: a library there goes alone, never the folder
     shared_dirs = {os.path.normpath(str(x)) for x in places.extra.get("lib_dirs", LIB_DIRS)}
     shared_dirs |= {str(Path(places.local_root) / x) for x in ("lib", "lib64")}
@@ -454,14 +544,14 @@ def find(places, known, owned):
     for c in loose:
         goes = []
         for x, conf in sorted(libs[c].items()):
-            if x in owned_more or lib_real[x] in owned_more or len(users[x]) > 1:
+            if x in owned_more or lib_real[x] in owned_more or len(users[x]) > 1 or used_elsewhere(os.path.basename(x)):
                 continue
             if any(scripts.under(y, k) for y in (x, lib_real[x]) for k in found):
                 continue  # in the folder of another program found: it is that program's
             d = os.path.dirname(x)
             others = any(c2 != c and any(os.path.dirname(y) == d for y in libs[c2]) for c2 in loose)
             if (d not in shared_dirs and not others and _only_libraries(d)
-                    and not owned(scripts._opt_samples(d))):
+                    and not any(used_elsewhere(n) for n in os.listdir(d)) and not owned(scripts._opt_samples(d))):
                 if not any(g["path"] == d for g in goes):
                     goes.append({"path": d, "why": "library", "size": _size([d])})
             else:

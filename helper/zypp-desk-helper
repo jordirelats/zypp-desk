@@ -70,6 +70,7 @@ import os
 import pwd
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -79,7 +80,7 @@ import unicodedata
 
 ZYPPER = "/usr/bin/zypper"
 # The window compares this with its own version and asks to reinstall the helper when they differ.
-VERSION = "2.3.0"
+VERSION = "2.3.1"
 RPM = "/usr/bin/rpm"
 HISTORY = "/var/log/zypp/history"
 
@@ -179,6 +180,7 @@ MODES = ("run", "trust")  # the first argument: polkit's action (see the docstri
 SESSION = "session"  # the third action: several commands, one by one, with one password (session())
 SESSION_IDLE = (60, 86400)  # --idle: seconds without commands after which it closes by itself
 SESSION_SILENCE = 300  # from afar the window says "here" every minute; after this long without a word, it is gone
+LOG_PART = 1800  # characters of a command in one line of the journal
 SESSION_ORDER_MAX = 1 << 20  # bytes of one order (a line of JSON): the names of an update of the whole system fit
 # The first line on a terminal (a step run on another computer through ssh -tt): from here on the window takes
 # nothing it reads as polkit's question for the password (zypp_desk/runner.py, HELPER_MARK).
@@ -193,6 +195,7 @@ COUNT_RE = re.compile(r"[1-9][0-9]{0,3}")
 # set by a batch for its steps (each one is this helper again, as a child): they do not write the start mark again.
 # pkexec passes on only a short list of variables, so nobody else can set it (and it only hides that line).
 IN_BATCH = "ZYPP_DESK_HELPER_IN_BATCH"
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
 STOPPABLE = {"zypper", "flatpak-system"}  # what "stop" reaches in a batch: run_child's gentle stop (SIGINT)
 # mirrors-drop: libzypp's cache of the mirror list of a repository (the default of repo.metadata.path), a JSON array
 # of {"url": …} objects; the lists written here, with their SHA-256 and until when they are kept fresh
@@ -730,13 +733,15 @@ def run_child(cmd, env):
     read there) sends it SIGINT; zypper then finishes the package it is installing or removing and does no more
     (exit code 105); flatpak stops at once (its own handler exits with code 1). The child itself reads nothing: its
     input is /dev/null (every step that may ask a question carries -n or --noninteractive). Its output goes straight
-    to ours."""
-    import signal
+    to ours. Asked to stop before it has started, it does not start (exit code 130)."""
     import threading
-    child = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL)
+    now = {"child": None, "asked": False, "told": False}
 
     def stop():
-        if child.poll() is None:
+        now["asked"] = True
+        child = now["child"]
+        if child is not None and not now["told"] and child.poll() is None:
+            now["told"] = True  # once: a second SIGINT makes zypper give up half-way
             child.send_signal(signal.SIGINT)
 
     def watch():
@@ -747,9 +752,15 @@ def run_child(cmd, env):
         except (OSError, ValueError):
             pass
 
-    threading.Thread(target=watch, daemon=True).start()
-    for sig in (signal.SIGINT, signal.SIGTERM):  # a signal to us is passed on as the same gentle stop
+    for sig in STOP_SIGNALS:  # a signal to us is passed on as the same gentle stop
         signal.signal(sig, lambda _s, _f: stop())
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, STOP_SIGNALS)  # what came since start_step arrives here
+    threading.Thread(target=watch, daemon=True).start()
+    if now["asked"]:
+        sys.exit(130)
+    now["child"] = child = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL)
+    if now["asked"]:  # it came while the child was being started
+        stop()
     while True:
         try:
             code = child.wait()
@@ -757,6 +768,64 @@ def run_child(cmd, env):
         except InterruptedError:
             continue
     sys.exit(code if code >= 0 else 128 - code)
+
+
+def start_step(args, env):
+    """A step of a batch or of a session ([MODE, ARGS...]): this helper again, as a child. "Stop now" may come before the child is ready
+    for it (Python takes some hundredths of a second to start): the signal waits, blocked, until run_child takes it.
+    Without that it would end the child between starting zypper and minding it, and zypper would go on alone."""
+    held = step_verb(args[1:]) in STOPPABLE
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS if held else ())
+    try:
+        return subprocess.Popen([sys.executable, "-I", os.path.realpath(__file__), *args], stdin=subprocess.DEVNULL,
+                                env=env)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+
+
+def keep_output():
+    """What runs must end well also when nobody listens any more: the window was killed, or the connection to it was
+    cut. zypper would get SIGPIPE at the next line it writes, and from afar SIGHUP, in the middle of its packages.
+    From here on our output, and that of what we start, goes through a pipe of our own: a thread passes it on, and
+    goes on reading when that fails. Not for a command that takes our place (execve): it would lose the thread."""
+    import atexit
+    import threading
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)  # what we start inherits it
+    sys.stdout.flush()
+    sys.stderr.flush()
+    out = os.dup(1)
+    r, w = os.pipe()
+    os.dup2(w, 1)
+    os.dup2(w, 2)
+    os.close(w)
+
+    def relay():
+        listens = True
+        while True:
+            data = os.read(r, 65536)
+            if not data:
+                return
+            while listens and data:
+                try:
+                    data = data[os.write(out, data):]
+                except OSError:
+                    listens = False
+
+    thread = threading.Thread(target=relay, daemon=True)
+    thread.start()
+
+    def end():
+        try:
+            sys.stdout.flush()
+            sys.stderr.flush()
+        except (OSError, ValueError):
+            pass
+        null = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(null, 1)
+        os.dup2(null, 2)
+        thread.join(1)  # at once, unless something a package started still holds our output
+
+    atexit.register(end)
 
 
 def parse_batch(argv):
@@ -808,7 +877,6 @@ def batch(mode, argv):
     before the first step and DONE with the exit code after each one, both after the window's mark, which the
     output of a step cannot know."""
     import queue
-    import signal
     import threading
     mark, steps = parse_batch(argv)
     if os.geteuid() != 0:
@@ -817,6 +885,7 @@ def batch(mode, argv):
     if any(os.isatty(fd) for fd in (0, 1, 2)):  # see main
         print(HELPER_MARK, flush=True)
     quiet_input()
+    keep_output()
     orders = queue.SimpleQueue()  # its put() may be called from a signal handler
     running = []  # [the child, its command]
 
@@ -837,9 +906,8 @@ def batch(mode, argv):
         orders.put("end")  # the window is gone
 
     threading.Thread(target=watch, daemon=True).start()
-    for sig in (signal.SIGINT, signal.SIGTERM):  # as in run_child: the running step stops gently, and no more
+    for sig in STOP_SIGNALS:  # as in run_child: the running step stops gently, and no more
         signal.signal(sig, lambda _s, _f: (orders.put("end"), stop()))
-    me = os.path.realpath(__file__)
     env = dict(os.environ, **{IN_BATCH: "1"})
     head = f"==== ZYPP DESK {mark}"
     print(f"{head} READY ====", flush=True)
@@ -849,7 +917,7 @@ def batch(mode, argv):
             continue
         if word != "go":
             break
-        child = subprocess.Popen([sys.executable, "-I", me, mode, *step], stdin=subprocess.DEVNULL, env=env)
+        child = start_step([mode, *step], env)
         running[:] = [child, step_verb(step)]
         while True:
             try:
@@ -912,14 +980,15 @@ def session(argv):
     one, until it closes. Each command is this helper again, as a child, with its mode and its arguments: the same
     checks as alone, nothing more. What comes on our input, a line of JSON each: first the window's mark, then the
     steps; "stop" while one runs is "Stop now" (its gentle stop, once); "end", or the end of the input (the window is
-    gone), closes it after the step that runs. From afar the end of the input never comes (ssh does not pass it on to a
-    terminal): there the window writes "here" every minute, and SESSION_SILENCE seconds of silence are its end. We
-    write the line READY, DONE with the exit code after each step, and CLOSED when nothing came for --idle seconds, all
-    after the mark. Every command goes to the system's journal, as pkexec does with the ones it starts itself."""
+    gone), closes it after the step that runs, which goes on to its own end (keep_output). From afar the end of the
+    input may never come (ssh does not pass it on to a terminal): there the window writes "here" every minute, and
+    SESSION_SILENCE seconds of silence are its end. We write the line READY, DONE with the exit code after each step,
+    and CLOSED when nothing came for --idle seconds (those the computer slept count too) or in that silence, all after
+    the mark. Every command goes to the system's journal, as pkexec does with the ones it starts itself, and also how
+    it ended."""
     import queue
     import select
     import shlex
-    import signal
     import syslog
     import threading
     idle = None
@@ -934,9 +1003,11 @@ def session(argv):
         die("the orders of a session must come through an unnamed socket or a terminal: other programs can write "
             "to a pipe")
     raw_input()  # before the window knows we are here: nothing it writes is shown back or cut
+    keep_output()
     if any(os.isatty(fd) for fd in (0, 1, 2)):  # see main
         print(HELPER_MARK, flush=True)
     orders = queue.SimpleQueue()  # its put() may be called from a signal handler
+    too_quiet = object()  # what is put there after SESSION_SILENCE
     lock = threading.RLock()  # stop() also runs in a signal handler
     now = {"child": None, "verb": "", "told": False}  # the step that runs
     came = [0, 0]  # steps read so far; the last one "stop" was for (it may come before that step has started)
@@ -949,10 +1020,11 @@ def session(argv):
                 child.send_signal(signal.SIGINT)
 
     def watch():
-        buf, afar = b"", os.isatty(0)
+        buf, afar, end = b"", os.isatty(0), None
         while True:
             try:
                 if afar and not select.select([0], [], [], SESSION_SILENCE)[0]:
+                    end = too_quiet
                     break
                 data = os.read(0, 65536)
             except (OSError, ValueError):
@@ -970,35 +1042,52 @@ def session(argv):
                     orders.put(line)
             if len(buf) > SESSION_ORDER_MAX:
                 break
-        orders.put(None)  # the window is gone
+        orders.put(end)  # the window is gone
+
+    def next_order():
+        """What comes next; too_quiet when nothing came for --idle seconds. The clock is the one that goes on while the
+        computer sleeps: an order that comes when it wakes up, after that time, finds the session closed too."""
+        since = time.clock_gettime(time.CLOCK_BOOTTIME)
+        while True:
+            left = None if idle is None else since + idle - time.clock_gettime(time.CLOCK_BOOTTIME)
+            if left is not None and left <= 0:
+                return too_quiet
+            try:
+                line = orders.get(timeout=None if left is None else min(left, 5))
+            except queue.Empty:
+                continue
+            late = idle is not None and time.clock_gettime(time.CLOCK_BOOTTIME) > since + idle
+            return too_quiet if late and line is not None else line
 
     threading.Thread(target=watch, daemon=True).start()
-    for sig in (signal.SIGINT, signal.SIGTERM):  # as in run_child: the running step stops gently, and no more
+    for sig in STOP_SIGNALS:  # as in run_child: the running step stops gently, and no more
         signal.signal(sig, lambda _s, _f: (orders.put(None), stop()))
     try:
         line = orders.get(timeout=30)
     except queue.Empty:
         line = None
-    mark = session_order(line) if line is not None else ""
+    mark = session_order(line) if isinstance(line, bytes) else ""
     if not isinstance(mark, str) or not BATCH_MARK_RE.fullmatch(mark):
         die("a session starts with the window's mark, 16 to 64 hexadecimal digits")
 
-    def log(text):
+    def log(what, text=""):
+        """A line of the journal, or several numbered ones when the command is long: it is there whole."""
         text = "".join(c if c.isprintable() else "?" for c in text)
-        syslog.syslog(syslog.LOG_NOTICE, f"user {uid}: {text}"[:2000])
+        parts = [text[i:i + LOG_PART] for i in range(0, len(text), LOG_PART)] or [""]
+        for n, part in enumerate(parts, 1):
+            count = f" ({n} of {len(parts)})" if len(parts) > 1 else ""
+            syslog.syslog(syslog.LOG_NOTICE, f"user {uid}: {what}{count}{'=' if text else ''}{part}")
 
     uid = caller_uid()
     syslog.openlog("zypp-desk-helper", syslog.LOG_PID, syslog.LOG_AUTHPRIV)
-    me = os.path.realpath(__file__)
     env = dict(os.environ, **{IN_BATCH: "1"})
     head = f"==== ZYPP DESK {mark}"
     log("administrator session opened")
     print(f"{head} READY ====", flush=True)
     done = 0
     while True:
-        try:
-            line = orders.get(timeout=idle)
-        except queue.Empty:
+        line = next_order()
+        if line is too_quiet:
             print(f"{head} CLOSED ====", flush=True)
             break
         step = session_order(line) if line is not None else "end"
@@ -1008,10 +1097,11 @@ def session(argv):
             die("unknown order of the session")
         done += 1
         forget_speed_dropin()
-        log("COMMAND=" + shlex.join(step))
+        log("COMMAND", shlex.join(step))
         try:
-            child = subprocess.Popen([sys.executable, "-I", me, *step], stdin=subprocess.DEVNULL, env=env)
+            child = start_step(step, env)
         except (OSError, ValueError) as e:  # an argument longer than the system takes
+            log("it could not be started")
             print(f"zypp-desk-helper: {e}", flush=True)
             print(f"{head} DONE 1 ====", flush=True)
             continue
@@ -1028,6 +1118,7 @@ def session(argv):
         with lock:
             now["child"] = None
         code = code if code >= 0 else 128 - code
+        log(f"it ended with exit code {code}")
         print(f"{head} DONE {code} ====", flush=True)
     log("administrator session closed")
     sys.exit(0)
@@ -1449,6 +1540,8 @@ def main(argv):
     if any(os.isatty(fd) for fd in (0, 1, 2)) and not os.environ.get(IN_BATCH):
         print(HELPER_MARK, flush=True)
     verb, rest = argv[0], argv[1:]
+    if verb in STOPPABLE and not os.environ.get(IN_BATCH):  # (a step of a batch or a session: theirs is minded)
+        keep_output()
     if min_speed is not None and verb != "zypper":
         die("--min-speed only goes with zypper")
     if keep and verb != "zypper":

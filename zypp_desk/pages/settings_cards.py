@@ -154,9 +154,13 @@ class NotificationsCard(SettingsCard):
         self.sw_timer.setToolTip(tip)
 
     def _timer_toggled(self, on):
-        """On: enable it and start it now; off: stop it and disable it (root, through the helper)."""
+        """On: enable it and start it now; off: stop it and disable it (root, through the helper). It asks first: with
+        the administrator open nothing else would stop a click that was not meant."""
         step = Step("refresh-timer", ["on" if on else "off"], root=True)
         title = _("Turn on the refresh timer") if on else _("Turn off the refresh timer")
+        if not ask_timer(self, on, step):
+            _quietly(self.sw_timer, not on)
+            return
         started = self.ctx.run([step], title, on_done=lambda _ok: self.reload())
         if started is False:
             self.reload()
@@ -333,6 +337,25 @@ class InstallCard(SettingsCard):
 
 
 # ================================================================== Downloads
+def ask_timer(parent, on, step):
+    """The question before turning the refresh timer on or off (a change as root), like that of ask_download_ahead."""
+    if on:
+        title = _("Refresh the lists by itself?")
+        items = [("view-refresh", _("Turn on the refresh timer"),
+                  _("The lists of the repositories are refreshed every six hours, and when the computer starts. It "
+                    "never installs anything by itself."))]
+        means = _("the notifications will know what is new without you doing anything.")
+        yes = _("Yes, turn it on")
+    else:
+        title = _("Stop refreshing the lists by itself?")
+        items = [("view-refresh", _("Turn off the refresh timer"),
+                  _("Nothing refreshes the lists of the repositories by itself any more."))]
+        means = _("the notifications will only know what is new after you look for new updates or update.")
+        yes = _("Yes, turn it off")
+    return question.confirm(parent, title, yes, window_title=_("Notifications"), icon_name="view-refresh",
+                            items=items, means=means, commands_=[step.display()], help_topic="tray")
+
+
 def ask_download_ahead(parent, on, step):
     """The question before switching the download ahead on or off (a change as root): what it does in words, what it
     means, the commands; Enter is "Not yet". (The same question as Notifications of 1.3.1.)"""
@@ -609,6 +632,9 @@ class PasswordCard(SettingsCard):
             self.group.addButton(rb)
             self.radios[key] = rb
             row = OptionRow(title, sub, [rb], parent=self)
+            # a screen reader says of what it is a choice, and what the choice means
+            rb.setAccessibleName(f"{self.title_text}: {title}")
+            rb.setAccessibleDescription(sub)
             lay = row.layout()  # the round button at the left, as in the other lists of choices
             lay.removeWidget(rb)
             lay.insertWidget(0, rb, 0, Qt.AlignmentFlag.AlignTop)

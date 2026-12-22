@@ -8,6 +8,7 @@ their old page does. Every question and dialog is the one of the old page (the p
 
 import shiboken6
 from PySide6.QtCore import QDateTime, QLocale, Qt, QTimer
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractButton, QCheckBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QSizePolicy, QTabWidget, QToolButton, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -78,6 +79,7 @@ class SourceCard(QWidget):
             self.body.deleteLater()  # (a button of it may be the one being clicked)
         self.body = QWidget(self)
         self.v = QVBoxLayout(self.body)
+        self.bottom = None  # the link under the tabs (_bottom_link)
         self.v.setContentsMargins(4, 2, 4, 2)
         self.v.setSpacing(8)
         self.tabs = None
@@ -165,6 +167,7 @@ class SourceCard(QWidget):
             w = tabs.widget(i)
             if w in built:
                 built.pop(w)(w.layout())
+                self._link_last(w)
             self.tab_of[kind] = i
             for j in range(tabs.count()):  # only the tab shown asks for room: the Key tab is much taller
                 ign = QSizePolicy.Policy.Ignored
@@ -201,7 +204,14 @@ class SourceCard(QWidget):
         return value
 
     def _bottom_link(self, text, slot, tip=""):
-        self.v.addWidget(self.for_menu(link(text, slot, tip, self.body), "link"), 0, Qt.AlignmentFlag.AlignLeft)
+        self.bottom = self.for_menu(link(text, slot, tip, self.body), "link")
+        self.v.addWidget(self.bottom, 0, Qt.AlignmentFlag.AlignLeft)
+
+    def _link_last(self, page):
+        """The controls of a tab made after the card come after the link at the bottom: Tab goes to them first."""
+        stops = [w for w in page.findChildren(QWidget) if w.focusPolicy() & Qt.FocusPolicy.TabFocus]
+        if stops and self.bottom is not None and shiboken6.isValid(self.bottom):
+            QWidget.setTabOrder(stops[-1], self.bottom)
 
     # ------------------------------------------------------------ a repository
     def _repo(self, row):
@@ -353,10 +363,12 @@ class SourceCard(QWidget):
         said = muted(_("Reading what it has…"))
         find = QLineEdit()
         find.setPlaceholderText(_("Search in {repo}").format(repo=sd.title_of(r)))
+        find.setAccessibleName(find.placeholderText())
         find.setClearButtonEnabled(True)
         find.addAction(icon("edit-find"), QLineEdit.ActionPosition.LeadingPosition)
         mine = QCheckBox(_("Only what you have from here"))
         lst = QTreeWidget()
+        lst.setAccessibleName(_("What it has"))
         lst.setHeaderLabels([_("Package"), _("Version"), _("You have")])
         lst.setRootIsDecorated(False)
         lst.setUniformRowHeights(True)
@@ -383,6 +395,9 @@ class SourceCard(QWidget):
                           "its size, its web site. It changes nothing.").format(name=r["name"]))
         lst.itemDoubleClicked.connect(lambda it, _col: it.data(0, Qt.ItemDataRole.UserRole) and open_it(
             it.data(0, Qt.ItemDataRole.UserRole)))
+        for key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):  # the same with the keyboard (it only shows)
+            QShortcut(QKeySequence(key), lst, activated=lambda: chosen() and open_it(),
+                      context=Qt.ShortcutContext.WidgetShortcut)
         lay.addWidget(said)
         lay.addLayout(row)
         lay.addWidget(lst, 1)
@@ -414,9 +429,11 @@ class SourceCard(QWidget):
                 return
             for w in parts:
                 w.setVisible(bool(res))
+            if get.hasFocus():  # it goes: the keyboard on what came, not on whatever is next
+                (find if res else self.tabs.tabBar()).setFocus()
             folder = repocontents.is_folder(r)
             get.setVisible(not res and not err and not folder)
-            get.setEnabled(True)
+            data["asked"] = False
             get.setText(_("See what it has"))
             if not res:
                 if err:
@@ -442,7 +459,9 @@ class SourceCard(QWidget):
         mine.toggled.connect(lambda _on: fill())
 
         def ask():
-            get.setEnabled(False)
+            if data.get("asked"):
+                return
+            data["asked"] = True  # (not disabled: the keyboard would go to the next control)
             get.setText(_("Reading…"))
             said.setText(_("Downloading its list…"))
             run_async(lambda: repocontents.download(r) and repocontents.packages(r), on_done=loaded)

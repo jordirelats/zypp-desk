@@ -10,7 +10,7 @@ import shiboken6
 from pathlib import Path
 
 from PySide6.QtCore import QLocale, QSize, Qt, QTimer
-from PySide6.QtGui import QIcon, QKeySequence, QShortcut
+from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -468,6 +468,8 @@ class MainWindow(QMainWindow):
         self._starting = False  # inside self.runner.run(): a run that ends at once is answered a moment later
         self._finish_pending = False
         self._held = False  # an update between two of its runs (hold)
+        self._helper_there = None  # the version of the other computer's helper, once it is known (_helper_checked)
+        self._admin_mode_waits = False  # a new way of asking for the password, chosen while something runs
         # a run waiting for the list of installed packages before it (read in a thread): dict(steps, meta, stopped)
         self._before = None
         # the installed packages as they are now: a run that changes packages compares with it afterwards
@@ -860,12 +862,12 @@ class MainWindow(QMainWindow):
         top = [(self.topbar, True)]
         if self.remote_band is not None:
             top.append((self.remote_band, True))
-        top.append((self.admin_band, True))
         page = [(self.header, True), (self.workstrip, False), (self.op_band, False)]
         wrap = self._wrap.get(self._current)
         if wrap is not None:
             page.append((wrap, False))
-        return [top, page, [(self.statusline, True), (self.terminal, False)], [(self.prepared, True)]]
+        return [top, [(self.admin_band, True)], page, [(self.statusline, True), (self.terminal, False)],
+                [(self.prepared, True)]]
 
     def _zone_stops(self, zone, stops):
         out = []
@@ -2020,7 +2022,16 @@ class MainWindow(QMainWindow):
     def apply_admin_mode(self, version=None):
         """What Settings says about the administrator password, when the helper knows it. version: the helper's, when
         already read (another computer's; until then the runner looks at it before the first change). A session that
-        is open closes: the new way starts with the next change."""
+        is open closes: the new way starts with the next change. While something runs it waits for its end: "Stop now"
+        and the commands that are left go through that session."""
+        if version is not None:
+            self._helper_there = version
+        version = self._helper_there
+        if self.working():
+            if not self._admin_mode_waits:
+                self._admin_mode_waits = True
+                QTimer.singleShot(400, self, self._admin_mode_again)
+            return
         adminsession.STATE.computer = self.computer if self.remote_mode == "ssh" else None
         mode = self.settings.get("admin_session", "window")
         there = self.remote_mode == "ssh"
@@ -2030,6 +2041,10 @@ class MainWindow(QMainWindow):
         adminsession.set_mode(mode)
         if changed:
             self.runner.close_admin()
+
+    def _admin_mode_again(self):
+        self._admin_mode_waits = False
+        self.apply_admin_mode()
 
     def close_admin(self):
         """The button of the red band."""
@@ -2043,11 +2058,15 @@ class MainWindow(QMainWindow):
             return
         self._admin_was = on
         self.setWindowTitle(self._title)
-        if on:
-            self.terminal.view.note(_("Administrator open: from now on, {until}.").format(
-                until=adminsession.until_words()), "info")
-        else:
-            self.terminal.view.note(_("Administrator closed: the next change asks for the password again."), "info")
+        text = (_("Administrator open: from now on, {until}.").format(until=adminsession.until_words()) if on else
+                _("Administrator closed: the next change asks for the password again."))
+        self.terminal.view.note(text, "info")
+        said = QAccessibleAnnouncementEvent(self, text)  # a screen reader says it, wherever the keyboard is
+        said.setPoliteness(QAccessible.AnnouncementPoliteness.Assertive)
+        QAccessible.updateAccessibility(said)
+        for w in QApplication.topLevelWidgets():  # a question that is open says it as it is now
+            for row in w.findChildren(question.PasswordRow):
+                row.refresh()
 
     def _root_commands(self):
         """The commands of this run that need the password (the one running and the next ones)."""

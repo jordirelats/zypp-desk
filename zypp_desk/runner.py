@@ -610,7 +610,8 @@ class Runner(QObject):
         if st.root and (self._tty and not getattr(self, "_helper_started", True) or b is not None and not b.running):
             return True  # still asking for the password there (_polkit_line), or between two steps of a batch
         if st.root and st.program in STOPPABLE_ROOT:
-            self.proc.write(b"stop\n")
+            if self.proc.write(b"stop\n") <= 0:  # it cannot be told: it ends as it is
+                return False
             self.stop_sent = True
             return True
         if not st.root and self._tty:  # on the other computer: Ctrl+C on its terminal

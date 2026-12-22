@@ -23,7 +23,8 @@ import time
 
 from PySide6.QtCore import QDateTime, QLocale, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon
-from PySide6.QtWidgets import QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
+                               QVBoxLayout)
 
 from .. import scripts
 from ..i18n import _, ngettext
@@ -144,7 +145,10 @@ def trash_items(p, paths, places, size=None):
         items.append(("folder", scripts.home_short(groups["folder"][0], places.home), detail))
     if "command" in groups:
         detail = _("The command itself")
-        if p.get("cmd"):
+        if p.get("link_to"):
+            detail = _("Only the link: {file} stays where it is").format(
+                file=scripts.home_short(p["link_to"], places.home))
+        elif p.get("cmd"):
             try:
                 detail += " · " + human_size(os.lstat(p["cmd"]).st_size)
             except OSError:
@@ -468,6 +472,7 @@ class ScriptsPage(Page):
 
     # ------------------------------------------------------------ the cards
     def _fill(self):
+        at = self._focus_at()
         while self.cards.count():
             w = self.cards.takeAt(0).widget()
             if w is not None:
@@ -486,6 +491,31 @@ class ScriptsPage(Page):
             for p in left:
                 self.cards.addWidget(self._leftover_card(p))
         self.cards.addWidget(self._nothing_else_card(bool(found)))
+        if at is not None:
+            QTimer.singleShot(0, self, lambda: self._focus_back(*at))
+
+    def _card_list(self):
+        return [w for w in (self.cards.itemAt(i).widget() for i in range(self.cards.count())) if hasattr(w, "buttons")]
+
+    def _focus_at(self):
+        """(which card, which button of it) has the keyboard before the cards are made again, or None."""
+        for i, card in enumerate(self._card_list()):
+            for key, b in card.buttons.items():
+                if b.hasFocus():
+                    return i, key
+        return None
+
+    def _focus_back(self, i, key):
+        """The keyboard on the same button of the card that took its place (a program that went to the trash): Qt would
+        take it out of the page, to "Back"."""
+        cards = self._card_list()
+        fw = QApplication.focusWidget()
+        if not cards or not self.isVisible() or (fw is not None and self.isAncestorOf(fw)):
+            return
+        buttons = cards[min(i, len(cards) - 1)].buttons
+        b = buttons.get(key) if key in buttons else next(iter(buttons.values()), None)
+        if b is not None and b.isEnabled():
+            b.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def facts(self, p):
         """The rows of a card: (what, text)."""
@@ -497,7 +527,10 @@ class ScriptsPage(Page):
         else:
             rows.append((_("Where"), _("{folder} · for the whole computer: removing it needs the administrator "
                                        "password").format(folder=where)))
-        if p.get("folder"):
+        if p.get("link_to"):
+            rows.append((_("Leads to"), _("{file} · it stays where it is: only the link would go").format(
+                file=scripts.home_short(p["link_to"], self.places.home))))
+        elif p.get("folder"):
             rows.append((_("Size"), None))  # filled when du answers
         elif p.get("size") is not None:
             text = human_size(p["size"])
@@ -569,7 +602,8 @@ class ScriptsPage(Page):
         t.setFont(tf)
         v.addWidget(t)
         sub = p.get("summary") or self._category(p) or {
-            "command": _("A loose command: it belongs to no package and has no menu entry"),
+            "command": _("A link to a program in one of your folders") if p.get("link_to") else
+                       _("A loose command: it belongs to no package and has no menu entry"),
             "folder": _("A folder with a program, without a menu entry")}.get(p.get("kind"), "")
         if sub:
             v.addWidget(label(sub, small=True, muted=True))
@@ -595,6 +629,7 @@ class ScriptsPage(Page):
         b_open.setEnabled(bool(self._folder_of(p)))
         b_open.setToolTip(_("Show {folder} in the file manager").format(
             folder=scripts.home_short(self._folder_of(p) or "?", self.places.home)))
+        b_open.setAccessibleName(f"{b_open.text()}: {p['name']}")
         b_open.clicked.connect(lambda _c=False, x=p: self.open_folder(x))
         text, tip = self.remove_words(p)
         b_rm = QPushButton(text, f)
@@ -905,6 +940,8 @@ class ScriptsPage(Page):
         r = self.running
         self.b_install.setEnabled(r is None)
         if not r:
+            if self.banner.done.hasFocus():  # not to "Back", where a second Space would leave the page
+                self.window().setFocus()
             self.banner.hide()
             return
         name = (r.get("program") or {}).get("name") or (r.get("info") or {}).get("name") or ""

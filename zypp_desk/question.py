@@ -238,29 +238,45 @@ def commands(cmds, title=None):
     return f
 
 
+class PasswordRow(QFrame):
+    """See password_row. It says how things are now: MainWindow refreshes it when the administrator opens or closes
+    while the question is there."""
+
+    def __init__(self, text, note, session):
+        super().__init__()
+        self._what = (text, note, session)
+        h = QHBoxLayout(self)
+        h.setSpacing(8)
+        self.lock = QLabel()
+        h.addWidget(self.lock)
+        self.words = label("", small=True)
+        h.addWidget(self.words, 1)
+        self.refresh()
+
+    def refresh(self):
+        text, note, session = self._what
+        foot = adminsession.footer() if session else None
+        marked = foot is not None and adminsession.is_open()
+        self.layout().setContentsMargins(*((10, 7, 10, 7) if marked else (0, 0, 0, 0)))
+        ic = theme_icon("object-unlocked", "unlock") if marked else theme_icon("dialog-password", "lock",
+                                                                               "object-locked")
+        self.lock.setPixmap(white_pixmap(ic, 18) if marked else ic.pixmap(18, 18))
+        said = foot or text or _("It will ask for the administrator password.")
+        self.words.setText(f"{said} {note}" if note else said)
+        f = self.words.font()
+        f.setBold(marked)
+        self.words.setFont(f)
+        self.words.setStyleSheet("" if marked else "color: palette(placeholder-text);")
+        self.setObjectName("rootfoot" if marked else "")
+        self.setStyleSheet(f"QFrame#rootfoot {{ background: {ROOT_RED}; border-radius: 6px; }}"
+                           "QFrame#rootfoot QLabel { color: white; }" if marked else "")
+
+
 def password_row(text=None, note=None, session=True):
     """The line under a question that changes the computer: whether it will ask for the password, and for how long. With
     the administrator open it is as marked as the window (pages/adminband.py). text: whose password, when each change
     asks (another computer's); note: something more to know; session=False: not through Zypp Desk's administrator."""
-    foot = adminsession.footer() if session else None
-    marked = foot is not None and adminsession.is_open()
-    f = QFrame()
-    h = QHBoxLayout(f)
-    h.setSpacing(8)
-    h.setContentsMargins(*((10, 7, 10, 7) if marked else (0, 0, 0, 0)))
-    lock = QLabel()
-    ic = theme_icon("object-unlocked", "unlock") if marked else theme_icon("dialog-password", "lock", "object-locked")
-    lock.setPixmap(white_pixmap(ic, 18) if marked else ic.pixmap(18, 18))
-    h.addWidget(lock)
-    words = foot or text or _("It will ask for the administrator password.")
-    lbl = label(f"{words} {note}" if note else words, small=True, muted=not marked, bold=marked)
-    if marked:
-        f.setObjectName("rootfoot")
-        f.setStyleSheet(f"QFrame#rootfoot {{ background: {ROOT_RED}; border-radius: 6px; }}"
-                        "QFrame#rootfoot QLabel { color: white; }")
-    h.addWidget(lbl, 1)
-    f.words = lbl
-    return f
+    return PasswordRow(text, note, session)
 
 
 def firmware_note(steps):

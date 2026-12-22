@@ -1454,6 +1454,7 @@ class HistoryPage(Page):
         top.setContentsMargins(8, 8, 8, 6)
         self.find = QLineEdit(lc)
         self.find.setPlaceholderText(_("Filter by package or word…"))
+        self.find.setAccessibleName(_("Filter by package or word…"))
         self.find.setClearButtonEnabled(True)
         self.find.addAction(icon("edit-find", "search"), QLineEdit.ActionPosition.LeadingPosition)
         self.find.setToolTip(_("Shows only the changes that touch a package, a repository or a word"))

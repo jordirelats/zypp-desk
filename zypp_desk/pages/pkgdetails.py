@@ -485,6 +485,8 @@ class PackageDetails(QWidget):
                                   (self.t_files, _("Files"), pgettext("tab-short", "Files")),
                                   (self.t_changes, _("Changes"), pgettext("tab-short", "Changes"))):
             self.fit_tabs.label(page, name, short)
+            if page is not vers:  # (its list has its own columns)
+                page.setAccessibleName(name)
         v.addWidget(self.tabs, 1)
         self.stack.addWidget(content)
         self.set_buttons(None)
@@ -939,6 +941,7 @@ class PackageDetails(QWidget):
                 label, body = extra[i]
                 fit.labels[b] = (label, "")
                 b.setHtml(body)
+                b.setAccessibleName(label)
                 fit.want(b, True)
             else:
                 b.setHtml("")

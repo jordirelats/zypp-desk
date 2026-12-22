@@ -72,6 +72,8 @@ class AdminBand(QFrame):
             self.button.setAccessibleDescription(" · ".join(words))  # a screen reader says them with the button
             self.look()
         if on != self.isVisibleTo(self.parentWidget()):
+            if not on:
+                self._let_go()
             self.setVisible(on)
             self.edge.show_round(on)
             (self._watch.start if on else self._watch.stop)()
@@ -90,9 +92,17 @@ class AdminBand(QFrame):
     def look(self):
         """Whether it can be closed now."""
         busy = self.win.working()
+        if busy:
+            self._let_go()
         self.button.setEnabled(not busy)
         self.button.setToolTip(_("It can be closed when what is running ends.") if busy else
                                _("From then on, the next change asks for the password again. Nothing else changes."))
+
+    def _let_go(self):
+        """Before the button goes, or cannot be pressed: the keyboard to the window itself, where Space does nothing.
+        Qt would take it to the next control, and a second Space would press that one."""
+        if self.button.hasFocus():
+            self.win.setFocus()
 
 
 class Edge(QWidget):

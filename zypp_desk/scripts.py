@@ -299,7 +299,7 @@ def rpm_owned(paths, timeout=60):
         chunk = paths[i:i + 400]
         try:
             p = subprocess.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *chunk], capture_output=True, text=True,
-                               env=ENV_C, timeout=timeout)
+                               errors="surrogateescape", env=ENV_C, timeout=timeout)
         except (OSError, subprocess.SubprocessError) as e:
             raise OSError(f"rpm -qf: {e}") from e
         not_owned = set()
@@ -351,11 +351,35 @@ def _subdirs(folder, limit=50):
         return []
 
 
+DOCUMENTS = {".odt", ".ods", ".odp", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".jpg", ".jpeg", ".heic",
+             ".mp4", ".mov", ".mkv", ".mp3", ".flac", ".eml", ".kdbx"}
+
+
+def _has_documents(folder):
+    """The folder holds documents, photos or music of somebody, next to its subfolders: it is not a program's."""
+    try:
+        with os.scandir(folder) as it:
+            return any(os.path.splitext(e.name)[1].lower() in DOCUMENTS and e.is_file(follow_symlinks=False)
+                       for _i, e in zip(range(2000), it))
+    except OSError:
+        return False
+
+
+def showable(path):
+    """A path that can be shown and written in a command as it is: no line breaks, and a name that is text."""
+    try:
+        str(path).encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return "\n" not in str(path)
+
+
 def program_folder(dir_path, places):
     """(folder, scope) of a program whose files are in dir_path: the top folder under ~, /opt or /usr/local
     (~/SomeApp for ~/SomeApp/Some App 2 or ~/SomeApp/bin). A top folder that holds other things (~/Apps, a synced
     folder, /opt/<vendor>) is shared: then the program's folder is further down, on the way to dir_path. It stops at
-    the first folder whose next step is a usual part of a program (bin, lib, share, data…) or its only subfolder.
+    the first folder whose next step is a usual part of a program (bin, lib, share, data…) or its only subfolder,
+    unless there are documents of yours next to it.
     (None, scope) when the program sits right in a container (~/bin/foo), (None, None) outside those places."""
     found = _root_of(dir_path, places)
     if not found:
@@ -367,7 +391,7 @@ def program_folder(dir_path, places):
     cur, deep = top, Path(os.path.normpath(str(dir_path)))
     while cur != deep and os.path.isdir(cur):
         nxt = deep.relative_to(cur).parts[0]
-        if nxt.lower() in LAYOUT_DIRS or len(_subdirs(cur)) <= 1:
+        if (nxt.lower() in LAYOUT_DIRS or len(_subdirs(cur)) <= 1) and not _has_documents(cur):
             break
         cur = cur / nxt
     return cur, scope
@@ -678,7 +702,7 @@ def find_programs(places=None, owned=rpm_owned, which=shutil.which, langs=None):
         try:
             with os.scandir(o) as it:
                 for d in it:
-                    if d.is_dir(follow_symlinks=False) and not d.name.startswith(".") and "\n" not in d.path:
+                    if d.is_dir(follow_symlinks=False) and not d.name.startswith(".") and showable(d.path):
                         opt_folders.append(d.path)
         except OSError:
             continue

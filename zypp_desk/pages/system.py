@@ -10,7 +10,7 @@ from functools import cmp_to_key
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QLocale, QObject, QPoint, Qt, QTimer
-from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QScrollArea, QTreeWidget,
+from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QRadioButton, QScrollArea, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import APP_ID, backend, diskspace, host, question, repostate, zyppconf
@@ -1058,8 +1058,11 @@ class SettingsPage(Page):
         self.places = [(self.routine_card, _("The routine"))] + [
             (c, c.title_text) for c in (self.password_card, self.notify_card, self.install, self.downloads,
                                         self.terminal_card, self.another, self.experts) if c is not None]
-        self.pills = [pill(text, _("Shows the card “{card}”.").format(card=text), lambda _c=False, w=card:
-                           self.show_card(w), self) for card, text in self.places]
+        self.pills = []
+        for card, text in self.places:
+            p = pill(text, _("Shows the card “{card}”.").format(card=text), None, self)
+            p.clicked.connect(lambda _c=False, w=card, p=p: self.show_card(w, keyboard=p.hasFocus()))
+            self.pills.append(p)
         self.only_here = small(muted(_("Each option is only here"), self, wrap=False))
         self.only_here.setToolTip(_("Each option of Zypp Desk is on this page, and only here."))
 
@@ -1081,8 +1084,9 @@ class SettingsPage(Page):
     def header_actions(self):
         return [self.only_here]
 
-    def show_card(self, card):
-        """A pill: the page scrolls so that the card is at the top, and the card says "here" for a moment."""
+    def show_card(self, card, keyboard=False):
+        """A pill: the page scrolls so that the card is at the top, and the card says "here" for a moment. keyboard: the
+        pill was pressed with it, and it goes on from the first control of the card."""
         sa = self.parentWidget()
         while sa is not None and not isinstance(sa, QScrollArea):
             sa = sa.parentWidget()
@@ -1097,6 +1101,15 @@ class SettingsPage(Page):
             from PySide6.QtCore import QTimer
             card.setStyleSheet(FLASH_STYLE)
             QTimer.singleShot(1300, lambda: card.setStyleSheet(""))
+        if keyboard:
+            stops = [w for w in card.findChildren(QWidget) if w.isVisible() and w.isEnabled()
+                     and w.focusPolicy() & Qt.FocusPolicy.TabFocus
+                     and (not isinstance(w, QRadioButton) or w.isChecked())]  # (of a group, the chosen one)
+            if stops:
+                def where(w):
+                    at = w.mapTo(card, QPoint(0, 0))
+                    return at.y() // 16, at.x()
+                min(stops, key=where).setFocus(Qt.FocusReason.TabFocusReason)
 
     def activated(self):
         super().activated()

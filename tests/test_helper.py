@@ -122,7 +122,8 @@ NEVER = [
 class Helper(unittest.TestCase):
     def setUp(self):
         self.ran = []
-        self.saved = (H.run_child, H.rpm_import, H.os.geteuid, H.copies_folder)
+        self.saved = (H.run_child, H.rpm_import, H.os.geteuid, H.copies_folder, H.keep_output)
+        H.keep_output = lambda: None  # this process keeps its own output (see Session)
         H.run_child = lambda cmd, env: self.ran.append(list(cmd))
         H.rpm_import = lambda path, fpr, lang: self.ran.append(["rpm-import", path, fpr])
         H.os.geteuid = lambda: 0  # main()'s checks as if root: every command is replaced above
@@ -134,7 +135,7 @@ class Helper(unittest.TestCase):
         self.cwd = os.getcwd()
 
     def tearDown(self):
-        H.run_child, H.rpm_import, H.os.geteuid, H.copies_folder = self.saved
+        H.run_child, H.rpm_import, H.os.geteuid, H.copies_folder, H.keep_output = self.saved
         os.chdir(self.cwd)  # main() works from '/'
         shutil.rmtree(self.tmp, ignore_errors=True)
 
@@ -484,11 +485,19 @@ class Session(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="zypp-desk-test-")
         self.addCleanup(shutil.rmtree, self.dir, True)
-        self.zypper = os.path.join(self.dir, "zypper")
+        self.zypper, self.journal, self.slept, self.wrote = (os.path.join(self.dir, n) for n in (
+            "zypper", "journal", "slept", "wrote"))
         with open(self.zypper, "w") as f:
-            f.write("""#!/usr/bin/python3 -I
+            f.write(f"""#!/usr/bin/python3 -I
 import signal, sys, time
 hits = []
+if "talks" in sys.argv:  # like zypper in the middle of its packages: a line now and then, and SIGPIPE and SIGHUP end it
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    for i in range(10):
+        print("package", i, flush=True)
+        time.sleep(0.1)
+    open({self.wrote!r}, "w").write("to the end")
+    sys.exit(0)
 signal.signal(signal.SIGINT, lambda *_: hits.append(1))
 print("FAKE", *sys.argv[1:], flush=True)
 if "slow" in sys.argv:
@@ -510,9 +519,11 @@ loader.exec_module(H)
 H.os.geteuid = lambda: 0
 H.ZYPPER, H.__file__, H.SESSION_IDLE = {self.zypper!r}, {self.driver!r}, (1, 86400)
 H.forget_speed_dropin = H.keep_mirror_lists = lambda *a, **k: None
-import syslog
-syslog.syslog = lambda *a: None  # not in this computer's journal
+import os, syslog, time
+syslog.syslog = lambda _level, text: open({self.journal!r}, "a").write(text + "\\n")  # not in this computer's journal
 H.SESSION_SILENCE = {self.silence}
+clock = time.clock_gettime
+time.clock_gettime = lambda c: clock(c) + (3600 if os.path.exists({self.slept!r}) else 0)  # the computer slept an hour
 H.main(sys.argv[1:])
 """)
 
@@ -590,6 +601,108 @@ H.main(sys.argv[1:])
         self.say(s, self.MARK)
         self.until(p, "CLOSED")
         self.assertEqual(p.wait(10), 0)
+
+    def test_idle_counts_sleep(self):
+        """The computer slept longer than --idle: the first order after it does not run."""
+        p, s = self.start("--idle", "900")
+        self.say(s, self.MARK)
+        self.until(p, "READY")
+        open(self.slept, "w").close()
+        self.say(s, ["run", "zypper", "-n", "refresh"])
+        self.assertFalse(any("FAKE" in line for line in self.until(p, "CLOSED")))
+        self.assertEqual(p.wait(10), 0)
+
+    def test_journal_has_every_command_whole(self):
+        p, s = self.start()
+        self.say(s, self.MARK)
+        self.until(p, "READY")
+        names = [f"package-{i}" for i in range(400)]
+        self.say(s, ["run", "zypper", "-n", "install", "--", *names], ["run", "zypper", "-n", "install", "--", "fails"])
+        self.until(p, "DONE 4")
+        self.say(s, "end")
+        self.assertEqual(p.wait(10), 0)
+        with open(self.journal) as f:
+            lines = [line.rstrip("\n").split(": ", 1)[1] for line in f]
+        self.assertEqual((lines[0], lines[-1]), ("administrator session opened", "administrator session closed"))
+        parts = [line for line in lines if " of " in line.split("=")[0]]
+        self.assertGreater(len(parts), 1)
+        self.assertTrue(parts[0].startswith(f"COMMAND (1 of {len(parts)})=run zypper"))
+        self.assertEqual("".join(line.split("=", 1)[1] for line in parts),
+                         " ".join(["run zypper -n install --", *names]))
+        self.assertEqual([line for line in lines if line.startswith("it ended")],
+                         ["it ended with exit code 0", "it ended with exit code 4"])
+
+    def wait_for(self, path, seconds=10):
+        end = time.monotonic() + seconds
+        while not os.path.exists(path) and time.monotonic() < end:
+            time.sleep(0.05)
+        return os.path.exists(path)
+
+    def test_window_killed_in_the_middle(self):
+        """Nobody reads the output any more: the step goes on to its end, and then the session closes."""
+        p, s = self.start()
+        self.say(s, self.MARK)
+        self.until(p, "READY")
+        self.say(s, ["run", "zypper", "-n", "install", "--", "talks"])
+        for raw in p.stdout:
+            if raw.startswith(b"package 1"):
+                break
+        p.stdout.close()
+        s.close()
+        self.assertTrue(self.wait_for(self.wrote))
+        self.assertEqual(p.wait(10), 0)
+        with open(self.journal) as f:
+            self.assertIn("administrator session closed", f.read())
+
+    def test_connection_cut_in_the_middle(self):
+        """From afar, when the connection is cut the terminal there goes away: SIGHUP to everything in it. Alone and
+        in a session, the step goes on to its end."""
+        import json
+        import pty
+        for alone in (True, False):
+            argv = [sys.executable, "-I", self.driver] + (["run", "zypper", "-n", "install", "--", "talks"] if alone
+                                                          else ["session"])
+            r, w = os.pipe()
+            pid, tty = pty.fork()
+            if not pid:
+                os.dup2(w, 1)
+                os.dup2(w, 2)
+                os.execv(argv[0], argv)
+            os.close(w)
+            with os.fdopen(r, "rb") as out:
+                self.assertEqual(out.readline().decode().rstrip(), H.HELPER_MARK)
+                if not alone:
+                    os.write(tty, json.dumps(self.MARK).encode() + b"\n")
+                    self.assertIn(b"READY", out.readline())
+                    os.write(tty, json.dumps(["run", "zypper", "-n", "install", "--", "talks"]).encode() + b"\n")
+                for raw in out:
+                    if raw.startswith(b"package 1"):
+                        break
+                self.assertFalse(os.path.exists(self.wrote))
+                os.close(tty)  # the terminal is gone: the kernel sends SIGHUP
+            self.assertTrue(self.wait_for(self.wrote), "alone" if alone else "session")
+            self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 0)
+            os.unlink(self.wrote)
+
+    def test_stop_at_any_moment(self):
+        """"Stop now" in the first instants of a step: it ends (105, or 130 when zypper had not started), and no zypper
+        is left alone."""
+        with open(self.zypper, "w") as f:  # a shell: Python says 1 when SIGINT comes while it starts
+            f.write("#!/bin/sh\ntrap 'exit 105' INT\nfor i in $(seq 200); do sleep 0.05; done\n")
+        p, s = self.start()
+        self.say(s, self.MARK)
+        self.until(p, "READY")
+        for i in range(40):
+            self.say(s, ["run", "zypper", "-n", "install", "--", "slow"])
+            time.sleep(0.03 + i * 0.001)
+            self.say(s, "stop")
+            for raw in p.stdout:
+                self.assertNotIn(b"Traceback", raw)
+                if b" DONE " in raw:
+                    self.assertIn(raw.split()[-2], (b"105", b"130"))
+                    break
+            left = subprocess.run(["pgrep", "-f", self.zypper], capture_output=True, text=True).stdout.split()
+            self.assertEqual(left, [])
 
     def test_refuses(self):
         r, w = os.pipe()  # any program of the user could write to it: /proc/<pid>/fd

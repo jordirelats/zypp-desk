@@ -221,5 +221,6 @@ def pill(text, tip, slot, parent=None):
     b.setToolTip(tip)
     b.setStyleSheet(PILL_STYLE)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.clicked.connect(slot)
+    if slot is not None:
+        b.clicked.connect(slot)
     return b

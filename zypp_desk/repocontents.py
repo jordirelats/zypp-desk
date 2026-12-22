@@ -10,7 +10,9 @@ The list is read by a short Python process with libsolv (python3-solv), the libr
 openSUSE has more than 50,000 packages, and the window never waits for it. On another computer (host.py), zypper's
 cache is read there, by its own python3, and only the answer comes back; a downloaded copy stays on this computer and is
 read here, with the packages that computer has."""
+import base64
 import hashlib
+import http.client
 import json
 import os
 import subprocess
@@ -156,14 +158,20 @@ def _at(url, rel):
 
 
 def _open(url, timeout=20):
-    if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
+    u = urllib.parse.urlsplit(url)
+    if u.scheme not in ("http", "https"):
         raise OSError(_("it has no web address to read its list from"))
-    req = urllib.request.Request(url, headers={"User-Agent": "zypp-desk"})
+    user, at, netloc = u.netloc.rpartition("@")
+    req = urllib.request.Request(urllib.parse.urlunsplit(u._replace(netloc=netloc)),
+                                 headers={"User-Agent": "zypp-desk"})
+    if at:  # an address with a user and a password: they go to that server only, not where it sends us
+        req.add_unredirected_header("Authorization", "Basic " + base64.b64encode(
+            urllib.parse.unquote_to_bytes(user)).decode("ascii"))
     try:
         return urllib.request.urlopen(req, timeout=timeout)
     except urllib.error.HTTPError as e:
         raise OSError(_("its address answered “{error}”").format(error=f"{e.code} {e.reason}")) from None
-    except (urllib.error.URLError, OSError) as e:
+    except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as e:
         why = getattr(e, "reason", None) or e
         raise OSError(_("its address did not answer ({error})").format(error=why)) from None
 
@@ -178,6 +186,8 @@ def online_list(repo):
             root = ET.fromstring(r.read(4 << 20))
         except ET.ParseError:
             raise OSError(_("its address has no list of packages")) from None
+        except (OSError, http.client.HTTPException) as e:
+            raise OSError(_("its address did not answer ({error})").format(error=e)) from None
     for d in root.iter(NS + "data"):
         loc = d.find(NS + "location")
         if d.get("type") != "primary" or loc is None or not loc.get("href"):
@@ -193,6 +203,30 @@ def online_list(repo):
     raise OSError(_("its address has no list of packages"))
 
 
+def _copy(r, f, h):
+    """The answer r to the file f and to the sum h; how many bytes. OSError when it is cut."""
+    try:
+        said = int(r.headers.get("Content-Length") or 0)
+    except ValueError:
+        said = 0
+    n = 0
+    try:
+        while n <= MAX_LIST:
+            b = r.read(1 << 18)
+            if not b:
+                if n < said:
+                    raise OSError(_("the list arrived damaged; try again later"))
+                break
+            n += len(b)
+            h.update(b)
+            f.write(b)
+    except (OSError, http.client.HTTPException) as e:
+        if isinstance(e, http.client.HTTPException) or e.errno:
+            raise OSError(_("its address did not answer ({error})").format(error=e)) from None
+        raise
+    return n
+
+
 def download(repo):
     """Download the list to the user's cache; its path. Checked against the sum the repository gives for it."""
     what = online_list(repo)
@@ -205,24 +239,16 @@ def download(repo):
     with _download_lock:
         os.makedirs(d, mode=0o700, exist_ok=True)
         with _open(what["url"], 60) as r, tempfile.NamedTemporaryFile(dir=d, prefix=".new-", delete=False) as f:
-            n = 0
             try:
-                while n <= MAX_LIST:
-                    b = r.read(1 << 18)
-                    if not b:
-                        break
-                    n += len(b)
-                    h.update(b)
-                    f.write(b)
-            except OSError as e:
+                n = _copy(r, f, h)
+                if n > MAX_LIST:
+                    raise OSError(_("its list is too big ({size} MiB)").format(size=n >> 20))
+                # cut half-way, or not what the repository says (some give no sum of it)
+                if (what["size"] and n != what["size"]) or (what["sum"] and h.hexdigest() != what["sum"][1]):
+                    raise OSError(_("the list arrived damaged; try again later"))
+            except BaseException:
                 os.unlink(f.name)
-                raise OSError(_("its address did not answer ({error})").format(error=e)) from None
-        if n > MAX_LIST:
-            os.unlink(f.name)
-            raise OSError(_("its list is too big ({size} MiB)").format(size=n >> 20))
-        if what["sum"] and h.hexdigest() != what["sum"][1]:
-            os.unlink(f.name)
-            raise OSError(_("the list arrived damaged; try again later"))
+                raise
         for old in os.listdir(d):
             if old.startswith("primary"):
                 os.unlink(os.path.join(d, old))

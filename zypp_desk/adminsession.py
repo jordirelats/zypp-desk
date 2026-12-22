@@ -112,18 +112,18 @@ class Session(QObject):
         self.over = False
         self._events = collections.deque()
         self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
-        ours, theirs = socket.socketpair()  # both close on exec: no program the window starts keeps it open
+        # both close on exec: no program the window starts keeps it open. Its output comes this way too: a pipe could be
+        # read, and written with a false "DONE", by any program of the same user (/proc/<pid>/fd)
+        ours, theirs = socket.socketpair()
         try:
-            self._proc = subprocess.Popen(argv, stdin=theirs, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self._proc = subprocess.Popen(argv, stdin=theirs, stdout=theirs, stderr=theirs)
         except OSError:
             ours.close()
             raise
         finally:
             theirs.close()
         self._sock = ours
-        self._out = self._proc.stdout.fileno()
-        os.set_blocking(self._out, False)
-        self._reads = QSocketNotifier(self._out, QSocketNotifier.Type.Read, self)
+        self._reads = QSocketNotifier(ours.fileno(), QSocketNotifier.Type.Read, self)
         self._reads.activated.connect(self._readable)
         # its end, also when a program that a package started keeps its output open
         self._pidfd = os.pidfd_open(self._proc.pid)
@@ -177,7 +177,7 @@ class Session(QObject):
         data = b""
         while True:
             try:
-                piece = os.read(self._out, 65536)
+                piece = self._sock.recv(65536, socket.MSG_DONTWAIT)
             except BlockingIOError:
                 break
             except OSError:
@@ -219,7 +219,6 @@ class Session(QObject):
         self.over, self.open = True, False
         self._reads.setEnabled(False)
         code = self._proc.wait()
-        self._proc.stdout.close()
         self._sock.close()
         os.close(self._pidfd)
         self.ended.emit(code if code >= 0 else -1)
@@ -238,10 +237,12 @@ class Turn:
         return self.sent
 
     def write(self, data):
+        """True when it could be written (as QProcess: more than 0)."""
         if self.sent and data == b"stop\n":
-            self.session.order("stop")
-        elif not self.session.open:
-            self.session.write(data)  # polkit's question on the other computer
+            return self.session.order("stop")
+        if not self.session.open:
+            return self.session.write(data)  # polkit's question on the other computer
+        return False
 
     def processId(self):
         return 0 if self.session.over else self.session.pid
