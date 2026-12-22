@@ -48,17 +48,25 @@ repository…</b> and, when the disk is nearly full, giving room back), the five
 is, and the <b>Last changes</b>, each with <b>Undo…</b>. In Plasma, System Settings › System › <b>Software and
 updates</b> opens Zypp Desk too.</p>
 <h3>The administrator password</h3>
-<p>Changing the system needs the administrator password, and Zypp Desk asks for it when it is needed:</p>
+<p>Changing the system needs the administrator password. Zypp Desk asks for it at the first change, and from then
+on the administrator is open: the other changes go without asking, until you close the window. You see it all the
+time: a red band at the top says <b>ADMINISTRATOR OPEN</b>, the window has a red frame, and every question says
+that it will be done at once.</p>
 <ul>
-<li>For the usual changes on this computer (installing, updating, removing, locks, languages, refreshing, enabling
-or disabling repositories and services), the computer remembers it for five minutes, so several steps in a row ask
-only once.</li>
-<li>Changes that make the computer trust something new ask every time and are never remembered: importing a key,
-adding a repository or a service, installing an <code>.rpm</code> file, lowering the signature checks, moving to a
-newer Leap, undoing a snapshot and anything typed in Expert. The terminal says why it asks.</li>
-<li>When several steps in a row would ask, Zypp Desk sends them together and asks once. The question of <b>Do it
-now…</b> says how many times it will ask, at most.</li>
-<li>On another computer it is asked every time (see Another computer at home).</li>
+<li><b>Close the administrator</b>, in the red band, closes it whenever you want. The next change asks for the
+password again; nothing else changes.</li>
+<li>While it is open, anyone at this window can change the computer without the password. If you leave the computer
+alone, close the administrator or lock the screen.</li>
+<li>You choose how it works in <a href="page:settings">Settings</a>, on the card <b>Administrator password</b>:
+<b>Once, until you close the window</b>, <b>Once, until 15 minutes without changes</b> (it closes by itself) or
+<b>Each time it is needed</b>.</li>
+<li>With <b>Each time it is needed</b>, the computer remembers the password for five minutes for the usual changes
+(installing, updating, removing, locks, languages, refreshing, enabling or disabling repositories and services).
+What makes the computer trust something new asks every time: importing a key, adding a repository or a service,
+installing an <code>.rpm</code> file, lowering the signature checks, moving to a newer Leap, undoing a snapshot and
+anything typed in Expert.</li>
+<li>Firmware asks for the password on its own, also with the administrator open: another program of the system does
+it (fwupd).</li>
 </ul>
 
 <!-- topic: queue | Prepared changes: simulate and do it now -->
@@ -116,10 +124,11 @@ shows only when something changed. Turn it off in <a href="page:settings">Settin
 <h3>Undo</h3>
 <p>After a change that installed, removed or updated packages, a band over the page says what it did, with <b>Show
 what it did</b> and <b>Undo…</b>. <b>Undo…</b> asks first, then prepares the opposite changes (<b>Prepare the
-undo</b>) and simulates all the prepared changes, so you see what it would do before anything changes. A version that
-no repository has any more cannot be put back, and the question says which. <a href="page:history">History</a> keeps
-every change made with Zypp Desk, each with its own <b>Undo…</b>; a change that was undone says <b>undone</b>
-there.</p>
+undo</b>) and simulates all the prepared changes, so you see what it would do before anything changes. A version
+that no repository has any more cannot be put back, and the question says which. When a job made several changes
+(an update that also removes what is no longer needed), the band sums them all up, and <b>Undo…</b> opens their
+list, to undo the ones you want. <a href="page:history">History</a> keeps every change made with Zypp Desk, each
+with its own <b>Undo…</b>; a change that was undone says <b>undone</b> there.</p>
 
 <!-- topic: update | Keeping the system up to date -->
 <h2>Keeping the system up to date</h2>
@@ -147,9 +156,9 @@ removed</b>, and whether the computer has to be restarted afterwards. Under that
 them and <b>▸ Show zypper's commands</b> has the exact commands. <b>Not yet</b> changes nothing. The green button,
 for example <b>Update everything</b>, starts the update: its steps show at the top of the window, and <b>Stop
 now</b>, at the bottom, stops it safely.</p>
-<p>The numbers come without a password. A simulation asks for the password, because it looks for what is new first
-and asks zypper itself: its answer is the exact one. The green button of its window does what was simulated, without
-asking again. In a window about another computer, only the simulation knows the numbers.</p>
+<p>The numbers come without a password. A simulation needs the administrator password, because it looks for what is
+new first and asks zypper itself: its answer is the exact one. The green button of its window does what was
+simulated, without asking again. In a window about another computer, only the simulation knows the numbers.</p>
 <h3>Changing the routine</h3>
 <p>Your routine is the steps that update the whole system, for example refresh the repositories, download the
 updates, then install them. It is changed in one place: <a href="page:settings">Settings</a> › <b>The routine</b>. It
@@ -343,7 +352,7 @@ a download page. A GitHub project that publishes several programs, each with tag
 </ul>
 <p>You can also open a downloaded <code>.rpm</code> file with Zypp Desk from the file manager. It tells you who
 signed it, what it needs and what it would replace, before anything is installed. Installing an <code>.rpm</code>
-file asks for the administrator password every time, also to simulate it.</p>
+file needs the administrator password, also to simulate it.</p>
 <h3>Programs made for Fedora</h3>
 <p>Some <code>.rpm</code> files are made for Fedora and ask for things by their Fedora names. When openSUSE has the
 same thing under another name, Zypp Desk shows you the list (Fedora name, openSUSE name, why) and can make a small
@@ -382,7 +391,7 @@ key…</b> gets one from a web address, a file or its fingerprint, and shows who
 Only trust a key from a source you trust: a key lets its owner install anything on your computer. An orange band says
 when some keys belong to no source you have; <b>Look at them…</b> explains what deleting them means.</p>
 <p><b>Services</b> are lists of repositories kept by someone else (openSUSE keeps the Tumbleweed ones). Adding a
-repository, a service or a key asks for the administrator password every time.</p>
+repository, a service or a key needs the administrator password.</p>
 
 <!-- topic: system | Languages and locks -->
 <h2>Languages and locks</h2>
@@ -496,9 +505,10 @@ open the SSH port in the firewall of the home network.</li>
 <p>A window about another computer has a blue band at the top with its name, which the title bar also shows.
 Everything you do there is done on the other computer, and the questions say so, for example <b>Make this change to
 IdeaPad?</b> When a change needs the administrator password, Zypp Desk asks for the other computer's root password
-itself, because nobody else can ask you from there. It travels encrypted over SSH and Zypp Desk does not keep it. It
-is asked each time you make changes there, never remembered; the commands of one <b>Do it now…</b> go together, so
-they ask once. A file of this computer that a change needs (a key, an <code>.rpm</code>) is copied there first.</p>
+itself, because nobody else can ask you from there. It travels encrypted over SSH and Zypp Desk does not keep it.
+As on this computer, it is asked once, until you close that window; with <b>Each time it is needed</b> (see The
+administrator password), each time you make changes there. A file of this computer that a change needs (a key, an
+<code>.rpm</code>) is copied there first.</p>
 <p><b>Close the connection</b> or <b>Back to this computer</b>, in the blue band, ends it. Closing changes nothing on
 either computer; if there are prepared changes that were not done, Zypp Desk asks first.</p>
 
@@ -645,16 +655,17 @@ always answers: what is new, or that there is nothing new. If they were asked le
 with the lists already there. It never installs anything by itself.</p>
 <p>To keep the count up to date, Zypp Desk has a timer that refreshes the repositories every six hours. It comes
 turned <b>off</b>: turn it on in <a href="page:settings">Settings</a>, on the card <b>Notifications</b>, with
-<b>Refresh the lists every six hours</b> (it asks for the administrator password). That card also turns the icon off
-or changes how often it counts, says whether to count firmware, and has the big notice at the end of a change. With
-the timer on, <b>Download the updates ahead</b>, on the card <b>Downloads</b>, also downloads the next update in
-advance, only when the computer is plugged in and not on a metered connection (a phone hotspot).</p>
+<b>Refresh the lists every six hours</b> (it asks you first, and needs the administrator password). That card also
+turns the icon off or changes how often it counts, says whether to count firmware, and has the big notice at the
+end of a change. With the timer on, <b>Download the updates ahead</b>, on the card <b>Downloads</b>, also downloads
+the next update in advance, only when the computer is plugged in and not on a metered connection (a phone
+hotspot).</p>
 <p>Settings has one card for each kind of option, and each option is only there: <b>The routine</b>,
-<b>Notifications</b>, <b>Installing and removing</b> (recommended packages, licenses, which program opens
-<code>.rpm</code> files, screenshots and ratings), <b>Downloads</b>, <b>The terminal</b>, <b>Another computer</b> and
-<b>For experts</b>, where <b>Change zypp.conf…</b> shows a few settings of zypper in plain words (how many kernels to
-keep, connections per download…). The search of <a href="page:home">What do you want to do?</a> finds the options
-too, with their switch.</p>
+<b>Administrator password</b>, <b>Notifications</b>, <b>Installing and removing</b> (recommended packages,
+licenses, which program opens <code>.rpm</code> files, screenshots and ratings), <b>Downloads</b>, <b>The
+terminal</b>, <b>Another computer</b> and <b>For experts</b>, where <b>Change zypp.conf…</b> shows a few settings
+of zypper in plain words (how many kernels to keep, connections per download…). The search of <a
+href="page:home">What do you want to do?</a> finds the options too, with their switch.</p>
 <p>Zypp Desk speaks English, Catalan, Spanish, German and French. To translate it into your language, see
 <a href="https://github.com/jordirelats/zypp-desk/blob/main/TRANSLATING.md">TRANSLATING.md</a>.</p>
 
@@ -664,8 +675,11 @@ too, with their switch.</p>
 <p>Some programs are neither RPM packages nor Flatpak apps: they install with their own installer (a
 <code>.sh</code>, a <code>.run</code>, or a <code>.tgz</code> with an install script inside). zypper does not know
 them, so nobody updates them. <a href="page:scripts">Own installers</a> (in Programs › <b>More</b>) finds them in
-your folder, in <code>/opt</code> and <code>/usr/local</code>, and among the menu entries that belong to no package,
-and tells you where each one is and how much room it takes. Nothing on this page runs as administrator.</p>
+your folder, in <code>/opt</code> and <code>/usr/local</code>, and among the menu entries that belong to no
+package, and tells you where each one is and how much room it takes. It also finds the commands and folders without
+a menu entry that somebody copied by hand (in <code>~/bin</code>, <code>~/.local/bin</code> or
+<code>/usr/local/bin</code>), with what goes with each one, for example a library that only it uses. Nothing on
+this page runs as administrator.</p>
 <ul>
 <li><b>Uninstall it…</b> runs the program's own uninstaller, if it has one, as you, in a terminal window where
 you can answer its questions. If it has none and it is in your folder, the button says <b>Move it to the
@@ -689,11 +703,11 @@ can also type a line as you would in a terminal, for example <code>zypper se vlc
 <ul>
 <li>Commands that only read (searches, information, the lists of repositories, packages or locks…) run as you,
 without the password, and show their output in the terminal.</li>
-<li>Commands that change the system ask first, in words, and then ask for the administrator password, every time.
-They always run with <code>-n</code>: nobody can answer zypper here, so it takes its default answers. A removal
-and <code>verify</code> are simulated before the question, so that it can say what else would go or come. When a
-command has a dry run, <b>Simulate this command</b> shows what it would do. Installs, removals, locks, languages
-and repository changes can also be prepared with the others, with <b>Prepare this command</b>.</li>
+<li>Commands that change the system ask first, in words, and need the administrator password. They always run with
+<code>-n</code>: nobody can answer zypper here, so it takes its default answers. A removal and <code>verify</code>
+are simulated before the question, so that it can say what else would go or come. When a command has a dry run,
+<b>Simulate this command</b> shows what it would do. Installs, removals, locks, languages and repository changes
+can also be prepared with the others, with <b>Prepare this command</b>.</li>
 <li>Some lines are refused before anything runs, and the message says why: more than one command at a time
 (<code>;</code>, <code>|</code>, <code>&gt;</code>), anything that is not zypper, <code>zypper shell</code>, and
 options that point zypper at other folders or trust keys on their own (<code>--root</code>,

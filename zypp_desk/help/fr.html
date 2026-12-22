@@ -55,18 +55,26 @@ place), les cinq lieux sous forme de cartes qui disent comment va chacun, et les
 chacune avec <b>Défaire…</b>. Dans Plasma, Configuration du système › Système › <b>Logiciels et mises à jour</b>
 ouvre aussi Zypp Desk.</p>
 <h3>Le mot de passe administrateur</h3>
-<p>Modifier le système demande le mot de passe administrateur, et Zypp Desk le demande quand il le faut :</p>
+<p>Modifier le système demande le mot de passe administrateur. Zypp Desk le demande à la première modification, et
+dès lors l'administrateur reste ouvert : les autres modifications se font sans le demander, jusqu'à ce que vous
+fermiez la fenêtre. Vous le voyez tout le temps : une bande rouge en haut dit <b>ADMINISTRATEUR OUVERT</b>, la
+fenêtre a un cadre rouge, et chaque question dit que ce sera fait tout de suite.</p>
 <ul>
-<li>Pour les modifications habituelles sur cet ordinateur (installer, mettre à jour, supprimer, verrous, langues,
-actualiser, activer ou désactiver des dépôts et des services), l'ordinateur s'en souvient pendant cinq minutes :
-plusieurs étapes à la suite ne le demandent donc qu'une fois.</li>
-<li>Les modifications qui font que l'ordinateur fait confiance à quelque chose de nouveau le demandent chaque fois,
-et il n'est jamais retenu : importer une clé, ajouter un dépôt ou un service, installer un fichier
-<code>.rpm</code>, abaisser les vérifications de signature, passer à une Leap plus récente, défaire un instantané
-et tout ce qui est tapé dans Expert. Le terminal dit pourquoi il le demande.</li>
-<li>Quand plusieurs étapes à la suite le demanderaient, Zypp Desk les envoie ensemble et le demande une fois. La
-question de <b>Faire maintenant…</b> dit combien de fois, au plus, il le demandera.</li>
-<li>Sur un autre ordinateur, il est demandé chaque fois (voir « Un autre ordinateur de la maison »).</li>
+<li><b>Fermer l'administrateur</b>, dans la bande rouge, le ferme quand vous voulez. La modification suivante
+redemande le mot de passe ; rien d'autre ne change.</li>
+<li>Tant qu'il est ouvert, toute personne devant cette fenêtre peut modifier l'ordinateur sans le mot de passe. Si
+vous laissez l'ordinateur seul, fermez l'administrateur ou verrouillez l'écran.</li>
+<li>Vous choisissez comment il fonctionne dans <a href="page:settings">Paramètres</a>, sur la carte <b>Mot de passe
+administrateur</b> : <b>Une fois, jusqu'à ce que vous fermiez la fenêtre</b>, <b>Une fois, jusqu'à 15 minutes sans
+modification</b> (il se ferme tout seul) ou <b>Chaque fois que c'est nécessaire</b>.</li>
+<li>Avec <b>Chaque fois que c'est nécessaire</b>, l'ordinateur retient le mot de passe pendant cinq minutes pour
+les modifications habituelles (installer, mettre à jour, supprimer, verrous, langues, actualiser, activer ou
+désactiver des dépôts et des services). Ce qui fait que l'ordinateur fait confiance à quelque chose de nouveau le
+demande chaque fois : importer une clé, ajouter un dépôt ou un service, installer un fichier <code>.rpm</code>,
+abaisser les vérifications de signature, passer à une Leap plus récente, défaire un instantané et tout ce qui est
+tapé dans Expert.</li>
+<li>Le micrologiciel demande le mot de passe de son côté, même avec l'administrateur ouvert : c'est un autre
+programme du système qui s'en charge (fwupd).</li>
 </ul>
 
 <!-- topic: queue | Modifications préparées : simuler et faire maintenant -->
@@ -136,9 +144,11 @@ jour</b>.</p>
 qu'elle a fait, avec <b>Montrer ce qui a été fait</b> et <b>Défaire…</b>. <b>Défaire…</b> demande d'abord, puis
 prépare les modifications inverses (<b>Préparer l'annulation</b>) et simule toutes les modifications préparées :
 vous voyez ainsi ce qui se passerait avant que quoi que ce soit ne change. Une version qu'aucun dépôt n'a plus ne
-peut pas être remise, et la question dit lesquelles. <a href="page:history">Historique</a> garde toutes les
-modifications faites avec Zypp Desk, chacune avec son propre <b>Défaire…</b> ; une modification qui a été défaite y
-porte la mention <b>défaite</b>.</p>
+peut pas être remise, et la question dit lesquelles. Quand un travail a fait plusieurs modifications (une mise à
+jour qui supprime aussi ce qui n'est plus nécessaire), la bande les résume toutes, et <b>Défaire…</b> ouvre leur
+liste, pour défaire celles que vous voulez. <a href="page:history">Historique</a> garde toutes les modifications
+faites avec Zypp Desk, chacune avec son propre <b>Défaire…</b> ; une modification qui a été défaite y porte la
+mention <b>défaite</b>.</p>
 
 <!-- topic: update | Garder le système à jour -->
 <h2>Garder le système à jour</h2>
@@ -170,7 +180,7 @@ l'ordinateur après. En dessous, <b>▸ Afficher les 42 paquets</b> les liste et
 zypper</b> donne les commandes exactes. <b>Pas encore</b> ne change rien. Le bouton vert, par exemple <b>Tout
 mettre à jour</b>, lance la mise à jour : ses étapes s'affichent en haut de la fenêtre, et <b>Arrêter
 maintenant</b>, en bas, l'arrête sans risque.</p>
-<p>Les chiffres s'affichent sans mot de passe. Une simulation le demande, car elle cherche d'abord ce qu'il y a de
+<p>Les chiffres s'affichent sans mot de passe. Une simulation en a besoin, car elle cherche d'abord ce qu'il y a de
 nouveau et interroge zypper lui-même : c'est sa réponse qui est exacte. Le bouton vert de sa fenêtre fait ce qui a
 été simulé, sans redemander. Dans une fenêtre qui concerne un autre ordinateur, seule la simulation connaît les
 chiffres.</p>
@@ -392,8 +402,8 @@ page complète est <a href="page:websources">Programmes du web</a>.</li>
 </ul>
 <p>Vous pouvez aussi ouvrir avec Zypp Desk un fichier <code>.rpm</code> téléchargé, depuis le gestionnaire de
 fichiers. Avant que quoi que ce soit ne soit installé, il vous dit qui l'a signé, ce dont il a besoin et ce qu'il
-remplacerait. Installer un fichier <code>.rpm</code> demande le mot de passe administrateur chaque fois, même pour
-le simuler.</p>
+remplacerait. Pour installer un fichier <code>.rpm</code>, il faut le mot de passe administrateur, même pour le
+simuler.</p>
 <h3>Programmes faits pour Fedora</h3>
 <p>Certains fichiers <code>.rpm</code> sont faits pour Fedora et demandent des éléments sous leurs noms Fedora.
 Quand openSUSE a la même chose sous un autre nom, Zypp Desk vous montre la liste (nom Fedora, nom openSUSE,
@@ -435,7 +445,7 @@ appartient avant que quoi que ce soit ne soit préparé. Ne faites confiance qu'
 une clé permet à son propriétaire d'installer n'importe quoi sur votre ordinateur. Une bande orange signale quand
 des clés n'appartiennent à aucune de vos sources ; <b>Les voir…</b> explique ce que signifie les supprimer.</p>
 <p>Les <b>Services</b> sont des listes de dépôts tenues par quelqu'un d'autre (openSUSE tient celles de
-Tumbleweed). Ajouter un dépôt, un service ou une clé demande le mot de passe administrateur chaque fois.</p>
+Tumbleweed). Pour ajouter un dépôt, un service ou une clé, il faut le mot de passe administrateur.</p>
 
 <!-- topic: system | Langues et verrous -->
 <h2>Langues et verrous</h2>
@@ -562,10 +572,10 @@ et ouvrez le port SSH dans le pare-feu du réseau domestique.</li>
 aussi. Tout ce que vous y faites se fait sur l'autre ordinateur, et les questions le disent, par exemple
 <b>Apporter cette modification à IdeaPad ?</b> Quand une modification demande le mot de passe administrateur, Zypp
 Desk demande lui-même le mot de passe root de l'autre ordinateur, car personne d'autre ne peut vous le demander
-depuis là-bas. Il passe chiffré par SSH, et Zypp Desk ne le conserve pas. Il est demandé chaque fois que vous y
-faites des modifications, jamais retenu ; les commandes d'un même <b>Faire maintenant…</b> vont ensemble et ne le
-demandent donc qu'une fois. Un fichier de cet ordinateur dont une modification a besoin (une clé, un
-<code>.rpm</code>) y est d'abord copié.</p>
+depuis là-bas. Il passe chiffré par SSH, et Zypp Desk ne le conserve pas. Comme sur cet ordinateur, il est demandé
+une fois, jusqu'à ce que vous fermiez cette fenêtre ; avec <b>Chaque fois que c'est nécessaire</b> (voir « Le mot
+de passe administrateur »), chaque fois que vous y faites des modifications. Un fichier de cet ordinateur dont une
+modification a besoin (une clé, un <code>.rpm</code>) y est d'abord copié.</p>
 <p><b>Fermer la connexion</b> ou <b>Revenir à cet ordinateur</b>, dans la bande bleue, y met fin. Fermer ne change
 rien sur aucun des deux ordinateurs ; s'il y a des modifications préparées qui n'ont pas été faites, Zypp Desk
 demande d'abord.</p>
@@ -728,18 +738,18 @@ nouveau, ou qu'il n'y a rien de nouveau. Si on le leur a demandé il y a moins d
 les listes déjà là. Elle n'installe jamais rien d'elle-même.</p>
 <p>Pour que le décompte reste à jour, Zypp Desk a un minuteur qui actualise les dépôts toutes les six heures. Il
 est <b>désactivé</b> au départ : activez-le dans <a href="page:settings">Paramètres</a>, sur la carte
-<b>Notifications</b>, avec <b>Actualiser les listes toutes les six heures</b> (il demande le mot de passe
-administrateur). Cette carte permet aussi de désactiver l'icône ou de changer la fréquence à laquelle elle compte,
-de choisir s'il faut compter le micrologiciel, et contient le grand avis de fin de modification. Avec le minuteur
-activé, <b>Télécharger les mises à jour à l'avance</b>, sur la carte <b>Téléchargements</b>, télécharge aussi la
-prochaine mise à jour à l'avance, seulement quand l'ordinateur est branché sur secteur et n'utilise pas une
-connexion à données limitées (le partage de connexion d'un téléphone).</p>
+<b>Notifications</b>, avec <b>Actualiser les listes toutes les six heures</b> (il vous pose d'abord la question, et
+il faut le mot de passe administrateur). Cette carte permet aussi de désactiver l'icône ou de changer la fréquence
+à laquelle elle compte, de choisir s'il faut compter le micrologiciel, et contient le grand avis de fin de
+modification. Avec le minuteur activé, <b>Télécharger les mises à jour à l'avance</b>, sur la carte
+<b>Téléchargements</b>, télécharge aussi la prochaine mise à jour à l'avance, seulement quand l'ordinateur est
+branché sur secteur et n'utilise pas une connexion à données limitées (le partage de connexion d'un téléphone).</p>
 <p>Paramètres a une carte pour chaque type d'option, et chaque option ne se trouve que là : <b>La routine</b>,
-<b>Notifications</b>, <b>Installer et retirer</b> (paquets recommandés, licences, programme qui ouvre les fichiers
-<code>.rpm</code>, captures d'écran et notes), <b>Téléchargements</b>, <b>Le terminal</b>, <b>Un autre
-ordinateur</b> et <b>Pour les experts</b>, où <b>Modifier zypp.conf…</b> montre quelques réglages de zypper en
-termes simples (combien de noyaux garder, connexions par téléchargement…). La recherche de <a href="page:home">Que
-voulez-vous faire ?</a> trouve aussi les options, avec leur interrupteur.</p>
+<b>Mot de passe administrateur</b>, <b>Notifications</b>, <b>Installer et retirer</b> (paquets recommandés,
+licences, programme qui ouvre les fichiers <code>.rpm</code>, captures d'écran et notes), <b>Téléchargements</b>,
+<b>Le terminal</b>, <b>Un autre ordinateur</b> et <b>Pour les experts</b>, où <b>Modifier zypp.conf…</b> montre
+quelques réglages de zypper en termes simples (combien de noyaux garder, connexions par téléchargement…). La
+recherche de <a href="page:home">Que voulez-vous faire ?</a> trouve aussi les options, avec leur interrupteur.</p>
 <p>Zypp Desk parle anglais, catalan, espagnol, allemand et français. Pour le traduire dans votre langue,
 consultez <a href="https://github.com/jordirelats/zypp-desk/blob/main/TRANSLATING.md">TRANSLATING.md</a>.</p>
 
@@ -751,7 +761,10 @@ installateur (un <code>.sh</code>, un <code>.run</code>, ou un <code>.tgz</code>
 d'installation). zypper ne les connaît pas, donc personne ne les met à jour. <a href="page:scripts">Installateurs
 propres</a> (dans Programmes › <b>Plus</b>) les trouve dans votre dossier, dans <code>/opt</code> et
 <code>/usr/local</code>, et parmi les entrées de menu qui n'appartiennent à aucun paquet, et vous dit où se trouve
-chacun et combien de place il prend. Rien sur cette page ne s'exécute en tant qu'administrateur.</p>
+chacun et combien de place il prend. Il trouve aussi les commandes et les dossiers sans entrée de menu que
+quelqu'un y a copiés à la main (dans <code>~/bin</code>, <code>~/.local/bin</code> ou <code>/usr/local/bin</code>),
+avec ce qui va avec chacun, par exemple une bibliothèque qu'il est seul à utiliser. Rien sur cette page ne
+s'exécute en tant qu'administrateur.</p>
 <ul>
 <li><b>Le désinstaller…</b> lance le programme de désinstallation du programme lui-même, s'il en a un, avec votre
 utilisateur, dans une fenêtre de terminal où vous pouvez répondre à ses questions. S'il n'en a pas et qu'il se
@@ -777,13 +790,12 @@ terminal, par exemple <code>zypper se vlc</code> ; <code>sudo</code> est inutil
 <ul>
 <li>Les commandes qui ne font que lire (recherches, informations, listes des dépôts, des paquets ou des verrous…)
 s'exécutent avec votre utilisateur, sans mot de passe, et leur sortie apparaît dans le terminal.</li>
-<li>Les commandes qui modifient le système posent d'abord la question, en termes simples, puis demandent le mot de
-passe administrateur, chaque fois. Elles s'exécutent toujours avec <code>-n</code> : ici, personne ne peut répondre
-à zypper, il prend donc ses réponses par défaut. Une suppression et <code>verify</code> sont simulées avant la
-question, pour qu'elle puisse dire ce qui partirait ou arriverait en plus. Quand une commande a un essai à blanc,
-<b>Simuler cette commande</b> montre ce qu'elle ferait. Les installations, les suppressions, les verrous, les
-langues et les modifications de dépôts peuvent aussi être préparées avec les autres, avec <b>Préparer cette
-commande</b>.</li>
+<li>Les commandes qui modifient le système posent d'abord la question, en termes simples, et ont besoin du mot de
+passe administrateur. Elles s'exécutent toujours avec <code>-n</code> : ici, personne ne peut répondre à zypper, il
+prend donc ses réponses par défaut. Une suppression et <code>verify</code> sont simulées avant la question, pour
+qu'elle puisse dire ce qui partirait ou arriverait en plus. Quand une commande a un essai à blanc, <b>Simuler cette
+commande</b> montre ce qu'elle ferait. Les installations, les suppressions, les verrous, les langues et les
+modifications de dépôts peuvent aussi être préparées avec les autres, avec <b>Préparer cette commande</b>.</li>
 <li>Certaines lignes sont refusées avant que quoi que ce soit ne s'exécute, et le message dit pourquoi : plus d'une
 commande à la fois (<code>;</code>, <code>|</code>, <code>&gt;</code>), tout ce qui n'est pas zypper, <code>zypper
 shell</code>, et les options qui envoient zypper vers d'autres dossiers ou font confiance à des clés d'elles-mêmes

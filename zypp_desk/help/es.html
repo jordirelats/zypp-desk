@@ -50,18 +50,25 @@ otros cambios, y <b>Hacerlo ahora…</b>.</p>
 que dicen cómo está cada uno, y los <b>Últimos cambios</b>, cada uno con <b>Deshacer…</b>. En Plasma, Preferencias
 del sistema › Sistema › <b>Software y actualizaciones</b> también abre Zypp Desk.</p>
 <h3>La contraseña de administrador</h3>
-<p>Para cambiar el sistema hace falta la contraseña de administrador, y Zypp Desk la pide cuando hace falta:</p>
+<p>Para cambiar el sistema hace falta la contraseña de administrador. Zypp Desk la pide en el primer cambio, y
+desde entonces el administrador queda abierto: los demás cambios se hacen sin pedirla, hasta que cierras la
+ventana. Lo ves todo el tiempo: una franja roja arriba dice <b>ADMINISTRADOR ABIERTO</b>, la ventana tiene un marco
+rojo, y cada pregunta dice que se hará enseguida.</p>
 <ul>
-<li>Para los cambios habituales de este ordenador (instalar, actualizar, quitar, bloqueos, idiomas, refrescar,
-activar o desactivar repositorios y servicios), el ordenador la recuerda cinco minutos, así que varios pasos
-seguidos solo la piden una vez.</li>
-<li>Los cambios que hacen que el ordenador confíe en algo nuevo la piden cada vez, y no se recuerda nunca: importar
-una clave, añadir un repositorio o un servicio, instalar un archivo <code>.rpm</code>, rebajar las comprobaciones
-de firma, pasar a una versión más nueva de Leap, deshacer una instantánea y cualquier cosa escrita en Experto. El
-terminal dice por qué la pide.</li>
-<li>Cuando varios pasos seguidos la pedirían, Zypp Desk los envía juntos y la pide una vez. La pregunta de
-<b>Hacerlo ahora…</b> dice cuántas veces la pedirá, como mucho.</li>
-<li>En otro ordenador se pide cada vez (consulta «Otro ordenador de casa»).</li>
+<li><b>Cerrar el administrador</b>, en la franja roja, lo cierra cuando quieras. El cambio siguiente vuelve a pedir
+la contraseña; no cambia nada más.</li>
+<li>Mientras está abierto, cualquiera que esté delante de esta ventana puede cambiar el ordenador sin la
+contraseña. Si dejas el ordenador solo, cierra el administrador o bloquea la pantalla.</li>
+<li>Eliges cómo funciona en la <a href="page:settings">Configuración</a>, en la tarjeta <b>Contraseña de
+administrador</b>: <b>Una vez, hasta que cierres la ventana</b>, <b>Una vez, hasta que pasen 15 minutos sin
+cambios</b> (se cierra solo) o <b>Cada vez que haga falta</b>.</li>
+<li>Con <b>Cada vez que haga falta</b>, el ordenador recuerda la contraseña cinco minutos para los cambios
+habituales (instalar, actualizar, quitar, bloqueos, idiomas, refrescar, activar o desactivar repositorios y
+servicios). Lo que hace que el ordenador confíe en algo nuevo la pide cada vez: importar una clave, añadir un
+repositorio o un servicio, instalar un archivo <code>.rpm</code>, rebajar las comprobaciones de firma, pasar a una
+versión más nueva de Leap, deshacer una instantánea y cualquier cosa escrita en Experto.</li>
+<li>El firmware pide la contraseña por su cuenta, también con el administrador abierto: lo hace otro programa del
+sistema (fwupd).</li>
 </ul>
 
 <!-- topic: queue | Cambios preparados: simular y hacerlo ahora -->
@@ -123,8 +130,10 @@ termine una instalación o una actualización</b>.</p>
 ha hecho, con <b>Mostrar qué ha hecho</b> y <b>Deshacer…</b>. <b>Deshacer…</b> pregunta primero, después prepara
 los cambios contrarios (<b>Preparar el deshacer</b>) y simula todos los cambios preparados, para que veas qué haría
 antes de que cambie nada. Una versión que ya no tiene ningún repositorio no se puede volver a poner, y la pregunta
-te dice cuáles. El <a href="page:history">Historial</a> guarda todos los cambios hechos con Zypp Desk, cada uno con
-su <b>Deshacer…</b>; un cambio que se ha deshecho dice ahí <b>deshecho</b>.</p>
+te dice cuáles. Cuando un trabajo ha hecho varios cambios (una actualización que también quita lo que ya no hace
+falta), la franja los resume todos, y <b>Deshacer…</b> abre su lista, para deshacer los que quieras. El <a
+href="page:history">Historial</a> guarda todos los cambios hechos con Zypp Desk, cada uno con su <b>Deshacer…</b>;
+un cambio que se ha deshecho dice ahí <b>deshecho</b>.</p>
 
 <!-- topic: update | Mantener el sistema al día -->
 <h2>Mantener el sistema al día</h2>
@@ -153,7 +162,7 @@ descargar, actualizar y dejarlo limpio. Después dice cuántos paquetes <b>se a�
 la lista y <b>▸ Mostrar las órdenes de zypper</b> tiene las órdenes exactas. <b>Todavía no</b> no cambia nada. El
 botón verde, por ejemplo <b>Actualizar todo</b>, inicia la actualización: sus pasos salen en la parte de arriba de
 la ventana, y <b>Detener ahora</b>, abajo, la detiene sin peligro.</p>
-<p>Las cifras salen sin contraseña. Una simulación sí que la pide, porque primero mira qué hay de nuevo y le
+<p>Las cifras salen sin contraseña. Una simulación sí que la necesita, porque primero mira qué hay de nuevo y le
 pregunta al propio zypper: su respuesta es la exacta. El botón verde de su ventana hace lo que se ha simulado, sin
 volver a preguntar. En una ventana de otro ordenador, las cifras solo las sabe la simulación.</p>
 <h3>Cambiar la rutina</h3>
@@ -359,8 +368,8 @@ versiones antiguas…</b> (que mueve los archivos viejos a la papelera; la versi
 página completa es <a href="page:websources">Programas de la web</a>.</li>
 </ul>
 <p>También puedes abrir con Zypp Desk un archivo <code>.rpm</code> descargado, desde el gestor de archivos. Antes
-de instalar nada, te dice quién lo ha firmado, qué necesita y qué sustituiría. Instalar un archivo
-<code>.rpm</code> pide la contraseña de administrador cada vez, también para simularlo.</p>
+de instalar nada, te dice quién lo ha firmado, qué necesita y qué sustituiría. Para instalar un archivo
+<code>.rpm</code> hace falta la contraseña de administrador, también para simularlo.</p>
 <h3>Programas hechos para Fedora</h3>
 <p>Algunos archivos <code>.rpm</code> están hechos para Fedora y piden cosas con el nombre que tienen en Fedora.
 Cuando openSUSE tiene lo mismo con otro nombre, Zypp Desk te muestra la lista (el nombre de Fedora, el de openSUSE
@@ -401,7 +410,7 @@ quién es antes de preparar nada. Fíate solo de una clave que venga de un sitio
 dueño instale cualquier cosa en tu ordenador. Una franja naranja te avisa cuando algunas claves no son de ningún
 origen que tengas; <b>Mirarlas…</b> te explica qué significa borrarlas.</p>
 <p>Los <b>servicios</b> son listas de repositorios que mantiene otra persona (openSUSE mantiene las de Tumbleweed).
-Añadir un repositorio, un servicio o una clave pide la contraseña de administrador cada vez.</p>
+Para añadir un repositorio, un servicio o una clave hace falta la contraseña de administrador.</p>
 
 <!-- topic: system | Idiomas y bloqueos -->
 <h2>Idiomas y bloqueos</h2>
@@ -520,9 +529,9 @@ el puerto SSH en el cortafuegos de la red de casa.</li>
 título. Todo lo que haces ahí se hace en el otro ordenador, y las preguntas lo dicen, por ejemplo <b>¿Hacer este
 cambio en IdeaPad?</b> Cuando un cambio necesita la contraseña de administrador, el propio Zypp Desk te pide la
 contraseña de root del otro ordenador, porque desde allí nadie más te la puede pedir. Viaja cifrada por SSH y Zypp
-Desk no la guarda. Se pide cada vez que haces cambios allí, nunca se recuerda; las órdenes de un mismo <b>Hacerlo
-ahora…</b> van juntas, así que la piden una vez. Si un cambio necesita un archivo de este ordenador (una clave, un
-<code>.rpm</code>), primero se copia allí.</p>
+Desk no la guarda. Como en este ordenador, se pide una vez, hasta que cierras esa ventana; con <b>Cada vez que haga
+falta</b> (consulta «La contraseña de administrador»), cada vez que haces cambios allí. Si un cambio necesita un
+archivo de este ordenador (una clave, un <code>.rpm</code>), primero se copia allí.</p>
 <p><b>Cerrar la conexión</b> o <b>Volver a este ordenador</b>, en la franja azul, la termina. Cerrarla no cambia
 nada en ninguno de los dos ordenadores; si hay cambios preparados que no se han hecho, Zypp Desk pregunta
 antes.</p>
@@ -679,17 +688,18 @@ sin la contraseña, y siempre responde: qué hay de nuevo, o que no hay nada nue
 menos de diez minutos, cuenta con las listas que ya hay. Nunca instala nada por su cuenta.</p>
 <p>Para que el recuento esté al día, Zypp Desk tiene un temporizador que refresca los repositorios cada seis horas.
 Viene <b>desactivado</b>: actívalo en la <a href="page:settings">Configuración</a>, en la tarjeta <b>Avisos</b>,
-con <b>Refrescar las listas cada seis horas</b> (pide la contraseña de administrador). Esa tarjeta también
-desactiva el icono o cambia cada cuánto cuenta, dice si hay que contar el firmware, y tiene el aviso grande del
-final de un cambio. Con el temporizador activado, <b>Descargar las actualizaciones por adelantado</b>, en la
-tarjeta <b>Descargas</b>, también descarga por adelantado la próxima actualización, solo cuando el ordenador está
-enchufado y no usa una conexión con límite de datos (la de un móvil).</p>
+con <b>Refrescar las listas cada seis horas</b> (primero te lo pregunta, y hace falta la contraseña de
+administrador). Esa tarjeta también desactiva el icono o cambia cada cuánto cuenta, dice si hay que contar el
+firmware, y tiene el aviso grande del final de un cambio. Con el temporizador activado, <b>Descargar las
+actualizaciones por adelantado</b>, en la tarjeta <b>Descargas</b>, también descarga por adelantado la próxima
+actualización, solo cuando el ordenador está enchufado y no usa una conexión con límite de datos (la de un
+móvil).</p>
 <p>La Configuración tiene una tarjeta para cada tipo de opción, y cada opción solo está allí: <b>La rutina</b>,
-<b>Avisos</b>, <b>Instalar y quitar</b> (paquetes recomendados, licencias, qué programa abre los archivos
-<code>.rpm</code>, capturas y valoraciones), <b>Descargas</b>, <b>El terminal</b>, <b>Otro ordenador</b> y <b>Para
-expertos</b>, donde <b>Cambiar zypp.conf…</b> muestra con palabras sencillas unas cuantas opciones de zypper
-(cuántos núcleos se guardan, conexiones por descarga…). El buscador de <a href="page:home">¿Qué quieres hacer?</a>
-también encuentra las opciones, con su interruptor.</p>
+<b>Contraseña de administrador</b>, <b>Avisos</b>, <b>Instalar y quitar</b> (paquetes recomendados, licencias, qué
+programa abre los archivos <code>.rpm</code>, capturas y valoraciones), <b>Descargas</b>, <b>El terminal</b>,
+<b>Otro ordenador</b> y <b>Para expertos</b>, donde <b>Cambiar zypp.conf…</b> muestra con palabras sencillas unas
+cuantas opciones de zypper (cuántos núcleos se guardan, conexiones por descarga…). El buscador de <a
+href="page:home">¿Qué quieres hacer?</a> también encuentra las opciones, con su interruptor.</p>
 <p>Zypp Desk habla inglés, catalán, castellano, alemán y francés. Para traducirlo a tu idioma, consulta
 <a href="https://github.com/jordirelats/zypp-desk/blob/main/TRANSLATING.md">TRANSLATING.md</a>.</p>
 
@@ -700,8 +710,10 @@ también encuentra las opciones, con su interruptor.</p>
 <code>.sh</code>, un <code>.run</code>, o un <code>.tgz</code> con un script de instalación dentro). zypper no los
 conoce, así que nadie los actualiza. <a href="page:scripts">Instaladores propios</a> (en Programas › <b>Más</b>)
 los busca en tu carpeta, en <code>/opt</code> y en <code>/usr/local</code>, y entre las entradas del menú que no
-son de ningún paquete, y te dice dónde está cada uno y cuánto espacio ocupa. En esta página no se ejecuta nada como
-administrador.</p>
+son de ningún paquete, y te dice dónde está cada uno y cuánto espacio ocupa. También encuentra las órdenes y las
+carpetas sin entrada en el menú que alguien copió a mano (en <code>~/bin</code>, <code>~/.local/bin</code> o
+<code>/usr/local/bin</code>), con lo que va con cada una, por ejemplo una biblioteca que solo usa ella. En esta
+página no se ejecuta nada como administrador.</p>
 <ul>
 <li><b>Desinstalarlo…</b> ejecuta el desinstalador del propio programa, si lo tiene, con tu usuario, en una ventana
 de terminal donde puedes responder a sus preguntas. Si no lo tiene y está en tu carpeta, el botón dice <b>Moverlo a
@@ -725,12 +737,12 @@ exacta que ejecutará. También puedes escribir una línea como en un terminal, 
 <ul>
 <li>Las órdenes que solo leen (búsquedas, información, las listas de repositorios, de paquetes o de bloqueos…) se
 ejecutan con tu usuario, sin contraseña, y muestran su salida en el terminal.</li>
-<li>Las órdenes que cambian el sistema primero preguntan, con palabras, y después piden la contraseña de
-administrador, cada vez. Siempre se ejecutan con <code>-n</code>: aquí nadie puede responder a zypper, así que toma
-sus respuestas por defecto. Una desinstalación y <code>verify</code> se simulan antes de la pregunta, para que
-pueda decir qué más se iría o vendría. Cuando una orden se puede simular, <b>Simular esta orden</b> muestra qué
-haría. Las instalaciones, las desinstalaciones, los bloqueos, los idiomas y los cambios de repositorios también se
-pueden preparar con los demás cambios, con <b>Preparar esta orden</b>.</li>
+<li>Las órdenes que cambian el sistema primero preguntan, con palabras, y necesitan la contraseña de administrador.
+Siempre se ejecutan con <code>-n</code>: aquí nadie puede responder a zypper, así que toma sus respuestas por
+defecto. Una desinstalación y <code>verify</code> se simulan antes de la pregunta, para que pueda decir qué más se
+iría o vendría. Cuando una orden se puede simular, <b>Simular esta orden</b> muestra qué haría. Las instalaciones,
+las desinstalaciones, los bloqueos, los idiomas y los cambios de repositorios también se pueden preparar con los
+demás cambios, con <b>Preparar esta orden</b>.</li>
 <li>Algunas líneas se rechazan antes de que se ejecute nada, y el mensaje dice por qué: más de una orden a la vez
 (<code>;</code>, <code>|</code>, <code>&gt;</code>), cualquier cosa que no sea zypper, <code>zypper shell</code>, y
 las opciones que mandan a zypper a otras carpetas o que aceptan claves por su cuenta (<code>--root</code>,

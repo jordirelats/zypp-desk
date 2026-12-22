@@ -53,19 +53,26 @@ die fünf Bereiche als Karten, die sagen, wie es um jeden steht, und die Liste <
 <b>Rückgängig …</b>. In Plasma öffnet auch Systemeinstellungen › System › <b>Software und Aktualisierungen</b> Zypp
 Desk.</p>
 <h3>Das Administratorpasswort</h3>
-<p>Für Änderungen am System ist das Administratorpasswort nötig, und Zypp Desk fragt danach, wenn es gebraucht
-wird:</p>
+<p>Für Änderungen am System ist das Administratorpasswort nötig. Zypp Desk fragt bei der ersten Änderung danach,
+und von da an ist der Administrator offen: Die weiteren Änderungen laufen ohne Nachfrage, bis du das Fenster
+schließt. Du siehst es die ganze Zeit: Oben steht in einem roten Streifen <b>ADMINISTRATOR OFFEN</b>, das Fenster
+hat einen roten Rahmen, und jede Frage sagt, dass es sofort geschieht.</p>
 <ul>
-<li>Bei den üblichen Änderungen an diesem Computer (installieren, aktualisieren, entfernen, Sperren, Sprachen, neu
-laden, Paketquellen und Dienste aktivieren oder deaktivieren) merkt sich der Computer das Passwort fünf Minuten lang;
-bei mehreren Schritten hintereinander wird also nur einmal gefragt.</li>
-<li>Änderungen, durch die der Computer etwas Neuem vertraut, fragen jedes Mal und werden nie gemerkt: einen Schlüssel
+<li><b>Administrator schließen</b> im roten Streifen schließt ihn, wann immer du willst. Die nächste Änderung fragt
+wieder nach dem Passwort; sonst ändert sich nichts.</li>
+<li>Solange er offen ist, kann jeder, der vor diesem Fenster sitzt, den Computer ohne Passwort verändern. Wenn du
+den Computer allein lässt, schließ den Administrator oder sperre den Bildschirm.</li>
+<li>Wie es funktioniert, wählst du in den <a href="page:settings">Einstellungen</a> auf der Karte
+<b>Administratorpasswort</b>: <b>Einmal, bis du das Fenster schließt</b>, <b>Einmal, bis 15 Minuten ohne Änderungen
+vergehen</b> (er schließt sich von selbst) oder <b>Jedes Mal, wenn es nötig ist</b>.</li>
+<li>Mit <b>Jedes Mal, wenn es nötig ist</b> merkt sich der Computer das Passwort fünf Minuten lang für die üblichen
+Änderungen (installieren, aktualisieren, entfernen, Sperren, Sprachen, neu laden, Paketquellen und Dienste
+aktivieren oder deaktivieren). Wodurch der Computer etwas Neuem vertraut, das fragt jedes Mal: einen Schlüssel
 importieren, eine Paketquelle oder einen Dienst hinzufügen, eine <code>.rpm</code>-Datei installieren, die
 Signaturprüfungen lockern, auf ein neueres Leap umsteigen, einen Snapshot rückgängig machen und alles, was unter
-Experte eingegeben wird. Das Terminal sagt, warum gefragt wird.</li>
-<li>Wenn mehrere Schritte hintereinander fragen würden, schickt Zypp Desk sie zusammen und fragt einmal. Die Frage
-von <b>Jetzt ausführen …</b> sagt, wie oft höchstens gefragt wird.</li>
-<li>Auf einem anderen Computer wird jedes Mal gefragt (siehe „Ein anderer Computer zu Hause“).</li>
+Experte eingegeben wird.</li>
+<li>Firmware fragt selbst nach dem Passwort, auch wenn der Administrator offen ist: Das macht ein anderes Programm
+des Systems (fwupd).</li>
 </ul>
 
 <!-- topic: queue | Vorbereitete Änderungen: simulieren und jetzt ausführen -->
@@ -129,12 +136,14 @@ Vordergrund, sagt es dir auch Plasma. Der Hinweis erscheint nur, wenn sich etwas
 ihn in den <a href="page:settings">Einstellungen</a>, auf der Karte <b>Benachrichtigungen</b>:
 <b>Einen großen Hinweis zeigen, wenn eine Installation oder Aktualisierung endet</b>.</p>
 <h3>Rückgängig machen</h3>
-<p>Nach einer Änderung, die Pakete installiert, entfernt oder aktualisiert hat, sagt ein Streifen über der Seite, was
-sie getan hat, mit <b>Zeigen, was es getan hat</b> und <b>Rückgängig …</b>. <b>Rückgängig …</b> fragt zuerst,
+<p>Nach einer Änderung, die Pakete installiert, entfernt oder aktualisiert hat, sagt ein Streifen über der Seite,
+was sie getan hat, mit <b>Zeigen, was es getan hat</b> und <b>Rückgängig …</b>. <b>Rückgängig …</b> fragt zuerst,
 bereitet dann die gegenteiligen Änderungen vor (<b>Das Rückgängigmachen vorbereiten</b>) und simuliert alle
 vorbereiteten Änderungen, damit du siehst, was es tun würde, bevor sich etwas ändert. Eine Version, die keine
-Paketquelle mehr hat, lässt sich nicht zurückholen, und die Frage sagt, welche. Der
-<a href="page:history">Verlauf</a> enthält jede Änderung, die mit Zypp Desk gemacht wurde, jede mit ihrer eigenen
+Paketquelle mehr hat, lässt sich nicht zurückholen, und die Frage sagt, welche. Wenn ein Vorgang mehrere Änderungen
+gemacht hat (eine Aktualisierung, die auch Überflüssiges entfernt), fasst der Streifen sie alle zusammen, und
+<b>Rückgängig …</b> öffnet ihre Liste, damit du die rückgängig machst, die du willst. Der <a
+href="page:history">Verlauf</a> enthält jede Änderung, die mit Zypp Desk gemacht wurde, jede mit ihrer eigenen
 Schaltfläche <b>Rückgängig …</b>; bei einer Änderung, die rückgängig gemacht wurde, steht dort <b>rückgängig
 gemacht</b>.</p>
 
@@ -169,10 +178,10 @@ gestartet werden muss. Darunter listet <b>▸ Die 42 Pakete anzeigen</b> sie auf
 <b>▸ Befehle von zypper anzeigen</b> enthält die genauen Befehle. <b>Noch nicht</b> ändert nichts. Die grüne
 Schaltfläche, zum Beispiel <b>Alles aktualisieren</b>, startet die Aktualisierung: Ihre Schritte erscheinen oben im
 Fenster, und <b>Jetzt anhalten</b> unten hält sie sicher an.</p>
-<p>Für die Zahlen brauchst du kein Passwort. Eine Simulation fragt nach dem Passwort, weil sie zuerst nach Neuem
-sucht und zypper selbst fragt: Seine Antwort ist die genaue. Die grüne Schaltfläche ihres Fensters führt aus, was
-simuliert wurde, ohne noch einmal zu fragen. In einem Fenster für einen anderen Computer kennt nur die Simulation
-die Zahlen.</p>
+<p>Für die Zahlen brauchst du kein Passwort. Eine Simulation braucht das Administratorpasswort, weil sie zuerst
+nach Neuem sucht und zypper selbst fragt: Seine Antwort ist die genaue. Die grüne Schaltfläche ihres Fensters führt
+aus, was simuliert wurde, ohne noch einmal zu fragen. In einem Fenster für einen anderen Computer kennt nur die
+Simulation die Zahlen.</p>
 <h3>Die Routine ändern</h3>
 <p>Deine Routine sind die Schritte, die das ganze System aktualisieren, zum Beispiel die Paketquellen neu laden,
 die Aktualisierungen herunterladen und sie dann installieren. Sie wird an einer einzigen Stelle geändert:
@@ -394,8 +403,8 @@ mit eigenen Tags, wird mit <b>Nur Tags, die beginnen mit:</b> (unter <b>Erweiter
 immer). Die vollständige Seite ist <a href="page:websources">Programme aus dem Web</a>.</li>
 </ul>
 <p>Du kannst auch eine heruntergeladene <code>.rpm</code>-Datei im Dateimanager mit Zypp Desk öffnen. Bevor etwas
-installiert wird, sagt es dir, wer sie signiert hat, was sie braucht und was sie ersetzen würde. Eine
-<code>.rpm</code>-Datei zu installieren fragt jedes Mal nach dem Administratorpasswort, auch zum Simulieren.</p>
+installiert wird, sagt es dir, wer sie signiert hat, was sie braucht und was sie ersetzen würde. Um eine
+<code>.rpm</code>-Datei zu installieren, ist das Administratorpasswort nötig, auch zum Simulieren.</p>
 <h3>Programme, die für Fedora gemacht sind</h3>
 <p>Manche <code>.rpm</code>-Dateien sind für Fedora gemacht und verlangen Dinge unter ihren Fedora-Namen. Wenn
 openSUSE dasselbe unter einem anderen Namen hat, zeigt dir Zypp Desk die Liste (Fedora-Name, openSUSE-Name, warum)
@@ -440,8 +449,8 @@ seinen Fingerabdruck und zeigt, wem er gehört, bevor etwas vorbereitet wird. Ve
 aus einer Quelle kommt, der du vertraust: Mit einem Schlüssel kann sein Besitzer alles auf deinem Computer
 installieren. Ein orangefarbener Streifen sagt, wenn einige Schlüssel zu keiner Quelle gehören, die du hast;
 <b>Ansehen …</b> erklärt, was es bedeutet, sie zu löschen.</p>
-<p><b>Dienste</b> sind Listen von Paketquellen, die jemand anderes pflegt (openSUSE pflegt die von Tumbleweed). Eine
-Paketquelle, einen Dienst oder einen Schlüssel hinzuzufügen fragt jedes Mal nach dem Administratorpasswort.</p>
+<p><b>Dienste</b> sind Listen von Paketquellen, die jemand anderes pflegt (openSUSE pflegt die von Tumbleweed). Um
+eine Paketquelle, einen Dienst oder einen Schlüssel hinzuzufügen, ist das Administratorpasswort nötig.</p>
 
 <!-- topic: system | Sprachen und Paketsperren -->
 <h2>Sprachen und Paketsperren</h2>
@@ -565,13 +574,13 @@ gefragt. Hast du noch keinen Schlüssel, erstellt Zypp Desk zuerst einen (<code>
 öffne den SSH-Port in der Firewall des Heimnetzes.</li>
 </ul>
 <p>Ein Fenster für einen anderen Computer hat oben einen blauen Streifen mit seinem Namen, den auch die Titelleiste
-zeigt. Alles, was du dort tust, geschieht auf dem anderen Computer, und die Fragen sagen das, zum Beispiel
-<b>Diese Änderung an IdeaPad vornehmen?</b> Braucht eine Änderung das Administratorpasswort, fragt Zypp Desk selbst
-nach dem Root-Passwort des anderen Computers, weil dich von dort sonst niemand fragen kann. Es wird verschlüsselt
-über SSH übertragen, und Zypp Desk speichert es nicht. Es wird jedes Mal gefragt, wenn du dort Änderungen machst,
-und nie gemerkt; die Befehle eines <b>Jetzt ausführen …</b> gehen zusammen, also wird einmal gefragt. Eine Datei
-dieses Computers, die eine Änderung braucht (ein Schlüssel, eine <code>.rpm</code>-Datei), wird vorher dorthin
-kopiert.</p>
+zeigt. Alles, was du dort tust, geschieht auf dem anderen Computer, und die Fragen sagen das, zum Beispiel <b>Diese
+Änderung an IdeaPad vornehmen?</b> Braucht eine Änderung das Administratorpasswort, fragt Zypp Desk selbst nach dem
+Root-Passwort des anderen Computers, weil dich von dort sonst niemand fragen kann. Es wird verschlüsselt über SSH
+übertragen, und Zypp Desk speichert es nicht. Wie auf diesem Computer wird einmal danach gefragt, bis du jenes
+Fenster schließt; mit <b>Jedes Mal, wenn es nötig ist</b> (siehe „Das Administratorpasswort“) jedes Mal, wenn du
+dort Änderungen machst. Eine Datei dieses Computers, die eine Änderung braucht (ein Schlüssel, eine
+<code>.rpm</code>-Datei), wird vorher dorthin kopiert.</p>
 <p><b>Verbindung trennen</b> oder <b>Zurück zu diesem Computer</b> im blauen Streifen beendet sie. Das Trennen
 ändert auf keinem der beiden Computer etwas; gibt es vorbereitete Änderungen, die nicht ausgeführt wurden, fragt
 Zypp Desk zuerst.</p>
@@ -736,18 +745,18 @@ Neues gibt. Wurden sie vor weniger als zehn Minuten gefragt, zählt es mit den L
 installiert nie etwas von selbst.</p>
 <p>Damit die Anzahl aktuell bleibt, hat Zypp Desk einen Timer, der die Paketquellen alle sechs Stunden neu lädt. Er
 ist anfangs <b>ausgeschaltet</b>: Schalte ihn in den <a href="page:settings">Einstellungen</a> ein, auf der Karte
-<b>Benachrichtigungen</b>, mit <b>Die Listen alle sechs Stunden auffrischen</b> (das fragt nach dem
-Administratorpasswort). Auf dieser Karte schaltest du auch das Symbol aus oder änderst, wie oft es zählt, legst
-fest, ob Firmware mitgezählt wird, und findest den großen Hinweis am Ende einer Änderung. Mit eingeschaltetem Timer
-lädt <b>Aktualisierungen vorab herunterladen</b> auf der Karte <b>Downloads</b> außerdem die nächste Aktualisierung
-vorab herunter, aber nur, wenn der Computer am Strom ist und keine getaktete Verbindung benutzt (etwa einen
-Handy-Hotspot).</p>
+<b>Benachrichtigungen</b>, mit <b>Die Listen alle sechs Stunden auffrischen</b> (du wirst vorher gefragt, und das
+Administratorpasswort ist nötig). Auf dieser Karte schaltest du auch das Symbol aus oder änderst, wie oft es zählt,
+legst fest, ob Firmware mitgezählt wird, und findest den großen Hinweis am Ende einer Änderung. Mit eingeschaltetem
+Timer lädt <b>Aktualisierungen vorab herunterladen</b> auf der Karte <b>Downloads</b> außerdem die nächste
+Aktualisierung vorab herunter, aber nur, wenn der Computer am Strom ist und keine getaktete Verbindung benutzt
+(etwa einen Handy-Hotspot).</p>
 <p>Die Einstellungen haben eine Karte für jede Art von Option, und jede Option ist nur dort: <b>Die Routine</b>,
-<b>Benachrichtigungen</b>, <b>Installieren und entfernen</b> (empfohlene Pakete, Lizenzen, welches Programm
-<code>.rpm</code>-Dateien öffnet, Bildschirmfotos und Bewertungen), <b>Downloads</b>, <b>Das Terminal</b>,
-<b>Ein anderer Computer</b> und <b>Für Experten</b>, wo <b>zypp.conf ändern …</b> einige Einstellungen von zypper
-in einfachen Worten zeigt (wie viele Kernel behalten werden, Verbindungen pro Download …). Die Suche von
-<a href="page:home">Was möchtest du tun?</a> findet die Optionen auch, mit ihrem Schalter.</p>
+<b>Administratorpasswort</b>, <b>Benachrichtigungen</b>, <b>Installieren und entfernen</b> (empfohlene Pakete,
+Lizenzen, welches Programm <code>.rpm</code>-Dateien öffnet, Bildschirmfotos und Bewertungen), <b>Downloads</b>,
+<b>Das Terminal</b>, <b>Ein anderer Computer</b> und <b>Für Experten</b>, wo <b>zypp.conf ändern …</b> einige
+Einstellungen von zypper in einfachen Worten zeigt (wie viele Kernel behalten werden, Verbindungen pro Download …).
+Die Suche von <a href="page:home">Was möchtest du tun?</a> findet die Optionen auch, mit ihrem Schalter.</p>
 <p>Zypp Desk spricht Englisch, Katalanisch, Spanisch, Deutsch und Französisch. Wenn du es in deine Sprache
 übersetzen möchtest, sieh dir
 <a href="https://github.com/jordirelats/zypp-desk/blob/main/TRANSLATING.md">TRANSLATING.md</a> an.</p>
@@ -757,10 +766,12 @@ in einfachen Worten zeigt (wie viele Kernel behalten werden, Verbindungen pro Do
 <h3>Programme mit eigenem Installer</h3>
 <p>Manche Programme sind weder RPM-Pakete noch Flatpak-Apps: Sie werden mit einem eigenen Installer installiert
 (einer <code>.sh</code>- oder <code>.run</code>-Datei oder einem <code>.tgz</code>-Archiv mit einem
-Installationsskript darin). zypper kennt sie nicht, deshalb aktualisiert sie niemand.
-<a href="page:scripts">Eigene Installer</a> (unter Programme › <b>Mehr</b>) findet sie in deinem persönlichen
-Ordner, in <code>/opt</code> und <code>/usr/local</code> sowie unter den Menüeinträgen, die zu keinem Paket
-gehören, und sagt dir, wo jedes liegt und wie viel Platz es belegt. Auf dieser Seite läuft nichts als
+Installationsskript darin). zypper kennt sie nicht, deshalb aktualisiert sie niemand. <a href="page:scripts">Eigene
+Installer</a> (unter Programme › <b>Mehr</b>) findet sie in deinem persönlichen Ordner, in <code>/opt</code> und
+<code>/usr/local</code> sowie unter den Menüeinträgen, die zu keinem Paket gehören, und sagt dir, wo jedes liegt
+und wie viel Platz es belegt. Es findet auch Befehle und Ordner ohne Menüeintrag, die jemand von Hand dorthin
+kopiert hat (in <code>~/bin</code>, <code>~/.local/bin</code> oder <code>/usr/local/bin</code>), mit dem, was
+jeweils dazugehört, zum Beispiel einer Bibliothek, die nur dieser Befehl benutzt. Auf dieser Seite läuft nichts als
 Administrator.</p>
 <ul>
 <li><b>Deinstallieren …</b> führt das eigene Deinstallationsprogramm des Programms aus, falls es eines hat, unter
@@ -787,12 +798,12 @@ der genaue Befehl, der ausgeführt wird. Du kannst auch eine Zeile wie in einem 
 <ul>
 <li>Befehle, die nur lesen (Suchen, Informationen, die Listen der Paketquellen, Pakete oder Sperren …), laufen
 unter deinem Benutzerkonto, ohne Passwort, und ihre Ausgabe erscheint im Terminal.</li>
-<li>Befehle, die das System ändern, fragen zuerst in Worten nach und dann nach dem Administratorpasswort, jedes
-Mal. Sie laufen immer mit <code>-n</code>: Hier kann niemand zypper antworten, deshalb nimmt es seine
-Standardantworten. Ein Entfernen und <code>verify</code> werden vor der Frage simuliert, damit sie sagen kann, was
-sonst noch wegfallen oder dazukommen würde. Wenn ein Befehl einen Probelauf hat, zeigt
-<b>Diesen Befehl simulieren</b>, was er tun würde. Installationen, Entfernungen, Sperren, Sprachen und Änderungen an
-Paketquellen lassen sich auch mit den anderen vorbereiten, mit <b>Diesen Befehl vorbereiten</b>.</li>
+<li>Befehle, die das System ändern, fragen zuerst in Worten nach und brauchen das Administratorpasswort. Sie laufen
+immer mit <code>-n</code>: Hier kann niemand zypper antworten, deshalb nimmt es seine Standardantworten. Ein
+Entfernen und <code>verify</code> werden vor der Frage simuliert, damit sie sagen kann, was sonst noch wegfallen
+oder dazukommen würde. Wenn ein Befehl einen Probelauf hat, zeigt <b>Diesen Befehl simulieren</b>, was er tun
+würde. Installationen, Entfernungen, Sperren, Sprachen und Änderungen an Paketquellen lassen sich auch mit den
+anderen vorbereiten, mit <b>Diesen Befehl vorbereiten</b>.</li>
 <li>Manche Zeilen werden abgelehnt, bevor irgendetwas läuft, und die Meldung sagt, warum: mehr als ein Befehl auf
 einmal (<code>;</code>, <code>|</code>, <code>&gt;</code>), alles, was nicht zypper ist, <code>zypper shell</code>
 und Optionen, die zypper auf andere Ordner lenken oder von sich aus Schlüsseln vertrauen (<code>--root</code>,
