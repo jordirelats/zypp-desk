@@ -55,6 +55,9 @@ DEFAULTS = {
     "migrate_folder": "",
     # the screenshots and ratings on a program's card in Applications (pages/appinfo.py)
     "app_media": True,
+    # the administrator password (adminsession.py): "window" once, until the window closes; "idle" the same, but it
+    # closes after 15 minutes without changes; "each" every time it is needed, as polkit says
+    "admin_session": "window",
     # the computers you connected to (remote.py)
     "remote_computers": [],
     # the folder where "Download…" of a package card last saved a file

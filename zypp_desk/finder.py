@@ -19,7 +19,7 @@ import re
 import time
 import unicodedata
 
-from . import host
+from . import adminsession, host
 from .i18n import _
 from .i18n import _ as _tr  # (the tables are read with it: a test can give them another language)
 from .i18n import ngettext
@@ -638,7 +638,8 @@ ACTIONS = {
                        command=lambda ctx: _routine_text(ctx)),
     "update_sim": dict(now=_go_then("updates", "simulate_everything"), now_label=lambda: _("Simulate the update…"),
                        command=lambda ctx: _routine_text(ctx),
-                       note=lambda: _("It asks for the administrator password, and nothing changes.")),
+                       note=lambda: _("Nothing changes.") if adminsession.is_open() else
+                       _("It asks for the administrator password, and nothing changes.")),
     "update_parts": dict(now=_go_then("updates", "update_in_parts"), now_label=lambda: _("Update in parts…"),
                          green=True, opens=True, command=lambda ctx: _routine_text(ctx)),
     "refresh": dict(now=_go_then("updates", "refresh_and_look"), now_label=lambda: _("Refresh the repositories"),

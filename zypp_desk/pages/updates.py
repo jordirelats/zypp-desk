@@ -29,8 +29,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFoc
                                QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
                                QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import (appicons, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast, heaps, host,
-               mirrors, problemgroups, question, repostate, routine, unneeded, updatejob, websources, zyppconf)
+from .. import (adminsession, appicons, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast, heaps,
+               host, mirrors, problemgroups, question, repostate, routine, unneeded, updatejob, websources, zyppconf)
 from ..i18n import _, dots, ngettext
 from ..txqueue import Action
 from ..runner import PKEXEC_CANCELLED, Step, helper_version
@@ -3138,7 +3138,8 @@ class UpdatesPage(Page):
         self.dup_cmd.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.dup_cmd.setStyleSheet("color: palette(placeholder-text);")
         dl.addWidget(self.dup_cmd)
-        self.sim_lbl = muted(_("It asks for the administrator password. Programs from the web are not in it."), dlg)
+        self.sim_lbl = muted(_("Programs from the web are not in it.") if adminsession.is_open() else
+                             _("It asks for the administrator password. Programs from the web are not in it."), dlg)
         self.sim_lbl.setToolTip(_("zypper needs root even to simulate, and it does not know a program from the web "
                                   "until its file is downloaded."))
         dl.addWidget(self.sim_lbl)

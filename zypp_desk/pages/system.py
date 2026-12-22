@@ -1023,7 +1023,7 @@ class SettingsPage(Page):
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
         from .settings_cards import (AnotherCard, DownloadsCard, ExpertsCard, InstallCard, NotificationsCard,
-                                     TerminalCard)
+                                     PasswordCard, TerminalCard)
         from .settings_parts import CardGrid, pill, small
         from .settings_routine import RoutineCard
         # a window that looks after another computer (host.py): the tray icon, its notifications, the timer, the
@@ -1038,6 +1038,7 @@ class SettingsPage(Page):
         self.notify_card = NotificationsCard(ctx, here, self.grid)
         self.notify = self.notify_card if here else None  # the tray's part: None from afar
         self.install = InstallCard(ctx, here, self.grid)
+        self.password_card = PasswordCard(ctx, self.grid)
         self.downloads = DownloadsCard(ctx, self.grid) if here else None
         self.mirrors_card = self.downloads  # (the name of 1.3.1)
         self.terminal_card = TerminalCard(ctx, self.grid)
@@ -1046,8 +1047,8 @@ class SettingsPage(Page):
         self.zconf = self.experts.zconf
         self.media_card = self.install.media_row
         self.rpm = self.install.rpm_row
-        for card in (self.notify_card, self.install, self.downloads, self.terminal_card, self.another,
-                     self.experts):
+        for card in (self.password_card, self.notify_card, self.install, self.downloads, self.terminal_card,
+                     self.another, self.experts):
             if card is not None:
                 self.grid.add(card)
         lay.addWidget(self.grid)
@@ -1055,8 +1056,8 @@ class SettingsPage(Page):
 
         # the header: a pill per card, and at the right that each option is only here
         self.places = [(self.routine_card, _("The routine"))] + [
-            (c, c.title_text) for c in (self.notify_card, self.install, self.downloads, self.terminal_card,
-                                        self.another, self.experts) if c is not None]
+            (c, c.title_text) for c in (self.password_card, self.notify_card, self.install, self.downloads,
+                                        self.terminal_card, self.another, self.experts) if c is not None]
         self.pills = [pill(text, _("Shows the card “{card}”.").format(card=text), lambda _c=False, w=card:
                            self.show_card(w), self) for card, text in self.places]
         self.only_here = small(muted(_("Each option is only here"), self, wrap=False))

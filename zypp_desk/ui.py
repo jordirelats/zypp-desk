@@ -117,6 +117,16 @@ def tool(text, icon_name=None, slot=None, parent=None):
     return b
 
 
+def white_pixmap(ic, px):
+    """An icon painted white, for a coloured background."""
+    pm = ic.pixmap(px, px)
+    p = QPainter(pm)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    p.fillRect(pm.rect(), Qt.GlobalColor.white)
+    p.end()
+    return pm
+
+
 class ElidedLabel(QLabel):
     """One line that gives way with "…" when there is no room, instead of making the window wider: a command of an
     update in parts, with hundreds of package names, made the window as wide as two screens. The whole text is in

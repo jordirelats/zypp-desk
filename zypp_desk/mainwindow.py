@@ -14,9 +14,11 @@ from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import (APP_NAME, VERSION, appicons, backend, finished, host, operations, pkagent, protect, question,
+from . import (APP_NAME, VERSION, adminsession, appicons, backend, finished, host, operations, pkagent, protect,
+               question,
                repostate, websources)
 from .i18n import _, ngettext
+from .pages.adminband import AdminBand
 from .pages.apps import AppsPage
 from .pages.computer import ComputerPage
 from .pages.flatpak import FlatpakPage
@@ -39,7 +41,7 @@ from .pages.system import MaintenancePage, ServicesPage, SettingsPage
 from .pages.updates import UpdatesPage
 from .pages.websources import WebSourcesPage
 from .pages.workstrip import WorkStrip
-from .runner import Runner, helper_path, helper_version
+from .runner import SESSION_HELPER, Runner, helper_at_least, helper_path, helper_version
 from .settings import Settings
 from .simulation import (SimulationDialog, locked_out, merge_results, parse_dry_run, summary_lines,
                          why_not_simulated)
@@ -592,6 +594,9 @@ class MainWindow(QMainWindow):
         self.remote_band = remotepage.RemoteBand(self, central) if self.remote_mode else None
         if self.remote_band is not None:
             rv.addWidget(self.remote_band)
+        # the administrator is open (adminsession.py): a red band, and a red frame round the window
+        self.admin_band = AdminBand(self, central)
+        rv.addWidget(self.admin_band)
         rv.addWidget(self.statusline)
         rv.addWidget(header)
         # while something runs: what it does, its phases and how long, also with the terminal hidden; at the top,
@@ -618,6 +623,9 @@ class MainWindow(QMainWindow):
         self.runner.note.connect(self._note)
         self.runner.finished.connect(self._finished)
         self.runner.password_needed.connect(self._remote_password)
+        self.runner.admin_changed.connect(self._admin_changed)
+        self._admin_was = False
+        self.apply_admin_mode()
         self.queue.changed.connect(self._queue_changed)
         self._queue_changed()
         QShortcut(QKeySequence("Ctrl+F"), self, activated=lambda: (self.go("programs"),
@@ -834,7 +842,7 @@ class MainWindow(QMainWindow):
         regions = [(self.topbar, True)]
         if self.remote_band is not None:
             regions.append((self.remote_band, True))
-        regions += [(self.header, True), (self.workstrip, False), (self.op_band, False)]
+        regions += [(self.admin_band, True), (self.header, True), (self.workstrip, False), (self.op_band, False)]
         wrap = self._wrap.get(self._current)
         if wrap is not None:
             regions.append((wrap, False))
@@ -852,6 +860,7 @@ class MainWindow(QMainWindow):
         top = [(self.topbar, True)]
         if self.remote_band is not None:
             top.append((self.remote_band, True))
+        top.append((self.admin_band, True))
         page = [(self.header, True), (self.workstrip, False), (self.op_band, False)]
         wrap = self._wrap.get(self._current)
         if wrap is not None:
@@ -1402,6 +1411,7 @@ class MainWindow(QMainWindow):
                 self._idle_title = None
             self._queue_changed()  # the queue may have changed while it ran
             self.update_status()  # the status line says how the computer is again, not "Working…"
+        self.admin_band.look()
 
     def _work_progress(self, what, status, _fraction):
         """The work strip, once a second: the progress in the window's title (seen from the task bar and from
@@ -1409,7 +1419,7 @@ class MainWindow(QMainWindow):
         if not self.working():
             return
         if self._idle_title is None:
-            self._idle_title = self.windowTitle()
+            self._idle_title = self._title
         parts = [APP_NAME, self.computer if self.remote_mode == "ssh" else None, what]
         self.setWindowTitle(" — ".join(p for p in parts if p))
         self.statusline.set_chip(self.status_lbl, self.frame.BLUE, status)
@@ -1731,6 +1741,8 @@ class MainWindow(QMainWindow):
         if any(a.kind == "firmware" for a in acts):
             warnings.append(_("Keep the computer plugged in and do not turn it off while the firmware is updated."))
         password = any(s.root or (s.program in ("flatpak", "fwupdmgr") and "--user" not in s.args) for s in steps)
+        if password and not any(s.root for s in steps):
+            password = "own"  # fwupd asks for it itself: the administrator (adminsession.py) has nothing to do
         # how many times: each call of the helper that asks every time (trust.py; root steps next to each other go
         # together, runner.batch_end), and once for the usual changes, which polkit then remembers a few minutes. On
         # another computer, every call of the helper asks.
@@ -1759,6 +1771,7 @@ class MainWindow(QMainWindow):
                 lead=_("Zypp Desk will do this, in this order:") if len(items) > 1 else _("Zypp Desk will do this:"),
                 items=items, extra=extra, means=" ".join(means), warning="\n⚠ ".join(warnings) or None,
                 commands_=[s.display() for s in steps], password=password, help_topic="queue",
+                password_note=question.firmware_note(steps) if password != "own" else None,
                 commands_title=ngettext("The command it will use on {computer}:",
                                         "The commands it will use on {computer}, in this order:",
                                         len(steps)).format(computer=pc),
@@ -1772,7 +1785,8 @@ class MainWindow(QMainWindow):
             window_title=_("Do it now"),
             lead=_("Zypp Desk will do this, in this order:") if len(items) > 1 else _("Zypp Desk will do this:"),
             items=items, extra=extra, means=" ".join(means), warning="\n⚠ ".join(warnings) or None,
-            commands_=[s.display() for s in steps], password=password, help_topic="queue", password_text=password_text)
+            commands_=[s.display() for s in steps], password=password, help_topic="queue", password_text=password_text,
+            password_note=question.firmware_note(steps) if password != "own" else None)
 
     def apply_only(self, actions, title, phase=None, on_done=None):
         """Do these changes now, and only these: what else is prepared in the bar stays there. The window that says
@@ -1995,6 +2009,46 @@ class MainWindow(QMainWindow):
                                                   "the zypp-desk package on both computers.").format(
                 computer=self.computer, theirs=version or _("older than 0.4.1"), ours=VERSION))
 
+        self.apply_admin_mode(version or "")
+
+    # ------------------------------------------------ the administrator session (adminsession.py)
+    def setWindowTitle(self, text):
+        """The title of the window, which also says that the administrator is open (seen from the task bar)."""
+        self._title = text
+        super().setWindowTitle(f"{text} — {_('ADMINISTRATOR')}" if adminsession.is_open() else text)
+
+    def apply_admin_mode(self, version=None):
+        """What Settings says about the administrator password, when the helper knows it. version: the helper's, when
+        already read (another computer's; until then the runner looks at it before the first change). A session that
+        is open closes: the new way starts with the next change."""
+        adminsession.STATE.computer = self.computer if self.remote_mode == "ssh" else None
+        mode = self.settings.get("admin_session", "window")
+        there = self.remote_mode == "ssh"
+        if (not there or version is not None) and not helper_at_least(helper_path(), SESSION_HELPER, version):
+            mode = "each"
+        changed = mode != adminsession.STATE.mode
+        adminsession.set_mode(mode)
+        if changed:
+            self.runner.close_admin()
+
+    def close_admin(self):
+        """The button of the red band."""
+        if not self.working():
+            self.runner.close_admin()
+
+    def _admin_changed(self):
+        on = adminsession.is_open()
+        self.admin_band.refresh()
+        if on == self._admin_was:
+            return
+        self._admin_was = on
+        self.setWindowTitle(self._title)
+        if on:
+            self.terminal.view.note(_("Administrator open: from now on, {until}.").format(
+                until=adminsession.until_words()), "info")
+        else:
+            self.terminal.view.note(_("Administrator closed: the next change asks for the password again."), "info")
+
     def _root_commands(self):
         """The commands of this run that need the password (the one running and the next ones)."""
         if not self.runner.busy:
@@ -2090,6 +2144,7 @@ class MainWindow(QMainWindow):
             ev.ignore()
             return
         self._agent_off = True
+        self.runner.close_admin()
         if self.pkagent is not None:
             self.pkagent.stop()
         if self.remote_mode == "ssh":

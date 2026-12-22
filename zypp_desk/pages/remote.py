@@ -16,7 +16,7 @@ from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QLineEdit, QMenu, QRadioButton, QSizePolicy, QVBoxLayout, QWidget)
 
-from .. import VERSION, host, question, remote, tasks
+from .. import VERSION, adminsession, host, question, remote, tasks
 from ..i18n import _, dots
 from ..ui import button, icon, mono
 
@@ -817,6 +817,15 @@ def _password_question(win, title, label, lead, info, commands, commands_title, 
         dlg.deleteLater()
 
 
+def _session_words():
+    """What the password opens, when it is the administrator session's (adminsession.py); "" when it is only for the
+    commands shown."""
+    if adminsession.STATE.mode == "each":
+        return ""
+    return _("It is asked once: {until}. Until then, its changes go without asking.").format(
+        until=adminsession.until_words())
+
+
 def ask_password(win, prompt, commands, computer):
     """The password of the other computer (maqueta D of 02/12/2026). Returns the password, or None (cancelled)."""
     shown = prompt.strip()
@@ -826,10 +835,13 @@ def ask_password(win, prompt, commands, computer):
         win, _("Root password of {computer}").format(computer=computer), shown,
         _("To make these changes on {computer} you have to be its administrator. You are working on it from "
           "afar, and its desktop cannot ask you: Zypp Desk asks instead.").format(computer=computer),
+        _("It travels encrypted over SSH, and Zypp Desk does not keep it anywhere.") + " " + _session_words()
+        if _session_words() else
         _("It travels encrypted over SSH, and Zypp Desk does not keep it anywhere. From another computer it is "
           "asked each time Zypp Desk makes changes there, and not remembered: polkit only remembers it for the person "
           "sitting at the computer."),
-        commands, _("For these commands, on {computer}:").format(computer=computer),
+        commands, (_("It starts with these commands, on {computer}:") if _session_words() else
+                   _("For these commands, on {computer}:")).format(computer=computer),
         _("Checks the password on {computer} and runs the commands shown.").format(computer=computer))
 
 
@@ -861,6 +873,9 @@ def ask_password_here(win, prompt, user, desktop, commands, computer):
     return _password_question(
         win, title, shown, lead,
         _("It goes straight to the system (polkit), which grants the permissions on this computer, and Zypp Desk "
+          "does not keep it anywhere.") + " " + _session_words() if _session_words() else
+        _("It goes straight to the system (polkit), which grants the permissions on this computer, and Zypp Desk "
           "does not keep it anywhere. For 5 minutes polkit does not ask for it again; for keys, new repositories "
           "and other changes that need your trust it asks each time."),
-        commands, _("For these commands:"), _("Checks the password and runs the commands shown."))
+        commands, _("It starts with these commands:") if _session_words() else _("For these commands:"),
+        _("Checks the password and runs the commands shown."))

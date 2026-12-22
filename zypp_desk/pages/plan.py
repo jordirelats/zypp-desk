@@ -237,7 +237,7 @@ class PlanDialog(question.Question):
         title = plan["sim_title"] if simulated else plan["title"]
         super().__init__(
             parent, title, icon_name=ICONS[plan["kind"]], lead=plan["lead"], items=items, width=690,
-            password=plan.get("password", True),
+            password=plan.get("password", True), password_note=plan.get("password_note"),
             buttons=[("no", _("Close") if simulated or plan.get("never") else _("Not yet"), False,
                       _("Nothing changes."))] + (
                 [] if plan.get("never") else
@@ -639,7 +639,7 @@ def update_plan(job, simulated=False):
             "The other one stays as it is until the next whole update.",
             "The other {n} stay as they are until the next whole update.", rest).format(n=_n(rest)),
         commands=[_short_command(st) for st in steps],
-        password=any(st.root for st in steps) or bool(job.web),
+        password=any(st.root for st in steps) or bool(job.web), password_note=question.firmware_note(steps),
         room=job.room if split is not None else None, ways=ways, pick=job.pick,
         no_figures=not job.zypper)  # only Flatpak apps, firmware or the web: zypper has nothing to count
 

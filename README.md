@@ -71,8 +71,9 @@ The window has a **Help** section (F1) in English, Catalan, Spanish, German and 
   lines folded and a filter for warnings and errors.
 - **Prepared changes.** The buttons that install, remove, lock or add something only prepare the
   change: it waits in a green bar at the bottom of the window, always in sight, where it can be
-  taken out, simulated (`--dry-run`) and done when you press “Do it now…”, with the password asked
-  for as few times as possible. “Stop now” stops it, and “Undo…” prepares the opposite.
+  taken out, simulated (`--dry-run`) and done when you press “Do it now…”. The administrator
+  password is asked once, at the first change, and the window is marked in red until you close it
+  or close the administrator (or choose in Settings to be asked each time). “Stop now” stops it, and “Undo…” prepares the opposite.
 - **Routines.** Write your update routine the way you type it, for example
   `zypper -v ref ; zypper -v dup -d -l && zypper -v dup ; flatpak update -y`, and run it with one
   click, step by step.
@@ -154,7 +155,7 @@ of subcommands and refuses options that point zypper at another root, configurat
 directory. Besides zypper it only does a few fixed things: snapper's list, status, undo and
 rollback; importing a signing key (after checking its fingerprint again, from a clean copy) and
 removing one; writing `/etc/zypp/zypp.conf.d/50-zypp-desk.conf`; and switching the
-`/etc/zypp-desk/download-ahead` flag, and turning the refresh timer on or off. There are three
+`/etc/zypp-desk/download-ahead` flag, and turning the refresh timer on or off. There are four
 polkit actions. pkexec picks one by the program and its first argument
 (`org.freedesktop.policykit.exec.argv1`):
 
@@ -162,6 +163,7 @@ polkit actions. pkexec picks one by the program and its first argument
 | --- | --- | --- |
 | `io.github.jordirelats.ZyppDesk.run` | `zypp-desk-helper run …` | remembered a few minutes for the user at the computer (`auth_admin_keep`); every time from afar or from an inactive session. Only the usual changes: for each zypper subcommand a strict list of options, and package names that zypper cannot read as a file or an address |
 | `io.github.jordirelats.ZyppDesk.trust` | `zypp-desk-helper trust …` | every time: everything else, such as importing a signing key, adding a repository or a service, installing an RPM file, lowering signature checks, moving Leap to a newer release, undoing a snapshot, or a command written by hand in Expert |
+| `io.github.jordirelats.ZyppDesk.session` | `zypp-desk-helper session …` | once, and never remembered for another one: the helper stays open and takes the commands of the window one by one, each with the same checks as `run` or `trust`. It closes with the window, with the red band's button or, if you choose so, after 15 minutes without changes |
 | `io.github.jordirelats.ZyppDesk.check` | `zypp-desk-check-now` | none for the user at the computer, nobody else: it only starts `zypp-desk-check.service`, which refreshes the lists (at most once every ten minutes) |
 
 zypper never reads a file where you can still change it: the window names each file a step uses
@@ -170,7 +172,13 @@ of root's (`/var/cache/zypp-desk`), checks the copy and gives zypper the copy. T
 repository in a folder of yours (a "local folder"): zypper reads its packages there, as it does with
 `sudo zypper`, and only their signature protects them.
 
-Root changes made one after the other go to the helper together, with one password, when one of
+The administrator session is the default. The window is still yours, not root's: only the helper is,
+and it takes its commands from an unnamed socket that no other program can open (it refuses a pipe).
+While it is open there is a red band and a red frame round the window, every question says that the
+password will not be asked, and each command is written in the journal. Settings › Administrator
+password goes back to a password each time.
+
+Without a session, root changes made one after the other go to the helper together, with one password, when one of
 them would ask every time (or on another computer, where every call asks): adding a signing key, a
 repository and a package asks once.
 

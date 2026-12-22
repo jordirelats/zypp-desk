@@ -8,7 +8,7 @@
 # /usr/libexec/zypp-desk on Tumbleweed, Slowroll and Leap 16, where runner.HELPER_PATHS looks first
 %define helperdir %{_libexecdir}/%{name}
 Name:           zypp-desk
-Version:        2.2.2
+Version:        2.3.0
 Release:        0
 Summary:        Every zypper feature in a window
 License:        GPL-3.0-or-later
@@ -95,7 +95,8 @@ EOF
 chmod 0755 %{buildroot}%{_bindir}/%{name}
 
 # the root helper and its polkit actions: "zypp-desk-helper run" (the usual changes: the password remembered a
-# few minutes, only at the computer), "zypp-desk-helper trust" (everything else: the password every time) and
+# few minutes, only at the computer), "zypp-desk-helper trust" (everything else: the password every time),
+# "zypp-desk-helper session" (stays open for the window that started it: the password once, every time one opens) and
 # "Look for new updates" (only starts zypp-desk-check.service: no password at the computer, nobody else); the
 # helper copies the user's files into /var/cache/zypp-desk, which it makes (0700) when it needs it
 install -D -m 0755 helper/%{name}-helper %{buildroot}%{helperdir}/%{name}-helper

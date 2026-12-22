@@ -1,5 +1,6 @@
 zypp_desk/__init__.py
 zypp_desk/__main__.py
+zypp_desk/adminsession.py
 zypp_desk/app.py
 zypp_desk/appicons.py
 zypp_desk/appimages.py
@@ -33,6 +34,7 @@ zypp_desk/mirrors.py
 zypp_desk/online.py
 zypp_desk/operations.py
 zypp_desk/pages/__init__.py
+zypp_desk/pages/adminband.py
 zypp_desk/pages/appinfo.py
 zypp_desk/pages/apps.py
 zypp_desk/pages/bridges.py

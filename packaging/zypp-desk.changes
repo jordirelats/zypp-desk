@@ -1,4 +1,21 @@
 -------------------------------------------------------------------
+Tue Dec 22 09:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.3.0: the administrator password once, until the window closes
+  * The first change opens the administrator: the helper stays
+    open and takes the commands of the window one by one, with the
+    same checks as before; the window is still the user's. New
+    polkit action io.github.jordirelats.ZyppDesk.session
+    (auth_admin, never kept)
+  * While it is open: a red band with the button that closes it, a
+    red frame round the window, "ADMINISTRATOR" in its title, and
+    every question says that the password will not be asked
+  * Settings > Administrator password: until the window closes,
+    until 15 minutes without changes, or each time, as before
+  * Also for another computer (over SSH)
+  * Each command is written in the journal
+
+-------------------------------------------------------------------
 Thu Dec 17 16:10:45 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.2.2: Programs with their own installer, also what was copied

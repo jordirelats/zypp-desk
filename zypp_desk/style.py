@@ -16,6 +16,7 @@ BLUE = "#1d99f3"
 BLUE_DARK = "#0a5c99"
 ORANGE = "#f67400"
 RED = "#da4453"
+ROOT_RED = "#c0392b"  # the administrator is open (white on it: 5.4 to 1)
 PURPLE = "#9b59b6"
 
 # The selected row of every list and table, and the row under the mouse: the soft green of the icon, the same in

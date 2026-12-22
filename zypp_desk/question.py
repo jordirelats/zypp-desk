@@ -17,10 +17,11 @@ from PySide6.QtGui import QColor, QGuiApplication, QIcon
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
                                QToolTip, QVBoxLayout, QWidget)
 
+from . import adminsession
 from .i18n import _
-from .style import BLUE, GREEN, ORANGE, RED
+from .style import BLUE, GREEN, ORANGE, RED, ROOT_RED
 from .ui import icon as theme_icon
-from .ui import mono, stop_only_if_it_scrolls
+from .ui import mono, stop_only_if_it_scrolls, white_pixmap
 
 GREY = "#7f8c8d"
 
@@ -237,15 +238,49 @@ def commands(cmds, title=None):
     return f
 
 
+def password_row(text=None, note=None, session=True):
+    """The line under a question that changes the computer: whether it will ask for the password, and for how long. With
+    the administrator open it is as marked as the window (pages/adminband.py). text: whose password, when each change
+    asks (another computer's); note: something more to know; session=False: not through Zypp Desk's administrator."""
+    foot = adminsession.footer() if session else None
+    marked = foot is not None and adminsession.is_open()
+    f = QFrame()
+    h = QHBoxLayout(f)
+    h.setSpacing(8)
+    h.setContentsMargins(*((10, 7, 10, 7) if marked else (0, 0, 0, 0)))
+    lock = QLabel()
+    ic = theme_icon("object-unlocked", "unlock") if marked else theme_icon("dialog-password", "lock", "object-locked")
+    lock.setPixmap(white_pixmap(ic, 18) if marked else ic.pixmap(18, 18))
+    h.addWidget(lock)
+    words = foot or text or _("It will ask for the administrator password.")
+    lbl = label(f"{words} {note}" if note else words, small=True, muted=not marked, bold=marked)
+    if marked:
+        f.setObjectName("rootfoot")
+        f.setStyleSheet(f"QFrame#rootfoot {{ background: {ROOT_RED}; border-radius: 6px; }}"
+                        "QFrame#rootfoot QLabel { color: white; }")
+    h.addWidget(lbl, 1)
+    f.words = lbl
+    return f
+
+
+def firmware_note(steps):
+    """fwupd asks for its password itself, also while the administrator is open."""
+    if adminsession.STATE.mode != "each" and any(s.program == "fwupdmgr" for s in steps):
+        return _("The firmware asks for it itself.")
+    return None
+
+
 class Question(QDialog):
     """The question. buttons: a list of (key, text, primary) or (key, text, primary, tooltip); exec() returns the key
     of the button pressed (None when the window is closed). The default (Enter) is the first button that is not
-    primary. queue=True: the answer only prepares changes (the bar at the bottom), so it is not green (green is kept
+    primary. password: what password_row says under it ("own": the program that runs asks for it itself, not Zypp
+    Desk). queue=True: the answer only prepares changes (the bar at the bottom), so it is not green (green is kept
     for what changes the computer now); Enter still goes to the first button that is not primary."""
 
     def __init__(self, parent, title, *, window_title=None, icon_name="system-software-update", lead=None,
                  items=(), means=None, warning=None, extra=(), commands_=None, commands_title=None, password=True,
-                 buttons=None, width=660, help_topic=None, queue=False, password_text=None):
+                 buttons=None, width=660, help_topic=None, queue=False, password_text=None,
+                 password_note=None):
         super().__init__(parent)
         self.setWindowTitle(window_title or title)
         self.setModal(True)
@@ -296,15 +331,8 @@ class Question(QDialog):
         outer.addWidget(scroll, 1)
 
         if password:
-            ph = QHBoxLayout()
-            ph.setSpacing(8)
-            lock = QLabel()
-            lock.setPixmap(theme_icon("dialog-password", "lock", "object-locked").pixmap(18, 18))
-            ph.addWidget(lock)
-            # password_text: whose password, when it is another computer's (a window that looks after it)
-            ph.addWidget(label(password_text or _("It will ask for the administrator password."), small=True,
-                               muted=True), 1)
-            outer.addLayout(ph)
+            self.password_row = password_row(password_text, password_note, session=password != "own")
+            outer.addWidget(self.password_row)
 
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)

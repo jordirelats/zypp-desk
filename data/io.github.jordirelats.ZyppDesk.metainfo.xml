@@ -77,6 +77,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.3.0" date="2026-12-22">
+      <description>
+        <p>The administrator password is asked once, at the first change, and not again until you close the window.
+          While the administrator is open, the window is marked in red, with a button that closes it. In Settings you
+          can also choose that it closes after 15 minutes without changes, or to be asked each time, as before.</p>
+      </description>
+    </release>
     <release version="2.2.2" date="2026-12-17">
       <description>
         <p>Programs with their own installer also shows what was copied into place by hand: loose commands of

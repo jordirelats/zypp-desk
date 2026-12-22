@@ -10,10 +10,11 @@ test of the servers (as before)."""
 
 import shiboken6
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QRadioButton,
+                               QScrollArea, QVBoxLayout, QWidget)
 
-from .. import VERSION, mirrors, question, tray, zyppconf
+from .. import VERSION, adminsession, mirrors, question, tray, zyppconf
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..style import ORANGE
@@ -582,6 +583,53 @@ class TerminalCard(SettingsCard):
         self._hook()
         _quietly(self.sw_show, self.ctx.settings.get("show_terminal", True))
         _quietly(self.sw_fold, self.ctx.settings.get("fold_repeated_lines", True))
+
+
+# ================================================================== The administrator password
+class PasswordCard(SettingsCard):
+    """Once, until the window closes (adminsession.py); once, until some minutes go by without changes; or each time it
+    is needed, as polkit says."""
+
+    def __init__(self, ctx, parent=None):
+        super().__init__(pgettext("settings", "Administrator password"), "dialog-password", parent)
+        self.ctx = ctx
+        self.group = QButtonGroup(self)
+        self.radios = {}
+        n = adminsession.IDLE_S // 60
+        for key, title, sub in (
+                ("window", _("Once, until you close the window"),
+                 _("like YaST: asked at the first change; then the changes go without asking")),
+                ("idle", ngettext("Once, until {n} minute without changes", "Once, until {n} minutes without changes",
+                                  n).format(n=n),
+                 _("the same, but it closes by itself if you leave the window open")),
+                ("each", _("Each time it is needed"),
+                 _("remembered 5 minutes for the usual changes; a key, a new repository or an .rpm file always ask"))):
+            rb = QRadioButton(self)
+            rb.setToolTip(_("From the next change on. If the administrator is open, it closes."))
+            self.group.addButton(rb)
+            self.radios[key] = rb
+            row = OptionRow(title, sub, [rb], parent=self)
+            lay = row.layout()  # the round button at the left, as in the other lists of choices
+            lay.removeWidget(rb)
+            lay.insertWidget(0, rb, 0, Qt.AlignmentFlag.AlignTop)
+            self.add(row)
+        self.reload()
+        for key, rb in self.radios.items():
+            rb.toggled.connect(lambda on, k=key: on and self._chosen(k))
+
+    def reload(self):
+        now = self.ctx.settings.get("admin_session", "window")
+        rb = self.radios.get(now, self.radios["window"])
+        for b in self.radios.values():
+            b.blockSignals(True)
+        rb.setChecked(True)
+        for b in self.radios.values():
+            b.blockSignals(False)
+
+    def _chosen(self, key):
+        self.ctx.settings["admin_session"] = key
+        self.ctx.settings.save()
+        self.ctx.apply_admin_mode()
 
 
 # ================================================================== Another computer
