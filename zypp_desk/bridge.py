@@ -37,6 +37,7 @@ from . import backend, host, rpmwrite
 from .backend import ENV_C, ZYPPER_SLOTS
 from .i18n import _, ngettext
 from .localrpm import SENSE_EQUAL, SENSE_GREATER, SENSE_LESS, SENSE_RPMLIB, op_text, satisfies
+from .websources import rpm_on_file
 
 PREFIX = "zypp-desk-bridge-"
 VENDOR = "Zypp Desk"
@@ -133,8 +134,7 @@ def system_of(info):
 
 def file_list(path):
     """Every path the .rpm file installs (folders too). The file is read here, where it is."""
-    p = subprocess.run(["rpm", "-qp", "--nosignature", "--nodigest", "--qf", "[%{FILENAMES}\n]", "--", path],
-                       capture_output=True, env=ENV_C, timeout=TIMEOUT)
+    p = rpm_on_file(["-qp", "--nosignature", "--nodigest", "--qf", "[%{FILENAMES}\n]"], path, timeout=TIMEOUT)
     if p.returncode != 0:
         return []
     return [ln for ln in p.stdout.decode("utf-8", "replace").splitlines() if ln.startswith("/")]

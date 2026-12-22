@@ -366,12 +366,13 @@ def _has_documents(folder):
 
 
 def showable(path):
-    """A path that can be shown and written in a command as it is: no line breaks, and a name that is text."""
+    """A path that can be shown and written in a command as it is: no line breaks or other control characters (nor the
+    invisible ones that turn the text around), and a name that is text."""
     try:
         str(path).encode("utf-8")
     except UnicodeEncodeError:
         return False
-    return "\n" not in str(path)
+    return not any(unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") for c in str(path))
 
 
 def program_folder(dir_path, places):
@@ -1344,7 +1345,7 @@ def system_commands(program, places):
     libs = False
     for w in program.get("with", []):  # what goes with it (loose.py)
         x = w["path"]
-        if _under(x, places.home) or not os.path.lexists(x) or (folder and _under(x, folder)):
+        if not showable(x) or _under(x, places.home) or not os.path.lexists(x) or (folder and _under(x, folder)):
             continue
         whole = os.path.isdir(x) and not os.path.islink(x)
         cmds.append(f"sudo rm {'-r ' if whole else ''}-- {shlex.quote(x)}")

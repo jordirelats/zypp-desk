@@ -86,9 +86,9 @@ def _rpm(args):
     return host.run(["rpm", *args], capture_output=True, text=True, env=ENV_C, errors="replace")
 
 
-def _rpm_file(args):
+def _rpm_file(args, path):
     """rpm about the file itself, here (where the file is)."""
-    return subprocess.run(["rpm", *args], capture_output=True, text=True, env=ENV_C, errors="replace")
+    return websources.rpm_on_file(args, path, text=True, errors="replace")
 
 
 def _text(raw: bytes):
@@ -103,8 +103,7 @@ def _text(raw: bytes):
 def _header(path):
     """The fields of the file's header (no signature or digest check here: read_rpm does those itself)."""
     # bytes, decoded field by field (_text): one package can mix UTF-8 and Latin-1 fields
-    p = subprocess.run(["rpm", "-qp", "--nosignature", "--nodigest", "--qf", _QF, "--", path], capture_output=True,
-                       env=ENV_C)
+    p = websources.rpm_on_file(["-qp", "--nosignature", "--nodigest", "--qf", _QF], path)
     if p.returncode != 0 or not p.stdout.startswith(b"name\t"):
         return None
     h = {"requires": [], "provides": [], "sigs": []}
@@ -130,7 +129,7 @@ def _header(path):
             h[key] = v if isinstance(v, str) else ""
         else:
             break
-    p = _rpm_file(["-qp", "--nosignature", "--nodigest", "--qf", _QF_SIG, "--", path])
+    p = _rpm_file(["-qp", "--nosignature", "--nodigest", "--qf", _QF_SIG], path)
     if p.returncode == 0:
         h["sigs"] = [ln for ln in p.stdout.splitlines() if ln.strip() and ln.strip() != "(none)"]
     return h
@@ -460,7 +459,7 @@ def read_rpm(path):
     info["keyid"] = _long_keyid(head["sigs"]) or (signer or (sig[6:] if sig.startswith("nokey:") else "")).upper()
     if sig == "verified":
         info["signer_name"] = key_name(signer or info["keyid"])
-    info["digests_ok"] = _rpm_file(["-K", "--nosignature", "--", path]).returncode == 0
+    info["digests_ok"] = _rpm_file(["-K", "--nosignature"], path).returncode == 0
 
     inst = installed_versions(info["name"]) if info["name"] else []
     info["installed"] = inst

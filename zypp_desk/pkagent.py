@@ -15,11 +15,13 @@ ask_password and ask_password_here), and writes the answer back. The password go
 through that terminal and is never written anywhere.
 """
 
+import fcntl
 import os
 import re
 import shutil
 import signal
 import subprocess
+import termios
 
 from PySide6.QtCore import QObject, QSocketNotifier, QTimer, Signal
 
@@ -132,6 +134,7 @@ class TtyAgent(QObject):
         self.proc = None
         self.master = None
         self.notifier = None
+        self.registered = None  # (its notifier, the pipe, the terminal's other end) until pkttyagent is registered
         self.buf = ""
         self.context = []
         self.waiting = False  # a question is shown and not answered yet
@@ -147,20 +150,25 @@ class TtyAgent(QObject):
             self.failed.emit("pkttyagent")
             return False
         master, slave = os.openpty()
+        told, tell = os.pipe()
         # English, no colours: the window reads what it says
         env = dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE="", TERM="dumb", NO_COLOR="1")
         try:
             # setsid --ctty: a session of its own whose controlling terminal is the pseudo-terminal (pkttyagent
             # opens /dev/tty); --process: only for this window's process. Not --fallback: with it, polkit asks the
             # session's own agent first when there is one (tested 02/12/2026: Plasma's dialog came up)
-            self.proc = subprocess.Popen([setsid, "--ctty", exe, "--process", str(os.getpid())],
-                                         stdin=slave, stdout=slave, stderr=slave, env=env, close_fds=True)
+            self.proc = subprocess.Popen([setsid, "--ctty", exe, "--notify-fd", str(tell), "--process",
+                                          str(os.getpid())], stdin=slave, stdout=slave, stderr=slave, env=env,
+                                         close_fds=True, pass_fds=(tell,))
         except OSError as e:
-            os.close(master)
-            os.close(slave)
+            for fd in (master, slave, told, tell):
+                os.close(fd)
             self.failed.emit(str(e))
             return False
-        os.close(slave)
+        os.close(tell)
+        n = QSocketNotifier(told, QSocketNotifier.Type.Read, self)
+        n.activated.connect(self._registered)
+        self.registered = (n, told, slave)
         os.set_blocking(master, False)
         self.master = master
         self.buf = ""
@@ -170,12 +178,30 @@ class TtyAgent(QObject):
         self.notifier.activated.connect(self._read)
         return True
 
+    def _registered(self):
+        """pkttyagent has the terminal open and is registered (or it ended): no other program can open the terminal
+        from now on (EBUSY). Until here any program of the same user could, as with the terminal of a sudo, and one
+        that had it open already keeps it: only the desktop's own agent, which has no terminal, is better."""
+        if self.registered is None:
+            return
+        n, told, slave = self.registered
+        self.registered = None
+        n.setEnabled(False)
+        n.deleteLater()
+        try:
+            fcntl.ioctl(slave, termios.TIOCEXCL)
+        except OSError:
+            pass
+        os.close(told)
+        os.close(slave)
+
     def stop(self):
         """When the window closes."""
         self._stopping = True
         self._kill()
 
     def _kill(self):
+        self._registered()
         if self.notifier is not None:
             self.notifier.setEnabled(False)
             self.notifier.deleteLater()

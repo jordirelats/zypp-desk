@@ -573,9 +573,8 @@ def web_folders(settings=None, sources=None):
 def _file_signers(path):
     """Key IDs in an RPM file's header signature (only the header is read: fast even for big files). A file of this
     computer, read by this computer's rpm."""
-    p = subprocess.run(["rpm", "-qp", "--nosignature", "--nodigest", "--qf",
-                        "%{RSAHEADER:pgpsig}|%{DSAHEADER:pgpsig}", "--", str(path)],
-                       capture_output=True, text=True, env=ENV_C, timeout=60)
+    p = websources.rpm_on_file(["-qp", "--nosignature", "--nodigest", "--qf", "%{RSAHEADER:pgpsig}|%{DSAHEADER:pgpsig}"], path,
+                    text=True, errors="replace", timeout=60)
     return _signature_ids(p.stdout) if p.returncode == 0 else set()
 
 

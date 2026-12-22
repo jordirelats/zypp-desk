@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import threading
@@ -641,9 +642,28 @@ def _same_site(host, page_host):
     return host == page_host or host.endswith("." + page_host) or page_host.endswith("." + host)
 
 
+def rpm_on_file(args, path, **kw):
+    """rpm about a package file of this computer. rpm gets the open file (/proc/self/fd/N), not its name: rpm expands
+    [ ] { } * ? in a name as a shell does ("tool[1].rpm" would be read from "tool1.rpm", the file next to it), and
+    prints the name among its answers. --nomanifest: a text file with the names of other packages is not one."""
+    fd = -1
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK | os.O_NOCTTY)
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(_("This is not a file."))
+        only = ["--nomanifest"] if "-qp" in args else []  # rpm -K has no manifests, nor the option
+        return subprocess.run(["rpm", *args, *only, "--", f"/proc/self/fd/{fd}"], capture_output=True, env=ENV_C,
+                              pass_fds=(fd,), **kw)
+    except OSError as e:
+        empty = "" if kw.get("text") else b""
+        return subprocess.CompletedProcess(args, 1, empty, str(e) if kw.get("text") else str(e).encode())
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
 def _rpm_header(path):
-    p = subprocess.run(["rpm", "-qp", "--qf", "%{NAME}\t%{VERSION}\t%{RELEASE}\t%{ARCH}", "--", str(path)],
-                       capture_output=True, text=True, env=ENV_C)
+    p = rpm_on_file(["-qp", "--qf", "%{NAME}\t%{VERSION}\t%{RELEASE}\t%{ARCH}"], path, text=True, errors="replace")
     f = p.stdout.strip().split("\t") if p.returncode == 0 else []
     if len(f) != 4:
         return {"name": "", "version": "", "release": "", "arch": ""}
@@ -761,17 +781,24 @@ def place(path, source):
     return str(final)
 
 
+_SIGNED_RE = re.compile(r"signature, key (?:ID |fingerprint: )(\w+): (OK|NOKEY)$", re.I)
+
+
 def signature_of_file(path, with_signer=False):
     """'verified', 'nokey:<key id>', 'bad' or 'unsigned' — from rpm -K. With with_signer, also the key id that
     signed it (when rpm verified it), so that each source can remember its key."""
-    p = subprocess.run(["rpm", "-Kv", "--", str(path)], capture_output=True, text=True, env=ENV_C)
-    out = p.stdout + p.stderr
-    ok = re.search(r"Signature, key ID (\w+): OK", out)
-    if p.returncode == 0 and ok and "BAD" not in out:
-        result, signer = "verified", ok.group(1).lower()
-    elif m := re.search(r"Signature, key ID (\w+): NOKEY", out):
+    p = rpm_on_file(["-Kv"], path, text=True, errors="replace")
+    # one line for each check, indented (the first line is the name of the file, not a check)
+    checks = [ln.strip() for ln in (p.stdout + p.stderr).splitlines() if ln.startswith("    ")]
+    sigs = [ln for ln in checks if "signature" in ln.lower()]
+    said = [m for ln in sigs if (m := _SIGNED_RE.search(ln))]
+    ok = [m for m in said if m.group(2) == "OK"]
+    if p.returncode == 0 and ok and len(ok) == len(sigs):
+        result, signer = "verified", ok[0].group(1).lower()
+    elif not any(ln.endswith("BAD") or ": BAD" in ln for ln in checks) and (
+            m := next((m for m in said if m.group(2) == "NOKEY"), None)):
         result, signer = "nokey:" + m.group(1), None
-    elif "Signature" in out:
+    elif sigs:
         result, signer = "bad", None
     else:
         result, signer = "unsigned", None

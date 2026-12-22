@@ -26,6 +26,7 @@ from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signa
 
 from . import HELPER_PATHS, adminsession, host, tasks, trust
 from .i18n import _, user_lang
+from .sockproc import SocketProcess
 
 SUCCESS = {0, 100, 101, 102, 103, 106, 107}
 # The helper's first line on a terminal (another computer): after it, no output is taken for polkit's question.
@@ -679,13 +680,16 @@ class Runner(QObject):
         st.state = "running"
         st.output = ""
         self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
-        self.proc = QProcess(self)
-        self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        if host.is_remote():  # ssh: polkit's question there is answered through its input
+            self.proc = SocketProcess(self)
+        else:
+            self.proc = QProcess(self)
+            self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         # Nobody can type into the child. zypper reads its answers from the terminal, and without one it gives
         # up ("cannot read input", exit 4): every zypper step that can ask a question must carry -n (the queue
         # and the routines add it). The null device only makes sure nothing waits for ever.
         # A root step keeps a pipe: the helper reads "stop" there ("Stop now") and gives zypper /dev/null itself.
-        # A step on the other computer keeps one too: it is its terminal there (the password, "stop", Ctrl+C).
+        # The input of a step on the other computer is its terminal there (the password, "stop", Ctrl+C).
         self._tty = False
         if not st.root and not host.is_remote():
             self.proc.setStandardInputFile(QProcess.nullDevice())

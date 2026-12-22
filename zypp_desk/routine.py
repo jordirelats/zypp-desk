@@ -24,7 +24,7 @@ distro.kind(). Any other system, or one not known yet, gets what Tumbleweed gets
 
 import shlex
 
-from . import distro, host
+from . import distro, host, trust
 from .i18n import _
 from .runner import Step
 
@@ -144,7 +144,13 @@ def _make_step(words, cond):
             if "--no-unreported-check" not in args:  # else --assume-yes says yes to sending update reports
                 args.append("--no-unreported-check")
     # '&&' as in a shell: only exit code 0 goes on (and zypper's 102 and 103, which are not errors: info_exit)
-    return Step(words[0], args, cond=cond, strict=True)
+    step = Step(words[0], args, cond=cond, strict=True)
+    # The routine is a file of the user's that "Update everything" runs without looking at each command: only what the
+    # helper takes as a usual change (trust.py), never a file, a repository or lowered signature checks.
+    if trust.needed(step):
+        raise RoutineError(_("A routine only takes the usual changes. Run this command in Expert: {cmd}").format(
+            cmd=" ".join([words[0], *args])))
+    return step
 
 
 # Two exit codes of zypper that a shell's '&&' would stop at, though zypper did its work ('man zypper', EXIT CODES):
