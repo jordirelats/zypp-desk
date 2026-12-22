@@ -33,35 +33,35 @@
   <screenshots>
     <screenshot type="default">
       <caption>What do you want to do? The start of the window and its search, with the places at the top</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/8cbba9b694e819f554f1f7960d3edc447fd7e694/docs/screenshots/home.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/home.png</image>
     </screenshot>
     <screenshot>
       <caption>One search for programs, tasks and packages, with the card of the one you choose</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/8cbba9b694e819f554f1f7960d3edc447fd7e694/docs/screenshots/search.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/search.png</image>
     </screenshot>
     <screenshot>
       <caption>Programs: what you have and what you search, with the changes prepared in the bar at the bottom</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/8cbba9b694e819f554f1f7960d3edc447fd7e694/docs/screenshots/programs.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/programs.png</image>
     </screenshot>
     <screenshot>
       <caption>Updates: one button updates what is ticked, the other simulates it</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/8cbba9b694e819f554f1f7960d3edc447fd7e694/docs/screenshots/updates.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/updates.png</image>
     </screenshot>
     <screenshot>
       <caption>What an update will do, in steps and figures, before it changes anything</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/8cbba9b694e819f554f1f7960d3edc447fd7e694/docs/screenshots/ask.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/ask.png</image>
     </screenshot>
     <screenshot>
       <caption>Discover programs by theme, with ratings, screenshots and where to install them from</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/8cbba9b694e819f554f1f7960d3edc447fd7e694/docs/screenshots/discover.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/discover.png</image>
     </screenshot>
     <screenshot>
       <caption>Look after another computer at home through SSH</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/8cbba9b694e819f554f1f7960d3edc447fd7e694/docs/screenshots/remote.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/remote.png</image>
     </screenshot>
     <screenshot>
       <caption>The administrator password is asked once, and the window is in red while root mode is open</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/8cbba9b694e819f554f1f7960d3edc447fd7e694/docs/screenshots/admin.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/admin.png</image>
     </screenshot>
   </screenshots>
   <launchable type="desktop-id">io.github.jordirelats.ZyppDesk.desktop</launchable>
