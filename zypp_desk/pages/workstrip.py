@@ -1101,6 +1101,7 @@ class WorkStrip(QFrame):
         self._plan = None  # [names] given by a page (set_plan)
         self._plan_at = 0
         self._plan_t0 = None
+        self._look = None  # something looked for outside the runner: dict(n, total, note), see look()
         self._map = []  # the phase of each step of the run (None: the plan's phase in progress when it starts)
         self._t0 = 0.0
         self._last_out = 0.0
@@ -1179,6 +1180,7 @@ class WorkStrip(QFrame):
         one of the names fills that phase and makes it the one in progress; any other step counts in the phase in
         progress (plan_at). title: the job in words, over the boxes. more: it is the same job, whose boxes are known
         better now (how many parts): its time goes on."""
+        self._look = None  # a job takes the band
         more = more and self._plan is not None and self._plan_t0 is not None
         self._plan = list(names) or None  # (updatejob.PhaseName: with a short name for a narrow window)
         self.job = title
@@ -1209,10 +1211,39 @@ class WorkStrip(QFrame):
         else:
             self._gone()
 
+    # ------------------------------------------------ something that is not a run
+    def look(self, names, title):
+        """Something that a service does, not the runner ("Look for new updates"): the same band, with these boxes.
+        look_at() says how far it is and look_over() ends it. False while something runs, which has the band."""
+        if self.active:
+            return False
+        self.set_plan(names, title=title)
+        self.begin([])
+        self._look = dict(n=0, total=0, note="")
+        self._changed(now=True)
+        return True
+
+    def look_at(self, index, n=0, total=0, note=""):
+        """At this box; n of total in it (0: not known); note: the line under the boxes, in orange."""
+        if self._look is not None:
+            self._look = dict(n=n, total=total, note=note)
+            self._set_quiet(note, True)
+            self.plan_at(index)
+
+    def look_over(self):
+        if self._look is not None:
+            self._look = None
+            self.active = False
+            for t in (self._clock, self._anim, self._show_timer, self._dirty):
+                t.stop()
+            self.clear_plan()
+
     # ------------------------------------------------ MainWindow
     def begin(self, steps, title=""):
         """A run starts (it shows after SHOW_AFTER_MS, if it is still running). When it is the next run of a job whose
         band is there, it stays there: the page under it does not jump."""
+        if self._look is not None:  # what was being looked for goes on without the band
+            self.look_over()
         stays = self._plan is not None and self._shown and not self.isHidden()
         self._gap_timer.stop()
         self.active = True
@@ -1408,7 +1439,16 @@ class WorkStrip(QFrame):
                 ph.state = "pending"
             if ph.state == "running" and running is None:
                 running = j
-                if ks and cur in ks:
+                if self._look is not None:
+                    n, total = self._look["n"], self._look["total"]
+                    if total:
+                        ph.frac = ph.overall = self._last_frac[j] = min(1.0, n / total)
+                        ph.count = _("{n} of {total}").format(n=number(n), total=number(total))
+                        ph.doing, ph.widest = (_("refreshing {n} of {total}").format(n=number(x), total=number(total))
+                                               for x in (n, total))
+                    else:
+                        ph.doing = ph.widest = pgettext("phase box", "looking…")
+                elif ks and cur in ks:
                     pos = ks.index(cur)
                     f, shown = self.meter.fraction(), self.meter.shown_fraction()
                     if shown is not None:
@@ -1438,6 +1478,8 @@ class WorkStrip(QFrame):
     def _activity_text(self, with_count):
         if self.waiting:
             return self.waiting
+        if self._look is not None:
+            return self.job
         cur = self._current_index()
         if cur < 0:
             return _("Getting ready…")
@@ -1523,8 +1565,8 @@ class WorkStrip(QFrame):
             ph = self.phases[running]
             frac = self._last_frac.get(running, 0.0)
         overall = (done + frac) / n if n else 0.0
-        if self.waiting:
-            what = self.waiting
+        if self.waiting or self._look is not None:
+            what = self.waiting or self.job
         elif self._current_index() < 0:
             what = _("Getting ready…")
         elif self._waits_for_password(self._current_index()):
@@ -1546,7 +1588,8 @@ class WorkStrip(QFrame):
         now = time.monotonic()
         quiet_for = now - self._last_out
         cur = self._current_index()
-        self._quiet_text(quiet_for, cur, now)
+        if self._look is None:
+            self._quiet_text(quiet_for, cur, now)
         self._refresh(emit=True)
 
     def _quiet_text(self, quiet_for, cur, now):

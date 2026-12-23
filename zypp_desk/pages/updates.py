@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFoc
 
 from .. import (adminsession, appicons, asking, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast, heaps,
                host, mirrors, problemgroups, question, repostate, routine, unneeded, updatejob, websources, zyppconf)
-from ..i18n import _, dots, ngettext
+from ..i18n import _, dots, ngettext, pgettext
 from ..txqueue import Action
 from ..runner import PKEXEC_CANCELLED, Step, helper_version
 from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, problems_key, summary_lines,
@@ -2614,7 +2614,7 @@ class UpdatesPage(Page):
 
     def load_updates(self):
         self.tw_band.look_again()  # the new Tumbleweed: zypper only when something changed; the network kept a while
-        self._say(self._looking_text())
+        self._say(_("Looking…") if self._progress is None else "")
         # the last answers stay on screen until the new ones arrive
         if not hasattr(self, "up_found"):
             self.up_found = {"repo": None, "flatpak": None, "web": None, "firmware": None}
@@ -2696,8 +2696,12 @@ class UpdatesPage(Page):
             self._look_with_password()
         else:
             self._progress = asking.Progress()
+            if self._strip() is not None:
+                self._strip().look([updatejob.refresh_name(), pgettext("phase", "Make the list")],
+                                   _("Looking for updates…"))
             self._progress_timer.start()
             self._say_progress()
+            self._say("")  # the band says it
             run_async(tray.refresh_now, on_done=self._looked)
 
     def _looked(self, res, err):
@@ -2719,32 +2723,35 @@ class UpdatesPage(Page):
                      self._look_ends("asked" if ok else "failed", "" if ok else _("look at the terminal")))
 
     def _say_progress(self):
-        """What "Look for new updates" is doing, every second: a line that never changes looks as if it had stopped."""
-        if self._look is None or self._progress is None:
+        """How far "Look for new updates" is, every second, in the band where any work shows (under the title of the
+        page, on every page): something that never changes looks as if it had stopped."""
+        band, p = self._strip(), self._progress
+        if self._look is None or p is None:
             self._progress_timer.stop()
             self._progress = None
-            if self._asking:
+            if band is not None:
+                band.look_over()
+            if self._asking:  # with a password: what zypper writes says it
                 self._say(_("Asking the repositories for what is new…"))
-        elif self._asking:
-            self._say(self._progress.line())
-        elif self.up_pending:
-            self._say(self._looking_text())
-
-    def _looking_text(self):
-        """While the list looks; after the repositories have answered, with the time since the button was pressed."""
-        since = " · " + asking.duration(self._progress.seconds()) if self._progress is not None else ""
-        return _("Looking…") + since
+        elif band is not None:
+            n = p.count() if self._asking else None
+            slow = p.slow() if n is not None else 0
+            band.look_at(0 if self._asking else 1, n or 0, p.total if n is not None else 0, "" if not slow else
+                         _("No other repository has answered for {time}: one of them is slow. It is still being waited "
+                           "for.").format(time=asking.duration(slow)))
 
     def _look_ends(self, state, why):
         self._asking = False
         if self._look is not None:
             self._look.update(state=state, why=why)
+        self._say_progress()
         self.load_updates()  # also when they did not answer: Flatpak and the web are asked now
         self._plan_labels()
 
     def _tell_look(self, rows):
         """The list is whole again: what "Look for new updates" has found."""
         look, self._look, self._progress = self._look, None, None
+        self._say_progress()
         text = look_answer(look["before"], rows, look["unknown"], problem=bool(self.up_errors or look["why"]))
         if look["why"]:
             text = (_("Could not ask the repositories for what is new: {why}. These are the lists from the last refresh.")
@@ -2764,6 +2771,7 @@ class UpdatesPage(Page):
         self._look_said = ""
         if not answered and self._look is not None:
             self._look = self._progress = None
+            self._say_progress()
             self._plan_labels()
 
     def _rows_now(self):
@@ -2912,7 +2920,7 @@ class UpdatesPage(Page):
                                   flatpak_ids=[u.get("application") for u in (f["flatpak"] or [])], run=None)
         errors = [f"{k}: {v[:80]}" for k, v in self.up_errors.items()]
         if busy:
-            text = self._looking_text()
+            text = _("Looking…") if self._progress is None else ""  # (the band says it)
         elif total:
             text = ""  # the green number next to the title says it (a line less: the list keeps its room)
             self.up_count.setToolTip(ngettext("{n} update waiting.", "{n} updates waiting.", total).format(n=total))
@@ -2923,9 +2931,8 @@ class UpdatesPage(Page):
             text = (text + "  " + _("(could not look: {error})").format(error="; ".join(errors))).strip()
         self._show_looked()
         if self._asking:
-            self._say_progress()
-        else:
-            self._say(text)
+            text = _("Asking the repositories for what is new…") if self._progress is None else ""
+        self._say(text)
         self._total = total
         self._tw_words()
         self._counted_last["run"] = total  # "Update everything (97)…" on the Home page: every row

@@ -5,7 +5,7 @@ They are asked by a service that runs as root (zypp-desk-check.service) and says
 seconds, but one repository that is slow to answer keeps it waiting for minutes, and then a line that never changes
 looks as if the program had stopped. zypper asks one repository after another and touches the index of each one that
 answers (backend.repo_refresh_times), which everyone may read: that is what is counted here, on this computer only.
-Used by the page of Updates and by the tray icon; without the widgets, so that the tray stays small."""
+Used by the band of the window (workstrip.look) and by the tray icon; without the widgets, so that the tray stays small."""
 
 import time
 
@@ -49,6 +49,11 @@ class Progress:
             self.answered, self._moved = n, time.monotonic()
         return self.answered
 
+    def slow(self):
+        """For how long nobody else has answered (seconds), when that is long; else 0."""
+        quiet = time.monotonic() - self._moved
+        return quiet if self.answered < self.total and quiet >= SLOW_S else 0
+
     def line(self):
         n, time_text = self.count(), duration(self.seconds())
         if n is None:
@@ -56,6 +61,6 @@ class Progress:
         text = ngettext("Asking the repositories for what is new: {n} of {total} has answered",
                         "Asking the repositories for what is new: {n} of {total} have answered", self.total).format(
             n=n, total=self.total) + " · " + time_text
-        if n < self.total and time.monotonic() - self._moved >= SLOW_S:
+        if self.slow():
             text += " · " + _("one is slow to answer")
         return text
