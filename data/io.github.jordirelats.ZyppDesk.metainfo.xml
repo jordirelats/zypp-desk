@@ -81,6 +81,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.4.5" date="2026-12-23">
+      <description>
+        <p>"Simulate the update" is seen from the click to its result, and it is faster: the repositories are not asked
+          again when they have just answered, and the figures take a quarter of the time.</p>
+      </description>
+    </release>
     <release version="2.4.4" date="2026-12-23">
       <description>
         <p>"Look for new updates" shows how it goes, in the band under the title of the page: how many repositories have

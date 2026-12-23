@@ -1,4 +1,16 @@
 -------------------------------------------------------------------
+Wed Dec 23 15:29:11 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.4.5: "Simulate the update" is seen until its result, and faster
+  * The band stays while the figures are worked out, the page says
+    that the result opens in a window, and the window says that it is
+    that result. Nothing else can be pressed meanwhile
+  * The figures of an update take a quarter of the time, and the
+    repositories are not asked again when they have just answered
+  * A green button that cannot be pressed no longer looks as if it
+    could
+
+-------------------------------------------------------------------
 Wed Dec 23 13:19:35 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.4.4: "Look for new updates" shows how it goes
