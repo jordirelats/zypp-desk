@@ -524,6 +524,17 @@ def _check_page(source):
     return _check_url(link, source["page"])
 
 
+def forget():
+    """What the web said in the last ten minutes is not used any more: the next check() asks again."""
+    _memo.clear()
+
+
+def no_file_text(version):
+    """What a program whose new version has no file for this computer says, wherever it shows."""
+    return _("Version {version} is out, but its file for this computer is not there yet. The authors often add it a "
+             "little later: look again in a while.").format(version=version or "?")
+
+
 def check(source, force=False):
     """Look for the latest version. Returns a dict with what was found (never downloads).
 
@@ -547,14 +558,19 @@ def check(source, force=False):
             found = _check_page(source)
         else:
             raise ValueError(_("Unknown kind of source: {kind}").format(kind=kind))
-        _memo[key] = (time.monotonic(), dict(found))
+        if found.get("url"):  # a release whose file is not there yet: it may be there in a minute, so look again
+            _memo[key] = (time.monotonic(), dict(found))
     inst = installed_version(source["package"])
     inst_v = inst.split("-")[0] if inst else None
     found["installed"] = inst
     if found.get("manual"):
         found["newer"] = False
     elif found.get("version"):
-        found["newer"] = bool(inst_v and vercmp(found["version"], inst_v) > 0)
+        newer = bool(inst_v and vercmp(found["version"], inst_v) > 0)
+        # announced, but none of its files is for this computer: the authors often add them some minutes later (or
+        # they changed its name). It cannot be installed, so it does not count as an update; the pages say it
+        found["no_file"] = bool(not found.get("url") and (newer or not inst_v))
+        found["newer"] = newer and not found["no_file"]
     else:
         found["newer"] = None
         fp = found.get("fingerprint")

@@ -29,6 +29,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 
 if __name__ == "__main__":  # the child: python3 -I forecast.py
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -57,16 +58,42 @@ def figures(kind, names=(), args=(), settings=None, locks=None, clean=True):
                locks=[dict(name=lk.get("name") or "", type=lk.get("type") or "package", spec=lk.get("spec") or "")
                       for lk in locks or []],
                auto_deps=list(settings.get("auto_deps") or []), promised=unneeded.promised(settings))
+    now = []  # what zypper itself does not need now: asked at the same time (a thread)
+    look = threading.Thread(target=lambda: now.append(_unneeded_now()), daemon=True)
+    if ask["clean"] and kind in CLEANS:
+        look.start()
     try:
         r = subprocess.run([sys.executable, "-I", os.path.abspath(__file__)], input=json.dumps(ask), text=True,
                            capture_output=True, timeout=TIMEOUT_S)
         out = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+    if out and out.get("clean"):
+        look.join(TIMEOUT_S)
+        out["clean"] = believable(out["clean"], out.get("clean_now") or [], now[0] if now else None)
     if out and out.get("clean"):  # protected apps: only the window's settings know them
         keep = set(protect.protected_rpms(settings, [n for n, _v in out["clean"]]))
         out["clean"] = [x for x in out["clean"] if x[0] not in keep]
     return out
+
+
+CLEANS = ("dup", "update-all", "update")  # what ends by removing what nothing needs any more
+
+
+def _unneeded_now():
+    try:
+        return unneeded.zypper_unneeded()
+    except Exception:  # noqa: BLE001 - not known: believable() is then more careful
+        return None
+
+
+def believable(clean, ours, zyppers):
+    """Of what this computation says that will be left over (clean: [[name, version]]), what the removal at the end can
+    really take: it asks zypper, which knows reasons to keep a package that are not in the packages themselves. What
+    the same computation says of the computer as it is now (ours: names), and zypper does not (zyppers: its names, or
+    None when they are not known), would be announced at every update and never removed (23/12/2026: rpm-plugin-ima)."""
+    wrong = set(ours) - set(zyppers or [])
+    return [x for x in clean if x[0] not in wrong]
 
 
 # ------------------------------------------------------------------ the child
@@ -180,13 +207,18 @@ def child(ask, solv, pool=None):
         more = dict(needed=sorted(needed & set(gone)), auto=sorted(auto & set(gone)),
                     sizes={n: sum(x.lookup_num(solv.SOLVABLE_INSTALLSIZE) or 0 for x in olds)
                            for n, olds in gone.items()})
-    clean = []
-    if ask["clean"] and ask["kind"] in ("dup", "update-all", "update"):
+    clean, clean_now = [], []
+    if ask["clean"] and ask["kind"] in CLEANS:
         after = kept + incoming
         auto = unneeded.autoinstalled() | set(ask["auto_deps"]) | set(ask["promised"]) | {x[0] for x in new}
         clean = [[s.name, s.evr] for s in unneeded.left_over(solv, pool, after, auto, locks)]
+        if clean:  # the same, of the computer as it is now, without the old libraries zypper never counts: believable()
+            in_repos = {s.name for s in pool.solvables_iter() if s.repo is not None and s.repo.name != "@System"}
+            there = [s for s in system.solvables if package(s)]
+            old = {s.name for s in unneeded.orphan_libraries(solv, there, in_repos)}
+            clean_now = sorted({s.name for s in unneeded.left_over(solv, pool, there, auto, locks)} - old)
     return dict(ok=True, problems=[], new=sorted(new), changed=sorted(changed), removed=sorted(removed),
-                clean=sorted(clean), stuck=stuck, download=sum(_to_download(solv, s) for s in incoming),
+                clean=sorted(clean), clean_now=clean_now, stuck=stuck, download=sum(_to_download(solv, s) for s in incoming),
                 disk=1024 * int(tr.calc_installsizechange()), kernel=kernel, restart=bool(restart or kernel),
                 lists=backend.repos_refreshed_at() or 0, **more)
 

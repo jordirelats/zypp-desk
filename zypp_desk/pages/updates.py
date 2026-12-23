@@ -891,7 +891,7 @@ class UpdateDelegate(QStyledItemDelegate):
         small = QFont(option.font)
         small.setPointSizeF(option.font.pointSizeF() * 0.85)
         sfm = QFontMetrics(small)
-        pill = row["where"] if not row.get("error") else _("could not check")
+        pill = row["where"] if not row.get("error") else self.page.why_not(row)
         pill = sfm.elidedText(pill, Qt.TextElideMode.ElideMiddle, 230)
         pw = sfm.horizontalAdvance(pill) + 18
         # where it comes from, in the colours of every page (sources_data.origin_color); firmware has its own
@@ -2079,7 +2079,13 @@ class UpdatesPage(Page):
         acts = [a for a in self.ctx.queue.of("install")
                 if is_file_target(a.target, a.opts) and a.opts.get("package") in set(web)]
         got = {a.opts.get("package") for a in acts}
-        self._missed += [x for x in web if x not in got]  # not accepted, or it could not be downloaded
+        why = self.ctx.pages["websources"].lost
+        for x in web:  # not accepted, or it could not be downloaded: the notice at the end says it, with the reason
+            text, kind = why.get(x, ("", ""))
+            if x not in got and kind != "same":
+                self._missed.append(x)
+                if not self._stopped_between:
+                    self.ctx.job_missed(x, text, said=bool(kind))
         self._hold_window(False)
         if self._stopped_between:  # what it had downloaded already does not stay in the bar, as something you prepared
             before = set(map(id, self._bar_before))
@@ -2639,7 +2645,10 @@ class UpdatesPage(Page):
                 except Exception as e:  # one site that does not answer must not hide the others
                     out.append(dict(name=src["package"], old="", new="", where=str(e), error=True))
                     continue
-                if f.get("newer") or (f.get("newer") is None and f.get("changed")):  # = WebSourcesPage.counts_as_new
+                if f.get("no_file") and f.get("installed"):  # said, but there is nothing to tick
+                    out.append(dict(name=src["package"], old=f["installed"], new=f.get("version") or "",
+                                    where=websources.no_file_text(f.get("version")), error=True, no_file=True))
+                elif f.get("newer") or (f.get("newer") is None and f.get("changed")):  # = WebSourcesPage.counts_as_new
                     out.append(dict(name=src["package"], old=f.get("installed") or "", new=f.get("version") or "",
                                     where=websources.origin_text(src), changed=f.get("newer") is None))
             return out
@@ -2670,6 +2679,7 @@ class UpdatesPage(Page):
             self._routine_say(_("Wait until the current command finishes."))
             return
         from .. import tray
+        websources.forget()  # the programs from the web are asked again too, not remembered
         self._forget_look()
         self._routine_say("")
         found = getattr(self, "up_found", None) or {}
@@ -2817,8 +2827,8 @@ class UpdatesPage(Page):
               for u in (f["flatpak"] or [])]),
             ("web", _("Programs from the web"),
              [dict(kind="web", name=u["name"], error=bool(u.get("error")), where=u["where"], data=u,
-                   color=sources_data.origin_color("web"),
-                   version=(_("could not check") if u.get("error") else
+                   color=sources_data.origin_color("web"), no_file=bool(u.get("no_file")),
+                   version=(_("could not check") if u.get("error") and not u.get("no_file") else
                             f"{u['old']} → {u['new']}" if u["new"] else _("{old} → file changed").format(old=u["old"])))
               for u in (f["web"] or [])]),
             ("firmware", _("Firmware"),
@@ -3002,6 +3012,11 @@ class UpdatesPage(Page):
             if row and not row.get("header"):
                 speak(it, self._spoken(row))
 
+    @staticmethod
+    def why_not(row):
+        """In two words, why a row of the list has no tick."""
+        return _("no file yet") if row.get("no_file") else _("could not check")
+
     def _spoken(self, row):
         """What a screen reader says of a row: the name and the versions in words, then where it comes from and
         what is prepared (the tick is the row's own state)."""
@@ -3012,7 +3027,7 @@ class UpdatesPage(Page):
             old, new = version.split(" → ", 1)
             version = _("from {old} to {new}").format(old=old, new=new)
         if row.get("error"):
-            return row["name"], _("could not check") + (": " + row["where"] if row.get("where") else "")
+            return row["name"], self.why_not(row) + (": " + row["where"] if row.get("where") else "")
         said = [_("comes from {where}").format(where=row["where"])] if row.get("where") else []
         state = self.prepared_state(row)
         if state:
@@ -3042,7 +3057,7 @@ class UpdatesPage(Page):
         self.details.set_custom(None)
         if row.get("error"):
             self._detail_for = None
-            self.details.show_simple(row["name"], _("could not check"), self.row_icon(row), html.escape(row["where"]))
+            self.details.show_simple(row["name"], self.why_not(row), self.row_icon(row), html.escape(row["where"]))
             return
         if row["kind"] == "firmware":
             self._show_firmware(row)

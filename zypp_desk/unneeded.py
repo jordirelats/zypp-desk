@@ -176,7 +176,9 @@ def needed(solv, pool, there, auto):
                 continue
             reached.add(i)
             for what in (solv.SOLVABLE_REQUIRES, solv.SOLVABLE_RECOMMENDS):
-                for dep in ids[i].lookup_deparray(what):
+                # 0: also what it requires for its scripts (Requires(post): nss-mdns and nsswitch-config), which
+                # libsolv keeps apart and does not give without asking
+                for dep in ids[i].lookup_deparray(what, 0):
                     todo += [p for p in providers(dep) if p not in reached]
         todo = [i for i, deps in extra if i not in reached and any(p in reached for d in deps for p in providers(d))]
     return reached

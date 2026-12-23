@@ -466,6 +466,7 @@ class WebSourcesPage(Page):
         self.found = {}
         self.downloading = False
         self._dl_queue = []
+        self.lost = {}  # {package: (why it was not prepared, kind)}: _lose()
         self._dl_stop = threading.Event()  # "Stop now" (stop_downloads)
         self._dl_current = None
         self._dl_finished = []
@@ -720,6 +721,8 @@ class WebSourcesPage(Page):
             return _("could not check: {error}").format(error=f["error"]), RED
         if not f:
             return _("checking…"), None
+        if f.get("no_file"):
+            return _("no file yet"), ORANGE
         if not f.get("installed"):
             return _("not installed"), None
         if f.get("newer"):
@@ -877,7 +880,7 @@ class WebSourcesPage(Page):
         up-to-date program is not downloaded again (some are well over 100 MiB)."""
         if not s or s.get("type", "github") == "manual" or not f or f.get("error") or not f.get("url"):
             return False
-        return self.counts_as_new(f) or not f.get("installed")
+        return self.counts_as_new(f) or not f.get("installed") and not f.get("no_file")
 
     def _in_queue(self, name):
         queue = getattr(self.ctx, "queue", None)
@@ -1155,6 +1158,7 @@ class WebSourcesPage(Page):
                     fn()
             return
         s = self._dl_queue.pop(0)
+        self.lost.pop(s["package"], None)
         self.downloading = True
         self._dl_current = s["package"]
         self._update_get_btn()  # "Downloading …", disabled
@@ -1169,8 +1173,17 @@ class WebSourcesPage(Page):
             self._download_done()
             return
         if err or not (res or {}).get("url"):
-            self.ctx.terminal.view.note(_("{name}: could not find the file to download: {error}").format(
-                name=s["package"], error=err or _("no file matches")), "error")
+            why = _("It could not be looked for: {error}").format(error=err) if err else websources.no_file_text(
+                (res or {}).get("version"))
+            self.ctx.terminal.view.note(f"{s['package']}: {why}", "error")
+            if res:
+                self.found[s["package"]] = res
+                self._fill()
+            # an update says it at its end, with what it did; from the other pages nobody else would say it
+            alone = not getattr(self.ctx.pages.get("updates"), "_webbing", False)
+            self._lose(s, why, "box" if alone else "")
+            if alone:
+                info_box(self, self.title, f"{s['package']}: {why}")
             self.downloading = False
             self._dl_current = None
             self._next_download()
@@ -1201,6 +1214,11 @@ class WebSourcesPage(Page):
         self._dl_current = None
         self._next_download()
 
+    def _lose(self, s, why, kind=""):
+        """This program was not prepared, and why (the update that asked for it says it at its end). kind: "box" when a
+        window has said it already, "you" when you did not accept it, "same" when you had that version."""
+        self.lost[s["package"]] = (why, kind)
+
     def _handle_download(self, s, f, res, err):
         """Check a finished download and, when it is accepted, look at what it needs (in a thread) before it
         goes to the queue. True while that look runs: it ends the download itself."""
@@ -1212,6 +1230,7 @@ class WebSourcesPage(Page):
             return
         if err:
             view.note(_("Download failed: {error}").format(error=err), "error")
+            self._lose(s, _("Download failed: {error}").format(error=err), "box")
             error_box(self, self.title, str(err))
             return
         view.note(_("Downloaded to {path}").format(path=res["path"]), "ok")
@@ -1220,6 +1239,7 @@ class WebSourcesPage(Page):
             self._drop(res["path"])
             self._remember_file(s["package"], f.get("fingerprint"))
             view.note(_("You already have this version: the file was deleted."), "info")
+            self._lose(s, _("You already have this version: the file was deleted."), "same")
             info_box(self, self.title, _("{name}: you already have version {version}.").format(
                 name=s["package"], version=res["version"]))
             self.check_all()
@@ -1235,12 +1255,14 @@ class WebSourcesPage(Page):
         allow_unsigned = False
         if sig == "bad":
             self._drop(res["path"])
+            self._lose(s, _("The signature of the file does not verify: it was deleted."), "box")
             error_box(self, self.title, _("The signature of the file does not verify: it was deleted."))
             return
         if sig.startswith("nokey:"):
             # signed, but with a key rpm does not know: zypper refuses it (--allow-unsigned-rpm is only for
             # packages without any signature). The vendor's key must be imported first.
             self._drop(res["path"])
+            self._lose(s, _("It is signed with a key that this computer does not know yet."), "box")
             error_box(self, self.title, _(
                 "{name} {version} is signed with the key {key}, which this computer does not know yet, so zypper "
                 "would refuse to install it. Get the vendor's public key from its official web site, check the "
@@ -1264,11 +1286,13 @@ class WebSourcesPage(Page):
                             "expected for this program. Nothing is installed until you confirm it."),
                     password=False, help_topic="web"):
                 self._drop(res["path"])
+                self._lose(s, _("You did not accept the file."), "you")
                 view.note(_("Not accepted: the downloaded file was deleted."), "info")
                 return
         if sig not in ("verified", "unsigned"):
             # anything else (a damaged or bad signature, an answer rpm never gave before) is never offered
             self._drop(res["path"])
+            self._lose(s, _("The signature of the file does not verify: it was deleted."), "box")
             error_box(self, self.title, _("The signature of the file does not verify: it was deleted."))
             return
         pending = {"version": res["version"], "fingerprint": f.get("fingerprint"), "unsigned": ""}
@@ -1346,10 +1370,12 @@ class WebSourcesPage(Page):
             if plan.get("unmapped"):
                 if not ask_unmapped(self, plan, info, warnings=warnings):
                     self._drop(path)
+                    self._lose(s, _("You did not accept the file."), "you")
                     view.note(_("Not accepted: the downloaded file was deleted."), "info")
                     return
             elif not ask_bridge(self, plan, info, action, self.ctx.settings, s["folder"], warnings=warnings):
                 self._drop(path)
+                self._lose(s, _("You did not accept the file."), "you")
                 view.note(_("Not accepted: the downloaded file was deleted."), "info")
                 return
             else:
@@ -1357,6 +1383,7 @@ class WebSourcesPage(Page):
                     written = queue_bridge(self.ctx, plan, action, os.path.expanduser(s["folder"]))
                 except (OSError, ValueError) as e:
                     self._drop(path)
+                    self._lose(s, _("The bridge package could not be written: {error}").format(error=e), "box")
                     error_box(self, self.title, _("The bridge package could not be written: {error}").format(
                         error=e))
                     return
@@ -1368,6 +1395,7 @@ class WebSourcesPage(Page):
             warnings = []  # said in the question above
         if warnings and not self._ask_unsigned(s, pending):
             self._drop(path)
+            self._lose(s, _("You did not accept the file."), "you")
             view.note(_("Not accepted: the downloaded file was deleted."), "info")
             return
         self._remember_file(s["package"], pending["fingerprint"])

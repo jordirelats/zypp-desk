@@ -1298,6 +1298,14 @@ class MainWindow(QMainWindow):
         self._job.add_run(steps, title)
         self._job_timer.stop()
 
+    def job_missed(self, name, why="", said=False):
+        """Something this job was asked to update never got to a step (a program from the web whose file could not be
+        had): the notice at the end says it. said: a window has said it already, so alone it needs no notice."""
+        if self._job is None:
+            self._job = finished.Job()
+        self._job.missed.append((name, why, said))
+        self._job_kick()
+
     def _job_kick(self):
         if self._job is not None:
             self._job_timer.start()
@@ -1317,10 +1325,14 @@ class MainWindow(QMainWindow):
             self._job_timer.start()
             return
         job, self._job = self._job, None
-        if not job.changed() or not self.settings.get("finished_notice", True):
+        if not (job.changed() or any(not said for _n, _w, said in job.missed)) \
+                or not self.settings.get("finished_notice", True):
             return
         if job.cancelled():  # the password was not given: nothing started, as the run itself said
             return
+        if job.missed and all(said for _n, _w, said in job.missed) and job._outcome() == ("partial", None) \
+                and not job.changed_anything():
+            return  # nothing else changed, and a window has said why already (or you did not accept the file)
         # another computer: its name, where the notice says "your computer"
         computer = self.computer if self.remote_mode else None
         # in a thread: what the failed step said is read (a long output), and rpm says what can be opened

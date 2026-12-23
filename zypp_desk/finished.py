@@ -228,6 +228,7 @@ class Job:
         # read): what changed is not known, so the notice never says that nothing changed
         self.unknown = False
         self.stopped_between = False  # "Stop now" between two of its runs (a download, the look at what is left over)
+        self.missed = []  # what it was asked to update and never got to a step: (name, why, a window said it already)
         self.cleaned = False  # what nothing needed any more was looked at, and none of it stays (pages/updates.py)
 
     def add_run(self, steps, title):
@@ -269,7 +270,7 @@ class Job:
     def outcome(self):
         """'failed' when a change step of the job failed (or did not run because the step before it failed: the
         download of the routine), 'stopped' when you stopped it, 'partial' when only an optional() step failed,
-        else 'done'. A refresh that failed without stopping anything (one repository down) does not count, nor a
+        or when something it was asked for never got to a step (missed), else 'done'. A refresh that failed without stopping anything (one repository down) does not count, nor a
         step that a later run of the same job did again and that went well then (the routine that goes on after
         its problem window)."""
         return self._outcome()[0]
@@ -311,7 +312,7 @@ class Job:
                 stopped = True
         if stopped:
             return "stopped", None
-        if partial is not None:
+        if partial is not None or self.missed:
             return "partial", partial
         return "done", None
 
@@ -636,12 +637,16 @@ def summary(job, finished_at=None, computer=None, explain=True):
         if _flatpak_id(single) in fp_ids:
             single = _flatpak_label(_flatpak_id(single))
     if outcome in ("done", "partial"):
-        if not anything:
+        if not anything and job.missed:
+            from .pages.updates import join_list
+            title = _("{names} could not be updated").format(names=join_list([m[0] for m in job.missed]))
+            single = None
+        elif not anything:
             title = _("Everything was already up to date") if kind == "update" else _("Nothing needed changing")
             single = None
         elif unused_only:
             title = _("The Flatpak runtimes that were not used have been removed")
-        elif outcome == "partial" and kind == "update" and not _at_the_end(failed):
+        elif outcome == "partial" and kind == "update" and (job.missed or not _at_the_end(failed)):
             title = _("Updated, but not everything")  # (as the page says)
         else:
             title = {"update": _("Updated and clean") if job.cleaned and outcome == "done" else
@@ -710,6 +715,9 @@ def summary(job, finished_at=None, computer=None, explain=True):
     if fw:
         items.append(("cpu|preferences-system", _("Firmware updated"),
                       _("The new firmware is used when the computer or the device restarts."), None))
+    if state == "partial":
+        items += [("dialog-warning", _("{name} has not been updated").format(name=name),
+                   why or _("The terminal says why."), None) for name, why, _said in job.missed]
     if state in ("error", "partial") and failed is not None:
         what = [n for n, _gone in _asked(failed)][:5]
         detail = " · ".join(x for x in (", ".join(what), _why(failed)) if x)
