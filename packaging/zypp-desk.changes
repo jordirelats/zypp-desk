@@ -1,4 +1,17 @@
 -------------------------------------------------------------------
+Wed Dec 23 12:01:58 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.4.3: an update says what it could not do
+  * When a program from the web could not be downloaded or was not
+    accepted, the notice at the end is orange and says which one
+    and why; it was green, as if everything had been updated
+  * A version that is out but has no file for this computer yet is
+    shown without a tick and does not count as an update; "Look for
+    new updates" asks the web sites of the programs again too
+  * The window that says what will happen no longer announces
+    packages to remove that zypper keeps
+
+-------------------------------------------------------------------
 Wed Dec 23 10:12:09 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.4.2: a clear button to look for new updates

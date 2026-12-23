@@ -81,6 +81,14 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.4.3" date="2026-12-23">
+      <description>
+        <p>An update says what it could not do: when a program from the web could not be downloaded, the notice at the
+          end says which one and why.</p>
+        <p>A version whose file for this computer is not there yet no longer counts as an update, and the window that
+          says what will happen no longer announces packages to remove that zypper keeps.</p>
+      </description>
+    </release>
     <release version="2.4.2" date="2026-12-23">
       <description>
         <p>A clear button to look for new updates, always at the top right of Updates, and in the first page when
