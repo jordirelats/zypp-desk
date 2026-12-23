@@ -81,6 +81,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.4.4" date="2026-12-23">
+      <description>
+        <p>"Look for new updates" shows how it goes, in the band under the title of the page: how many repositories have
+          answered, since when, and whether one of them is slow.</p>
+      </description>
+    </release>
     <release version="2.4.3" date="2026-12-23">
       <description>
         <p>An update says what it could not do: when a program from the web could not be downloaded, the notice at the

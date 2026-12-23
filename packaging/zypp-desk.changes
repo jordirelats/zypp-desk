@@ -1,4 +1,14 @@
 -------------------------------------------------------------------
+Wed Dec 23 13:19:35 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.4.4: "Look for new updates" shows how it goes
+  * It has the band under the title of the page, with its boxes, as
+    any other work: how many repositories have answered, and since
+    when. One slow repository looked as if the program had stopped
+  * After 15 seconds without a new answer, it says that one of them
+    is slow; the tray icon says all this too
+
+-------------------------------------------------------------------
 Wed Dec 23 12:01:58 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.4.3: an update says what it could not do
