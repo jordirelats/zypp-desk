@@ -81,6 +81,14 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.4.2" date="2026-12-23">
+      <description>
+        <p>A clear button to look for new updates, always at the top right of Updates, and in the first page when
+          everything is up to date. It asks every repository without a password, and always says what it has found.</p>
+        <p>Without an Internet connection, the tray icon no longer says that everything is up to date: it says that the
+          repositories did not answer. The help explains how to report a problem.</p>
+      </description>
+    </release>
     <release version="2.4.1" date="2026-12-22">
       <description>
         <p>The report of a problem covers more of what is personal: a password in the address of a repository could be

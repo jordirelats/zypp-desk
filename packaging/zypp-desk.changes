@@ -1,4 +1,19 @@
 -------------------------------------------------------------------
+Wed Dec 23 10:12:09 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.4.2: a clear button to look for new updates
+  * "Look for new updates" is always in the header of Updates, with
+    the time of the last refresh beside it; it was a link that only
+    showed with nothing to update. It always says what it has found
+  * In the first page, it takes the place of "Update everything..."
+    when everything is up to date; the search has it too, and there
+    it no longer asks for the password
+  * Without a connection, neither the window nor the tray icon says
+    that there is nothing new: the service that refreshes ends well
+    also when no repository answered, so the lists are looked at
+  * Help: how to report a problem, and the new button
+
+-------------------------------------------------------------------
 Tue Dec 22 15:56:53 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.4.1: two reviews: the report of a problem (personal data, mouse,
