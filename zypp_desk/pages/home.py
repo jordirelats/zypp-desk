@@ -338,7 +338,10 @@ class HomePage(Page):
         self.b_repo.setToolTip(_("Opens Sources › Repositories and its “Add a repository…”."))
         # (no “Undo the last change…” here: each row of “Last changes” has its own “Undo…”, which says which change
         # it undoes; two ways of doing the same were one too many)
-        for b in (self.run_btn, self.b_online, self.b_disk, self.b_repo):
+        # with everything up to date there is nothing to update: this one takes its place (the button of Updates)
+        self.b_look = button(_("Look for new updates"), "view-refresh", self._look_for_new)
+        self.b_look.hide()
+        for b in (self.run_btn, self.b_look, self.b_online, self.b_disk, self.b_repo):
             self.sugg.addWidget(b)
         lay.addWidget(sugg)
         lay.addSpacing(10)
@@ -506,6 +509,22 @@ class HomePage(Page):
         self.run_btn.setToolTip(_("Opens a window that says what updating the whole computer will do, step by step, and "
                                   "asks you. Nothing changes until you say yes."))
 
+    def _look_for_new(self):
+        """The same as Updates' button, there: the list and the answer are on that page."""
+        self.ctx.go("updates")
+        self.ctx.pages["updates"].look_for_new()
+
+    def _update_or_look(self, look):
+        """The first suggestion: "Update everything (n)…", or, with nothing to update, "Look for new updates"."""
+        had = self.run_btn.hasFocus() or self.b_look.hasFocus()
+        updates = self.ctx.pages.get("updates")
+        self.b_look.setToolTip(getattr(updates, "look_btn", self.b_look).toolTip())
+        show, hide = (self.b_look, self.run_btn) if look else (self.run_btn, self.b_look)
+        show.setVisible(True)
+        if had:
+            show.setFocus(Qt.FocusReason.OtherFocusReason)
+        hide.setVisible(False)
+
     def _update_everything(self):
         """The same as Updates' "Update everything…", with everything ticked: the window that says what will happen."""
         self.ctx.go("updates")
@@ -623,6 +642,7 @@ class HomePage(Page):
             return  # the total shows once every part has answered
         n = c.get("total", 0)
         self._routine_tip(self._everything_count(c))
+        self._update_or_look(not n and not c.get("errors"))
         if c.get("errors") and not n:
             self.cards["updates"].set("; ".join(str(v) for v in c["errors"].values())[:80], ORANGE)
             return

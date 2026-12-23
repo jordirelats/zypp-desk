@@ -809,8 +809,7 @@ class MainWindow(QMainWindow):
                 field.setFocus(Qt.FocusReason.ShortcutFocusReason)
                 return
         own = getattr(page, "focus_search", None) or getattr(page, "focus_first", None)
-        if callable(own):
-            own()
+        if callable(own) and own() is not False:  # (False: nothing special now, the first control)
             return
         stops = self._tab_stops()
         for place in (self._wrap[key], self.header):  # a page with nothing to reach (no locks): the buttons of its header

@@ -38,8 +38,8 @@ from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, prob
                           why_not_simulated)
 from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected, title_grey
 from ..tasks import run_async
-from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, app_link, button, heading, icon, mono, muted, \
-    tip_text
+from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, announce, app_link, button, heading, icon, \
+    mono, muted, tip_text
 from .markbar import amp, paint_check
 from . import sources_data
 from .pkgdetails import PackageDetails, table
@@ -797,6 +797,24 @@ LIST_WAIT_MS = 8000  # pressed while the list loads: how long its window waits f
 NAME_MAX = 18
 
 
+def look_answer(before, rows, unknown=(), problem=False):
+    """What "Look for new updates" has found, in words. before: the keys (look_key) of the rows there were; rows: the
+    ones there are now; unknown: the kinds of rows that had not answered then, so nobody can say what is new of them;
+    problem: some part could not be looked at (the page says which), and "nothing new" would not be true."""
+    new = [r for r in rows if r["kind"] not in unknown and look_key(r) not in before]
+    if new:
+        return ngettext("{n} new update: {names}.", "{n} new updates: {names}.", len(new)).format(
+            n=_n(len(new)), names=names_text(new))
+    if any(r["kind"] in unknown for r in rows):
+        return ngettext("{n} update waiting.", "{n} updates waiting.", len(rows)).format(n=_n(len(rows)))
+    return "" if problem else _("Nothing new.")
+
+
+def look_key(row):
+    """One update waiting: the row and its new version (a newer one of the same package is something new)."""
+    return row_key(row), row.get("version") or ""
+
+
 def names_text(rows, limit=4):
     """'digikam, showfoto and kdenlive', or 'digikam, showfoto, kdenlive, gimp and 3 more'."""
     names = [r["name"] for r in rows]
@@ -1114,6 +1132,15 @@ class UpdatesPage(Page):
         self._waiting_list = None  # the green button pressed while the list loads: its window opens in a moment
         self._ticks_moved = False  # something was ticked or unticked while the figures were worked out
 
+        # ------------------------------------------------ the header: when the lists of the repositories are from, and
+        # the button that asks them for what is new. Always in the same place, with something to update or without.
+        self.looked_lbl = muted("", wrap=False)
+        self.look_btn = button(_("Look for new updates"), "view-refresh", self.look_for_new)
+        self.look_btn.setMinimumWidth(self.look_btn.sizeHint().width())  # "Looking…" does not move what is beside it
+        self._asking = False  # the repositories are being asked
+        self._look = None  # what there was when it was pressed (dict), until its answer is told
+        self._look_said = ""  # its answer: it goes when anything runs or the page is opened again
+
         # ------------------------------------------------ Tumbleweed only: what the new version brings, how it goes:
         # a line under the list (tw_link), which the band's own reading fills
         self.tw_band = TumbleweedBand(ctx, self)
@@ -1194,14 +1221,6 @@ class UpdatesPage(Page):
         lc.lay.addWidget(self.result_lbl)
         self.up_lbl = muted(_("Looking…"), self)
         lc.lay.addWidget(self.up_lbl)
-        # nothing to update: when zypper last looked for what is new, and a link to look again now
-        self.look_lbl = QLabel(self)
-        self.look_lbl.setTextFormat(Qt.TextFormat.RichText)
-        self.look_lbl.setWordWrap(True)
-        self.look_lbl.linkActivated.connect(lambda _h: self.look_for_new())
-        keyboard_link(self.look_lbl, _("Look again"))
-        self.look_lbl.hide()
-        lc.lay.addWidget(self.look_lbl)
         # the packages that stay at their versions because of locks Zypp Desk made to leave a problem as it was
         # (problemgroups.held_back_note): such a lock is easy to forget. Locks made by hand are not in it.
         self.held_btn = button(_("See them in Locks"), "object-locked", lambda: self.ctx.go("locks"))
@@ -1245,7 +1264,7 @@ class UpdatesPage(Page):
         lc.lay.addWidget(self.up_list, 1)
         self.up_list.setAccessibleName(_("What there is to update"))
         self._list_focus = self.up_list.focusPolicy()
-        self._look_focus = None  # "Look again" hides while it looks: where Qt took the keyboard, if it was there
+        self._look_focus = None  # where the keyboard waits while "Look for new updates" looks, if it was there
         self.setTabOrder(self.held_btn, self.all_box)  # "All" is over the list: before it with Tab too
         self.tw_link = QLabel("", self)
         self.tw_link.setTextFormat(Qt.TextFormat.RichText)
@@ -1287,6 +1306,18 @@ class UpdatesPage(Page):
         # which openSUSE: on another computer it is read over ssh, in a thread; then the words, the routine and,
         # on Leap, whether a newer Leap is out
         run_async(distro.current, on_done=self._distro_read)
+
+    def header_actions(self):
+        return [self.looked_lbl, self.look_btn]
+
+    def focus_first(self):
+        """Where the keyboard starts: with nothing to update, on the only thing there is to do (False: the first
+        control of the page)."""
+        if self.up_list.count() or self.look_btn.parentWidget() is None or not self.look_btn.isEnabled():
+            return False
+        self.look_btn.show()  # (just put in the header: Qt shows it a moment later, and until then it takes no focus)
+        self.look_btn.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        return True
 
     # ------------------------------------------------ the openSUSE (distro.py)
     def routine_text(self):
@@ -1404,9 +1435,12 @@ class UpdatesPage(Page):
         self.result_lbl.setVisible(bool(text))
 
     def _forget_no(self, _i):
-        """“Nothing has been changed” was the answer to a “Not yet”: it goes when anything runs, here or elsewhere."""
+        """“Nothing has been changed” was the answer to a “Not yet”: it goes when anything runs, here or elsewhere. So
+        does what "Look for new updates" found, or its answer when it is still to come."""
         if self.result_lbl.text() == _("Nothing has been changed."):
             self._routine_say("")
+        if not self._asking:  # (with a password, asking them is what runs)
+            self._forget_look()
 
     def _clean_wanted(self):
         return bool(self.ctx.settings.get("clean_unneeded", True))
@@ -1450,7 +1484,10 @@ class UpdatesPage(Page):
             say = _("It updates only what is ticked and what it needs. The rest stays as it is.")
         else:
             run, sim, say = _("Update everything…"), _("Simulate the update…"), _("Tick what you want to update.")
-        busy = self.ctx.runner.busy or self._running or self._flow_busy()
+        # (while the repositories are asked, zypper is taken: nothing else can start)
+        busy = self.ctx.runner.busy or self._running or self._flow_busy() or self._asking
+        self.look_btn.setText(_("Looking…") if self._look is not None else _("Look for new updates"))
+        self.look_btn.setEnabled(self._look is None and not busy and not self._working_out)
         if self._running or self._cleaning or self._webbing:
             say = _("Updating. The steps are at the top; “Stop now”, at the bottom, stops it safely.")
         elif self._working_out:
@@ -1537,7 +1574,7 @@ class UpdatesPage(Page):
             return True  # pressed twice: its window is on its way ("Looking at what will happen…")
         if self.ctx.runner.busy and parent is None and self.result_lbl.text() == _("Simulating…"):
             return True  # (and it says so)
-        if self.ctx.runner.busy or self._flow_busy() or self._running or self._working_out:
+        if self.ctx.runner.busy or self._flow_busy() or self._running or self._working_out or self._asking:
             if parent is not None:
                 from . import donow
                 donow.tell_wait(parent)
@@ -2560,6 +2597,7 @@ class UpdatesPage(Page):
 
     # ------------------------------------------------ what there is to update
     def activated(self):
+        self._forget_look(answered=True)
         if self.loaded:
             self.load_updates()
         super().activated()
@@ -2612,35 +2650,91 @@ class UpdatesPage(Page):
         self.up_lbl.setText(text)
         self.up_lbl.setVisible(bool(text))
 
-    def _show_looked(self, on):
-        """Nothing to update: when the lists of the repositories are from, and a link to ask them again now."""
-        if on and not host.is_remote():
-            from ..tray import refreshed_text
-            fresh, _stale = refreshed_text(backend.repos_refreshed_at())
-            link = app_link("look", _("Look again ›"))
-            self.look_lbl.setText((html.escape(fresh) + ". " if fresh else "") + link)
-            self.look_lbl.setToolTip(_("Asks every repository for what is new. No password: it only refreshes the "
-                                       "lists, and never installs anything."))
-        self.look_lbl.setVisible(on and not host.is_remote())
+    def _show_looked(self):
+        """When the lists of the repositories are from, beside the button that asks them again."""
+        remote = host.is_remote()
+        from ..tray import refreshed_text
+        self.looked_lbl.setText("" if remote else refreshed_text(backend.repos_refreshed_at())[0])
+        self.look_btn.setToolTip(
+            _("Refreshes the lists of every repository, then looks for what is new, also in Flatpak, the programs from "
+              "the web and the firmware. Nothing is installed.") + "\n" +
+            (_("It asks for the administrator password of the other computer.") if remote else _("No password.")))
 
     def look_for_new(self):
-        """"Look again": the repositories are asked for what is new, without a password (the action of the tray icon's
-        "Look for new updates"), then the list looks again. Where that is not allowed, as before: with it."""
-        if self.ctx.runner.busy or self._running:
+        """"Look for new updates": the repositories are asked for what is new, without a password (the action of the
+        tray icon's button with the same name), then the list looks again, and it says what it has found. Where that is
+        not allowed, and on another computer, with the password."""
+        if self._look is not None:
+            return  # pressed twice
+        if self.ctx.runner.busy or self._running or self._flow_busy() or self._working_out:
             self._routine_say(_("Wait until the current command finishes."))
             return
         from .. import tray
-        self._look_focus = self if self._park_focus(self.look_lbl) else None
-        self.look_lbl.hide()
+        self._forget_look()
+        self._routine_say("")
+        found = getattr(self, "up_found", None) or {}
+        self._look = dict(before={look_key(r) for r in self._rows_now()}, state="asked", why="",
+                          unknown={k for k in ("repo", "flatpak", "web", "firmware") if found.get(k) is None})
+        self._asking = True
+        self._look_focus = self if self._park_focus(self.look_btn, self.run_btn, self.sim_btn) else None
+        self._plan_labels()
         self._say(_("Asking the repositories for what is new…"))
+        if host.is_remote():
+            self._look_with_password()
+        else:
+            run_async(tray.refresh_now, on_done=self._looked)
 
-        def done(res, err):
-            ok = bool(res and res[0]) and not err
-            if ok:
-                self.load_updates()
-            else:
-                self.refresh_and_look()
-        run_async(tray.refresh_now, on_done=done)
+    def _looked(self, res, err):
+        """The repositories have answered (tray.Asked)."""
+        ok, why = res if isinstance(res, tuple) else (False, str(err))
+        state = getattr(res, "state", "asked" if ok else "refused")
+        if not ok and state == "refused":
+            self._look_with_password()
+            return
+        self._look_ends(state, "" if ok else why)
+
+    def _look_with_password(self):
+        if self.ctx.runner.busy:  # something else started meanwhile
+            self._look_ends("failed", _("another command is running"))
+            return
+        self.ctx.run([Step("zypper", ["-n", "-v", "refresh"])], _("Refresh every repository"), on_done=lambda ok:
+                     self._look_ends("asked" if ok else "failed", "" if ok else _("look at the terminal")))
+
+    def _look_ends(self, state, why):
+        self._asking = False
+        if self._look is not None:
+            self._look.update(state=state, why=why)
+        self.load_updates()  # also when they did not answer: Flatpak and the web are asked now
+        self._plan_labels()
+
+    def _tell_look(self, rows):
+        """The list is whole again: what "Look for new updates" has found."""
+        look, self._look = self._look, None
+        text = look_answer(look["before"], rows, look["unknown"], problem=bool(self.up_errors or look["why"]))
+        if look["why"]:
+            text = (_("Could not ask the repositories for what is new: {why}. These are the lists from the last refresh.")
+                    .format(why=look["why"]) + " " + text).strip()
+        elif look["state"] == "recent" and text == _("Nothing new."):
+            text += " " + _("The repositories were asked less than ten minutes ago, and they are not asked again so "
+                            "soon.")
+        self._routine_say(text, problem=bool(look["why"]))
+        self._look_said = text
+        if text:
+            announce(self.result_lbl, text)
+
+    def _forget_look(self, answered=False):
+        """What it found is not said any more, nor will it be (answered: only what it has said already)."""
+        if self._look_said and self.result_lbl.text() == self._look_said:
+            self._routine_say("")
+        self._look_said = ""
+        if not answered and self._look is not None:
+            self._look = None
+            self._plan_labels()
+
+    def _rows_now(self):
+        """Every update of the list."""
+        rows = [self.up_list.item(i).data(ROW_ROLE) for i in range(self.up_list.count())]
+        return [r for r in rows if r and not r.get("header") and not r.get("error")]
 
     def _park_focus(self, *going):
         """Before one of these goes or greys: if it has the keyboard, the page itself takes it, where a key pressed twice
@@ -2687,8 +2781,8 @@ class UpdatesPage(Page):
 
     def _up_fill(self):
         f = self.up_found
-        had = self._look_focus is not None or QApplication.focusWidget() in (self, self.up_list, self.run_btn, self.sim_btn, self.all_box,
-                                                                 self.look_lbl)
+        had = self._look_focus is not None or QApplication.focusWidget() in (
+            self, self.up_list, self.run_btn, self.sim_btn, self.all_box, self.look_btn)
         # what you ticked or unticked, and what is selected, stay as they were when the list fills again
         kept, cur_key = {}, None
         for i in range(self.up_list.count()):
@@ -2792,34 +2886,41 @@ class UpdatesPage(Page):
             self.details.show_simple(_("Everything is up to date."), "", icon("checkmark", "dialog-ok"), "")
         if errors:
             text = (text + "  " + _("(could not look: {error})").format(error="; ".join(errors))).strip()
-        self._show_looked(not busy and not total)
-        self._say(text)
+        self._show_looked()
+        self._say(_("Asking the repositories for what is new…") if self._asking else text)
         self._total = total
         self._tw_words()
         self._counted_last["run"] = total  # "Update everything (97)…" on the Home page: every row
         self.counted.emit(dict(self._counted_last))
         self._ticks_changed()
-        self._place_focus(had, busy)
+        nothing_new = False
+        if not busy and self._look is not None and not self._asking:
+            seen = self._look["before"]
+            nothing_new = all(look_key(r) in seen for r in self._rows_now())
+            self._tell_look(self._rows_now())
+            self._plan_labels()
+        self._place_focus(had, busy, nothing_new)
         if not busy and self._waiting_list is not None:
             QTimer.singleShot(0, lambda: self._list_ready() if self._waiting_list is not None else None)
         if not busy and self._open_when_ready:
             fn, self._open_when_ready = self._open_when_ready, None
             QTimer.singleShot(0, fn)
 
-    def _place_focus(self, had, busy):
-        """The keyboard after the list was filled. An empty list shows nothing and does nothing: "Look again", the only
-        thing that can be done then, gets it when the list, or a button that is gone now, had it (had)."""
+    def _place_focus(self, had, busy, nothing_new=False):
+        """The keyboard after the list was filled. An empty list shows nothing and does nothing: "Look for new updates",
+        the only thing that can be done then, gets it when the list, or a button that is gone now, had it (had). It also
+        goes back there when it was pressed and nothing new was found."""
         empty = not self.up_list.count()
         self.up_list.setFocusPolicy(Qt.FocusPolicy.NoFocus if empty else self._list_focus)
-        if busy or not had:
+        if busy or not had or self._asking:
             return
         moved, self._look_focus = self._look_focus, None
         fw = QApplication.focusWidget()
         if not self.isVisible() or fw is not None and fw is not moved and fw is not self and fw.isVisible() \
                 and not self.isAncestorOf(fw):
             return  # somewhere else meanwhile
-        if empty and not self.look_lbl.isHidden():
-            self.look_lbl.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        if (empty or moved is not None and nothing_new) and self.look_btn.isVisible() and self.look_btn.isEnabled():
+            self.look_btn.setFocus(Qt.FocusReason.ShortcutFocusReason)
         elif not empty and (fw is None or fw is self or not fw.isVisible()):
             self.up_list.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
@@ -3028,15 +3129,6 @@ class UpdatesPage(Page):
         row = item.data(ROW_ROLE)
         if row and row.get("kind") == "web":
             self.ctx.go("websources")
-
-    def refresh_and_look(self):
-        """"Refresh": the repositories, then the list looks again (also when the password was not given: what the
-        computer already knows)."""
-        if self.ctx.runner.busy:
-            self._say(_("Wait until the current command finishes."))
-            return
-        self.ctx.run([Step("zypper", ["-n", "-v", "refresh"])], _("Refresh every repository"),
-                     on_done=lambda ok: self.load_updates())
 
     def set_all_ticked(self, on):
         """Tick (or untick) every row that can be ticked, in one go: one repaint, no card loaded per row."""

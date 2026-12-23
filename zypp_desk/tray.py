@@ -49,6 +49,7 @@ WATCH_MIN_GAP_S = 600        # …and look at most once every ten minutes for th
 INTERVALS = (1, 3, 6, 12, 24)
 CHECK_UNIT = "zypp-desk-check.service"  # refreshes the lists at once, as root (started by zypp-desk-check-now)
 CHECK_TIMEOUT_S = 660        # the unit gives up after 10 minutes
+RECENT_S = 600  # zypp-desk-check-now does not ask again before this (MIN_GAP_S there)
 SOLV_DIR = "/var/cache/zypp/solv"  # rewritten when the repositories are refreshed (by the timer or anyone)
 STALE_S = 24 * 3600          # lists of the repositories older than this are shown in orange (the timer runs every 6 h)
 RPMDB_FILES = ("/usr/lib/sysimage/rpm/rpmdb.sqlite", "/usr/lib/sysimage/rpm/Packages.db",
@@ -401,32 +402,52 @@ def LOOK_TIP():  # noqa: N802 (a text, translated when it is used)
              "lists, and never installs anything.")
 
 
+class Asked(tuple):
+    """The answer of refresh_now, (ok, why): why says what went wrong, in words. state says which way it ended:
+    "asked"; "recent", they had been asked less than ten minutes before and were not asked again; "refused", it
+    cannot be done without a password here; "failed", they were asked and it did not work."""
+
+    def __new__(cls, ok, why="", state="asked"):
+        self = super().__new__(cls, (ok, why))
+        self.state = state
+        return self
+
+
 def refresh_now():
     """Ask every repository for what is new, now: zypp-desk-check-now starts zypp-desk-check.service, which
     refreshes the lists of packages (and of firmware) as root and never installs anything. Its polkit action lets
-    the user at the computer run it without a password, and nobody else. (ok, why) — why says what went wrong, in
-    words."""
+    the user at the computer run it without a password, and nobody else. An Asked: (ok, why)."""
     prog = next((p for p in CHECK_PATHS if os.path.exists(p)), None)
     if not prog:
-        return False, _("this installation has no unit to refresh them (it comes with the zypp-desk package)")
+        return Asked(False, _("this installation has no unit to refresh them (it comes with the zypp-desk package)"),
+                     "refused")
+    before = backend.repos_refreshed_at()
     try:
         # never a pkexec found earlier in PATH; no agent is needed: the action never asks for a password
         p = subprocess.run(["/usr/bin/pkexec", "--disable-internal-agent", prog], capture_output=True, text=True,
                            stdin=subprocess.DEVNULL, timeout=CHECK_TIMEOUT_S,
                            env=dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE="C"))
     except subprocess.TimeoutExpired:
-        return False, _("the repositories took too long to answer")
+        return Asked(False, _("the repositories took too long to answer"), "failed")
     except OSError as e:
-        return False, str(e)
+        return Asked(False, str(e), "refused")
     if p.returncode == 0:
-        return True, ""
+        # the unit ends well also when no repository answered (no connection): the lists tell, as every refresh that
+        # worked touches them, also with nothing new
+        recent = "less than ten minutes ago" in (p.stdout or "")
+        at = backend.repos_refreshed_at()
+        if at is not None and (time.time() - at > RECENT_S if recent else before is not None and at <= before):
+            return Asked(False, _("they did not answer (is there an Internet connection?)"), "failed")
+        return Asked(True, "", "recent" if recent else "asked")
     err = (p.stderr or p.stdout or "").strip()
     _log(f"refresh: {err}")
     if p.returncode in (126, 127):  # pkexec: not allowed (not at the computer) or dismissed
-        return False, _("this user may not refresh them without a password here")
+        return Asked(False, _("this user may not refresh them without a password here"), "refused")
     if "not found" in err or "not loaded" in err:
-        return False, _("this installation has no unit to refresh them (it comes with the zypp-desk package)")
-    return False, (err.splitlines()[-1][:200] if err else _("exit code {code}").format(code=p.returncode))
+        return Asked(False, _("this installation has no unit to refresh them (it comes with the zypp-desk package)"),
+                     "refused")
+    return Asked(False, err.splitlines()[-1][:200] if err else _("exit code {code}").format(code=p.returncode),
+                 "failed")
 
 
 def gather(settings):

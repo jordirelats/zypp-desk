@@ -154,11 +154,11 @@ def _task_table(_, pgettext):
                    "cannot come back.")),
         "refresh": dict(
             icon="view-refresh", page="updates",
-            title=_("Refresh the repositories"),
-            summary=_("Ask every repository what is new"),
-            words=pgettext("search words", "refresh repositories lists metadata new download"),
-            what=_("Asks every repository for its newest list of packages, then looks for updates again. Nothing is "
-                   "installed."),
+            title=_("Look for new updates"),
+            summary=_("Refresh the repositories and see what is new"),
+            words=pgettext("search words", "refresh repositories lists metadata look check updates new download"),
+            what=_("Refreshes the lists of every repository, then looks for what is new, also in Flatpak, the programs "
+                   "from the web and the firmware. Nothing is installed."),
             undo=_("Nothing to undo: nothing is installed.")),
         "clean": dict(
             icon="edit-clear-all", page="maintenance",
@@ -649,7 +649,7 @@ ACTIONS = {
                        _("It asks for the administrator password, and nothing changes.")),
     "update_parts": dict(now=_go_then("updates", "update_in_parts"), now_label=lambda: _("Update in parts…"),
                          green=True, opens=True, command=lambda ctx: _routine_text(ctx)),
-    "refresh": dict(now=_go_then("updates", "refresh_and_look"), now_label=lambda: _("Refresh the repositories"),
+    "refresh": dict(now=_go_then("updates", "look_for_new"), now_label=lambda: _("Look for new updates"),
                     command="zypper -n -v refresh",
                     note=lambda: _("It starts at once, without a question. Nothing is installed.")),
     "clean": dict(now=_maintenance("clean", ["clean", "--all"]), prepare=_prepare_maintenance("clean"), green=True,
