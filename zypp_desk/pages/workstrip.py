@@ -926,7 +926,8 @@ class PhaseBoxes(PhaseBar):
     shortened with "…": it never widens the window."""
 
     BOX_GAP = 8
-    PAD = 8
+    PAD = 8  # at the sides of a box; above and below its two lines, half: the band takes no more than it needs
+    PAD_V = 4
     BADGE = 20
     STYLES = {"pending": (None, None), "running": (QColor(61, 174, 233), QColor(61, 174, 233, 36)),
               "done": (QColor(39, 174, 96), QColor(39, 174, 96, 20)),
@@ -993,7 +994,7 @@ class PhaseBoxes(PhaseBar):
         return seg, max(10, seg - 2 * self.PAD - (self.BADGE + 8 if circle else 0)), circle
 
     def _height(self):
-        return self.PAD * 2 + QFontMetrics(self.name).height() + 2 + QFontMetrics(self.small).height()
+        return self.PAD_V * 2 + QFontMetrics(self.name).height() + 1 + QFontMetrics(self.small).height()
 
     def sizeHint(self):
         return QSize(300, self._height())
@@ -1046,7 +1047,7 @@ class PhaseBoxes(PhaseBar):
             tx = x + self.PAD
             x += w_box
             if circle:
-                b = QRectF(tx, self.PAD, self.BADGE, self.BADGE)
+                b = QRectF(tx, self.PAD_V, self.BADGE, self.BADGE)
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(border if border is not None else pal.color(QPalette.ColorRole.Highlight))
                 p.drawEllipse(b)
@@ -1057,7 +1058,7 @@ class PhaseBoxes(PhaseBar):
                 tx += self.BADGE + 8
             p.setFont(self.name)
             p.setPen(text if ph.state != "pending" else grey)
-            p.drawText(QRectF(tx, self.PAD - 1, tw, fm_name.height()),
+            p.drawText(QRectF(tx, self.PAD_V, tw, fm_name.height()),
                        int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                        fm_name.elidedText(self._fits(ph.name, fm_name, tw), Qt.TextElideMode.ElideRight, int(tw)))
             if ph.state == "running":
@@ -1071,7 +1072,7 @@ class PhaseBoxes(PhaseBar):
             if line:
                 p.setFont(self.small)
                 p.setPen(grey if ph.state != "running" else text)
-                p.drawText(QRectF(tx, self.PAD + fm_name.height() + 1, tw, fm_small.height()),
+                p.drawText(QRectF(tx, self.PAD_V + fm_name.height(), tw, fm_small.height()),
                            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                            fm_small.elidedText(line, Qt.TextElideMode.ElideRight, int(tw)))
         p.end()
@@ -1116,8 +1117,8 @@ class WorkStrip(QFrame):
         self._warn = False  # the line about the silence is orange
 
         v = QVBoxLayout(self)
-        v.setContentsMargins(12, 7, 12, 7)
-        v.setSpacing(5)
+        v.setContentsMargins(12, 4, 12, 6)
+        v.setSpacing(3)
         top = QHBoxLayout()
         top.setSpacing(10)
         self.spinner = Spinner(self)
