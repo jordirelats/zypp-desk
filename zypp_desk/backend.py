@@ -13,6 +13,7 @@ files of the system in one go (repo_files, read_head, decoded, stat_many).
 import configparser
 import errno
 import fnmatch
+import glob
 import json
 import os
 import re
@@ -685,30 +686,52 @@ def zypp_lock():
 ZYPP_RAW_CACHE = "/var/cache/zypp/raw"
 
 
+def enabled_repos(repos_d=REPOS_D):
+    """{name or alias: alias} of the enabled repositories of this computer, from the .repo files: at once, without
+    zypper."""
+    out = {}
+    for path in glob.glob(os.path.join(repos_d, "*.repo")):
+        cp = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            cp.read(path, encoding="utf-8")
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            continue
+        for alias in cp.sections():
+            if cp[alias].get("enabled", "1").strip().lower() in ("1", "yes", "true", "on"):
+                out[alias] = alias
+                out[cp[alias].get("name", alias).strip() or alias] = alias
+    return out
+
+
 def repos_refreshed_at(raw=ZYPP_RAW_CACHE):
-    """When the repositories were last refreshed (a Unix time), or None if it cannot be told.
+    """When the repositories were last refreshed (a Unix time), or None if it cannot be told."""
+    times = repo_refresh_times(raw)
+    return max(times.values()) if times else None
+
+
+def repo_refresh_times(raw=ZYPP_RAW_CACHE):
+    """{folder in the raw cache: when that repository was last refreshed (a Unix time)}, or None if it cannot be told.
 
     Every 'zypper refresh' touches each repository's index in the raw cache, even when nothing changed
     (repodata/repomd.xml, or 'cookie' for a plain folder or 'content' for the old SUSE format), and these files
     are readable by everyone. The newest one is the last refresh (one that failed for a repository leaves it
     old). The solv folder is no good for this: it changes only when a repository has something new."""
-    newest = None
+    times = {}
     try:
         entries = host.entries(raw)
     except OSError:
         return None
-    paths = [os.path.join(e.path, rel) for e in entries if e.is_dir and not e.is_symlink  # not following links
-             for rel in ("repodata/repomd.xml", "cookie", "content")]
+    paths = {os.path.join(e.path, rel): e.name for e in entries if e.is_dir and not e.is_symlink  # not following links
+             for rel in ("repodata/repomd.xml", "cookie", "content")}
     try:
-        stats = stat_many(paths)  # on another computer, one call for all of them
+        stats = stat_many(list(paths))  # on another computer, one call for all of them
     except OSError:
         return None
-    for path in paths:
+    for path, name in paths.items():
         st = stats.get(path)
         if st is not None:
-            t = st.st_mtime
-            newest = t if newest is None or t > newest else newest
-    return newest
+            times[name] = max(st.st_mtime, times.get(name, 0))
+    return times
 
 
 def processes_using_deleted_files():

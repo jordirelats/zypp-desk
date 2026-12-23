@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFoc
                                QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
                                QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import (adminsession, appicons, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast, heaps,
+from .. import (adminsession, appicons, asking, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast, heaps,
                host, mirrors, problemgroups, question, repostate, routine, unneeded, updatejob, websources, zyppconf)
 from ..i18n import _, dots, ngettext
 from ..txqueue import Action
@@ -1138,6 +1138,10 @@ class UpdatesPage(Page):
         self.look_btn = button(_("Look for new updates"), "view-refresh", self.look_for_new)
         self.look_btn.setMinimumWidth(self.look_btn.sizeHint().width())  # "Looking…" does not move what is beside it
         self._asking = False  # the repositories are being asked
+        self._progress = None  # asking.Progress, while "Look for new updates" looks: how many answered, since when
+        self._progress_timer = QTimer(self)
+        self._progress_timer.setInterval(1000)
+        self._progress_timer.timeout.connect(self._say_progress)
         self._look = None  # what there was when it was pressed (dict), until its answer is told
         self._look_said = ""  # its answer: it goes when anything runs or the page is opened again
 
@@ -2610,7 +2614,7 @@ class UpdatesPage(Page):
 
     def load_updates(self):
         self.tw_band.look_again()  # the new Tumbleweed: zypper only when something changed; the network kept a while
-        self._say(_("Looking…"))
+        self._say(self._looking_text())
         # the last answers stay on screen until the new ones arrive
         if not hasattr(self, "up_found"):
             self.up_found = {"repo": None, "flatpak": None, "web": None, "firmware": None}
@@ -2688,10 +2692,12 @@ class UpdatesPage(Page):
         self._asking = True
         self._look_focus = self if self._park_focus(self.look_btn, self.run_btn, self.sim_btn) else None
         self._plan_labels()
-        self._say(_("Asking the repositories for what is new…"))
         if host.is_remote():
             self._look_with_password()
         else:
+            self._progress = asking.Progress()
+            self._progress_timer.start()
+            self._say_progress()
             run_async(tray.refresh_now, on_done=self._looked)
 
     def _looked(self, res, err):
@@ -2707,8 +2713,27 @@ class UpdatesPage(Page):
         if self.ctx.runner.busy:  # something else started meanwhile
             self._look_ends("failed", _("another command is running"))
             return
+        self._progress = None  # zypper's own output says how it goes
+        self._say_progress()
         self.ctx.run([Step("zypper", ["-n", "-v", "refresh"])], _("Refresh every repository"), on_done=lambda ok:
                      self._look_ends("asked" if ok else "failed", "" if ok else _("look at the terminal")))
+
+    def _say_progress(self):
+        """What "Look for new updates" is doing, every second: a line that never changes looks as if it had stopped."""
+        if self._look is None or self._progress is None:
+            self._progress_timer.stop()
+            self._progress = None
+            if self._asking:
+                self._say(_("Asking the repositories for what is new…"))
+        elif self._asking:
+            self._say(self._progress.line())
+        elif self.up_pending:
+            self._say(self._looking_text())
+
+    def _looking_text(self):
+        """While the list looks; after the repositories have answered, with the time since the button was pressed."""
+        since = " · " + asking.duration(self._progress.seconds()) if self._progress is not None else ""
+        return _("Looking…") + since
 
     def _look_ends(self, state, why):
         self._asking = False
@@ -2719,7 +2744,7 @@ class UpdatesPage(Page):
 
     def _tell_look(self, rows):
         """The list is whole again: what "Look for new updates" has found."""
-        look, self._look = self._look, None
+        look, self._look, self._progress = self._look, None, None
         text = look_answer(look["before"], rows, look["unknown"], problem=bool(self.up_errors or look["why"]))
         if look["why"]:
             text = (_("Could not ask the repositories for what is new: {why}. These are the lists from the last refresh.")
@@ -2738,7 +2763,7 @@ class UpdatesPage(Page):
             self._routine_say("")
         self._look_said = ""
         if not answered and self._look is not None:
-            self._look = None
+            self._look = self._progress = None
             self._plan_labels()
 
     def _rows_now(self):
@@ -2887,7 +2912,7 @@ class UpdatesPage(Page):
                                   flatpak_ids=[u.get("application") for u in (f["flatpak"] or [])], run=None)
         errors = [f"{k}: {v[:80]}" for k, v in self.up_errors.items()]
         if busy:
-            text = _("Looking…")
+            text = self._looking_text()
         elif total:
             text = ""  # the green number next to the title says it (a line less: the list keeps its room)
             self.up_count.setToolTip(ngettext("{n} update waiting.", "{n} updates waiting.", total).format(n=total))
@@ -2897,7 +2922,10 @@ class UpdatesPage(Page):
         if errors:
             text = (text + "  " + _("(could not look: {error})").format(error="; ".join(errors))).strip()
         self._show_looked()
-        self._say(_("Asking the repositories for what is new…") if self._asking else text)
+        if self._asking:
+            self._say_progress()
+        else:
+            self._say(text)
         self._total = total
         self._tw_words()
         self._counted_last["run"] = total  # "Update everything (97)…" on the Home page: every row

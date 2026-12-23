@@ -35,7 +35,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QLayout, QMenu, QSizePolicy,
                                QSystemTrayIcon, QToolButton, QVBoxLayout, QWidget)
 
-from . import APP_ID, APP_NAME, CHECK_PATHS, VERSION, backend, flatpak, websources
+from . import APP_ID, APP_NAME, CHECK_PATHS, VERSION, asking, backend, flatpak, websources
 from .i18n import _, ngettext
 from .style import BLUE, GREEN, GREEN_DARK, ORANGE, PURPLE
 from .tasks import run_async
@@ -1001,10 +1001,11 @@ class Popup(QWidget):
         self.hide()
         signal.emit()
 
-    def set_state(self, result, checking, refreshing=False):
+    def set_state(self, result, checking, refreshing=False, asked=""):
+        """asked: how far the repositories have answered (asking.Progress.line), while refreshing."""
         c = counts(result)
         if refreshing:
-            self.when.setText(_("Asking the repositories for what is new…"))
+            self.when.setText(asked or _("Asking the repositories for what is new…"))
         elif checking:
             self.when.setText(_("Looking for updates…"))
         elif result is None:
@@ -1111,6 +1112,10 @@ class Tray(QObject):
         self.last = None
         self.checking = False
         self.refreshing = False  # "Look for new updates": the repositories are being asked
+        self._progress = None  # asking.Progress meanwhile: how many have answered, and since when
+        self._progress_timer = QTimer(self)
+        self._progress_timer.setInterval(1000)
+        self._progress_timer.timeout.connect(self._say_progress)
         self._refresh_error = None
         self._asked = None  # "Look for new updates": (the count before it,) until its answer is told
         self._started = time.time()
@@ -1310,6 +1315,8 @@ class Tray(QObject):
         self.checking = True
         self.refreshing = True
         self._asked = (self.last,)
+        self._progress = asking.Progress()
+        self._progress_timer.start()
         self.check_action.setEnabled(False)
         self._refresh_look()
         run_async(refresh_now, on_done=self._refreshed)
@@ -1318,8 +1325,19 @@ class Tray(QObject):
         ok, why = res if isinstance(res, tuple) else (False, str(err))
         self._refresh_error = None if ok else (why or _("unknown error"))
         self.refreshing = False
+        self._progress = None
+        self._progress_timer.stop()
         self.checking = False
         self.check_now()
+
+    def _say_progress(self):
+        """Every second while the repositories are asked, only when somebody is looking."""
+        if self.popup.isVisible():
+            self._popup_state()
+
+    def _popup_state(self):
+        self.popup.set_state(self.last, self.checking, self.refreshing,
+                             self._progress.line() if self._progress is not None else "")
 
     def check_now(self):
         if self.checking:
@@ -1376,7 +1394,7 @@ class Tray(QObject):
         n = counts(self.last)["total"] if self.last else 0
         self.icon.setIcon(badge_icon(self.base_icon, n))
         self.icon.setToolTip(f"{APP_NAME}\n{self.tooltip_text()}")
-        self.popup.set_state(self.last, self.checking, self.refreshing)
+        self._popup_state()
 
     def _activated(self, reason):
         if reason == QSystemTrayIcon.ActivationReason.Trigger:
@@ -1388,7 +1406,7 @@ class Tray(QObject):
             self.look_now()
 
     def _show_popup(self):
-        self.popup.set_state(self.last, self.checking, self.refreshing)
+        self._popup_state()
         geo = self.icon.geometry()
         anchor = geo.center() if geo.isValid() and not geo.isEmpty() else QCursor.pos()
         self.popup.show_near(anchor)

@@ -33,7 +33,8 @@ from PySide6.QtCore import QLocale, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from .. import APP_ID, host, routine, updatejob
+from .. import APP_ID, backend, host, routine, updatejob
+from ..asking import duration  # noqa: F401 - also for finished.py
 from ..i18n import _, dots, ngettext, pgettext
 from ..runner import Step, zypper_subcommand
 from ..style import GREEN, ORANGE, RED
@@ -203,21 +204,7 @@ REPOS_D = "/etc/zypp/repos.d"
 
 def enabled_repos(repos_d=None):
     """{name or alias: alias} of the enabled repositories of this computer (a refresh names each one)."""
-    import configparser
-    import glob
-    repos_d = repos_d or REPOS_D
-    out = {}
-    for path in glob.glob(os.path.join(repos_d, "*.repo")):
-        cp = configparser.ConfigParser(interpolation=None, strict=False)
-        try:
-            cp.read(path, encoding="utf-8")
-        except (configparser.Error, OSError, UnicodeDecodeError):
-            continue
-        for alias in cp.sections():
-            if cp[alias].get("enabled", "1").strip().lower() in ("1", "yes", "true", "on"):
-                out[alias] = alias
-                out[cp[alias].get("name", alias).strip() or alias] = alias
-    return out
+    return backend.enabled_repos(repos_d or REPOS_D)
 
 
 def _dry(step):
@@ -380,18 +367,6 @@ def doing(step):
     elif prog == "fwupdmgr" and "update" in a:
         return pgettext("phase box", "updating…")
     return _("running…")
-
-
-def duration(seconds):
-    """'45 s', '4 min 05 s', '1 h 02 min'."""
-    s = max(0, int(seconds))
-    if s < 60:
-        return _("{sec} s").format(sec=s)
-    m, s = divmod(s, 60)
-    if m < 60:
-        return _("{min} min {sec} s").format(min=m, sec=f"{s:02d}")
-    h, m = divmod(m, 60)
-    return _("{hours} h {min} min").format(hours=h, min=f"{m:02d}")
 
 
 def number(n):

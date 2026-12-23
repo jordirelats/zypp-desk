@@ -6,6 +6,7 @@ zypp_desk/appicons.py
 zypp_desk/appimages.py
 zypp_desk/appinfo.py
 zypp_desk/apps.py
+zypp_desk/asking.py
 zypp_desk/backend.py
 zypp_desk/bridge.py
 zypp_desk/cleandeps.py
