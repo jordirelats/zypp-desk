@@ -253,9 +253,10 @@ def search(term="", *, kind="package", status="all", repo=None, descriptions=Fal
     return sorted(found.values(), key=lambda d: (d["name"], d["kind"]))
 
 
-def special_list(which, repo=None):
-    """'zypper packages --orphaned/--unneeded/--recommended/--suggested' (plain table, no XML)."""
-    p = run_c(["--no-refresh", "packages", "--" + which, *(["--repo", repo] if repo else [])])
+def special_list(which, repo=None, repos=True):
+    """'zypper packages --orphaned/--unneeded/--recommended/--suggested' (plain table, no XML). repos: False, only from
+    what is installed (faster; for --unneeded)."""
+    p = run_c(["--no-refresh", *([] if repos else ["--disable-repositories"]), "packages", "--" + which, *(["--repo", repo] if repo else [])])
     found = {}
     for line in p.stdout.splitlines():
         cols = [c.strip() for c in line.split("|")]

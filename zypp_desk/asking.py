@@ -9,10 +9,11 @@ Used by the band of the window (workstrip.look) and by the tray icon; without th
 
 import time
 
-from . import backend
+from . import backend, host
 from .i18n import _, ngettext
 
 SLOW_S = 15  # without a new answer for so long: it says that one is slow
+FRESH_S = 600  # zypper's own idea of lists that need not be asked for again (zypp.conf: repo.refresh.delay)
 
 
 def duration(seconds):
@@ -25,6 +26,16 @@ def duration(seconds):
         return _("{min} min {sec} s").format(min=m, sec=f"{s:02d}")
     h, m = divmod(m, 60)
     return _("{hours} h {min} min").format(hours=h, min=f"{m:02d}")
+
+
+def fresh(within=FRESH_S):
+    """Whether every enabled repository has answered so lately that there is no need to ask them again for a simulation.
+    False when it cannot be told, and on another computer (it would have to be asked, over the network)."""
+    if host.is_remote():
+        return False
+    folders, times = set(backend.enabled_repos().values()), backend.repo_refresh_times()
+    now = time.time()
+    return bool(folders and times) and all(0 <= now - times.get(f, 0) <= within for f in folders)
 
 
 class Progress:

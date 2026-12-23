@@ -84,9 +84,9 @@ def autoinstalled():
     return {ln.strip() for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")}
 
 
-def zypper_unneeded():
-    """The installed names of 'zypper packages --unneeded'."""
-    return [d["name"] for d in backend.special_list("unneeded") if d.get("installed")]
+def zypper_unneeded(repos=True):
+    """The installed names of 'zypper packages --unneeded'. repos: False, without reading the repositories."""
+    return [d["name"] for d in backend.special_list("unneeded", repos=repos) if d.get("installed")]
 
 
 def _solv():
@@ -154,20 +154,25 @@ def is_plain_library(solv, s):
     return bool(files) and all(f.startswith(_LIBRARY_FILES) and not f.startswith(_NOT_LIBRARY) for f in files)
 
 
-def needed(solv, pool, there, auto):
+def needed(solv, pool, there, auto, seen=None):
     """The ids of the solvables in there (what is installed, or will be) that something needs: what did not come in as
-    a dependency, and from it, what each one requires, recommends, or is a supplement of."""
+    a dependency, and from it, what each one requires, recommends, or is a supplement of. seen: a dict to give again
+    when the same pool is asked twice (who provides what does not change)."""
     ids = {s.id: s for s in there}
+    seen = {} if seen is None else seen  # {dependency (its id): the ids of all that provide it}
     by_dep = {}
 
-    def providers(dep):
-        key = dep.id if hasattr(dep, "id") else str(dep)
-        if key not in by_dep:
-            by_dep[key] = [p.id for p in pool.whatprovides(dep) if p.id in ids]
-        return by_dep[key]
+    def providers(dep):  # (numbers all the way: a computer has some hundred thousand of these)
+        got = by_dep.get(dep)
+        if got is None:
+            every = seen.get(dep)
+            if every is None:
+                every = seen[dep] = [p.id for p in pool.whatprovides(dep)]
+            got = by_dep[dep] = [i for i in every if i in ids]
+        return got
 
     reached, todo = set(), [i for i, s in ids.items() if s.name not in auto]
-    extra = [(i, s.lookup_deparray(solv.SOLVABLE_SUPPLEMENTS)) for i, s in ids.items() if s.name in auto]
+    extra = [(i, s.lookup_idarray(solv.SOLVABLE_SUPPLEMENTS)) for i, s in ids.items() if s.name in auto]
     extra = [(i, deps) for i, deps in extra if deps]
     while todo:
         while todo:
@@ -178,7 +183,7 @@ def needed(solv, pool, there, auto):
             for what in (solv.SOLVABLE_REQUIRES, solv.SOLVABLE_RECOMMENDS):
                 # 0: also what it requires for its scripts (Requires(post): nss-mdns and nsswitch-config), which
                 # libsolv keeps apart and does not give without asking
-                for dep in ids[i].lookup_deparray(what, 0):
+                for dep in ids[i].lookup_idarray(what, 0):
                     todo += [p for p in providers(dep) if p not in reached]
         todo = [i for i, deps in extra if i not in reached and any(p in reached for d in deps for p in providers(d))]
     return reached
@@ -189,13 +194,20 @@ def orphan_libraries(solv, there, in_repos):
     return [s for s in there if s.name not in in_repos and is_plain_library(solv, s)]
 
 
-def left_over(solv, pool, there, auto, locks=()):
+def libraries_in_repos(pool, there):
+    """The names of the libraries in there that some repository has. Every package provides its own name: asking for
+    the few that matter is much faster than going through all that the repositories have."""
+    return {n for n in {s.name for s in there if _LIBRARY.fullmatch(s.name)}
+            if any(p.name == n and p.repo is not None and p.repo.name != "@System"
+                   for p in pool.whatprovides(pool.str2id(n)))}
+
+
+def left_over(solv, pool, there, auto, locks=(), seen=None):
     """What nothing needs any more among the solvables in there, after an update (forecast.py): what came in as a
-    dependency, and the old libraries in no repository. The pool has the repositories too."""
-    in_repos = {s.name for s in pool.solvables_iter() if s.repo is not None and s.repo.name != "@System"}
-    auto = set(auto) | {s.name for s in orphan_libraries(solv, there, in_repos)}
+    dependency, and the old libraries in no repository. The pool has the repositories too. seen: see needed()."""
+    auto = set(auto) | {s.name for s in orphan_libraries(solv, there, libraries_in_repos(pool, there))}
     held = {s.id for s in locked_solvables(pool, locks)}
-    ok = needed(solv, pool, there, auto | set())
+    ok = needed(solv, pool, there, auto, seen)
     return [s for s in there if s.id not in ok and s.name in auto and s.id not in held and not _never(s.name)
             and ":" not in s.name]
 

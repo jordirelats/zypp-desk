@@ -81,8 +81,8 @@ CLEANS = ("dup", "update-all", "update")  # what ends by removing what nothing n
 
 
 def _unneeded_now():
-    try:
-        return unneeded.zypper_unneeded()
+    try:  # (without the repositories it gives the same names, twice as fast: what is needed is among what is installed)
+        return unneeded.zypper_unneeded(repos=False)
     except Exception:  # noqa: BLE001 - not known: believable() is then more careful
         return None
 
@@ -211,12 +211,12 @@ def child(ask, solv, pool=None):
     if ask["clean"] and ask["kind"] in CLEANS:
         after = kept + incoming
         auto = unneeded.autoinstalled() | set(ask["auto_deps"]) | set(ask["promised"]) | {x[0] for x in new}
-        clean = [[s.name, s.evr] for s in unneeded.left_over(solv, pool, after, auto, locks)]
+        seen = {}
+        clean = [[s.name, s.evr] for s in unneeded.left_over(solv, pool, after, auto, locks, seen)]
         if clean:  # the same, of the computer as it is now, without the old libraries zypper never counts: believable()
-            in_repos = {s.name for s in pool.solvables_iter() if s.repo is not None and s.repo.name != "@System"}
             there = [s for s in system.solvables if package(s)]
-            old = {s.name for s in unneeded.orphan_libraries(solv, there, in_repos)}
-            clean_now = sorted({s.name for s in unneeded.left_over(solv, pool, there, auto, locks)} - old)
+            old = {s.name for s in unneeded.orphan_libraries(solv, there, unneeded.libraries_in_repos(pool, there))}
+            clean_now = sorted({s.name for s in unneeded.left_over(solv, pool, there, auto, locks, seen)} - old)
     return dict(ok=True, problems=[], new=sorted(new), changed=sorted(changed), removed=sorted(removed),
                 clean=sorted(clean), clean_now=clean_now, stuck=stuck, download=sum(_to_download(solv, s) for s in incoming),
                 disk=1024 * int(tr.calc_installsizechange()), kernel=kernel, restart=bool(restart or kernel),

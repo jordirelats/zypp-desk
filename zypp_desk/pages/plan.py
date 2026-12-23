@@ -164,8 +164,8 @@ def simulated_tag():
     h = QHBoxLayout(f)
     h.setContentsMargins(12, 7, 12, 7)
     h.setSpacing(9)
-    h.addWidget(question.label(_("It can be done without problems."), bold=True, wrap=False))
-    h.addWidget(question.label(_("This is only a simulation: nothing has been changed."), muted=True), 1)
+    h.addWidget(question.label(_("This is the result of the simulation: it can be done without problems."), bold=True), 1)
+    h.addWidget(question.label(_("Nothing has been changed."), muted=True, wrap=False))
     return f
 
 
@@ -494,7 +494,8 @@ def job_steps(job, simulated=False, parts=1):
     for st in job.steps:
         sub = zypper_subcommand(st.args) if st.program == "zypper" else ""
         if sub in REFRESH:
-            add("refresh", _("Look for what is new"), _("Done a moment ago, for this simulation.") if simulated else
+            add("refresh", _("Look for what is new"), (_("Done a moment ago, for this simulation.") if job.asked else
+                 _("Done already, a few minutes ago.")) if simulated else
                 _("It asks the repositories for today's lists."))
         elif parts > 1 and st.program == "zypper" and (routine.is_download_only(st) or sub in (
                 "patch", "dup", "dist-upgrade", "up", "update")):

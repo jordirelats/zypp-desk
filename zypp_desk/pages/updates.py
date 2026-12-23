@@ -1131,6 +1131,7 @@ class UpdatesPage(Page):
         self.up_pending = set()  # the parts of the list that have not answered yet
         self._waiting_list = None  # the green button pressed while the list loads: its window opens in a moment
         self._ticks_moved = False  # something was ticked or unticked while the figures were worked out
+        self._simulating = False  # from "Simulate…" until its result is there: the band and the page say it
 
         # ------------------------------------------------ the header: when the lists of the repositories are from, and
         # the button that asks them for what is new. Always in the same place, with something to update or without.
@@ -1489,11 +1490,13 @@ class UpdatesPage(Page):
         else:
             run, sim, say = _("Update everything…"), _("Simulate the update…"), _("Tick what you want to update.")
         # (while the repositories are asked, zypper is taken: nothing else can start)
-        busy = self.ctx.runner.busy or self._running or self._flow_busy() or self._asking
+        busy = self.ctx.runner.busy or self._running or self._flow_busy() or self._asking or self._simulating
         self.look_btn.setText(_("Looking…") if self._look is not None else _("Look for new updates"))
         self.look_btn.setEnabled(self._look is None and not busy and not self._working_out)
         if self._running or self._cleaning or self._webbing:
             say = _("Updating. The steps are at the top; “Stop now”, at the bottom, stops it safely.")
+        elif self._simulating:
+            say = _("Simulating: nothing is changed. The result opens in a window.")
         elif self._working_out:
             say = _("Looking at what will happen…")
         show = bool(total) and not (self._running or self._cleaning or self._webbing)
@@ -1750,16 +1753,36 @@ class UpdatesPage(Page):
         title = _("Simulation of the update of the whole computer") if job.names is None else \
             ngettext("Simulation of the update of the ticked one", "Simulation of the update of the {n} ticked",
                      len(job.names)).format(n=_n(len(job.names)))
-        if seen is not None:
-            sims = sims[-1:]  # it has just looked for what is new
-        else:
-            self._ticks_moved = False
+        if seen is None:
+            self._ticks_moved, job.asked = False, not asking.fresh()
+        if seen is not None or not job.asked:
+            sims = sims[-1:]  # it has just looked for what is new, or "Look for new updates" has: not once more
+        strip, names = self._strip(), [st.phase for st in sims] + [pgettext("phase", "Prepare the result")]
+        if strip is not None:
+            strip.set_plan(names, title=title)  # its last box is Zypp Desk's own work, after zypper has ended
+        self._simulating = True
         if self.ctx.run(sims, title, on_done=lambda ok: self._job_simulated(job, sims[-1], seen)):
             self._routine_say(_("Simulating…"))
+            self._plan_labels()
+        else:
+            self._simulation_over()
+
+    def _simulation_over(self):
+        """Its result is here, or there will be none: the band goes, and the buttons come back."""
+        if not self._simulating:
+            return
+        self._simulating = False
+        strip = self._strip()
+        if strip is not None:
+            strip.clear_plan()
+            if not self.ctx.runner.busy:
+                strip.end()
+        self._plan_labels()
 
     def _job_simulated(self, job, st, seen=None):
         why = why_not_simulated([st], stopped=getattr(self.ctx.runner, "stopped", False))
         if why:  # stopped, or no password: zypper's words were cut short, they are not a result
+            self._simulation_over()
             self._routine_say(why)
             return
         res = parse_dry_run(st.output, source=flow_texts()["source"])
@@ -1769,6 +1792,8 @@ class UpdatesPage(Page):
                 view.note(line, "error" if res["problems"] and line.startswith(_("Problem: {text}").split("{")[0])
                           else "ok")
         items = self._solvable(res) if res["problems"] else []
+        if res["problems"]:
+            self._simulation_over()
         if items:
             found = dict(args=tuple(routine.dup_arguments(job.final())[0]), say=self._routine_say,
                          seen=set(seen or ()), end=lambda: None,
@@ -1779,12 +1804,16 @@ class UpdatesPage(Page):
         if res["problems"]:
             self._routine_say(_("zypper found a problem:") + "\n" + "\n".join(res["problems"][:3]), problem=True)
             return
-        self._routine_say(_("Simulated: nothing has been changed."))
+        self._routine_say("")  # (the page says that it still simulates: the result is what the window shows)
+        strip = self._strip()
+        if strip is not None:
+            strip.hold(_("Working out what will change…"), len(strip._plan or [0]) - 1)
         self._set_working_out(True)  # with the new lists: what is left over afterwards, the restart, and the disk
         self._job_async(self._figures_and_room, job, dict(self.ctx.settings), res,
                         on_done=lambda found, err: self._simulation_ready(job, res, found if not err else None))
 
     def _simulation_ready(self, job, res, found):
+        self._simulation_over()
         self._set_working_out(False)
         if self._ticks_moved:  # ticked or unticked while it simulated: the window is about what is ticked now
             now = self.make_job()
@@ -1793,7 +1822,7 @@ class UpdatesPage(Page):
                 self.open_plan(simulated=True, late=True, pick=job.pick)
                 return
             if now.rows:  # only what zypper does not simulate (a Flatpak app, a program from the web): its answer holds
-                now.pick, now.late = job.pick, job.late
+                now.pick, now.late, now.asked = job.pick, job.late, job.asked
                 job = now
         job.facts, job.room = found or (updatejob.from_simulation(res), None)
         self._show_plan(job, simulated=True)

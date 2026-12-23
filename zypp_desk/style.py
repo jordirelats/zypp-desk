@@ -57,9 +57,10 @@ QPushButton[primary="true"] {{ background: {GREEN}; color: white; border: 1px so
   border-radius: 7px; padding: 6px 16px; font-weight: 600; }}
 QPushButton[primary="true"]:hover {{ background: #2ec36c; }}
 QPushButton[primary="true"]:pressed {{ background: {GREEN_DARK}; }}
-/* disabled: the plain button colour, so it never looks clickable (light and dark) */
-QPushButton[primary="true"]:disabled {{ background: palette(button); color: palette(placeholder-text);
-  border: 1px solid rgba(127, 140, 141, 0.35); }}
+/* disabled: as pale as the other buttons that cannot be pressed, and not in bold, so that it never looks as if it could
+   (light and dark). On white and in bold it was pressed, and nothing happened */
+QPushButton[primary="true"]:disabled {{ background: rgba(127, 140, 141, 0.10); color: rgba(127, 140, 141, 0.80);
+  border: 1px solid rgba(127, 140, 141, 0.25); font-weight: 400; }}
 
 /* the keyboard focus on the green button must show (visual review 0.5, #14) */
 QPushButton[primary="true"]:focus {{ border: 2px solid {BLUE}; }}
