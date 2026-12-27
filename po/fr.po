@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-23 16:28+0100\n"
+"POT-Creation-Date: 2026-12-27 13:17+0100\n"
 "PO-Revision-Date: 2026-11-25 12:41+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: French\n"
@@ -41,9 +41,11 @@ msgstr ""
 
 #: zypp_desk/adminsession.py:283
 #, python-brace-format
-msgid "It will ask for the root password of {computer} once, and {until}."
+msgid ""
+"It will ask for the administrator password of {computer} once, and {until}."
 msgstr ""
-"Le mot de passe root sur {computer} vous sera demandé une fois, et {until}."
+"Le mot de passe administrateur de {computer} vous sera demandé une fois, et "
+"{until}."
 
 #: zypp_desk/adminsession.py:285
 #, python-brace-format
@@ -3962,7 +3964,7 @@ msgstr "Attendez la fin de la commande en cours."
 msgid "Reading the list of installed packages before the change…"
 msgstr "Lecture de la liste des paquets installés avant la modification…"
 
-#: zypp_desk/mainwindow.py:1171 zypp_desk/runner.py:653 zypp_desk/runner.py:978
+#: zypp_desk/mainwindow.py:1171 zypp_desk/runner.py:658 zypp_desk/runner.py:983
 #, python-brace-format
 msgid "Not run (stopped): {cmd}"
 msgstr "Non exécutée (arrêt demandé) : {cmd}"
@@ -4352,15 +4354,19 @@ msgstr[1] "Les commandes qui seront utilisées sur {computer}, dans cet ordre :
 
 #: zypp_desk/mainwindow.py:1855 zypp_desk/pages/history.py:386
 #, python-brace-format
-msgid "It will ask for the root password of {computer}."
-msgstr "Le mot de passe root sur {computer} vous sera demandé."
+msgid "It will ask for the administrator password of {computer}."
+msgstr "Le mot de passe administrateur de {computer} vous sera demandé."
 
 #: zypp_desk/mainwindow.py:1856
 #, python-brace-format
-msgid "It will ask for the root password of {computer} up to {n} time."
-msgid_plural "It will ask for the root password of {computer} up to {n} times."
-msgstr[0] "Le mot de passe root de {computer} sera demandé jusqu'à {n} fois."
-msgstr[1] "Le mot de passe root de {computer} sera demandé jusqu'à {n} fois."
+msgid ""
+"It will ask for the administrator password of {computer} up to {n} time."
+msgid_plural ""
+"It will ask for the administrator password of {computer} up to {n} times."
+msgstr[0] ""
+"Le mot de passe administrateur de {computer} sera demandé jusqu'à {n} fois."
+msgstr[1] ""
+"Le mot de passe administrateur de {computer} sera demandé jusqu'à {n} fois."
 
 #: zypp_desk/mainwindow.py:1860
 #, python-brace-format
@@ -4381,7 +4387,7 @@ msgstr[1] "Oui, faire les {n} modifications"
 msgid "{file} cannot be read any more: {error}"
 msgstr "{file} ne peut plus être lu : {error}"
 
-#: zypp_desk/mainwindow.py:1940 zypp_desk/runner.py:107
+#: zypp_desk/mainwindow.py:1940 zypp_desk/runner.py:106
 #, python-brace-format
 msgid ""
 "{file} changed after it was checked, so it is not installed. Take it out of "
@@ -20798,17 +20804,27 @@ msgstr ""
 "Il est demandé une seule fois : {until}. Jusque-là, les modifications se "
 "font sans le demander."
 
-#: zypp_desk/pages/remote.py:833 zypp_desk/pages/remote.py:862
-#, python-brace-format
-msgid "Root password of {computer}:"
-msgstr "Mot de passe root sur {computer} :"
-
-#: zypp_desk/pages/remote.py:835 zypp_desk/pages/remote.py:860
+#: zypp_desk/pages/remote.py:834 zypp_desk/pages/remote.py:865
 #, python-brace-format
 msgid "Root password of {computer}"
 msgstr "Mot de passe root sur {computer}"
 
+#: zypp_desk/pages/remote.py:834 zypp_desk/pages/remote.py:867
+#, python-brace-format
+msgid "Root password of {computer}:"
+msgstr "Mot de passe root sur {computer} :"
+
 #: zypp_desk/pages/remote.py:836
+#, python-brace-format
+msgid "Password for {user} on {computer}"
+msgstr "Mot de passe de l'utilisateur {user} sur {computer}"
+
+#: zypp_desk/pages/remote.py:836
+#, python-brace-format
+msgid "Password for {user} on {computer}:"
+msgstr "Mot de passe de l'utilisateur {user} sur {computer} :"
+
+#: zypp_desk/pages/remote.py:841
 #, python-brace-format
 msgid ""
 "To make these changes on {computer} you have to be its administrator. You "
@@ -20819,11 +20835,11 @@ msgstr ""
 "l'administrateur. Vous travaillez dessus à distance, et son bureau ne peut "
 "pas vous le demander : Zypp Desk le demande à sa place."
 
-#: zypp_desk/pages/remote.py:838
+#: zypp_desk/pages/remote.py:843
 msgid "It travels encrypted over SSH, and Zypp Desk does not keep it anywhere."
 msgstr "Il passe chiffré par SSH, et Zypp Desk ne le conserve nulle part."
 
-#: zypp_desk/pages/remote.py:840
+#: zypp_desk/pages/remote.py:845
 msgid ""
 "It travels encrypted over SSH, and Zypp Desk does not keep it anywhere. From "
 "another computer it is asked each time Zypp Desk makes changes there, and "
@@ -20835,41 +20851,41 @@ msgstr ""
 "modifications, et n'est pas retenu : polkit ne le retient que pour la "
 "personne assise devant l'ordinateur."
 
-#: zypp_desk/pages/remote.py:843
+#: zypp_desk/pages/remote.py:848
 #, python-brace-format
 msgid "It starts with these commands, on {computer}:"
 msgstr "Cela commence par ces commandes, sur {computer} :"
 
-#: zypp_desk/pages/remote.py:844
+#: zypp_desk/pages/remote.py:849
 #, python-brace-format
 msgid "For these commands, on {computer}:"
 msgstr "Pour ces commandes, sur {computer} :"
 
-#: zypp_desk/pages/remote.py:845
+#: zypp_desk/pages/remote.py:850
 #, python-brace-format
 msgid "Checks the password on {computer} and runs the commands shown."
 msgstr ""
 "Vérifie le mot de passe sur {computer} et exécute les commandes affichées."
 
-#: zypp_desk/pages/remote.py:856
+#: zypp_desk/pages/remote.py:861
 msgid "Root password of this computer"
 msgstr "Mot de passe root de cet ordinateur"
 
-#: zypp_desk/pages/remote.py:858
+#: zypp_desk/pages/remote.py:863
 msgid "Root password of this computer:"
 msgstr "Mot de passe root de cet ordinateur :"
 
-#: zypp_desk/pages/remote.py:864
+#: zypp_desk/pages/remote.py:869
 #, python-brace-format
 msgid "Password for {user}"
 msgstr "Mot de passe de l'utilisateur {user}"
 
-#: zypp_desk/pages/remote.py:866
+#: zypp_desk/pages/remote.py:871
 #, python-brace-format
 msgid "Password for {user}:"
 msgstr "Mot de passe de l'utilisateur {user} :"
 
-#: zypp_desk/pages/remote.py:868
+#: zypp_desk/pages/remote.py:873
 #, python-brace-format
 msgid ""
 "To make these changes you have to be an administrator. This desktop "
@@ -20880,7 +20896,7 @@ msgstr ""
 "({desktop}), aucun programme ne demande le mot de passe : c'est donc Zypp "
 "Desk qui le demande."
 
-#: zypp_desk/pages/remote.py:871
+#: zypp_desk/pages/remote.py:876
 msgid ""
 "To make these changes you have to be an administrator. This desktop has no "
 "program that asks for the password, so Zypp Desk asks instead."
@@ -20889,7 +20905,7 @@ msgstr ""
 "aucun programme ne demande le mot de passe : c'est donc Zypp Desk qui le "
 "demande."
 
-#: zypp_desk/pages/remote.py:875
+#: zypp_desk/pages/remote.py:880
 msgid ""
 "It goes straight to the system (polkit), which grants the permissions on "
 "this computer, and Zypp Desk does not keep it anywhere."
@@ -20897,7 +20913,7 @@ msgstr ""
 "Il va directement au système (polkit), qui accorde les droits sur cet "
 "ordinateur, et Zypp Desk ne le garde nulle part."
 
-#: zypp_desk/pages/remote.py:877
+#: zypp_desk/pages/remote.py:882
 msgid ""
 "It goes straight to the system (polkit), which grants the permissions on "
 "this computer, and Zypp Desk does not keep it anywhere. For 5 minutes polkit "
@@ -20909,15 +20925,15 @@ msgstr ""
 "ne le redemande pas ; pour les clés, les nouveaux dépôts et les autres "
 "modifications qui demandent votre confiance, il le demande à chaque fois."
 
-#: zypp_desk/pages/remote.py:880
+#: zypp_desk/pages/remote.py:885
 msgid "For these commands:"
 msgstr "Pour ces commandes :"
 
-#: zypp_desk/pages/remote.py:880
+#: zypp_desk/pages/remote.py:885
 msgid "It starts with these commands:"
 msgstr "Cela commence par ces commandes :"
 
-#: zypp_desk/pages/remote.py:881
+#: zypp_desk/pages/remote.py:886
 msgid "Checks the password and runs the commands shown."
 msgstr "Vérifie le mot de passe et exécute les commandes affichées."
 
@@ -31288,43 +31304,43 @@ msgid "Refreshes and updates the system in one go, without downloading first."
 msgstr ""
 "Actualise et met à jour le système d'un seul coup, sans télécharger d'abord."
 
-#: zypp_desk/runner.py:88
+#: zypp_desk/runner.py:87
 #, python-brace-format
 msgid "Copying {n} file of this computer to {computer}…"
 msgid_plural "Copying {n} files of this computer to {computer}…"
 msgstr[0] "Copie de {n} fichier de cet ordinateur vers {computer}…"
 msgstr[1] "Copie de {n} fichiers de cet ordinateur vers {computer}…"
 
-#: zypp_desk/runner.py:117
+#: zypp_desk/runner.py:116
 #, python-brace-format
 msgid "The home folder on {computer} could not be found."
 msgstr "Le dossier personnel sur {computer} est introuvable."
 
-#: zypp_desk/runner.py:135
+#: zypp_desk/runner.py:134
 #, python-brace-format
 msgid "{file} changed while it was copied."
 msgstr "{file} a changé pendant sa copie."
 
-#: zypp_desk/runner.py:497
+#: zypp_desk/runner.py:496
 msgid "Zypp Desk: test the servers"
 msgstr "Zypp Desk : tester les serveurs"
 
-#: zypp_desk/runner.py:502
+#: zypp_desk/runner.py:501
 #, python-brace-format
 msgid "Zypp Desk: do not use in this download: {servers}"
 msgstr "Zypp Desk : ne pas utiliser pour ce téléchargement : {servers}"
 
-#: zypp_desk/runner.py:656
+#: zypp_desk/runner.py:661
 #, python-brace-format
 msgid "Skipped (the previous step failed): {cmd}"
 msgstr "Ignorée (l'étape précédente a échoué) : {cmd}"
 
-#: zypp_desk/runner.py:725
+#: zypp_desk/runner.py:730
 #, python-brace-format
 msgid "This step could not be prepared: {error}"
 msgstr "Cette étape n'a pas pu être préparée : {error}"
 
-#: zypp_desk/runner.py:783
+#: zypp_desk/runner.py:788
 msgid ""
 "This step needs a newer Zypp Desk helper (1.0.0 or later): update the zypp-"
 "desk package, or run install.sh again."
@@ -31333,36 +31349,36 @@ msgstr ""
 "(1.0.0 ou ultérieur) : mettez à jour le paquet zypp-desk ou exécutez de "
 "nouveau install.sh."
 
-#: zypp_desk/runner.py:786
+#: zypp_desk/runner.py:791
 msgid ""
 "The helper that runs zypper as root is not installed. Run install.sh first."
 msgstr ""
 "Le programme auxiliaire qui exécute zypper en tant que root n'est pas "
 "installé. Lancez d'abord install.sh."
 
-#: zypp_desk/runner.py:830 zypp_desk/runner.py:867 zypp_desk/runner.py:1074
+#: zypp_desk/runner.py:835 zypp_desk/runner.py:872 zypp_desk/runner.py:1079
 #, python-brace-format
 msgid "The files of this step could not be read: {error}"
 msgstr "Les fichiers de cette étape n'ont pas pu être lus : {error}"
 
-#: zypp_desk/runner.py:880 zypp_desk/runner.py:1284
+#: zypp_desk/runner.py:885 zypp_desk/runner.py:1287
 #, python-brace-format
 msgid "Could not start {prog}."
 msgstr "Impossible de lancer {prog}."
 
-#: zypp_desk/runner.py:1005 zypp_desk/runner.py:1089
+#: zypp_desk/runner.py:1010 zypp_desk/runner.py:1094
 #, python-brace-format
 msgid "Zypp Desk's helper on {computer} could not be read: {error}"
 msgstr ""
 "Le programme auxiliaire de Zypp Desk sur {computer} n'a pas pu être lu : "
 "{error}"
 
-#: zypp_desk/runner.py:1008 zypp_desk/runner.py:1092
+#: zypp_desk/runner.py:1013 zypp_desk/runner.py:1097
 #, python-brace-format
 msgid "The files could not be copied to {computer}: {error}"
 msgstr "Les fichiers n'ont pas pu être copiés sur {computer} : {error}"
 
-#: zypp_desk/runner.py:1024 zypp_desk/runner.py:1099
+#: zypp_desk/runner.py:1029 zypp_desk/runner.py:1104
 #, python-brace-format
 msgid ""
 "This step needs a newer Zypp Desk on {computer} (1.0.0 or later): update its "
@@ -31371,7 +31387,7 @@ msgstr ""
 "Cette étape a besoin d'un Zypp Desk plus récent sur {computer} (1.0.0 ou "
 "ultérieur) : mettez à jour son paquet zypp-desk."
 
-#: zypp_desk/runner.py:1027 zypp_desk/runner.py:1102
+#: zypp_desk/runner.py:1032 zypp_desk/runner.py:1107
 #, python-brace-format
 msgid ""
 "Zypp Desk is not installed on {computer}: its administrator commands go "
@@ -31380,7 +31396,7 @@ msgstr ""
 "Zypp Desk n'est pas installé sur {computer} : les commandes d'administrateur "
 "y passent par le programme auxiliaire de Zypp Desk."
 
-#: zypp_desk/runner.py:1347
+#: zypp_desk/runner.py:1350
 msgid ""
 "Every server stayed below the minimum speed Zypp Desk had set for this "
 "download, so nothing was installed. It runs once more now, without a minimum."
@@ -31389,25 +31405,25 @@ msgstr ""
 "fixée pour ce téléchargement, donc rien n'a été installé. Il est relancé "
 "maintenant, sans minimum."
 
-#: zypp_desk/runner.py:1366
+#: zypp_desk/runner.py:1369
 #, python-brace-format
 msgid "The connection with {computer} was lost."
 msgstr "La connexion avec {computer} a été perdue."
 
-#: zypp_desk/runner.py:1370
+#: zypp_desk/runner.py:1373
 #, python-brace-format
 msgid ""
 "{computer} did not accept the password: nothing was changed by this step."
 msgstr ""
 "{computer} n'a pas accepté le mot de passe : cette étape n'a rien modifié."
 
-#: zypp_desk/runner.py:1376
+#: zypp_desk/runner.py:1379
 msgid ""
 "Authentication was cancelled or refused: nothing was changed by this step."
 msgstr ""
 "L'authentification a été annulée ou refusée : cette étape n'a rien modifié."
 
-#: zypp_desk/runner.py:1389
+#: zypp_desk/runner.py:1392
 msgid ""
 "Stopped as you asked: what was already done stays done, and nothing more was "
 "done. “Undo…” can put it back."
@@ -31415,7 +31431,7 @@ msgstr ""
 "Arrêté comme demandé : ce qui était déjà fait le reste, et rien de plus n'a "
 "été fait. « Défaire… » peut tout remettre comme avant."
 
-#: zypp_desk/runner.py:1392
+#: zypp_desk/runner.py:1395
 msgid ""
 "Stopped as you asked: what was already done stays done, and nothing more was "
 "done."
@@ -31423,17 +31439,17 @@ msgstr ""
 "Arrêté comme demandé : ce qui était déjà fait le reste, et rien de plus n'a "
 "été fait."
 
-#: zypp_desk/runner.py:1396
+#: zypp_desk/runner.py:1399
 #, python-brace-format
 msgid "Exit code {code}: {meaning}"
 msgstr "Code de sortie {code} : {meaning}"
 
-#: zypp_desk/runner.py:1399
+#: zypp_desk/runner.py:1402
 #, python-brace-format
 msgid "The command ended with exit code {code}."
 msgstr "La commande s'est terminée avec le code de sortie {code}."
 
-#: zypp_desk/runner.py:1415
+#: zypp_desk/runner.py:1418
 msgid ""
 "a repository could not be refreshed: it does not answer, or what it sent "
 "could not be read or checked"
@@ -31441,47 +31457,47 @@ msgstr ""
 "un dépôt n'a pas pu être actualisé : il ne répond pas, ou ce qu'il a envoyé "
 "n'a pas pu être lu ni vérifié"
 
-#: zypp_desk/runner.py:1418
+#: zypp_desk/runner.py:1421
 msgid "the repositories could not be changed: zypper's message above says why"
 msgstr ""
 "les dépôts n'ont pas pu être modifiés : le message de zypper ci-dessus en "
 "donne la raison"
 
-#: zypp_desk/runner.py:1420
+#: zypp_desk/runner.py:1423
 msgid "the locks could not be changed: zypper's message above says why"
 msgstr ""
 "les verrous n'ont pas pu être modifiés : le message de zypper ci-dessus en "
 "donne la raison"
 
-#: zypp_desk/runner.py:1422
+#: zypp_desk/runner.py:1425
 msgid "a package that was asked for was not found"
 msgstr "un paquet demandé n'a pas été trouvé"
 
-#: zypp_desk/runner.py:1424
+#: zypp_desk/runner.py:1427
 msgid "unexpected error"
 msgstr "erreur inattendue"
 
-#: zypp_desk/runner.py:1425
+#: zypp_desk/runner.py:1428
 msgid "wrong syntax"
 msgstr "syntaxe incorrecte"
 
-#: zypp_desk/runner.py:1426
+#: zypp_desk/runner.py:1429
 msgid "invalid arguments"
 msgstr "arguments non valides"
 
-#: zypp_desk/runner.py:1427
+#: zypp_desk/runner.py:1430
 msgid "problem reported by libzypp (dependencies, signatures…)"
 msgstr "problème signalé par libzypp (dépendances, signatures…)"
 
-#: zypp_desk/runner.py:1428
+#: zypp_desk/runner.py:1431
 msgid "root privileges are required"
 msgstr "les privilèges root sont nécessaires"
 
-#: zypp_desk/runner.py:1429
+#: zypp_desk/runner.py:1432
 msgid "no repositories are defined"
 msgstr "aucun dépôt n'est défini"
 
-#: zypp_desk/runner.py:1430
+#: zypp_desk/runner.py:1433
 msgid ""
 "another program is using zypper (perhaps Zypp Desk's own refresh in the "
 "background, or zypper in a terminal): try again in a moment"
@@ -31490,45 +31506,45 @@ msgstr ""
 "lance lui-même en arrière-plan, ou zypper dans un terminal) : réessayez dans "
 "un instant"
 
-#: zypp_desk/runner.py:1432
+#: zypp_desk/runner.py:1435
 msgid "commit error: some packages could not be installed or removed"
 msgstr ""
 "erreur lors de l'application : certains paquets n'ont pas pu être installés "
 "ou supprimés"
 
-#: zypp_desk/runner.py:1433
+#: zypp_desk/runner.py:1436
 msgid "updates are available"
 msgstr "des mises à jour sont disponibles"
 
-#: zypp_desk/runner.py:1434
+#: zypp_desk/runner.py:1437
 msgid "security updates are available"
 msgstr "des mises à jour de sécurité sont disponibles"
 
-#: zypp_desk/runner.py:1435
+#: zypp_desk/runner.py:1438
 msgid "the computer must be restarted"
 msgstr "l'ordinateur doit être redémarré"
 
-#: zypp_desk/runner.py:1436
+#: zypp_desk/runner.py:1439
 msgid "zypper itself was updated: run the command again"
 msgstr "zypper lui-même a été mis à jour : relancez la commande"
 
-#: zypp_desk/runner.py:1437
+#: zypp_desk/runner.py:1440
 msgid "nothing matched"
 msgstr "aucune correspondance"
 
-#: zypp_desk/runner.py:1438
+#: zypp_desk/runner.py:1441
 msgid "interrupted"
 msgstr "interrompu"
 
-#: zypp_desk/runner.py:1439
+#: zypp_desk/runner.py:1442
 msgid "some repositories could not be refreshed"
 msgstr "certains dépôts n'ont pas pu être actualisés"
 
-#: zypp_desk/runner.py:1440
+#: zypp_desk/runner.py:1443
 msgid "an RPM scriptlet failed"
 msgstr "un script RPM a échoué"
 
-#: zypp_desk/runner.py:1442
+#: zypp_desk/runner.py:1445
 msgid "see 'man zypper', EXIT CODES"
 msgstr "voir « man zypper », EXIT CODES"
 
@@ -34134,6 +34150,25 @@ msgstr ""
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Seul zypper s'exécute ici : « {word} » n'est pas une commande zypper."
+
+#, python-brace-format
+#~ msgid "It will ask for the root password of {computer} once, and {until}."
+#~ msgstr ""
+#~ "Le mot de passe root sur {computer} vous sera demandé une fois, et "
+#~ "{until}."
+
+#, python-brace-format
+#~ msgid "It will ask for the root password of {computer}."
+#~ msgstr "Le mot de passe root sur {computer} vous sera demandé."
+
+#, python-brace-format
+#~ msgid "It will ask for the root password of {computer} up to {n} time."
+#~ msgid_plural ""
+#~ "It will ask for the root password of {computer} up to {n} times."
+#~ msgstr[0] ""
+#~ "Le mot de passe root de {computer} sera demandé jusqu'à {n} fois."
+#~ msgstr[1] ""
+#~ "Le mot de passe root de {computer} sera demandé jusqu'à {n} fois."
 
 #~ msgid "It can be done without problems."
 #~ msgstr "Cela peut se faire sans problème."

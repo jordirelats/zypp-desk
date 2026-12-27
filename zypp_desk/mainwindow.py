@@ -1852,9 +1852,9 @@ class MainWindow(QMainWindow):
                 commands_title=ngettext("The command it will use on {computer}:",
                                         "The commands it will use on {computer}, in this order:",
                                         len(steps)).format(computer=pc),
-                password_text=_("It will ask for the root password of {computer}.").format(computer=pc) if roots < 2
-                else ngettext("It will ask for the root password of {computer} up to {n} time.",
-                              "It will ask for the root password of {computer} up to {n} times.",
+                password_text=_("It will ask for the administrator password of {computer}.").format(computer=pc) if roots < 2
+                else ngettext("It will ask for the administrator password of {computer} up to {n} time.",
+                              "It will ask for the administrator password of {computer} up to {n} times.",
                               roots).format(computer=pc, n=roots))
         return question.confirm(
             self, ngettext("Make this change to the computer?", "Make these {n} changes to the computer?", n).format(n=n),
@@ -2181,7 +2181,7 @@ class MainWindow(QMainWindow):
             pw = remotepage.ask_password_here(self, prompt, pkagent.identity(context), pkagent.desktop_name(),
                                               self._root_commands(), remotepage.computer_name(self))
         else:
-            pw = remotepage.ask_password(self, prompt, self._root_commands(), self.computer)
+            pw = remotepage.ask_password(self, prompt, self._root_commands(), self.computer, pkagent.identity(context))
         if self.pkagent is None:
             return
         if pw is None:
@@ -2190,8 +2190,8 @@ class MainWindow(QMainWindow):
             self.pkagent.answer(pw)
 
     def _remote_password(self, prompt):
-        """Way 2: pkexec on the other computer asks for its root password."""
-        pw = remotepage.ask_password(self, prompt, self._root_commands(), self.computer)
+        """Way 2: polkit on the other computer asks for the password of its administrator."""
+        pw = remotepage.ask_password(self, prompt, self._root_commands(), self.computer, self.runner.password_user)
         if pw is None:
             self.runner.cancel_password()
         else:

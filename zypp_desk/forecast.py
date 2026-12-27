@@ -21,7 +21,10 @@ figures() gives a dict:
   lists       when the lists of the repositories were last refreshed (seconds since 1970), or 0
   needed      (a removal) of those removed, the ones that need what is removed: they go with it, whatever the options;
               the others were only there for it. auto: the ones that came as dependencies; sizes: name -> bytes
-or None when it cannot tell: no python3-solv, another computer, a cache that cannot be read.
+or None when it cannot tell: no python3-solv, a cache that cannot be read.
+
+For another computer (host.py) it runs there, as the user, with the copy of this file of the Zypp Desk installed there
+(THERE): its repositories, its packages and its python3-solv. None when that Zypp Desk is from before 2.1.0.
 """
 
 import json
@@ -40,14 +43,13 @@ else:
 KERNEL = re.compile(r"kernel-(default|longterm|pae|vanilla|rt|azure|kvmsmall|64kb|preempt|slowroll)")
 PACKAGES_CACHE = "/var/cache/zypp/packages"
 TIMEOUT_S = 90
+THERE = "/usr/share/zypp-desk/zypp_desk/forecast.py"  # where the package puts this file
 
 
 def figures(kind, names=(), args=(), settings=None, locks=None, clean=True):
     """kind: "dup" (the whole system), "update-all" (the same on Leap, with 'zypper update'), "update" (only names), "install" (names) or "remove" (names; args with
     "--clean-deps": also what only they needed). args: the options of the zypper command that change what it does.
     clean: whether what nothing needs any more is removed at the end. To be called in a thread."""
-    if host.is_remote():
-        return None
     settings = settings or {}
     if locks is None:
         try:
@@ -63,8 +65,8 @@ def figures(kind, names=(), args=(), settings=None, locks=None, clean=True):
     if ask["clean"] and kind in CLEANS:
         look.start()
     try:
-        r = subprocess.run([sys.executable, "-I", os.path.abspath(__file__)], input=json.dumps(ask), text=True,
-                           capture_output=True, timeout=TIMEOUT_S)
+        cmd = ["python3", "-I", THERE] if host.is_remote() else [sys.executable, "-I", os.path.abspath(__file__)]
+        r = host.run(cmd, input=json.dumps(ask), text=True, capture_output=True, timeout=TIMEOUT_S)
         out = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
     except (OSError, ValueError, subprocess.SubprocessError):
         return None

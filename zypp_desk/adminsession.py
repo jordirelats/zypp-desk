@@ -280,7 +280,7 @@ def footer():
     if STATE.mode == "each":
         return None
     if pc:
-        return _("It will ask for the root password of {computer} once, and {until}.").format(
+        return _("It will ask for the administrator password of {computer} once, and {until}.").format(
             computer=pc, until=until_words())
     return _("It will ask for the administrator password once, and {until}.").format(until=until_words())
 

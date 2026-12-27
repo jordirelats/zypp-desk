@@ -4,7 +4,7 @@
  - Switcher: at the top of the sidebar, which computer this window looks after; a click opens its menu.
  - RemoteBand: over the page, always, when the window is about another computer (blue).
  - ConnectDialog: "Look after another computer": which one, which way, and the test of the connection.
- - ask_password: the root password of the other computer, asked by Zypp Desk (from afar nobody else can ask it).
+ - ask_password: the administrator password of the other computer, asked by Zypp Desk (from afar nobody else can ask it).
 
 The logic (ssh, the test, the key, waypipe) is in remote.py and host.py.
 """
@@ -826,13 +826,18 @@ def _session_words():
         until=adminsession.until_words())
 
 
-def ask_password(win, prompt, commands, computer):
-    """The password of the other computer (maqueta D of 02/12/2026). Returns the password, or None (cancelled)."""
+def ask_password(win, prompt, commands, computer, user=None):
+    """The password of the other computer (maqueta D of 02/12/2026). user: whose (root, or an administrator's own
+    where the administrators are a group). Returns the password, or None (cancelled)."""
     shown = prompt.strip()
+    if user in (None, "", "root"):
+        title, label = _("Root password of {computer}"), _("Root password of {computer}:")
+    else:
+        title, label = _("Password for {user} on {computer}"), _("Password for {user} on {computer}:")
     if not shown or shown.lower().startswith("password"):
-        shown = _("Root password of {computer}:").format(computer=computer)
+        shown = label.format(user=user, computer=computer)
     return _password_question(
-        win, _("Root password of {computer}").format(computer=computer), shown,
+        win, title.format(user=user, computer=computer), shown,
         _("To make these changes on {computer} you have to be its administrator. You are working on it from "
           "afar, and its desktop cannot ask you: Zypp Desk asks instead.").format(computer=computer),
         _("It travels encrypted over SSH, and Zypp Desk does not keep it anywhere.") + " " + _session_words()

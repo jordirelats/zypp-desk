@@ -1,4 +1,17 @@
 -------------------------------------------------------------------
+Sun Dec 27 12:20:49 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.4.6: changes on another computer work with polkit 127 and later
+  * From another computer, polkit refused even the right password
+    ("No session for cookie"): it is now asked by pkttyagent, as the
+    user, and not by pkexec itself
+  * The question says whose password it is: root's, or the user's own
+    where the administrators are a group
+  * Before installing, removing or updating on another computer, the
+    window says how many packages it is, as on this one
+  * Cancelling the password there takes a moment, not three seconds
+
+-------------------------------------------------------------------
 Wed Dec 23 15:29:11 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.4.5: "Simulate the update" is seen until its result, and faster

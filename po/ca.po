@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-23 16:28+0100\n"
+"POT-Creation-Date: 2026-12-27 13:17+0100\n"
 "PO-Revision-Date: 2026-11-25 15:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Catalan\n"
@@ -36,8 +36,8 @@ msgstr "Mode root obert: es farà de seguida, sense demanar la contrasenya."
 
 #: zypp_desk/adminsession.py:283
 #, python-brace-format
-msgid "It will ask for the root password of {computer} once, and {until}."
-msgstr "Demanarà la contrasenya de root de l'ordinador {computer} una vegada, i {until}."
+msgid "It will ask for the administrator password of {computer} once, and {until}."
+msgstr "Demanarà la contrasenya d'administrador de l'ordinador {computer} una vegada, i {until}."
 
 #: zypp_desk/adminsession.py:285
 #, python-brace-format
@@ -3272,7 +3272,7 @@ msgstr "Espera que acabi l'ordre que s'està executant."
 msgid "Reading the list of installed packages before the change…"
 msgstr "Llegint la llista de paquets instal·lats abans del canvi…"
 
-#: zypp_desk/mainwindow.py:1171 zypp_desk/runner.py:653 zypp_desk/runner.py:978
+#: zypp_desk/mainwindow.py:1171 zypp_desk/runner.py:658 zypp_desk/runner.py:983
 #, python-brace-format
 msgid "Not run (stopped): {cmd}"
 msgstr "No s'ha executat (aturat): {cmd}"
@@ -3564,15 +3564,15 @@ msgstr[1] "Les ordres que farà servir a {computer}, en aquest ordre:"
 
 #: zypp_desk/mainwindow.py:1855 zypp_desk/pages/history.py:386
 #, python-brace-format
-msgid "It will ask for the root password of {computer}."
-msgstr "Demanarà la contrasenya de root de l'ordinador {computer}."
+msgid "It will ask for the administrator password of {computer}."
+msgstr "Demanarà la contrasenya d'administrador de l'ordinador {computer}."
 
 #: zypp_desk/mainwindow.py:1856
 #, python-brace-format
-msgid "It will ask for the root password of {computer} up to {n} time."
-msgid_plural "It will ask for the root password of {computer} up to {n} times."
-msgstr[0] "Demanarà la contrasenya de root de {computer} fins a {n} vegada."
-msgstr[1] "Demanarà la contrasenya de root de {computer} fins a {n} vegades."
+msgid "It will ask for the administrator password of {computer} up to {n} time."
+msgid_plural "It will ask for the administrator password of {computer} up to {n} times."
+msgstr[0] "Demanarà la contrasenya d'administrador de {computer} fins a {n} vegada."
+msgstr[1] "Demanarà la contrasenya d'administrador de {computer} fins a {n} vegades."
 
 #: zypp_desk/mainwindow.py:1860
 #, python-brace-format
@@ -3593,7 +3593,7 @@ msgstr[1] "Sí, fes els {n} canvis"
 msgid "{file} cannot be read any more: {error}"
 msgstr "Ja no es pot llegir {file}: {error}"
 
-#: zypp_desk/mainwindow.py:1940 zypp_desk/runner.py:107
+#: zypp_desk/mainwindow.py:1940 zypp_desk/runner.py:106
 #, python-brace-format
 msgid "{file} changed after it was checked, so it is not installed. Take it out of the prepared changes and download it again."
 msgstr "{file} ha canviat després de comprovar-lo, i per això no s'instal·la. Treu-lo dels canvis preparats i torna'l a baixar."
@@ -16722,88 +16722,98 @@ msgstr "Continua"
 msgid "It is asked once: {until}. Until then, its changes go without asking."
 msgstr "Es demana una sola vegada: {until}. Fins llavors, els canvis es fan sense demanar-la."
 
-#: zypp_desk/pages/remote.py:833 zypp_desk/pages/remote.py:862
-#, python-brace-format
-msgid "Root password of {computer}:"
-msgstr "Contrasenya de root de l'ordinador {computer}:"
-
-#: zypp_desk/pages/remote.py:835 zypp_desk/pages/remote.py:860
+#: zypp_desk/pages/remote.py:834 zypp_desk/pages/remote.py:865
 #, python-brace-format
 msgid "Root password of {computer}"
 msgstr "Contrasenya de root de l'ordinador {computer}"
 
+#: zypp_desk/pages/remote.py:834 zypp_desk/pages/remote.py:867
+#, python-brace-format
+msgid "Root password of {computer}:"
+msgstr "Contrasenya de root de l'ordinador {computer}:"
+
 #: zypp_desk/pages/remote.py:836
+#, python-brace-format
+msgid "Password for {user} on {computer}"
+msgstr "Contrasenya de l'usuari {user} a l'ordinador {computer}"
+
+#: zypp_desk/pages/remote.py:836
+#, python-brace-format
+msgid "Password for {user} on {computer}:"
+msgstr "Contrasenya de l'usuari {user} a l'ordinador {computer}:"
+
+#: zypp_desk/pages/remote.py:841
 #, python-brace-format
 msgid "To make these changes on {computer} you have to be its administrator. You are working on it from afar, and its desktop cannot ask you: Zypp Desk asks instead."
 msgstr "Per fer aquests canvis a {computer} n'has de ser administrador. Hi treballes a distància, i l'escriptori d'allà no te la pot demanar: te la demana Zypp Desk."
 
-#: zypp_desk/pages/remote.py:838
+#: zypp_desk/pages/remote.py:843
 msgid "It travels encrypted over SSH, and Zypp Desk does not keep it anywhere."
 msgstr "Viatja xifrada per SSH, i Zypp Desk no la desa enlloc."
 
-#: zypp_desk/pages/remote.py:840
+#: zypp_desk/pages/remote.py:845
 msgid "It travels encrypted over SSH, and Zypp Desk does not keep it anywhere. From another computer it is asked each time Zypp Desk makes changes there, and not remembered: polkit only remembers it for the person sitting at the computer."
 msgstr "Viatja xifrada per SSH, i Zypp Desk no la desa enlloc. Des d'un altre ordinador es demana cada vegada que Zypp Desk hi fa canvis, i no es recorda: polkit només la recorda per a qui és davant de l'ordinador."
 
-#: zypp_desk/pages/remote.py:843
+#: zypp_desk/pages/remote.py:848
 #, python-brace-format
 msgid "It starts with these commands, on {computer}:"
 msgstr "Comença amb aquestes ordres, a {computer}:"
 
-#: zypp_desk/pages/remote.py:844
+#: zypp_desk/pages/remote.py:849
 #, python-brace-format
 msgid "For these commands, on {computer}:"
 msgstr "Per a aquestes ordres, a {computer}:"
 
-#: zypp_desk/pages/remote.py:845
+#: zypp_desk/pages/remote.py:850
 #, python-brace-format
 msgid "Checks the password on {computer} and runs the commands shown."
 msgstr "Comprova la contrasenya a {computer} i fa les ordres que s'hi mostren."
 
-#: zypp_desk/pages/remote.py:856
+#: zypp_desk/pages/remote.py:861
 msgid "Root password of this computer"
 msgstr "Contrasenya de root d'aquest ordinador"
 
-#: zypp_desk/pages/remote.py:858
+#: zypp_desk/pages/remote.py:863
 msgid "Root password of this computer:"
 msgstr "Contrasenya de root d'aquest ordinador:"
 
-#: zypp_desk/pages/remote.py:864
+#: zypp_desk/pages/remote.py:869
 #, python-brace-format
 msgid "Password for {user}"
 msgstr "Contrasenya de l'usuari {user}"
 
-#: zypp_desk/pages/remote.py:866
+#: zypp_desk/pages/remote.py:871
 #, python-brace-format
 msgid "Password for {user}:"
 msgstr "Contrasenya de l'usuari {user}:"
 
-#: zypp_desk/pages/remote.py:868
+#: zypp_desk/pages/remote.py:873
 #, python-brace-format
 msgid "To make these changes you have to be an administrator. This desktop ({desktop}) has no program that asks for the password, so Zypp Desk asks instead."
 msgstr "Per fer aquests canvis has de ser administrador. En aquest escriptori ({desktop}) no hi ha cap programa que demani la contrasenya, i per això te la demana Zypp Desk."
 
-#: zypp_desk/pages/remote.py:871
+#: zypp_desk/pages/remote.py:876
 msgid "To make these changes you have to be an administrator. This desktop has no program that asks for the password, so Zypp Desk asks instead."
 msgstr "Per fer aquests canvis has de ser administrador. En aquest escriptori no hi ha cap programa que demani la contrasenya, i per això te la demana Zypp Desk."
 
-#: zypp_desk/pages/remote.py:875
+#: zypp_desk/pages/remote.py:880
 msgid "It goes straight to the system (polkit), which grants the permissions on this computer, and Zypp Desk does not keep it anywhere."
 msgstr "Va directament al sistema (polkit), que és qui dona els permisos en aquest ordinador, i Zypp Desk no la desa enlloc."
 
-#: zypp_desk/pages/remote.py:877
+#: zypp_desk/pages/remote.py:882
 msgid "It goes straight to the system (polkit), which grants the permissions on this computer, and Zypp Desk does not keep it anywhere. For 5 minutes polkit does not ask for it again; for keys, new repositories and other changes that need your trust it asks each time."
 msgstr "Va directament al sistema (polkit), que és qui dona els permisos en aquest ordinador, i Zypp Desk no la desa enlloc. Durant 5 minuts polkit no te la torna a demanar, però per a claus, repositoris nous i altres canvis que demanen la teva confiança te la demana cada vegada."
 
-#: zypp_desk/pages/remote.py:880
+#: zypp_desk/pages/remote.py:885
 msgid "For these commands:"
 msgstr "Per a aquestes ordres:"
 
-#: zypp_desk/pages/remote.py:880
+#: zypp_desk/pages/remote.py:885
 msgid "It starts with these commands:"
 msgstr "Comença amb aquestes ordres:"
 
-#: zypp_desk/pages/remote.py:881
+#: zypp_desk/pages/remote.py:886
 msgid "Checks the password and runs the commands shown."
 msgstr "Comprova la contrasenya i fa les ordres que s'hi mostren."
 
@@ -24821,197 +24831,197 @@ msgstr "Ho deixa tot baixat, sense instal·lar res. Quan vulguis, la rutina o el
 msgid "Refreshes and updates the system in one go, without downloading first."
 msgstr "Refresca i actualitza el sistema d'una tirada, sense baixar-ho abans."
 
-#: zypp_desk/runner.py:88
+#: zypp_desk/runner.py:87
 #, python-brace-format
 msgid "Copying {n} file of this computer to {computer}…"
 msgid_plural "Copying {n} files of this computer to {computer}…"
 msgstr[0] "Copiant {n} fitxer d'aquest ordinador a {computer}…"
 msgstr[1] "Copiant {n} fitxers d'aquest ordinador a {computer}…"
 
-#: zypp_desk/runner.py:117
+#: zypp_desk/runner.py:116
 #, python-brace-format
 msgid "The home folder on {computer} could not be found."
 msgstr "No s'ha trobat la carpeta personal a {computer}."
 
-#: zypp_desk/runner.py:135
+#: zypp_desk/runner.py:134
 #, python-brace-format
 msgid "{file} changed while it was copied."
 msgstr "{file} ha canviat mentre es copiava."
 
-#: zypp_desk/runner.py:497
+#: zypp_desk/runner.py:496
 msgid "Zypp Desk: test the servers"
 msgstr "Zypp Desk: prova els servidors"
 
-#: zypp_desk/runner.py:502
+#: zypp_desk/runner.py:501
 #, python-brace-format
 msgid "Zypp Desk: do not use in this download: {servers}"
 msgstr "Zypp Desk: no facis servir en aquesta baixada: {servers}"
 
-#: zypp_desk/runner.py:656
+#: zypp_desk/runner.py:661
 #, python-brace-format
 msgid "Skipped (the previous step failed): {cmd}"
 msgstr "Saltat (el pas anterior ha fallat): {cmd}"
 
-#: zypp_desk/runner.py:725
+#: zypp_desk/runner.py:730
 #, python-brace-format
 msgid "This step could not be prepared: {error}"
 msgstr "No s'ha pogut preparar aquest pas: {error}"
 
-#: zypp_desk/runner.py:783
+#: zypp_desk/runner.py:788
 msgid "This step needs a newer Zypp Desk helper (1.0.0 or later): update the zypp-desk package, or run install.sh again."
 msgstr "Aquest pas necessita un ajudant de Zypp Desk més nou (1.0.0 o posterior): actualitza el paquet zypp-desk o torna a executar install.sh."
 
-#: zypp_desk/runner.py:786
+#: zypp_desk/runner.py:791
 msgid "The helper that runs zypper as root is not installed. Run install.sh first."
 msgstr "L'ajudant que executa zypper com a root no està instal·lat. Primer executa install.sh."
 
-#: zypp_desk/runner.py:830 zypp_desk/runner.py:867 zypp_desk/runner.py:1074
+#: zypp_desk/runner.py:835 zypp_desk/runner.py:872 zypp_desk/runner.py:1079
 #, python-brace-format
 msgid "The files of this step could not be read: {error}"
 msgstr "No s'han pogut llegir els fitxers d'aquest pas: {error}"
 
-#: zypp_desk/runner.py:880 zypp_desk/runner.py:1284
+#: zypp_desk/runner.py:885 zypp_desk/runner.py:1287
 #, python-brace-format
 msgid "Could not start {prog}."
 msgstr "No s'ha pogut engegar {prog}."
 
-#: zypp_desk/runner.py:1005 zypp_desk/runner.py:1089
+#: zypp_desk/runner.py:1010 zypp_desk/runner.py:1094
 #, python-brace-format
 msgid "Zypp Desk's helper on {computer} could not be read: {error}"
 msgstr "No s'ha pogut llegir l'ajudant de Zypp Desk de {computer}: {error}"
 
-#: zypp_desk/runner.py:1008 zypp_desk/runner.py:1092
+#: zypp_desk/runner.py:1013 zypp_desk/runner.py:1097
 #, python-brace-format
 msgid "The files could not be copied to {computer}: {error}"
 msgstr "No s'han pogut copiar els fitxers a {computer}: {error}"
 
-#: zypp_desk/runner.py:1024 zypp_desk/runner.py:1099
+#: zypp_desk/runner.py:1029 zypp_desk/runner.py:1104
 #, python-brace-format
 msgid "This step needs a newer Zypp Desk on {computer} (1.0.0 or later): update its zypp-desk package."
 msgstr "Aquest pas necessita un Zypp Desk més nou a {computer} (1.0.0 o posterior): actualitza-hi el paquet zypp-desk."
 
-#: zypp_desk/runner.py:1027 zypp_desk/runner.py:1102
+#: zypp_desk/runner.py:1032 zypp_desk/runner.py:1107
 #, python-brace-format
 msgid "Zypp Desk is not installed on {computer}: its administrator commands go through Zypp Desk's helper there."
 msgstr "Zypp Desk no està instal·lat a {computer}: les ordres d'administrador passen per l'ajudant de Zypp Desk d'allà."
 
-#: zypp_desk/runner.py:1347
+#: zypp_desk/runner.py:1350
 msgid "Every server stayed below the minimum speed Zypp Desk had set for this download, so nothing was installed. It runs once more now, without a minimum."
 msgstr "Tots els servidors han anat per sota de la velocitat mínima que Zypp Desk havia posat a aquesta baixada, i per això no s'ha instal·lat res. Ara es torna a fer, sense mínim."
 
-#: zypp_desk/runner.py:1366
+#: zypp_desk/runner.py:1369
 #, python-brace-format
 msgid "The connection with {computer} was lost."
 msgstr "S'ha perdut la connexió amb {computer}."
 
-#: zypp_desk/runner.py:1370
+#: zypp_desk/runner.py:1373
 #, python-brace-format
 msgid "{computer} did not accept the password: nothing was changed by this step."
 msgstr "{computer} no ha acceptat la contrasenya: aquest pas no ha canviat res."
 
-#: zypp_desk/runner.py:1376
+#: zypp_desk/runner.py:1379
 msgid "Authentication was cancelled or refused: nothing was changed by this step."
 msgstr "S'ha cancel·lat o denegat l'autenticació: aquest pas no ha canviat res."
 
-#: zypp_desk/runner.py:1389
+#: zypp_desk/runner.py:1392
 msgid "Stopped as you asked: what was already done stays done, and nothing more was done. “Undo…” can put it back."
 msgstr "Aturat com has demanat: el que ja s'havia fet queda fet, i no s'ha fet res més. «Desfés…» ho pot tornar a deixar com estava."
 
-#: zypp_desk/runner.py:1392
+#: zypp_desk/runner.py:1395
 msgid "Stopped as you asked: what was already done stays done, and nothing more was done."
 msgstr "Aturat com has demanat: el que ja s'havia fet queda fet, i no s'ha fet res més."
 
-#: zypp_desk/runner.py:1396
+#: zypp_desk/runner.py:1399
 #, python-brace-format
 msgid "Exit code {code}: {meaning}"
 msgstr "Codi de sortida {code}: {meaning}"
 
-#: zypp_desk/runner.py:1399
+#: zypp_desk/runner.py:1402
 #, python-brace-format
 msgid "The command ended with exit code {code}."
 msgstr "L'ordre ha acabat amb el codi de sortida {code}."
 
-#: zypp_desk/runner.py:1415
+#: zypp_desk/runner.py:1418
 msgid "a repository could not be refreshed: it does not answer, or what it sent could not be read or checked"
 msgstr "no s'ha pogut refrescar un repositori: no respon, o el que ha enviat no s'ha pogut llegir o comprovar"
 
-#: zypp_desk/runner.py:1418
+#: zypp_desk/runner.py:1421
 msgid "the repositories could not be changed: zypper's message above says why"
 msgstr "no s'han pogut canviar els repositoris: el missatge de zypper d'aquí dalt diu per què"
 
-#: zypp_desk/runner.py:1420
+#: zypp_desk/runner.py:1423
 msgid "the locks could not be changed: zypper's message above says why"
 msgstr "no s'han pogut canviar els bloquejos: el missatge de zypper d'aquí dalt diu per què"
 
-#: zypp_desk/runner.py:1422
+#: zypp_desk/runner.py:1425
 msgid "a package that was asked for was not found"
 msgstr "no s'ha trobat un paquet que s'havia demanat"
 
-#: zypp_desk/runner.py:1424
+#: zypp_desk/runner.py:1427
 msgid "unexpected error"
 msgstr "error inesperat"
 
-#: zypp_desk/runner.py:1425
+#: zypp_desk/runner.py:1428
 msgid "wrong syntax"
 msgstr "sintaxi incorrecta"
 
-#: zypp_desk/runner.py:1426
+#: zypp_desk/runner.py:1429
 msgid "invalid arguments"
 msgstr "arguments no vàlids"
 
-#: zypp_desk/runner.py:1427
+#: zypp_desk/runner.py:1430
 msgid "problem reported by libzypp (dependencies, signatures…)"
 msgstr "problema detectat per libzypp (dependències, signatures…)"
 
-#: zypp_desk/runner.py:1428
+#: zypp_desk/runner.py:1431
 msgid "root privileges are required"
 msgstr "calen privilegis de root"
 
-#: zypp_desk/runner.py:1429
+#: zypp_desk/runner.py:1432
 msgid "no repositories are defined"
 msgstr "no hi ha cap repositori definit"
 
-#: zypp_desk/runner.py:1430
+#: zypp_desk/runner.py:1433
 msgid "another program is using zypper (perhaps Zypp Desk's own refresh in the background, or zypper in a terminal): try again in a moment"
 msgstr "un altre programa fa servir zypper (potser el refresc de Zypp Desk mateix en segon pla, o zypper en un terminal): torna-ho a provar d'aquí a una estona"
 
-#: zypp_desk/runner.py:1432
+#: zypp_desk/runner.py:1435
 msgid "commit error: some packages could not be installed or removed"
 msgstr "error en aplicar els canvis: no s'han pogut instal·lar o treure alguns paquets"
 
-#: zypp_desk/runner.py:1433
+#: zypp_desk/runner.py:1436
 msgid "updates are available"
 msgstr "hi ha actualitzacions disponibles"
 
-#: zypp_desk/runner.py:1434
+#: zypp_desk/runner.py:1437
 msgid "security updates are available"
 msgstr "hi ha actualitzacions de seguretat disponibles"
 
-#: zypp_desk/runner.py:1435
+#: zypp_desk/runner.py:1438
 msgid "the computer must be restarted"
 msgstr "cal reiniciar l'ordinador"
 
-#: zypp_desk/runner.py:1436
+#: zypp_desk/runner.py:1439
 msgid "zypper itself was updated: run the command again"
 msgstr "s'ha actualitzat el mateix zypper: torna a executar l'ordre"
 
-#: zypp_desk/runner.py:1437
+#: zypp_desk/runner.py:1440
 msgid "nothing matched"
 msgstr "no s'ha trobat res"
 
-#: zypp_desk/runner.py:1438
+#: zypp_desk/runner.py:1441
 msgid "interrupted"
 msgstr "interromput"
 
-#: zypp_desk/runner.py:1439
+#: zypp_desk/runner.py:1442
 msgid "some repositories could not be refreshed"
 msgstr "no s'han pogut refrescar alguns repositoris"
 
-#: zypp_desk/runner.py:1440
+#: zypp_desk/runner.py:1443
 msgid "an RPM scriptlet failed"
 msgstr "ha fallat un script d'RPM"
 
-#: zypp_desk/runner.py:1442
+#: zypp_desk/runner.py:1445
 msgid "see 'man zypper', EXIT CODES"
 msgstr "mira «man zypper», apartat EXIT CODES"
 
@@ -27175,6 +27185,20 @@ msgstr "No cal sudo: Zypp Desk mateix demana la contrasenya d'administrador quan
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Aquí només s'executa zypper: «{word}» no és cap ordre de zypper."
+
+#, python-brace-format
+#~ msgid "It will ask for the root password of {computer} once, and {until}."
+#~ msgstr "Demanarà la contrasenya de root de l'ordinador {computer} una vegada, i {until}."
+
+#, python-brace-format
+#~ msgid "It will ask for the root password of {computer}."
+#~ msgstr "Demanarà la contrasenya de root de l'ordinador {computer}."
+
+#, python-brace-format
+#~ msgid "It will ask for the root password of {computer} up to {n} time."
+#~ msgid_plural "It will ask for the root password of {computer} up to {n} times."
+#~ msgstr[0] "Demanarà la contrasenya de root de {computer} fins a {n} vegada."
+#~ msgstr[1] "Demanarà la contrasenya de root de {computer} fins a {n} vegades."
 
 #~ msgid "It can be done without problems."
 #~ msgstr "Es pot fer sense problemes."

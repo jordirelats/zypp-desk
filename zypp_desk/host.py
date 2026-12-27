@@ -152,13 +152,25 @@ def _env_diff(env):
     return out
 
 
-def _remote_cmd(args, env=None, cwd=None, piped=False):
+# polkit's question on that terminal, asked by pkttyagent and not by pkexec itself: from polkit 127 on, the program that
+# checks the password (polkit-agent-helper-1) is started by a socket and answers for the user who asks it, and the agent
+# inside pkexec asks as root, so that polkit refuses even the right password ("No session for cookie"). pkttyagent runs
+# as the user, only for this shell (polkit asks the agent of the process that started pkexec), and pkexec starts when it
+# is registered: it closes 5 then, which ends the $(…). Without it (or if it cannot start) pkexec asks, as before.
+_AGENT_START = ("a=; if [ -x /usr/bin/pkttyagent ]; then p=$(exec /bin/sh -c 'echo $PPID'); "
+                "a=$(LC_ALL=C LANG=C LANGUAGE= NO_COLOR=1 /usr/bin/pkttyagent --notify-fd 5 --process $p "
+                "5>&1 >/dev/null 2>&1 3>&- 4>&- & echo $!); fi; ")
+_AGENT_END = " [ -z \"$a\" ] || kill $a 2>/dev/null;"
+
+
+def _remote_cmd(args, env=None, cwd=None, piped=False, agent=False):
     """One string for the shell there (ssh joins its words with spaces, so each one is quoted). A program that is
     not there ends with NOT_FOUND, so that run() can raise FileNotFoundError as it does here.
 
     piped (with a terminal, ssh -tt): the program keeps the terminal as its controlling terminal and input (pkexec
     asks the password there; "stop" reaches the helper), but its output goes through a pipe, so that it prints as
-    it does without a terminal (no colours, no progress bars), as on this computer. Its exit code is kept."""
+    it does without a terminal (no colours, no progress bars), as on this computer. Its exit code is kept.
+    agent: args is a pkexec, and pkttyagent asks its question on the terminal (_AGENT_START)."""
     args = [str(a) for a in args]
     prog = shlex.quote(args[0])
     pre = ["env"]
@@ -169,16 +181,18 @@ def _remote_cmd(args, env=None, cwd=None, piped=False):
     check = f"command -v {prog} >/dev/null 2>&1 || exit {NOT_FOUND}; "
     if not piped:
         return check + f"exec {body}"
-    return check + f"exec 3>&1; s=$( {{ {{ {body} 2>&1; echo $? >&4; }} | cat >&3; }} 4>&1 ); exit ${{s:-1}}"
+    before, after = (_AGENT_START, _AGENT_END) if agent else ("", "")
+    return check + (f"exec 3>&1; s=$( {{ {{ {before}{body} 2>&1; echo $? >&4;{after} }} | cat >&3; }} 4>&1 ); "
+                    "exit ${s:-1}")
 
 
-def ssh_argv(args, env=None, cwd=None, tty=False):
+def ssh_argv(args, env=None, cwd=None, tty=False, agent=False):
     """The ssh command that runs args on the other computer. env: only the variables to set there. tty: with a
-    terminal there (ssh -tt) for its questions, and its output piped (see _remote_cmd)."""
+    terminal there (ssh -tt) for its questions, and its output piped (see _remote_cmd); agent: args is a pkexec."""
     if not _TARGET:
         raise RuntimeError("no other computer")
     return ["ssh", *ssh_options(), "-tt" if tty else "-T", _TARGET["dest"], "--",
-            _remote_cmd(args, env, cwd, piped=tty)]
+            _remote_cmd(args, env, cwd, piped=tty, agent=agent and tty)]
 
 
 # ------------------------------------------------------------------ commands

@@ -106,6 +106,19 @@ def identity(context):
     return None
 
 
+def choose(lines):
+    """Where there are several administrators polkit asks which one first ("1.  Jordi Relats (jordi)"…): root if it is
+    one of them, else the first. (the number, the user name), ("1", None) when there is no such list."""
+    found = []
+    for line in lines or []:
+        m = IDENTITY.match(line)
+        if m:
+            who = m.group(2).strip()
+            inner = re.search(r"\(([^()]+)\)\s*$", who)
+            found.append((m.group(1), (inner.group(1) if inner else who).strip()))
+    return next((x for x in found if x[1] == "root"), found[0] if found else ("1", None))
+
+
 def desktop_name():
     """The desktop as people call it ("IceWM", "Sway"), or "" when it is not known."""
     known = {"icewm": "IceWM", "kde": "Plasma", "gnome": "GNOME", "xfce": "Xfce", "lxqt": "LXQt", "lxde": "LXDE",
@@ -273,14 +286,10 @@ class TtyAgent(QObject):
 
     def _prompt(self, prompt):
         if prompt.startswith("Choose identity"):
-            # more than one administrator (wheel): root if it is one of them, else the first
-            choice = "1"
-            for line in self.context:
-                m = IDENTITY.match(line)
-                if m and re.search(r"\broot\b", m.group(2)):
-                    choice = m.group(1)
-                    break
-            self._write(choice + "\n")
+            number, who = choose(self.context)
+            if who:  # it does not repeat whose password it asks for next
+                self.context.append(f"Authenticating as: {who}")
+            self._write(number + "\n")
             return
         self.waiting = True
         self.asked.emit(prompt, list(self.context))

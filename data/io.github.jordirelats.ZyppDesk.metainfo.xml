@@ -81,6 +81,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.4.6" date="2026-12-27">
+      <description>
+        <p>Changes on another computer work again with recent versions of polkit, which refused even the right password.
+          The question says whose password it is, and the window says how many packages will change there.</p>
+      </description>
+    </release>
     <release version="2.4.5" date="2026-12-23">
       <description>
         <p>"Simulate the update" is seen from the click to its result, and it is faster: the repositories are not asked

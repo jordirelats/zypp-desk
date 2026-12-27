@@ -24,7 +24,7 @@ import time
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
-from . import HELPER_PATHS, adminsession, host, tasks, trust
+from . import HELPER_PATHS, adminsession, host, pkagent, tasks, trust
 from .i18n import _, user_lang
 from .sockproc import SocketProcess
 
@@ -80,7 +80,6 @@ KEEP_AUTO_HELPER = (2, 1, 0)  # the first helper that takes --keep-auto
 SESSION_HELPER = (2, 3, 0)  # the first helper with sessions (adminsession.py)
 # what polkit's own agent (pkexec's, on the terminal of the other computer) says: hidden, the window asks instead
 ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
-IDENTITY = re.compile(r"^\s*(\d+)[.:]\s+(.*)$")
 
 
 def ngettext_files(n):
@@ -537,7 +536,7 @@ class Runner(QObject):
     activity = Signal(str)
     note = Signal(str, str)  # text, kind (info, error, prompt)
     finished = Signal(bool)
-    # a window that looks after another computer: pkexec there asks for the root password (answer_password)
+    # a window that looks after another computer: polkit there asks for a password (password_user, answer_password)
     password_needed = Signal(str)
     # a step being prepared (Step.prepare) counts what it does: n, total, what it does in words
     counted = Signal(int, int, str)
@@ -580,8 +579,14 @@ class Runner(QObject):
 
     @property
     def waiting_password(self):
-        """On the other computer: pkexec there is asking for the root password (the window asks it)."""
+        """On the other computer: polkit there is asking for the password (the window asks it)."""
         return bool(self._tty and (self._auth or self._asking))
+
+    @property
+    def password_user(self):
+        """Whose password polkit asks for there: "root", or an administrator's own (openSUSE's installer makes the
+        first user one); None when it does not say."""
+        return pkagent.identity(self._auth_lines)
 
     def run(self, steps):
         if self.busy:
@@ -893,7 +898,7 @@ class Runner(QObject):
             argv += ["--idle", str(adminsession.IDLE_S)]
         there = host.is_remote()
         if there:
-            argv = host.ssh_argv(argv, env={"LC_ALL": "C", "LANG": "C"}, tty=True)
+            argv = host.ssh_argv(argv, env={"LC_ALL": "C", "LANG": "C"}, tty=True, agent=True)
             self._pending = ""
             self._auth = self._auth_failed = self._auth_cancelled = self._asking = False
             self._auth_lines = []
@@ -1042,7 +1047,7 @@ class Runner(QObject):
             # pkexec in English: the window reads its question ("Password:")
             argv = host.ssh_argv(["/usr/bin/pkexec", helper, trust.mode(st), "--lang", st.lang,
                                   *keep_auto_args(st, version or ""), *(file_args(hashes) if st.program == "zypper" else []), st.program, *args],
-                                 env={"LC_ALL": "C", "LANG": "C"}, tty=True)
+                                 env={"LC_ALL": "C", "LANG": "C"}, tty=True, agent=True)
         else:
             argv = host.ssh_argv([st.program, *args], env={"LANG": st.lang, "LC_ALL": st.lang, "COLUMNS": "120"},
                                  tty=True)
@@ -1110,7 +1115,7 @@ class Runner(QObject):
         self._ask_root, self._helper_started = True, False
         self._batch_note(steps)
         args = self._batch_args(steps, [h for _m, h, _v in prepared], [m for m, _h, _v in prepared], version or "")
-        argv = host.ssh_argv(["/usr/bin/pkexec", helper, *args], env={"LC_ALL": "C", "LANG": "C"}, tty=True)
+        argv = host.ssh_argv(["/usr/bin/pkexec", helper, *args], env={"LC_ALL": "C", "LANG": "C"}, tty=True, agent=True)
         self.proc.start(argv[0], argv[1:])
 
     def _order(self, word):
@@ -1164,8 +1169,9 @@ class Runner(QObject):
             self.proc.write((password + "\n").encode("utf-8"))
 
     def cancel_password(self):
-        """No answer: Ctrl+D ends the question there (polkit: not authorized), and the step stops. If it is still
-        waiting a few seconds later, the connection of this step is cut (pkexec there ends with it)."""
+        """No answer: the step stops. Ctrl+D ends the question where the terminal there reads whole lines; polkit's own
+        agents take it for a letter, so when it is still waiting a moment later the connection of this step is cut (pkexec
+        and pkttyagent there end with it, and nothing counts as a wrong password)."""
         self._asking = False
         self._auth_cancelled = True
         proc = self.proc
@@ -1177,7 +1183,7 @@ class Runner(QObject):
             if proc is self.proc and self._auth and proc.state() != QProcess.ProcessState.NotRunning:
                 proc.kill()
         from PySide6.QtCore import QTimer
-        QTimer.singleShot(3000, self, cut)
+        QTimer.singleShot(400, self, cut)
 
     def _polkit_line(self, line):
         """True for a line of pkexec's agent on the other computer, which is not shown."""
@@ -1230,14 +1236,11 @@ class Runner(QObject):
                 tail = buf.rstrip()
                 if self._auth and tail.endswith(":") and not self._asking:
                     if tail.strip().startswith("Choose identity"):
-                        choice = "1"
-                        for ln in self._auth_lines:
-                            m = IDENTITY.match(ln)
-                            if m and re.search(r"\broot\b", m.group(2)):
-                                choice = m.group(1)
-                                break
+                        number, who = pkagent.choose(self._auth_lines)
+                        if who:  # it does not repeat whose password it asks for next
+                            self._auth_lines.append(f"Authenticating as: {who}")
                         if self.proc is not None:
-                            self.proc.write((choice + "\n").encode())
+                            self.proc.write((number + "\n").encode())
                     else:
                         self._asking = True
                         self.password_needed.emit(tail.strip())

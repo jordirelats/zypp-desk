@@ -383,7 +383,7 @@ class _Spin(QSpinBox):
 def _password_text():
     """Whose password the question asks for, when the window looks after another computer (None: this one's)."""
     if host.is_remote():
-        return _("It will ask for the root password of {computer}.").format(computer=host.name())
+        return _("It will ask for the administrator password of {computer}.").format(computer=host.name())
     return None
 
 
