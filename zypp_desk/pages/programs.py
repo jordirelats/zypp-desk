@@ -33,14 +33,16 @@ from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, flatpak_installation, installation_label
-from ..ui import Card, Chip, ElidedLabel, PAGE_MARGINS, Page, RoomSplitter, button, icon, rich_tip, tool
+from ..ui import Card, Chip, ElidedLabel, PAGE_MARGINS, Page, RoomSplitter, announce, button, icon, rich_tip
 from .apps import matches
 from . import donow
 from .flatpak import INFO_ROWS, nice_size
-from .markbar import MarkBar, amp
+from .markbar import amp
 from .packages import KIND_LABELS, STATUS_LABELS, OptionsButton, PackagesPage
 from .pkgdetails import ABOUT, NO_REPO, table
 from .sources_data import origin_color, origin_kind
+from .tickedline import TickedLine
+from .updates import names_text
 from .programlist import (APP, HEAD, HINT, LINK, NAME_FITS, ONLINE, PKG, ROW_ROLE, CardAdapter, ProgramCard,
                           ProgramDelegate, ProgramList, speak)
 
@@ -141,8 +143,9 @@ class ProgramsPage(Page):
         self.list_results, self.list_error, self.list_needed = None, "", {}
         self.list_id = 0
         self.rows = []
-        self.marking = False
-        self.marks = {}  # package name → dict(name, kind, installed): the ticked ones
+        self.marking = True  # the rows have a box (not in the lists that only show)
+        self.marks = {}  # key (_mark_key) → what is ticked (_mark_info); a package's key is its name
+        self._thinking = False  # the solver is working out what the ticked ones do
         self.desktop = {}  # installed package → its icon (appicons.desktop_icons)
         self._icons_asked = set()  # (asked once: a package without a .desktop file has none the next time either)
         self._icons = {}  # (PackagesPage.pkg_icon's cache)
@@ -168,13 +171,7 @@ class ProgramsPage(Page):
 
         self.info = ElidedLabel("", self)
         self.info.setStyleSheet("color: palette(placeholder-text);")
-        self.mark_all_btn = tool(_("Mark all"), "edit-select-all", self.toggle_mark_all)
-        self.mark_all_btn.setToolTip(_("Tick every row that can be ticked, to do the same with all of them. Nothing "
-                                       "changes until you choose what to do with them."))
-        self.mark_btn = tool(_("Mark several"), "checkbox", None)
-        self.mark_btn.setCheckable(True)
-        self.mark_btn.setToolTip(_("Show a box on each package, to install, remove or lock several at once."))
-        self.mark_btn.toggled.connect(self._marking_toggled)
+        self.ticked_line = TickedLine(self.mark_action, self)  # what the boxes are for; then what to do with the ticked
 
         self.list = ProgramList(self, self)
         self.list.setAccessibleName(_("Programs"))
@@ -187,7 +184,6 @@ class ProgramsPage(Page):
         self.list.itemClicked.connect(self._clicked)
         self.list.itemActivated.connect(self._activated)
         self._last_click = (None, 0.0)
-        self.markbar = MarkBar(self.mark_action, self.unmark_all, self, to_queue=False)
 
         left = Card(None, self)
         left.lay.setContentsMargins(10, 10, 10, 10)
@@ -198,14 +194,9 @@ class ProgramsPage(Page):
         top.addWidget(self.opts_btn)
         self.opts_btn.keep_room_for(self.term)
         left.lay.addLayout(top)
-        line = QHBoxLayout()
-        line.setSpacing(4)
-        line.addWidget(self.info, 1)
-        line.addWidget(self.mark_all_btn)
-        line.addWidget(self.mark_btn)
-        left.lay.addLayout(line)
+        left.lay.addWidget(self.ticked_line)
+        left.lay.addWidget(self.info)
         left.lay.addWidget(self.list, 1)
-        left.lay.addWidget(self.markbar)
         left.setMinimumWidth(280)
 
         # ------------------------------------------------ the right: the card
@@ -629,7 +620,7 @@ class ProgramsPage(Page):
             self.repo_btn.setText(_("By repository") + " ▾")
             self._show_placeholder()
             self._mark_filter()
-            self.marking = self.mark_btn.isChecked()
+            self.marking = True
             self.marks.clear()
         self._fill()
 
@@ -647,13 +638,13 @@ class ProgramsPage(Page):
         self._mark_filter()
         self._show_placeholder()
         self.marks.clear()
-        self.marking = key != "updates"
+        self.marking = key != "updates"  # (that list is not for updating: Updates is)
         self.list_results, self.list_error, self.list_needed = None, "", {}
         self.list_id += 1
         lid = self.list_id
         self.repo_when = None
         if key == "repo":
-            self.marking = False
+            self.marking = bool(self.list_repo["enabled"])  # nothing can be installed from a disabled one
             run_async(repocontents.packages, self.list_repo,
                       on_done=lambda res, err: self._repo_listed(lid, res, err))
         elif key == "retracted":
@@ -1077,7 +1068,7 @@ class ProgramsPage(Page):
             self._seen_lists = (id(ap.webapps), id(ap.appimages))
 
     def _show_info(self):
-        """The grey line over the list: what is being looked for, or what the list is."""
+        """The grey line over a list or the packages of a repository: what it is, and how many there are."""
         term = self.term.text().strip()
         text = ""
         if self.list_key == "repo":
@@ -1112,6 +1103,7 @@ class ProgramsPage(Page):
                      "in Fedora COPR and on Flathub.")
         self.info.set_full_text(text)
         self.info.setToolTip(text)
+        self.info.setVisible(bool(self.list_key and text))  # (the rows of a search say the same)
 
     # ------------------------------------------------------------ what a row says (ProgramDelegate)
     def _respeak(self):
@@ -1304,138 +1296,298 @@ class ProgramsPage(Page):
             out.append(f"{place} ({s['release']})" if s.get("release") else place)
         return ", ".join(dict.fromkeys(out))
 
-    # ------------------------------------------------------------ marking several (pages/markbar.py)
-    def _marking_toggled(self, on):
-        if self.list_key and self.list_key != "updates":
-            return
-        self.marking = on
-        if not on:
-            self.marks.clear()
-        self.list.viewport().update()
-        self._show_marking()
+    # ------------------------------------------------------------ ticking several (pages/tickedline.py)
+    @staticmethod
+    def _key_of(kind, name, installation=""):
+        """A package's key is its name; a pattern, a Flatpak app… may have the same one."""
+        return name if kind == "package" else ":".join(x for x in (kind, installation, name) if x)
+
+    def _mark_key(self, e):
+        d = self._mark_info(e)
+        return self._key_of(d["kind"], d["name"], d.get("installation") or "")
 
     def _mark_info(self, e):
+        """What the page keeps of a ticked row: name (the package, the app ID), kind ("package", "pattern"…, "flatpak"),
+        installed, title (its name for people), app (it is a program with an entry in the menu) and source (where it
+        comes from); of a Flatpak app also its remote and, when it is installed, its installation."""
         if e["t"] == PKG:
             d = e["d"]
-            return dict(name=d["name"], kind=d["kind"], installed=bool(d.get("installed")))
+            return dict(name=d["name"], kind=d["kind"], installed=bool(d.get("installed")), title=d["name"], app=False,
+                        source=self.list_repo["name"] if self.list_key == "repo" else (self.row_pill(e) or ("",))[0])
         a = e["a"]
-        return dict(name=a["package"], kind="package", installed=self._installed_app(a))
+        inst = self._installed_app(a)
+        if a["kind"] == "flatpak":
+            return dict(name=a["package"], kind="flatpak", installed=inst, title=a["name"], app=True,
+                        remote=a.get("remote") or a.get("origin_name") or "flathub",
+                        source=a.get("origin_name") or a.get("remote") or "Flathub",
+                        installation=flatpak_installation(a.get("installation")) if inst else "")
+        return dict(name=a["package"], kind="package", installed=inst, title=a["name"], app=True,
+                    source=a.get("origin_name") or "")
 
     def markable(self, e):
         if not self.marking or not e or e.get("checkable") is False:
             return False
-        return e["t"] == PKG or (e["t"] == APP and e["a"]["kind"] == "rpm")
+        return e["t"] == PKG or (e["t"] == APP and e["a"]["kind"] in ("rpm", "flatpak"))
 
     def is_marked(self, e):
-        return self._mark_info(e)["name"] in self.marks
+        return self._mark_key(e) in self.marks
 
-    def toggle_mark(self, e):
-        info = self._mark_info(e)
-        if info["name"] in self.marks:
-            del self.marks[info["name"]]
-        else:
-            self.marks[info["name"]] = info
+    def _marks_changed(self):
         self.list.viewport().update()
         self._show_marking()
+
+    def toggle_mark(self, e):
+        key = self._mark_key(e)
+        if key in self.marks:
+            del self.marks[key]
+        else:
+            self.marks[key] = self._mark_info(e)
+        self._marks_changed()
+        n = len(self.marks)
+        announce(self.list, ngettext("{n} marked", "{n} marked", n).format(n=n) if n else _("Nothing is ticked"))
 
     def _markable_rows(self):
         return [e for e in self.rows if self.markable(e)]
 
-    def toggle_mark_all(self):
-        rows = self._markable_rows()
-        on = not (rows and all(self.is_marked(e) for e in rows))
-        for e in rows:
-            info = self._mark_info(e)
-            if on:
-                self.marks[info["name"]] = info
-            else:
-                self.marks.pop(info["name"], None)
-        self.list.viewport().update()
-        self._show_marking()
+    def mark_all(self):
+        """Every row that has a box, besides what is ticked already (from another search)."""
+        for e in self._markable_rows():
+            self.marks.setdefault(self._mark_key(e), self._mark_info(e))
+        self._marks_changed()
 
     def unmark_all(self):
         self.marks.clear()
-        self.list.viewport().update()
-        self._show_marking()
+        self._marks_changed()
 
     def _look_marks(self):
         """After a change: what was ticked and has been installed or removed since is done, and loses its tick (the
-        band kept offering to remove a program that was gone). What is still as it was stays ticked."""
-        asked = {n: d for n, d in self.marks.items() if d["kind"] == "package"}
+        line kept offering to remove a program that was gone). What is still as it was stays ticked."""
+        asked = {k: d for k, d in self.marks.items() if d["kind"] == "package"}
         if asked:
-            run_async(backend.installed_versions, list(asked), on_done=lambda res, err: self._marks_looked(asked, res, err))
+            run_async(backend.installed_versions, [d["name"] for d in asked.values()],
+                      on_done=lambda res, err: self._marks_looked(asked, res, err))
+        apps_too = {k: d for k, d in self.marks.items() if d["kind"] == "flatpak"}
+        if apps_too:
+            run_async(flatpak.installed, on_done=lambda res, err: self._flatpak_marks_looked(apps_too, res, err))
 
     def _marks_looked(self, asked, there, err):
         if err or there is None:  # rpm does not answer: they stay
             return
-        done = [n for n, d in asked.items() if self.marks.get(n) is d and d["installed"] != bool(there.get(n))]
-        for n in done:
-            del self.marks[n]
-        if done:
-            self.list.viewport().update()
-            self._show_marking()
+        self._drop_marks([k for k, d in asked.items() if d["installed"] != bool(there.get(d["name"]))], asked)
+
+    def _flatpak_marks_looked(self, asked, there, err):
+        if err or there is None:
+            return
+        have = {(r.get("application"), flatpak_installation(r.get("installation"))) for r in there}
+        ids = {app for app, _inst in have}
+        self._drop_marks([k for k, d in asked.items() if d["installed"] != (
+            (d["name"], d["installation"]) in have if d["installed"] else d["name"] in ids)], asked)
+
+    def _drop_marks(self, keys, asked=None):
+        """These are done. asked: the ticks they were (one ticked again meanwhile stays)."""
+        gone = [k for k in keys if k in self.marks and (asked is None or self.marks[k] is asked.get(k))]
+        for k in gone:
+            del self.marks[k]
+        if gone:
+            self._marks_changed()
 
     def _drop_done_marks(self, results):
         """The same for the patterns and the rest that rpm does not know by their name: from a new search."""
         for d in results:
-            m = self.marks.get(d["name"])
-            if m and m["kind"] == d["kind"] != "package" and m["installed"] != bool(d.get("installed")):
-                del self.marks[d["name"]]
+            key = self._key_of(d["kind"], d["name"])
+            m = self.marks.get(key)
+            if m and d["kind"] != "package" and m["installed"] != bool(d.get("installed")):
+                del self.marks[key]
+
+    def _ticked_groups(self):
+        """The ticked ones: (to install, to remove, to lock, protected: they are not removed)."""
+        marked = list(self.marks.values())
+        have = [d for d in marked if d["installed"]]
+        kept = [d for d in have if d["kind"] in ("package", "flatpak") and protect.is_protected(
+            self.ctx.settings, "rpm" if d["kind"] == "package" else "flatpak", d["name"])]
+        return ([d for d in marked if not d["installed"]], [d for d in have if d not in kept],
+                [d for d in marked if d["kind"] == "package" and d["name"] not in self.locked_names], kept)
+
+    def _hint_texts(self):
+        """What the boxes are for, from the longest to the shortest: in a list of what you have, to remove."""
+        rows = self._markable_rows()
+        if self.list_key in ("orphaned", "unneeded", "retracted") or self.filter == "web" and not self.list_key or (
+                rows and self.term.text().strip() and all(self._mark_info(e)["installed"] for e in rows)):
+            return [_("<b>To remove several,</b> tick their boxes"), _("<b>Several?</b> Tick their boxes")]
+        if not self.list_key and not self.term.text().strip():
+            return [_("<b>To install several,</b> search for each one and tick it"),
+                    _("<b>Several?</b> Search for them and tick them"), _("<b>Several?</b> Tick their boxes")]
+        return [_("<b>To install several,</b> tick their boxes"), _("<b>Several?</b> Tick their boxes")]
 
     def _show_marking(self):
         self._respeak()  # "ticked", "not ticked"
-        listing = bool(self.list_key and self.list_key not in ("updates", "repo"))
-        self.mark_btn.setVisible(self.list_key != "repo" or self.list_repo["enabled"])
         self.opts_btn.setVisible(self.list_key != "repo")  # (it looks in the names and in what they are)
-        self.mark_btn.blockSignals(True)
-        self.mark_btn.setChecked(self.marking)
-        self.mark_btn.blockSignals(False)
-        self.mark_btn.setEnabled(not listing)
-        rows = self._markable_rows()
-        self.mark_all_btn.setVisible(self.marking and bool(rows))
-        self.mark_all_btn.setText(_("Unmark all") if rows and all(self.is_marked(e) for e in rows) else _("Mark all"))
-        marked = list(self.marks.values())
-        n = len(marked)
-        to_install = [d for d in marked if not d["installed"]]
-        have = [d for d in marked if d["installed"]]
-        lockable = [d for d in marked if d["kind"] == "package" and d["name"] not in self.locked_names]
-        parts = []
+        line = self.ticked_line
+        n = len(self.marks)
+        if not n:
+            if not self.marking or (not self._markable_rows() if self.list_key in LIST_WHAT  # (an empty list)
+                                    else self.filter == "appimage" and not self.list_key):
+                line.off()
+            elif line.hint(self._hint_texts(), self.list_key in LIST_WHAT and len(self._markable_rows()) > 1):
+                self.list.setFocus(Qt.FocusReason.OtherFocusReason)  # (the keyboard was on a button that is gone)
+            return
+        to_install, have, lockable, kept = self._ticked_groups()
+        more = []
         if to_install:
-            parts.append(ngettext("{n} to install", "{n} to install", len(to_install)).format(n=len(to_install)))
+            main, group = "install", to_install
+            more.append(("bar_install", _("Prepare the installation in the bar"), "list-add",
+                         self._mark_tip("bar_install", to_install)))
+            if have:
+                more.append(("remove", dots(self._mark_label("remove", have, n)[0]), "edit-delete",
+                             self._mark_tip("remove", have)))
+        else:
+            main, group = "remove", have
         if have:
-            parts.append(ngettext("{n} you have", "{n} you have", len(have)).format(n=len(have)))
-        actions = []
-        for key, group, cmd in (("lock", lockable, "zypper addlock"), ("remove", have, "zypper remove"),
-                                ("install", to_install, "zypper install")):
-            if group:
-                actions.append((key, PackagesPage._mark_label(key, group, n), True, False,
-                                self._mark_tip(key, group, cmd)))
-        self.markbar.set_state(n, ngettext("{n} marked", "{n} marked", n).format(n=n), ", ".join(parts), actions)
+            more.append(("bar_remove", _("Prepare the removal in the bar"), "edit-delete",
+                         self._mark_tip("bar_remove", have)))
+        if lockable:
+            more.append(("lock", self._mark_label("lock", lockable, n)[0], "object-locked",
+                         self._mark_tip("lock", lockable)))
+        rows = self._markable_rows()
+        more.append(None)
+        if not all(self.is_marked(e) for e in rows):
+            more.append(("all", _("Mark all"), "edit-select-all", _(
+                "Tick every row that can be ticked, to do the same with all of them. Nothing changes until you choose "
+                "what to do with them.")))
+        more.append(("none", _("Unmark all"), "edit-select-none", _("Untick every row. What is prepared stays as it "
+                                                                    "is.")))
+        if self._thinking:
+            texts, tip = [_("Looking at what it needs…"), _("Looking…")], ""
+        elif group:
+            texts, tip = [dots(x) for x in self._mark_label(main, group, n)], self._mark_tip(main, group)
+        else:  # only protected ones
+            texts = [dots(x) for x in self._mark_label(main, kept, n)]
+            tip = _("It is protected: stop protecting it first.")
+        line.ticked(main, texts, "list-add" if main == "install" else "edit-delete",
+                    main == "install" and bool(group), tip, more, enabled=bool(group))
+
+    def _mark_label(self, key, group, n):
+        """The label of what is done with the ticked ones, and a shorter one when it does not fit: 'Install VLC', 'Install
+        the 3 ticked', or 'Install the 2 not installed' when you have the others."""
+        k = len(group)
+        if k > 1:
+            return [PackagesPage._count_label(key, k, n)]
+        named = {"install": _("Install {name}"), "remove": _("Remove {name}"), "lock": _("Lock {name}")}[key]
+        return [named.format(name=amp(group[0]["title"])), PackagesPage._count_label(key, k, n)]
+
+    def _mark_command(self, key, group):
+        """The command as the terminal would show it, with the first names (the window that asks shows it whole)."""
+        out = []
+        words = {"install": ("zypper install", "flatpak install"), "remove": ("zypper remove", "flatpak uninstall"),
+                 "lock": ("zypper addlock", "")}[key.removeprefix("bar_")]
+        for cmd, ds in ((words[0], [d for d in group if d["kind"] != "flatpak"]),
+                        (words[1], [d for d in group if d["kind"] == "flatpak"])):
+            if ds:
+                out.append(" ".join([cmd] + [self._mark_target(d) for d in ds[:4]]) + (" …" if len(ds) > 4 else ""))
+        return "; ".join(out)
 
     @staticmethod
-    def _mark_tip(key, group, cmd):
-        targets = [d["name"] if d["kind"] == "package" else f"{d['kind']}:{d['name']}" for d in group]
-        names = ", ".join(d["name"] for d in group[:3]) + (", …" if len(group) > 3 else "")
-        command = " ".join([cmd] + targets[:4]) + (" …" if len(targets) > 4 else "")
-        text = {"install": _("Prepares the installation of {names} in the bar at the bottom ({command})."),
-                "remove": _("Prepares the removal of {names} in the bar at the bottom ({command}). “Simulate” there "
-                            "shows what else would go with it."),
+    def _mark_target(d):
+        return d["name"] if d["kind"] in ("package", "flatpak") else f"{d['kind']}:{d['name']}"
+
+    def _mark_tip(self, key, group):
+        text = {"install": _("Installs {names} ({command}), after asking."),
+                "remove": _("Removes {names} ({command}), after asking."),
+                "bar_install": _("Prepares the installation of {names} in the bar at the bottom ({command})."),
+                "bar_remove": _("Prepares the removal of {names} in the bar at the bottom ({command}). “Simulate” there "
+                                "shows what else would go with it."),
                 "lock": _("Prepares a lock on {names} in the bar at the bottom ({command}): then zypper leaves it as "
                           "it is until you unlock it.")}[key]
-        return text.format(names=names, command=command) + " " + _("Nothing changes until you confirm it.")
+        tip = text.format(names=names_text([dict(name=d["title"]) for d in group]),
+                          command=self._mark_command(key, group))
+        return tip if key in ("install", "remove") else tip + " " + _("Nothing changes until you confirm it.")
+
+    def _mark_actions(self, key, group):
+        """The changes for these. key: "install", "remove" (with what only they needed) or "lock"."""
+        out = []
+        for d in group:
+            if key == "lock":
+                out.append(Action("lock", d["name"]))
+            elif d["kind"] == "flatpak":
+                opts = dict(remote=d["remote"], name=d["title"]) if key == "install" else dict(delete_data=False)
+                out.append(Action("flatpak-install" if key == "install" else "flatpak-uninstall", d["name"],
+                                  installation=d["installation"] or "system", **opts))
+            else:
+                out.append(Action(key, self._mark_target(d), package=d["name"]))
+        return out
 
     def mark_action(self, key):
-        """Every ticked package to the prepared changes: install the ones you do not have, remove or lock."""
-        with self.ctx.queue.batch():
-            for d in list(self.marks.values()):
-                target = d["name"] if d["kind"] == "package" else f"{d['kind']}:{d['name']}"
-                if key == "install" and not d["installed"]:
-                    self.ctx.queue.add(Action("install", target, package=d["name"]))
-                elif key == "remove" and d["installed"]:
-                    self.ctx.queue.add(Action("remove", target, package=d["name"]))
-                elif key == "lock" and d["kind"] == "package" and d["name"] not in self.locked_names:
-                    self.ctx.queue.add(Action("lock", d["name"]))
-        self.unmark_all()
+        """What was pressed on the line over the list."""
+        if key == "all":
+            self.mark_all()
+        elif key == "none":
+            self.unmark_all()
+        elif self._thinking:
+            return
+        elif key == "install":
+            self._install_ticked()
+        elif key == "remove":
+            self._remove_ticked()
+        else:  # the others only prepare a change in the bar at the bottom
+            to_install, have, lockable, _kept = self._ticked_groups()
+            kind = key.removeprefix("bar_")
+            group = dict(install=to_install, remove=have, lock=lockable)[kind]
+            with self.ctx.queue.batch():
+                for a in self._mark_actions(kind, group):
+                    self.ctx.queue.add(a)
+            self.unmark_all()
+
+    def set_thinking(self, on, _text=""):
+        """The solver is asked what they do (pages/donow.py): the button says so, and pressing it does nothing."""
+        self._thinking = bool(on)
+        self._show_marking()
+
+    def _install_ticked(self):
+        """The ticked ones that are not installed, at once: one window with everything, one question."""
+        group = self._ticked_groups()[0]
+        asked = {k: d for k, d in self.marks.items() if d in group}
+        if not group:
+            return
+        if any(d["kind"] == "flatpak" for d in group):  # for whom: where its remote is
+            self.set_thinking(True)
+
+            def known(remotes, _err):
+                self.set_thinking(False)
+                where = {}
+                for r in remotes or []:
+                    where.setdefault(r["name"], set()).add(r["installation"])
+                for d in group:
+                    if d["kind"] == "flatpak" and where.get(d["remote"]) == {"user"}:
+                        d["installation"] = "user"
+                self._ask_install_ticked(group, asked)
+            run_async(flatpak.remotes, on_done=known)
+            return
+        self._ask_install_ticked(group, asked)
+
+    def _ask_install_ticked(self, group, asked):
+        actions = self._mark_actions("install", group)
+        donow.install(self.ctx, self, actions, group[0]["title"] if len(group) == 1 else None,
+                      group[0]["source"] if len(group) == 1 else "", app=group[0]["app"], several=group,
+                      then=lambda: self._drop_marks(list(asked), asked))
+
+    def _remove_ticked(self):
+        """The ticked ones that you have, at once, after a window that says all that goes with them."""
+        _new, group, _lock, kept = self._ticked_groups()
+        asked = {k: d for k, d in self.marks.items() if d in group}
+        if not group:
+            return
+
+        def then():
+            self._drop_marks(list(asked), asked)
+        if len(group) == 1 and group[0]["kind"] == "flatpak":
+            d = group[0]
+            donow.uninstall_flatpak(self.ctx, self, d["name"], d["title"], d["installation"], False, then)
+            return
+        actions = self._mark_actions("remove", group)
+        for a in actions:
+            if a.kind == "remove":
+                a.opts["clean_deps"] = True
+        donow.remove_several(self.ctx, self, actions, group, [d["title"] for d in kept], then)
 
     # ------------------------------------------------------------ the card
     def _clicked(self, item):

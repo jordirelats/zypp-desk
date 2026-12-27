@@ -9,7 +9,9 @@ said would go goes, it is done; when something else would go too, the same windo
 it, and asks again.
 """
 
-from .. import forecast, protect, question
+from shiboken6 import isValid
+
+from .. import cleandeps, forecast, protect, question
 from ..i18n import _, ngettext
 from ..simulation import (cancelled, locked_out, locked_text, merge_results, parse_dry_run, summary_lines,
                           why_not_simulated)
@@ -79,19 +81,46 @@ def _problem(ctx, actions, title):
     ctx.simulate_queue()
 
 
+def _turn(ctx):
+    """The last one pressed is the one that asks: never two windows, one after the other. The button of the one before
+    (it may be another: the card's, the one of the ticked ones) stops saying that it is looking."""
+    stop = getattr(ctx, "install_stop", None)
+    ctx.install_turn, ctx.install_asking, ctx.install_stop = object(), None, None
+    if stop:
+        stop()
+    return ctx.install_turn
+
+
+def _looking(ctx, parent):
+    """The button that was pressed says that it is looking, until ctx.install_stop() is called."""
+    busy = getattr(parent, "set_thinking", None)
+    if busy:
+        busy(True)
+        ctx.install_stop = lambda: isValid(parent) and busy(False)
+
+
+def _looked(ctx):
+    stop, ctx.install_stop, ctx.install_asking = getattr(ctx, "install_stop", None), None, None
+    if stop:
+        stop()
+
+
 # ------------------------------------------------------------------ install
-def install(ctx, parent, actions, title, source="", simulated=False, then=None, app=False):
+def install(ctx, parent, actions, title, source="", simulated=False, then=None, app=False, several=None):
     """Install a program. actions: what the bar would hold for it; title: its name for people; source: where it comes
     from; app: it has an entry in the menu of the desktop (not just a package). simulated: zypper simulates it first,
-    and the window shows what it answered. then(): after it was done."""
+    and the window shows what it answered. then(): after it was done. several: the ones ticked in Programs (dicts with
+    title, kind, app, source and installation), all in this one window; with only one it is as if it had been
+    installed from its card."""
     if _wait(ctx, parent):
         return
-    # the last one pressed is the one that asks: never two windows, one after the other
+    several = several if several and len(several) > 1 else None
+    if several:
+        title = plan.names_of(several)
     asking = (simulated, tuple((a.kind, a.target) for a in actions))
     if getattr(ctx, "install_asking", None) == asking:
         return  # pressed twice: its window is on its way
-    turn = object()
-    ctx.install_turn, ctx.install_asking = turn, None
+    turn = _turn(ctx)
     q = _queue(ctx, actions)
     if simulated:
         sims = q.simulation_steps()
@@ -105,37 +134,34 @@ def install(ctx, parent, actions, title, source="", simulated=False, then=None, 
             if res["problems"]:
                 _problem(ctx, actions, title)
                 return
-            _ask_install(ctx, parent, q, actions, title, source, from_simulation(res), True, then, app)
+            _ask_install(ctx, parent, q, actions, title, source, from_simulation(res), True, then, app, several)
         ctx.run(sims, _("Simulation of the installation of {name}").format(name=title), on_done=ran)
         return
     names = [a.target for a in actions if a.kind == "install"]
-    if not names or len(names) != len(actions):  # a Flatpak app, a file: zypper's solver does not know it
-        _ask_install(ctx, parent, q, actions, title, source, None, False, then, app)
+    if not names or len(names) != len(actions) and not several:  # a Flatpak app, a file: zypper's solver does not know it
+        _ask_install(ctx, parent, q, actions, title, source, None, False, then, app, several)
         return
     args = ["--no-recommends"] if ctx.settings.get("apply_no_recommends") else []
-    busy = getattr(parent, "set_thinking", None)
     ctx.install_asking = asking
-    if busy:
-        busy(True)
+    _looking(ctx, parent)
 
     def known(facts, err):
         if getattr(ctx, "install_turn", None) is not turn:
             return  # another one was pressed meanwhile: its own answer comes
-        ctx.install_asking = None
-        if busy:
-            busy(False)
+        _looked(ctx)
         if _wait(ctx, parent):
             return
         if facts and not err and not facts.get("ok"):
             _problem(ctx, actions, title)
             return
-        _ask_install(ctx, parent, q, actions, title, source, None if err else facts, False, then, app)
+        _ask_install(ctx, parent, q, actions, title, source, None if err else facts, False, then, app, several)
     run_async(forecast.figures, "install", names, args, dict(ctx.settings), None, False, on_done=known)
 
 
-def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then, app):
+def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then, app, several=None):
     flat = all(a.kind == "flatpak-install" for a in actions)
-    if facts and facts.get("ok") and not any(facts.get(k) for k in ("new", "changed", "removed")):
+    if facts and facts.get("ok") and not any(facts.get(k) for k in ("new", "changed", "removed")) and not any(
+            a.kind == "flatpak-install" for a in actions):
         # it arrived meanwhile (a terminal, another window), or it is a group whose packages are all here
         question.confirm(parent, _("{name} is already installed").format(name=title), _("OK"),
                          icon_name="dialog-information", password=False,
@@ -144,7 +170,10 @@ def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then,
         ctx.after_change()
         return
     steps = q.steps()
-    p = plan.install_plan(title, steps, facts, source, flatpak=flat, app=app or flat)
+    if several:
+        p = plan.several_plan(several, steps, facts)
+    else:
+        p = plan.install_plan(title, steps, facts, source, flatpak=flat, app=app or flat)
     dlg = plan.PlanDialog(parent, p, simulated)
     key = dlg.exec()
     dlg.deleteLater()
@@ -161,13 +190,53 @@ def _after(ctx, then):
 
 
 # ------------------------------------------------------------------ remove
-def remove(ctx, parent, actions, title, expected, then=None, said=None):
+def remove_several(ctx, parent, actions, several, protected=(), then=None):
+    """Remove the ones ticked in Programs (several: as in install()) now, with what only they needed, after one window
+    that says all that goes. protected: the names of the ticked ones that stay because you protected them."""
+    if _wait(ctx, parent):
+        return
+    if len(several) == 1 and several[0]["kind"] == "package":  # as from its card
+        from .removedlg import RemoveDialog
+        d = several[0]
+        dlg = RemoveDialog(ctx, dict(name=d["name"], kind="package", installed=None), None, d["name"], parent,
+                           title=d["title"], now=True)
+        dlg.exec()
+        dlg.deleteLater()
+        return
+    turn = _turn(ctx)
+    names = [a.target for a in actions if a.kind == "remove"]
+
+    def known(goes, err):
+        if getattr(ctx, "install_turn", None) is not turn:
+            return
+        _looked(ctx)
+        if _wait(ctx, parent):
+            return
+        q = _queue(ctx, actions)
+        p = plan.remove_several_plan(several, q.steps(), None if err else goes, protected)
+        dlg = plan.PlanDialog(parent, p)
+        key = dlg.exec()
+        dlg.deleteLater()
+        if key == "yes":
+            remove(ctx, parent, actions, plan.names_of(several), p["expected"], then, p["steps"], several=True)
+    if not names:  # only Flatpak apps: zypper has nothing to say
+        known(None, None)
+        return
+    _looking(ctx, parent)
+    run_async(cleandeps.goes_with, names, dict(ctx.settings), on_done=known)
+
+
+def remove(ctx, parent, actions, title, expected, then=None, said=None, several=False):
     """Remove a program now. expected: the names its window said would go (the program, and what only it needed);
-    said: the steps that window said (pages/removedlg.py), for the window that asks again."""
+    said: the steps that window said (pages/removedlg.py), for the window that asks again. several: title is the names
+    of more than one."""
     if _wait(ctx, parent):
         return
     q = _queue(ctx, actions)
     sims = q.simulation_steps()
+    if not sims:  # only Flatpak apps
+        ctx.apply_only(actions, _("Removing {name}").format(name=title), on_done=_after(ctx, then))
+        return
 
     def ran(_ok):
         res = _simulated(ctx, parent, sims)
@@ -181,7 +250,7 @@ def remove(ctx, parent, actions, title, expected, then=None, said=None):
         kept = protect.protected_rpms(ctx.settings, gone) if gone else []
         if others or kept:
             facts = from_simulation(res)
-            dlg = plan.PlanDialog(parent, plan.remove_plan(title, q.steps(), facts, others, kept, said))
+            dlg = plan.PlanDialog(parent, plan.remove_plan(title, q.steps(), facts, others, kept, said, several))
             key = dlg.exec()
             dlg.deleteLater()
             if key != "yes":

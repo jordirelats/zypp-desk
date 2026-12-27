@@ -1,4 +1,19 @@
 -------------------------------------------------------------------
+Sun Dec 27 17:56:04 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.5.0: install or remove several programs at once, in plain sight
+  * In Programs every row has its box from the start, and a line over
+    the list says what they are for. With something ticked, that line
+    is one button, "Install the 3 ticked…", which does it at once
+    after one question; the rest is in "More". The ticks stay from one
+    search to the next
+  * Flatpak apps can be ticked too, together with packages
+  * One window says all that several programs bring, or take away with
+    them, before anything is done
+  * The buttons of the band under a list (Packages, Locks, Discover)
+    go on two lines when they do not fit: they were cut
+
+-------------------------------------------------------------------
 Sun Dec 27 14:04:37 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.4.7: a file chosen in the file window is opened

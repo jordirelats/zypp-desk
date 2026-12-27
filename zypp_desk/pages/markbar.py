@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
 from ..i18n import _
 from ..style import GREEN
-from ..ui import button, muted
+from ..ui import FlowLayout, button, muted
 
 
 def amp(text):
@@ -136,11 +136,10 @@ class MarkBar(QFrame):
         top.addWidget(self.count)
         top.addWidget(self.detail, 1)
         v.addLayout(top)
-        self.row = QHBoxLayout()
+        self.row = FlowLayout(spacing=6, right=True)  # on two lines when they do not fit: never cut
         self.clear_btn = button(_("Unmark all"), "edit-clear", on_clear)
         self.clear_btn.setToolTip(_("Untick every row. What is prepared stays as it is."))
         self.row.addWidget(self.clear_btn)
-        self.row.addStretch(1)
         v.addLayout(self.row)
         # the buttons only prepare a change: the grey line under them says so (2.0: no label in front of them)
         self.to_queue = prepares_line(self) if to_queue else None

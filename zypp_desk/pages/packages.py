@@ -837,6 +837,11 @@ class PackagesPage(Page):
         if k == 1 and len(group[0]["name"]) <= 24:
             return {"install": _("Install {name}"), "remove": _("Remove {name}"),
                     "lock": _("Lock {name}")}[key].format(name=amp(group[0]["name"]))
+        return PackagesPage._count_label(key, k, n)
+
+    @staticmethod
+    def _count_label(key, k, n):
+        """The same without names: k of the n ticked ones."""
         if k == n:
             return {"install": ngettext("Install the ticked one", "Install the {n} ticked", k),
                     "remove": ngettext("Remove the ticked one", "Remove the {n} ticked", k),

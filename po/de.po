@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-27 15:33+0100\n"
+"POT-Creation-Date: 2026-12-27 18:49+0100\n"
 "PO-Revision-Date: 2026-11-25 14:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: German\n"
@@ -360,7 +360,7 @@ msgstr[1] "{list} und {n} weitere"
 
 #: zypp_desk/drivers.py:1271 zypp_desk/mainwindow.py:84
 #: zypp_desk/pages/history.py:82 zypp_desk/pages/operations.py:59
-#: zypp_desk/pages/packages.py:694 zypp_desk/pages/programs.py:1002
+#: zypp_desk/pages/packages.py:694 zypp_desk/pages/programs.py:993
 #: zypp_desk/pages/twnews.py:42 zypp_desk/pages/updates.py:373
 #: zypp_desk/problemgroups.py:849 zypp_desk/routine.py:648
 #, python-brace-format
@@ -1654,7 +1654,7 @@ msgstr ""
 
 #: zypp_desk/finder.py:193 zypp_desk/finder.py:246 zypp_desk/finder.py:253
 #: zypp_desk/finder.py:260 zypp_desk/finder.py:268 zypp_desk/finder.py:386
-#: zypp_desk/finder.py:436 zypp_desk/finder.py:648 zypp_desk/pages/plan.py:242
+#: zypp_desk/finder.py:436 zypp_desk/finder.py:648 zypp_desk/pages/plan.py:243
 #: zypp_desk/pages/updates.py:1714
 msgid "Nothing changes."
 msgstr "Nichts ändert sich."
@@ -2152,8 +2152,8 @@ msgctxt "search words"
 msgid "web downloads github programs follow rpm sites"
 msgstr "web downloads github programme folgen rpm webseiten"
 
-#: zypp_desk/finder.py:358 zypp_desk/pages/programs.py:388
-#: zypp_desk/pages/programs.py:872 zypp_desk/pages/scripts.py:366
+#: zypp_desk/finder.py:358 zypp_desk/pages/programs.py:379
+#: zypp_desk/pages/programs.py:863 zypp_desk/pages/scripts.py:366
 msgid "Own installers"
 msgstr "Eigene Installer"
 
@@ -2236,7 +2236,8 @@ msgstr ""
 #: zypp_desk/pages/apps.py:2203 zypp_desk/pages/findrepo.py:1366
 #: zypp_desk/pages/findrepo.py:1458 zypp_desk/pages/flatpak.py:345
 #: zypp_desk/pages/packages.py:838 zypp_desk/pages/pkgdetails.py:663
-#: zypp_desk/pages/plan.py:674 zypp_desk/pages/programs.py:1775
+#: zypp_desk/pages/plan.py:675 zypp_desk/pages/programs.py:1474
+#: zypp_desk/pages/programs.py:1926
 #, python-brace-format
 msgid "Install {name}"
 msgstr "{name} installieren"
@@ -2284,8 +2285,8 @@ msgstr ""
 
 #: zypp_desk/finder.py:405 zypp_desk/pages/apps.py:1876
 #: zypp_desk/pages/apps.py:2188 zypp_desk/pages/flatpak.py:330
-#: zypp_desk/pages/plan.py:707 zypp_desk/pages/plan.py:714
-#: zypp_desk/pages/programs.py:1750
+#: zypp_desk/pages/plan.py:806 zypp_desk/pages/plan.py:813
+#: zypp_desk/pages/programs.py:1901
 #, python-brace-format
 msgid "Uninstall {name}"
 msgstr "{name} deinstallieren"
@@ -2301,6 +2302,7 @@ msgstr "Ja: Installiere sie wieder aus ihrem Remote."
 #: zypp_desk/finder.py:410 zypp_desk/finder.py:815
 #: zypp_desk/pages/locks.py:1215 zypp_desk/pages/migrate.py:529
 #: zypp_desk/pages/packages.py:839 zypp_desk/pages/pkgdetails.py:690
+#: zypp_desk/pages/programs.py:1474
 #, python-brace-format
 msgid "Lock {name}"
 msgstr "{name} sperren"
@@ -2897,7 +2899,7 @@ msgstr "Der Computer muss neu gestartet werden"
 #: zypp_desk/finished.py:826 zypp_desk/pages/apps.py:1106
 #: zypp_desk/pages/apps.py:1302 zypp_desk/pages/apps.py:1381
 #: zypp_desk/pages/apps.py:1395 zypp_desk/pages/apps.py:1400
-#: zypp_desk/pages/programs.py:1620
+#: zypp_desk/pages/programs.py:1771
 #, python-brace-format
 msgid "Open {name}"
 msgstr "{name} öffnen"
@@ -3885,7 +3887,7 @@ msgstr ""
 #: zypp_desk/pages/appinfo.py:381 zypp_desk/pages/expert.py:1147
 #: zypp_desk/pages/expert.py:1155 zypp_desk/pages/findrepo.py:550
 #: zypp_desk/pages/localrpm.py:564 zypp_desk/pages/locks.py:1106
-#: zypp_desk/pages/operations.py:223 zypp_desk/pages/plan.py:241
+#: zypp_desk/pages/operations.py:223 zypp_desk/pages/plan.py:242
 #: zypp_desk/pages/remote.py:642 zypp_desk/pages/report.py:117
 #: zypp_desk/pages/scripts.py:301 zypp_desk/pages/settings_cards.py:735
 #: zypp_desk/pages/system.py:424 zypp_desk/pages/system.py:432
@@ -4033,8 +4035,8 @@ msgstr "Schließt diesen Hinweis."
 
 #: zypp_desk/mainwindow.py:1381 zypp_desk/pages/donow.py:37
 #: zypp_desk/pages/donow.py:39 zypp_desk/pages/donow.py:52
-#: zypp_desk/pages/donow.py:53 zypp_desk/pages/donow.py:140
-#: zypp_desk/pages/donow.py:143 zypp_desk/pages/mirrorsdlg.py:101
+#: zypp_desk/pages/donow.py:53 zypp_desk/pages/donow.py:146
+#: zypp_desk/pages/donow.py:149 zypp_desk/pages/mirrorsdlg.py:101
 msgid "OK"
 msgstr "OK"
 
@@ -5254,7 +5256,7 @@ msgstr "Das nächste Bildschirmfoto (→)"
 
 #: zypp_desk/pages/appinfo.py:275 zypp_desk/pages/appinfo.py:382
 #: zypp_desk/pages/donow.py:39 zypp_desk/pages/donow.py:53
-#: zypp_desk/pages/donow.py:143
+#: zypp_desk/pages/donow.py:149
 msgid "Closes this window."
 msgstr "Schließt dieses Fenster."
 
@@ -5712,12 +5714,12 @@ msgstr "Paketverwaltung"
 msgid "Printing"
 msgstr "Drucken"
 
-#: zypp_desk/pages/apps.py:242 zypp_desk/pages/programs.py:1157
+#: zypp_desk/pages/apps.py:242 zypp_desk/pages/programs.py:1149
 #, python-brace-format
 msgid "Web app of {browser}"
 msgstr "Web-App von {browser}"
 
-#: zypp_desk/pages/apps.py:370 zypp_desk/pages/programs.py:1072
+#: zypp_desk/pages/apps.py:370 zypp_desk/pages/programs.py:1063
 msgid "Choose a program from the list."
 msgstr "Wähle ein Programm aus der Liste."
 
@@ -5729,7 +5731,7 @@ msgstr "neuer"
 msgid "Its version here is newer than in the other place."
 msgstr "Die Version hier ist neuer als in der anderen Quelle."
 
-#: zypp_desk/pages/apps.py:516 zypp_desk/pages/programs.py:52
+#: zypp_desk/pages/apps.py:516 zypp_desk/pages/programs.py:54
 msgid "Applications"
 msgstr "Anwendungen"
 
@@ -5737,7 +5739,7 @@ msgstr "Anwendungen"
 msgid "My applications"
 msgstr "Meine Anwendungen"
 
-#: zypp_desk/pages/apps.py:559 zypp_desk/pages/programs.py:379
+#: zypp_desk/pages/apps.py:559 zypp_desk/pages/programs.py:370
 msgid "Discover by theme"
 msgstr "Nach Themen entdecken"
 
@@ -5745,7 +5747,7 @@ msgstr "Nach Themen entdecken"
 msgid "Every program you have, and where it comes from"
 msgstr "Alle Programme, die du hast, und woher sie kommen"
 
-#: zypp_desk/pages/apps.py:561 zypp_desk/pages/programs.py:380
+#: zypp_desk/pages/apps.py:561 zypp_desk/pages/programs.py:371
 msgid ""
 "Programs to install, by theme, from the openSUSE repositories and your "
 "Flatpak remotes"
@@ -5765,7 +5767,7 @@ msgstr "Alle deine Programme anzeigen"
 msgid "Show only the programs installed from a repository"
 msgstr "Nur Programme anzeigen, die aus einer Paketquelle installiert wurden"
 
-#: zypp_desk/pages/apps.py:610 zypp_desk/pages/programs.py:58
+#: zypp_desk/pages/apps.py:610 zypp_desk/pages/programs.py:60
 msgid "Show only the Flatpak apps"
 msgstr "Nur Flatpak-Apps anzeigen"
 
@@ -5782,11 +5784,11 @@ msgstr ""
 msgid "Show only the web apps of your browsers"
 msgstr "Nur die Web-Apps deiner Browser anzeigen"
 
-#: zypp_desk/pages/apps.py:614 zypp_desk/pages/programs.py:61
+#: zypp_desk/pages/apps.py:614 zypp_desk/pages/programs.py:63
 msgid "Show only the AppImages"
 msgstr "Nur AppImages anzeigen"
 
-#: zypp_desk/pages/apps.py:615 zypp_desk/pages/programs.py:77
+#: zypp_desk/pages/apps.py:615 zypp_desk/pages/programs.py:79
 msgid "Show only the programs with a new version waiting"
 msgstr "Nur Programme anzeigen, für die eine neue Version bereitsteht"
 
@@ -5822,19 +5824,19 @@ msgstr "Nur Flatpak-Apps aus deinen Flatpak-Quellen anzeigen"
 msgid "Every source"
 msgstr "Alle Quellen"
 
-#: zypp_desk/pages/apps.py:764 zypp_desk/pages/programs.py:852
+#: zypp_desk/pages/apps.py:764 zypp_desk/pages/programs.py:843
 msgid "Looking at what is installed… it takes a few seconds the first time."
 msgstr ""
 "Es wird nachgesehen, was installiert ist … beim ersten Mal dauert das ein "
 "paar Sekunden."
 
-#: zypp_desk/pages/apps.py:785 zypp_desk/pages/programs.py:854
+#: zypp_desk/pages/apps.py:785 zypp_desk/pages/programs.py:845
 #, python-brace-format
 msgid "Could not read the installed programs: {error}"
 msgstr "Die installierten Programme konnten nicht gelesen werden: {error}"
 
 #: zypp_desk/pages/apps.py:818 zypp_desk/pages/apps.py:2066
-#: zypp_desk/pages/programs.py:932
+#: zypp_desk/pages/programs.py:923
 msgid "Reading the catalogues of the repositories and of your Flatpak remotes…"
 msgstr ""
 "Die Kataloge der Paketquellen und deiner Flatpak-Quellen werden gelesen …"
@@ -5879,7 +5881,7 @@ msgstr "Flatpak · {remote}"
 msgid "Web · {site}"
 msgstr "Web · {site}"
 
-#: zypp_desk/pages/apps.py:1018 zypp_desk/pages/programs.py:1187
+#: zypp_desk/pages/apps.py:1018 zypp_desk/pages/programs.py:1179
 msgid "No repository"
 msgstr "Keine Paketquelle"
 
@@ -5902,11 +5904,11 @@ msgstr "Aktualisierung"
 msgid "protected"
 msgstr "geschützt"
 
-#: zypp_desk/pages/apps.py:1070 zypp_desk/pages/programs.py:1614
+#: zypp_desk/pages/apps.py:1070 zypp_desk/pages/programs.py:1765
 msgid "Stop protecting it"
 msgstr "Schutz aufheben"
 
-#: zypp_desk/pages/apps.py:1070 zypp_desk/pages/programs.py:1614
+#: zypp_desk/pages/apps.py:1070 zypp_desk/pages/programs.py:1765
 #, python-brace-format
 msgid "Stop protecting {name}"
 msgstr "Schutz von {name} aufheben"
@@ -5919,11 +5921,11 @@ msgstr ""
 "Zypp Desk darf sie dann wieder entfernen. Am System ändert sich nichts, und "
 "nichts wird vorbereitet."
 
-#: zypp_desk/pages/apps.py:1075 zypp_desk/pages/programs.py:1615
+#: zypp_desk/pages/apps.py:1075 zypp_desk/pages/programs.py:1766
 msgid "Protect it…"
 msgstr "Schützen …"
 
-#: zypp_desk/pages/apps.py:1075 zypp_desk/pages/programs.py:1615
+#: zypp_desk/pages/apps.py:1075 zypp_desk/pages/programs.py:1766
 #, python-brace-format
 msgid "Protect {name}…"
 msgstr "{name} schützen …"
@@ -6001,7 +6003,7 @@ msgstr ""
 "Änderung."
 
 #: zypp_desk/pages/apps.py:1106 zypp_desk/pages/apps.py:1303
-#: zypp_desk/pages/programs.py:1620
+#: zypp_desk/pages/programs.py:1771
 msgid "Open it"
 msgstr "Öffnen"
 
@@ -6038,7 +6040,8 @@ msgstr ""
 "installiert, entfernt und einrichtet."
 
 #: zypp_desk/pages/apps.py:1129 zypp_desk/pages/apps.py:1603
-#: zypp_desk/pages/plan.py:694 zypp_desk/pages/removedlg.py:131
+#: zypp_desk/pages/plan.py:766 zypp_desk/pages/plan.py:792
+#: zypp_desk/pages/removedlg.py:131
 #, python-brace-format
 msgid "Remove {name}?"
 msgstr "{name} entfernen?"
@@ -6099,11 +6102,11 @@ msgstr ""
 "Ihr Browser ist nicht mehr da, deshalb öffnet der Eintrag nichts mehr. Der "
 "Papierkorb behält die Dateien, bis du ihn leerst."
 
-#: zypp_desk/pages/apps.py:1160 zypp_desk/pages/programs.py:385
+#: zypp_desk/pages/apps.py:1160 zypp_desk/pages/programs.py:376
 msgid "Add an AppImage…"
 msgstr "AppImage hinzufügen …"
 
-#: zypp_desk/pages/apps.py:1161 zypp_desk/pages/programs.py:386
+#: zypp_desk/pages/apps.py:1161 zypp_desk/pages/programs.py:377
 msgid ""
 "Choose an AppImage file: Zypp Desk asks, then puts it in your AppImage "
 "folder and in the menu at once. AppImages are your own files: this is not a "
@@ -6146,7 +6149,7 @@ msgstr "Größe"
 #: zypp_desk/pages/flatpak.py:131 zypp_desk/pages/flatpak.py:172
 #: zypp_desk/pages/packages.py:217 zypp_desk/pages/pkgdetails.py:458
 #: zypp_desk/pages/pkgdetails.py:1074 zypp_desk/pages/pkgdetails.py:1082
-#: zypp_desk/pages/programs.py:1715 zypp_desk/pages/sources_card.py:366
+#: zypp_desk/pages/programs.py:1866 zypp_desk/pages/sources_card.py:366
 #: zypp_desk/pages/updates.py:3325 zypp_desk/pages/websources.py:394
 #: zypp_desk/pages/websources.py:864
 msgid "Version"
@@ -6314,12 +6317,12 @@ msgid "Starts the program now."
 msgstr "Startet das Programm jetzt."
 
 #: zypp_desk/pages/apps.py:1309 zypp_desk/pages/apps.py:1311
-#: zypp_desk/pages/apps.py:1857 zypp_desk/pages/programs.py:1647
+#: zypp_desk/pages/apps.py:1857 zypp_desk/pages/programs.py:1798
 msgid "Get the new version…"
 msgstr "Neue Version holen …"
 
 #: zypp_desk/pages/apps.py:1309 zypp_desk/pages/apps.py:1857
-#: zypp_desk/pages/programs.py:1647
+#: zypp_desk/pages/programs.py:1798
 #, python-brace-format
 msgid "Get {name} {version}…"
 msgstr "{name} {version} holen …"
@@ -6339,11 +6342,12 @@ msgstr ""
 #: zypp_desk/pages/computer.py:655 zypp_desk/pages/computer.py:685
 #: zypp_desk/pages/computer.py:771 zypp_desk/pages/computer.py:834
 #: zypp_desk/pages/packages.py:330 zypp_desk/pages/pkgdetails.py:831
-#: zypp_desk/pages/programs.py:1838 zypp_desk/pages/removedlg.py:322
-#: zypp_desk/pages/sources_card.py:679 zypp_desk/pages/twnews.py:333
-#: zypp_desk/pages/twnews.py:349 zypp_desk/pages/updates.py:1227
-#: zypp_desk/pages/updates.py:1494 zypp_desk/pages/updates.py:2646
-#: zypp_desk/pages/updates.py:2952 zypp_desk/tray.py:788
+#: zypp_desk/pages/programs.py:1459 zypp_desk/pages/programs.py:1989
+#: zypp_desk/pages/removedlg.py:322 zypp_desk/pages/sources_card.py:679
+#: zypp_desk/pages/twnews.py:333 zypp_desk/pages/twnews.py:349
+#: zypp_desk/pages/updates.py:1227 zypp_desk/pages/updates.py:1494
+#: zypp_desk/pages/updates.py:2646 zypp_desk/pages/updates.py:2952
+#: zypp_desk/tray.py:788
 msgid "Looking…"
 msgstr "Wird gesucht …"
 
@@ -6441,7 +6445,7 @@ msgstr ""
 "Ordner bleiben."
 
 #: zypp_desk/pages/apps.py:1362 zypp_desk/pages/apps.py:1884
-#: zypp_desk/pages/programs.py:1763
+#: zypp_desk/pages/programs.py:1464 zypp_desk/pages/programs.py:1914
 msgid "It is protected: stop protecting it first."
 msgstr "Das Programm ist geschützt: Hebe zuerst den Schutz auf."
 
@@ -6701,6 +6705,7 @@ msgstr ""
 
 #: zypp_desk/pages/apps.py:1611 zypp_desk/pages/apps.py:1876
 #: zypp_desk/pages/apps.py:2188 zypp_desk/pages/packages.py:838
+#: zypp_desk/pages/plan.py:741 zypp_desk/pages/programs.py:1474
 #: zypp_desk/pages/removedlg.py:73 zypp_desk/pages/removedlg.py:264
 #: zypp_desk/pages/removedlg.py:267 zypp_desk/simulation.py:399
 #, python-brace-format
@@ -6797,7 +6802,7 @@ msgstr ""
 #: zypp_desk/pages/flatpak.py:647 zypp_desk/pages/flatpak.py:681
 #: zypp_desk/pages/history.py:314 zypp_desk/pages/history.py:426
 #: zypp_desk/pages/history.py:526 zypp_desk/pages/keys.py:667
-#: zypp_desk/pages/pkgdetails.py:866 zypp_desk/pages/plan.py:241
+#: zypp_desk/pages/pkgdetails.py:866 zypp_desk/pages/plan.py:242
 #: zypp_desk/pages/prepared.py:649 zypp_desk/pages/problems.py:951
 #: zypp_desk/pages/remote.py:340 zypp_desk/pages/removedlg.py:123
 #: zypp_desk/pages/repos.py:1333 zypp_desk/pages/repos.py:1520
@@ -6870,12 +6875,12 @@ msgid "Save a copy of {name}"
 msgstr "Kopie von {name} speichern"
 
 #: zypp_desk/pages/apps.py:1759 zypp_desk/pages/apps.py:2050
-#: zypp_desk/pages/programs.py:52 zypp_desk/pages/sources.py:300
+#: zypp_desk/pages/programs.py:54 zypp_desk/pages/sources.py:300
 msgid "All"
 msgstr "Alle"
 
-#: zypp_desk/pages/apps.py:1759 zypp_desk/pages/programs.py:53
-#: zypp_desk/pages/programs.py:860 zypp_desk/pages/sources.py:304
+#: zypp_desk/pages/apps.py:1759 zypp_desk/pages/programs.py:55
+#: zypp_desk/pages/programs.py:851 zypp_desk/pages/sources.py:304
 msgid "From the web"
 msgstr "Aus dem Web"
 
@@ -6885,20 +6890,20 @@ msgstr "Aus dem Web"
 msgid "Repositories"
 msgstr "Paketquellen"
 
-#: zypp_desk/pages/apps.py:1760 zypp_desk/pages/programs.py:861
+#: zypp_desk/pages/apps.py:1760 zypp_desk/pages/programs.py:852
 msgid "Web apps"
 msgstr "Web-Apps"
 
-#: zypp_desk/pages/apps.py:1760 zypp_desk/pages/programs.py:65
+#: zypp_desk/pages/apps.py:1760 zypp_desk/pages/programs.py:67
 msgid "With updates"
 msgstr "Mit Aktualisierungen"
 
-#: zypp_desk/pages/apps.py:1801 zypp_desk/pages/programs.py:870
+#: zypp_desk/pages/apps.py:1801 zypp_desk/pages/programs.py:861
 msgid "Nothing here."
 msgstr "Hier ist nichts."
 
 #: zypp_desk/pages/apps.py:1817 zypp_desk/pages/apps.py:2227
-#: zypp_desk/pages/programs.py:1709
+#: zypp_desk/pages/programs.py:1860
 #, python-brace-format
 msgid "Flatpak, from the remote {remote}"
 msgstr "Flatpak, aus der Quelle {remote}"
@@ -6911,12 +6916,12 @@ msgstr "Herkunft"
 
 #: zypp_desk/pages/apps.py:1818 zypp_desk/pages/apps.py:2228
 #: zypp_desk/pages/findpanel.py:1421 zypp_desk/pages/findrepo.py:1208
-#: zypp_desk/pages/findrepo.py:1253 zypp_desk/pages/programs.py:1710
+#: zypp_desk/pages/findrepo.py:1253 zypp_desk/pages/programs.py:1861
 msgid "App ID"
 msgstr "App-ID"
 
 #: zypp_desk/pages/apps.py:1819 zypp_desk/pages/flatpak.py:131
-#: zypp_desk/pages/flatpak.py:192 zypp_desk/pages/programs.py:1712
+#: zypp_desk/pages/flatpak.py:192 zypp_desk/pages/programs.py:1863
 #: zypp_desk/pages/repos.py:529 zypp_desk/pages/sources_card.py:569
 msgid "Installation"
 msgstr "Installation"
@@ -6976,12 +6981,12 @@ msgstr "Vorbereitet: {change}."
 #: zypp_desk/pages/apps.py:2177 zypp_desk/pages/apps.py:2251
 #: zypp_desk/pages/apps.py:2339 zypp_desk/pages/findrepo.py:1358
 #: zypp_desk/pages/flatpak.py:316 zypp_desk/pages/flatpak.py:352
-#: zypp_desk/pages/keys.py:662 zypp_desk/pages/packages.py:865
+#: zypp_desk/pages/keys.py:662 zypp_desk/pages/packages.py:870
 #: zypp_desk/pages/repos.py:1537 zypp_desk/pages/zyppconf.py:526
 msgid "Nothing changes until you press “Do it now…”."
 msgstr "Nichts ändert sich, bis du „Jetzt ausführen …“ drückst."
 
-#: zypp_desk/pages/apps.py:1859 zypp_desk/pages/programs.py:1650
+#: zypp_desk/pages/apps.py:1859 zypp_desk/pages/programs.py:1801
 #, python-brace-format
 msgid ""
 "Downloads {name} {version} from {site} and checks it, then prepares it in "
@@ -6991,13 +6996,13 @@ msgstr ""
 "Installation in der Leiste unten vor (die Prüfungen können Fragen stellen)."
 
 #: zypp_desk/pages/apps.py:1864 zypp_desk/pages/pkgdetails.py:664
-#: zypp_desk/pages/programs.py:1767
+#: zypp_desk/pages/programs.py:1918
 msgid "Update it"
 msgstr "Aktualisieren"
 
 #: zypp_desk/pages/apps.py:1864 zypp_desk/pages/flatpak.py:318
-#: zypp_desk/pages/pkgdetails.py:664 zypp_desk/pages/plan.py:620
-#: zypp_desk/pages/programs.py:1767 zypp_desk/pages/updates.py:3255
+#: zypp_desk/pages/pkgdetails.py:664 zypp_desk/pages/plan.py:621
+#: zypp_desk/pages/programs.py:1918 zypp_desk/pages/updates.py:3255
 #, python-brace-format
 msgid "Update {name}"
 msgstr "{name} aktualisieren"
@@ -7023,8 +7028,8 @@ msgid "Take it out of the prepared changes"
 msgstr "Aus den vorbereiteten Änderungen nehmen"
 
 #: zypp_desk/pages/apps.py:1877 zypp_desk/pages/apps.py:2189
-#: zypp_desk/pages/plan.py:700 zypp_desk/pages/removedlg.py:73
-#: zypp_desk/pages/removedlg.py:325
+#: zypp_desk/pages/plan.py:772 zypp_desk/pages/plan.py:799
+#: zypp_desk/pages/removedlg.py:73 zypp_desk/pages/removedlg.py:325
 #, python-brace-format
 msgid "Remove it"
 msgid_plural "Remove all {n}"
@@ -7032,13 +7037,13 @@ msgstr[0] "Entfernen"
 msgstr[1] "Alle {n} entfernen"
 
 #: zypp_desk/pages/apps.py:1877 zypp_desk/pages/apps.py:2189
-#: zypp_desk/pages/plan.py:714 zypp_desk/pages/programs.py:1750
+#: zypp_desk/pages/plan.py:813 zypp_desk/pages/programs.py:1901
 msgid "Uninstall it"
 msgstr "Deinstallieren"
 
 #: zypp_desk/pages/apps.py:1879 zypp_desk/pages/apps.py:2191
-#: zypp_desk/pages/apps.py:2286 zypp_desk/pages/packages.py:858
-#: zypp_desk/pages/programs.py:1421
+#: zypp_desk/pages/apps.py:2286 zypp_desk/pages/packages.py:863
+#: zypp_desk/pages/programs.py:1496
 #, python-brace-format
 msgid ""
 "Prepares the removal of {names} in the bar at the bottom ({command}). "
@@ -7047,16 +7052,16 @@ msgstr ""
 "Bereitet das Entfernen von {names} in der Leiste unten vor ({command}). "
 "„Simulieren“ dort zeigt, was sonst noch mitginge."
 
-#: zypp_desk/pages/apps.py:1888 zypp_desk/pages/programs.py:1792
+#: zypp_desk/pages/apps.py:1888 zypp_desk/pages/programs.py:1943
 #, python-brace-format
 msgid "Save a copy of {name}…"
 msgstr "Kopie von {name} speichern …"
 
-#: zypp_desk/pages/apps.py:1888 zypp_desk/pages/programs.py:1792
+#: zypp_desk/pages/apps.py:1888 zypp_desk/pages/programs.py:1943
 msgid "Save a copy…"
 msgstr "Kopie speichern …"
 
-#: zypp_desk/pages/apps.py:1890 zypp_desk/pages/programs.py:1795
+#: zypp_desk/pages/apps.py:1890 zypp_desk/pages/programs.py:1946
 msgid ""
 "Asks where, then writes the whole app to one .flatpak file at once (flatpak "
 "build-bundle), so that it can be installed again even if its remote drops "
@@ -7067,11 +7072,11 @@ msgstr ""
 "werden kann, auch wenn ihr Remote sie nicht mehr anbietet. Das ist keine "
 "vorbereitete Änderung."
 
-#: zypp_desk/pages/apps.py:1894 zypp_desk/pages/programs.py:1653
+#: zypp_desk/pages/apps.py:1894 zypp_desk/pages/programs.py:1804
 msgid "Open Web sources"
 msgstr "Programme aus dem Web öffnen"
 
-#: zypp_desk/pages/apps.py:1896 zypp_desk/pages/programs.py:1655
+#: zypp_desk/pages/apps.py:1896 zypp_desk/pages/programs.py:1806
 msgid ""
 "Go to Web sources, where Zypp Desk looks for new versions of the programs "
 "from the web."
@@ -7079,16 +7084,16 @@ msgstr ""
 "Zu „Programme aus dem Web“ wechseln, wo Zypp Desk nach neuen Versionen der "
 "Programme aus dem Web sucht."
 
-#: zypp_desk/pages/apps.py:1899 zypp_desk/pages/programs.py:1799
+#: zypp_desk/pages/apps.py:1899 zypp_desk/pages/programs.py:1950
 msgid "Show it in Flatpak"
 msgstr "Unter Flatpak anzeigen"
 
-#: zypp_desk/pages/apps.py:1899 zypp_desk/pages/programs.py:1798
+#: zypp_desk/pages/apps.py:1899 zypp_desk/pages/programs.py:1949
 #, python-brace-format
 msgid "Show {name} in Flatpak"
 msgstr "{name} unter Flatpak anzeigen"
 
-#: zypp_desk/pages/apps.py:1902 zypp_desk/pages/programs.py:1801
+#: zypp_desk/pages/apps.py:1902 zypp_desk/pages/programs.py:1952
 #, python-brace-format
 msgid ""
 "Go to the Flatpak page with {name} selected: its size, runtime and "
@@ -7180,7 +7185,8 @@ msgid "Nothing found. Try another word, or every source."
 msgstr ""
 "Nichts gefunden. Versuche es mit einem anderen Wort oder mit allen Quellen."
 
-#: zypp_desk/pages/apps.py:2117 zypp_desk/pages/packages.py:841
+#: zypp_desk/pages/apps.py:2117 zypp_desk/pages/packages.py:846
+#: zypp_desk/pages/plan.py:729
 #, python-brace-format
 msgid "Install the ticked one"
 msgid_plural "Install the {n} ticked"
@@ -7188,7 +7194,7 @@ msgstr[0] "Angehaktes installieren"
 msgstr[1] "Die {n} angehakten installieren"
 
 #: zypp_desk/pages/apps.py:2124 zypp_desk/pages/apps.py:2204
-#: zypp_desk/pages/packages.py:855 zypp_desk/pages/programs.py:1420
+#: zypp_desk/pages/packages.py:860 zypp_desk/pages/programs.py:1495
 #, python-brace-format
 msgid ""
 "Prepares the installation of {names} in the bar at the bottom ({command})."
@@ -7196,7 +7202,7 @@ msgstr ""
 "Bereitet die Installation von {names} in der Leiste unten vor ({command})."
 
 #: zypp_desk/pages/apps.py:2127 zypp_desk/pages/locks.py:1220
-#: zypp_desk/pages/packages.py:830 zypp_desk/pages/programs.py:1413
+#: zypp_desk/pages/packages.py:830 zypp_desk/pages/programs.py:1347
 #, python-brace-format
 msgid "{n} marked"
 msgid_plural "{n} marked"
@@ -7204,7 +7210,7 @@ msgstr[0] "{n} markiert"
 msgstr[1] "{n} markiert"
 
 #: zypp_desk/pages/apps.py:2170 zypp_desk/pages/findpanel.py:1424
-#: zypp_desk/pages/programs.py:1721
+#: zypp_desk/pages/programs.py:1872
 msgid ""
 "Flatpak apps run isolated from the system and bring what they need with "
 "them; they take more space and are updated apart from zypper."
@@ -7214,14 +7220,14 @@ msgstr ""
 
 #: zypp_desk/pages/apps.py:2203 zypp_desk/pages/findrepo.py:1366
 #: zypp_desk/pages/findrepo.py:1458 zypp_desk/pages/pkgdetails.py:663
-#: zypp_desk/pages/plan.py:670 zypp_desk/pages/plan.py:674
-#: zypp_desk/pages/programs.py:1775
+#: zypp_desk/pages/plan.py:671 zypp_desk/pages/plan.py:675
+#: zypp_desk/pages/programs.py:1926
 msgid "Install it"
 msgstr "Installieren"
 
 #: zypp_desk/pages/apps.py:2224 zypp_desk/pages/apps.py:2227
 #: zypp_desk/pages/findpanel.py:1420 zypp_desk/pages/flatpak.py:34
-#: zypp_desk/pages/pkgdetails.py:1097 zypp_desk/pages/programs.py:1709
+#: zypp_desk/pages/pkgdetails.py:1097 zypp_desk/pages/programs.py:1860
 #: zypp_desk/pages/updates.py:3134 zypp_desk/pages/updates.py:3166
 msgid "Comes from"
 msgstr "Stammt aus"
@@ -7236,7 +7242,7 @@ msgstr "Themen"
 
 #: zypp_desk/pages/apps.py:2230 zypp_desk/pages/flatpak.py:132
 #: zypp_desk/pages/packages.py:217 zypp_desk/pages/pkgdetails.py:458
-#: zypp_desk/pages/programs.py:463 zypp_desk/pages/websources.py:501
+#: zypp_desk/pages/programs.py:454 zypp_desk/pages/websources.py:501
 msgid "Status"
 msgstr "Status"
 
@@ -8215,7 +8221,7 @@ msgid "Firmware: {what}"
 msgstr "Firmware: {what}"
 
 #: zypp_desk/pages/computer.py:780 zypp_desk/pages/findpanel.py:1286
-#: zypp_desk/pages/programs.py:1225 zypp_desk/pages/updates.py:3058
+#: zypp_desk/pages/programs.py:1217 zypp_desk/pages/updates.py:3058
 msgid "Prepared: to be unlocked"
 msgstr "Vorbereitet: wird entsperrt"
 
@@ -8232,7 +8238,7 @@ msgid "won't be installed"
 msgstr "wird nicht installiert"
 
 #: zypp_desk/pages/computer.py:792 zypp_desk/pages/findpanel.py:1284
-#: zypp_desk/pages/programs.py:1225 zypp_desk/pages/updates.py:3058
+#: zypp_desk/pages/programs.py:1217 zypp_desk/pages/updates.py:3058
 msgid "Prepared: to be locked"
 msgstr "Vorbereitet: wird gesperrt"
 
@@ -8266,8 +8272,8 @@ msgid "None: the programs come in English."
 msgstr "Keine: Die Programme kommen auf Englisch."
 
 #: zypp_desk/pages/computer.py:855 zypp_desk/pages/findpanel.py:1268
-#: zypp_desk/pages/findpanel.py:1282 zypp_desk/pages/programs.py:1222
-#: zypp_desk/pages/programs.py:1280 zypp_desk/pages/sources.py:713
+#: zypp_desk/pages/findpanel.py:1282 zypp_desk/pages/programs.py:1214
+#: zypp_desk/pages/programs.py:1272 zypp_desk/pages/sources.py:713
 #: zypp_desk/pages/sources.py:742 zypp_desk/pages/sources.py:755
 #: zypp_desk/pages/updates.py:3055 zypp_desk/pages/updates.py:3064
 msgid "Prepared: to be removed"
@@ -8370,17 +8376,18 @@ msgid ""
 msgstr ""
 "zypper findet ein Problem mit {name}: Wähle im Fenster, wie es gelöst wird."
 
-#: zypp_desk/pages/donow.py:109 zypp_desk/pages/plan.py:668
+#: zypp_desk/pages/donow.py:114 zypp_desk/pages/plan.py:669
+#: zypp_desk/pages/plan.py:725
 #, python-brace-format
 msgid "Simulation of the installation of {name}"
 msgstr "Simulation der Installation von {name}"
 
-#: zypp_desk/pages/donow.py:140
+#: zypp_desk/pages/donow.py:146
 #, python-brace-format
 msgid "{name} is already installed"
 msgstr "{name} ist schon installiert"
 
-#: zypp_desk/pages/donow.py:142
+#: zypp_desk/pages/donow.py:148
 msgid ""
 "It and everything it needs are already on this computer: there is nothing to "
 "do."
@@ -8388,22 +8395,23 @@ msgstr ""
 "Es ist mit allem, was es braucht, schon auf diesem Computer: Es gibt nichts "
 "zu tun."
 
-#: zypp_desk/pages/donow.py:152
+#: zypp_desk/pages/donow.py:161
 #, python-brace-format
 msgid "Installing {name}"
 msgstr "{name} wird installiert"
 
-#: zypp_desk/pages/donow.py:189 zypp_desk/pages/donow.py:203
+#: zypp_desk/pages/donow.py:222 zypp_desk/pages/donow.py:242
+#: zypp_desk/pages/donow.py:256
 #, python-brace-format
 msgid "Removing {name}"
 msgstr "{name} wird entfernt"
 
-#: zypp_desk/pages/donow.py:190 zypp_desk/pages/plan.py:695
+#: zypp_desk/pages/donow.py:243 zypp_desk/pages/plan.py:793
 #, python-brace-format
 msgid "Simulation of the removal of {name}"
 msgstr "Simulation des Entfernens von {name}"
 
-#: zypp_desk/pages/donow.py:210
+#: zypp_desk/pages/donow.py:263
 #, python-brace-format
 msgid ""
 "{names} needs something that goes with {name}, so zypper would take it away "
@@ -8477,8 +8485,8 @@ msgstr[0] "Paket vorbereiten …"
 msgstr[1] "Die {n} Pakete vorbereiten …"
 
 #: zypp_desk/pages/drivers.py:117 zypp_desk/pages/findpanel.py:1266
-#: zypp_desk/pages/findpanel.py:1280 zypp_desk/pages/programs.py:1220
-#: zypp_desk/pages/programs.py:1282 zypp_desk/pages/sources.py:744
+#: zypp_desk/pages/findpanel.py:1280 zypp_desk/pages/programs.py:1212
+#: zypp_desk/pages/programs.py:1274 zypp_desk/pages/sources.py:744
 msgid "Prepared"
 msgstr "Vorbereitet"
 
@@ -8963,7 +8971,8 @@ msgctxt "change"
 msgid "Install {name}"
 msgstr "{name} installieren"
 
-#: zypp_desk/pages/drivers.py:628 zypp_desk/pages/plan.py:667
+#: zypp_desk/pages/drivers.py:628 zypp_desk/pages/plan.py:668
+#: zypp_desk/pages/plan.py:724
 #, python-brace-format
 msgid "Install {name}?"
 msgstr "{name} installieren?"
@@ -9001,8 +9010,8 @@ msgstr[1] "Vorbereitet: {names} installieren."
 #: zypp_desk/pages/expert.py:87 zypp_desk/pages/expert.py:100
 #: zypp_desk/pages/findpanel.py:1048 zypp_desk/pages/history.py:1301
 #: zypp_desk/pages/packages.py:20 zypp_desk/pages/packages.py:105
-#: zypp_desk/pages/programs.py:52 zypp_desk/pages/programs.py:940
-#: zypp_desk/pages/programs.py:948
+#: zypp_desk/pages/programs.py:54 zypp_desk/pages/programs.py:931
+#: zypp_desk/pages/programs.py:939
 msgid "Packages"
 msgstr "Pakete"
 
@@ -9245,7 +9254,7 @@ msgstr[0] "{n} Paket installieren"
 msgstr[1] "{n} Pakete installieren"
 
 #. TRANSLATORS: a change in a list (the Apply question, the queue): ca uses the infinitive here
-#: zypp_desk/pages/expert.py:221 zypp_desk/pages/plan.py:698
+#: zypp_desk/pages/expert.py:221 zypp_desk/pages/plan.py:797
 #: zypp_desk/simulation.py:871 zypp_desk/txqueue.py:539
 #, python-brace-format
 msgid "Remove {n} package"
@@ -9716,8 +9725,9 @@ msgstr ""
 "entfernen: {names}. Es wurde nichts entfernt. Meist ist es richtig, nicht "
 "weiterzumachen: Etwas, das du benutzt, braucht es noch."
 
-#: zypp_desk/pages/expert.py:1196 zypp_desk/pages/plan.py:691
-#: zypp_desk/pages/removedlg.py:220 zypp_desk/simulation.py:859
+#: zypp_desk/pages/expert.py:1196 zypp_desk/pages/plan.py:762
+#: zypp_desk/pages/plan.py:789 zypp_desk/pages/removedlg.py:220
+#: zypp_desk/simulation.py:859
 #, python-brace-format
 msgid "{n} package you did not choose would be removed too"
 msgid_plural "{n} packages you did not choose would be removed too"
@@ -9836,7 +9846,7 @@ msgid "Off: a click turns it on."
 msgstr "Aus: Ein Klick schaltet es ein."
 
 #: zypp_desk/pages/findpanel.py:692 zypp_desk/pages/pkgdetails.py:642
-#: zypp_desk/pages/programs.py:1747
+#: zypp_desk/pages/programs.py:1898
 #, python-brace-format
 msgid ""
 "Takes the change of {name} out of the prepared changes: nothing will be done "
@@ -9855,8 +9865,8 @@ msgid "Tasks with {name}"
 msgstr "Aufgaben mit {name}"
 
 #: zypp_desk/pages/findpanel.py:1038 zypp_desk/pages/findpanel.py:1043
-#: zypp_desk/pages/frame.py:25 zypp_desk/pages/programs.py:113
-#: zypp_desk/pages/programs.py:180 zypp_desk/pages/programs.py:922
+#: zypp_desk/pages/frame.py:25 zypp_desk/pages/programs.py:115
+#: zypp_desk/pages/programs.py:177 zypp_desk/pages/programs.py:913
 msgid "Programs"
 msgstr "Programme"
 
@@ -9869,7 +9879,7 @@ msgid "Programs and packages"
 msgstr "Programme und Pakete"
 
 #: zypp_desk/pages/findpanel.py:1050 zypp_desk/pages/findpanel.py:1093
-#: zypp_desk/pages/programs.py:949 zypp_desk/pages/programs.py:1109
+#: zypp_desk/pages/programs.py:940 zypp_desk/pages/programs.py:1100
 msgid "Searching the packages of your repositories…"
 msgstr "Die Pakete deiner Paketquellen werden durchsucht …"
 
@@ -9881,7 +9891,7 @@ msgstr ""
 
 #: zypp_desk/pages/findpanel.py:1097 zypp_desk/pages/locks.py:1175
 #: zypp_desk/pages/packages.py:345 zypp_desk/pages/packages.py:591
-#: zypp_desk/pages/programs.py:943 zypp_desk/pages/programs.py:1008
+#: zypp_desk/pages/programs.py:934 zypp_desk/pages/programs.py:999
 #, python-brace-format
 msgid "The search failed: {error}"
 msgstr "Die Suche ist fehlgeschlagen: {error}"
@@ -9956,7 +9966,7 @@ msgid "no repository"
 msgstr "keine Paketquelle"
 
 #: zypp_desk/pages/findpanel.py:1270 zypp_desk/pages/findpanel.py:1280
-#: zypp_desk/pages/programs.py:1220 zypp_desk/pages/programs.py:1284
+#: zypp_desk/pages/programs.py:1212 zypp_desk/pages/programs.py:1276
 #: zypp_desk/pages/updates.py:3053 zypp_desk/pages/updates.py:3062
 #: zypp_desk/pages/updates.py:3068
 msgid "Prepared: to be updated"
@@ -9966,7 +9976,7 @@ msgstr "Vorbereitet: wird aktualisiert"
 #: zypp_desk/pages/findpanel.py:1422 zypp_desk/pages/findrepo.py:1226
 #: zypp_desk/pages/flatpak.py:155 zypp_desk/pages/operations.py:84
 #: zypp_desk/pages/packages.py:22 zypp_desk/pages/pkgdetails.py:511
-#: zypp_desk/pages/programs.py:1234 zypp_desk/pages/programs.py:1287
+#: zypp_desk/pages/programs.py:1226 zypp_desk/pages/programs.py:1279
 #: zypp_desk/pages/scripts.py:584 zypp_desk/pages/sources_card.py:627
 #: zypp_desk/pages/sources_card.py:670 zypp_desk/pages/updates.py:3168
 #: zypp_desk/pages/websources.py:501
@@ -9974,13 +9984,13 @@ msgid "Installed"
 msgstr "Installiert"
 
 #: zypp_desk/pages/findpanel.py:1288 zypp_desk/pages/pkgdetails.py:507
-#: zypp_desk/pages/programs.py:1230
+#: zypp_desk/pages/programs.py:1222
 msgid "Locked"
 msgstr "Gesperrt"
 
 #: zypp_desk/pages/findpanel.py:1290 zypp_desk/pages/flatpak.py:468
-#: zypp_desk/pages/pkgdetails.py:509 zypp_desk/pages/programs.py:1232
-#: zypp_desk/pages/programs.py:1286 zypp_desk/pages/programs.py:1291
+#: zypp_desk/pages/pkgdetails.py:509 zypp_desk/pages/programs.py:1224
+#: zypp_desk/pages/programs.py:1278 zypp_desk/pages/programs.py:1283
 msgid "Update available"
 msgstr "Aktualisierung verfügbar"
 
@@ -10066,14 +10076,14 @@ msgstr ""
 "bis du dort etwas vorbereitest und bestätigst."
 
 #: zypp_desk/pages/findpanel.py:1389 zypp_desk/pages/home.py:332
-#: zypp_desk/pages/packages.py:142 zypp_desk/pages/programs.py:381
+#: zypp_desk/pages/packages.py:142 zypp_desk/pages/programs.py:372
 #: zypp_desk/pages/repos.py:1385 zypp_desk/pages/repos.py:1509
 #: zypp_desk/pages/sources.py:164
 msgid "Search online…"
 msgstr "Online suchen …"
 
 #: zypp_desk/pages/findpanel.py:1390 zypp_desk/pages/home.py:333
-#: zypp_desk/pages/packages.py:143 zypp_desk/pages/programs.py:382
+#: zypp_desk/pages/packages.py:143 zypp_desk/pages/programs.py:373
 msgid ""
 "Look for it in the openSUSE Build Service, in Fedora COPR and on Flathub"
 msgstr ""
@@ -10671,8 +10681,8 @@ msgstr ""
 
 #: zypp_desk/pages/findrepo.py:659 zypp_desk/pages/findrepo.py:663
 #: zypp_desk/pages/flatpak.py:491 zypp_desk/pages/locks.py:1130
-#: zypp_desk/pages/packages.py:567 zypp_desk/pages/programs.py:993
-#: zypp_desk/pages/programs.py:1096 zypp_desk/pages/websources.py:299
+#: zypp_desk/pages/packages.py:567 zypp_desk/pages/programs.py:984
+#: zypp_desk/pages/programs.py:1087 zypp_desk/pages/websources.py:299
 msgid "Searching…"
 msgstr "Suche läuft …"
 
@@ -11918,7 +11928,7 @@ msgstr ""
 "Flatpak ist nicht installiert. Flatpak-Apps laufen abgeschottet vom System "
 "und kommen aus eigenen Quellen wie Flathub."
 
-#: zypp_desk/pages/flatpak.py:116 zypp_desk/pages/programs.py:410
+#: zypp_desk/pages/flatpak.py:116 zypp_desk/pages/programs.py:401
 msgid "Prepare the installation of Flatpak"
 msgstr "Installation von Flatpak vorbereiten"
 
@@ -12059,11 +12069,11 @@ msgstr ""
 msgid "Prepare every update"
 msgstr "Alle Aktualisierungen vorbereiten"
 
-#: zypp_desk/pages/flatpak.py:260 zypp_desk/pages/programs.py:398
+#: zypp_desk/pages/flatpak.py:260 zypp_desk/pages/programs.py:389
 msgid "Remove unused runtimes…"
 msgstr "Unbenutzte Laufzeitumgebungen entfernen …"
 
-#: zypp_desk/pages/flatpak.py:261 zypp_desk/pages/programs.py:400
+#: zypp_desk/pages/flatpak.py:261 zypp_desk/pages/programs.py:391
 msgid ""
 "Asks first, then uninstalls at once the runtimes and extensions no app uses "
 "any more (flatpak uninstall --unused). It is not a prepared change."
@@ -12076,7 +12086,7 @@ msgstr ""
 msgid "Refresh the catalogue"
 msgstr "Katalog neu laden"
 
-#: zypp_desk/pages/flatpak.py:266 zypp_desk/pages/programs.py:403
+#: zypp_desk/pages/flatpak.py:266 zypp_desk/pages/programs.py:394
 msgid ""
 "Downloads again the list of apps of every remote now (flatpak update --"
 "appstream). Nothing is installed or updated."
@@ -12210,7 +12220,7 @@ msgid "no longer maintained"
 msgstr "nicht mehr gepflegt"
 
 #: zypp_desk/pages/flatpak.py:500 zypp_desk/pages/locks.py:1178
-#: zypp_desk/pages/packages.py:600 zypp_desk/pages/programs.py:1099
+#: zypp_desk/pages/packages.py:600 zypp_desk/pages/programs.py:1090
 #, python-brace-format
 msgid "{n} found"
 msgid_plural "{n} found"
@@ -12220,7 +12230,7 @@ msgstr[1] "{n} gefunden"
 #: zypp_desk/pages/flatpak.py:519 zypp_desk/pages/keys.py:272
 #: zypp_desk/pages/keys.py:454 zypp_desk/pages/locks.py:331
 #: zypp_desk/pages/locks.py:390 zypp_desk/pages/pkgdetails.py:1117
-#: zypp_desk/pages/programs.py:1718 zypp_desk/pages/updates.py:3186
+#: zypp_desk/pages/programs.py:1869 zypp_desk/pages/updates.py:3186
 msgid "Loading…"
 msgstr "Wird geladen …"
 
@@ -12228,11 +12238,11 @@ msgstr "Wird geladen …"
 msgid "Hide permissions"
 msgstr "Berechtigungen ausblenden"
 
-#: zypp_desk/pages/flatpak.py:555 zypp_desk/pages/programs.py:1700
+#: zypp_desk/pages/flatpak.py:555 zypp_desk/pages/programs.py:1851
 msgid "This app is no longer maintained."
 msgstr "Diese App wird nicht mehr gepflegt."
 
-#: zypp_desk/pages/flatpak.py:556 zypp_desk/pages/programs.py:1701
+#: zypp_desk/pages/flatpak.py:556 zypp_desk/pages/programs.py:1852
 msgid ""
 "It gets no more updates, not even for security problems. Look for another "
 "app that does the same."
@@ -12240,12 +12250,12 @@ msgstr ""
 "Sie bekommt keine Aktualisierungen mehr, nicht einmal bei "
 "Sicherheitsproblemen. Such dir eine andere App, die dasselbe kann."
 
-#: zypp_desk/pages/flatpak.py:558 zypp_desk/pages/programs.py:1703
+#: zypp_desk/pages/flatpak.py:558 zypp_desk/pages/programs.py:1854
 #, python-brace-format
 msgid "It was replaced by {app}."
 msgstr "Sie wurde durch {app} ersetzt."
 
-#: zypp_desk/pages/flatpak.py:577 zypp_desk/pages/programs.py:1706
+#: zypp_desk/pages/flatpak.py:577 zypp_desk/pages/programs.py:1857
 msgid "Permissions"
 msgstr "Berechtigungen"
 
@@ -12965,7 +12975,7 @@ msgstr "Heute um {time}"
 
 #: zypp_desk/pages/history.py:242 zypp_desk/pages/mirrorsdlg.py:31
 #: zypp_desk/pages/notifysettings.py:76 zypp_desk/pages/operations.py:30
-#: zypp_desk/pages/plan.py:402
+#: zypp_desk/pages/plan.py:403
 #, python-brace-format
 msgid "today at {time}"
 msgstr "heute um {time}"
@@ -13419,7 +13429,7 @@ msgstr "#{pre} davor"
 msgid "Already undone."
 msgstr "Schon rückgängig gemacht."
 
-#: zypp_desk/pages/history.py:1303 zypp_desk/pages/plan.py:351
+#: zypp_desk/pages/history.py:1303 zypp_desk/pages/plan.py:352
 msgid "Room on the disk"
 msgstr "Platz auf der Festplatte"
 
@@ -14731,7 +14741,7 @@ msgstr[1] ""
 msgid "{file}, in your folder"
 msgstr "{file}, in deinem Ordner"
 
-#: zypp_desk/pages/keys.py:1015 zypp_desk/pages/plan.py:427
+#: zypp_desk/pages/keys.py:1015 zypp_desk/pages/plan.py:428
 #: zypp_desk/pages/updates.py:365 zypp_desk/simulation.py:972
 #, python-brace-format
 msgid "… and {n} more"
@@ -15025,7 +15035,7 @@ msgstr "{name} (installiert)"
 #: zypp_desk/pages/locales.py:917 zypp_desk/pages/migrate.py:478
 #: zypp_desk/pages/operations.py:57 zypp_desk/pages/packages.py:692
 #: zypp_desk/pages/prepared.py:250 zypp_desk/pages/prepared.py:255
-#: zypp_desk/pages/prepared.py:259 zypp_desk/pages/programs.py:1000
+#: zypp_desk/pages/prepared.py:259 zypp_desk/pages/programs.py:991
 #: zypp_desk/pages/updates.py:824 zypp_desk/updatejob.py:279
 #, python-brace-format
 msgid "{names} and {n} more"
@@ -16260,11 +16270,11 @@ msgstr ""
 "„Jetzt ausführen …“ drückst."
 
 #: zypp_desk/pages/markbar.py:140 zypp_desk/pages/packages.py:814
-#: zypp_desk/pages/programs.py:1396
+#: zypp_desk/pages/programs.py:1456
 msgid "Unmark all"
 msgstr "Alle abwählen"
 
-#: zypp_desk/pages/markbar.py:141
+#: zypp_desk/pages/markbar.py:141 zypp_desk/pages/programs.py:1456
 msgid "Untick every row. What is prepared stays as it is."
 msgstr "Alle Zeilen abwählen. Was vorbereitet ist, bleibt, wie es ist."
 
@@ -17766,69 +17776,69 @@ msgstr ""
 "entfernt."
 
 #: zypp_desk/pages/packages.py:156 zypp_desk/pages/packages.py:477
-#: zypp_desk/pages/programs.py:434 zypp_desk/pages/programs.py:491
+#: zypp_desk/pages/programs.py:425 zypp_desk/pages/programs.py:482
 msgid "Name (always)"
 msgstr "Name (immer)"
 
-#: zypp_desk/pages/packages.py:162 zypp_desk/pages/programs.py:88
+#: zypp_desk/pages/packages.py:162 zypp_desk/pages/programs.py:90
 msgid "Summary and description"
 msgstr "Zusammenfassung und Beschreibung"
 
-#: zypp_desk/pages/packages.py:163 zypp_desk/pages/programs.py:88
+#: zypp_desk/pages/packages.py:163 zypp_desk/pages/programs.py:90
 msgid "Also look in the summary and the description, not only the name"
 msgstr "Auch in Zusammenfassung und Beschreibung suchen, nicht nur im Namen"
 
-#: zypp_desk/pages/packages.py:164 zypp_desk/pages/programs.py:89
+#: zypp_desk/pages/packages.py:164 zypp_desk/pages/programs.py:91
 msgid "Packages that provide this name (a library, a command, a capability)"
 msgstr ""
 "Pakete, die diesen Namen bereitstellen (eine Bibliothek, einen Befehl, eine "
 "Fähigkeit)"
 
 #: zypp_desk/pages/packages.py:164 zypp_desk/pages/pkgdetails.py:33
-#: zypp_desk/pages/programs.py:89
+#: zypp_desk/pages/programs.py:91
 msgid "Provides"
 msgstr "Stellt bereit"
 
-#: zypp_desk/pages/packages.py:165 zypp_desk/pages/programs.py:90
+#: zypp_desk/pages/packages.py:165 zypp_desk/pages/programs.py:92
 msgid "Packages that need this name"
 msgstr "Pakete, die diesen Namen benötigen"
 
 #: zypp_desk/pages/packages.py:165 zypp_desk/pages/pkgdetails.py:33
-#: zypp_desk/pages/programs.py:90
+#: zypp_desk/pages/programs.py:92
 msgid "Requires"
 msgstr "Benötigt"
 
-#: zypp_desk/pages/packages.py:166 zypp_desk/pages/programs.py:91
+#: zypp_desk/pages/packages.py:166 zypp_desk/pages/programs.py:93
 msgid "Packages that recommend this name"
 msgstr "Pakete, die diesen Namen empfehlen"
 
 #: zypp_desk/pages/packages.py:166 zypp_desk/pages/pkgdetails.py:33
-#: zypp_desk/pages/programs.py:91
+#: zypp_desk/pages/programs.py:93
 msgid "Recommends"
 msgstr "Empfiehlt"
 
 #: zypp_desk/pages/packages.py:167 zypp_desk/pages/pkgdetails.py:478
-#: zypp_desk/pages/pkgdetails.py:485 zypp_desk/pages/programs.py:92
+#: zypp_desk/pages/pkgdetails.py:485 zypp_desk/pages/programs.py:94
 msgid "Files"
 msgstr "Dateien"
 
-#: zypp_desk/pages/packages.py:167 zypp_desk/pages/programs.py:92
+#: zypp_desk/pages/packages.py:167 zypp_desk/pages/programs.py:94
 msgid "Packages that contain a file with this name or path"
 msgstr "Pakete, die eine Datei mit diesem Namen oder Pfad enthalten"
 
-#: zypp_desk/pages/packages.py:168 zypp_desk/pages/programs.py:93
+#: zypp_desk/pages/packages.py:168 zypp_desk/pages/programs.py:95
 msgid "Exact match"
 msgstr "Genauer Treffer"
 
-#: zypp_desk/pages/packages.py:168 zypp_desk/pages/programs.py:93
+#: zypp_desk/pages/packages.py:168 zypp_desk/pages/programs.py:95
 msgid "Only the exact name, not names that contain it"
 msgstr "Nur der genaue Name, nicht Namen, die ihn enthalten"
 
-#: zypp_desk/pages/packages.py:169 zypp_desk/pages/programs.py:94
+#: zypp_desk/pages/packages.py:169 zypp_desk/pages/programs.py:96
 msgid "Case-sensitive"
 msgstr "Groß-/Kleinschreibung beachten"
 
-#: zypp_desk/pages/packages.py:169 zypp_desk/pages/programs.py:94
+#: zypp_desk/pages/packages.py:169 zypp_desk/pages/programs.py:96
 msgid "Tell capitals and small letters apart"
 msgstr "Groß- und Kleinbuchstaben unterscheiden"
 
@@ -17836,7 +17846,7 @@ msgstr "Groß- und Kleinbuchstaben unterscheiden"
 msgid "What you looked for above."
 msgstr "Was du oben gesucht hast."
 
-#: zypp_desk/pages/packages.py:184 zypp_desk/pages/programs.py:67
+#: zypp_desk/pages/packages.py:184 zypp_desk/pages/programs.py:69
 msgid ""
 "Show the orphaned packages: installed, but in no repository (zypper packages "
 "--orphaned). It only shows them."
@@ -17844,7 +17854,7 @@ msgstr ""
 "Die verwaisten Pakete anzeigen: installiert, aber in keiner Paketquelle "
 "(zypper packages --orphaned). Sie werden nur angezeigt."
 
-#: zypp_desk/pages/packages.py:186 zypp_desk/pages/programs.py:69
+#: zypp_desk/pages/packages.py:186 zypp_desk/pages/programs.py:71
 msgid ""
 "Show the unneeded packages: nothing requires them any more (zypper packages "
 "--unneeded). It only shows them."
@@ -17852,7 +17862,7 @@ msgstr ""
 "Die nicht benötigten Pakete anzeigen: Nichts benötigt sie mehr (zypper "
 "packages --unneeded). Sie werden nur angezeigt."
 
-#: zypp_desk/pages/packages.py:188 zypp_desk/pages/programs.py:71
+#: zypp_desk/pages/packages.py:188 zypp_desk/pages/programs.py:73
 msgid ""
 "Show the recommended packages that are not installed (zypper packages --"
 "recommended). It only shows them."
@@ -17860,7 +17870,7 @@ msgstr ""
 "Die empfohlenen Pakete anzeigen, die nicht installiert sind (zypper packages "
 "--recommended). Sie werden nur angezeigt."
 
-#: zypp_desk/pages/packages.py:190 zypp_desk/pages/programs.py:73
+#: zypp_desk/pages/packages.py:190 zypp_desk/pages/programs.py:75
 msgid ""
 "Show the suggested packages that are not installed (zypper packages --"
 "suggested). It only shows them."
@@ -17868,7 +17878,7 @@ msgstr ""
 "Die vorgeschlagenen Pakete anzeigen, die nicht installiert sind (zypper "
 "packages --suggested). Sie werden nur angezeigt."
 
-#: zypp_desk/pages/packages.py:192 zypp_desk/pages/programs.py:75
+#: zypp_desk/pages/packages.py:192 zypp_desk/pages/programs.py:77
 msgid ""
 "Show the installed packages that their vendor retracted: an update that "
 "turned out to be bad (zypper search marks them with an R). It only shows "
@@ -17878,7 +17888,7 @@ msgstr ""
 "Aktualisierung, die sich als fehlerhaft erwiesen hat (zypper search markiert "
 "sie mit einem R). Sie werden nur angezeigt."
 
-#: zypp_desk/pages/packages.py:194 zypp_desk/pages/programs.py:64
+#: zypp_desk/pages/packages.py:194 zypp_desk/pages/programs.py:66
 msgid "Orphaned"
 msgstr "Verwaist"
 
@@ -17887,24 +17897,24 @@ msgctxt "list"
 msgid "Search"
 msgstr "Suche"
 
-#: zypp_desk/pages/packages.py:194 zypp_desk/pages/programs.py:64
+#: zypp_desk/pages/packages.py:194 zypp_desk/pages/programs.py:66
 msgid "Unneeded"
 msgstr "Nicht benötigt"
 
-#: zypp_desk/pages/packages.py:195 zypp_desk/pages/programs.py:64
+#: zypp_desk/pages/packages.py:195 zypp_desk/pages/programs.py:66
 msgid "Recommended"
 msgstr "Empfohlen"
 
-#: zypp_desk/pages/packages.py:195 zypp_desk/pages/programs.py:65
+#: zypp_desk/pages/packages.py:195 zypp_desk/pages/programs.py:67
 msgid "Retracted"
 msgstr "Zurückgezogen"
 
-#: zypp_desk/pages/packages.py:195 zypp_desk/pages/programs.py:65
+#: zypp_desk/pages/packages.py:195 zypp_desk/pages/programs.py:67
 msgid "Suggested"
 msgstr "Vorgeschlagen"
 
 #: zypp_desk/pages/packages.py:210 zypp_desk/pages/packages.py:814
-#: zypp_desk/pages/programs.py:171 zypp_desk/pages/programs.py:1396
+#: zypp_desk/pages/programs.py:1453 zypp_desk/pages/tickedline.py:93
 msgid "Mark all"
 msgstr "Alle markieren"
 
@@ -17918,8 +17928,9 @@ msgstr ""
 
 #: zypp_desk/pages/packages.py:287 zypp_desk/pages/packages.py:315
 #: zypp_desk/pages/packages.py:338 zypp_desk/pages/pkgdetails.py:439
-#: zypp_desk/pages/programs.py:363 zypp_desk/pages/programs.py:1838
+#: zypp_desk/pages/programs.py:354 zypp_desk/pages/programs.py:1989
 #: zypp_desk/pages/repos.py:587 zypp_desk/pages/sources.py:183
+#: zypp_desk/pages/tickedline.py:100 zypp_desk/pages/tickedline.py:164
 msgid "More"
 msgstr "Mehr"
 
@@ -17931,7 +17942,7 @@ msgstr ""
 "Seltenere Aktionen für Pakete: die -devel- oder -debuginfo-Pakete zu deinen "
 "Paketen"
 
-#: zypp_desk/pages/packages.py:295 zypp_desk/pages/programs.py:416
+#: zypp_desk/pages/packages.py:295 zypp_desk/pages/programs.py:407
 msgid "Prepare the -devel packages of what you have…"
 msgstr "Die -devel-Pakete deiner Pakete vorbereiten …"
 
@@ -17948,7 +17959,7 @@ msgstr ""
 "der Leiste unten vorbereitet (zypper install). Nichts wird installiert, bis "
 "du „Jetzt ausführen …“ drückst."
 
-#: zypp_desk/pages/packages.py:302 zypp_desk/pages/programs.py:420
+#: zypp_desk/pages/packages.py:302 zypp_desk/pages/programs.py:411
 msgid "Prepare the -debuginfo packages of what you have…"
 msgstr "Die -debuginfo-Pakete deiner Pakete vorbereiten …"
 
@@ -18185,24 +18196,24 @@ msgid_plural "Prepare {n} packages"
 msgstr[0] "{n} Paket vorbereiten"
 msgstr[1] "{n} Pakete vorbereiten"
 
-#: zypp_desk/pages/packages.py:471 zypp_desk/pages/programs.py:485
+#: zypp_desk/pages/packages.py:471 zypp_desk/pages/programs.py:476
 msgid "Search in: name"
 msgstr "Suchen in: Name"
 
-#: zypp_desk/pages/packages.py:473 zypp_desk/pages/programs.py:487
+#: zypp_desk/pages/packages.py:473 zypp_desk/pages/programs.py:478
 msgid "Search in: name and description"
 msgstr "Suchen in: Name und Beschreibung"
 
-#: zypp_desk/pages/packages.py:475 zypp_desk/pages/programs.py:489
+#: zypp_desk/pages/packages.py:475 zypp_desk/pages/programs.py:480
 #, python-brace-format
 msgid "Search in: name + {n}"
 msgstr "Suchen in: Name + {n}"
 
-#: zypp_desk/pages/packages.py:478 zypp_desk/pages/programs.py:492
+#: zypp_desk/pages/packages.py:478 zypp_desk/pages/programs.py:483
 msgid "Where and how the search looks"
 msgstr "Wo und wie gesucht wird"
 
-#: zypp_desk/pages/packages.py:479 zypp_desk/pages/programs.py:493
+#: zypp_desk/pages/packages.py:479 zypp_desk/pages/programs.py:484
 msgid "Changing an option looks again at once."
 msgstr "Wenn du eine Option änderst, wird sofort neu gesucht."
 
@@ -18210,29 +18221,29 @@ msgstr "Wenn du eine Option änderst, wird sofort neu gesucht."
 msgid "Type what you are looking for above."
 msgstr "Gib oben ein, was du suchst."
 
-#: zypp_desk/pages/packages.py:594 zypp_desk/pages/programs.py:80
+#: zypp_desk/pages/packages.py:594 zypp_desk/pages/programs.py:82
 msgid "Orphaned packages (installed, but in no repository)"
 msgstr "Verwaiste Pakete (installiert, aber in keiner Paketquelle)"
 
-#: zypp_desk/pages/packages.py:595 zypp_desk/pages/programs.py:81
+#: zypp_desk/pages/packages.py:595 zypp_desk/pages/programs.py:83
 msgid "Unneeded packages (nothing requires them any more)"
 msgstr "Nicht benötigte Pakete (nichts braucht sie mehr)"
 
-#: zypp_desk/pages/packages.py:596 zypp_desk/pages/programs.py:82
+#: zypp_desk/pages/packages.py:596 zypp_desk/pages/programs.py:84
 msgid "Recommended packages that are not installed"
 msgstr "Empfohlene Pakete, die nicht installiert sind"
 
-#: zypp_desk/pages/packages.py:597 zypp_desk/pages/programs.py:83
+#: zypp_desk/pages/packages.py:597 zypp_desk/pages/programs.py:85
 msgid "Suggested packages that are not installed"
 msgstr "Vorgeschlagene Pakete, die nicht installiert sind"
 
-#: zypp_desk/pages/packages.py:598 zypp_desk/pages/programs.py:84
+#: zypp_desk/pages/packages.py:598 zypp_desk/pages/programs.py:86
 msgid "Retracted packages (their vendor withdrew the version you have)"
 msgstr ""
 "Zurückgezogene Pakete (ihr Anbieter hat die Version zurückgezogen, die du "
 "hast)"
 
-#: zypp_desk/pages/packages.py:606 zypp_desk/pages/programs.py:1111
+#: zypp_desk/pages/packages.py:606 zypp_desk/pages/programs.py:1102
 msgid ""
 "Not found in your repositories. “Search online…” looks for it in the "
 "openSUSE Build Service, in Fedora COPR and on Flathub."
@@ -18240,7 +18251,7 @@ msgstr ""
 "In deinen Paketquellen nicht gefunden. „Online suchen …“ sucht im openSUSE "
 "Build Service, in Fedora COPR und auf Flathub danach."
 
-#: zypp_desk/pages/packages.py:609 zypp_desk/pages/programs.py:1010
+#: zypp_desk/pages/packages.py:609 zypp_desk/pages/programs.py:1001
 msgid ""
 "No retracted packages: the vendor of every package you have still stands by "
 "the version you have."
@@ -18268,7 +18279,7 @@ msgid "Wait: Zypp Desk is looking which of them other packages still need."
 msgstr "Warte: Zypp Desk sieht nach, welche davon andere Pakete noch brauchen."
 
 #: zypp_desk/pages/packages.py:642 zypp_desk/pages/packages.py:674
-#: zypp_desk/pages/programs.py:1102
+#: zypp_desk/pages/programs.py:1093
 msgid "Looking which of them other packages still need…"
 msgstr "Es wird geprüft, welche davon andere Pakete noch brauchen …"
 
@@ -18285,12 +18296,12 @@ msgstr ""
 "kommt das fast nie vor; unter Leap würde eine zurückgezogene Aktualisierung "
 "hier erscheinen."
 
-#: zypp_desk/pages/packages.py:659 zypp_desk/pages/programs.py:945
-#: zypp_desk/pages/programs.py:977 zypp_desk/pages/programs.py:1012
+#: zypp_desk/pages/packages.py:659 zypp_desk/pages/programs.py:936
+#: zypp_desk/pages/programs.py:968 zypp_desk/pages/programs.py:1003
 msgid "Nothing was found."
 msgstr "Es wurde nichts gefunden."
 
-#: zypp_desk/pages/packages.py:696 zypp_desk/pages/programs.py:1003
+#: zypp_desk/pages/packages.py:696 zypp_desk/pages/programs.py:994
 #, python-brace-format
 msgid "Still needed by {names}"
 msgstr "Wird noch gebraucht von {names}"
@@ -18306,7 +18317,7 @@ msgstr ""
 "es noch: {names}. Wenn du es entfernst, werden sie auch entfernt. Meist wird "
 "es nach der nächsten Systemaktualisierung nicht mehr gebraucht."
 
-#: zypp_desk/pages/packages.py:707 zypp_desk/pages/programs.py:1105
+#: zypp_desk/pages/packages.py:707 zypp_desk/pages/programs.py:1096
 #, python-brace-format
 msgid "{n} is still needed by other packages: it cannot be ticked"
 msgid_plural "{n} are still needed by other packages: they cannot be ticked"
@@ -18315,57 +18326,56 @@ msgstr[0] ""
 msgstr[1] ""
 "{n} werden noch von anderen Paketen gebraucht: können nicht angehakt werden"
 
-#: zypp_desk/pages/packages.py:820 zypp_desk/pages/programs.py:1404
-#: zypp_desk/txqueue.py:1353
+#: zypp_desk/pages/packages.py:820 zypp_desk/txqueue.py:1353
 #, python-brace-format
 msgid "{n} to install"
 msgid_plural "{n} to install"
 msgstr[0] "{n} zu installieren"
 msgstr[1] "{n} zu installieren"
 
-#: zypp_desk/pages/packages.py:822 zypp_desk/pages/programs.py:1406
+#: zypp_desk/pages/packages.py:822
 #, python-brace-format
 msgid "{n} you have"
 msgid_plural "{n} you have"
 msgstr[0] "{n} schon installiert"
 msgstr[1] "{n} schon installiert"
 
-#: zypp_desk/pages/packages.py:842
+#: zypp_desk/pages/packages.py:847
 #, python-brace-format
 msgid "Remove the ticked one"
 msgid_plural "Remove the {n} ticked"
-msgstr[0] "Markiertes Paket entfernen"
-msgstr[1] "Die {n} markierten entfernen"
+msgstr[0] "Angehaktes entfernen"
+msgstr[1] "Die {n} angehakten entfernen"
 
-#: zypp_desk/pages/packages.py:843
+#: zypp_desk/pages/packages.py:848
 #, python-brace-format
 msgid "Lock the ticked one"
 msgid_plural "Lock the {n} ticked"
-msgstr[0] "Markiertes Paket sperren"
-msgstr[1] "Die {n} markierten sperren"
+msgstr[0] "Angehaktes sperren"
+msgstr[1] "Die {n} angehakten sperren"
 
-#: zypp_desk/pages/packages.py:844
+#: zypp_desk/pages/packages.py:849
 #, python-brace-format
 msgid "Install the one not installed"
 msgid_plural "Install the {n} not installed"
 msgstr[0] "Nicht installiertes Paket installieren"
 msgstr[1] "Die {n} nicht installierten installieren"
 
-#: zypp_desk/pages/packages.py:845
+#: zypp_desk/pages/packages.py:850
 #, python-brace-format
 msgid "Remove the one installed"
 msgid_plural "Remove the {n} installed"
 msgstr[0] "Installiertes Paket entfernen"
 msgstr[1] "Die {n} installierten entfernen"
 
-#: zypp_desk/pages/packages.py:846
+#: zypp_desk/pages/packages.py:851
 #, python-brace-format
 msgid "Lock the one not locked"
 msgid_plural "Lock the {n} not locked"
 msgstr[0] "Nicht gesperrtes Paket sperren"
 msgstr[1] "Die {n} nicht gesperrten sperren"
 
-#: zypp_desk/pages/packages.py:861
+#: zypp_desk/pages/packages.py:866
 #, python-brace-format
 msgid ""
 "Prepares a lock on {names} in the bar at the bottom ({command}): then zypper "
@@ -18468,7 +18478,7 @@ msgstr "Aktualisieren"
 msgid "Remove…"
 msgstr "Entfernen …"
 
-#: zypp_desk/pages/pkgdetails.py:419 zypp_desk/pages/programs.py:1745
+#: zypp_desk/pages/pkgdetails.py:419 zypp_desk/pages/programs.py:1896
 msgid "Leave as it is"
 msgstr "Unverändert lassen"
 
@@ -18614,7 +18624,7 @@ msgstr ""
 "zypper rechnet genau aus, was die Installation tun würde (mit dem Passwort "
 "des Systemverwalters), und ein Fenster zeigt es. Nichts ändert sich."
 
-#: zypp_desk/pages/pkgdetails.py:731
+#: zypp_desk/pages/pkgdetails.py:731 zypp_desk/pages/programs.py:1437
 msgid "Prepare the installation in the bar"
 msgstr "Die Installation in der Leiste vorbereiten"
 
@@ -18634,7 +18644,8 @@ msgstr ""
 msgid "Before it changes anything, it tells you what will happen and asks you."
 msgstr "Bevor sich etwas ändert, sagt es dir, was passiert, und fragt dich."
 
-#: zypp_desk/pages/pkgdetails.py:767 zypp_desk/pages/websources.py:1324
+#: zypp_desk/pages/pkgdetails.py:767 zypp_desk/pages/programs.py:1459
+#: zypp_desk/pages/websources.py:1324
 msgid "Looking at what it needs…"
 msgstr "Es wird nachgesehen, was es braucht …"
 
@@ -18810,50 +18821,50 @@ msgstr "Keine Informationen."
 msgid "No dependencies listed."
 msgstr "Keine Abhängigkeiten angegeben."
 
-#: zypp_desk/pages/plan.py:69
+#: zypp_desk/pages/plan.py:70
 msgid "What it will do, in this order:"
 msgstr "Was es tut, in dieser Reihenfolge:"
 
-#: zypp_desk/pages/plan.py:69
+#: zypp_desk/pages/plan.py:70
 msgid "What it will do:"
 msgstr "Was es tut:"
 
-#: zypp_desk/pages/plan.py:116
+#: zypp_desk/pages/plan.py:117
 msgid "is added"
 msgid_plural "are added"
 msgstr[0] "kommt hinzu"
 msgstr[1] "kommen hinzu"
 
-#: zypp_desk/pages/plan.py:117 zypp_desk/pages/updates.py:810
+#: zypp_desk/pages/plan.py:118 zypp_desk/pages/updates.py:810
 #: zypp_desk/pages/updates.py:2788
 msgid "Nothing new."
 msgstr "Nichts Neues."
 
-#: zypp_desk/pages/plan.py:118
+#: zypp_desk/pages/plan.py:119
 msgid "is updated"
 msgid_plural "are updated"
 msgstr[0] "wird aktualisiert"
 msgstr[1] "werden aktualisiert"
 
-#: zypp_desk/pages/plan.py:119
+#: zypp_desk/pages/plan.py:120
 msgid "What you have stays as it is."
 msgstr "Was du hast, bleibt, wie es ist."
 
-#: zypp_desk/pages/plan.py:120
+#: zypp_desk/pages/plan.py:121
 msgid "is removed"
 msgid_plural "are removed"
 msgstr[0] "wird entfernt"
 msgstr[1] "werden entfernt"
 
-#: zypp_desk/pages/plan.py:121
+#: zypp_desk/pages/plan.py:122
 msgid "Nothing is removed."
 msgstr "Nichts wird entfernt."
 
-#: zypp_desk/pages/plan.py:167
+#: zypp_desk/pages/plan.py:168
 msgid "This is the result of the simulation: it can be done without problems."
 msgstr "Das ist das Ergebnis der Simulation: Es geht ohne Probleme."
 
-#: zypp_desk/pages/plan.py:168 zypp_desk/pages/updates.py:1402
+#: zypp_desk/pages/plan.py:169 zypp_desk/pages/updates.py:1402
 #: zypp_desk/pages/updates.py:1445 zypp_desk/pages/updates.py:1721
 #: zypp_desk/pages/updates.py:1741 zypp_desk/pages/updates.py:1800
 #: zypp_desk/pages/updates.py:3567 zypp_desk/pages/updates.py:3621
@@ -18861,7 +18872,7 @@ msgstr "Das ist das Ergebnis der Simulation: Es geht ohne Probleme."
 msgid "Nothing has been changed."
 msgstr "Es wurde nichts geändert."
 
-#: zypp_desk/pages/plan.py:201
+#: zypp_desk/pages/plan.py:202
 msgid ""
 "Before it installs anything, Zypp Desk opens a window with the ways to solve "
 "it, explained, and you choose."
@@ -18869,11 +18880,11 @@ msgstr ""
 "Bevor etwas installiert wird, öffnet Zypp Desk ein Fenster mit den erklärten "
 "Lösungen, und du wählst."
 
-#: zypp_desk/pages/plan.py:203
+#: zypp_desk/pages/plan.py:204
 msgid "There is a problem to solve first."
 msgstr "Zuerst ist ein Problem zu lösen."
 
-#: zypp_desk/pages/plan.py:205
+#: zypp_desk/pages/plan.py:206
 msgid ""
 "How many packages it adds, updates or removes is only known when zypper "
 "looks: the simulation shows it without changing anything."
@@ -18881,7 +18892,7 @@ msgstr ""
 "Wie viele Pakete hinzukommen, aktualisiert oder entfernt werden, weiß man "
 "erst, wenn zypper nachsieht: Die Simulation zeigt es, ohne etwas zu ändern."
 
-#: zypp_desk/pages/plan.py:209
+#: zypp_desk/pages/plan.py:210
 #, python-brace-format
 msgid ""
 "These figures are from the lists of {when}. Zypp Desk looks for what is new "
@@ -18890,11 +18901,11 @@ msgstr ""
 "Diese Zahlen stammen aus den Listen von {when}. Zypp Desk sucht zuerst nach "
 "Neuem, also können es ein paar mehr werden."
 
-#: zypp_desk/pages/plan.py:220
+#: zypp_desk/pages/plan.py:221
 msgid "You can go on working and restart when it suits you."
 msgstr "Du kannst weiterarbeiten und neu starten, wann es dir passt."
 
-#: zypp_desk/pages/plan.py:221
+#: zypp_desk/pages/plan.py:222
 #, python-brace-format
 msgid ""
 "Afterwards the computer has to be restarted: there is a new kernel "
@@ -18903,49 +18914,49 @@ msgstr ""
 "Danach muss der Computer neu gestartet werden: Es gibt einen neuen Kernel "
 "({version})."
 
-#: zypp_desk/pages/plan.py:222
+#: zypp_desk/pages/plan.py:223
 msgid "Afterwards the computer has to be restarted."
 msgstr "Danach muss der Computer neu gestartet werden."
 
-#: zypp_desk/pages/plan.py:229 zypp_desk/pages/removedlg.py:344
+#: zypp_desk/pages/plan.py:230 zypp_desk/pages/removedlg.py:344
 #, python-brace-format
 msgid "▸ Show the package"
 msgid_plural "▸ Show the {n} packages"
 msgstr[0] "▸ Das Paket anzeigen"
 msgstr[1] "▸ Die {n} Pakete anzeigen"
 
-#: zypp_desk/pages/plan.py:230 zypp_desk/pages/removedlg.py:114
+#: zypp_desk/pages/plan.py:231 zypp_desk/pages/removedlg.py:114
 msgid "▾ Hide the packages"
 msgstr "▾ Pakete verbergen"
 
-#: zypp_desk/pages/plan.py:233 zypp_desk/pages/removedlg.py:117
+#: zypp_desk/pages/plan.py:234 zypp_desk/pages/removedlg.py:117
 msgid "▸ Show zypper's commands"
 msgstr "▸ Befehle von zypper anzeigen"
 
-#: zypp_desk/pages/plan.py:233 zypp_desk/pages/removedlg.py:117
+#: zypp_desk/pages/plan.py:234 zypp_desk/pages/removedlg.py:117
 msgid "▾ Hide zypper's commands"
 msgstr "▾ Befehle von zypper verbergen"
 
-#: zypp_desk/pages/plan.py:314 zypp_desk/pages/plan.py:322
+#: zypp_desk/pages/plan.py:315 zypp_desk/pages/plan.py:323
 msgid "How do you want to do it?"
 msgstr "Wie möchtest du es machen?"
 
-#: zypp_desk/pages/plan.py:318
+#: zypp_desk/pages/plan.py:319
 msgid "All at once"
 msgstr "Alles auf einmal"
 
-#: zypp_desk/pages/plan.py:318
+#: zypp_desk/pages/plan.py:319
 #, python-brace-format
 msgid "In {n} part"
 msgid_plural "In {n} parts"
 msgstr[0] "In {n} Etappe"
 msgstr[1] "In {n} Etappen"
 
-#: zypp_desk/pages/plan.py:325
+#: zypp_desk/pages/plan.py:326
 msgid "There is not enough room on the disk to do it all at once."
 msgstr "Auf der Platte ist nicht genug Platz, um alles auf einmal zu machen."
 
-#: zypp_desk/pages/plan.py:326
+#: zypp_desk/pages/plan.py:327
 #, python-brace-format
 msgid "There is not enough room on the disk to do it in {n} part."
 msgid_plural "There is not enough room on the disk to do it in {n} parts."
@@ -18954,11 +18965,11 @@ msgstr[0] ""
 msgstr[1] ""
 "Auf der Festplatte ist nicht genug Platz, um es in {n} Etappen zu machen."
 
-#: zypp_desk/pages/plan.py:351
+#: zypp_desk/pages/plan.py:352
 msgid "There is little room on the disk"
 msgstr "Auf der Platte ist wenig Platz"
 
-#: zypp_desk/pages/plan.py:352
+#: zypp_desk/pages/plan.py:353
 #, python-brace-format
 msgid ""
 "There are {free} free. How much this update takes is only known when zypper "
@@ -18967,29 +18978,29 @@ msgstr ""
 "{free} sind frei. Wie viel diese Aktualisierung braucht, weiß man erst, wenn "
 "zypper nachsieht."
 
-#: zypp_desk/pages/plan.py:355 zypp_desk/pages/updates.py:556
+#: zypp_desk/pages/plan.py:356 zypp_desk/pages/updates.py:556
 msgid "The disk is nearly full"
 msgstr "Die Platte ist fast voll"
 
-#: zypp_desk/pages/plan.py:355
+#: zypp_desk/pages/plan.py:356
 msgid "There is room on the disk"
 msgstr "Auf der Platte ist genug Platz"
 
-#: zypp_desk/pages/plan.py:356
+#: zypp_desk/pages/plan.py:357
 msgid "It does not fit on the disk all at once"
 msgstr "Alles auf einmal passt nicht auf die Platte"
 
-#: zypp_desk/pages/plan.py:358
+#: zypp_desk/pages/plan.py:359
 #, python-brace-format
 msgid "All at once it takes {need}, and there are {free} free."
 msgstr "Auf einmal braucht es {need}, und {free} sind frei."
 
-#: zypp_desk/pages/plan.py:359
+#: zypp_desk/pages/plan.py:360
 #, python-brace-format
 msgid "It takes no more room, and there are {free} free."
 msgstr "Es braucht keinen zusätzlichen Platz, und {free} sind frei."
 
-#: zypp_desk/pages/plan.py:361
+#: zypp_desk/pages/plan.py:362
 #, python-brace-format
 msgid ""
 "That is on the disk of {folder}, where the downloads go. On the system disk "
@@ -18998,7 +19009,7 @@ msgstr ""
 "Das gilt für die Platte von {folder}, auf die heruntergeladen wird. Auf der "
 "Systemplatte braucht es {need} mehr, und {free} sind frei."
 
-#: zypp_desk/pages/plan.py:365
+#: zypp_desk/pages/plan.py:366
 msgid ""
 "Even in parts there may not be enough: then Zypp Desk says it before it "
 "installs anything, and how to free up space."
@@ -19006,14 +19017,14 @@ msgstr ""
 "Vielleicht reicht es auch in Etappen nicht: Dann sagt es Zypp Desk, bevor "
 "etwas installiert wird, und auch, wie du Platz schaffst."
 
-#: zypp_desk/pages/plan.py:368
+#: zypp_desk/pages/plan.py:369
 #, python-brace-format
 msgid "Better in {n} part."
 msgid_plural "Better in {n} parts."
 msgstr[0] "Besser in {n} Etappe."
 msgstr[1] "Besser in {n} Etappen."
 
-#: zypp_desk/pages/plan.py:370
+#: zypp_desk/pages/plan.py:371
 msgid ""
 "Doing it in parts would save nothing: your repositories keep what they "
 "download."
@@ -19021,16 +19032,16 @@ msgstr ""
 "In Etappen würde es keinen Platz sparen: Deine Repositorys behalten, was sie "
 "herunterladen."
 
-#: zypp_desk/pages/plan.py:372
+#: zypp_desk/pages/plan.py:373
 msgid "It is a small update, so it is done all at once."
 msgstr ""
 "Es ist eine kleine Aktualisierung, deshalb wird alles auf einmal gemacht."
 
-#: zypp_desk/pages/plan.py:378
+#: zypp_desk/pages/plan.py:379
 msgid "It downloads everything and then installs it."
 msgstr "Es lädt alles herunter und installiert es danach."
 
-#: zypp_desk/pages/plan.py:379
+#: zypp_desk/pages/plan.py:380
 msgid ""
 "It downloads and installs the first half, deletes what it downloaded, and "
 "then does the other half."
@@ -19038,7 +19049,7 @@ msgstr ""
 "Es lädt die erste Hälfte herunter und installiert sie, löscht das "
 "Heruntergeladene und macht dann die andere."
 
-#: zypp_desk/pages/plan.py:380
+#: zypp_desk/pages/plan.py:381
 msgid ""
 "It downloads and installs the first part, deletes what it downloaded, and "
 "goes on with the next one."
@@ -19046,31 +19057,31 @@ msgstr ""
 "Es lädt die erste Etappe herunter und installiert sie, löscht das "
 "Heruntergeladene und macht mit der nächsten weiter."
 
-#: zypp_desk/pages/plan.py:384
+#: zypp_desk/pages/plan.py:385
 #, python-brace-format
 msgid "It takes about {size} at most."
 msgstr "Es braucht höchstens etwa {size}."
 
-#: zypp_desk/pages/plan.py:386
+#: zypp_desk/pages/plan.py:387
 msgid ""
 "With so little room there may be more parts: Zypp Desk works out how many."
 msgstr ""
 "Bei so wenig Platz können es mehr Etappen werden: Zypp Desk rechnet aus, wie "
 "viele."
 
-#: zypp_desk/pages/plan.py:411
+#: zypp_desk/pages/plan.py:412
 msgid "Nothing needs it any more."
 msgid_plural "Nothing needs them any more."
 msgstr[0] "Nichts braucht es mehr."
 msgstr[1] "Nichts braucht sie mehr."
 
-#: zypp_desk/pages/plan.py:413
+#: zypp_desk/pages/plan.py:414
 msgid "The new versions replace it, or do not work with it."
 msgid_plural "The new versions replace them, or do not work with them."
 msgstr[0] "Die neuen Versionen ersetzen es oder funktionieren nicht damit."
 msgstr[1] "Die neuen Versionen ersetzen sie oder funktionieren nicht damit."
 
-#: zypp_desk/pages/plan.py:415
+#: zypp_desk/pages/plan.py:416
 msgid ""
 "The new versions replace them or do not work with them, or nothing needs "
 "them any more."
@@ -19078,50 +19089,50 @@ msgstr ""
 "Die neuen Versionen ersetzen sie oder funktionieren nicht damit, oder nichts "
 "braucht sie mehr."
 
-#: zypp_desk/pages/plan.py:431
+#: zypp_desk/pages/plan.py:432
 msgid "Added:"
 msgstr "Neu:"
 
-#: zypp_desk/pages/plan.py:432
+#: zypp_desk/pages/plan.py:433
 msgid "Updated:"
 msgstr "Aktualisiert:"
 
-#: zypp_desk/pages/plan.py:433 zypp_desk/pages/removedlg.py:345
+#: zypp_desk/pages/plan.py:434 zypp_desk/pages/removedlg.py:345
 msgid "Removed:"
 msgstr "Entfernt:"
 
-#: zypp_desk/pages/plan.py:454
+#: zypp_desk/pages/plan.py:455
 msgid "Download what is new"
 msgstr "Das Neue herunterladen"
 
-#: zypp_desk/pages/plan.py:454 zypp_desk/pages/plan.py:506
+#: zypp_desk/pages/plan.py:455 zypp_desk/pages/plan.py:507
 msgid "If a download fails, nothing is installed."
 msgstr "Wenn ein Download fehlschlägt, wird nichts installiert."
 
-#: zypp_desk/pages/plan.py:455 zypp_desk/updatejob.py:261
+#: zypp_desk/pages/plan.py:456 zypp_desk/updatejob.py:261
 #, python-brace-format
 msgid "Download {n} package"
 msgid_plural "Download {n} packages"
 msgstr[0] "{n} Paket herunterladen"
 msgstr[1] "{n} Pakete herunterladen"
 
-#: zypp_desk/pages/plan.py:458
+#: zypp_desk/pages/plan.py:459
 msgid "Everything is already downloaded."
 msgstr "Alles ist schon heruntergeladen."
 
-#: zypp_desk/pages/plan.py:459
+#: zypp_desk/pages/plan.py:460
 #, python-brace-format
 msgid "{size}. If a download fails, nothing is installed."
 msgstr "{size}. Wenn ein Download fehlschlägt, wird nichts installiert."
 
-#: zypp_desk/pages/plan.py:463
+#: zypp_desk/pages/plan.py:464
 #, python-brace-format
 msgid "What you ticked and {n} package it needs."
 msgid_plural "What you ticked and {n} packages it needs."
 msgstr[0] "Das Angehakte und {n} Paket, das es braucht."
 msgstr[1] "Das Angehakte und {n} Pakete, die es braucht."
 
-#: zypp_desk/pages/plan.py:471 zypp_desk/pages/plan.py:631
+#: zypp_desk/pages/plan.py:472 zypp_desk/pages/plan.py:632
 #: zypp_desk/pages/workstrip.py:283
 #, python-brace-format
 msgid "Update in {n} part"
@@ -19129,14 +19140,14 @@ msgid_plural "Update in {n} parts"
 msgstr[0] "In {n} Etappe aktualisieren"
 msgstr[1] "In {n} Etappen aktualisieren"
 
-#: zypp_desk/pages/plan.py:473
+#: zypp_desk/pages/plan.py:474
 #, python-brace-format
 msgid "{what}: {n} package"
 msgid_plural "{what}: {n} packages"
 msgstr[0] "{what}: {n} Paket"
 msgstr[1] "{what}: {n} Pakete"
 
-#: zypp_desk/pages/plan.py:475
+#: zypp_desk/pages/plan.py:476
 msgid ""
 "It downloads and installs one part, deletes what it downloaded, and goes on "
 "with the next one."
@@ -19144,14 +19155,14 @@ msgstr ""
 "Es lädt eine Etappe herunter und installiert sie, löscht das "
 "Heruntergeladene und macht mit der nächsten weiter."
 
-#: zypp_desk/pages/plan.py:476
+#: zypp_desk/pages/plan.py:477
 #, python-brace-format
 msgid "Work out the {n} part"
 msgid_plural "Work out the {n} parts"
 msgstr[0] "Die Etappe vorbereiten"
 msgstr[1] "Die {n} Etappen vorbereiten"
 
-#: zypp_desk/pages/plan.py:477
+#: zypp_desk/pages/plan.py:478
 msgid ""
 "zypper simulates each one first: if they cannot be done, nothing is "
 "installed."
@@ -19159,151 +19170,151 @@ msgstr ""
 "Zuerst simuliert zypper jede Etappe: Wenn sie nicht gehen, wird nichts "
 "installiert."
 
-#: zypp_desk/pages/plan.py:478
+#: zypp_desk/pages/plan.py:479
 #, python-brace-format
 msgid "{size} in all."
 msgstr "{size} insgesamt."
 
-#: zypp_desk/pages/plan.py:497
+#: zypp_desk/pages/plan.py:498
 msgid "Done a moment ago, for this simulation."
 msgstr "Gerade erledigt, für diese Simulation."
 
-#: zypp_desk/pages/plan.py:497
+#: zypp_desk/pages/plan.py:498
 msgid "Look for what is new"
 msgstr "Nach Neuem suchen"
 
-#: zypp_desk/pages/plan.py:498
+#: zypp_desk/pages/plan.py:499
 msgid "Done already, a few minutes ago."
 msgstr "Schon erledigt, vor ein paar Minuten."
 
-#: zypp_desk/pages/plan.py:499
+#: zypp_desk/pages/plan.py:500
 msgid "It asks the repositories for today's lists."
 msgstr "Fragt die Paketquellen nach den heutigen Listen."
 
-#: zypp_desk/pages/plan.py:506 zypp_desk/pages/routine_editor.py:34
+#: zypp_desk/pages/plan.py:507 zypp_desk/pages/routine_editor.py:34
 #: zypp_desk/routine.py:227
 msgid "Download the patches"
 msgstr "Patches herunterladen"
 
-#: zypp_desk/pages/plan.py:510
+#: zypp_desk/pages/plan.py:511
 msgid "Install the patches"
 msgstr "Die Patches installieren"
 
-#: zypp_desk/pages/plan.py:510
+#: zypp_desk/pages/plan.py:511
 msgid "The corrections of openSUSE, the security ones among them."
 msgstr "Die Korrekturen von openSUSE, auch die für die Sicherheit."
 
-#: zypp_desk/pages/plan.py:515
+#: zypp_desk/pages/plan.py:516
 #, python-brace-format
 msgid "Update only {name}"
 msgstr "Nur {name} aktualisieren"
 
-#: zypp_desk/pages/plan.py:516
+#: zypp_desk/pages/plan.py:517
 #, python-brace-format
 msgid "Update only the ticked one"
 msgid_plural "Update only the {n} ticked"
 msgstr[0] "Nur das Angehakte aktualisieren"
 msgstr[1] "Nur die {n} angehakten aktualisieren"
 
-#: zypp_desk/pages/plan.py:519
+#: zypp_desk/pages/plan.py:520
 #, python-brace-format
 msgid "Update the whole system: {n} package"
 msgid_plural "Update the whole system: {n} packages"
 msgstr[0] "Das ganze System aktualisieren: {n} Paket"
 msgstr[1] "Das ganze System aktualisieren: {n} Pakete"
 
-#: zypp_desk/pages/plan.py:520
+#: zypp_desk/pages/plan.py:521
 msgid "Update the whole system"
 msgstr "Das ganze System aktualisieren"
 
-#: zypp_desk/pages/plan.py:528
+#: zypp_desk/pages/plan.py:529
 msgid "All of them, as your routine says."
 msgstr "Alle, wie deine Routine es sagt."
 
-#: zypp_desk/pages/plan.py:528 zypp_desk/routine.py:193
+#: zypp_desk/pages/plan.py:529 zypp_desk/routine.py:193
 msgid "Update the Flatpak apps"
 msgstr "Flatpak-Apps aktualisieren"
 
-#: zypp_desk/pages/plan.py:530
+#: zypp_desk/pages/plan.py:531
 msgid "It may want a restart to finish."
 msgstr "Vielleicht ist zum Abschluss ein Neustart nötig."
 
-#: zypp_desk/pages/plan.py:530 zypp_desk/routine.py:194
+#: zypp_desk/pages/plan.py:531 zypp_desk/routine.py:194
 msgid "Update the firmware"
 msgstr "Firmware aktualisieren"
 
-#: zypp_desk/pages/plan.py:532
+#: zypp_desk/pages/plan.py:533
 msgid "A step of your routine."
 msgstr "Ein Schritt deiner Routine."
 
-#: zypp_desk/pages/plan.py:536
+#: zypp_desk/pages/plan.py:537
 #, python-brace-format
 msgid "Update {n} app from Flatpak"
 msgid_plural "Update {n} apps from Flatpak"
 msgstr[0] "{n} Flatpak-App aktualisieren"
 msgstr[1] "{n} Flatpak-Apps aktualisieren"
 
-#: zypp_desk/pages/plan.py:541
+#: zypp_desk/pages/plan.py:542
 #, python-brace-format
 msgid "Update the firmware of {names}"
 msgstr "Firmware aktualisieren: {names}"
 
-#: zypp_desk/pages/plan.py:542
+#: zypp_desk/pages/plan.py:543
 msgid "Keep the computer plugged in. It may want a restart to finish."
 msgstr ""
 "Lass den Computer am Netz. Vielleicht ist zum Abschluss ein Neustart nötig."
 
-#: zypp_desk/pages/plan.py:544
+#: zypp_desk/pages/plan.py:545
 #, python-brace-format
 msgid "Update {names}, from its website"
 msgstr "{names} von seiner Webseite aktualisieren"
 
-#: zypp_desk/pages/plan.py:545
+#: zypp_desk/pages/plan.py:546
 #, python-brace-format
 msgid "Update {n} program from the web"
 msgid_plural "Update {n} programs from the web"
 msgstr[0] "{n} Programm aus dem Web aktualisieren"
 msgstr[1] "{n} Programme aus dem Web aktualisieren"
 
-#: zypp_desk/pages/plan.py:547
+#: zypp_desk/pages/plan.py:548
 msgid "It is downloaded and checked before it is installed."
 msgstr "Es wird heruntergeladen und geprüft, bevor es installiert wird."
 
-#: zypp_desk/pages/plan.py:548
+#: zypp_desk/pages/plan.py:549
 #, python-brace-format
 msgid "{names}. Each one is downloaded and checked before it is installed."
 msgstr ""
 "{names}. Jedes wird heruntergeladen und geprüft, bevor es installiert wird."
 
-#: zypp_desk/pages/plan.py:549
+#: zypp_desk/pages/plan.py:550
 msgid "zypper cannot simulate this step."
 msgstr "Diesen Schritt kann zypper nicht simulieren."
 
-#: zypp_desk/pages/plan.py:553
+#: zypp_desk/pages/plan.py:554
 #, python-brace-format
 msgid "Removes {n} package that nothing needs any more: {names}."
 msgid_plural "Removes {n} packages that nothing needs any more: {names}."
 msgstr[0] "Entfernt {n} Paket, das nichts mehr braucht: {names}."
 msgstr[1] "Entfernt {n} Pakete, die nichts mehr braucht: {names}."
 
-#: zypp_desk/pages/plan.py:557
+#: zypp_desk/pages/plan.py:558
 msgid "Removes what nothing needs any more. Now there is nothing."
 msgstr "Entfernt, was nichts mehr braucht. Gerade ist nichts da."
 
-#: zypp_desk/pages/plan.py:559
+#: zypp_desk/pages/plan.py:560
 msgid "Removes what nothing needs any more."
 msgstr "Entfernt, was nichts mehr braucht."
 
-#: zypp_desk/pages/plan.py:560
+#: zypp_desk/pages/plan.py:561
 msgid "Leave it clean"
 msgstr "Aufräumen"
 
-#: zypp_desk/pages/plan.py:581
+#: zypp_desk/pages/plan.py:582
 #, python-brace-format
 msgid "(part {i} of {n})"
 msgstr "(Etappe {i} von {n})"
 
-#: zypp_desk/pages/plan.py:594
+#: zypp_desk/pages/plan.py:595
 #, python-brace-format
 msgid ""
 "{names} cannot be updated on its own: it goes with the next whole update."
@@ -19316,7 +19327,7 @@ msgstr[1] ""
 "{names} lassen sich nicht einzeln aktualisieren: Sie kommen mit der nächsten "
 "ganzen Aktualisierung."
 
-#: zypp_desk/pages/plan.py:598
+#: zypp_desk/pages/plan.py:599
 #, python-brace-format
 msgid ""
 "Zypp Desk has not finished looking for new versions of these, so they are "
@@ -19325,76 +19336,76 @@ msgstr ""
 "Zypp Desk hat hier noch nicht fertig nach neuen Versionen gesucht, daher ist "
 "das nicht in dieser Aktualisierung: {list}."
 
-#: zypp_desk/pages/plan.py:605
+#: zypp_desk/pages/plan.py:606
 #, python-brace-format
 msgid "Update {name}?"
 msgstr "{name} aktualisieren?"
 
-#: zypp_desk/pages/plan.py:606
+#: zypp_desk/pages/plan.py:607
 #, python-brace-format
 msgid "Update the {m} ticked and {n} more?"
 msgid_plural "Update the {m} ticked and {n} more?"
 msgstr[0] "Die {m} angehakten und {n} weiteres aktualisieren?"
 msgstr[1] "Die {m} angehakten und {n} weitere aktualisieren?"
 
-#: zypp_desk/pages/plan.py:608
+#: zypp_desk/pages/plan.py:609
 #, python-brace-format
 msgid "Simulation of the update of {name} and {n} more"
 msgid_plural "Simulation of the update of {name} and {n} more"
 msgstr[0] "Simulation der Aktualisierung von {name} und {n} weiterem"
 msgstr[1] "Simulation der Aktualisierung von {name} und {n} weiteren"
 
-#: zypp_desk/pages/plan.py:611
+#: zypp_desk/pages/plan.py:612
 #, python-brace-format
 msgid "Simulation of the update of the {m} ticked and {n} more"
 msgid_plural "Simulation of the update of the {m} ticked and {n} more"
 msgstr[0] "Simulation der Aktualisierung der {m} angehakten und {n} weiteren"
 msgstr[1] "Simulation der Aktualisierung der {m} angehakten und {n} weiteren"
 
-#: zypp_desk/pages/plan.py:615 zypp_desk/pages/updates.py:1753
+#: zypp_desk/pages/plan.py:616 zypp_desk/pages/updates.py:1753
 msgid "Simulation of the update of the whole computer"
 msgstr "Simulation der Aktualisierung des ganzen Computers"
 
-#: zypp_desk/pages/plan.py:615
+#: zypp_desk/pages/plan.py:616
 msgid "Update the whole computer?"
 msgstr "Den ganzen Computer aktualisieren?"
 
-#: zypp_desk/pages/plan.py:616 zypp_desk/tray.py:1422 zypp_desk/tray.py:1438
+#: zypp_desk/pages/plan.py:617 zypp_desk/tray.py:1422 zypp_desk/tray.py:1438
 msgid "Update everything"
 msgstr "Alles aktualisieren"
 
-#: zypp_desk/pages/plan.py:618
+#: zypp_desk/pages/plan.py:619
 #, python-brace-format
 msgid "Update only {name}?"
 msgstr "Nur {name} aktualisieren?"
 
-#: zypp_desk/pages/plan.py:619
+#: zypp_desk/pages/plan.py:620
 #, python-brace-format
 msgid "Simulation of the update of {name}"
 msgstr "Simulation der Aktualisierung von {name}"
 
-#: zypp_desk/pages/plan.py:622
+#: zypp_desk/pages/plan.py:623
 #, python-brace-format
 msgid "Update only the ticked one?"
 msgid_plural "Update only the {n} ticked?"
 msgstr[0] "Nur das Angehakte aktualisieren?"
 msgstr[1] "Nur die {n} angehakten aktualisieren?"
 
-#: zypp_desk/pages/plan.py:623 zypp_desk/pages/updates.py:1754
+#: zypp_desk/pages/plan.py:624 zypp_desk/pages/updates.py:1754
 #, python-brace-format
 msgid "Simulation of the update of the ticked one"
 msgid_plural "Simulation of the update of the {n} ticked"
 msgstr[0] "Simulation der Aktualisierung des Angehakten"
 msgstr[1] "Simulation der Aktualisierung der {n} angehakten"
 
-#: zypp_desk/pages/plan.py:625 zypp_desk/updatejob.py:296
+#: zypp_desk/pages/plan.py:626 zypp_desk/updatejob.py:296
 #, python-brace-format
 msgid "Update the ticked one"
 msgid_plural "Update the {n} ticked"
 msgstr[0] "Das Angehakte aktualisieren"
 msgstr[1] "Die {n} angehakten aktualisieren"
 
-#: zypp_desk/pages/plan.py:636
+#: zypp_desk/pages/plan.py:637
 msgid ""
 "Updating brings up to date what you already have and, at the end, leaves it "
 "clean."
@@ -19402,11 +19413,11 @@ msgstr ""
 "Aktualisieren bringt auf den neuesten Stand, was du schon hast, und räumt am "
 "Ende auf."
 
-#: zypp_desk/pages/plan.py:637
+#: zypp_desk/pages/plan.py:638
 msgid "Updating brings up to date what you already have."
 msgstr "Aktualisieren bringt auf den neuesten Stand, was du schon hast."
 
-#: zypp_desk/pages/plan.py:640
+#: zypp_desk/pages/plan.py:641
 #, python-brace-format
 msgid "The other one stays as it is until the next whole update."
 msgid_plural "The other {n} stay as they are until the next whole update."
@@ -19415,24 +19426,24 @@ msgstr[0] ""
 msgstr[1] ""
 "Die anderen {n} bleiben bis zur nächsten ganzen Aktualisierung, wie sie sind."
 
-#: zypp_desk/pages/plan.py:658
+#: zypp_desk/pages/plan.py:659
 #, python-brace-format
 msgid "Download {name} and {n} package it needs"
 msgid_plural "Download {name} and {n} packages it needs"
 msgstr[0] "{name} und {n} benötigtes Paket herunterladen"
 msgstr[1] "{name} und {n} benötigte Pakete herunterladen"
 
-#: zypp_desk/pages/plan.py:659
+#: zypp_desk/pages/plan.py:660 zypp_desk/pages/plan.py:713
 #, python-brace-format
 msgid "Download {name}"
 msgstr "{name} herunterladen"
 
-#: zypp_desk/pages/plan.py:660
+#: zypp_desk/pages/plan.py:661 zypp_desk/pages/plan.py:715
 #, python-brace-format
 msgid "From {source}."
 msgstr "Quelle: {source}."
 
-#: zypp_desk/pages/plan.py:662
+#: zypp_desk/pages/plan.py:663 zypp_desk/pages/plan.py:717
 msgid ""
 "Installing adds something new. To do it, zypper also has to change some of "
 "what you have: the figures say how much."
@@ -19440,7 +19451,7 @@ msgstr ""
 "Installieren fügt etwas Neues hinzu. Dafür muss zypper auch etwas ändern, "
 "was du schon hast: Die Zahlen sagen, wie viel."
 
-#: zypp_desk/pages/plan.py:665
+#: zypp_desk/pages/plan.py:666 zypp_desk/pages/plan.py:720
 msgid ""
 "Installing adds something new. It updates nothing and removes nothing of "
 "what you have."
@@ -19448,7 +19459,7 @@ msgstr ""
 "Installieren fügt etwas Neues hinzu. Was du schon hast, wird weder "
 "aktualisiert noch entfernt."
 
-#: zypp_desk/pages/plan.py:666
+#: zypp_desk/pages/plan.py:667 zypp_desk/pages/plan.py:700
 msgid ""
 "A Flatpak app brings what it needs with it, separate from the packages of "
 "the system."
@@ -19456,23 +19467,118 @@ msgstr ""
 "Eine Flatpak-App bringt mit, was sie braucht, getrennt von den Paketen des "
 "Systems."
 
-#: zypp_desk/pages/plan.py:670
+#: zypp_desk/pages/plan.py:671 zypp_desk/pages/plan.py:726
 msgid "Install it all"
 msgstr "Alles installieren"
 
-#: zypp_desk/pages/plan.py:671
+#: zypp_desk/pages/plan.py:672 zypp_desk/pages/plan.py:722
 #, python-brace-format
 msgid "Then {name} is in the menu."
 msgstr "Danach findest du {name} im Menü."
 
-#: zypp_desk/pages/plan.py:685 zypp_desk/simulation.py:848
+#: zypp_desk/pages/plan.py:693
+#, python-brace-format
+msgid "{names} is installed {for_whom}."
+msgid_plural "{names} are installed {for_whom}."
+msgstr[0] "{names} wird {for_whom} installiert."
+msgstr[1] "{names} werden {for_whom} installiert."
+
+#: zypp_desk/pages/plan.py:694
+#, python-brace-format
+msgid ""
+"{names} is a Flatpak app, {for_whom}: it brings what it needs with it, and "
+"the figures do not count it."
+msgid_plural ""
+"{names} are Flatpak apps, {for_whom}: they bring what they need with them, "
+"and the figures do not count them."
+msgstr[0] ""
+"{names} ist eine Flatpak-App, {for_whom}: Sie bringt mit, was sie braucht, "
+"und die Zahlen zählen sie nicht mit."
+msgstr[1] ""
+"{names} sind Flatpak-Apps, {for_whom}: Sie bringen mit, was sie brauchen, "
+"und die Zahlen zählen sie nicht mit."
+
+#: zypp_desk/pages/plan.py:712
+#, python-brace-format
+msgid "Download {names} and {n} package they need"
+msgid_plural "Download {names} and {n} packages they need"
+msgstr[0] "{names} und {n} benötigtes Paket herunterladen"
+msgstr[1] "{names} und {n} benötigte Pakete herunterladen"
+
+#: zypp_desk/pages/plan.py:723
+msgid "Then the programs are in the menu."
+msgstr "Danach findest du die Programme im Menü."
+
+#: zypp_desk/pages/plan.py:740 zypp_desk/pages/removedlg.py:266
+#, python-brace-format
+msgid "Remove {name} and what is part of it"
+msgstr "{name} entfernen und was dazugehört"
+
+#: zypp_desk/pages/plan.py:742 zypp_desk/pages/removedlg.py:278
+msgid ""
+"Only packages that came in as dependencies: the ones you installed yourself "
+"always stay."
+msgstr ""
+"Nur Pakete, die als Abhängigkeiten gekommen sind: Was du selbst installiert "
+"hast, bleibt immer."
+
+#: zypp_desk/pages/plan.py:744
+msgid "Remove what only they needed"
+msgstr "Entfernen, was nur sie gebraucht haben"
+
+#: zypp_desk/pages/plan.py:747 zypp_desk/pages/removedlg.py:56
+#, python-brace-format
+msgid "{names}: {size}."
+msgstr "{names}: {size}."
+
+#: zypp_desk/pages/plan.py:749
+msgid ""
+"Nothing: what they use is also used by other packages, or you installed it "
+"yourself."
+msgstr ""
+"Nichts: Was sie benutzen, wird auch von anderen Paketen benutzt oder wurde "
+"von dir selbst installiert."
+
+#: zypp_desk/pages/plan.py:753 zypp_desk/pages/removedlg.py:103
+msgid ""
+"zypper checks it before it removes anything: if something else would go too, "
+"Zypp Desk says it and asks again."
+msgstr ""
+"zypper prüft es, bevor etwas entfernt wird: Wenn noch etwas anderes "
+"mitginge, sagt Zypp Desk es und fragt noch einmal."
+
+#: zypp_desk/pages/plan.py:756
+msgid ""
+"The settings and the data of the Flatpak apps stay in your home folder, in "
+"case you install them again."
+msgstr ""
+"Die Einstellungen und Daten der Flatpak-Apps bleiben in deinem persönlichen "
+"Ordner, falls du sie wieder installierst."
+
+#: zypp_desk/pages/plan.py:759
+#, python-brace-format
+msgid "You protected {names}: it stays."
+msgid_plural "You protected {names}: they stay."
+msgstr[0] "Du hast {names} geschützt: Es bleibt."
+msgstr[1] "Du hast {names} geschützt: Sie bleiben."
+
+#: zypp_desk/pages/plan.py:767 zypp_desk/pages/plan.py:794
+msgid "Removing takes them away from the computer. Your documents stay."
+msgstr "Entfernen nimmt sie vom Computer. Deine Dokumente bleiben."
+
+#: zypp_desk/pages/plan.py:768 zypp_desk/pages/plan.py:795
+#: zypp_desk/pages/removedlg.py:132
+msgid "Removing takes the program away from the computer. Your documents stay."
+msgstr "Entfernen nimmt das Programm vom Computer. Deine Dokumente bleiben."
+
+#: zypp_desk/pages/plan.py:783 zypp_desk/simulation.py:848
 #, python-brace-format
 msgid "{n} protected app would be removed"
 msgid_plural "{n} protected apps would be removed"
 msgstr[0] "{n} geschützte App würde entfernt"
 msgstr[1] "{n} geschützte Apps würden entfernt"
 
-#: zypp_desk/pages/plan.py:687
+#: zypp_desk/pages/plan.py:785
 #, python-brace-format
 msgid "You protected {names}. To remove it, stop protecting it first."
 msgid_plural ""
@@ -19482,25 +19588,21 @@ msgstr[0] ""
 msgstr[1] ""
 "Du hast {names} geschützt. Um sie zu entfernen, hebe zuerst den Schutz auf."
 
-#: zypp_desk/pages/plan.py:696 zypp_desk/pages/removedlg.py:132
-msgid "Removing takes the program away from the computer. Your documents stay."
-msgstr "Entfernen nimmt das Programm vom Computer. Deine Dokumente bleiben."
-
-#: zypp_desk/pages/plan.py:705 zypp_desk/pages/scripts.py:246
+#: zypp_desk/pages/plan.py:804 zypp_desk/pages/scripts.py:246
 #, python-brace-format
 msgid "Uninstall {name}?"
 msgstr "{name} deinstallieren?"
 
-#: zypp_desk/pages/plan.py:706
+#: zypp_desk/pages/plan.py:805
 msgid ""
 "Uninstalling takes the app away from the computer. Nothing else is removed."
 msgstr "Deinstallieren nimmt die App vom Computer. Sonst wird nichts entfernt."
 
-#: zypp_desk/pages/plan.py:708
+#: zypp_desk/pages/plan.py:807
 msgid "Delete its data"
 msgstr "Ihre Daten löschen"
 
-#: zypp_desk/pages/plan.py:708
+#: zypp_desk/pages/plan.py:807
 msgid ""
 "What it kept in your home folder: its settings, its history… They cannot be "
 "brought back."
@@ -19508,7 +19610,7 @@ msgstr ""
 "Was sie in deinem persönlichen Ordner aufbewahrt hat: Einstellungen, Verlauf "
 "… Sie lassen sich nicht zurückholen."
 
-#: zypp_desk/pages/plan.py:711
+#: zypp_desk/pages/plan.py:810
 msgid ""
 "Its settings and its data in your home folder stay, in case you install it "
 "again."
@@ -19941,11 +20043,11 @@ msgctxt "tab-short"
 msgid "Versions ({n})"
 msgstr "Versionen ({n})"
 
-#: zypp_desk/pages/programs.py:55
+#: zypp_desk/pages/programs.py:57
 msgid "Show the programs and the packages"
 msgstr "Programme und Pakete anzeigen"
 
-#: zypp_desk/pages/programs.py:56
+#: zypp_desk/pages/programs.py:58
 msgid ""
 "Show only the programs: from the repositories, Flatpak, the web, web apps "
 "and AppImages"
@@ -19953,11 +20055,11 @@ msgstr ""
 "Nur Programme anzeigen: aus den Paketquellen, Flatpak, aus dem Web, Web-Apps "
 "und AppImages"
 
-#: zypp_desk/pages/programs.py:57
+#: zypp_desk/pages/programs.py:59
 msgid "Show only the packages of the search"
 msgstr "Nur die Pakete der Suche anzeigen"
 
-#: zypp_desk/pages/programs.py:59
+#: zypp_desk/pages/programs.py:61
 msgid ""
 "Show only the programs that come from no repository you have now: files "
 "downloaded from the web, a local folder, or a repository that is gone; and "
@@ -19967,16 +20069,16 @@ msgstr ""
 "aus dem Web heruntergeladene Dateien, ein lokaler Ordner oder eine "
 "Paketquelle, die es nicht mehr gibt; und die Web-Apps deiner Browser"
 
-#: zypp_desk/pages/programs.py:85
+#: zypp_desk/pages/programs.py:87
 msgid "Programs with updates"
 msgstr "Programme mit Aktualisierungen"
 
-#: zypp_desk/pages/programs.py:156 zypp_desk/pages/programs.py:157
-#: zypp_desk/pages/programs.py:669
+#: zypp_desk/pages/programs.py:159 zypp_desk/pages/programs.py:160
+#: zypp_desk/pages/programs.py:660
 msgid "Search programs and packages"
 msgstr "Programme und Pakete suchen"
 
-#: zypp_desk/pages/programs.py:161
+#: zypp_desk/pages/programs.py:164
 msgid ""
 "Programs show as you type; the packages of your repositories when you stop "
 "typing or press Enter (zypper search). It only shows: nothing is installed "
@@ -19986,31 +20088,13 @@ msgstr ""
 "aufhörst zu tippen oder die Eingabetaste drückst (zypper search). Es zeigt "
 "nur an: nichts wird installiert oder entfernt."
 
-#: zypp_desk/pages/programs.py:172
-msgid ""
-"Tick every row that can be ticked, to do the same with all of them. Nothing "
-"changes until you choose what to do with them."
-msgstr ""
-"Markiert jede Zeile, die markiert werden kann, um mit allen dasselbe zu tun. "
-"Nichts ändert sich, bis du wählst, was damit geschehen soll."
-
-#: zypp_desk/pages/programs.py:174
-msgid "Mark several"
-msgstr "Mehrere markieren"
-
-#: zypp_desk/pages/programs.py:176
-msgid "Show a box on each package, to install, remove or lock several at once."
-msgstr ""
-"Zeigt bei jedem Paket ein Kästchen, um mehrere auf einmal zu installieren, "
-"zu entfernen oder zu sperren."
-
-#: zypp_desk/pages/programs.py:293 zypp_desk/pages/programs.py:294
-#: zypp_desk/pages/programs.py:332 zypp_desk/pages/programs.py:628
-#: zypp_desk/pages/programs.py:640
+#: zypp_desk/pages/programs.py:284 zypp_desk/pages/programs.py:285
+#: zypp_desk/pages/programs.py:323 zypp_desk/pages/programs.py:619
+#: zypp_desk/pages/programs.py:631
 msgid "More lists"
 msgstr "Weitere Listen"
 
-#: zypp_desk/pages/programs.py:298
+#: zypp_desk/pages/programs.py:289
 msgid ""
 "Other lists of packages: orphaned, unneeded, recommended, suggested and "
 "retracted; and the programs with an update. They only show."
@@ -20019,13 +20103,13 @@ msgstr ""
 "und zurückgezogene; und die Programme mit einer Aktualisierung. Sie zeigen "
 "nur an."
 
-#: zypp_desk/pages/programs.py:312 zypp_desk/pages/programs.py:313
-#: zypp_desk/pages/programs.py:332 zypp_desk/pages/programs.py:629
-#: zypp_desk/pages/programs.py:646
+#: zypp_desk/pages/programs.py:303 zypp_desk/pages/programs.py:304
+#: zypp_desk/pages/programs.py:323 zypp_desk/pages/programs.py:620
+#: zypp_desk/pages/programs.py:637
 msgid "By repository"
 msgstr "Nach Repository"
 
-#: zypp_desk/pages/programs.py:317
+#: zypp_desk/pages/programs.py:308
 msgid ""
 "Everything a repository has, also the disabled ones. It only shows: nothing "
 "is enabled or installed."
@@ -20033,16 +20117,16 @@ msgstr ""
 "Alles, was ein Repository enthält, auch die deaktivierten. Es wird nur "
 "angezeigt: Nichts wird aktiviert oder installiert."
 
-#: zypp_desk/pages/programs.py:344 zypp_desk/pages/sources.py:302
+#: zypp_desk/pages/programs.py:335 zypp_desk/pages/sources.py:302
 #, python-brace-format
 msgid "Disabled ({n})"
 msgstr "Deaktiviert ({n})"
 
-#: zypp_desk/pages/programs.py:368
+#: zypp_desk/pages/programs.py:359
 msgid "Less common things to do with programs and packages"
 msgstr "Seltenere Dinge, die man mit Programmen und Paketen tun kann"
 
-#: zypp_desk/pages/programs.py:389
+#: zypp_desk/pages/programs.py:380
 msgid ""
 "Programs that are not RPM packages or Flatpaks: they install with their own "
 "installer. Opens their page: where they are, how much room they take, and "
@@ -20052,11 +20136,11 @@ msgstr ""
 "eigenen Installationsprogramm installiert. Öffnet ihre Seite: wo sie sind, "
 "wie viel Platz sie brauchen, und das Entfernen."
 
-#: zypp_desk/pages/programs.py:391 zypp_desk/pages/scripts.py:411
+#: zypp_desk/pages/programs.py:382 zypp_desk/pages/scripts.py:411
 msgid "Run an installer…"
 msgstr "Installationsprogramm ausführen …"
 
-#: zypp_desk/pages/programs.py:392
+#: zypp_desk/pages/programs.py:383
 msgid ""
 "Opens the page of own installers and chooses the installer of a program you "
 "downloaded; Zypp Desk asks first, then runs it at once, as you, in a "
@@ -20066,11 +20150,11 @@ msgstr ""
 "Installationsprogramm eines heruntergeladenen Programms; Zypp Desk fragt "
 "zuerst und führt es dann sofort als du in einem Terminalfenster aus."
 
-#: zypp_desk/pages/programs.py:396
+#: zypp_desk/pages/programs.py:387
 msgid "Flatpak runtimes and remotes…"
 msgstr "Flatpak-Laufzeitumgebungen und -Remotes …"
 
-#: zypp_desk/pages/programs.py:397
+#: zypp_desk/pages/programs.py:388
 msgid ""
 "Opens the Flatpak page: the apps with their runtimes, the search of flatpak "
 "and the remotes."
@@ -20078,15 +20162,15 @@ msgstr ""
 "Öffnet die Flatpak-Seite: die Apps mit ihren Laufzeitumgebungen, die Suche "
 "von flatpak und die Remotes."
 
-#: zypp_desk/pages/programs.py:402 zypp_desk/pages/programs.py:1866
+#: zypp_desk/pages/programs.py:393 zypp_desk/pages/programs.py:2017
 msgid "Refresh the Flatpak catalogue"
 msgstr "Flatpak-Katalog auffrischen"
 
-#: zypp_desk/pages/programs.py:405
+#: zypp_desk/pages/programs.py:396
 msgid "Prepare every Flatpak update"
 msgstr "Alle Flatpak-Aktualisierungen vorbereiten"
 
-#: zypp_desk/pages/programs.py:407
+#: zypp_desk/pages/programs.py:398
 msgid ""
 "Prepares “flatpak update” in the bar at the bottom: every app and runtime "
 "with an update waiting. Nothing changes until you confirm it."
@@ -20095,7 +20179,7 @@ msgstr ""
 "Laufzeitumgebung mit einer wartenden Aktualisierung. Nichts ändert sich, bis "
 "du es bestätigst."
 
-#: zypp_desk/pages/programs.py:412
+#: zypp_desk/pages/programs.py:403
 msgid ""
 "Prepares the installation of the flatpak package in the bar at the bottom "
 "(zypper install flatpak). Flatpak apps run isolated from the system and come "
@@ -20105,7 +20189,7 @@ msgstr ""
 "install flatpak). Flatpak-Apps laufen vom System getrennt und kommen aus "
 "eigenen Paketquellen wie Flathub."
 
-#: zypp_desk/pages/programs.py:418
+#: zypp_desk/pages/programs.py:409
 msgid ""
 "Looks in your repositories for the -devel package of every package you have "
 "(for example glibc-devel for glibc): the files to build programs that use "
@@ -20115,7 +20199,7 @@ msgstr ""
 "Beispiel glibc-devel für glibc): die Dateien, um Programme zu bauen, die es "
 "nutzen. Eine Frage sagt zuerst, wie viele es sind."
 
-#: zypp_desk/pages/programs.py:422
+#: zypp_desk/pages/programs.py:413
 msgid ""
 "Looks in your repositories for the -debuginfo package of the same version of "
 "every package you have: what a debugger (gdb) or a crash report needs. A "
@@ -20125,16 +20209,16 @@ msgstr ""
 "Pakets, das du hast: was ein Debugger (gdb) oder ein Absturzbericht braucht. "
 "Eine Frage sagt zuerst, wie viele es sind."
 
-#: zypp_desk/pages/programs.py:462
+#: zypp_desk/pages/programs.py:453
 msgid "Kind"
 msgstr "Art"
 
-#: zypp_desk/pages/programs.py:668 zypp_desk/pages/sources_card.py:359
+#: zypp_desk/pages/programs.py:659 zypp_desk/pages/sources_card.py:359
 #, python-brace-format
 msgid "Search in {repo}"
 msgstr "In {repo} suchen"
 
-#: zypp_desk/pages/programs.py:848
+#: zypp_desk/pages/programs.py:839
 msgid ""
 "Write in the field above what you are looking for: the packages of your "
 "repositories show here. “More lists ▾” shows the orphaned, unneeded… "
@@ -20143,17 +20227,17 @@ msgstr ""
 "Schreib oben, was du suchst: Hier erscheinen die Pakete deiner Paketquellen. "
 "„Weitere Listen ▾“ zeigt die verwaisten, nicht benötigten … Pakete."
 
-#: zypp_desk/pages/programs.py:857
+#: zypp_desk/pages/programs.py:848
 msgid "From the repositories"
 msgstr "Aus den Paketquellen"
 
-#: zypp_desk/pages/programs.py:873
+#: zypp_desk/pages/programs.py:864
 msgid "Programs installed with an installer of their own (a .sh, a .run…)"
 msgstr ""
 "Programme, die mit einem eigenen Installationsprogramm installiert wurden "
 "(eine .sh, eine .run …)"
 
-#: zypp_desk/pages/programs.py:928
+#: zypp_desk/pages/programs.py:919
 #, python-brace-format
 msgid "And {n} more program: write more of the name to find it."
 msgid_plural "And {n} more programs: write more of the name to find them."
@@ -20161,26 +20245,26 @@ msgstr[0] "Und {n} weiteres Programm: Schreib mehr vom Namen, um es zu finden."
 msgstr[1] ""
 "Und {n} weitere Programme: Schreib mehr vom Namen, um sie zu finden."
 
-#: zypp_desk/pages/programs.py:934
+#: zypp_desk/pages/programs.py:925
 msgid "No program has this name."
 msgstr "Kein Programm hat diesen Namen."
 
-#: zypp_desk/pages/programs.py:946
+#: zypp_desk/pages/programs.py:937
 msgid "No other package has this name."
 msgstr "Kein anderes Paket hat diesen Namen."
 
-#: zypp_desk/pages/programs.py:950
+#: zypp_desk/pages/programs.py:941
 msgid "Write one more letter, or press Enter, to search the packages."
 msgstr ""
 "Schreib noch einen Buchstaben oder drück die Eingabetaste, um die Pakete zu "
 "durchsuchen."
 
-#: zypp_desk/pages/programs.py:951
+#: zypp_desk/pages/programs.py:942
 #, python-brace-format
 msgid "Also online: {term}"
 msgstr "Auch im Internet: {term}"
 
-#: zypp_desk/pages/programs.py:952
+#: zypp_desk/pages/programs.py:943
 msgid ""
 "OBS, Fedora COPR, Flathub and the web sites of the authors, with what is "
 "good and not so good about each place"
@@ -20188,66 +20272,113 @@ msgstr ""
 "OBS, Fedora COPR, Flathub und die Webseiten der Autoren, mit den Vor- und "
 "Nachteilen jedes Ortes"
 
-#: zypp_desk/pages/programs.py:959 zypp_desk/pages/sources_card.py:357
+#: zypp_desk/pages/programs.py:950 zypp_desk/pages/sources_card.py:357
 msgid "Reading what it has…"
 msgstr "Inhalt wird gelesen …"
 
-#: zypp_desk/pages/programs.py:972
+#: zypp_desk/pages/programs.py:963
 #, python-brace-format
 msgid "And {n} more: write part of the name above to find them."
 msgstr "Und {n} weitere: Gib oben einen Teil des Namens ein, um sie zu finden."
 
-#: zypp_desk/pages/programs.py:975 zypp_desk/pages/sources_card.py:437
+#: zypp_desk/pages/programs.py:966 zypp_desk/pages/sources_card.py:437
 #, python-brace-format
 msgid "Its list could not be read: {error}"
 msgstr "Die Liste konnte nicht gelesen werden: {error}"
 
-#: zypp_desk/pages/programs.py:990
+#: zypp_desk/pages/programs.py:981
 msgid "No program has a new version waiting."
 msgstr "Kein Programm hat eine neue Version, die wartet."
 
-#: zypp_desk/pages/programs.py:1085
+#: zypp_desk/pages/programs.py:1076
 msgid "Disabled"
 msgstr "Deaktiviert"
 
-#: zypp_desk/pages/programs.py:1088 zypp_desk/pages/sources_card.py:452
+#: zypp_desk/pages/programs.py:1079 zypp_desk/pages/sources_card.py:452
 #, python-brace-format
 msgid "you have {n} from here"
 msgid_plural "you have {n} from here"
 msgstr[0] "{n} davon hast du von hier"
 msgstr[1] "{n} davon hast du von hier"
 
-#: zypp_desk/pages/programs.py:1089 zypp_desk/pages/sources_card.py:453
+#: zypp_desk/pages/programs.py:1080 zypp_desk/pages/sources_card.py:453
 msgid "you have none from here"
 msgstr "du hast keines von hier"
 
-#: zypp_desk/pages/programs.py:1091 zypp_desk/pages/sources_card.py:453
+#: zypp_desk/pages/programs.py:1082 zypp_desk/pages/sources_card.py:453
 #, python-brace-format
 msgid "list of {date}"
 msgstr "Liste vom {date}"
 
-#: zypp_desk/pages/programs.py:1141 zypp_desk/pages/updates.py:3095
+#: zypp_desk/pages/programs.py:1133 zypp_desk/pages/updates.py:3095
 #, python-brace-format
 msgid "comes from {where}"
 msgstr "stammt aus {where}"
 
-#: zypp_desk/pages/programs.py:1146
+#: zypp_desk/pages/programs.py:1138
 msgid "not ticked"
 msgstr "nicht angehakt"
 
-#: zypp_desk/pages/programs.py:1146
+#: zypp_desk/pages/programs.py:1138
 msgid "ticked"
 msgstr "angehakt"
 
-#: zypp_desk/pages/programs.py:1265
+#: zypp_desk/pages/programs.py:1257
 msgid "Yours is from elsewhere"
 msgstr "Deines ist von woanders"
 
-#: zypp_desk/pages/programs.py:1289
+#: zypp_desk/pages/programs.py:1281
 msgid "Not working"
 msgstr "Funktioniert nicht"
 
-#: zypp_desk/pages/programs.py:1423
+#: zypp_desk/pages/programs.py:1347
+msgid "Nothing is ticked"
+msgstr "Nichts ist angehakt"
+
+#: zypp_desk/pages/programs.py:1416 zypp_desk/pages/programs.py:1419
+#: zypp_desk/pages/programs.py:1420
+msgid "<b>Several?</b> Tick their boxes"
+msgstr "<b>Mehrere?</b> Hake sie an"
+
+#: zypp_desk/pages/programs.py:1416
+msgid "<b>To remove several,</b> tick their boxes"
+msgstr "<b>Um mehrere zu entfernen,</b> hake sie an"
+
+#: zypp_desk/pages/programs.py:1418
+msgid "<b>To install several,</b> search for each one and tick it"
+msgstr "<b>Um mehrere zu installieren,</b> suche sie und hake sie an"
+
+#: zypp_desk/pages/programs.py:1419
+msgid "<b>Several?</b> Search for them and tick them"
+msgstr "<b>Mehrere?</b> Suche sie und hake sie an"
+
+#: zypp_desk/pages/programs.py:1420
+msgid "<b>To install several,</b> tick their boxes"
+msgstr "<b>Um mehrere zu installieren,</b> hake sie an"
+
+#: zypp_desk/pages/programs.py:1445
+msgid "Prepare the removal in the bar"
+msgstr "Das Entfernen in der Leiste vorbereiten"
+
+#: zypp_desk/pages/programs.py:1454 zypp_desk/pages/tickedline.py:95
+msgid ""
+"Tick every row that can be ticked, to do the same with all of them. Nothing "
+"changes until you choose what to do with them."
+msgstr ""
+"Markiert jede Zeile, die markiert werden kann, um mit allen dasselbe zu tun. "
+"Nichts ändert sich, bis du wählst, was damit geschehen soll."
+
+#: zypp_desk/pages/programs.py:1493
+#, python-brace-format
+msgid "Installs {names} ({command}), after asking."
+msgstr "Installiert {names} ({command}), nach einer Rückfrage."
+
+#: zypp_desk/pages/programs.py:1494
+#, python-brace-format
+msgid "Removes {names} ({command}), after asking."
+msgstr "Entfernt {names} ({command}), nach einer Rückfrage."
+
+#: zypp_desk/pages/programs.py:1498
 #, python-brace-format
 msgid ""
 "Prepares a lock on {names} in the bar at the bottom ({command}): then zypper "
@@ -20256,16 +20387,16 @@ msgstr ""
 "Bereitet eine Sperre für {names} in der Leiste unten vor ({command}): Dann "
 "lässt zypper es, wie es ist, bis du es entsperrst."
 
-#: zypp_desk/pages/programs.py:1425
+#: zypp_desk/pages/programs.py:1502
 msgid "Nothing changes until you confirm it."
 msgstr "Nichts ändert sich, bis du es bestätigst."
 
-#: zypp_desk/pages/programs.py:1510
+#: zypp_desk/pages/programs.py:1661
 #, python-brace-format
 msgid "Enable {repo}"
 msgstr "{repo} aktivieren"
 
-#: zypp_desk/pages/programs.py:1512 zypp_desk/pages/sources_card.py:226
+#: zypp_desk/pages/programs.py:1663 zypp_desk/pages/sources_card.py:226
 #, python-brace-format
 msgid ""
 "Prepares enabling “{name}”: zypper looks for programs and updates there "
@@ -20274,7 +20405,7 @@ msgstr ""
 "Bereitet das Aktivieren von „{name}“ vor: zypper sucht dort wieder nach "
 "Programmen und Aktualisierungen."
 
-#: zypp_desk/pages/programs.py:1515
+#: zypp_desk/pages/programs.py:1666
 #, python-brace-format
 msgid ""
 "It is in {repo}, which is disabled. To install it from there, enable the "
@@ -20283,20 +20414,20 @@ msgstr ""
 "Es ist in {repo}, das deaktiviert ist. Um es von dort zu installieren, "
 "aktiviere zuerst das Repository."
 
-#: zypp_desk/pages/programs.py:1622
+#: zypp_desk/pages/programs.py:1773
 #, python-brace-format
 msgid "Starts {name} now, as its menu entry does ({command})."
 msgstr "Startet {name} jetzt, wie sein Menüeintrag ({command})."
 
-#: zypp_desk/pages/programs.py:1706
+#: zypp_desk/pages/programs.py:1857
 msgid "What this app may use outside its sandbox."
 msgstr "Was diese App außerhalb ihrer Sandbox nutzen darf."
 
-#: zypp_desk/pages/programs.py:1720
+#: zypp_desk/pages/programs.py:1871
 msgid "An update is waiting."
 msgstr "Eine Aktualisierung wartet."
 
-#: zypp_desk/pages/programs.py:1752
+#: zypp_desk/pages/programs.py:1903
 #, python-brace-format
 msgid ""
 "Uninstalls {name} ({command}), after asking; the menu says whether its data "
@@ -20305,20 +20436,20 @@ msgstr ""
 "Deinstalliert {name} ({command}), nach einer Frage; das Menü sagt, ob auch "
 "die Daten in deinem persönlichen Ordner gelöscht werden."
 
-#: zypp_desk/pages/programs.py:1756
+#: zypp_desk/pages/programs.py:1907
 msgid "Uninstall it, keep its data…"
 msgstr "Deinstallieren, Daten behalten …"
 
-#: zypp_desk/pages/programs.py:1757
+#: zypp_desk/pages/programs.py:1908
 msgid "Uninstall it and delete its data…"
 msgstr "Deinstallieren und Daten löschen …"
 
-#: zypp_desk/pages/programs.py:1770
+#: zypp_desk/pages/programs.py:1921
 #, python-brace-format
 msgid "Updates {name} ({command}), after asking."
 msgstr "Aktualisiert {name} ({command}), nach einer Frage."
 
-#: zypp_desk/pages/programs.py:1776
+#: zypp_desk/pages/programs.py:1927
 #, python-brace-format
 msgid "Installs {name} ({command}), after asking; the menu says for whom."
 msgstr ""
@@ -20984,22 +21115,9 @@ msgstr "Es beginnt mit diesen Befehlen:"
 msgid "Checks the password and runs the commands shown."
 msgstr "Prüft das Passwort und führt die angezeigten Befehle aus."
 
-#: zypp_desk/pages/removedlg.py:56
-#, python-brace-format
-msgid "{names}: {size}."
-msgstr "{names}: {size}."
-
 #: zypp_desk/pages/removedlg.py:101
 msgid "Looking at what it uses…"
 msgstr "Es wird nachgesehen, was es benutzt …"
-
-#: zypp_desk/pages/removedlg.py:103
-msgid ""
-"zypper checks it before it removes anything: if something else would go too, "
-"Zypp Desk says it and asks again."
-msgstr ""
-"zypper prüft es, bevor etwas entfernt wird: Wenn noch etwas anderes "
-"mitginge, sagt Zypp Desk es und fragt noch einmal."
 
 #: zypp_desk/pages/removedlg.py:105
 #, python-brace-format
@@ -21084,11 +21202,6 @@ msgstr ""
 "Das ist das Brückenpaket von {program}, und das Programm braucht es noch: "
 "Wenn du es entfernst, wird auch {program} entfernt."
 
-#: zypp_desk/pages/removedlg.py:266
-#, python-brace-format
-msgid "Remove {name} and what is part of it"
-msgstr "{name} entfernen und was dazugehört"
-
 #: zypp_desk/pages/removedlg.py:270
 #, python-brace-format
 msgid "Remove what only {name} needed"
@@ -21101,14 +21214,6 @@ msgid ""
 msgstr ""
 "Nichts: Was es benutzt, wird auch von anderen Paketen benutzt oder wurde von "
 "dir selbst installiert."
-
-#: zypp_desk/pages/removedlg.py:278
-msgid ""
-"Only packages that came in as dependencies: the ones you installed yourself "
-"always stay."
-msgstr ""
-"Nur Pakete, die als Abhängigkeiten gekommen sind: Was du selbst installiert "
-"hast, bleibt immer."
 
 #: zypp_desk/pages/removedlg.py:282
 #, python-brace-format
@@ -26302,6 +26407,10 @@ msgstr ""
 "Die Programme bleiben; nur der Ort, von dem ihre Aktualisierungen kommen, "
 "ändert sich. Die Version der Paketquelle kann anders gebaut sein (zum "
 "Beispiel mit anderen Codecs)."
+
+#: zypp_desk/pages/tickedline.py:103
+msgid "Other things to do with the ticked ones"
+msgstr "Was du sonst noch mit den angehakten tun kannst"
 
 #: zypp_desk/pages/twnews.py:52
 #, python-brace-format
@@ -34212,6 +34321,15 @@ msgstr ""
 #, python-brace-format
 msgid "Only zypper runs here: “{word}” is not a zypper command."
 msgstr "Hier läuft nur zypper: „{word}“ ist kein zypper-Befehl."
+
+#~ msgid "Mark several"
+#~ msgstr "Mehrere markieren"
+
+#~ msgid ""
+#~ "Show a box on each package, to install, remove or lock several at once."
+#~ msgstr ""
+#~ "Zeigt bei jedem Paket ein Kästchen, um mehrere auf einmal zu "
+#~ "installieren, zu entfernen oder zu sperren."
 
 #~ msgid ""
 #~ "Stopping: this step has not started, and it will not run. If the password "

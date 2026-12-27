@@ -29,6 +29,7 @@ from ..i18n import _, ngettext
 from ..runner import zypper_subcommand
 from ..simulation import human_size
 from ..style import BLUE, GREEN, ORANGE
+from ..txqueue import installation_label
 from ..ui import Chip, FlowLayout, discard, icon, mono
 from ..updatejob import REFRESH, and_more, short_name, update_words
 from .updates import _n, join_list, names_text
@@ -674,7 +675,104 @@ def install_plan(title, steps, facts, source="", flatpak=False, app=True):
                 yes=_("Install {name}").format(name=title) if len(title) <= 24 else _("Install it"))
 
 
-def remove_plan(title, steps, facts, others=(), protected=(), said=None):
+def names_of(several, limit=3):
+    """The names of the ones ticked in Programs, in a sentence: "GIMP, Inkscape and Krita", "… and 4 more"."""
+    return _names([d["title"] for d in several], limit)
+
+
+def _names(names, limit=6):
+    return names_text([dict(name=x) for x in names], limit)
+
+
+def _flatpak_notes(several):
+    """The Flatpak apps among the ticked ones: for whom they are, and that the figures do not count them."""
+    out, alone = [], all(d["kind"] == "flatpak" for d in several)
+    for inst in ("system", "user"):
+        some = [d for d in several if d["kind"] == "flatpak" and (d.get("installation") or "system") == inst]
+        if some:
+            text = ngettext("{names} is installed {for_whom}.", "{names} are installed {for_whom}.", len(some)) if alone \
+                else ngettext("{names} is a Flatpak app, {for_whom}: it brings what it needs with it, and the figures do "
+                              "not count it.",
+                              "{names} are Flatpak apps, {for_whom}: they bring what they need with them, and the "
+                              "figures do not count them.", len(some))
+            out.append(text.format(names=names_of(some, 6), for_whom=installation_label(inst)))
+    if alone and out:
+        out[0] = _("A Flatpak app brings what it needs with it, separate from the packages of the system.") + " " + out[0]
+    return out
+
+
+def several_plan(several, steps, facts):
+    """The ones ticked in Programs, all in one window (pages/donow.install). several: dicts with title, name, kind, app
+    and source."""
+    f = facts or {}
+    names, n = names_of(several), len(several)
+    asked = {d["name"] for d in several if d["kind"] == "package"}
+    needs = len([x for x in f.get("new") or [] if x[0] not in asked]) if f.get("ok") else 0
+    size = human_size(f["download"]) + "." if f.get("ok") and f.get("download") else ""
+    download = ngettext("Download {names} and {n} package they need", "Download {names} and {n} packages they need",
+                        needs).format(names=names, n=_n(needs)) if needs else _("Download {name}").format(name=names)
+    sources = list(dict.fromkeys(d["source"] for d in several if d.get("source")))
+    where = _("From {source}.").format(source=join_list(sources)) if 0 < len(sources) <= 4 else ""
+    if f.get("changed") or f.get("removed"):
+        lead = _("Installing adds something new. To do it, zypper also has to change some of what you have: the figures "
+                 "say how much.")
+    else:
+        lead = _("Installing adds something new. It updates nothing and removes nothing of what you have.")
+    apps = [d["title"] for d in several if d.get("app")]
+    menu = ("" if not apps else _("Then {name} is in the menu.").format(name=apps[0]) if len(apps) == 1 else
+            _("Then the programs are in the menu."))
+    return dict(kind="install", title=_("Install {name}?").format(name=names),
+                sim_title=_("Simulation of the installation of {name}").format(name=names), lead=lead,
+                steps=[(download, " ".join(x for x in (size, where) if x)), (_("Install it all"), menu)],
+                facts=facts, no_figures=all(d["kind"] == "flatpak" for d in several), notes=_flatpak_notes(several),
+                commands=[_short_command(st) for st in steps], password=any(st.root for st in steps),
+                yes=ngettext("Install the ticked one", "Install the {n} ticked", n).format(n=_n(n)))
+
+
+def remove_several_plan(several, steps, goes, protected=()):
+    """The ones ticked in Programs that go (pages/donow.remove_several). goes: cleandeps.goes_with() of them, or None when
+    it is not known (zypper checks it, and the window comes back if something else would go). Also "expected": every
+    package that this window says will go."""
+    from .donow import others_words
+    names, known = names_of(several), goes is not None
+    own = [d["name"] for d in several if d["kind"] != "flatpak"]
+    parts, others, only = ([x for x, _size in (goes or {}).get(k) or []] for k in ("parts", "others", "only"))
+    said = [(_("Remove {name} and what is part of it").format(name=names), _names(parts)) if parts else
+            (_("Remove {name}").format(name=names), "")]
+    always = _("Only packages that came in as dependencies: the ones you installed yourself always stay.")
+    if own:
+        title = _("Remove what only they needed")
+        if only:
+            size = human_size(sum(x for _name, x in goes["only"]))
+            said.append((title, _("{names}: {size}.").format(names=_names(only), size=size) + " " + always))
+        elif known:
+            said.append((title, _("Nothing: what they use is also used by other packages, or you installed it yourself."),
+                         False))
+        else:
+            said.append((title, always))
+    notes = [_("zypper checks it before it removes anything: if something else would go too, Zypp Desk says it and asks "
+               "again.")] if own else []
+    if any(d["kind"] == "flatpak" for d in several):
+        notes.append(_("The settings and the data of the Flatpak apps stay in your home folder, in case you install them "
+                       "again."))
+    if protected:
+        notes.append(ngettext("You protected {names}: it stays.", "You protected {names}: they stay.",
+                              len(protected)).format(names=_names(protected)))
+    gone = list(dict.fromkeys(own + parts + only + others))
+    danger = [(ngettext("{n} package you did not choose would be removed too",
+                        "{n} packages you did not choose would be removed too", len(others)).format(n=_n(len(others))),
+               others_words(others, names))] if others else []
+    n = len(gone) + len(several) - len(own) if others else len(several)
+    return dict(kind="remove", title=_("Remove {name}?").format(name=names), sim_title="",
+                lead=_("Removing takes them away from the computer. Your documents stay.") if len(several) > 1 else
+                _("Removing takes the program away from the computer. Your documents stay."), steps=said,
+                facts=dict(ok=True, new=[], changed=[], removed=[[x, ""] for x in gone]) if known else None,
+                no_figures=True, notes=notes, danger=danger, commands=[_short_command(st) for st in steps],
+                password=any(st.root for st in steps), expected=set(gone),
+                yes=ngettext("Remove it", "Remove all {n}", n).format(n=_n(n)))
+
+
+def remove_plan(title, steps, facts, others=(), protected=(), said=None, several=False):
     """A removal that would take away more than what was asked for (pages/donow.remove), as zypper simulated it: the same
     window as the one that asked first (pages/removedlg.py), with its steps (said), and a red box that says what else
     would go."""
@@ -693,7 +791,8 @@ def remove_plan(title, steps, facts, others=(), protected=(), said=None):
             n=_n(len(others))), others_words(others, title)))
     return dict(kind="remove", title=_("Remove {name}?").format(name=title),
                 sim_title=_("Simulation of the removal of {name}").format(name=title),
-                lead=_("Removing takes the program away from the computer. Your documents stay."),
+                lead=_("Removing takes them away from the computer. Your documents stay.") if several else
+                _("Removing takes the program away from the computer. Your documents stay."),
                 steps=list(said) if said else [
                     (ngettext("Remove {n} package", "Remove {n} packages", n).format(n=_n(n)), "")],
                 facts=facts, danger=danger, commands=[_short_command(st) for st in steps], never=bool(protected),

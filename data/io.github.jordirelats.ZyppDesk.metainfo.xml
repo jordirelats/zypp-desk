@@ -40,7 +40,7 @@
       <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/search.png</image>
     </screenshot>
     <screenshot>
-      <caption>Programs: what you have and what you search, with the changes prepared in the bar at the bottom</caption>
+      <caption>Programs: what you have and what you search; tick several, and one button installs them all</caption>
       <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/programs.png</image>
     </screenshot>
     <screenshot>
@@ -81,6 +81,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.5.0" date="2026-12-27">
+      <description>
+        <p>Install or remove several programs at once: every row in Programs has its box, and a line over the list says what
+          they are for. With something ticked, one button does it all after one question, packages and Flatpak apps
+          together.</p>
+      </description>
+    </release>
     <release version="2.4.7" date="2026-12-27">
       <description>
         <p>A file chosen in the file window is opened also after moving in that window with the keyboard: before, nothing
