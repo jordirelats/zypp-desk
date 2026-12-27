@@ -559,6 +559,7 @@ class Runner(QObject):
         self.stopped = False  # after a run: you asked to stop, and some steps did not run
         self.stop_sent = False  # "Stop now" reached the running step
         self._stop_now = False  # "Stop now" was pressed in this run (also before its step started)
+        self._question_cut = False  # … while the password was asked here: the question was closed
         self._decoder = None
         self._tty = False  # the running step runs on the other computer, with its terminal (host.ssh_argv)
         self._pending = ""
@@ -598,7 +599,7 @@ class Runner(QObject):
         self._user_stop = False
         self.stopped = False
         self.stop_sent = False
-        self._stop_now = False
+        self._stop_now = self._question_cut = False
         self._plain_there = False
         _VERSION_THERE.clear()  # the other computer may have a new helper since the last run
         self._next()
@@ -615,9 +616,17 @@ class Runner(QObject):
             return False
         if self.proc.state() == QProcess.ProcessState.NotRunning:
             return True  # still being prepared (its files hashed or copied): it will not start (_not_started)
+        st = self.steps[self.index]
+        if st.root and self._asks_here():  # the question goes away with pkexec: polkit closes the desktop's window
+            self._question_cut = True
+            if isinstance(self.proc, adminsession.Turn):
+                self.proc.kill()
+            else:
+                self.proc.write(b"stop\n")  # if the password was given at this very moment, the helper reads it
+                self.proc.terminate()
+            return True
         if isinstance(self.proc, adminsession.Turn) and not self.proc.sent:
             return True  # the session's password is being asked: it will not start either (_session_ready)
-        st = self.steps[self.index]
         b = self._batch
         if st.root and (self._tty and not getattr(self, "_helper_started", True) or b is not None and not b.running):
             return True  # still asking for the password there (_polkit_line), or between two steps of a batch
@@ -641,6 +650,15 @@ class Runner(QObject):
                 except OSError:
                     pass
         return False
+
+    def _asks_here(self):
+        """True while pkexec waits for the password on this computer (it takes the helper's name when that starts)."""
+        pid = 0 if self._tty else self.proc.processId()
+        try:
+            with open(f"/proc/{pid}/comm", encoding="utf-8", errors="replace") as f:
+                return pid > 0 and f.read().strip() == "pkexec"
+        except OSError:
+            return False
 
     def stop_after_current(self):
         """"Stop after this step": the step that runs now ends, the next ones do not run, and the run does not
@@ -963,6 +981,9 @@ class Runner(QObject):
         s.deleteLater()
         turn = self.proc
         if not isinstance(turn, adminsession.Turn) or turn.session is not s:
+            return
+        if self._question_cut and not turn.sent:  # "Stop now" closed the question: the step never ran
+            self._not_started(self.steps[self.index])
             return
         if s.went_idle:  # it closed at the very moment this step was sent: the step never ran
             self._put_in_session(s.helper, turn.args)
@@ -1325,6 +1346,9 @@ class Runner(QObject):
         # one step alone, or the step of a batch that was running when the helper ended (the password was refused,
         # the connection was lost…): its end is the end of the call
         st = self.steps[self.index]
+        if self._question_cut and status == QProcess.ExitStatus.CrashExit and not st.output:
+            self._not_started(st)
+            return
         if self._slow_again(st, code):
             return
         self._end_step(st, code, own=False, emit=False)

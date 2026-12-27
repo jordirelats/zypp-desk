@@ -1525,8 +1525,7 @@ class MainWindow(QMainWindow):
         if not at_once:
             text = _("This command cannot be interrupted safely: it ends, and nothing after it runs.")
         elif not self.runner.stop_sent:  # still being prepared, or the password is being asked
-            text = _("Stopping: this step has not started, and it will not run. If the password is being asked, you can "
-                     "cancel it.")
+            text = _("Stopping: this step has not started, and it will not run.")
         elif st is not None and st.program == "zypper":
             text = _("Stopping: zypper finishes the package it is on and does no more.")
         else:
@@ -1826,7 +1825,12 @@ class MainWindow(QMainWindow):
         from .runner import password_asks
         asks = password_asks(steps, False)
         password_text = None
-        if asks > 1:
+        if asks > 1 and adminsession.own_password():
+            password_text = ngettext(
+                "It will ask for your password up to {n} time: some of these changes need it every time.",
+                "It will ask for your password up to {n} times: some of these changes need it every time.",
+                asks).format(n=asks)
+        elif asks > 1:
             password_text = ngettext(
                 "It will ask for the administrator password up to {n} time: some of these changes need it every "
                 "time.",

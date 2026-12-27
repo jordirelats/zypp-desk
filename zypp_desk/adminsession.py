@@ -15,8 +15,12 @@ connection."""
 
 import codecs
 import collections
+import functools
+import glob
+import grp
 import json
 import os
+import pwd
 import re
 import secrets
 import signal
@@ -259,6 +263,38 @@ class Turn:
 
 
 # ------------------------------------------------------------------ words
+RULES = ("/usr/share/polkit-1/rules.d", "/usr/local/share/polkit-1/rules.d", "/etc/polkit-1/rules.d")
+_PUSH = re.compile(r"""^\s*polkit\._suse_admin_groups\.push\(\s*["']([^"']+)["']\s*\)""", re.M)
+
+
+def own_password():
+    """True when it is known that polkit asks the user of this computer for their own password, and not for root's:
+    openSUSE's rules do so for the people of a group of administrators (wheel, on a computer installed by Agama).
+    "The administrator password" made people type root's there. Rules that cannot be read say nothing, and a window
+    that looks after another computer does not go by the rules of this one."""
+    return STATE.computer is None and _own_here()
+
+
+@functools.lru_cache(maxsize=1)
+def _own_here():
+    groups = set()
+    for folder in RULES:
+        for path in glob.glob(os.path.join(glob.escape(folder), "*.rules")):
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    groups.update(_PUSH.findall(f.read(1 << 16)))
+            except OSError:
+                pass
+    if not groups:
+        return False
+    try:
+        me = pwd.getpwuid(os.getuid())
+        mine = os.getgrouplist(me.pw_name, me.pw_gid)
+    except (KeyError, OSError):
+        return False
+    return any(g.gr_gid in mine for g in grp.getgrall() if g.gr_name in groups)
+
+
 def until_words():
     """How long a session that opens now stays open (after "…, and")."""
     if STATE.mode == "idle":
@@ -282,6 +318,8 @@ def footer():
     if pc:
         return _("It will ask for the administrator password of {computer} once, and {until}.").format(
             computer=pc, until=until_words())
+    if own_password():
+        return _("It will ask for your password once, and {until}.").format(until=until_words())
     return _("It will ask for the administrator password once, and {until}.").format(until=until_words())
 
 

@@ -1,4 +1,19 @@
 -------------------------------------------------------------------
+Sun Dec 27 14:04:37 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.4.7: a file chosen in the file window is opened
+  * After moving with the keyboard in the window to choose a file, the
+    file was not opened and nothing was said ("Open a file of another
+    computer", a key, an AppImage, a folder…): the frame of the
+    current row was also put on the lists of that window, and failed
+  * "Stop now" while the password is asked closes the question. Before,
+    it stayed: the password was accepted, nothing was done, and it was
+    asked again
+  * Where the administrators are a group (wheel), the window says that
+    it asks for your own password, and polkit's message no longer says
+    "the administrator password"
+
+-------------------------------------------------------------------
 Sun Dec 27 12:20:49 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.4.6: changes on another computer work with polkit 127 and later

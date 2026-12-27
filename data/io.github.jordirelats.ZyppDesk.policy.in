@@ -27,11 +27,11 @@
     <description xml:lang="de">Software mit zypper verwalten</description>
     <description xml:lang="fr">Gérer les logiciels avec zypper</description>
     <description xml:lang="es">Gestionar el software con zypper</description>
-    <message>Zypp Desk needs the administrator password to change the system or to read its logs</message>
-    <message xml:lang="ca">Zypp Desk necessita la contrasenya d'administrador per canviar el sistema o per llegir-ne els registres</message>
-    <message xml:lang="de">Zypp Desk benötigt das Administratorpasswort, um das System zu ändern oder seine Protokolle zu lesen</message>
-    <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour modifier le système ou pour lire ses journaux</message>
-    <message xml:lang="es">Zypp Desk necesita la contraseña de administrador para cambiar el sistema o para leer sus registros</message>
+    <message>Zypp Desk asks for permission to change the system or to read its logs</message>
+    <message xml:lang="ca">Zypp Desk demana permís per canviar el sistema o per llegir-ne els registres</message>
+    <message xml:lang="de">Zypp Desk bittet um die Erlaubnis, das System zu ändern oder seine Protokolle zu lesen</message>
+    <message xml:lang="fr">Zypp Desk demande l'autorisation de modifier le système ou de lire ses journaux</message>
+    <message xml:lang="es">Zypp Desk pide permiso para cambiar el sistema o para leer sus registros</message>
     <icon_name>io.github.jordirelats.ZyppDesk</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
@@ -47,11 +47,11 @@
     <description xml:lang="de">Neuer Software vertrauen oder andere zypper-Befehle ausführen</description>
     <description xml:lang="fr">Faire confiance à de nouveaux logiciels ou exécuter d'autres commandes zypper</description>
     <description xml:lang="es">Confiar en software nuevo o ejecutar otras órdenes de zypper</description>
-    <message>Zypp Desk needs the administrator password for this change: it trusts something new (a signing key, a repository, a package file or one without a signature) or goes beyond the usual changes</message>
-    <message xml:lang="ca">Zypp Desk necessita la contrasenya d'administrador per a aquest canvi: confia en una cosa nova (una clau de signatura, un repositori, un fitxer de paquet o un paquet sense signatura) o va més enllà dels canvis habituals</message>
-    <message xml:lang="de">Zypp Desk benötigt das Administratorpasswort für diese Änderung: Sie vertraut etwas Neuem (einem Signaturschlüssel, einer Paketquelle, einer Paketdatei oder einem Paket ohne Signatur) oder geht über die üblichen Änderungen hinaus</message>
-    <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour cette modification : elle fait confiance à quelque chose de nouveau (une clé de signature, un dépôt, un fichier de paquet ou un paquet sans signature) ou va au-delà des modifications habituelles</message>
-    <message xml:lang="es">Zypp Desk necesita la contraseña de administrador para este cambio: confía en algo nuevo (una clave de firma, un repositorio, un archivo de paquete o un paquete sin firma) o va más allá de los cambios habituales</message>
+    <message>Zypp Desk asks for permission for this change: it trusts something new (a signing key, a repository, a package file or one without a signature) or goes beyond the usual changes</message>
+    <message xml:lang="ca">Zypp Desk demana permís per a aquest canvi: confia en una cosa nova (una clau de signatura, un repositori, un fitxer de paquet o un paquet sense signatura) o va més enllà dels canvis habituals</message>
+    <message xml:lang="de">Zypp Desk bittet um die Erlaubnis für diese Änderung: Sie vertraut etwas Neuem (einem Signaturschlüssel, einer Paketquelle, einer Paketdatei oder einem Paket ohne Signatur) oder geht über die üblichen Änderungen hinaus</message>
+    <message xml:lang="fr">Zypp Desk demande l'autorisation pour cette modification : elle fait confiance à quelque chose de nouveau (une clé de signature, un dépôt, un fichier de paquet ou un paquet sans signature) ou va au-delà des modifications habituelles</message>
+    <message xml:lang="es">Zypp Desk pide permiso para este cambio: confía en algo nuevo (una clave de firma, un repositorio, un archivo de paquete o un paquete sin firma) o va más allá de los cambios habituales</message>
     <icon_name>io.github.jordirelats.ZyppDesk</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
@@ -67,11 +67,11 @@
     <description xml:lang="de">Den Root-Modus von Zypp Desk starten</description>
     <description xml:lang="fr">Ouvrir le mode root de Zypp Desk</description>
     <description xml:lang="es">Abrir el modo root de Zypp Desk</description>
-    <message>Zypp Desk needs the administrator password to open its root mode: until you close the window, or close root mode in it, it installs, updates and removes software, and adds repositories and signing keys, without asking for the password again</message>
-    <message xml:lang="ca">Zypp Desk necessita la contrasenya d'administrador per obrir el mode root: fins que tanquis la finestra, o que hi tanquis el mode root, instal·larà, actualitzarà i traurà programari, i afegirà repositoris i claus de signatura, sense tornar a demanar la contrasenya</message>
-    <message xml:lang="de">Zypp Desk benötigt das Administratorpasswort, um seinen Root-Modus zu starten: Bis du das Fenster schließt oder darin den Root-Modus beendest, installiert, aktualisiert und entfernt es Software und fügt Paketquellen und Signaturschlüssel hinzu, ohne erneut nach dem Passwort zu fragen</message>
-    <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour ouvrir son mode root : jusqu'à ce que vous fermiez la fenêtre, ou le mode root dans celle-ci, il installe, met à jour et supprime des logiciels, et ajoute des dépôts et des clés de signature, sans redemander le mot de passe</message>
-    <message xml:lang="es">Zypp Desk necesita la contraseña de administrador para abrir el modo root: hasta que cierres la ventana, o cierres el modo root en ella, instalará, actualizará y quitará software, y añadirá repositorios y claves de firma, sin volver a pedir la contraseña</message>
+    <message>Zypp Desk asks for permission to open its root mode: until you close the window, or close root mode in it, it installs, updates and removes software, and adds repositories and signing keys, without asking for the password again</message>
+    <message xml:lang="ca">Zypp Desk demana permís per obrir el mode root: fins que tanquis la finestra, o que hi tanquis el mode root, instal·larà, actualitzarà i traurà programari, i afegirà repositoris i claus de signatura, sense tornar a demanar la contrasenya</message>
+    <message xml:lang="de">Zypp Desk bittet um die Erlaubnis, seinen Root-Modus zu starten: Bis du das Fenster schließt oder darin den Root-Modus beendest, installiert, aktualisiert und entfernt es Software und fügt Paketquellen und Signaturschlüssel hinzu, ohne erneut nach dem Passwort zu fragen</message>
+    <message xml:lang="fr">Zypp Desk demande l'autorisation d'ouvrir son mode root : jusqu'à ce que vous fermiez la fenêtre, ou le mode root dans celle-ci, il installe, met à jour et supprime des logiciels, et ajoute des dépôts et des clés de signature, sans redemander le mot de passe</message>
+    <message xml:lang="es">Zypp Desk pide permiso para abrir el modo root: hasta que cierres la ventana, o cierres el modo root en ella, instalará, actualizará y quitará software, y añadirá repositorios y claves de firma, sin volver a pedir la contraseña</message>
     <icon_name>io.github.jordirelats.ZyppDesk</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
@@ -87,11 +87,11 @@
     <description xml:lang="de">Nach neuen Aktualisierungen suchen</description>
     <description xml:lang="fr">Rechercher de nouvelles mises à jour</description>
     <description xml:lang="es">Buscar actualizaciones nuevas</description>
-    <message>Zypp Desk needs the administrator password to refresh the lists of updates</message>
-    <message xml:lang="ca">Zypp Desk necessita la contrasenya d'administrador per refrescar les llistes d'actualitzacions</message>
-    <message xml:lang="de">Zypp Desk benötigt das Administratorpasswort, um die Listen der Aktualisierungen aufzufrischen</message>
-    <message xml:lang="fr">Zypp Desk a besoin du mot de passe administrateur pour actualiser les listes de mises à jour</message>
-    <message xml:lang="es">Zypp Desk necesita la contraseña de administrador para refrescar las listas de actualizaciones</message>
+    <message>Zypp Desk asks for permission to refresh the lists of updates</message>
+    <message xml:lang="ca">Zypp Desk demana permís per refrescar les llistes d'actualitzacions</message>
+    <message xml:lang="de">Zypp Desk bittet um die Erlaubnis, die Listen der Aktualisierungen aufzufrischen</message>
+    <message xml:lang="fr">Zypp Desk demande l'autorisation d'actualiser les listes de mises à jour</message>
+    <message xml:lang="es">Zypp Desk pide permiso para refrescar las listas de actualizaciones</message>
     <icon_name>io.github.jordirelats.ZyppDesk</icon_name>
     <defaults>
       <allow_any>no</allow_any>

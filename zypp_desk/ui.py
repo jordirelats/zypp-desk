@@ -3,6 +3,7 @@
 
 import html
 
+import shiboken6
 from PySide6 import QtGui
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPalette, QPen
@@ -745,7 +746,12 @@ class _RowRing(QWidget):
 
 
 class _FocusRings(QObject):
-    """Shows _RowRing on a list that gets the focus from the keyboard (Tab, a shortcut), not from a click."""
+    """Shows _RowRing on a list that gets the focus from the keyboard (Tab, a shortcut), not from a click.
+
+    Only on the lists of Zypp Desk. The window to choose a file belongs to Qt or to the desktop, and so do its lists:
+    PySide lets go of their Python side while they are still on screen, and the frame's goes with it (its attributes
+    are gone, but Qt still asks it to draw). Every drawing then failed, and the error came out where the file window had
+    been opened from: the file was chosen, and nothing happened."""
 
     def __init__(self, app):
         super().__init__(app)
@@ -754,11 +760,13 @@ class _FocusRings(QObject):
     def _changed(self, old, new):
         if not isinstance(new, QAbstractItemView):
             return
+        if not shiboken6.createdByPython(new):
+            return
         if new.window().windowType() == Qt.WindowType.Popup:  # the list of a combo box or a completer
             return
-        ring = new.findChild(_RowRing, options=Qt.FindChildOption.FindDirectChildrenOnly)
-        if ring is None:
-            ring = _RowRing(new)
+        ring = getattr(new, "_zd_ring", None)  # kept by the list itself, not only as its child
+        if ring is None or not shiboken6.isValid(ring):
+            ring = new._zd_ring = _RowRing(new)
         if QApplication.mouseButtons() == Qt.MouseButton.NoButton:
             ring.appear()
 

@@ -262,7 +262,8 @@ class PasswordRow(QFrame):
         ic = theme_icon("object-unlocked", "unlock") if marked else theme_icon("dialog-password", "lock",
                                                                                "object-locked")
         self.lock.setPixmap(white_pixmap(ic, 18) if marked else ic.pixmap(18, 18))
-        said = foot or text or _("It will ask for the administrator password.")
+        said = foot or text or (_("It will ask for your password.") if adminsession.own_password() else
+                                _("It will ask for the administrator password."))
         self.words.setText(f"{said} {note}" if note else said)
         f = self.words.font()
         f.setBold(marked)

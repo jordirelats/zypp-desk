@@ -33,7 +33,7 @@ from PySide6.QtCore import QLocale, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from .. import APP_ID, backend, host, routine, updatejob
+from .. import APP_ID, adminsession, backend, host, routine, updatejob
 from ..asking import duration  # noqa: F401 - also for finished.py
 from ..i18n import _, dots, ngettext, pgettext
 from ..runner import Step, zypper_subcommand
@@ -700,6 +700,12 @@ def tree_cpu(pid):
             kids = [c for c, parent in parents.items() if parent == p]
         todo += kids
     return total
+
+
+def password_words():
+    """What the band says while the password is asked: yours when that is known, else the administrator's."""
+    return (_("Waiting for your password…") if not _remote() and adminsession.own_password() else
+            _("Waiting for the administrator password…"))
 
 
 def process_name(pid):
@@ -1485,7 +1491,7 @@ class WorkStrip(QFrame):
         if cur < 0:
             return _("Getting ready…")
         if self._waits_for_password(cur):
-            return _("Waiting for the administrator password…")
+            return password_words()
         if self.job and len(self.phases) > 1:  # what was asked for: zypper says "installing" also when it updates
             return self.job
         if self.run_title and len(self.phases) <= 1:  # one box: the job is the run, "Removing VLC"; the count is in the box
@@ -1571,7 +1577,7 @@ class WorkStrip(QFrame):
         elif self._current_index() < 0:
             what = _("Getting ready…")
         elif self._waits_for_password(self._current_index()):
-            what = _("Waiting for the administrator password…")
+            what = password_words()
         elif self.job:
             what = " · ".join(x for x in (self.job, self.meter.doing() if self.meter.count() else "") if x)
         else:

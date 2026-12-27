@@ -81,6 +81,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.4.7" date="2026-12-27">
+      <description>
+        <p>A file chosen in the file window is opened also after moving in that window with the keyboard: before, nothing
+          happened and nothing was said. "Stop now" closes the question of the password, and the window says when it is your
+          own password, not root's.</p>
+      </description>
+    </release>
     <release version="2.4.6" date="2026-12-27">
       <description>
         <p>Changes on another computer work again with recent versions of polkit, which refused even the right password.
