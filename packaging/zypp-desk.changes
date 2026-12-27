@@ -12,6 +12,7 @@ Sun Dec 27 17:56:04 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     them, before anything is done
   * The buttons of the band under a list (Packages, Locks, Discover)
     go on two lines when they do not fit: they were cut
+  * The help says how to do several at once, in the five languages
 
 -------------------------------------------------------------------
 Sun Dec 27 14:04:37 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
