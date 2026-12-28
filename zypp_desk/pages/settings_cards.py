@@ -15,11 +15,12 @@ from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QFrame, QHBoxLa
                                QScrollArea, QVBoxLayout, QWidget)
 
 from .. import VERSION, adminsession, mirrors, question, tray, zyppconf
+from ..focuskeep import keep
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..style import ORANGE
 from ..tasks import run_async
-from ..ui import FlowLayout, button, error_box, muted
+from ..ui import FlowLayout, button, error_box, muted, stop_only_if_it_scrolls
 from ..wheelguard import guard as wheel_guard
 from .settings_parts import OptionRow, SettingsCard, small
 from .zyppconf import Switch
@@ -235,6 +236,7 @@ class InstallCard(SettingsCard):
                                             _("on a program's card"), [self.sw_media], parent=self))
         self.media_row.set_tip(self.sw_media.toolTip())
         self.media_row.checkbox = self.sw_media  # (the name the tests of 1.3.1 know)
+        keep(self)  # "Use Zypp Desk" greys when it is done
         self.sw_media.toggled.connect(self._media)
         self.sw_lic.toggled.connect(lambda on: self._set("apply_accept_licenses", on))
         self.show_tips()
@@ -444,6 +446,7 @@ class DownloadsCard(SettingsCard):
                                             _("without installing, each time the timer refreshes"), [self.sw_ahead],
                                             parent=self))
         self.ahead_row.set_tip(self.sw_ahead.toolTip())
+        keep(self)  # "Test them now…" greys while it tests
         self.switch.toggled.connect(self._toggled)
         self.sw_ahead.toggled.connect(self._ahead_toggled)
         self.refresh()
@@ -728,6 +731,7 @@ class ZyppConfDialog(QDialog):
         hv.addWidget(self.card)
         hv.addStretch(1)
         sa.setWidget(holder)
+        stop_only_if_it_scrolls(sa)
         lay.addWidget(sa, 1)
         foot = QHBoxLayout()
         foot.addWidget(small(muted(_("Each button prepares the change in the bar at the bottom; nothing changes until "
@@ -735,6 +739,7 @@ class ZyppConfDialog(QDialog):
         close = button(_("Close"), None, self.accept, parent=self)
         close.setToolTip(_("Closes this window. What you prepared stays in the bar at the bottom."))
         close.setDefault(True)
+        close.setFocus(Qt.FocusReason.OtherFocusReason)  # where it shows, not on the text
         foot.addWidget(close)
         lay.addLayout(foot)
         self.resize(840, 680)  # the card is at most 800 px wide

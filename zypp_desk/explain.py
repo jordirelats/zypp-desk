@@ -6,8 +6,11 @@ line that looks like a warning or an error but matches no rule is still listed, 
 To add a rule: a regular expression, a severity, a title, what it means and what to do.
 """
 
+import errno
+import os
 import re
 
+from . import unanswered
 from .i18n import _, ngettext
 
 NONE, INFO, WARN, SERIOUS, UNKNOWN = "none", "info", "warn", "serious", "unknown"
@@ -53,6 +56,30 @@ _TIMEOUT = re.compile(r"(Timeout exceeded when accessing|Timeout reached Curl er
 
 def _too_slow_title():
     return _("A server sent more slowly than the minimum speed")
+
+
+def _silent_title():
+    return _("A repository did not answer")
+
+
+def _silent_explained(d, names, text):
+    """The explanation of the repositories that did not answer: which ones, and what to do."""
+    if unanswered.offline(text):
+        d.update(title=_("There is no Internet connection"),
+                 what=_("Not even the names of the servers could be looked up, so nothing could be asked or downloaded."),
+                 todo=_("Check the Wi-Fi or the cable, and try again."))
+        return
+    if names:
+        d["title"] = unanswered.no_answer(names).rstrip(".")
+    if unanswered.dup_refused(text):
+        d["what"] = _("The server of a repository did not respond. An update of the whole computer needs every repository, "
+                      "so zypper has not done it.")
+
+
+def _disk_full_rx():
+    """No room left: the system's own words (in the language of the terminal), rpm's and zypper's."""
+    return "(No space left on device|" + re.escape(os.strerror(errno.ENOSPC)) + \
+        r"|needs \d+\S* (more space )?on the \S+ filesystem|running out of disk space|esgotant l'espai del disc)"
 
 
 def _missing_title():
@@ -126,7 +153,7 @@ def _rules():
          _("A signing key has expired"),
          _("The key that guarantees a repository is out of date, so nothing from that repository can be "
            "installed or updated until the key is renewed."),
-         _("Usually the vendor publishes a renewed key: import it (Signing keys → Import a key…).")),
+         _("Usually the vendor publishes a renewed key: import it (Sources → ☰ → Import a signing key…).")),
         (r"(running programs which still use files|programes en execució que encara usen fitxers|"
          r"programas en ejecución que aún usan archivos)", INFO,
          _("Some open programs still use the old version"),
@@ -158,6 +185,15 @@ def _rules():
          _("Only one program at a time can use zypper. It may be Zypp Desk's own refresh in the background "
            "(its timer, when it is on, refreshes the repositories every six hours), or zypper in a terminal."),
          _("Wait a moment and try again. The line under the places, at the top, says which program is using it.")),
+        (_disk_full_rx(), SERIOUS,
+         _("The disk is full"),
+         _("There was no room left to go on. What was already installed stays installed; the rest was not."),
+         _("Make some room (the page Computer says what takes it) and do it again: it goes on with what is missing.")),
+        (r"(Digest verification failed|Ha fallat la verificació del resum|ha fallado la verificación del resumen)", SERIOUS,
+         _("A file arrived damaged"),
+         _("What was downloaded is not what the repository says, so zypper did not use it. Usually the download was cut "
+           "or a server had an old copy."),
+         _("Refresh the repositories and try again. If it happens again with the same package, wait a day.")),
         (_TOO_SLOW_RX, WARN, _too_slow_title(),
          _("The download had a minimum speed: the one Zypp Desk sets after testing the servers, or one in zypp.conf "
            "(download.min_download_speed). A server that stays slower is left for the next one of the list; when "
@@ -170,17 +206,16 @@ def _rules():
            "your computer names. Usually that mirror is still copying a new version, or your list is older than "
            "the server's."),
          _("Refresh the repositories and try again. If it keeps happening with the same repository, its address "
-           "may have changed (Repositories → ✎ Address…).")),
+           "may have changed (Sources → the repository → ✎ Address…).")),
         (r"(Problem retrieving|Problema obtenint els fitxers|Download \(curl\) error|Error en baixar|could not be refreshed|"
          r"no s'ha pogut refrescar|No s'han pogut refrescar|Repository .* is invalid|Timeout exceeded|"
          r"Error al obtener los archivos|Error de descarga|No es posible actualizar (el|los) repositorio|"
          r"El repositorio .* no es válido|Se ha superado el tiempo de espera|"
          r"Could not resolve host)", WARN,
-         _("A repository did not answer"),
+         _silent_title(),
          _("The server of a repository did not respond, or there is no Internet connection. zypper uses what "
            "it already knew about that repository."),
-         _("Try again later. If it happens every time, that repository may no longer exist: disable it in "
-           "Sources.")),
+         unanswered.todo()),
         (r"(nothing provides|no hi ha res que proporcioni|nada proporciona|conflicts with (?!file)|"
          r"té conflicte amb (?!el fitxer)|"
          r"Problem: |Problema: )",
@@ -188,8 +223,8 @@ def _rules():
          _("A dependency problem"),
          _("What you asked for needs something that is missing, or clashes with something you have. zypper "
            "stops so it does not break anything."),
-         _("Look at the simulation: adjust the prepared changes (lock or remove the package that clashes) and "
-           "simulate again.")),
+         _("Do it again: a window opens with the solutions zypper offers, explained, and one of them is recommended. "
+           "In an update, waiting a few days often solves it.")),
         (r"(scriptlet failed|%post.*failed|ha fallat un script|warning: %(post|pre|postun|preun))", WARN,
          _("A package's install script failed"),
          _("The package was installed, but the small program that sets it up afterwards reported an error. "
@@ -287,6 +322,14 @@ def explain(text):
                     count=0, example=s))
                 d["count"] += 1
                 last = d
+    silent, names = found.get(_silent_title()), unanswered.in_text(text)
+    if silent is None and names:  # a language whose words the rules do not have
+        silent = found[_silent_title()] = next(dict(severity=sev, title=title, what=what, todo=todo, count=1, example="")
+                                               for _rx, sev, title, what, todo in rules if title == _silent_title())
+    if silent is not None:
+        _silent_explained(silent, names, text)
+        for k in [k for k, d in unknown.items() if unanswered.says_the_same(d["example"], names)]:
+            del unknown[k]
     missing = found.get(_missing_title())
     # a missing file of Tumbleweed itself (its address is on the line, or on the one or two before it) a few
     # hours after a new version: the mirrors are still copying it. Only Tumbleweed's own address counts, not an

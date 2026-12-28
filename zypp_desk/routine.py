@@ -143,7 +143,7 @@ def _make_step(words, cond):
                 args.append("--no-reboot-check")
             if "--no-unreported-check" not in args:  # else --assume-yes says yes to sending update reports
                 args.append("--no-unreported-check")
-    # '&&' as in a shell: only exit code 0 goes on (and zypper's 102 and 103, which are not errors: info_exit)
+    # '&&' as in a shell: only exit code 0 goes on (and zypper's codes that are not errors: info_exit)
     step = Step(words[0], args, cond=cond, strict=True)
     # The routine is a file of the user's that "Update everything" runs without looking at each command: only what the
     # helper takes as a usual change (trust.py), never a file, a repository or lowered signature checks.
@@ -153,9 +153,10 @@ def _make_step(words, cond):
     return step
 
 
-# Two exit codes of zypper that a shell's '&&' would stop at, though zypper did its work ('man zypper', EXIT CODES):
+# Exit codes of zypper that a shell's '&&' would stop at, though zypper did its work ('man zypper', EXIT CODES):
 # 102, what it installed asks for a restart of the computer; 103, a patch updated zypper itself, and zypper asks to
-# run the same command once more to install the rest.
+# run the same command once more to install the rest; 106, a repository did not answer and it went on without it; 107,
+# everything is installed, but the script of a package failed.
 REBOOT_NEEDED = 102
 RUN_AGAIN = 103
 # zypper stopped on a problem the library reported (ZYPPER_EXIT_ERR_ZYPP): with -n, a dependency problem it
@@ -164,11 +165,11 @@ PROBLEM_EXIT = 4
 
 
 def info_exit(step, code):
-    """'reboot' (102) or 'again' (103) when a zypper step of a routine ended with one of the exit codes above, else
-    None. Only the routine's own steps (strict): every other zypper step already counts these codes as success."""
+    """'reboot' (102), 'again' (103), 'silent' (106) or 'script' (107) when a zypper step of a routine ended with one of
+    the exit codes above, else None. Only the routine's own steps (strict): every other zypper step already counts these codes as success."""
     if step.program != "zypper" or not step.strict:
         return None
-    return {REBOOT_NEEDED: "reboot", RUN_AGAIN: "again"}.get(code)
+    return {REBOOT_NEEDED: "reboot", RUN_AGAIN: "again", 106: "silent", 107: "script"}.get(code)
 
 
 def _has_non_interactive(args):

@@ -11,11 +11,13 @@ file that is installed (the same header, not only the same version), so an updat
 files are hard links: they take no room, and they stay if you tidy up the folder.
 
 The repository is added in the same run that installs the first program from the web, or at the end of the next whole
-update for those that were there already. sync() keeps the files right: after each change of the packages, before each
-whole update and when the window opens. A folder of yours that is a repository already does the same work, and is left as
-it is. Only on this computer: the programs from the web are not looked after on another one. And only where root can read
+update for those that were there already. sync() keeps the files right: after each change of the packages, also one made
+outside Zypp Desk (the tray icon and the window see that the rpm database has changed: a file of another version than the
+one that is installed would make 'zypper dup' go back to it), before each update and when the window opens. A folder of
+yours that is a repository already does the same work, and is left as it is. Only on this computer: the programs from the web are not looked after on another one. And only where root can read
 your home folder (usable()): with a repository that zypper cannot read, no update would work."""
 import configparser
+import getpass
 import glob
 import os
 import re
@@ -33,12 +35,17 @@ PRIORITY = 120  # as repoprio.py proposes for a local folder: what a repository 
 _ENV_C = {**os.environ, "LC_ALL": "C"}
 _SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~^-]*")
 _LOCK = threading.Lock()  # one sync at a time
+ROOM = 1 << 30  # a copy leaves at least this much free on the disk
 _ONLY_YOU = ("cifs", "smb3", "9p", "afs", "ceph", "ecryptfs", "autofs")
 _seen = {}  # {path: ((mtime, size), (name, header, file name))}: a file is read once
+_synced = None  # operations.rpmdb_stamp() at the last sync(): what is installed has not changed since
 
 
-def name():
-    return _("Programs from the web")
+def name(alias=ALIAS):
+    """The name of the repository; the second user of this computer who has one gets a name of their own."""
+    if alias == ALIAS:
+        return _("Programs from the web")
+    return _("Programs from the web ({user})").format(user=getpass.getuser())
 
 
 def words():
@@ -83,9 +90,10 @@ def usable():
     return not (kind.startswith(("fuse", "nfs")) or kind in _ONLY_YOU or os.path.exists(os.path.expanduser("~/.identity")))
 
 
-def dirs():
-    """{folder: (alias, enabled)} of the repositories that are a folder of this computer, from zypper's own files."""
-    out = {}
+def _folder_repos():
+    """[(folder, alias, name, enabled, address)] of the repositories that are a folder of this computer, from zypper's own
+    files."""
+    out = []
     for f in sorted(glob.glob(os.path.join(REPOS_D, "*.repo"))):
         conf = configparser.ConfigParser(strict=False, interpolation=None)
         try:
@@ -99,9 +107,49 @@ def dirs():
                 continue
             path = "/" + urllib.parse.unquote(url.split(":", 1)[1]).lstrip("/") + "/" + conf[alias].get("path", "/")
             enabled = conf[alias].get("enabled", "1").strip().lower() not in ("0", "no", "false", "off")
-            key = os.path.realpath(path)
-            if key not in out or enabled:
-                out[key] = (alias, enabled)
+            out.append((os.path.realpath(path), alias, conf[alias].get("name", "").strip() or alias, enabled, url))
+    return out
+
+
+def dirs():
+    """{folder: (alias, enabled)} of the repositories that are a folder of this computer."""
+    out = {}
+    for path, alias, _name, enabled, _url in _folder_repos():
+        if path not in out or enabled:
+            out[path] = (alias, enabled)
+    return out
+
+
+def repo_names():
+    """The names that zypper gives to the repositories of this module (of any user). What only they have, and is not
+    installed, was installed until a moment ago: it cannot be offered."""
+    if host.is_remote():
+        return set()
+    return {n for _path, alias, nm, _on, url in _folder_repos() if is_ours(url) for n in (alias, nm)}
+
+
+def files_of():
+    """{alias: the files its folder has now, or None when it cannot be read} of the enabled repositories of this module."""
+    out = {}
+    for path, alias, _name, enabled, url in _folder_repos():
+        if enabled and is_ours(url):
+            out[alias] = _files(path) if os.access(path, os.R_OK | os.X_OK) else None
+    return out
+
+
+def lost():
+    """The repositories of this module that belong to another user of this computer and whose folder is gone (the user was
+    deleted): zypper cannot read them, and no update would work, for anybody."""
+    out = []
+    mine = os.path.realpath(folder())
+    for path, alias, _name, enabled, url in _folder_repos():
+        if enabled and is_ours(url) and path != mine:
+            try:
+                os.stat(path)
+            except FileNotFoundError:
+                out.append(alias)
+            except OSError:
+                pass  # (another home folder that you cannot look into: it is there)
     return out
 
 
@@ -147,8 +195,8 @@ def _files(path):
     return sorted(glob.glob(os.path.join(glob.escape(os.path.expanduser(path)), "*.rpm")))
 
 
-def _put(path, row):
-    """This file in our folder: a hard link, or a copy when it is on another disk."""
+def _put(path, row, quick=False):
+    """This file in our folder: a hard link, or a copy when it is on another disk (quick: no copy; it takes a while)."""
     dest = os.path.join(folder(), row[2])
     part = dest + ".part"
     os.makedirs(folder(), mode=0o700, exist_ok=True)
@@ -157,7 +205,15 @@ def _put(path, row):
     try:
         os.link(os.path.realpath(path), part)
     except OSError:
-        shutil.copyfile(path, part)
+        if quick:
+            raise
+        if shutil.disk_usage(folder()).free < os.path.getsize(path) + ROOM:
+            raise OSError(f"no room for a copy of {path}") from None
+        try:
+            shutil.copyfile(path, part)
+        except OSError:
+            _take_out([part])
+            raise
     os.replace(part, dest)
 
 
@@ -176,14 +232,36 @@ def places(settings=None):
     return [f for f in dict.fromkeys(out) if isinstance(f, str) and f]
 
 
-def sync(settings=None):
+def _time():
+    """The second in which our folder last changed, or None."""
+    try:
+        return int(os.stat(folder()).st_mtime)
+    except OSError:
+        return None
+
+
+def _seen_as_new(before):
+    """zypper knows that a folder has changed by its time, in whole seconds: a change in the same second as the one before
+    (zypper may have read the folder in between) would never be seen, and the list would name a file that is not there."""
+    now = _time()
+    if before is not None and now is not None and now <= before:
+        try:
+            os.utime(folder(), (before + 1, before + 1))
+        except OSError:
+            pass
+
+
+def sync(settings=None, quick=False):
     """Our folder has the file of each program from the web as it is installed, and no other. True when it has any. To be
-    called in a thread."""
+    called in a thread (quick: no file is copied, only linked)."""
+    from . import operations
+    global _synced
     if not usable():
         return False
     with _LOCK:
+        stamp, before, files = operations.rpmdb_stamp(), _time(), _files(folder())
         have = dirs()
-        mine = {p: _read(p) for p in _files(folder())}
+        mine = {p: _read(p) for p in files}
         found = {p: _read(p) for f in places(settings) if not _is_repo(f, have) for p in _files(f)}
         there = _installed({r[0] for r in [*mine.values(), *found.values()] if r})
         _take_out([p for p, r in mine.items() if not r or r[:2] not in there])
@@ -191,10 +269,13 @@ def sync(settings=None):
         for p, r in found.items():
             if r and r[:2] in there and r[0] not in good:
                 try:
-                    _put(p, r)
+                    _put(p, r, quick)
                     good.add(r[0])
                 except OSError:
                     pass  # no room, or it went meanwhile: next time
+        if _files(folder()) != files:
+            _seen_as_new(before)
+        _synced = stamp
         return bool(good)
 
 
@@ -221,7 +302,7 @@ def steps(files=None):
         taken = {a for a, _on in have.values()} | {os.path.basename(f)[:-5] for f in
                                                    glob.glob(os.path.join(REPOS_D, "*.repo"))}
         alias = next(a for n in range(1, 10000) if (a := ALIAS if n == 1 else f"{ALIAS}-{n}") not in taken)
-        todo.append(["addrepo", "--name", name(), "--refresh", "--priority", str(PRIORITY), "--",
+        todo.append(["addrepo", "--name", name(alias), "--refresh", "--priority", str(PRIORITY), "--",
                      "dir:" + urllib.parse.quote(folder()), alias])
     elif not on:
         todo.append(["modifyrepo", "--enable", "--refresh", "--", alias])
@@ -235,14 +316,21 @@ def steps(files=None):
     return out
 
 
+def lost_steps():
+    """The commands that switch off the repositories of lost(), before an update."""
+    from .runner import Step
+    return [Step("zypper", ["-n", "modifyrepo", "--disable", "--", alias], cond="always", optional=True) for alias in lost()]
+
+
 def adds(run):
     """Whether these steps add the repository."""
     return any(hasattr(st, "web_keep") and "refresh" not in st.args for st in run)
 
 
-def make_ready(run):
-    """Before these steps run: our folder has to be there, or zypper says that the repository is not valid; and in it, the
-    files that the run installs (if it does not, sync() takes them out again)."""
+def make_ready(run, settings=None):
+    """Before these steps run: our folder has to be there, or zypper says that the repository is not valid; in it, what is
+    installed now, if that has changed since the last sync(); and the files that the run installs (if it does not, sync()
+    takes them out again). At once: a file that would have to be copied waits for the sync() after the run."""
     if host.is_remote() or not any(st.program == "zypper" for st in run):
         return
     files = next((st.web_keep for st in run if hasattr(st, "web_keep")), None)
@@ -250,15 +338,20 @@ def make_ready(run):
         return
     try:
         os.makedirs(folder(), mode=0o700, exist_ok=True)
+        from . import operations
+        if _synced is not None and _synced != operations.rpmdb_stamp():
+            sync(settings, quick=True)
         if not files or not _LOCK.acquire(timeout=1):  # (the window waits for this: sync() is nearly done)
             return
+        before = _time()
         try:
             for path in files:
                 row = _read(path)
                 if row:
                     old = [p for p in _files(folder()) if (_read(p) or ("",))[0] == row[0]]
-                    _put(path, row)
+                    _put(path, row, quick=True)
                     _take_out([p for p in old if os.path.basename(p) != row[2]])
+            _seen_as_new(before)
         finally:
             _LOCK.release()
     except (OSError, subprocess.SubprocessError):

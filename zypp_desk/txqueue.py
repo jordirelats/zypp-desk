@@ -9,6 +9,7 @@ after (host.py).
 """
 
 import configparser
+import fnmatch
 import os
 import re
 import shlex
@@ -259,22 +260,22 @@ class Action:
                 language=language_name(t)), _("The translations into it are removed."))
         if k == "flatpak-install":
             app, id_note = flatpak_words_name(self)
-            return _w("flatpak-discover", pgettext("change", "Install the Flatpak app {app}").format(app=app),
+            return _w("flatpak-discover|package-x-generic", pgettext("change", "Install the Flatpak app {app}").format(app=app),
                       _("From {remote}, {installation}.").format(remote=o.get("remote") or "flathub",
                                                                  installation=installation_label(o.get("installation")))
                       + id_note)
         if k == "flatpak-uninstall":
             app, id_note = flatpak_words_name(self)
-            return _w("flatpak-discover", pgettext("change", "Uninstall the Flatpak app {app}").format(app=app),
+            return _w("flatpak-discover|package-x-generic", pgettext("change", "Uninstall the Flatpak app {app}").format(app=app),
                       self._twin_note(actions) + (_("Its data in your home folder is deleted too.")
                                                   if o.get("delete_data") else
                                                   _("Its data stays in your home folder.")) + id_note)
         if k == "flatpak-update":
             if t == "*":
-                return _w("flatpak-discover", pgettext("change", "Update every Flatpak app"),
+                return _w("flatpak-discover|package-x-generic", pgettext("change", "Update every Flatpak app"),
                           _("And the runtimes they use."))
             app, id_note = flatpak_words_name(self)
-            return _w("flatpak-discover", pgettext("change", "Update the Flatpak app {app}").format(app=app),
+            return _w("flatpak-discover|package-x-generic", pgettext("change", "Update the Flatpak app {app}").format(app=app),
                       self._twin_note(actions) + _("And the runtime it uses, if it needs a new one.") + id_note)
         if k == "maintenance" and t in MAINTENANCE_ARGS:
             title, icon_name, detail = {
@@ -559,7 +560,7 @@ def _group_words(g, members, actions, installed, in_transaction):
                                              "again."), more=names), members)]
     # TRANSLATORS: a change in a list (the Apply question, the queue): ca uses the infinitive here
     title = ngettext("Update {n} Flatpak app", "Update {n} Flatpak apps", n).format(n=n)
-    return [(_w("flatpak-discover", title, _("And the runtimes they use, if they need new ones."), more=names),
+    return [(_w("flatpak-discover|package-x-generic", title, _("And the runtimes they use, if they need new ones."), more=names),
              members)]
 
 
@@ -865,8 +866,8 @@ def _key(action):
 
 OPPOSITE = {"install": "remove", "remove": "install", "lock": "unlock", "unlock": "lock",
             "locale-add": "locale-remove", "locale-remove": "locale-add",
-            "flatpak-install": "flatpak-uninstall", "flatpak-uninstall": "flatpak-install",
-            "key-import": "key-remove", "key-remove": "key-import"}
+            "flatpak-install": "flatpak-uninstall", "flatpak-uninstall": ("flatpak-install", "flatpak-update"),
+            "flatpak-update": "flatpak-uninstall", "key-import": "key-remove", "key-remove": "key-import"}
 
 
 class TxQueue(QObject):
@@ -882,6 +883,7 @@ class TxQueue(QObject):
         # through the whole queue (2,457 adds took 5.6 s)
         self._index = {}
         self._index_of = None  # (the list, its length) the index was made for
+        self._states, self._states_of = {}, None  # state_of(): the lists ask it for each of their rows
         self._batch = 0
         self._dirty = False
 
@@ -962,7 +964,9 @@ class TxQueue(QObject):
         opposite = OPPOSITE.get(action.kind)
         if action.kind == "repo-url" and not action.opts.get("repo_file"):
             opposite = "repo-modify"  # a new address replaces a pending change: its settings carry it
-        old = list(idx.get((action.kind, key), ())) + (list(idx.get((opposite, key), ())) if opposite else [])
+        old = list(idx.get((action.kind, key), ()))
+        for kind in (opposite,) if isinstance(opposite, str) else opposite or ():
+            old += idx.get((kind, key), ())
         if old:
             self._forget(old)
             idx = self._idx()
@@ -994,10 +998,19 @@ class TxQueue(QObject):
             self._changed()
 
     def state_of(self, name):
-        for a in self._actions:
-            if a.kind in PKG_KINDS and name in (a.opts.get("package") or a.target.split("=")[0], pkg_ident(a)):
-                return a.kind  # also 'packman:vlc' (queued from Search online) for vlc
-        return None
+        made_for = (id(self._actions), len(self._actions), id(self._actions[-1]) if self._actions else 0)
+        if self._states_of != made_for:
+            self._states, self._states_of = {}, made_for
+            for a in self._actions:
+                if a.kind in PKG_KINDS:  # also 'packman:vlc' (queued from Search online) for vlc
+                    for n in (a.opts.get("package") or a.target.split("=")[0], pkg_ident(a)):
+                        self._states.setdefault(n, a.kind)
+        return self._states.get(name)
+
+    def lock_state(self, name):
+        """"lock" or "unlock" when that is prepared for this very name, or None."""
+        idx = self._idx()
+        return next((k for k in ("lock", "unlock") if any(a.target == name for a in idx.get((k, name), ()))), None)
 
     def flatpak_state(self, app, installation=None):
         """The queued Flatpak change of this app ('flatpak-install', 'flatpak-uninstall', 'flatpak-update'), or
@@ -1030,13 +1043,16 @@ class TxQueue(QObject):
         by_kind = {}
         for a in self._actions:
             by_kind.setdefault(a.kind, []).append(a)
-        out = []
+        out, later = [], self._later_locks()
         for k in RUN_ORDER:
             if k == "remove":
                 continue
             if k == "install":  # as the package commands run: bridges and unsigned files may have their own
                 for _args, acts in self._package_plan():
                     out += acts
+                out += later
+            elif k == "lock":
+                out += [a for a in by_kind.get(k, []) if a not in later]
             else:
                 out += by_kind.get(k, [])
         known = set(map(id, out))
@@ -1176,6 +1192,15 @@ class TxQueue(QObject):
         files = [(a.target, a.opts.get("move_to") or a.opts.get("copy_to")) for a in self.of("install")]
         return [f for f in files if f[1]]
 
+    def _later_locks(self):
+        """The locks on packages that this queue also changes: they run after the change, and only if it went well. Before
+        it, the lock would hold the installed package too, and zypper would stop the removal (removing
+        kernel-firmware-all and keeping it out) or the version you chose (going back to the Firefox of before, and
+        keeping it)."""
+        touched = {pkg_ident(a) for a in self.of("remove") + self.of("install")}
+        return [a for a in self.of("lock") if not a.opts.get("repo") and a.opts.get("type", "package") == "package"
+                and (a.target in touched or "*" in a.target and any(fnmatch.fnmatchcase(n, a.target) for n in touched))]
+
     def unsigned_files(self):
         """The files the queue installs without a signature (--allow-unsigned-rpm): bridges and files accepted
         as they are."""
@@ -1229,10 +1254,7 @@ class TxQueue(QObject):
         rr = self.of("repo-remove")
         if rr:
             step(rr, "zypper", ["-n", "removerepo", "--", *(a.target for a in rr)])
-        # A lock on a package this queue removes runs after the removal: before it, the lock would hold the
-        # installed package too and zypper would stop the removal (removing kernel-firmware-all and keeping it out).
-        removed = {a.target.split(":", 1)[-1].split("=", 1)[0] for a in self.of("remove")}
-        later = [a for a in self.of("lock") if a.target in removed and not a.opts.get("repo")]
+        later = self._later_locks()
 
         def lock_steps(kind, sub, actions):
             groups = {}

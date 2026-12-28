@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .. import backend, repoprio, webkeep
 from ..i18n import _, ngettext
-from ..style import BLUE, GREEN, ORANGE, PURPLE
+from ..style import BLUE, GREEN, GREY, ORANGE, PURPLE
 
 GROUPS = ("opensuse", "companies", "obs", "folders")
 # how many rows each group shows in "All" before "and N more ›" (the ones that do not answer always show)
@@ -50,7 +50,7 @@ _OPENSUSE_PARTS = {"oss": "oss", "non-oss": "non-oss", "openh264": "OpenH264"}
 
 # The colour of the pill that says where a program or a package comes from: the same on every page (Programs, Apps,
 # Updates, Keys), so that a repository has one colour everywhere
-ORIGIN_COLORS = {"opensuse": GREEN, "repo": PURPLE, "folder": "#7f8c8d", "none": ORANGE, "web": ORANGE,
+ORIGIN_COLORS = {"opensuse": GREEN, "repo": PURPLE, "folder": GREY, "none": ORANGE, "web": ORANGE,
                  "flatpak": BLUE}
 
 

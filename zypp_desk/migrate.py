@@ -56,7 +56,8 @@ import urllib.parse
 from collections import Counter
 from pathlib import Path
 
-from . import VERSION, appicons, backend, cleandeps, flatpak, host, keys, webkeep, websources, yumrepos, zyppconf
+from . import (VERSION, appicons, backend, cleandeps, flatpak, host, keys, repoprio, webkeep, websources, yumrepos,
+               zyppconf)
 from .i18n import _, ngettext, pgettext
 
 FORMAT = "zypp-desk-migration"
@@ -394,15 +395,15 @@ def gpg_mode(raw):
 
 
 def _solvables(enabled_names):
-    """(installed name → the name of the repository its version comes from, names available in the enabled
-    repositories). One 'zypper search --details' of every package. A package whose version no repository
-    has any more takes a repository that has another version of it."""
+    """(installed name → the name of the repository its version comes from, name available in the enabled
+    repositories → the names of those that have it). One 'zypper search --details' of every package. A package whose
+    version no repository has any more takes a repository that has another version of it."""
     root, _code = backend.xml(["search", "--details", "-t", "package"])
-    inst, elsewhere, avail = {}, {}, set()
+    inst, elsewhere, avail = {}, {}, {}
     for s in root.iter("solvable"):
         name, repo = s.get("name") or "", s.get("repository", "")
         if repo in enabled_names:
-            avail.add(name)
+            avail.setdefault(name, set()).add(repo)
         if s.get("status") == "installed":
             if name not in inst or (inst[name] not in enabled_names and repo in enabled_names):
                 inst[name] = repo
@@ -412,6 +413,11 @@ def _solvables(enabled_names):
         if repo not in enabled_names and name in elsewhere:
             inst[name] = elsewhere[name]
     return inst, avail
+
+
+def _own(repo):
+    """One of openSUSE's own repositories, the base of the system."""
+    return repoprio.proposal(repo) == 99
 
 
 def _app_titles(names):
@@ -510,7 +516,7 @@ def collect(settings=None, home=None):
             "computer": computer_name(), "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
             "system": dict(os_release(), arch=host.machine())}
     todo, counts = [], {}
-    all_repos = backend.repos()
+    all_repos = repoprio.look_at_mirrors(backend.repos())
     raw = _repo_files()
     followed = {s.get("package"): s for s in websources.load()}
 
@@ -608,7 +614,8 @@ def collect(settings=None, home=None):
             continue
         if r is None and name in followed:
             continue  # a program from the web whose folder is not a repository: it goes with its web source
-        packages.append({"name": name, "repo": alias if alias in exported else ""})
+        # (the alias of one that is not in the file too, a secret address: the other computer can then say so)
+        packages.append({"name": name, "repo": alias if alias in exported or (r is not None and not _own(r)) else ""})
     data["packages"] = packages
     data["apps"] = _app_titles({p["name"] for p in packages})
     counts["packages"] = len(packages)
@@ -1105,12 +1112,12 @@ def look_here(clean_data, settings=None):
     """What plan() needs to know about this computer. Only reads; slow (zypper, rpm, gpg, flatpak): in a thread."""
     settings = settings or {}
     here = {"home": appicons.user_home() or str(Path.home()), "system": dict(os_release(), arch=host.machine())}
-    here["repos"] = backend.repos()
+    here["repos"] = repoprio.look_at_mirrors(backend.repos())
     enabled_names = {r["name"] for r in here["repos"] if r["enabled"]}
     try:
         _inst, here["available"] = _solvables(enabled_names)
     except (backend.ZypperError, OSError, subprocess.SubprocessError):
-        here["available"] = set()
+        here["available"] = {}
     here["installed"] = installed_names()
     try:
         here["locks"] = backend.locks()
@@ -1197,10 +1204,14 @@ def plan(data, here, queued=None, remote_add=False):
     The plan (every list can be empty):
       repos: [{alias, name, url, opts, keys, kind: 'add', risks}] — opts are the repo-add options of the queue;
         risks: 'http' (not encrypted: https does not answer there), 'priority' (comes before openSUSE's);
-      repos_enable: [{alias, name}] — the same repository here, disabled: enable it;
+      repos_enable: [{alias, name, keys}] — the same repository here, disabled: enable it;
       repos_have: how many are here already; keys: [{fpr, name, data, for_repo, repos}] — keys to trust (repos:
         every new repository it signs; for_repo: the first one);
-      packages: [{name, target, title, repo}] — target is 'name', or 'alias:name' for a repository added now;
+      packages: [{name, target, title, repo, here, own, moved}] — target is 'name', or 'alias:name' when it came from a
+        repository other than openSUSE's (zypper takes it from another one if that one does not have it); repo: the
+        alias of a repository added or enabled now; here: it can also come from the repositories of now; own:
+        'alias:name' of openSUSE's own; moved: it came from a repository that will not be here;
+      rivals: the new repositories that would win over openSUSE's (an openSUSE package is then asked for by its own);
       packages_have, packages_missing, packages_later, packages_locked: names;
       flatpak_remotes: [{name, url, installation, title, key}] (only with remote_add);
       flatpak: [{id, name, target, remote, installation}]; flatpak_have: count;
@@ -1256,7 +1267,7 @@ def plan(data, here, queued=None, remote_add=False):
             if same["enabled"] or not r["enabled"]:
                 out["repos_have"] += 1
             else:
-                out["repos_enable"].append({"alias": same["alias"], "name": same["name"]})
+                out["repos_enable"].append({"alias": same["alias"], "name": same["name"], "keys": r["keys"]})
             continue
         if key in queued_urls:
             out["repos_have"] += 1
@@ -1322,7 +1333,14 @@ def plan(data, here, queued=None, remote_add=False):
     lock_names = [lk["name"] for lk in here_locks if (lk.get("type") or "package") == "package"
                   and not lk.get("repo")]
     installed = here.get("installed") or set()
-    available = here.get("available") or set()
+    available = here.get("available") or {}  # name → the names of the repositories that have it (or only the names)
+    enabled_here = {r["name"]: r for r in here_repos if r["enabled"]}
+    sources = {r["alias"]: r for r in [*out["repos"], *here_repos]}
+    adding = new_aliases | {r["alias"] for r in out["repos_enable"]}
+    # those zypper can read when it runs: it leaves out one whose key nobody trusted yet
+    readable = keyed | {r["alias"] for r in here_repos if r["enabled"]} | {
+        r["alias"] for r in out["repos_enable"] if all(f in trusted for f in r["keys"])}
+    out["rivals"] = [r["alias"] for r in out["repos"] if r["priority"] <= 99 and not _own(r)]
     queued_pkgs = set(queued.get("packages") or ())
     titles = data.get("apps") or {}
     out["packages"], out["packages_missing"], out["packages_later"], out["packages_locked"] = [], [], [], []
@@ -1336,8 +1354,20 @@ def plan(data, here, queued=None, remote_add=False):
             out["packages_locked"].append(name)
             continue
         alias = alias_map.get(p["repo"], "") if p["repo"] else ""
-        if name in available:
-            target = name
+        offers = [enabled_here[n] for n in available[name] if n in enabled_here] if isinstance(available, dict) \
+            and name in available else []
+        foreign, own, moved = alias in sources and not _own(sources[alias]), "", False
+        if name in available and foreign:  # from where it was, although openSUSE has it too
+            moved = alias not in readable or (alias not in adding and bool(offers) and not any(
+                r["alias"] == alias for r in offers))
+            target = name if moved else f"{alias}:{name}"
+        elif name in available:
+            target, moved = name, bool(p["repo"]) and not alias
+            mine = next((r for r in offers if _own(r)), None)
+            if mine is not None and not moved:
+                own = f"{mine['alias']}:{name}"
+                if any(not _own(r) and r.get("priority", 99) <= mine.get("priority", 99) for r in offers):
+                    target = own
         elif alias in new_aliases and alias in keyed:
             target = f"{alias}:{name}"
         elif alias:  # a repository added now whose key is not known yet, or one that is enabled now
@@ -1347,7 +1377,8 @@ def plan(data, here, queued=None, remote_add=False):
             out["packages_missing"].append(name)
             continue
         out["packages"].append({"name": name, "target": target, "title": titles.get(name, ""),
-                                "repo": alias if target != name else "", "extra_repo": bool(alias)})
+                                "repo": alias if target != name and alias in adding else "", "extra_repo": foreign,
+                                "here": name in available, "own": own, "moved": moved})
 
     # ---- locks. The queue adds locks before it installs: a lock of a package installed now would stop the
     # install, so it waits until the file is opened again (the package is there by then)

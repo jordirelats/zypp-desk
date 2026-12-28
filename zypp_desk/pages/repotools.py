@@ -10,10 +10,10 @@ from .. import repocheck, repoprio, yumrepos
 from ..i18n import _, ngettext, pgettext
 from ..question import confirm
 from ..question import label as plain_label
-from ..style import BLUE, GREEN, ORANGE, RED
+from ..style import BLUE, GREEN, GREY, ORANGE, RED, as_icon
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
-from ..ui import button, error_box, heading, icon, mono, muted
+from ..ui import button, error_box, heading, icon, mono, muted, stop_only_if_it_scrolls
 from .markbar import amp
 
 REPO_ICON = "folder-cloud|repository|folder-download"
@@ -29,9 +29,16 @@ HOW_IT_WORKS = lambda: _(  # noqa: E731
     "openSUSE to another vendor (that needs “Allow a change of vendor”).")
 
 
+def service_sets(r):
+    """Why the priority and the refresh of a service's repository are not changed here: zypper puts back what the service
+    says every time it refreshes it (what is enabled and "Keep the packages it downloads" do stay)."""
+    return _("The service {service} sets it: a change here would be lost the next time it is refreshed.").format(
+        service=r["service"])
+
+
 def tint(color, alpha=0.14):
     """rgba() of a #rrggbb colour (Qt reads #rrggbbaa as #aarrggbb, so no alpha in hex)."""
-    c = color.lstrip("#")
+    c = as_icon(color).lstrip("#")
     return f"rgba({int(c[0:2], 16)}, {int(c[2:4], 16)}, {int(c[4:6], 16)}, {alpha})"
 
 
@@ -59,15 +66,16 @@ class PriorityStepper(QWidget):
 
     changed = Signal(int)
 
-    def __init__(self, value, parent=None, name="", alias=""):
-        """name, alias: the repository, for the tooltips (with the exact command)."""
+    def __init__(self, value, parent=None, name="", alias="", side=Qt.AlignmentFlag.AlignLeft):
+        """name, alias: the repository, for the tooltips (with the exact command); side: the side of the card where it
+        is."""
         super().__init__(parent)
         self.value = int(value)
-        self.repo_name, self.alias = name, alias
+        self.repo_name, self.alias, self.side = name, alias, side
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(1)
-        box = QFrame(self)
+        self.box = box = QFrame(self)
         box.setObjectName("stepper")
         box.setStyleSheet("QFrame#stepper { border: 1px solid rgba(127, 140, 141, 0.55); border-radius: 8px; }")
         h = QHBoxLayout(box)
@@ -101,16 +109,31 @@ class PriorityStepper(QWidget):
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.setInterval(800)
-        self.timer.timeout.connect(lambda: self.changed.emit(self.value))
+        self.timer.timeout.connect(self._settled)
         self.minus.clicked.connect(lambda: self._step(-1))
         self.plus.clicked.connect(lambda: self._step(1))
         self.setToolTip(_("Priority: the lowest number wins."))
         self._show()
 
+    def lock(self, why):
+        """Only shown, with the reason in its tooltips."""
+        self.setEnabled(False)
+        for w in (self, self.minus, self.plus):
+            w.setToolTip(why)
+
     def _step(self, d):
+        # the word under the number may be a longer one now: until the last click, − and + stay under the pointer
+        self.box.setFixedWidth(self.box.width())
+        self.layout().setAlignment(self.box, self.side)
         self.value = max(1, min(200, self.value + d))
         self._show()
         self.timer.start()
+
+    def _settled(self):
+        self.box.setMinimumWidth(0)
+        self.box.setMaximumWidth(16777215)  # (QWIDGETSIZE_MAX: as wide as the word asks for)
+        self.layout().setAlignment(self.box, Qt.AlignmentFlag(0))
+        self.changed.emit(self.value)
 
     def _tips(self):
         name = self.repo_name or _("this repository")
@@ -155,11 +178,15 @@ class ProposeOrderDialog(QDialog):
         self.current = current
         lay = QVBoxLayout(self)
         lay.addWidget(heading(_("Suggest an order of priority"), 1.3, self))
-        lay.addWidget(muted(ngettext(
-            "For your {n} enabled repository. Untick a kind to leave it as it is; afterwards you can change any "
-            "number on its card.",
-            "For your {n} enabled repositories. Untick a kind to leave it as it is; afterwards you can change any "
-            "number on its card.", len(self.repos)).format(n=len(self.repos)), self))
+        lead = ngettext(
+            "For the {n} enabled repository whose priority you choose. Untick a kind to leave it as it is; afterwards "
+            "you can change any number on its card.",
+            "For the {n} enabled repositories whose priority you choose. Untick a kind to leave it as it is; afterwards "
+            "you can change any number on its card.", len(self.repos)).format(n=len(self.repos))
+        services = sorted({r["service"] for r in repos if r["enabled"] and r.get("service")})
+        if services:
+            lead += " " + _("The others keep the one their service sets ({list}).").format(list=", ".join(services))
+        lay.addWidget(muted(lead, self))
         groups = {}
         for r in self.repos:
             groups.setdefault(repoprio.proposal(r), []).append(r)
@@ -179,6 +206,8 @@ class ProposeOrderDialog(QDialog):
             cb.setChecked(bool(changes))
             cb.setEnabled(bool(changes))
             cb.toggled.connect(self._update)
+            cb.setAccessibleName(f"{prio} {name}")
+            cb.setAccessibleDescription(", ".join(r["name"] for r in items) + ". " + why)
             self.checks[prio] = (cb, items)
             h.addWidget(cb, 0, Qt.AlignmentFlag.AlignTop)
             num = QLabel(str(prio), row)
@@ -199,7 +228,7 @@ class ProposeOrderDialog(QDialog):
             title.setFont(tf)
             th.addWidget(title)
             th.addWidget(pill(ngettext("{n} change", "{n} changes", len(changes)).format(n=len(changes))
-                              if changes else _("already there"), color if changes else "#7f8c8d"))
+                              if changes else _("already there"), color if changes else GREY))
             th.addStretch(1)
             tv.addLayout(th)
             tv.addWidget(muted(why, row))
@@ -216,6 +245,7 @@ class ProposeOrderDialog(QDialog):
         sc.setWidgetResizable(True)
         sc.setFrameShape(QFrame.Shape.NoFrame)
         sc.setWidget(inner)
+        stop_only_if_it_scrolls(sc)
         lay.addWidget(sc, 1)
         note = muted(_("Changing it installs or removes nothing now. It decides where each package will come from "
                        "in the next installs and updates."), self)
@@ -239,6 +269,7 @@ class ProposeOrderDialog(QDialog):
         btns.addWidget(self.ok)
         lay.addLayout(btns)
         self._update()
+        next((cb for cb, _items in self.checks.values() if cb.isEnabled()), cancel).setFocus()
 
     def chosen(self):
         """[(repo, new priority)] for the ticked kinds."""

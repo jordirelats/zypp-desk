@@ -18,6 +18,7 @@ from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
 from ..ui import APP_LINK, Card, FlowLayout, PAGE_MARGINS, Page, button, discard, error_box, heading, mono, muted
+from ..style import GREY
 
 
 def kind_label(kind):
@@ -411,7 +412,7 @@ class MaintenancePage(Page):
         from ..simulation import parse_dry_run, summary_lines
         if sim.code in (126, 127):
             return  # the password was not given: nothing was simulated, nothing to ask
-        res = parse_dry_run(sim.output, source="zypper " + st.args[-1])
+        res = parse_dry_run(sim.output, source="zypper " + st.args[-1], code=sim.code)
         view = getattr(getattr(self.ctx, "terminal", None), "view", None)
         if view is not None:
             for line in summary_lines(res):
@@ -513,8 +514,8 @@ class MaintenancePage(Page):
             # the snapshots keep every file a change removes
             items.append(("drive-harddisk", _("No space comes back yet"), _(
                 "The snapshots of the system keep the old kernels' files. About {size} comes back when the "
-                "snapshots from before this change are deleted: snapper deletes old ones by itself, or you can "
-                "in History.").format(size=nice_bytes(plan["size"]))))
+                "snapshots from before this change are deleted: snapper deletes old ones by itself, and History says "
+                "how to delete one.").format(size=nice_bytes(plan["size"]))))
         else:
             items.append(("drive-harddisk", _("Free about {size}").format(size=nice_bytes(plan["size"])),
                           _("On the system partition.")))
@@ -570,7 +571,7 @@ class MaintenancePage(Page):
             self.health_box.addWidget(health_row("low", _("Zypp Desk could not look at the computer"),
                                                  str(err or ""), parent=self))
             return
-        names = health_check_names()
+        names, fine = health_check_names(), health_check_names(True)
         for f in res["findings"]:
             self.health_box.addWidget(health_row(
                 f["severity"], f["title"], f["text"], f["details"],
@@ -579,7 +580,7 @@ class MaintenancePage(Page):
         if res["clean"]:
             self.health_box.addWidget(health_row(
                 "ok", _("Nothing to look at in: {checks}").format(
-                    checks=", ".join(names.get(k, k) for k in res["clean"])),
+                    checks=", ".join(fine.get(k, k) for k in res["clean"])),
                 _("Checked just now."), parent=self))
         if res["errors"]:
             self.health_box.addWidget(health_row(
@@ -620,6 +621,15 @@ class MaintenancePage(Page):
         card.lay.addWidget(line)
         card.lay.addWidget(toggle, 0, Qt.AlignmentFlag.AlignLeft)
         card.lay.addWidget(full)
+        if room.get("snapshots"):
+            snaps = QLabel(card)
+            snaps.setTextFormat(Qt.TextFormat.RichText)
+            snaps.setWordWrap(True)
+            snaps.setText(html.escape(_("The snapshots of the system keep what you remove: its space comes back once the "
+                                        "ones from before are deleted.")) + " " + link("act:snapshots", _("Snapshots ›")))
+            snaps.linkActivated.connect(self._room_act)
+            keyboard_links(snaps)
+            card.lay.addWidget(snaps)
         return card
 
     def _room_act(self, href):
@@ -632,6 +642,9 @@ class MaintenancePage(Page):
             self._prepare_clean()
         elif href == "act:purge":
             self._maintenance("purge")
+        elif href == "act:snapshots":
+            self.ctx.go("history")
+            self.ctx.pages["history"].set_filter("snapshots")
 
     def _prepare_clean(self):
         """(2.0.1) Cleaning zypper's cache is prepared in the bar at the bottom, as Computer and the search do: it
@@ -1156,7 +1169,7 @@ def _only_requires():
 
 
 # ============================================================ health check rows (Maintenance)
-HEALTH_GREY = "#7f8c8d"
+HEALTH_GREY = GREY
 PLAIN_LINK = APP_LINK  # links in a sentence, to another place of the app: without the underline
 LINK_KEYS = Qt.TextInteractionFlag.LinksAccessibleByMouse | Qt.TextInteractionFlag.LinksAccessibleByKeyboard
 
@@ -1192,9 +1205,9 @@ def keyboard_links(label, on=True):
     return label
 
 
-def health_check_names():
+def health_check_names(fine=False):
     from .. import health
-    return health.check_names()
+    return health.check_names(fine)
 
 
 def clear_layout(lay):

@@ -16,7 +16,7 @@ from PySide6.QtGui import QColor, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
 from ..i18n import _
-from ..style import GREEN
+from ..style import ICON_GREEN
 from ..ui import FlowLayout, button, muted
 
 
@@ -92,7 +92,7 @@ def paint_check(p, rect, on, palette, some=False):
     p.setRenderHint(p.RenderHint.Antialiasing)
     if on or some:
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(GREEN))
+        p.setBrush(QColor(ICON_GREEN))
         p.drawRoundedRect(cr, 4, 4)
         pen = QPen(QColor("white"), 2)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)

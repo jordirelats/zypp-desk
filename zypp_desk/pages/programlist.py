@@ -23,7 +23,7 @@ from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPaint
 from PySide6.QtWidgets import QLabel, QListWidget, QStyle, QStyledItemDelegate, QWidget
 
 from ..i18n import _, pgettext
-from ..style import row_hover, row_selected, title_grey
+from ..style import ICON_GREY, ink, pill_fill, row_hover, row_selected, title_grey
 from ..ui import discard
 from .markbar import amp, check_rect, paint_check
 from .pkgdetails import NAME_FITS, PackageDetails, table  # noqa: F401 (NAME_FITS: Programs takes it from here)
@@ -114,25 +114,67 @@ def first_last(view, last):
     return None
 
 
+def a_page_away(view, down):
+    """The row a page below (or above) the current one, among the ones that can be chosen; where the page is all
+    titles, the nearest one after them. None: there is none."""
+    cur = view.currentItem()
+    if cur is None:
+        return first_last(view, False)
+    here = view.visualItemRect(cur)
+    page = max(here.height(), view.viewport().height() - here.height())
+    step, found = 1 if down else -1, None
+    i = view.row(cur) + step
+    while 0 <= i < view.count():
+        it = view.item(i)
+        if it.flags() & Qt.ItemFlag.ItemIsSelectable and not it.isHidden():
+            if found is not None and abs(view.visualItemRect(it).top() - here.top()) > page:
+                break
+            found = it
+        i += step
+    return found
+
+
+class _TitledKeys(QObject):
+    """Home, End, Page Up and Page Down on a list with group titles (over_titles)."""
+
+    def eventFilter(self, view, ev):
+        if ev.type() != QEvent.Type.KeyPress or ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
+            return False
+        key = ev.key()
+        if key in (Qt.Key.Key_Home, Qt.Key.Key_End):
+            it = first_last(view, key == Qt.Key.Key_End)
+        elif key in (Qt.Key.Key_PageUp, Qt.Key.Key_PageDown):
+            it = a_page_away(view, key == Qt.Key.Key_PageDown)
+        else:
+            return False
+        if it is not None:
+            view.setCurrentItem(it)
+            view.scrollToItem(it)
+            if view.row(it) == view.row(first_last(view, False)):
+                view.scrollToTop()  # the title over the first one stays in sight
+        ev.accept()
+        return True
+
+
+def over_titles(view):
+    """A list whose group titles cannot be chosen: Home, End, Page Up and Page Down go to a row that can (Qt's own
+    stop at a title, and the page keys go no further)."""
+    view.installEventFilter(_TitledKeys(view))
+
+
 class ProgramList(QListWidget):
-    """The list of Programs: Home and End go to the first and last row that can be chosen, and the rows that are
-    links (“Also online”, “Show it in…”) show the hand."""
+    """The list of Programs: Home, End and the page keys go to a row that can be chosen, and the rows that are links
+    (“Also online”, “Show it in…”) show the hand."""
 
     def __init__(self, page, parent=None):
         super().__init__(parent)
         self.page = page
         self.setMouseTracking(True)
+        over_titles(self)
 
     def keyPressEvent(self, ev):
         if menu_key(ev):
             self.page.row_menu(None)  # the menu of the row chosen, as the right button gives it
-            ev.accept()
-            return
-        if ev.key() in (Qt.Key.Key_Home, Qt.Key.Key_End) and not ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
-            it = first_last(self, ev.key() == Qt.Key.Key_End)
-            if it is not None:
-                self.setCurrentItem(it)
-                self.scrollToItem(it)
             ev.accept()
             return
         super().keyPressEvent(ev)
@@ -268,19 +310,15 @@ class ProgramDelegate(QStyledItemDelegate):
                 text, color = pill
                 y = r.top() + 7 if state else r.center().y() - 10
                 br = QRect(right - pw, y, pw, 20)
-                c = QColor(color)
-                bg = QColor(c)
-                bg.setAlpha(36)
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(bg)
+                p.setBrush(pill_fill(color))
                 p.drawRoundedRect(br, 10, 10)
-                p.setPen(c.darker(118) if option.palette.color(QPalette.ColorRole.Base).lightness() > 128
-                         else c.lighter(135))
+                p.setPen(QColor(ink(color)))
                 p.drawText(br, Qt.AlignmentFlag.AlignCenter, sfm.elidedText(text, Qt.TextElideMode.ElideRight, pw - 10))
             if state:
                 text, color = state
                 y = r.bottom() - 6 - sfm.height() if pill else r.center().y() - sfm.height() // 2
-                p.setPen(QColor(color) if color else self._grey(option))
+                p.setPen(QColor(ink(color)) if color else self._grey(option))
                 p.drawText(QRect(right - sw, y, sw, sfm.height()),
                            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                            sfm.elidedText("● " + text, Qt.TextElideMode.ElideRight, sw))
@@ -300,7 +338,7 @@ class ProgramDelegate(QStyledItemDelegate):
         p.drawText(QRect(tx, top, tw, bfm.height()), Qt.AlignmentFlag.AlignLeft,
                    bfm.elidedText(title, Qt.TextElideMode.ElideRight, tw))
         p.setFont(option.font)
-        p.setPen(QColor(e["line_color"]) if e.get("line_color") else self._grey(option))
+        p.setPen(QColor(ink(e["line_color"])) if e.get("line_color") else self._grey(option))
         fm = option.fontMetrics
         p.drawText(QRect(tx, top + bfm.height() + 2, tw, fm.height()), Qt.AlignmentFlag.AlignLeft,
                    fm.elidedText(line, Qt.TextElideMode.ElideRight, tw))
@@ -311,8 +349,9 @@ class ProgramDelegate(QStyledItemDelegate):
         if not e or not self.page.markable(e):
             return False
         toggle = False
-        if event.type() == QEvent.Type.MouseButtonRelease and check_rect(option.rect.adjusted(4, 2, -4, -2)) \
-                .adjusted(-5, -5, 5, 5).contains(event.position().toPoint()):
+        if event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton and \
+                check_rect(option.rect.adjusted(4, 2, -4, -2)).adjusted(-5, -5, 5, 5).contains(
+                    event.position().toPoint()):
             toggle = True
         elif event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Select):
             toggle = True
@@ -446,7 +485,7 @@ class ProgramCard(PackageDetails):
         text, color = (self.page.prepared_text(d["name"], installed) or self.page.plain_state(d["name"], installed)
                        or (_("Not installed"), None))
         e = html.escape
-        parts = [f"<span style='color:{color or '#7f8c8d'}'>●&nbsp;{e(text)}</span>"]
+        parts = [f"<span style='color:{ink(color or ICON_GREY)}'>●&nbsp;{e(text)}</span>"]
         inst = d.get("installed") or {}
         best = d.get("best") or {}
         version = inst.get("edition") or best.get("edition") or ""
@@ -458,7 +497,7 @@ class ProgramCard(PackageDetails):
         pill = self.page.repo_pill((inst or best).get("repo", "")) if (inst or best) and \
             (inst or best).get("repo", "") is not None else None
         if pill:
-            parts.append(f"<span style='color:{pill[1]}'>{e(pill[0])}</span>")
+            parts.append(f"<span style='color:{ink(pill[1])}'>{e(pill[0])}</span>")
         if inst and best and inst.get("edition") == best.get("edition") and d["name"] not in self.host.updates:
             parts.append(e(_("the newest")))
         also = self.page.also_on(self.entry) if self.entry else ""

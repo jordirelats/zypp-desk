@@ -546,6 +546,24 @@ def _icon_px(f):
     return int(m.group(1)) if m else 0
 
 
+def _used_by(desktops):
+    """({icon name: menu entries}, {file type: menu entries}) of the whole menu: what two programs share stays."""
+    icons, mimes = {}, {}
+    for f, e in desktops.items():
+        icons.setdefault(e.get("icon") or "", set()).add(f)
+        for m in e.get("mime", []):
+            mimes.setdefault(m.strip(), set()).add(f)
+    return icons, mimes
+
+
+def _only_its(entries, used):
+    """The entries without the icons and file types that entries of other programs use too."""
+    icons, mimes = used
+    mine = {e["file"] for e in entries}
+    return [dict(e, icon=e.get("icon") if not icons.get(e.get("icon") or "", set()) - mine else "",
+                 mime=[m for m in e.get("mime", []) if not mimes.get(m.strip(), set()) - mine]) for e in entries]
+
+
 def _icon_files(entries, places):
     """The user's icon files named after the entries' icons and the mime types they open."""
     out = []
@@ -724,18 +742,19 @@ def find_programs(places=None, owned=rpm_owned, which=shutil.which, langs=None):
             e = read_desktop(f, langs)
             if e:
                 prog = exec_program(e["exec"], places.home, which)
-                copies.append((str(f), f.name, prog["real"] if prog else ""))
+                copies.append((str(f), f.name, prog["real"] if prog else "", e["exec"]))
 
-    records = load_manifest(places).get("installed", [])
+    used = _used_by(desktops)
+    records = [(rec, *own_part(rec, places)) for rec in load_manifest(places).get("installed", [])]
     used_records = set()
     out = []
     for (_state, _k), g in groups.items():
-        out.append(_describe(g, places, copies, records, used_records))
+        out.append(_describe(g, places, copies, records, used_records, used))
     # what Zypp Desk noted and is still there, but found no other way (a program without menu entries…)
-    for i, rec in enumerate(records):
+    for i, noted in enumerate(records):
         if i in used_records:
             continue
-        p = _from_record(rec, places, langs, copies)
+        p = _from_record(noted, places, langs, copies, used)
         if p:
             out.append(p)
     # what was put in place by hand: loose commands, folders of ~/bin, links (loose.py)
@@ -745,7 +764,7 @@ def find_programs(places=None, owned=rpm_owned, which=shutil.which, langs=None):
     return out
 
 
-def _describe(g, places, copies, records, used_records):
+def _describe(g, places, copies, records, used_records, used):
     entries = sorted(g["entries"], key=lambda e: (e["hidden"], _fold(e["name"])))
     folder = g["folder"]
     main = _main_entry(entries, folder)
@@ -753,72 +772,169 @@ def _describe(g, places, copies, records, used_records):
     version = _version(entries, folder)
     if version and version not in name:
         name = f"{name} {version}"
-    ids = {e["id"] for e in entries}
-    desk = []
-    for path, fname, prog in copies:
-        if fname in ids or (folder and prog and _under(prog, folder)):
-            desk.append(path)
+    # its copies on the desktop: what starts the same program. (The folder of a program that is gone may be ~/bin, with
+    # other programs in it.)
+    ids = {e["id"]: e["exec"] for e in entries}
+    progs = {x for e in entries for x in (e["prog"], e["prog_written"]) if x and _root_of(x, places)}  # (not java, sh…)
+    desk = [path for path, fname, prog, exec_line in copies
+            if prog in progs or ids.get(fname) == exec_line
+            or (folder and g["state"] == "ok" and prog and _under(prog, folder))]
+    only = _only_its(entries, used)
     p = {"id": folder or (entries[0]["file"] if entries else ""), "name": name, "version": version,
          "summary": (main["comment"] or main["generic"]) if main else "",
          "categories": main["categories"] if main else [], "icon": main["icon"] if main else "",
          "icon_file": icon_file(main["icon"], places) if main else None, "folder": folder, "scope": g["scope"],
          "state": g["state"], "entries": entries, "desktop_copies": desk,
-         "icons": _icon_files(entries, places),
-         "mime_files": _mime_files(entries, places), "recorded": None, "extra": [],
+         "icons": _icon_files(only, places),
+         "mime_files": _mime_files(only, places), "recorded": None, "extra": [],
          "uninstaller": find_uninstaller(folder) if g["state"] == "ok" and folder else None,
          "progs": sorted({e["prog_written"] for e in entries})}
-    # the installer of this program was run by Zypp Desk: what it noted goes with it
-    files = {e["file"] for e in entries}
-    for i, rec in enumerate(records):
-        created = rec.get("created", {})
-        paths = {x for v in created.values() for x in v}
-        if (folder and folder in paths) or files & paths:
+    # the installer of this program was run by Zypp Desk: what it noted and leads to it goes with it
+    for i, (rec, theirs, _sure, _others) in enumerate(records):
+        if theirs and (theirs in progs or (folder and _under(folder, theirs))):
             used_records.add(i)
             p["recorded"] = rec
-            p["extra"] = sorted(x for x in _record_paths(rec, places) if x != folder)
+            into = theirs if g["state"] != "ok" or not folder else folder
+            p["extra"] = sorted(x for k in POINTERS for x in _noted(rec).get(k, []) if leads_into(x, into, places))
             break
     return p
 
 
-def _record_paths(rec, places):
-    """The paths an install noted that are still there and can go with the program: not the hidden folders of the
-    home (settings that something else may have written meanwhile)."""
-    created = rec.get("created", {})
+# ------------------------------------------------------------------ which of what appeared is the program's
+
+POINTERS = ("apps", "local_apps", "desktop", "bin", "local_bin")  # where menu entries, shortcuts and links are
+_GENERIC = re.compile(r"install(er)?|setup|linux|x86|x64|amd64|latest|stable|release", re.I)
+
+
+def _noted(rec):
+    """Everything that appeared while an installer ran, as its record has it: {kind: [paths]}, without the caches that
+    the desktop writes itself (mimeinfo.cache)."""
+    out = {}
+    for part in (rec.get("created"), rec.get("others")):
+        for k, xs in (part.items() if isinstance(part, dict) else ()):
+            out.setdefault(k, []).extend(x for x in xs if isinstance(x, str) and not x.endswith(".cache"))
+    return out
+
+
+def leads_into(path, main, places):
+    """The link or menu entry at path leads to main (a program's folder, or its only file): a link to something in it, or a
+    .desktop file that starts a program of it or gives one of its files to java, sh… (what is not there any more too)."""
+    if os.path.islink(path):
+        return _under(os.path.realpath(path), os.path.realpath(main))
+    if not path.endswith(".desktop"):
+        return False
+    e = _desktop_group(path) or {}
+    if e.get("Type", "Application") != "Application" or not e.get("Exec"):
+        return False
+    prog = exec_program(e["Exec"], places.home)
+    if prog and (_under(prog["written"], main) or _under(prog["real"], os.path.realpath(main))):
+        return True
+    if prog and _root_of(prog["written"], places):
+        return False  # another program, whatever it is given
+    return bool(re.search(r"(^|[\s\"'=:])" + re.escape(str(main)) + r"(?=[/\s\"']|$)", e["Exec"]))
+
+
+def _like_installer(path, rec):
+    """The folder or file has the name of the installer: Programa, from programa-2.1-linux.run."""
+    def letters(text):
+        return re.sub(r"[^a-z]", "", _GENERIC.sub(" ", _fold(text)))
+    mine = letters(re.sub(r"[-_ ]v?\d.*$", "", os.path.basename(path)))
+    return len(mine) >= 3 and any(mine in letters(os.path.splitext(os.path.basename(str(rec.get(k) or "")))[0])
+                                  for k in ("installer_name", "installer"))
+
+
+def _runs_something(folder):
+    """There is a program in the folder or one or two levels down: an uninstaller, or a file that can be run."""
+    if find_uninstaller(folder):
+        return True
+    seen = 0
+    for root, dirs, files in os.walk(folder):
+        if len(Path(root).relative_to(folder).parts) >= 2:
+            dirs[:] = []
+        for n in files:
+            seen += 1
+            x = os.path.join(root, n)
+            if os.path.isfile(x) and os.access(x, os.X_OK):
+                return True
+            if seen > 4000:
+                return False
+    return False
+
+
+def own_part(rec, places):
+    """Which of what appeared while an installer ran is the program's: (main, sure, others). main: its folder (or its only
+    file), None when it cannot be told; sure: {kind: [paths]} that go with it; others: the rest, which may be somebody's
+    work or another program that was being installed meanwhile, and is never taken away.
+
+    A new folder is the program's when a new menu entry or link leads to it, or when it has the name of the installer and
+    something to run (or an uninstaller). With more than one, the one that has the installer's name; else none. Looked at
+    each time, not only when it was noted: what is there now may be something else."""
+    new = _noted(rec)
+    keep = _protected(places)
+    folders = [x for k in ("home", "opt", "bin") for x in new.get(k, [])
+               if not os.path.basename(x).startswith(".") and os.path.normpath(x) not in keep
+               and (os.path.isdir(x) or not os.path.lexists(x)) and not os.path.islink(x)]
+    found = {}
+    for x in (y for k in POINTERS for y in new.get(k, []) if os.path.lexists(y)):
+        into = next((f for f in folders if leads_into(x, f, places)), None)
+        if into is None and x.endswith(".desktop") and not os.path.islink(x):  # deeper down, or a file on its own
+            e = read_desktop(x, [])
+            prog = exec_program(e["exec"], places.home) if e and not e["other"] else None
+            if prog and _root_of(prog["written"], places):
+                into = program_folder(os.path.dirname(prog["written"]), places)[0] or prog["written"]
+        if into is not None:
+            found[str(into)] = True
+    for f in folders:
+        if f not in found and os.path.isdir(f) and not _has_documents(f) and (
+                find_uninstaller(f) or _like_installer(f, rec) and _runs_something(f)):
+            found[f] = True
+    mains = list(found)
+    if len(mains) > 1:
+        mains = [f for f in mains if _like_installer(f, rec)]
+    main = mains[0] if len(mains) == 1 else None
+    sure, others = {}, {}
+    if main:
+        for k in ("home", "opt", *POINTERS):
+            sure[k] = [x for x in new.get(k, []) if x == main or k in POINTERS and leads_into(x, main, places)]
+        entries = [e for k in ("apps", "local_apps") for x in sure[k] for e in [read_desktop(x, [])] if e]
+        sure["icons"] = [x for x in _icon_files(entries, places) if x in set(new.get("icons", []))]
+        sure["mime"] = [x for x in _mime_files(entries, places) if x in set(new.get("mime", []))]
+    for k, xs in new.items():
+        others[k] = [x for x in xs if x not in set(sure.get(k, []))]
+    return main, {k: v for k, v in sure.items() if v}, {k: v for k, v in others.items() if v}
+
+
+def staying(rec, paths, places):
+    """What appeared while the installer ran, is still there and does not go with these paths, in the user's folder: it is
+    said, because it may be the program's too. The folders first, the icons last."""
+    if not rec:
+        return []
+    new = _noted(rec)
     out = []
-    for kind, paths in created.items():
-        for x in paths:
-            if kind == "home" and os.path.basename(x).startswith("."):
-                continue
-            if os.path.lexists(x):
+    for k in ("home", "desktop", "bin", "apps", "mime", "icons"):
+        for x in new.get(k, []):
+            if (x not in out and os.path.lexists(x) and safe_to_trash(x, places)
+                    and not any(_under(x, p) or _under(p, x) for p in paths)):
                 out.append(x)
     return out
 
 
-def _from_record(rec, places, langs, copies):
-    created = rec.get("created", {})
-    folders = [x for x in created.get("home", []) + created.get("opt", [])
-               if os.path.isdir(x) and not os.path.basename(x).startswith(".")]
-    apps = [x for x in created.get("apps", []) + created.get("local_apps", []) if os.path.isfile(x)]
-    if not folders and not apps:
+def _from_record(noted, places, langs, copies, used):
+    """The program of a record that was found no other way (it has no menu entry, or one that starts it with java…)."""
+    rec, main, sure, _others = noted
+    if not main or not _under(main, places.home) or not os.path.isdir(main):
         return None
     entries = []
-    for a in apps:
+    for a in sure.get("apps", []) + sure.get("local_apps", []):
         e = read_desktop(a, langs)
-        if e:
+        if e and not e["other"]:
             prog = exec_program(e["exec"], places.home)
             e["prog"] = prog["real"] if prog else ""
             e["prog_written"] = prog["written"] if prog else ""
             e["exists"] = bool(prog and prog["exists"])
             entries.append(e)
-    folder = folders[0] if folders else None
-    scope = "home" if (folder and _under(folder, places.home)) or (not folder and apps and _under(
-        apps[0], places.home)) else "system"
-    g = {"folder": folder, "scope": scope, "state": "ok", "entries": entries}
-    used = set()
-    p = _describe(g, places, copies, [rec], used)
-    if not entries:
-        p["name"] = rec.get("name") or p["name"]
-    return p
+    return _describe({"folder": main, "scope": "home", "state": "ok", "entries": entries}, places, copies, [noted], set(),
+                     used)
 
 
 # ------------------------------------------------------------------ sizes
@@ -930,10 +1046,49 @@ def compare(before, after):
     """What appeared between two snapshots: {kind: [paths]}, only the kinds with something."""
     out = {}
     for k, v in after.items():
-        new = sorted(set(v) - set(before.get(k, [])))
+        if k not in before:  # not looked at before: it cannot be told what is new
+            continue
+        new = sorted(set(v) - set(before[k]))
         if new:
             out[k] = new
     return out
+
+
+def ended_at(status):
+    """When the installer ended: the time of the file where the terminal wrote its exit code; None when there is none."""
+    try:
+        return os.stat(status).st_mtime
+    except OSError:
+        return None
+
+
+def there_by(before, after, started, ended):
+    """The picture `after` without what is new and came later than `ended`: Zypp Desk was closed when the installer ended,
+    and what was made since then is not the installer's. Something older whose folder has changed since counts by its birth
+    (stat %W); when that is not known, it does not count. ended None: nothing new counts."""
+    new = compare(before, after)
+    late = {x for xs in new.values() for x in xs}
+    if ended is not None:
+        ask = []
+        for x in sorted(late):
+            try:
+                if os.lstat(x).st_ctime <= ended + 2:
+                    late.discard(x)
+                else:
+                    ask.append(x)
+            except OSError:
+                continue
+        for i in range(0, len(ask), 200):
+            chunk = ask[i:i + 200]
+            try:
+                p = subprocess.run(["stat", "--printf", "%W\\n", "--", *chunk], capture_output=True, text=True, env=ENV_C,
+                                   timeout=60)
+            except (OSError, subprocess.SubprocessError):
+                break
+            births = p.stdout.split()
+            if p.returncode == 0 and len(births) == len(chunk):
+                late -= {x for x, w in zip(chunk, births) if w.isdigit() and started - 600 <= int(w) <= ended + 2 and int(w)}
+    return {k: [x for x in xs if x not in late] for k, xs in after.items()}
 
 
 def _slug(text):
@@ -941,22 +1096,21 @@ def _slug(text):
     return s[:48].strip("-") or "installer"
 
 
-def make_record(info, before, after, code, started, langs=None):
-    """The record of one run of an installer: what it was, how it ended and what it created."""
-    created = compare(before, after)
-    name = ""
-    for a in created.get("apps", []) + created.get("local_apps", []):
-        e = read_desktop(a, lang_keys() if langs is None else langs) if a.endswith(".desktop") else None
+def make_record(info, before, after, code, started, langs=None, places=None):
+    """The record of one run of an installer: what it was, how it ended, what it created ("created": what is surely the
+    program's, own_part) and what else appeared meanwhile ("others": never taken away, only named)."""
+    rec = {"id": f"{int(started)}-{_slug(info.get('name', ''))}", "name": "", "installer": info.get("path", ""),
+           "installer_name": info.get("name", ""), "command": " ".join(info.get("argv") or []),
+           "workdir": info.get("workdir", ""), "started": int(started), "finished": int(time.time()),
+           "exit_code": code, "created": compare(before, after)}
+    main, rec["created"], rec["others"] = own_part(rec, places or default_places())
+    for a in rec["created"].get("apps", []) + rec["created"].get("local_apps", []):
+        e = read_desktop(a, lang_keys() if langs is None else langs)
         if e and not e["hidden"]:
-            name = e["name"]
+            rec["name"] = e["name"]
             break
-    if not name:
-        tops = [x for x in created.get("home", []) + created.get("opt", []) if not os.path.basename(x).startswith(".")]
-        name = os.path.basename(tops[0]) if tops else info.get("name", "")
-    return {"id": f"{int(started)}-{_slug(info.get('name', ''))}", "name": name, "installer": info.get("path", ""),
-            "installer_name": info.get("name", ""), "command": " ".join(info.get("argv") or []),
-            "workdir": info.get("workdir", ""), "started": int(started), "finished": int(time.time()),
-            "exit_code": code, "created": created}
+    rec["name"] = rec["name"] or (os.path.basename(main) if main else info.get("name", ""))
+    return rec
 
 
 def add_record(places, rec):
@@ -978,9 +1132,10 @@ def drop_pending(places, pid):
 
 
 def prune_manifest(places):
-    """Forget the installs of which nothing is left (their program was removed)."""
+    """Forget the installs of which nothing is left (their program was removed), or of which nothing can be said to be the
+    program's."""
     data = load_manifest(places)
-    keep = [r for r in data["installed"] if _record_paths(r, places)]
+    keep = [r for r in data["installed"] if any(os.path.lexists(x) for xs in own_part(r, places)[1].values() for x in xs)]
     if len(keep) != len(data["installed"]):
         data["installed"] = keep
         save_manifest(places, data)

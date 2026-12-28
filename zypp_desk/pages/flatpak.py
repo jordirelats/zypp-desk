@@ -15,9 +15,9 @@ from ..tasks import run_async
 from ..txqueue import Action, flatpak_installation, installation_label
 from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, muted
 from .markbar import amp, flash_queued, prepares_line
+from ..style import GREEN, ORANGE, RED
 
 FLATHUB = ("flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
-ORANGE = "#f67400"
 NAME_FITS = 22  # a longer name in a button label: "the selected app" instead (the button would get too wide)
 
 
@@ -460,9 +460,9 @@ class FlatpakPage(Page):
             waiting = self._update_key(r) in self.updates
             text, color = "", None
             if state == "flatpak-uninstall":
-                text, color = _("Will be uninstalled"), "#da4453"
+                text, color = _("Will be uninstalled"), RED
             elif state == "flatpak-update" and waiting:
-                text, color = _("Will be updated"), "#27ae60"
+                text, color = _("Will be updated"), GREEN
             elif waiting:
                 # the theme's link colour: a fixed blue is hard to read on a dark background
                 text, color = _("Update available"), self.palette().color(QPalette.ColorRole.Link).name()

@@ -118,7 +118,7 @@ def _visible(p):
 def _kind_of(path, p, places):
     if p.get("folder") and os.path.normpath(path) == os.path.normpath(p["folder"]):
         return "folder"
-    if p.get("cmd") and os.path.normpath(path) == os.path.normpath(p["cmd"]):
+    if path in [os.path.normpath(x) for x in (p.get("cmd"), *([] if p.get("folder") else p.get("progs", []))) if x]:
         return "command"
     if any(os.path.normpath(path) == os.path.normpath(w["path"]) for w in p.get("with", [])):
         return "with"
@@ -127,6 +127,22 @@ def _kind_of(path, p, places):
         if d is not None and scripts.under(path, d):
             return kind
     return "other"
+
+
+def left_alone(rec, paths, places):
+    """What else appeared while the installer ran and does not go with the program, in words ('' when nothing did)."""
+    files = scripts.staying(rec, paths, places)
+    if not files:
+        return ""
+    return _("This also appeared while the installer ran, but it may be yours or another program's, so Zypp Desk leaves it "
+             "where it is: {files}.").format(files=_some([scripts.home_short(x, places.home) for x in files]))
+
+
+def _some(names, limit=6):
+    if len(names) <= limit + 1:
+        return ", ".join(names)
+    rest = len(names) - limit
+    return ngettext("{list} and {n} more", "{list} and {n} more", rest).format(list=", ".join(names[:limit]), n=rest)
 
 
 def trash_items(p, paths, places, size=None):
@@ -241,6 +257,7 @@ def uninstall_question(p, argv, paths, places, size=None, terminal=True):
     buttons = [("no", _("Not yet"), False)]
     if paths:
         cmds.append((_("Move it to the trash instead:"), trash_commands(paths, places)))
+        means = " ".join(x for x in (means, left_alone(p.get("recorded"), paths, places)) if x)
         buttons.append(("trash", _("Move it to the trash instead"), False))
     buttons.append(("run", _("Run its uninstaller"), True))
     return _("Uninstall {name}?").format(name=p["name"]), dict(
@@ -262,6 +279,7 @@ def trash_question(p, paths, places, size=None):
         means = _("it has no uninstaller of its own, so Zypp Desk moves it to the trash, as you, without the "
                   "administrator password. Nothing is deleted for good: you can bring it all back from the trash. "
                   "Files you made with it and saved elsewhere are not touched.")
+    means = " ".join(x for x in (means, left_alone(p.get("recorded"), paths, places)) if x)
     return title, dict(
         help_topic="expert",
         icon_name="user-trash-full|user-trash", items=trash_items(p, paths, places, size), means=means,
@@ -934,7 +952,7 @@ class ScriptsPage(Page):
         self.running = {"kind": "install", "status": p.get("status", ""), "started": time.monotonic() - 60,
                         "wall": p.get("started") or time.time(), "program": None, "info": p.get("info") or {},
                         "before": p.get("before") or {}, "proc": None, "pid": p.get("pid"), "id": p.get("id"),
-                        "waiting": not p.get("pid")}
+                        "waiting": not p.get("pid"), "resumed": True}
         self.poller.start()
         self._show_banner()
         self._poll()
@@ -1013,8 +1031,12 @@ class ScriptsPage(Page):
 
     @staticmethod
     def _record(places, r, code):
-        after = scripts.snapshot(places)
-        rec = scripts.make_record(r.get("info") or {}, r.get("before") or {}, after, code, r.get("wall") or 0)
+        before, after = r.get("before") or {}, scripts.snapshot(places)
+        if r.get("resumed"):  # Zypp Desk was closed meanwhile: what came after the installer's end is not its own
+            ended = scripts.ended_at(r["status"])
+            r["unseen"] = ended is None and bool(scripts.compare(before, after))
+            after = scripts.there_by(before, after, r.get("wall") or 0, ended)
+        rec = scripts.make_record(r.get("info") or {}, before, after, code, r.get("wall") or 0, places=places)
         if rec["created"]:
             scripts.add_record(places, rec)
         scripts.drop_pending(places, r["id"])
@@ -1043,7 +1065,10 @@ class ScriptsPage(Page):
             parts.append(ngettext("Zypp Desk noted {n} thing it created ({what}): it can remove it later.",
                                   "Zypp Desk noted {n} things it created ({what}): it can remove them later.", n)
                          .format(n=n, what=", ".join(what) or "…"))
-        else:
+        elif r.get("unseen"):
+            parts.append(_("Zypp Desk was closed while the installer ran, so it has not noted what it created."))
+        elif not rec["others"]:
             parts.append(_("Nothing new appeared in your folder, the menu or /opt."))
-        self._say(" ".join(parts), "ok" if finished and not code and created else "warn")
+        parts.append(left_alone(rec, [x for xs in created.values() for x in xs], self.places))
+        self._say(" ".join(x for x in parts if x), "ok" if finished and not code and created else "warn")
         self.reload()

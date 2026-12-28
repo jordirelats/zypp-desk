@@ -8,7 +8,7 @@ It is the same whether the run ended well, failed half way or was stopped.
 
 Some packages have several versions installed at once (the kernel and its modules: zypp.conf's "multiversion").
 So the lists keep every installed version, and a version that came or went is "installed" or "removed"; only a
-package with exactly one version before and after is "changed" (an update). A new kernel next to the others is
+package with exactly one version before and after is "changed" (an update), also when its architecture changed too. A new kernel next to the others is
 "installed", and a kernel taken away by purge-kernels is "removed".
 
 Undoing an operation is the opposite, through the queue (and so through its simulation): put back what it
@@ -31,7 +31,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import backend, host
+from . import backend, host, webkeep
 
 KEEP = 50  # operations kept; the oldest go
 # zypper subcommands that install, remove or update packages: a run with one of them is recorded. "verify" may
@@ -172,9 +172,28 @@ def diff(before, after):
             continue
         removed += [[name, evr, arch] for evr in gone]
         installed += [[name, evr, arch] for evr in came]
+    several = {name for name in {n for n, _a in [*old_v, *new_v]}
+               if any(sum(len(v) for (n, _a), v in lst.items() if n == name) > 1 for lst in (old_v, new_v))} \
+        if removed and installed else set()
+    removed, installed, moved = _other_architecture(removed, installed, several)
+    changed += moved
     for lst in (removed, installed, changed):
         lst.sort(key=lambda x: (x[0], x[-1], x[1:-1]))
     return dict(removed=removed, installed=installed, changed=changed)
+
+
+def _other_architecture(removed, installed, but=()):
+    """(removed, installed, changed) once a package that went in one architecture and came in another one (x86_64 → noarch,
+    when a new version has nothing compiled any more) is what it is: the same package, changed. but: the names of which
+    several were installed at once, that are left as they are."""
+    gone, came = {}, {}
+    for lst, where in ((removed, gone), (installed, came)):
+        for name, evr, arch in lst:
+            where.setdefault(name, []).append((evr, arch))
+    same = {n for n in gone.keys() & came.keys() if n not in but and len(gone[n]) == len(came[n]) == 1
+            and gone[n][0][1] != came[n][0][1]}
+    return ([x for x in removed if x[0] not in same], [x for x in installed if x[0] not in same],
+            [[n, gone[n][0][0], came[n][0][0], came[n][0][1]] for n in sorted(same)])
 
 
 def empty(d):
@@ -220,23 +239,32 @@ def mark_undone(op_id, undo_id):
     try:
         op = json.loads(f.read_text(encoding="utf-8"))
         op["undone_by"] = undo_id
-        f.write_text(json.dumps(op, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp = f.with_name(f".{op_id}.tmp")
+        tmp.write_text(json.dumps(op, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(f)
     except (OSError, ValueError):
         pass
 
 
+MANY = 10  # above this many names, zypper is asked for its whole list: 1.7 s, where 300 names one by one take 50
+
+
 def available_versions(names):
     """{name: {"epoch:version-release" or "version-release", ...}} the enabled repositories have (one zypper
-    search, as the user)."""
-    names = sorted(set(names))
+    search, as the user). Not what our own folder of the programs from the web has (webkeep.py): it is only what is
+    installed, so what has just been removed is still in zypper's list, and not there any more."""
+    names = set(names)
     if not names:
         return {}
-    root, _code = backend.xml(["search", "--details", "--match-exact", "-t", "package", "--", *names])
+    one_by_one = ["--match-exact"] if len(names) <= MANY else []
+    root, _code = backend.xml(["search", "--details", *one_by_one, "-t", "package",
+                               *(["--", *sorted(names)] if one_by_one else [])])
     out = {}
     if root is None:
         return out
+    ours = webkeep.repo_names()
     for s in root.iter("solvable"):
-        if s.get("repository") in ("@System", "(System Packages)"):
+        if s.get("name") not in names or s.get("repository") in ("@System", "(System Packages)", *ours):
             continue
         out.setdefault(s.get("name", ""), set()).add(s.get("edition", ""))
     return out
@@ -269,6 +297,11 @@ def undo_plan(op):
     now = versions(snapshot() or {})
     have = {name for name, _arch in now}  # the names installed now, in any version and architecture
     removed, installed, changed = op.get("removed", []), op.get("installed", []), op.get("changed", [])
+    removed, installed, moved = _other_architecture(removed, installed)  # (an operation kept by an older version)
+    changed = [*changed, *moved]
+    there = {}  # {name: its versions installed now, in any architecture}
+    for (name, _arch), evrs in now.items():
+        there.setdefault(name, set()).update(evrs)
     names = [r[0] for r in removed] + [c[0] for c in changed]
     avail = available_versions(names)
     multi = multiversion_names() | {name for (name, _arch), evrs in now.items() if len(evrs) > 1}
@@ -290,6 +323,7 @@ def undo_plan(op):
             plan["reinstall"].append(name)
         else:
             plan["cannot"].append([name, "gone"])  # no repository has it: a file it came from may still
+    before = {r[0] for r in removed}  # what you had already is never taken away, whatever came in its place
     for name, evr, arch in installed:
         cur = now.get((name, arch), set())
         if name in multi and cur:
@@ -300,12 +334,12 @@ def undo_plan(op):
                 plan["remove_exact"].append([name, evr, arch])
             else:
                 plan["cannot"].append([name, "last version"])
-        elif name in have:
+        elif name in have and name not in before:
             plan["remove"].append(name)
         else:
             plan["nothing_to_do"].append(name)
     for name, old, new, arch in changed:
-        cur = now.get((name, arch), set())
+        cur = now.get((name, arch), set()) if name in multi else there.get(name, set())
         if name not in have:
             plan["cannot"].append([name, "removed since"])
         elif name in multi and new in cur:
@@ -330,7 +364,26 @@ def undo_plan(op):
             plan["downgrade"].append([name, plain_evr(old)])
         else:
             plan["cannot"].append([name, "old version gone"])
+    _keep_what_is_needed(plan)
     return plan
+
+
+def _keep_what_is_needed(plan):
+    """What the change installed is not removed when something that stays needs it: a library that came with the new version
+    of a program that cannot go back (an update of Tumbleweed: the repositories have the new versions only). Removing it
+    would take that program away too."""
+    if not plan["remove"]:
+        return
+    who = backend.needed_by(plan["remove"])
+    going, back = set(plan["remove"]), {d[0] for d in plan["downgrade"]}
+    stays = set()
+    while True:  # (what stays keeps what it needs in its turn)
+        more = {n for n in going - stays if set(who.get(n, ())) - (going - stays) - back}
+        if not more:
+            break
+        stays |= more
+    plan["remove"] = [n for n in plan["remove"] if n not in stays]
+    plan["cannot"] += [[n, "needed"] for n in sorted(stays)]
 
 
 def short_names(names, n=3):

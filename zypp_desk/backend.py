@@ -30,6 +30,11 @@ ENV_C = dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE="C")
 # zypper exit codes that are not errors (see "man zypper", EXIT CODES).
 OK_CODES = {0, 100, 101, 102, 103, 106, 107}
 EXIT_NO_MATCH = 104
+EXIT_NO_REPOS = 6  # there is no repository at all
+
+
+class NoRepositories(Exception):
+    """There is no repository on (or none at all): zypper answers "no updates", and nobody can know."""
 
 
 class ZypperError(Exception):
@@ -59,7 +64,9 @@ def check_answered(p):
 
 def run_c(args, timeout=600, check=False):
     with ZYPPER_SLOTS:
-        p = host.run(["zypper", *args], capture_output=True, text=True, env=ENV_C, timeout=timeout)
+        # errors="replace": zypper copies what a .repo file says, and somebody else's may have an accent in Latin-1
+        p = host.run(["zypper", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", env=ENV_C,
+                     timeout=timeout)
     if check and p.returncode not in OK_CODES:
         raise ZypperError((p.stderr or p.stdout).strip() or _("zypper exited with code {code}.").format(code=p.returncode))
     return p
@@ -245,6 +252,11 @@ def search(term="", *, kind="package", status="all", repo=None, descriptions=Fal
         d["versions"].append(v)
         if v["status"] == "installed":
             d["installed"] = v
+    if any(not d["installed"] for d in found.values()):  # a program from the web just removed: its file is not there
+        from . import webkeep
+        ours = webkeep.repo_names()
+        found = {k: d for k, d in found.items()
+                 if d["installed"] or not d["versions"] or not {v["repo"] for v in d["versions"]} <= ours}
     for d in found.values():
         d["best"] = best_version(d["versions"])
         # A newer edition somewhere is not enough (another vendor, a beta that conflicts…):
@@ -262,9 +274,11 @@ def special_list(which, repo=None, repos=True):
         cols = [c.strip() for c in line.split("|")]
         if len(cols) < 5 or cols[0] in ("S", "") and cols[2] in ("Name", ""):
             continue
-        if set(cols[0]) <= {"-", "+"}:
+        if cols[0] and set(cols[0]) <= {"-", "+"}:  # (the first column of one you do not have is empty)
             continue
         st, rep, name, ed, arch = cols[:5]
+        if st.startswith("i") and which in ("recommended", "suggested"):
+            continue  # these two lists are of what you could add
         d = found.setdefault(name, dict(name=name, kind="package", summary="", status="", versions=[],
                                         installed=None))
         v = dict(edition=ed, arch=arch, repo=rep, status="installed" if st.startswith("i") else "not-installed")
@@ -438,7 +452,7 @@ def signature_of(name):
 # ------------------------------------------------------------------ repositories, services, locks, locales
 
 def repos():
-    root, _ = xml(["repos"])
+    root, _ = xml(["repos"], allow=(EXIT_NO_MATCH, EXIT_NO_REPOS))
     out = []
     for r in root.iter("repo"):
         d = dict(alias=r.get("alias"), name=r.get("name") or r.get("alias"), type=r.get("type", ""),
@@ -466,7 +480,7 @@ def _add_repo_file_fields(repo_list):
             continue  # cannot be read: ConfigParser.read() leaves such a file out too
         cp = configparser.ConfigParser(interpolation=None, strict=False)
         try:
-            cp.read_string(decoded(texts[f]), source=f)
+            cp.read_string(decoded(texts[f], errors="replace"), source=f)
         except (configparser.Error, OSError):
             continue
         for name in cp.sections():
@@ -571,7 +585,7 @@ def repo_names():
             continue
         cp = configparser.ConfigParser(interpolation=None, strict=False)
         try:
-            cp.read_string(decoded(texts[f]), source=f)
+            cp.read_string(decoded(texts[f], errors="replace"), source=f)
         except (configparser.Error, OSError, UnicodeDecodeError):
             continue
         for alias in cp.sections():
@@ -584,7 +598,9 @@ def repo_names():
 def list_updates():
     """The updates waiting (zypper list-updates): repo is the alias of the repository; repo_name and repo_url what
     its .repo file says of it."""
-    root, _ = xml(["list-updates"])
+    root, code = xml(["list-updates"], allow=(EXIT_NO_MATCH, EXIT_NO_REPOS))
+    if root.find(".//update") is None and (code == EXIT_NO_REPOS or not any(r["enabled"] for r in repos())):
+        raise NoRepositories(_("no repository is enabled, so there is no way to know whether there are updates (Sources)"))
     out = [dict(name=u.get("name"), edition=u.get("edition"), old=u.get("edition-old", ""),
                 arch=u.get("arch"), repo=(u.find("source").get("alias") if u.find("source") is not None else ""))
            for u in root.iter("update")]
@@ -744,7 +760,8 @@ def processes_using_deleted_files():
         if len(cols) >= 5 and cols[0].isdigit():
             procs.append(dict(pid=cols[0], user=cols[3], command=cols[4], service=cols[5] if len(cols) > 5 else ""))
     core = "No core libraries or services have been updated" not in p.stdout
-    return dict(processes=procs, core_updated=core, text=p.stdout)
+    # as the user zypper sees only the user's own programs, and says so: "Not running as root… might be incomplete"
+    return dict(processes=procs, core_updated=core, text=p.stdout, partial="ot running as root" in p.stdout + (p.stderr or ""))
 
 
 # ------------------------------------------------------------------ retracted packages (Packages › Lists)

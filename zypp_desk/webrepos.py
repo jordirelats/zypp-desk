@@ -64,12 +64,13 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zlib
 from html.parser import HTMLParser
+from http.client import HTTPException
 from pathlib import Path
 
 from . import host, keys, online
 from .backend import ENV_C, vercmp
 from .i18n import _
-from .websources import USER_AGENT, https_open
+from .websources import USER_AGENT, absolute, https_open, page_links
 
 VENDOR = "vendor"
 ARCH = platform.machine() or "x86_64"  # this computer's; _arch() is the one of the computer the window looks after
@@ -186,6 +187,13 @@ def _file_name(final, headers):
     return "" if name in (".", "..") else name
 
 
+def _as_browser(url):
+    """The address with what a browser would encode itself (a space, an accent) encoded; ValueError when it is not one."""
+    p = urllib.parse.urlsplit(url)
+    return p._replace(path=urllib.parse.quote(p.path, safe="/%:@!$&'()*+,;=~"),
+                      query=urllib.parse.quote(p.query, safe="/%:@!$&'()*+,;=~?[]")).geturl()
+
+
 def _open(url, limit, headers=None, page=False, meta=None):
     """(body, final address); at most limit + 1 bytes are read. page: the address is a page to read, and a
     file to download (_not_a_page, or a start with NUL bytes) ends with NotAPage before more is read. meta (a
@@ -197,8 +205,8 @@ def _open(url, limit, headers=None, page=False, meta=None):
     _check_cancel()
     if _out_of_time():
         raise Error(_("there was no time left to check it"))
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
     try:
+        req = urllib.request.Request(_as_browser(url), headers={"User-Agent": USER_AGENT, **(headers or {})})
         with https_open(req, timeout=TIMEOUT) as r:
             final = r.geturl()
             chain = list(getattr(req, "redirect_dict", {}) or {})  # urllib notes each redirect there, in order
@@ -226,7 +234,7 @@ def _open(url, limit, headers=None, page=False, meta=None):
                 raise NotAPage(final, _file_name(final, r.headers), chain)
     except urllib.error.HTTPError as e:
         raise Error(_("The site answered with an error ({code}).").format(code=e.code)) from e
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+    except (urllib.error.URLError, OSError, ValueError, HTTPException) as e:
         raise Error(_("Could not reach the site: {reason}").format(reason=getattr(e, "reason", e))) from e
     return body, final
 
@@ -568,12 +576,12 @@ def _read_page(url):
         p.feed(text)
     except Exception:  # a broken page: what was read so far
         pass
-    links = [(urllib.parse.urljoin(final, h), t) for h, t in p.links]
+    links = [(absolute(final, h), t) for h, t in p.links]
     # an address written in the HTML has its & written as &amp;, and one in a script's JSON its / as \/ and its &
     # as \u0026 (Bitwarden's download buttons for Linux are only there)
     raw = text.replace("\\/", "/").replace("\\u0026", "&")
-    out = _Links(links + [(html.unescape(h), "") for h in re.findall(_URL, raw)])
-    from .websources import page_links
+    links += [(absolute(final, html.unescape(h)), "") for h in re.findall(_URL, raw)]
+    out = _Links((h, t) for h, t in links if h)
     out.hrefs = frozenset(u.split("#", 1)[0] for u in page_links(text, final))
     return final, "".join(p.text), out
 

@@ -367,6 +367,7 @@ class ImportDialog(question.Question):
             self.body_lay.addWidget(question.box("error", _("Zypp Desk could not compare the file with this "
                                                             "computer: {error}").format(error=str(err) or
                                                                                         type(err).__name__)))
+            self.refit()
             return
         if plan["routine"]:  # only zypper, flatpak and fwupdmgr: a routine that runs anything else is left out
             from .. import routine
@@ -384,12 +385,22 @@ class ImportDialog(question.Question):
         self._fill()
 
     def _chosen_packages(self):
-        """The chosen packages that can still be installed: those of a repository left out cannot."""
-        p = self.plan
-        new = {r["alias"] for r in p["repos"]}
-        out = [x for x in p["packages"] if (x["name"] in self.sel_pkgs or (x.get("for_flatpak") and self.sel_fp))
-               and (not x["repo"] or x["repo"] not in new or x["repo"] in self.sel_repos)]
-        return out
+        """The chosen packages that can still be installed: those only a repository left out has cannot."""
+        return [x for x in self.plan["packages"]
+                if (x["name"] in self.sel_pkgs or (x.get("for_flatpak") and self.sel_fp))
+                and (not x["repo"] or x["repo"] in self.sel_repos or x.get("here"))]
+
+    def _target(self, x):
+        """What zypper is asked for: 'alias:name' for a package that must come from where it was."""
+        if x["repo"] and x["repo"] not in self.sel_repos:
+            return x["name"]
+        if x.get("own") and any(a in self.sel_repos for a in self.plan["rivals"]):
+            return x["own"]
+        return x["target"]
+
+    def _moved(self, x):
+        """It came from another repository there, and here it will not."""
+        return bool(x.get("moved") or (x["repo"] and x["repo"] not in self.sel_repos))
 
     @staticmethod
     def _risk_words(r):
@@ -478,10 +489,19 @@ class ImportDialog(question.Question):
             detail = (ngettext("{names} and {n} more", "{names} and {n} more", rest).format(
                 names=", ".join(names), n=_num(rest)) if rest > 0 else
                       ", ".join(names)) if n else _("None chosen.")
-            if any(x["repo"] for x in pkgs):
+            if any(x["repo"] in self.sel_repos for x in pkgs if x["repo"]):
                 detail += "\n" + _("Some come from a repository added now: zypper reads it first, when you press "
                                    "“Do it now…” (Simulate leaves them out).")
-            more = sorted(x["name"] + (f"  ({x['title']})" if x["title"] else "") for x in pkgs)
+            moved = [x["title"] or x["name"] for x in pkgs if self._moved(x)]
+            if moved:
+                detail += "\n" + ngettext(
+                    "{list} came from a repository that will not be here: it is installed from another one, maybe in "
+                    "another version.",
+                    "{n} came from repositories that will not be here ({list}): they are installed from others, maybe in "
+                    "other versions.", len(moved)).format(n=_num(len(moved)), list=", ".join(moved[:6]) + (
+                        " …" if len(moved) > 6 else ""))
+            more = sorted(x["name"] + (f"  ({x['title']})" if x["title"] else "")
+                          + ("  " + _("(from another repository)") if self._moved(x) else "") for x in pkgs)
             lay.addWidget(question.item("package-install|system-software-install", ngettext(
                 "Install {n} package", "Install {n} packages", n).format(n=_num(n)), detail, more or None,
                 right=self._choose_button(_("Choose the packages…"), _("Tick or untick the packages to prepare"),
@@ -601,7 +621,7 @@ class ImportDialog(question.Question):
                 "now…”.")))
         self._label_queue(total)
         if self.isVisible():
-            self._fit()
+            self.refit()  # in the next cycle: the rows are not measured yet
 
     def _label_queue(self, total):
         """“Prepare the 312 changes” (the changes it adds, _queue_count), with “…” when the question about
@@ -862,7 +882,7 @@ class ImportDialog(question.Question):
                 opts["repo"] = lk["repo"]
             acts.append(Action("lock", lk["target"], **opts))
         for x in pkgs:
-            acts.append(Action("install", x["target"]))
+            acts.append(Action("install", self._target(x)))
         for c in p["locales"]:
             acts.append(Action("locale-add", c))
         for r in remotes:  # only when txqueue knows "flatpak-remote-add" (REMOTE_ADD)

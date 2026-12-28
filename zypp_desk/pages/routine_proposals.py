@@ -12,9 +12,9 @@ from PySide6.QtWidgets import (QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabe
 
 from .. import routine
 from ..i18n import _
-from ..style import BLUE, GREEN
+from ..style import BLUE_FILL, GREEN_FILL, GREY_FILL, ICON_GREEN
 from ..tasks import run_async
-from ..ui import FlowLayout, button, heading, hline, mono, muted
+from ..ui import FlowLayout, button, heading, hline, mono, muted, stop_only_if_it_scrolls
 
 
 def _plain(text, *, bold=False, small=False, color=None, wrap=True):
@@ -42,7 +42,7 @@ def _step_chip(n, title):
     num = QLabel(str(n))
     num.setAlignment(Qt.AlignmentFlag.AlignCenter)
     num.setFixedSize(18, 18)
-    num.setStyleSheet(f"background: {BLUE}; color: white; border-radius: 9px; font-size: 11px; font-weight: 700;")
+    num.setStyleSheet(f"background: {BLUE_FILL}; color: white; border-radius: 9px; font-size: 11px; font-weight: 700;")
     h.addWidget(num)
     h.addWidget(_plain(title, small=True, wrap=False))
     return w
@@ -68,7 +68,7 @@ class _Card(QFrame):
                "yours": _("The one you have")}.get(prop["tag"])
         if tag:
             pill = QLabel(tag)
-            color = GREEN if prop["tag"].startswith("suggested") else "#7f8c8d"
+            color = GREEN_FILL if prop["tag"].startswith("suggested") else GREY_FILL
             pill.setStyleSheet(f"background: {color}; color: white; border-radius: 9px; padding: 1px 8px; "
                                "font-size: 11px;")
             head.addWidget(pill)
@@ -80,7 +80,7 @@ class _Card(QFrame):
         wv.setContentsMargins(0, 2, 0, 2)
         wv.setSpacing(1)
         for w in prop["why"]:
-            wv.addWidget(_plain("✓ " + w, small=True, color="#2980b9"))
+            wv.addWidget(_plain("✓ " + w, small=True, color="palette(link)"))
         v.addWidget(self.why)
         chips = QWidget()
         flow = FlowLayout(chips, spacing=4)
@@ -104,7 +104,7 @@ class _Card(QFrame):
 
     def _mark(self, on):
         self.setStyleSheet("QFrame#propcard { border: 2px solid %s; border-radius: 12px; background: palette(base); }"
-                           % GREEN if on else
+                           % ICON_GREEN if on else
                            "QFrame#propcard { border: 1px solid rgba(127, 140, 141, 0.35); border-radius: 12px; "
                            "background: palette(base); }")
         self.why.setVisible(on and bool(self.prop["why"]))
@@ -140,6 +140,7 @@ class ProposalsDialog(QDialog):
         self.bv.addWidget(muted(_("Looking at this computer…")))
         self.bv.addStretch(1)
         self.scroll.setWidget(self.body)
+        stop_only_if_it_scrolls(self.scroll)
         lay.addWidget(self.scroll, 1)
         lay.addWidget(hline())
         foot = QHBoxLayout()

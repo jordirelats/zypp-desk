@@ -12,7 +12,6 @@ of web apps whose browser is gone (orphans). Nothing here needs root. No Qt.
 import configparser
 import os
 import re
-import shlex
 import shutil
 from pathlib import Path
 from urllib.parse import urlparse
@@ -46,10 +45,8 @@ def _read(path):
 
 
 def _exec_words(text):
-    try:
-        return shlex.split(re.sub(r"%[a-zA-Z]", "", text or ""))
-    except ValueError:
-        return (text or "").split()
+    from .appimages import _exec_words as words
+    return words(text or "")
 
 
 def _program_present(word):

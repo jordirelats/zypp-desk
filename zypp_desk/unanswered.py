@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""What went less than well in a change that zypper did all the same: the repositories that did not answer while it ran,
+and the scripts of packages that failed, from its own words.
+
+What zypper does without one of them: 'refresh' ends with exit code 4 and the rest are refreshed; 'install', 'update' and
+'patch' go on with the others and end with 106; 'dup' refuses to run (4), because without one of its repositories an update
+of the whole system could take away what comes from it. zypper names each one in a line of its own ("Skipping repository
+'X' because of the above error."), in the language it runs in. No Qt."""
+import re
+
+from .i18n import _
+
+EXIT_WITHOUT_SOME = 106  # it did its work without a repository that did not answer
+EXIT_SCRIPT_FAILED = 107  # everything is installed, but the script of a package failed
+_CODES = (4, EXIT_WITHOUT_SOME)
+_SKIPPING = "Skipping repository '%s' because of the above error."
+_NOT_REFRESHED = "Some of the repositories have not been refreshed because of an error."
+_REFUSES = ("Due to the treatment of orphaned packages dist-upgrade depends on a proper repository setup more than any other "
+            "command. It must not continue if enabled repositories fail to refresh. This may severely damage the system. "
+            "If a failing repository is actually not needed, it must be disabled.")
+_NO_HOST = re.compile(r"could not resolve host(?:name)?:?\s*'?([\w-]+(?:\.[\w-]+)+)", re.I)
+_SCRIPT = re.compile(r"%(?:pre|post|preun|postun|pretrans|posttrans|preuntrans|postuntrans|trigger\w*|filetrigger\w*|"
+                     r"transfiletrigger\w*)\(([^()\s]+)\)")
+_rx = {}
+
+
+def _line_rx(lang):
+    if lang not in _rx:
+        from .pages.workstrip import _zypper_catalog
+        words = {_SKIPPING, _zypper_catalog(lang).gettext(_SKIPPING)}
+        _rx[lang] = re.compile("|".join(r"^(?:.*?: )?" + r"['\"“”«»„]?(.+?)['\"“”«»„]?".join(
+            re.escape(re.sub(r"['\"“”«»„]$|^['\"“”«»„]", "", x)) for x in w.split("%s")) + r"\s*$"
+            for w in words if w.count("%s") == 1), re.M)
+    return _rx[lang]
+
+
+def in_text(text, lang=None):
+    """The names of the repositories that did not answer, as zypper writes them."""
+    from .i18n import user_lang
+    from .pages.workstrip import ANSI_RE
+    found = []
+    for m in _line_rx(lang if lang is not None else user_lang()).finditer(ANSI_RE.sub("", text or "")):
+        found.append(next(g for g in m.groups() if g).strip())
+    return list(dict.fromkeys(found))
+
+
+def says_the_same(line, names, lang=None):
+    """This line of zypper is only about them ("Repository 'X' is invalid.", "Some of the repositories have not been
+    refreshed…")."""
+    from .i18n import user_lang
+    from .pages.workstrip import _zypper_catalog
+    cat = _zypper_catalog(lang if lang is not None else user_lang())
+    return any(n in line for n in names) or any(
+        w in line for m in (_NOT_REFRESHED, "Could not refresh the repositories because of errors.") for w in (m, cat.gettext(m)))
+
+
+def in_steps(steps):
+    """The same, of these steps that have run: only the ones whose exit code says so are read. "": one that zypper has not
+    named."""
+    out = []
+    for st in steps:
+        if getattr(st, "program", "") == "zypper" and getattr(st, "code", None) in _CODES:
+            out += in_text(getattr(st, "output", ""), getattr(st, "lang", None)) or (
+                [""] if st.code == EXIT_WITHOUT_SOME else [])
+    return list(dict.fromkeys(out))
+
+
+def offline(text):
+    """No Internet connection: not even the address of one of openSUSE's servers, or of two different ones, could be
+    looked up (curl says it, always in English)."""
+    hosts = {h.lower().rstrip(".") for h in _NO_HOST.findall(text or "")}
+    return len(hosts) > 1 or any(h.endswith("opensuse.org") for h in hosts)
+
+
+def offline_in(steps):
+    return any(offline(getattr(st, "output", "")) for st in steps
+               if getattr(st, "program", "") == "zypper" and getattr(st, "code", None) not in (0, None))
+
+
+def dup_refused(text, lang=None):
+    """zypper said that an update of the whole system must not go on while a repository does not answer."""
+    from .i18n import user_lang
+    from .pages.workstrip import _zypper_catalog
+    said = " ".join((text or "").split())
+    return any(" ".join(w.split())[:60] in said for w in
+               (_REFUSES, _zypper_catalog(lang if lang is not None else user_lang()).gettext(_REFUSES)))
+
+
+def refused(st):
+    """The repositories because of which this dup did not run at all, or []."""
+    from .runner import zypper_subcommand
+    if getattr(st, "program", "") != "zypper" or getattr(st, "code", None) != 4 \
+            or zypper_subcommand(st.args) not in ("dup", "dist-upgrade"):
+        return []
+    return in_steps([st])
+
+
+def without_xml(messages):
+    """(the names, the messages that are not about them) of a simulation: [(kind, text)] of its <message>s."""
+    names = list(dict.fromkeys(n for _kind, t in messages for n in in_text(t, "C")))
+    if not names:
+        return [], messages
+    first = tuple(f"Repository '{n}' is invalid." for n in names)
+    return names, [(k, t) for k, t in messages if not t.startswith((*first, _NOT_REFRESHED)) and not in_text(t, "C")]
+
+
+# ------------------------------------------------------------------ in words
+def names_text(names):
+    from .pages.operations import names_text as join
+    return join([n for n in names if n])
+
+
+def no_answer(names):
+    if not any(names):
+        return _("A repository did not answer.")
+    return _("{names} did not answer.").format(names=names_text(names))
+
+
+def went_on(names):
+    """It was done without them: for the end of a change."""
+    if not any(names):
+        return _("A repository did not answer: what is new there will come with another update.")
+    return _("{names} did not answer: what is new there will come with another update.").format(names=names_text(names))
+
+
+def left_out(names):
+    """A simulation without them."""
+    return (_("{names} did not answer: this is what can be done without it.") if len(names) == 1 else
+            _("{names} did not answer: this is what can be done without them.")).format(names=names_text(names))
+
+
+def waits(names, no_internet=False):
+    """Nothing was done: an update of the whole system needs all of them."""
+    if no_internet:
+        return no_connection() + " " + _("Nothing has been installed.")
+    return _("{names} did not answer. An update of the whole computer needs every repository, so nothing has been "
+             "installed.").format(names=names_text(names)) + " " + todo()
+
+
+def no_connection():
+    return _("There seems to be no Internet connection: check the Wi-Fi or the cable, and try again.")
+
+
+def todo():
+    return _("Check the Internet connection and try again later. If it is always the same repository and it is not one "
+             "of openSUSE's, you can disable it in Sources.")
+
+
+def scripts_in(steps):
+    """The packages whose install script failed (exit code 107: everything is installed), from rpm's own lines
+    ("%post(kate-2-1.x86_64) scriptlet failed": the first word is the same in every language)."""
+    out = []
+    for st in steps:
+        if getattr(st, "program", "") == "zypper" and getattr(st, "code", None) == EXIT_SCRIPT_FAILED:
+            out += [m.rsplit("-", 2)[0] for m in _SCRIPT.findall(getattr(st, "output", "") or "")] or [""]
+    return list(dict.fromkeys(out))
+
+
+def scripts_text(names):
+    names = [n for n in names if n]
+    return (_("Everything is installed, but the script that sets up {names} afterwards reported an error.").format(
+        names=names_text(names)) if names else
+        _("Everything is installed, but the script that sets up a package afterwards reported an error.")) + " " + \
+        _("If the program does not work well, reinstall that package.")

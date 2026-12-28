@@ -8,7 +8,7 @@
 # /usr/libexec/zypp-desk on Tumbleweed, Slowroll and Leap 16, where runner.HELPER_PATHS looks first
 %define helperdir %{_libexecdir}/%{name}
 Name:           zypp-desk
-Version:        2.5.1
+Version:        2.5.2
 Release:        0
 Summary:        Every zypper feature in a window
 License:        GPL-3.0-or-later
@@ -159,6 +159,15 @@ done
 %postun
 # no restart on upgrade: a restarted oneshot would run zypper while the upgrade still holds the zypp lock
 %service_del_postun_without_restart %{name}-refresh.service %{name}-refresh.timer %{name}-check.service
+# without Zypp Desk nobody keeps the folder of "Programs from the web" as what is installed, and 'zypper dup' would go back
+# to its old files: that repository stays, disabled
+if [ "$1" -eq 0 ]; then
+  for f in %{_sysconfdir}/zypp/repos.d/*.repo; do
+    if grep -q '^baseurl=dir:.*/zypp-desk/web-programs/*$' "$f" 2>/dev/null; then
+      sed -i 's/^enabled=.*/enabled=0/' "$f" || :
+    fi
+  done
+fi
 
 %check
 # a version forgotten in one place: the window would warn that the helper is from another version

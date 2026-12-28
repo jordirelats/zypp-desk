@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QSi
 
 from .. import APP_ID, host
 from ..i18n import _, ngettext
-from ..style import BLUE, GREEN, ORANGE, RED
+from ..style import BLUE_DARK, BLUE_FILL, GREEN, GREEN_FILL, ORANGE
 from ..ui import discard, icon
 
 # (key, name, icon, its sections: the pages it holds, in order; Alt+n). The first is the start, and the search.
@@ -56,8 +56,10 @@ PLACE_STYLE = (
     " border: 1px solid rgba(29,153,243,0.85); }"
     "QAbstractButton#place[home=\"true\"]:pressed { background: rgba(29,153,243,0.26); }"
     # after the rules above, so that the place you are in shows the focus too
-    "QAbstractButton#place:focus { border: 2px solid palette(highlight); }")
-BADGE_STYLE = f"background: {GREEN}; color: white; border-radius: 9px; padding: 0px 6px; font-weight: 600;"
+    "QAbstractButton#place:focus { border: 2px solid palette(highlight); }"
+    # (the rule of the start page when you are in it has more in its selector: it would win over the one above)
+    "QAbstractButton#place[home=\"true\"][current=\"true\"]:focus { border: 2px solid palette(highlight); }")
+BADGE_STYLE = f"background: {GREEN_FILL}; color: white; border-radius: 9px; padding: 0px 6px; font-weight: 600;"
 NAV_STYLE = ("QToolButton { border: 1px solid rgba(127,140,141,0.35); border-radius: 6px; padding: 3px; }"
              "QToolButton:hover { background: rgba(39,174,96,0.10); }"
              "QToolButton:pressed { background: rgba(39,174,96,0.28); }"
@@ -509,10 +511,10 @@ SECTION_STYLE = ("QToolButton { border: 1px solid rgba(127,140,141,0.45); border
                  " background: palette(base); }"
                  "QToolButton:hover { background: rgba(29,153,243,0.10); }"
                  "QToolButton:pressed { background: rgba(29,153,243,0.26); }"
-                 "QToolButton:checked { background: #1d99f3; color: white; border-color: #1d99f3; }"
+                 f"QToolButton:checked {{ background: {BLUE_FILL}; color: white; border-color: {BLUE_FILL}; }}"
                  "QToolButton:disabled { color: palette(placeholder-text); }"
                  "QToolButton:focus { border: 2px solid palette(highlight); padding: 2px 11px; }"
-                 "QToolButton:checked:focus { border-color: #0a5c99; }")
+                 f"QToolButton:checked:focus {{ border-color: {BLUE_DARK}; }}")
 
 
 class Sections(QWidget):

@@ -27,10 +27,10 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFrame, QGridLa
                                QListWidget, QListWidgetItem, QPlainTextEdit, QScrollArea, QSplitter, QStyle,
                                QStyledItemDelegate, QVBoxLayout, QWidget)
 
-from .. import backend, bridge, localrpm, question, websources
+from .. import backend, bridge, distro, localrpm, question, websources
 from ..i18n import _, ngettext
 from ..runner import Step
-from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected
+from ..style import BLUE, GREEN, GREY, ORANGE, RED, as_icon, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
 from ..ui import button, error_box, heading, hline, icon, info_box, mono, muted, tip_text
@@ -38,7 +38,6 @@ from . import bridges as bridgeui
 from .repotools import personal_project_question
 from .websources import fmt_size, home_short, local_state, short_name
 
-GREY = "#7f8c8d"
 RPM_ICON = bridgeui.RPM_ICON
 ITEM_ROLE = Qt.ItemDataRole.UserRole
 MAX_PROVIDERS = 6
@@ -226,7 +225,7 @@ class _FileDelegate(QStyledItemDelegate):
             p.setBrush(row_hover())
             p.drawRoundedRect(r, 10, 10)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(color))
+        p.setBrush(QColor(as_icon(color)))
         p.drawEllipse(QRect(r.left() + 10, r.center().y() - 5, 10, 10))
         f = QFont(option.font)
         f.setBold(True)
@@ -754,8 +753,12 @@ class LocalRpmDialog(QDialog):
             from .keys import open_import_dialog
         except ImportError:
             info_box(self, _("Import a signing key"), _(
-                "This version of Zypp Desk cannot import a key from here yet. Import it in Signing keys → Import a "
-                "key…, with this address:") + "\n\n" + obs["key_url"])
+                "This version of Zypp Desk cannot import a key from here yet. Import it in Sources → ☰ → Import a signing "
+                "key…, with this address:") + "\n\n" + ((obs or {}).get("key_url") or ""))
+            return
+        if not obs or not (chk.get("key_matches") or chk.get("key_error")):
+            open_import_dialog(self.ctx, self)  # nobody has told where the key is: its three ways, empty
+            self.check_again(it)
             return
         # the fingerprint read from the project's repository, already compared with the key that signed the file:
         # the import window compares it again with the key it downloads
@@ -1092,8 +1095,8 @@ class LocalRpmDialog(QDialog):
                     buttons.append(self._import_button(it))
                 else:
                     text += " " + _("Get the key from the official web site of whoever made it, check its fingerprint "
-                                    "there and import it (Signing keys → Import a key…). Then press “Check the "
-                                    "signature again”.")
+                                    "there and import it with the button. Then press “Check the signature again”.")
+                    buttons.append(self._import_button(it, known=False))
                     if bridge.system_of(info)[0] == "fedora":
                         text += " " + _("Fedora publishes its keys, with their fingerprints, at {url}.").format(
                             url="https://fedoraproject.org/security/")
@@ -1113,10 +1116,10 @@ class LocalRpmDialog(QDialog):
             notes.append(_Note(BLUE, "dialog-information", _("You already have this version"), _(
                 "Version {version} is installed. Installing the file again would change nothing.").format(
                 version=info["evr"])))
-        if info["built_for"] and not any(x in info["built_for"] for x in ("Tumbleweed", "Factory")):
-            notes.append(_Note(ORANGE, "dialog-warning", _("Built for another system"), _(
+        if info["built_for"] and not distro.is_for_this(info["built_for"]):
+            notes.append(_Note(ORANGE, "dialog-warning", _("Built for another system"), distro.here(_(
                 "This file was built for {system}, not for Tumbleweed. It may not work, or it may need libraries "
-                "that Tumbleweed does not have.").format(system=info["built_for"].replace("_", " "))))
+                "that Tumbleweed does not have.")).format(system=info["built_for"].replace("_", " "))))
         if obs:
             notes += self._obs_notes(it)
         return notes
@@ -1125,12 +1128,13 @@ class LocalRpmDialog(QDialog):
         obs, chk = it["obs"], it.get("obs_check")
         project = obs["project"]
         if chk is None:
-            return [_Note(BLUE, "", "", _("This program comes from the project {project} of the openSUSE Build "
-                                          "Service. Looking for its repository for Tumbleweed…").format(
-                project=project))]
+            return [_Note(BLUE, "", "", distro.here(_(
+                "This program comes from the project {project} of the openSUSE Build "
+                "Service. Looking for its repository for Tumbleweed…")).format(project=project))]
         if chk.get("exists") is False:
-            return [_Note(BLUE, "", "", _("The project {project} has no repository for Tumbleweed now, so this "
-                                          "program cannot be kept up to date from there.").format(project=project))]
+            return [_Note(BLUE, "", "", distro.here(_(
+                "The project {project} has no repository for Tumbleweed now, so this "
+                "program cannot be kept up to date from there.")).format(project=project))]
         if chk.get("exists") is None:
             return [_Note(BLUE, "", "", _("The repository of {project} could not be reached ({error}).").format(
                 project=project, error=chk.get("error") or "?"))]
@@ -1155,8 +1159,14 @@ class LocalRpmDialog(QDialog):
                                                                                                   url=obs["url"]))
         return [_Note(BLUE, "", "", text, [add])]
 
-    def _import_button(self, it):
+    def _import_button(self, it, known=True):
+        """known: the address of the key is known (a project of the openSUSE Build Service)."""
         obs = it["obs"]
+        if not known:
+            b = button(_("Import a signing key…"), "document-import", lambda: self.import_key(it))
+            b.setToolTip(_("Get a key from a web address, a file or its fingerprint and look at it first. Its import is "
+                           "prepared in the bar at the bottom."))
+            return b
         b = button(_("Import the key of {project}…").format(project=obs["project"]), "document-import",
                    lambda: self.import_key(it))
         b.setToolTip(_("Opens the window to import the key that {project} publishes ({url}), where you compare its "

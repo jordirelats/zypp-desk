@@ -378,6 +378,21 @@ class Helper(unittest.TestCase):
         self.assertFalse(c.fresh(2000, 1000))  # the clock was set back
         self.assertFalse(c.fresh(None, 1000))
 
+    def test_check_now_answered(self):
+        """A refresh that no repository answered leaves their lists untouched: one may ask again at once."""
+        c = load("zypp_desk_check_now", os.path.join(TOP, "helper", "zypp-desk-check-now"))
+        with tempfile.TemporaryDirectory() as raw:
+            self.assertTrue(c.answered(1000, raw))  # no list at all: nothing to compare with
+            self.assertTrue(c.answered(1000, os.path.join(raw, "none")))
+            for name, rel, when in (("oss", "repodata/repomd.xml", 500), ("folder", "cookie", 600)):
+                path = os.path.join(raw, name, rel)
+                os.makedirs(os.path.dirname(path))
+                open(path, "w").close()
+                os.utime(path, (when, when))
+            self.assertFalse(c.answered(1000, raw))
+            os.utime(path, (1000, 1000))
+            self.assertTrue(c.answered(1000, raw))
+
     def test_check_now_stamp(self):
         """systemd unloads the unit after a good run: the start time is kept in a file of root's (here, of whoever
         runs the tests) and only read back from a safe folder, never through a link."""

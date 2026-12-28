@@ -16,6 +16,7 @@ from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, FlowLayout, Page, app_link, button, heading, icon, muted
 from .markbar import prepares_line
+from .programlist import keyboard_link
 
 
 class CardButton:
@@ -395,10 +396,10 @@ class HomePage(Page):
         move.setTextFormat(Qt.TextFormat.RichText)
         move.setWordWrap(True)
         move.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        move.setText(html.escape(_("Moving to another computer?")) + " " + " · ".join(
-            app_link(key, text) for key, text in
-            (("export", _("Save this computer's software…")), ("import", _("Open another computer's file…")))))
-        move.setTextInteractionFlags(LINKS)  # Tab reaches each link, Enter opens it
+        links = (("export", _("Save this computer's software…")), ("import", _("Open another computer's file…")))
+        move.setText(html.escape(_("Moving to another computer?")) + " " + " · ".join(app_link(*x) for x in links))
+        # Tab goes from one link to the other, Enter or Space opens it
+        keyboard_link(move, " ".join([_("Moving to another computer?"), *(text for _key, text in links)]))
         move.linkActivated.connect(self._move)
         lay.addWidget(move)
         self._search_room(lay, srow)
@@ -440,7 +441,7 @@ class HomePage(Page):
         self.above.setVisible(not on)
         self.below.setVisible(not on)
         self.search.setMaximumWidth(16777215 if on else 820)
-        self.search.set_hint(_("↑ ↓ to choose · Enter to do it · Esc to go back") if on else None)
+        self.search.set_hint(_("↑ ↓ to choose · Enter to open it · Esc to go back") if on else None)
 
     def clear_search(self):
         """Back to the start: the search empties and keeps the keyboard (the place “What do you want to do?”

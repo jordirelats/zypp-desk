@@ -416,12 +416,17 @@ class ConnectDialog(question.Question):
             self.where.setText(_("{name}, found on the home network").format(name=known))
         else:
             self.where.setText("")
-        self.cards["window"].detail.setText(_("The Zypp Desk of {computer}, in a window here, as if you were sitting at "
-                                              "it. It does everything. waypipe is needed on both computers.").format(
-            computer=name))
-        self.cards["ssh"].detail.setText(_("This window uses the zypper of {computer}. Lighter on a slow connection, "
-                                           "but “Programs from the web” and “Own installers” are "
-                                           "not there.").format(computer=name))
+        # (no name yet: "it", not "the other computer" as if it were one)
+        self.cards["window"].detail.setText(
+            _("The Zypp Desk of {computer}, in a window here, as if you were sitting at it. It does everything. waypipe is "
+              "needed on both computers.").format(computer=name) if a else
+            _("Its own Zypp Desk, in a window here, as if you were sitting at it. It does everything. waypipe is needed on "
+              "both computers."))
+        self.cards["ssh"].detail.setText(
+            _("This window uses the zypper of {computer}. Lighter on a slow connection, but “Programs from the web” and "
+              "“Own installers” are not there.").format(computer=name) if a else
+            _("This window uses the zypper of the other computer. Lighter on a slow connection, but “Programs from the "
+              "web” and “Own installers” are not there."))
         dest = remote.dest_of(u, a) if a else "user@computer"
         self.set_commands([(_("Open its window:"), [" ".join(remote.window_command(u, a or "computer")[:2]) + " "
                                                     + dest + " zypp-desk"]),

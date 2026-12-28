@@ -36,12 +36,11 @@ import time
 from . import backend, host, repostate
 from .i18n import _, ngettext
 from .settings import temp_locks_here
-from .style import BLUE, ORANGE, PURPLE
+from .style import BLUE, GREY, ORANGE, PURPLE
 from .txqueue import Action
 
 BEHIND, THIRDPARTY, LOCKED, GONE, OTHER = "behind", "thirdparty", "locked", "gone", "other"
 ORDER = (BEHIND, THIRDPARTY, LOCKED, GONE, OTHER)
-GREY = "#7f8c8d"
 # from how many problems the window starts with the groups instead of the problems one by one
 MANY = 4
 # Tumbleweed came out this long ago and a repository built on top of it has still not caught up: waiting a day

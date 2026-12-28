@@ -24,6 +24,7 @@ The list lives in ~/.config/zypp-desk/web-sources.json.
 """
 
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -55,6 +56,7 @@ MAX_RPM_IN_ZIP = 2 * 1024 * 1024 * 1024
 MAX_DOWNLOAD = 2 * 1024 * 1024 * 1024
 ARCH_RE = re.compile(r"x86[_-]64|amd64|aarch64|arm64|i[3-6]86|noarch", re.I)
 VERSION_RE = re.compile(r"\d+(?:[._]\d+)+")
+TAG_VERSION_RE = re.compile(r"(?:\d+(?:\.\d+)+|\d+(?:_\d+)+)(?:(?:a|b|rc|alpha|beta)\d+)?", re.I)
 # The patterns that choose the file: Python's re holds the whole program while it matches, so a pattern must be
 # one that cannot take long (usable_pattern; safe_pattern, stricter, for a pattern that comes from a file), and it
 # is only compared with names and links of a sane length.
@@ -422,13 +424,23 @@ def _links(page):
     return page_links(data.decode(charset, errors="replace"), base)
 
 
+def absolute(base, link):
+    """The absolute address of a link of a page, or None when it is not one (https://[name]/, https://host:PORT/)."""
+    try:
+        u = urllib.parse.urljoin(base, link)
+        urllib.parse.urlsplit(u).port  # looked at only when it is asked for
+    except ValueError:
+        return None
+    return u
+
+
 def page_links(text, base):
     """The absolute https links written as href="…" in the HTML text of a page at base, in order, once each: what a
     "page" source looks at (the authors' web sites only propose a page source for a link that is here)."""
     out, seen = [], set()
     for m in re.finditer(r"""href\s*=\s*["']([^"'<>\s]+)["']""", text, re.I):
-        u = urllib.parse.urljoin(base, m.group(1).replace("&amp;", "&"))
-        if u.startswith("https://") and u not in seen:
+        u = absolute(base, m.group(1).replace("&amp;", "&"))
+        if u and u.startswith("https://") and u not in seen:
             seen.add(u)
             out.append(u)
     return out
@@ -495,6 +507,34 @@ def _check_github(source):
         "size": asset.get("size") if asset else None,
         "sha256": digest.split(":", 1)[1] if digest.startswith("sha256:") else None,
     }
+
+
+def _file_version(source, found):
+    """The version of what GitHub offers, when its tag may say something else (v2.4.1.2_stable_2026-11-30, release-1.2.4):
+    the one inside the RPM, of which only the first bytes are read, once; else the one written in its name or in the tag."""
+    key = f"version:{source['package']}"
+    mark = [found.get("url"), found.get("sha256") or found.get("size")]
+    with _http_lock:
+        known = _http_cache().get(key)
+    if known and known.get("mark") == mark:
+        return known["data"]
+    if (found.get("url") or "").lower().endswith(".rpm"):
+        from . import webrepos
+        try:
+            info = webrepos.rpm_file(found["url"])
+        except webrepos.Error:
+            info = None
+        if info and info["name"] == source["package"]:
+            with _http_lock:
+                _save_http_cache(dict(_http_cache(), **{key: {"mark": mark, "data": info["version"]}}))
+            return info["version"]
+    if re.fullmatch(r"[\d.]+", found["version"]):
+        return found["version"]
+    if found.get("asset"):
+        m = TAG_VERSION_RE.search(ARCH_RE.sub("", found["asset"])) or TAG_VERSION_RE.search(found["version"])
+    else:  # no file for this computer: web-v2026.11 may be another program of the same project
+        m = TAG_VERSION_RE.match(found["version"])
+    return m.group(0).replace("_", ".") if m else found["version"]
 
 
 def _check_url(url, page=""):
@@ -566,7 +606,12 @@ def check(source, force=False):
     if found.get("manual"):
         found["newer"] = False
     elif found.get("version"):
-        newer = bool(inst_v and vercmp(found["version"], inst_v) > 0)
+        plain = re.fullmatch(r"[\d.]+", found["version"])
+        if kind == "github" and (not plain or (inst_v and vercmp(found["version"], inst_v) > 0)):
+            found["version"] = _file_version(source, found)
+        # had: what the page remembers when the file downloaded turns out to be the version that is installed
+        found["had"] = f"{found.get('tag') or found.get('url')} {inst}"
+        newer = bool(inst_v and vercmp(found["version"], inst_v) > 0 and found["had"] != source.get("seen"))
         # announced, but none of its files is for this computer: the authors often add them some minutes later (or
         # they changed its name). It cannot be installed, so it does not count as an update; the pages say it
         found["no_file"] = bool(not found.get("url") and (newer or not inst_v))
@@ -601,13 +646,21 @@ def download(source, found, progress=None, stop=None):
         raise
 
 
+def _cut_short():
+    return ValueError(_("The download was cut short: the file did not arrive whole, and it was deleted. Try again."))
+
+
 def _download(source, found, folder, final, part, progress, stop=None):
     h = hashlib.sha256()
     done = 0
     with _request(found["url"]) as r, open(part, "wb") as out:
-        total = int(r.headers.get("Content-Length") or found.get("size") or 0)
+        sent = int(r.headers.get("Content-Length") or 0)
+        total = sent or int(found.get("size") or 0)
         while True:
-            chunk = r.read(1 << 16)
+            try:
+                chunk = r.read(1 << 16)
+            except http.client.IncompleteRead as e:
+                raise _cut_short() from e
             if stop is not None and stop.is_set():
                 raise Stopped
             if not chunk:
@@ -619,6 +672,9 @@ def _download(source, found, folder, final, part, progress, stop=None):
                 raise ValueError(_("The file is bigger than 2 GiB: it was not downloaded."))
             if progress:
                 progress(done, total)
+    # (the size GitHub gives is the file's; the one of another web may be of the file that was there before)
+    if any(size and done != size for size in (sent, source.get("type", "github") == "github" and found.get("size"))):
+        raise _cut_short()
     digest = h.hexdigest()
     if found.get("sha256") and digest != found["sha256"]:
         part.unlink(missing_ok=True)
@@ -639,6 +695,10 @@ def _download(source, found, folder, final, part, progress, stop=None):
     part.replace(final)
     inst = installed_version(source["package"])
     sig, signer = signature_of_file(final, with_signer=True)
+    if sig == "bad" and rpm_on_file(["-K", "--nosignature"], final).returncode:
+        final.unlink(missing_ok=True)
+        from .localrpm import DAMAGED
+        raise ValueError(DAMAGED)
     return {"path": str(final), "sha256": digest, "sha256_checked": bool(found.get("sha256")),
             "file_sha256": sha256_of(final), "signature": sig, "signer": signer,
             "version": f"{head['version']}-{head['release']}",
@@ -806,20 +866,20 @@ _SIGNED_RE = re.compile(r"signature, key (?:ID |fingerprint: )(\w+): (OK|NOKEY)$
 
 
 def signature_of_file(path, with_signer=False):
-    """'verified', 'nokey:<key id>', 'bad' or 'unsigned' — from rpm -K. With with_signer, also the key id that
-    signed it (when rpm verified it), so that each source can remember its key."""
+    """'verified', 'nokey:<key id>', 'bad' (also a damaged file) or 'unsigned' — from rpm -K. With with_signer, also the
+    key id that signed it (when rpm verified it), so that each source can remember its key."""
     p = rpm_on_file(["-Kv"], path, text=True, errors="replace")
     # one line for each check, indented (the first line is the name of the file, not a check)
     checks = [ln.strip() for ln in (p.stdout + p.stderr).splitlines() if ln.startswith("    ")]
     sigs = [ln for ln in checks if "signature" in ln.lower()]
     said = [m for ln in sigs if (m := _SIGNED_RE.search(ln))]
     ok = [m for m in said if m.group(2) == "OK"]
+    broken = any(re.search(r": BAD\b", ln) for ln in checks)  # a signature, or the sums of a damaged file
     if p.returncode == 0 and ok and len(ok) == len(sigs):
         result, signer = "verified", ok[0].group(1).lower()
-    elif not any(ln.endswith("BAD") or ": BAD" in ln for ln in checks) and (
-            m := next((m for m in said if m.group(2) == "NOKEY"), None)):
+    elif not broken and (m := next((m for m in said if m.group(2) == "NOKEY"), None)):
         result, signer = "nokey:" + m.group(1), None
-    elif sigs:
+    elif sigs or broken:
         result, signer = "bad", None
     else:
         result, signer = "unsigned", None

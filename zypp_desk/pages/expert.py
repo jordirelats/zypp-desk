@@ -25,13 +25,13 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBox
                                QListWidgetItem, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import backend, question, zyppcmds
-from ..i18n import _, ngettext, user_lang
+from ..i18n import _, ngettext, pgettext, user_lang
 from ..runner import Step
 from ..style import GREEN, ORANGE, RED, ROW_HOVER_CSS, ROW_SELECTED_CSS
 from ..tasks import run_async
 from ..terminal import BG, FG
 from ..txqueue import Action, is_file_target
-from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, button, heading, mono
+from ..ui import CappedLabel, Card, FlowLayout, PAGE_MARGINS, Page, button, heading, mono
 
 TOGGLE = "__all__"  # the "All commands" row of the list
 
@@ -85,7 +85,7 @@ EFFECT_ICONS = {"packages": "system-software-install|package-x-generic", "source
 
 
 def group_title(key):
-    return {"packages": _("Packages"), "updates": _("Updates"), "search": _("Search"),
+    return {"packages": _("Packages"), "updates": _("Updates"), "search": pgettext("list", "Search"),
             "repositories": _("Repositories"), "services": _("Services"), "locks": _("Locks and languages"),
             "maintenance": _("Maintenance"), "other": _("Other")}.get(key, key)
 
@@ -278,7 +278,7 @@ def _fold(text, target):
 
 
 def _plain(text, *, muted=False, small=False, wrap=True, font=None, color=None):
-    lbl = QLabel(text)
+    lbl = CappedLabel(text)
     lbl.setTextFormat(Qt.TextFormat.PlainText)  # zypper's help has <TYPE>, names come from the network
     lbl.setWordWrap(wrap)
     if font is not None:
@@ -428,6 +428,9 @@ class ExpertPage(Page):
             if self.catalog is not None:
                 return  # keep the commands already shown
             self.list.clear()
+            it = QListWidgetItem(_("It could not be read."))
+            it.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.list.addItem(it)
             self._set_form(self._message_form(_("zypper's help could not be read: {error}").format(
                 error=err or "?"), color=RED))
             return
@@ -552,6 +555,8 @@ class ExpertPage(Page):
         self.arg_edit = self.repo_combo = None
         self.opt_widgets, self.glob_widgets = [], []
         w = QWidget()
+        w.setObjectName("expertform")
+        w.setStyleSheet("QWidget#expertform { background: transparent; }")
         v = QVBoxLayout(w)
         v.setContentsMargins(12, 8, 12, 8)
         v.addWidget(_plain(text, muted=color is None, color=color))
@@ -1005,7 +1010,7 @@ class ExpertPage(Page):
         if k == "repo-add":
             if len(args) != 2:
                 return None, _("A repository is prepared from its address and an alias (two words). A .repo file "
-                               "goes through the button {button} or the Repositories page.").format(button=run)
+                               "goes through the button {button} or the Sources page.").format(button=run)
             url, alias = args
             o = dict(url=url, name=names.get("--name") or alias, autorefresh=bool(names.get("--refresh")))
             if names.get("--disable"):
@@ -1134,7 +1139,7 @@ class ExpertPage(Page):
         from ..simulation import parse_dry_run, summary_lines
         if sim.code in (126, 127):
             return False  # the password was not given: nothing was simulated, nothing to ask
-        res = parse_dry_run(sim.output, source="zypper " + parsed.command.name)
+        res = parse_dry_run(sim.output, source="zypper " + parsed.command.name, code=sim.code)
         for line in summary_lines(res):
             self._terminal_note(line, "ok" if res["ok"] else "error")
         if not res["ok"]:

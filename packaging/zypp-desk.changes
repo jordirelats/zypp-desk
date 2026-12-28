@@ -1,4 +1,59 @@
 -------------------------------------------------------------------
+Mon Dec 28 21:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.5.2: a full review of the program: by hand, with the keyboard, the
+  mouse and a screen reader, and of the code
+  * "Undo…" no longer removes a program because an update had changed
+    its architecture, says when something still needs what it would
+    remove, and is quick after a large update
+  * Removing a program that came with its own installer only takes
+    what is surely the program's: its folder and the shortcuts, links
+    and icons that lead there. The rest stays, and it is named
+  * "Undo this change…" of a snapshot is not offered when the change
+    brought a kernel and the kernels are outside the snapshots
+    (systemd-boot, grub2-bls, a /boot of its own): the computer could
+    have started a kernel without its modules. It says what works
+  * The folder of "Programs from the web" is kept as what is installed
+    also when a version was changed outside Zypp Desk, never fills the
+    disk, and two users of a computer have one each. Without Zypp
+    Desk, or without its user, that repository is switched off
+  * A repository that does not answer: the page, the terminal and the
+    notice at the end say the same, and which one it is. The rest of
+    the update goes on; when zypper refuses to, it says why
+  * The exit codes of zypper: a failed script of a package, no
+    repository at all, or an error that says nothing are told as what
+    they are
+  * "Everything is up to date" is not said when Flatpak or a web site
+    did not answer, or when no repository is on
+  * Room on the disk: updating in more parts is offered with the same
+    sums before and after, and a full disk is explained as such
+  * Search: "edit photos" or "read pdf" find something, and so does
+    a word with a letter out of place. There are tasks to remove a
+    program, to free up space and to undo a change
+  * Programs: installing from "By repository" takes the version of
+    that repository; every list keeps its own ticks; only one window
+    asks at a time, about what is ticked then
+  * A repository from a service (openSUSE's own) says that zypper sets
+    its priority and refreshing again; a mirror of openSUSE is known
+    by its key; an address without a repository no longer "works"
+  * Moving to another computer asks for each package from the
+    repository it came from
+  * An .rpm of 32 bits is accepted where it runs, a file that arrives
+    cut short or damaged is not kept, and the search in the Build
+    Service and in COPR looks for this openSUSE, also Leap
+  * Keyboard: the focus stays when a button greys, so that Space
+    twice does not do something else; Enter does not close a window
+    without saying so; the programs, the choices and the windows have
+    names for a screen reader
+  * Mouse: a list no longer jumps back while it fills, a double click
+    on ✕ takes out one change, only the left button ticks, and the
+    "back" and "forward" buttons work
+  * Words of colour and greys are dark enough to read, in the light
+    and in the dark theme
+  * Settings that cannot be read are kept in a file apart, and it says
+    so, instead of starting anew in silence
+
+-------------------------------------------------------------------
 Mon Dec 28 18:45:22 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.5.1: an update no longer takes your own programs away unannounced

@@ -14,12 +14,11 @@ from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel
 
 from .. import mirrors, question
 from ..i18n import _, ngettext
-from ..style import GREEN, RED
+from ..style import GREEN, GREY, RED
 from ..tasks import run_async
 from ..ui import Card, button, icon, muted, tip_text
 from .zyppconf import Switch
 
-GREY = "#7f8c8d"
 
 
 def when_text(t):

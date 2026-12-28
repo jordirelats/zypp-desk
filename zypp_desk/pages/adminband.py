@@ -5,7 +5,7 @@ window says it too (MainWindow.setWindowTitle), and so does every question that 
 (question.password_row)."""
 
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtGui import QColor, QIcon, QPainter
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget
 
 from .. import adminsession
@@ -15,7 +15,8 @@ from ..ui import ElidedLabel, icon, white_pixmap
 
 FRAME = 5  # pixels of the red frame
 COVER_MS = 600  # after closing it: longer than a double click
-BUTTON = ("QPushButton { background: white; color: #a5281b; border: 1px solid white; border-radius: 6px;"
+ON_WHITE = "#a5281b"
+BUTTON = (f"QPushButton {{ background: white; color: {ON_WHITE}; border: 1px solid white; border-radius: 6px;"
           " padding: 4px 12px; font-weight: bold; }"
           "QPushButton:hover { background: #fdeceb; }"
           "QPushButton:focus { border: 2px solid #31363b; padding: 3px 11px; }"
@@ -44,7 +45,12 @@ class AdminBand(QFrame):
         h.addWidget(self.title)
         self.words = ElidedLabel("", self)
         h.addWidget(self.words, 1)
-        self.button = QPushButton(icon("object-locked", "lock"), _("Close root mode"), self)
+        self.button = QPushButton(_("Close root mode"), self)
+        # of the colour of its words: the button is white in every theme, and the icon of a dark theme too
+        lock = icon("object-locked", "lock")
+        pic = QIcon(white_pixmap(lock, 16, ON_WHITE))
+        pic.addPixmap(white_pixmap(lock, 16), QIcon.Mode.Disabled)
+        self.button.setIcon(pic)
         self.button.setStyleSheet(BUTTON)
         self.button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.button.clicked.connect(self._close)

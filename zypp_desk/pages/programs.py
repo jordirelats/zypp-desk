@@ -21,19 +21,19 @@ to pause, and only one runs at a time; the card asks zypper only once the select
 import html
 import time
 
-from PySide6.QtCore import QDateTime, QLocale, QPoint, QProcess, Qt, QTimer
+from PySide6.QtCore import QDateTime, QEvent, QLocale, QPoint, QProcess, Qt, QTimer
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem,
                                QMenu, QPushButton, QScrollArea, QToolButton, QVBoxLayout)
 
-from .. import (apps, appicons, backend, contextmenu, finished, flatpak, host, protect, repocontents, webapps,
+from .. import (apps, appicons, backend, contextmenu, finder, finished, flatpak, host, protect, repocontents, webapps,
                websources)
 from ..i18n import _, dots, ngettext
 from ..runner import Step
-from ..style import BLUE, GREEN, ORANGE
+from ..style import BLUE, GREEN, GREY, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, flatpak_installation, installation_label
-from ..ui import Card, Chip, ElidedLabel, PAGE_MARGINS, Page, RoomSplitter, announce, button, icon, rich_tip
+from ..ui import Card, Chip, ElidedLabel, PAGE_MARGINS, Page, RoomSplitter, announce, button, icon, rich_tip, see_through
 from .apps import matches
 from . import donow
 from .flatpak import INFO_ROWS, nice_size
@@ -46,9 +46,9 @@ from .updates import names_text
 from .programlist import (APP, HEAD, HINT, LINK, NAME_FITS, ONLINE, PKG, ROW_ROLE, CardAdapter, ProgramCard,
                           ProgramDelegate, ProgramList, speak)
 
-GREY = "#7f8c8d"
 MAX_REPO = 500  # packages of a repository shown at once (openSUSE has more than 50,000)
 MAX_PROGRAMS = 40  # programs shown for a search; "write more of the name" for the rest
+MAX_CLOSE = 8  # programs that are only nearly what was searched for
 ICONS_AT_ONCE = 400  # the icons of so many installed packages are looked for after a search (one rpm call)
 
 FILTERS = (("all", _("All")), ("apps", _("Applications")), ("packages", _("Packages")), ("flatpak", "Flatpak"),
@@ -101,7 +101,7 @@ def _read_updates():
     """The updates waiting: (zypper list-updates, flatpak's). Runs zypper and flatpak: call it in a thread."""
     try:
         rpm = backend.list_updates()
-    except backend.ZypperError:
+    except Exception:  # noqa: BLE001 (no repository is on, or zypper did not answer: Flatpak still counts)
         rpm = []
     try:
         fp = flatpak.updates() if flatpak.available() else []
@@ -145,6 +145,12 @@ class ProgramsPage(Page):
         self.rows = []
         self.marking = True  # the rows have a box (not in the lists that only show)
         self.marks = {}  # key (_mark_key) → what is ticked (_mark_info); a package's key is its name
+        self._marks_of = None  # the place they belong to (_place)
+        self._put_by = {}  # place → its ticks while another one shows: they come back with it
+        self._main = None  # what the main button of the ticked ones does ("install", "remove"), as you ticked them
+        self._text_before = ""  # the search, while a list shows
+        self._view = None  # what the list was last filled with (_view_key)
+        self._hold = None  # the row that stays chosen while the list is filled again (_key); None: the first one
         self._thinking = False  # the solver is working out what the ticked ones do
         self.desktop = {}  # installed package → its icon (appicons.desktop_icons)
         self._icons_asked = set()  # (asked once: a package without a .desktop file has none the next time either)
@@ -180,9 +186,10 @@ class ProgramsPage(Page):
         self.list.setFrameShape(QFrame.Shape.NoFrame)
         self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.list.setStyleSheet("QListWidget { background: palette(base); } QListWidget::item { border: none; }")
-        self.list.currentItemChanged.connect(lambda _c, _p: self._card_timer.start())
+        self.list.currentItemChanged.connect(lambda _c, _p: self._row_chosen())
         self.list.itemClicked.connect(self._clicked)
         self.list.itemActivated.connect(self._activated)
+        self.list.installEventFilter(self)  # (the keyboard leaves it: _hurry_card)
         self._last_click = (None, 0.0)
 
         left = Card(None, self)
@@ -213,6 +220,8 @@ class ProgramsPage(Page):
         self.card_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.card_scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # not a stop of Tab: the card's buttons are
         self.card_scroll.setWidget(self.card)
+        see_through(self.card_scroll)
+        self.card.scrolls_in(self.card_scroll)
         right.lay.addWidget(self.card_scroll, 1)
         right.setMinimumWidth(340)
 
@@ -342,10 +351,17 @@ class ProgramsPage(Page):
     def open_repo(self, r, name=""):
         """Every package of a repository in the list, enabled or not; the field above looks in it (for name)."""
         self.list_repo = r
-        self.term.blockSignals(True)
-        self.term.setText(name)
-        self.term.blockSignals(False)
+        self._put_text(name)
         self.open_list("repo")
+
+    def _put_text(self, text):
+        """The field for a list that opens: the search you had written comes back when you leave the list."""
+        if self.list_key is None:
+            self._text_before = self.term.text()
+        self._search_timer.stop()
+        self.term.blockSignals(True)
+        self.term.setText(text)
+        self.term.blockSignals(False)
 
     def _build_more(self):
         """"More ▾": what the pages of before did that has no place on this one (Discover by theme, Flatpak runtimes
@@ -480,6 +496,7 @@ class ProgramsPage(Page):
             text = _("Search in: name + {n}").format(n=n)
         self.opts_btn.setText(text)
         chosen = [_("Name (always)")] + [self.opts[k].text() for k in on] + extra
+        self.opts_btn.setAccessibleDescription(", ".join(chosen) + ".")  # (it would read the HTML of the tooltip)
         self.opts_btn.setToolTip(rich_tip(_("Where and how the search looks"), ", ".join(chosen) + ".",
                                           notes=[_("Changing an option looks again at once.")]))
 
@@ -511,10 +528,11 @@ class ProgramsPage(Page):
                 run_async(apps.web_updates, on_done=self._web_updates_loaded)
         if self.catalogue is not None:
             run_async(apps.installed_names, on_done=self._names_loaded)
+        # the same list or search again: what was just installed or removed shows as it is (what there was stays until
+        # the answer comes: the rows do not go and come back)
         if self.list_key and self.list_key != "updates":
-            self.open_list(self.list_key)
+            self._read_list()
         elif self.term.text().strip():
-            self.results_key = None  # the same search again: what was just installed or removed shows as it is
             self._start_search(now=True)
         self._look_marks()
         self._fill()
@@ -547,7 +565,9 @@ class ProgramsPage(Page):
                 self.chips["all"].setChecked(True)  # (leaves the list)
             elif now != self.list_repo:
                 self.list_repo = now
-                self.open_list("repo")
+                if not now["enabled"]:
+                    self.marks.clear()  # nothing can be installed from it now
+                self._read_list()
         self.list.viewport().update()
 
     def _locks_loaded(self, res, err):
@@ -611,6 +631,22 @@ class ProgramsPage(Page):
             self._queue_redraw()  # (what is installed: the rows and the card)
 
     # ------------------------------------------------------------ the filters, the lists
+    def _place(self):
+        """Where the ticks belong: the search and the programs you have (None), a list, or a repository."""
+        return ("repo", self.list_repo["alias"]) if self.list_key == "repo" else self.list_key
+
+    def _change_marks(self):
+        """Another place shows: its own ticks, the ones it had when you left it."""
+        place = self._place()
+        if place == self._marks_of:
+            return
+        self._shown_key = self._shown_obj = None  # (the card of the same package may say something else here)
+        if self.marks:
+            self._put_by[self._marks_of] = self.marks
+        self.marks, self._marks_of = self._put_by.pop(place, {}), place
+        self._main = None
+        self._look_marks()  # what has been installed or removed meanwhile is done
+
     def _filter_chosen(self, key):
         self.filter = key
         if self.list_key:
@@ -621,11 +657,19 @@ class ProgramsPage(Page):
             self._show_placeholder()
             self._mark_filter()
             self.marking = True
-            self.marks.clear()
+            self._change_marks()
+            text, self._text_before = self._text_before, ""
+            if text and not self.term.text():
+                self.term.setText(text)  # the search there was
+            elif self.term.text().strip():  # what was written for a repository: now everywhere
+                self._search_timer.start()
         self._fill()
 
     def open_list(self, key):
-        """One of "More lists ▾" in the list (only shows; the boxes tick several to do the same with them)."""
+        """One of "More lists ▾" in the list (only shows; the boxes tick several to do the same with them). The text
+        of the search is put away meanwhile: it does not look in these lists (it does in a repository's)."""
+        if key != "repo":
+            self._put_text("")
         self.list_key = key
         if key == "repo":
             self.lists_btn.setText(_("More lists") + " ▾")
@@ -637,9 +681,15 @@ class ProgramsPage(Page):
             self.repo_btn.setText(_("By repository") + " ▾")
         self._mark_filter()
         self._show_placeholder()
-        self.marks.clear()
-        self.marking = key != "updates"  # (that list is not for updating: Updates is)
+        self._change_marks()
+        self._view = None
         self.list_results, self.list_error, self.list_needed = None, "", {}
+        self._read_list()
+
+    def _read_list(self):
+        """Asks for what the list shows (again after a change: what it showed stays until the answer comes)."""
+        key = self.list_key
+        self.marking = key != "updates"  # (that list is not for updating: Updates is)
         self.list_id += 1
         lid = self.list_id
         self.repo_when = None
@@ -676,6 +726,9 @@ class ProgramsPage(Page):
             return
         self.list_results = res or []
         self.list_error = str(err)[:200] if err else ""
+        if not err:  # what is not in it any more loses its tick
+            here = {self._key_of(d["kind"], d["name"]) for d in self.list_results}
+            self._drop_marks([k for k in self.marks if k not in here])
         self._want_icons(self.list_results)
         if key == "orphaned" and self.list_results:
             # "orphaned" only means that no repository has it any more: something installed may still need it
@@ -715,6 +768,7 @@ class ProgramsPage(Page):
         if self.filter not in ("all", "apps", "packages") or self.list_key:
             self.chips["all"].setChecked(True)
         self.term.setText(text)
+        self._view = None  # (from the top, also when it is the search there was)
         self._fill()
         if text:
             self._start_search(now=True)
@@ -939,10 +993,22 @@ class ProgramsPage(Page):
                 rows.append(dict(t=HEAD, text=_("Packages"), count=None))
                 rows.append(dict(t=HINT, text=_("Searching the packages of your repositories…") if len(term) >= 2
                                  else _("Write one more letter, or press Enter, to search the packages.")))
+            if not any(r["t"] in (APP, PKG) for r in rows) and self.catalogue is not None:
+                rows += self._close_rows(term)
         rows.append(dict(t=ONLINE, title=_("Also online: {term}").format(term=term),
                          line=_("OBS, Fedora COPR, Flathub and the web sites of the authors, with what is good and "
                                 "not so good about each place")))
         return rows
+
+    def _close_rows(self, term):
+        """Nothing has all the words: the programs of the catalogues that have some of them, or nearly."""
+        found = [p["entry"] for p in finder.close_programs(self.ctx, term, limit=MAX_CLOSE, cat=self.catalogue_raw)]
+        status = self._status()
+        found = [a for a in found if self._wanted(a) and (
+            status == "all" or (status == "installed") == bool(self._installed_app(a)))]
+        names = [a["name"].lower() for a in found]
+        return [dict(t=HEAD, text=_("Perhaps you are looking for"), count=len(found))] * bool(found) + [
+            dict(t=APP, a=a, dup=a["kind"] == "flatpak" and names.count(a["name"].lower()) > 1) for a in found]
 
     def _repo_rows(self):
         what = self.list_repo["name"]
@@ -1016,16 +1082,106 @@ class ProgramsPage(Page):
         it = self.list.currentItem()
         return self.row(it.data(ROW_ROLE)) if it is not None else None
 
+    @staticmethod
+    def _which(key):
+        """The program or the package of a key (_key): installing it changes its row (it is not one of the catalogue any
+        more, or it is a program now), but it is still that one."""
+        return key and ("package" if key[1] == "rpm" else key[1], key[2])
+
+    def _coming(self):
+        """Whether some of the rows of what is searched for (or of the list) have not come yet."""
+        if self.list_key:
+            return self.list_key != "updates" and self.list_results is None
+        if self.installed is None:
+            return True
+        term = self.term.text().strip()
+        if not term:
+            return False
+        return self.catalogue_loading or self._searching is not None or (
+            self.filter in ("all", "packages") and len(term) >= 2 and self.results_key != self._search_key())
+
+    def _row_chosen(self):
+        """You chose another row: it stays chosen while the list is filled again. Its card comes when the selection
+        stops moving; until then the buttons there are of the row before, and a click on them does nothing."""
+        e = self._current_entry()
+        if e is not None and e["t"] in (APP, PKG):
+            self._hold = self._key(e)
+        self._ask_card()
+
+    def _ask_card(self):
+        e = self._current_entry()
+        if e is not None and self._key(e) != self._shown_key:
+            self.card.btn_box.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._card_timer.start()
+
+    def _hurry_card(self):
+        """The card of the row chosen, now: a click on the row, or the keyboard going on to the card."""
+        if self._card_timer.isActive():
+            self._card_timer.stop()
+            self._show_current()
+
+    def eventFilter(self, obj, ev):
+        if obj is getattr(self, "list", None) and ev.type() == QEvent.Type.FocusOut:
+            self._hurry_card()
+        return super().eventFilter(obj, ev)
+
+    def focus_rows(self):
+        """The keyboard to the row chosen."""
+        self.list.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _where(self):
+        """The rows in sight, from the top: [(key, where its top is)]; [] when the list is at its top."""
+        if not self.list.verticalScrollBar().value():
+            return []
+        out, h = [], self.list.viewport().height()
+        first = self.list.itemAt(QPoint(8, 0))
+        for i in range(max(0, self.list.row(first) if first is not None else 0), self.list.count()):
+            it = self.list.item(i)
+            top = self.list.visualItemRect(it).top()
+            if top > h:
+                break
+            e = self.row(it.data(ROW_ROLE))
+            if e and self._key(e) is not None:
+                out.append((self._key(e), top))
+        return out
+
+    def _back_to(self, where, value):
+        """The same rows in sight as before (_where)."""
+        bar = self.list.verticalScrollBar()
+        self.list.doItemsLayout()
+        at = {}
+        for i, e in enumerate(self.rows):
+            at.setdefault(self._which(self._key(e)), i)
+        for key, top in where:
+            i = at.get(self._which(key))
+            if i is not None:
+                bar.setValue(bar.value() + self.list.visualItemRect(self.list.item(i)).top() - top)
+                return
+        bar.setValue(value)
+
+    def _in_sight(self, it):
+        return it is not None and self.list.viewport().rect().intersects(self.list.visualItemRect(it))
+
     def _fill(self):
+        """Builds the rows again. In the same search or list, the row chosen, what is in sight and the keyboard stay as
+        they were, as long as the program is still there; a new one begins at the top, with its first row chosen."""
         self._fill_timer.stop()
-        cur = self._current_entry()
-        keep = self._key(cur) if cur else self._shown_key
+        view = (self._place(), self.term.text().strip())
+        new, filtered = self._view is None or view != self._view[:2], (*view, self.filter) != self._view
+        self._view = (*view, self.filter)
+        where, value = ([], 0) if new else (self._where(), self.list.verticalScrollBar().value())
+        seen = self._in_sight(self.list.currentItem())
+        was = [k for k in map(self._key, self.rows) if k is not None]
+        if new:
+            self._hold = None
+        keep = self._hold
         self.rows = self._build_rows()
         self.list.setUpdatesEnabled(False)
         self.list.blockSignals(True)
+        self.list.setAutoScroll(False)  # (choosing a row would scroll to it, now or when the page shows)
         try:
             self.list.clear()
-            pick = first = None
+            pick = first = near = None
             for i, e in enumerate(self.rows):
                 it = QListWidgetItem()
                 it.setData(ROW_ROLE, i)
@@ -1040,6 +1196,8 @@ class ProgramsPage(Page):
                     first = first or it
                     if keep is not None and self._key(e) == keep:
                         pick = it
+                    elif near is None and keep is not None and self._which(self._key(e)) == self._which(keep):
+                        near = it
                     it.setText(title)  # (typing on the list finds a row; screen readers read it)
                 elif t in (ONLINE, LINK):
                     it.setFlags(Qt.ItemFlag.ItemIsEnabled)
@@ -1049,17 +1207,33 @@ class ProgramsPage(Page):
                     it.setFlags(Qt.ItemFlag.NoItemFlags)
                     it.setText(e.get("text") or "")  # a group title: read by screen readers
                 self.list.addItem(it)
+            pick = pick or near
+            coming = self._coming()
+            gone = keep is not None and pick is None and not coming
+            if gone and not filtered and keep in was:  # it is not there any more: the one that took its place
+                now = [i for i, e in enumerate(self.rows) if self._key(e) is not None]
+                pick = self.list.item(now[min(was.index(keep), len(now) - 1)]) if now else None
+            # (while the rest of the rows come, the row you chose may be one of them: no other is chosen meanwhile)
+            target = pick or (first if keep is None or gone else None)
+            if target is not None:
+                self.list.setCurrentItem(target)
+                if not coming:
+                    self._hold = self._key(self.row(target.data(ROW_ROLE)))
+            if filtered and pick is None:
+                where, value = [], 0
+            self._back_to(where, value)
+            if pick is not None and (seen or filtered) and not self._in_sight(pick):
+                self.list.scrollToItem(pick)
         finally:
+            self.list.setAutoScroll(True)
             self.list.blockSignals(False)
             self.list.setUpdatesEnabled(True)
-        target = pick or first
         if target is not None:
-            self.list.setCurrentItem(target)
-            if pick is not None:
-                self.list.scrollToItem(pick)
-            self._card_timer.start()
-        else:
-            self._shown_key = self._shown_obj = None
+            if gone and self.card.isAncestorOf(QApplication.focusWidget() or self):
+                self.focus_rows()  # the buttons of the card are of another program now
+            self._ask_card()
+        elif keep is None or gone:
+            self._hold = self._shown_key = self._shown_obj = None
             self.card.clear(_("Choose a program from the list."))
         self._show_info()
         self._show_marking()
@@ -1181,13 +1355,25 @@ class ProgramsPage(Page):
         kind = origin_kind(r) if r is not None else "repo"
         return ("openSUSE" if kind == "opensuse" else name), origin_color(kind)
 
+    def _taken(self, d):
+        """The version zypper would install: of the repository with the lowest priority number, then the newest one."""
+        def order(v):
+            try:
+                return int((self.repos.get(v["repo"]) or {}).get("priority") or 99)
+            except ValueError:
+                return 99
+        there = [v for v in d.get("versions") or () if v["status"] != "installed" and v["repo"] in self.repos]
+        first = min(map(order, there), default=0)
+        return backend.best_version([v for v in there if order(v) == first]) or d.get("best") or next(
+            iter(d.get("versions") or ()), None)
+
     def row_pill(self, e):
         t = e["t"]
         if t == PKG and self.list_key == "repo":
             return None  # (all of them are from it)
         if t == PKG:
             d = e["d"]
-            ref = d.get("installed") or d.get("best") or (d["versions"][0] if d.get("versions") else None)
+            ref = d.get("installed") or self._taken(d)
             return self.repo_pill(ref["repo"] if ref else "")
         if t != APP:
             return None
@@ -1312,8 +1498,11 @@ class ProgramsPage(Page):
         comes from); of a Flatpak app also its remote and, when it is installed, its installation."""
         if e["t"] == PKG:
             d = e["d"]
-            return dict(name=d["name"], kind=d["kind"], installed=bool(d.get("installed")), title=d["name"], app=False,
+            info = dict(name=d["name"], kind=d["kind"], installed=bool(d.get("installed")), title=d["name"], app=False,
                         source=self.list_repo["name"] if self.list_key == "repo" else (self.row_pill(e) or ("",))[0])
+            if self.list_key == "repo" and not info["installed"]:  # that one, not the one zypper would choose
+                info.update(alias=self.list_repo["alias"], edition=d["best"]["edition"])
+            return info
         a = e["a"]
         inst = self._installed_app(a)
         if a["kind"] == "flatpak":
@@ -1332,7 +1521,10 @@ class ProgramsPage(Page):
     def is_marked(self, e):
         return self._mark_key(e) in self.marks
 
-    def _marks_changed(self):
+    def _marks_changed(self, yours=True):
+        """yours: you ticked or unticked, so the main button may do something else from now on (_main)."""
+        if yours or not self.marks:
+            self._main = None
         self.list.viewport().update()
         self._show_marking()
 
@@ -1344,7 +1536,11 @@ class ProgramsPage(Page):
             self.marks[key] = self._mark_info(e)
         self._marks_changed()
         n = len(self.marks)
-        announce(self.list, ngettext("{n} marked", "{n} marked", n).format(n=n) if n else _("Nothing is ticked"))
+        announce(self.list, self._count_text() if n else _("Nothing is ticked"))
+
+    def _count_text(self):
+        n = len(self.marks)
+        return ngettext("{n} marked", "{n} marked", n).format(n=n)
 
     def _markable_rows(self):
         return [e for e in self.rows if self.markable(e)]
@@ -1389,7 +1585,7 @@ class ProgramsPage(Page):
         for k in gone:
             del self.marks[k]
         if gone:
-            self._marks_changed()
+            self._marks_changed(yours=False)
 
     def _drop_done_marks(self, results):
         """The same for the patterns and the rest that rpm does not know by their name: from a new search."""
@@ -1429,7 +1625,7 @@ class ProgramsPage(Page):
                                     else self.filter == "appimage" and not self.list_key):
                 line.off()
             elif line.hint(self._hint_texts(), self.list_key in LIST_WHAT and len(self._markable_rows()) > 1):
-                self.list.setFocus(Qt.FocusReason.OtherFocusReason)  # (the keyboard was on a button that is gone)
+                self.focus_rows()  # (the keyboard was on a button that is gone)
             return
         to_install, have, lockable, kept = self._ticked_groups()
         more = []
@@ -1448,6 +1644,13 @@ class ProgramsPage(Page):
         if lockable:
             more.append(("lock", self._mark_label("lock", lockable, n)[0], "object-locked",
                          self._mark_tip("lock", lockable)))
+        self._main = self._main or main
+        if main != self._main:
+            # what you ticked is done, and the rest would be the opposite ("Remove Kate…" where "Install the 2 not
+            # installed…" was, under the mouse): it waits in "More" until you tick or untick something
+            more.insert(0, (main, dots(self._mark_label(main, group or kept, n)[0]),
+                            "list-add" if main == "install" else "edit-delete",
+                            self._mark_tip(main, group) if group else _("It is protected: stop protecting it first.")))
         rows = self._markable_rows()
         more.append(None)
         if not all(self.is_marked(e) for e in rows):
@@ -1463,6 +1666,10 @@ class ProgramsPage(Page):
         else:  # only protected ones
             texts = [dots(x) for x in self._mark_label(main, kept, n)]
             tip = _("It is protected: stop protecting it first.")
+        if main != self._main:
+            if line.rest(self._count_text(), more):
+                self.focus_rows()
+            return
         line.ticked(main, texts, "list-add" if main == "install" else "edit-delete",
                     main == "install" and bool(group), tip, more, enabled=bool(group))
 
@@ -1488,6 +1695,8 @@ class ProgramsPage(Page):
 
     @staticmethod
     def _mark_target(d):
+        if d.get("alias"):
+            return f"{d['alias']}:{d['name']}"
         return d["name"] if d["kind"] in ("package", "flatpak") else f"{d['kind']}:{d['name']}"
 
     def _mark_tip(self, key, group):
@@ -1513,7 +1722,8 @@ class ProgramsPage(Page):
                 out.append(Action("flatpak-install" if key == "install" else "flatpak-uninstall", d["name"],
                                   installation=d["installation"] or "system", **opts))
             else:
-                out.append(Action(key, self._mark_target(d), package=d["name"]))
+                out.append(Action(key, self._mark_target(d), package=d["name"],
+                                  **(dict(edition=d["edition"]) if d.get("alias") else {})))
         return out
 
     def mark_action(self, key):
@@ -1545,14 +1755,13 @@ class ProgramsPage(Page):
     def _install_ticked(self):
         """The ticked ones that are not installed, at once: one window with everything, one question."""
         group = self._ticked_groups()[0]
-        asked = {k: d for k, d in self.marks.items() if d in group}
+        asked = self._asked(group)
         if not group:
             return
         if any(d["kind"] == "flatpak" for d in group):  # for whom: where its remote is
-            self.set_thinking(True)
-
             def known(remotes, _err):
-                self.set_thinking(False)
+                if not self._still("install", asked):
+                    return
                 where = {}
                 for r in remotes or []:
                     where.setdefault(r["name"], set()).add(r["installation"])
@@ -1560,20 +1769,37 @@ class ProgramsPage(Page):
                     if d["kind"] == "flatpak" and where.get(d["remote"]) == {"user"}:
                         d["installation"] = "user"
                 self._ask_install_ticked(group, asked)
-            run_async(flatpak.remotes, on_done=known)
+            donow.look_first(self.ctx, self, flatpak.remotes, known)
             return
         self._ask_install_ticked(group, asked)
 
+    def _asked(self, group):
+        """The ticks of these, as they are now."""
+        return {k: d for k, d in self.marks.items() if any(d is x for x in group)}
+
+    def _still(self, key, asked):
+        """Whether the window about these ticks (key: "install", "remove") is still for now when its figures come. It is
+        not when you have gone to another page; and when you have ticked or unticked meanwhile, it is about what is
+        ticked now: it is worked out again."""
+        if not self.isVisible():
+            return False
+        now = self._asked(self._ticked_groups()[0 if key == "install" else 1])
+        if list(now) == list(asked) and all(now[k] is asked[k] for k in now):
+            return True
+        QTimer.singleShot(0, lambda: self.mark_action(key))
+        return False
+
     def _ask_install_ticked(self, group, asked):
         actions = self._mark_actions("install", group)
-        donow.install(self.ctx, self, actions, group[0]["title"] if len(group) == 1 else None,
+        one = donow.full_name(group[0]["title"], group[0]["name"]) if len(group) == 1 else None
+        donow.install(self.ctx, self, actions, one,
                       group[0]["source"] if len(group) == 1 else "", app=group[0]["app"], several=group,
-                      then=lambda: self._drop_marks(list(asked), asked))
+                      then=lambda: self._drop_marks(list(asked), asked), still=lambda: self._still("install", asked))
 
     def _remove_ticked(self):
         """The ticked ones that you have, at once, after a window that says all that goes with them."""
         _new, group, _lock, kept = self._ticked_groups()
-        asked = {k: d for k, d in self.marks.items() if d in group}
+        asked = self._asked(group)
         if not group:
             return
 
@@ -1581,18 +1807,21 @@ class ProgramsPage(Page):
             self._drop_marks(list(asked), asked)
         if len(group) == 1 and group[0]["kind"] == "flatpak":
             d = group[0]
-            donow.uninstall_flatpak(self.ctx, self, d["name"], d["title"], d["installation"], False, then)
+            donow.uninstall_flatpak(self.ctx, self, d["name"], donow.full_name(d["title"], d["name"]),
+                                    d["installation"], False, then)
             return
         actions = self._mark_actions("remove", group)
         for a in actions:
             if a.kind == "remove":
                 a.opts["clean_deps"] = True
-        donow.remove_several(self.ctx, self, actions, group, [d["title"] for d in kept], then)
+        donow.remove_several(self.ctx, self, actions, group, [d["title"] for d in kept], then,
+                             still=lambda: self._still("remove", asked))
 
     # ------------------------------------------------------------ the card
     def _clicked(self, item):
         """A click on a link row ("Also online…", "and N more…"). The second click of a double click does nothing
         more."""
+        self._hurry_card()
         key = item.data(ROW_ROLE) if item is not None else None
         last, at = self._last_click
         if key is not None and key == last and time.monotonic() - at < QApplication.doubleClickInterval() / 1000:
@@ -1669,6 +1898,7 @@ class ProgramsPage(Page):
         self.card.prep_line.show()
 
     def _show_current(self, force=False):
+        self.card.btn_box.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
         e = self._current_entry()
         if e is None or e["t"] not in (APP, PKG):
             return
@@ -1697,10 +1927,14 @@ class ProgramsPage(Page):
             self.card_scroll.verticalScrollBar().setValue(0)  # another program: its card from the top
         self._shown_key, self._shown_obj = key, obj
         if e["t"] == PKG:
-            if self.list_key == "repo" and not self.list_repo["enabled"]:
-                self.card.show_package(e["d"], overrides=dict(here=e["d"]["best"]["edition"], **{
-                    "from": self.list_repo["name"]}))
-                self._card_of_disabled(e["d"])
+            if self.list_key == "repo" and not (self.list_repo["enabled"] and obj.get("installed")):
+                # what that repository has, which may not be what zypper would choose
+                r = self.list_repo
+                self.card.show_package(obj, overrides=dict(
+                    here=obj["best"]["edition"], alias=r["alias"] if r["enabled"] else "",
+                    reader=lambda name, _kind: repocontents.info(r, name), **{"from": r["name"]}))
+                if not r["enabled"]:
+                    self._card_of_disabled(obj)
             else:
                 self.card.show_package(e["d"])
         else:
@@ -1870,7 +2104,7 @@ class ProgramsPage(Page):
                 body += f"<p><i>{e(_('Loading…'))}</i></p>"
         if inst and self._fp_update(a):
             body += f"<p><b style='color:{GREEN}'>{e(_('An update is waiting.'))}</b></p>"
-        body += ABOUT + f"<p style='color:gray'>{e(_('Flatpak apps run isolated from the system and bring what they need with them; they take more space and are updated apart from zypper.'))}</p>"
+        body += ABOUT + f"<p style='color:{GREY}'>{e(_('Flatpak apps run isolated from the system and bring what they need with them; they take more space and are updated apart from zypper.'))}</p>"
         title = a["name"]
         summary = a.get("summary") or ""
         self.card.show_other(a, title, summary, self._apps_page().app_icon(a), body, tabs, self._flatpak_buttons(a),
@@ -1907,7 +2141,8 @@ class ProgramsPage(Page):
             m = QMenu(un)
             for text, data in ((_("Uninstall it, keep its data…"), False),
                                (_("Uninstall it and delete its data…"), True)):
-                m.addAction(text, lambda d=data: donow.uninstall_flatpak(self.ctx, self, app, name, installation, d))
+                m.addAction(text, lambda d=data: donow.uninstall_flatpak(
+                    self.ctx, self, app, donow.full_name(name, app), installation, d))
             un.setMenu(m)
             un.setProperty("asks", True)
             if self.is_protected(a):

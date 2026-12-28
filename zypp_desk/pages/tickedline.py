@@ -3,9 +3,10 @@
 
 - nothing ticked: a blue line that says what the boxes are for ("To install several, tick their boxes");
 - something ticked: a green one with one button, which does it at once after one question ("Install the 3 ticked…"), and
-  "More" with the rest (prepare it in the bar at the bottom, lock them, tick every row, untick them all).
+  "More" with the rest (prepare it in the bar at the bottom, lock them, tick every row, untick them all);
+- what you ticked is done and what is left is for the opposite: how many are ticked, and everything in "More".
 
-TickedLine only shows what the page says (hint(), ticked(), off()); on_action(key) is called with the key of what was
+TickedLine only shows what the page says (hint(), ticked(), rest(), off()); on_action(key) is called with the key of what was
 pressed."""
 
 from PySide6.QtCore import QSize, Qt
@@ -158,6 +159,17 @@ class TickedLine(QFrame):
             self.main.style().polish(self.main)
         self._show(self.main, self.more_btn)
         self._fit_more()
+
+    def rest(self, text, more):
+        """Still something ticked, but nothing to press by itself: how many, and "More". Whether the main button had the
+        keyboard."""
+        had = self.main.hasFocus()
+        self.main_key, self.more = None, list(more)
+        self._set_look("ticked")
+        self.label.set_texts([text])
+        self._show(self.label, self.more_btn)
+        self._fit_more()
+        return had
 
     def _fit_more(self):
         """"More" with its word, or only its icon when the line is narrow."""

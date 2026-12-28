@@ -22,17 +22,18 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton,
                                QScrollArea, QToolButton, QVBoxLayout)
 
-from .. import backend, contextmenu, flatpak, repocheck, websources, yumrepos
+from .. import backend, contextmenu, flatpak, repocheck, repoprio, websources, yumrepos
 from .. import keys as keyring
+from ..focuskeep import keep
 from ..i18n import _, ngettext
 from ..question import ask_change
 from ..runner import Step
-from ..style import BLUE, GREEN, ORANGE, RED, dot
+from ..style import BLUE, GREEN, ORANGE, RED, as_icon, dot
 from ..tasks import run_async
-from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, icon, muted
+from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, icon, muted, see_through, stop_only_if_it_scrolls
 from . import sources_data as sd
 from .repos import Checker, check_with_address, checked_as, health_text
-from .programlist import settling
+from .programlist import over_titles, settling
 from .sources_card import GREY, SourceCard
 from .sources_list import ROW_ROLE, SourceList
 
@@ -102,6 +103,8 @@ class SourcesPage(Page):
         self._refill.timeout.connect(self._fill)
         self._make_header()
         self._make_body()
+        # the card is made anew after each change, and "Check the addresses" greys while it checks
+        keep(self, *self.header_actions(), then=self._keyboard_home)
         ctx.queue.changed.connect(self._queue_changed)
 
     # ================================================================ the pages of before
@@ -405,6 +408,7 @@ class SourcesPage(Page):
         left.lay.addWidget(self.empty)
         self.list = SourceList(left)
         self.list.setAccessibleName(_("Sources"))
+        over_titles(self.list)
         self.list.currentItemChanged.connect(self._row_changed)
         self.list.header_clicked.connect(self._toggle_group)
         self.list.menu_requested.connect(self.row_menu)
@@ -421,6 +425,9 @@ class SourcesPage(Page):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.card = SourceCard(self)
         scroll.setWidget(self.card)
+        see_through(scroll)
+        scroll.setAccessibleName(_("Information"))
+        stop_only_if_it_scrolls(scroll)
         right.lay.addWidget(scroll, 1)
         split.addWidget(left)
         split.addWidget(right)
@@ -433,6 +440,7 @@ class SourcesPage(Page):
     def _band(self, name, color, icon_name, text, slot, tip):
         f = QFrame(self)
         f.setObjectName("srcband_" + name)
+        color = as_icon(color)
         c = QColor(color)
         rgb = f"{c.red()}, {c.green()}, {c.blue()}"
         f.setStyleSheet(f"QFrame#srcband_{name} {{ background: rgba({rgb}, 0.09); border: 1px solid rgba({rgb}, 0.35);"
@@ -469,6 +477,7 @@ class SourcesPage(Page):
         if left:
             self.keys_band.title.setText(ngettext("{n} key belongs to no source you have",
                                                   "{n} keys belong to no source you have", len(left)).format(n=len(left)))
+            self.keys_band.button.setText(ngettext("Look at it…", "Look at them…", len(left)))
             self.keys_band.text.setText(", ".join(sd.short_key_name(k) for k in left))
         self.keys_band.setVisible(bool(left))
         fr = [r for r in self._failing()[0] if r["enabled"]]
@@ -521,7 +530,7 @@ class SourcesPage(Page):
 
     @staticmethod
     def _read_lists(web):
-        repos = backend.repos()
+        repos = repoprio.look_at_mirrors(backend.repos())
         try:
             services = backend.services()
         except Exception:  # the repositories are shown anyway
@@ -539,6 +548,7 @@ class SourcesPage(Page):
             self.error = str(err)
             self.empty.setText(_("The repositories could not be read: {error}").format(error=self.error))
             self.empty.show()
+            self._show_card()
             return
         self.error = ""
         first = not self._read
@@ -1016,6 +1026,11 @@ class SourcesPage(Page):
             self._fill()
 
     # ================================================================ the card
+    def _keyboard_home(self):
+        """Where the keyboard goes when its control went with the card of before: the list (or nowhere yet, while the
+        search of "What it has" that you were writing in is made again)."""
+        return None if self.card.sought.get("typing") else self.list
+
     def _card_sig(self, row):
         if not row:
             return None
@@ -1036,7 +1051,7 @@ class SourcesPage(Page):
         self.card.show_row(row)
 
     def empty_title(self):
-        return _("Sources") if self._read else _("Reading the sources…")
+        return _("Sources") if self._read or self.error else _("Reading the sources…")
 
     def empty_text(self):
         return (_("Choose a source in the list: a repository, a Flatpak remote, a program from the web or a service.")
@@ -1128,17 +1143,17 @@ class SourcesPage(Page):
         open_import_dialog(self.ctx, self)
 
     def _unused_keys(self):
-        if not self.keys:
-            return []
-        return [k for k in self.keys if k.get("group") == "unused" and k.get("fpr") and not k.get("shipped")
-                and k.get("packages") is not None and self.ctx.queue.key_state(k["fpr"]) != "key-remove"]
+        """The keys of no source you have, as the band counts them: one of a disabled repository is not among them."""
+        return [k for k in self.orphans if k.get("packages") is not None
+                and self.ctx.queue.key_state(k["fpr"]) != "key-remove"]
 
     def delete_unused_keys(self):
         """The question of Signing keys, about the keys read here."""
         kp = self._page("keys")
-        if kp is None or not self.keys:
+        keys = self._unused_keys()
+        if kp is None or not keys:
             return
-        with borrowed(kp, keys=list(self.keys)):
+        with borrowed(kp, keys=keys):
             kp.delete_unused()
 
     def look_at_orphans(self):

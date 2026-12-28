@@ -37,7 +37,7 @@ from .. import APP_ID, adminsession, backend, host, retired, routine, updatejob
 from ..asking import duration  # noqa: F401 - also for finished.py
 from ..i18n import _, dots, ngettext, pgettext
 from ..runner import Step, zypper_subcommand
-from ..style import GREEN, ORANGE, RED
+from ..style import GREEN, GREEN_FILL, ICON_GREEN, ICON_RED, ORANGE, RED, RED_FILL, contrast
 from ..ui import icon
 
 STYLE = "#workstrip { background: palette(window); border-bottom: 1px solid palette(mid); }"
@@ -886,17 +886,17 @@ class PhaseBar(QWidget):
             p.drawRoundedRect(rect, r, r)
             fill = None
             if ph.state == "done":
-                fill = (rect, QColor(GREEN))
+                fill = (rect, QColor(ICON_GREEN))
             elif ph.state == "failed":
-                fill = (rect, QColor(RED))
+                fill = (rect, QColor(ICON_RED))
             elif ph.state == "running" and ph.frac is not None:
-                fill = (QRectF(x, y, max(self.BAR_H, seg * ph.frac), self.BAR_H), QColor(GREEN))
+                fill = (QRectF(x, y, max(self.BAR_H, seg * ph.frac), self.BAR_H), QColor(ICON_GREEN))
             elif ph.state == "running":
                 # no count: a piece that goes back and forth, so that it never looks stuck
                 w = max(self.BAR_H * 2, seg * 0.3)
                 k = (self.t % 1.6) / 0.8
                 k = k if k <= 1 else 2 - k
-                fill = (QRectF(x + (seg - w) * k, y, w, self.BAR_H), QColor(GREEN))
+                fill = (QRectF(x + (seg - w) * k, y, w, self.BAR_H), QColor(ICON_GREEN))
             if fill is not None:
                 path = QPainterPath()
                 path.addRoundedRect(rect, r, r)
@@ -925,6 +925,16 @@ class PhaseBar(QWidget):
         p.end()
 
 
+def waiting_edge(pal):
+    """The border of a step that waits: the theme's own line, or, where it is lost in the window (dark themes), the grey
+    of its words, faint."""
+    mid, grey = pal.color(QPalette.ColorRole.Mid), pal.color(QPalette.ColorRole.PlaceholderText)
+    if contrast(mid.name(), pal.color(QPalette.ColorRole.Window).name()) < 1.3:
+        grey.setAlphaF(0.45)
+        return grey
+    return mid
+
+
 class PhaseBoxes(PhaseBar):
     """The phases as boxes like the routine's on Updates (StepBox): a number, ✓ when done, "…" while it runs; the
     box that runs fills with blue as far as its count goes, and says under its name what it is doing ("installing 1 of
@@ -938,6 +948,7 @@ class PhaseBoxes(PhaseBar):
     STYLES = {"pending": (None, None), "running": (QColor(61, 174, 233), QColor(61, 174, 233, 36)),
               "done": (QColor(39, 174, 96), QColor(39, 174, 96, 20)),
               "failed": (QColor(218, 68, 83), QColor(218, 68, 83, 20))}
+    CIRCLES = {"done": GREEN_FILL, "failed": RED_FILL}  # the mark or the number in them is white
 
     def __init__(self, parent=None):
         super().__init__(parent, labels=True)
@@ -1016,7 +1027,7 @@ class PhaseBoxes(PhaseBar):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         pal = self.palette()
         grey = pal.color(QPalette.ColorRole.PlaceholderText)
-        mid = pal.color(QPalette.ColorRole.Mid)
+        mid = waiting_edge(pal)
         text = pal.color(QPalette.ColorRole.WindowText)
         H = self.height() - 1
         seg, wide, circle, all_words = self.layout_now()
@@ -1055,9 +1066,9 @@ class PhaseBoxes(PhaseBar):
             if circle:
                 b = QRectF(tx, self.PAD_V, self.BADGE, self.BADGE)
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(border if border is not None else pal.color(QPalette.ColorRole.Highlight))
+                p.setBrush(QColor(self.CIRCLES.get(ph.state) or pal.color(QPalette.ColorRole.Highlight)))
                 p.drawEllipse(b)
-                p.setPen(QColor("white"))
+                p.setPen(QColor("white") if ph.state in self.CIRCLES else pal.color(QPalette.ColorRole.HighlightedText))
                 p.setFont(self.number)
                 mark = {"done": "✓", "failed": "✕", "running": "…"}.get(ph.state, str(i + 1))
                 p.drawText(b, int(Qt.AlignmentFlag.AlignCenter), mark)

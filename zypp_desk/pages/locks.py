@@ -22,14 +22,13 @@ from ..i18n import _, ngettext, pgettext
 from ..question import show_help
 from ..runner import Step, zypper_subcommand
 from ..settings import temp_locks_here
-from ..style import BLUE, GREEN, ORANGE, PURPLE, row_hover, row_selected
+from ..style import BLUE, GREEN, GREY, ORANGE, PURPLE, pill_fill, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, heading, icon, mono, muted
 from .markbar import MarkBar, amp, check_rect, flash_queued, is_checked, paint_check, prepares_line
 from .system import ask_clean_locks
 
-GREY = "#7f8c8d"
 ROW_ROLE = Qt.ItemDataRole.UserRole
 NO_REPO = ("(System Packages)", "@System")  # what zypper calls an installed package no repository carries
 SEARCH_LIMIT = 300  # rows of the search in "Lock a package…" ("lib" finds thousands)
@@ -182,10 +181,8 @@ def draw_pills(p, r, pills, font, room):
         if r.right() - 10 - (right - pw) > room:
             break
         pr = QRect(right - pw, r.center().y() - 10, pw, 20)
-        fill = QColor(color)
-        fill.setAlpha(38)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(fill)
+        p.setBrush(pill_fill(color))
         p.drawRoundedRect(pr, 10, 10)
         p.setPen(QColor(color))
         p.setFont(small)

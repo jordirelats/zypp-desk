@@ -8,25 +8,28 @@ from pathlib import Path
 from PySide6.QtCore import QDateTime, QLocale, QPointF, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QListWidget, QListWidgetItem, QPushButton, QStackedWidget, QStyle,
-                               QStyledItemDelegate, QVBoxLayout, QWidget)
+                               QLineEdit, QListWidget, QListWidgetItem, QPushButton, QScrollArea, QStackedWidget,
+                               QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
-from .. import host
+from .. import backend, host
 from .. import keys as keyring
+from ..focuskeep import keep
 from ..i18n import _, ngettext, pgettext
 from ..question import confirm
-from ..style import BLUE, GREEN, ORANGE, PURPLE, RED, row_hover, row_selected, title_grey
+from ..style import (BLUE, BLUE_DARK, CHOSEN, GREEN, GREY, ORANGE, PURPLE, RED, as_icon, ink, pill_fill, row_hover,
+                     row_selected, title_grey)
 from ..tasks import run_async
 from ..txqueue import Action, repo_info
-from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, hline, mono, muted
+from ..ui import (Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, hline, mono, muted, see_through,
+                  stop_only_if_it_scrolls)
 from .markbar import prepares_line
-from .sources_data import origin_color
+from .programlist import A11Y_TEXT, over_titles
+from .sources_data import origin_color, orphan_keys
 
-GREY = "#7f8c8d"
 AMBER = "#f39c12"
 ROW_ROLE = Qt.ItemDataRole.UserRole
 MARKS = {"queued": ("new", BLUE), "repos": ("ok", GREEN), "packages": ("warn", AMBER), "vendor": ("ok", BLUE),
-         "opensuse": ("ok", GREEN), "unused": ("bad", RED)}
+         "opensuse": ("ok", GREEN), "source": ("warn", AMBER), "unused": ("bad", RED)}
 
 NOTE_CSS = {  # the sentence about what deleting means: tinted, readable in light and dark themes
     "green": "background: rgba(39, 174, 96, 0.13); border-radius: 8px; padding: 10px 12px;",
@@ -44,6 +47,8 @@ def group_titles(unknown_packages=False):
         # keys nothing uses yet, but a vendor's package keeps them, or they look like a vendor's next key
         "vendor": _("Probably needed by a vendor"),
         "opensuse": _("Shipped by openSUSE"),
+        # the source is there, but disabled, or signed with another key now
+        "source": _("Of a source you have, not in use now"),
         # when rpm could not tell which packages each key signed, only the repositories are sure
         "unused": _("Used by no repository") if unknown_packages else _("Used by nobody"),
     }
@@ -65,7 +70,7 @@ def shield(mark, color, size=32):
     path.cubicTo(9.5, 28, 4, 23, 4, 15)
     path.lineTo(4, 6)
     path.closeSubpath()
-    base = QColor(color)
+    base = QColor(as_icon(color))
     grad = QLinearGradient(0, 2, 0, 31)
     grad.setColorAt(0, base.lighter(118))
     grad.setColorAt(1, base.darker(112))
@@ -178,12 +183,10 @@ class KeyDelegate(QStyledItemDelegate):
             if r.right() - 10 - (right - pw) > room_for_pills:
                 break
             pr = QRect(right - pw, r.center().y() - 10, pw, 20)
-            fill = QColor(color)
-            fill.setAlpha(38)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(fill)
+            p.setBrush(pill_fill(color))
             p.drawRoundedRect(pr, 10, 10)
-            p.setPen(QColor(color))
+            p.setPen(QColor(ink(color)))
             p.setFont(small)
             p.drawText(pr, Qt.AlignmentFlag.AlignCenter, text)
             right = pr.left() - 6
@@ -195,7 +198,7 @@ class KeyDelegate(QStyledItemDelegate):
         p.drawText(QRect(tx, r.top() + 6, room, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                    QFontMetrics(bold).elidedText(key_title(k), Qt.TextElideMode.ElideRight, room))
         p.setFont(mono())
-        p.setPen(QColor(BLUE))
+        p.setPen(QColor(ink(BLUE)))
         p.drawText(QRect(tx, r.top() + 26, room, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                    k.get("keyid") or "")
         p.restore()
@@ -407,6 +410,8 @@ class KeysPage(Page):
         left = Card(None, self)
         left.lay.setContentsMargins(8, 6, 8, 8)
         self.list = QListWidget(self)
+        self.list.setAccessibleName(self.title)
+        over_titles(self.list)
         self.list.setFrameShape(QFrame.Shape.NoFrame)
         self.list.setItemDelegate(KeyDelegate(self))
         self.list.setMouseTracking(True)
@@ -417,8 +422,17 @@ class KeysPage(Page):
 
         right = Card(None, self)
         right.lay.setContentsMargins(12, 14, 14, 12)
-        self.details = KeyDetails(self, right)
-        right.lay.addWidget(self.details)
+        # in a low window the card scrolls: squeezed, it hid part of the fingerprint
+        self.details = KeyDetails(self)
+        self.details_scroll = scroll = QScrollArea(right)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setAccessibleName(_("Signing key"))
+        stop_only_if_it_scrolls(scroll)
+        scroll.setWidget(self.details)
+        see_through(scroll)
+        right.lay.addWidget(scroll)
 
         split = RoomSplitter(Qt.Orientation.Horizontal, self)  # a low window: the list scrolls, not the page
         split.addWidget(left)
@@ -439,6 +453,7 @@ class KeysPage(Page):
                                    "you press “Do it now…”."))
         self._update_unused_button()
         ctx.queue.changed.connect(self._queue_changed)
+        keep(self, *self.header_actions(), then=lambda: self.list)
 
     def header_actions(self):
         return [self.b_unused, self.b_import]
@@ -453,7 +468,20 @@ class KeysPage(Page):
             self.summary.setText(_("Reading the keys…"))
             self.details.show_message(_("Loading…"))
         self._update_unused_button()
-        run_async(keyring.list_keys, on_done=lambda res, err: self._loaded(rnd, res, err))
+        run_async(self._read, on_done=lambda res, err: self._loaded(rnd, res, err))
+
+    @staticmethod
+    def _read():
+        """The keys, with the ones of a source you have told apart from those of nobody, as Sources counts them."""
+        found = keyring.list_keys()
+        try:
+            nobody = {k["fpr"] for k in orphan_keys(found, backend.repos())}
+        except (backend.ZypperError, OSError):  # zypper is busy: as they were
+            return found
+        for k in found:
+            if k["group"] == "unused" and not k.get("shipped") and k.get("fpr") not in nobody:
+                k["group"] = "source"
+        return found
 
     def _loaded(self, rnd, res, err):
         if rnd != self._round:
@@ -552,8 +580,9 @@ class KeysPage(Page):
             return _("It has the same owner as the key {keyid}, which signed packages you have, and it is newer: "
                      "vendors publish their next key before they switch to it. If you delete it, their next versions "
                      "will be refused until you import it again.").format(keyid=twin.get("keyid", "")), "orange"
-        text = _("Deleting it removes no program. If you ever add this repository again, zypper will ask you for "
-                 "it again.")
+        text = _("Deleting it removes no program. If its source needs it again, zypper will ask you for it.") \
+            if k["group"] == "source" else _("Deleting it removes no program. If you ever add this repository again, "
+                                             "zypper will ask you for it again.")
         if n is None:
             text = _("Zypp Desk could not read which packages this key signed. If one of yours is signed with it, "
                      "rpm can no longer check it after you delete the key.")
@@ -583,12 +612,13 @@ class KeysPage(Page):
         self.list.blockSignals(True)
         self.list.clear()
         select = None
-        for group in ("queued", *keyring.GROUPS):
+        for group in ("queued", *keyring.GROUPS[:-1], "source", "unused"):
             members = [k for k in rows if k["group"] == group]
             if not members:
                 continue
             hdr = QListWidgetItem()
             hdr.setData(ROW_ROLE, {"header": f"{titles[group]} · {len(members)}"})
+            hdr.setData(A11Y_TEXT, f"{titles[group]} · {len(members)}")
             hdr.setFlags(Qt.ItemFlag.NoItemFlags)
             self.list.addItem(hdr)
             for k in members:
@@ -685,15 +715,29 @@ class KeysPage(Page):
 
 # ---------------------------------------------------------------------------------------------- import dialog
 
-SEG_CSS = """
-QPushButton[seg="true"] { border: 1px solid rgba(127, 140, 141, 0.45); border-radius: 0px; padding: 6px 14px;
-  background: palette(base); }
-QPushButton[seg="true"]:hover { background: rgba(39, 174, 96, 0.10); }
-QPushButton[seg="true"]:checked { background: palette(highlight); color: palette(highlighted-text);
-  border-color: palette(highlight); }
-QPushButton[segpos="first"] { border-top-left-radius: 7px; border-bottom-left-radius: 7px; }
-QPushButton[segpos="last"] { border-top-right-radius: 7px; border-bottom-right-radius: 7px; }
+SEG_CSS = f"""
+QPushButton[seg="true"] {{ border: 1px solid rgba(127, 140, 141, 0.45); border-radius: 0px; padding: 6px 14px;
+  background: palette(base); }}
+QPushButton[seg="true"]:hover {{ background: rgba(39, 174, 96, 0.10); }}
+QPushButton[seg="true"]:checked {{ background: {CHOSEN}; color: palette(highlighted-text); border-color: {CHOSEN}; }}
+QPushButton[seg="true"]:focus {{ border: 2px solid palette(highlight); padding: 5px 13px; }}
+QPushButton[seg="true"]:checked:focus {{ border-color: {BLUE_DARK}; }}
+QPushButton[segpos="first"] {{ border-top-left-radius: 7px; border-bottom-left-radius: 7px; }}
+QPushButton[segpos="last"] {{ border-top-right-radius: 7px; border-bottom-right-radius: 7px; }}
 """
+
+
+class _WayButton(QPushButton):
+    """One of the ways to get the key. An arrow goes to the next one and presses it, as Qt does with buttons that
+    exclude each other: by_arrow tells it from a click or Space."""
+    by_arrow = False
+
+    def keyPressEvent(self, ev):
+        _WayButton.by_arrow = ev.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down)
+        try:
+            super().keyPressEvent(ev)
+        finally:
+            _WayButton.by_arrow = False
 
 
 class ImportKeyDialog(QDialog):
@@ -729,7 +773,7 @@ class ImportKeyDialog(QDialog):
                 ("url", _("From a web address"), _("Download the key from a web address (https).")),
                 ("file", _("From a file"), _("Read the key from a file on this computer.")),
                 ("fpr", _("By its fingerprint"), _("Look the key up on keys.openpgp.org by its fingerprint.")))):
-            b = QPushButton(text, self)  # a switch between the three ways, not an action
+            b = _WayButton(text, self)  # a switch between the three ways, not an action
             b.setToolTip(tip)
             b.setCheckable(True)
             b.setProperty("seg", True)
@@ -742,12 +786,15 @@ class ImportKeyDialog(QDialog):
 
         self.inputs = QStackedWidget(self)
         self.url = QLineEdit(url, self)
+        self.url.setAccessibleName(_("From a web address"))
         self.url.setPlaceholderText("https://…")
         self.url.returnPressed.connect(self.fetch)
         self.file = QLineEdit(self)
+        self.file.setAccessibleName(_("From a file"))
         self.file.setReadOnly(True)
         self.file.setPlaceholderText(_("Choose the key file (.asc, .key, .gpg, .pub)"))
         self.fpr_in = QLineEdit(fingerprint, self)
+        self.fpr_in.setAccessibleName(_("By its fingerprint"))
         self.fpr_in.setPlaceholderText(_("40 hexadecimal digits, spaces allowed"))
         self.fpr_in.returnPressed.connect(self.fetch)
         for edit, text, slot, tip in (
@@ -828,6 +875,7 @@ class ImportKeyDialog(QDialog):
         lay.addWidget(self.cmp_lbl)
         ch = QHBoxLayout()
         self.cmp = QLineEdit(self)
+        self.cmp.setAccessibleName(self.cmp_lbl.text())
         self.cmp.setFont(mono())
         self.cmp.setPlaceholderText(_("Paste it from the vendor's web site"))
         self.cmp.textChanged.connect(self._compare)
@@ -875,13 +923,16 @@ class ImportKeyDialog(QDialog):
     def _mode_changed(self, i):
         self.inputs.setCurrentIndex(i)
         self.fpr_note.setVisible(self.MODES[i] == "fpr")
-        if self.MODES[i] == "file" and not self.file.text():
+        # (passing over it with the arrows opens nothing: Space, a click or "Choose a file…" do)
+        if self.MODES[i] == "file" and not self.file.text() and not _WayButton.by_arrow:
             QTimer.singleShot(0, self.choose_file)
 
     def _set_status(self, text, color=None):
         self.status.setText(text)
         self.status.setStyleSheet(f"color: {color};" if color else "color: palette(placeholder-text);")
         self.status.setVisible(bool(text))
+        if self.isVisible():
+            QTimer.singleShot(0, self, self._grow)
 
     def _clear(self):
         self.data = None

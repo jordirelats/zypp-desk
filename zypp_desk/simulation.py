@@ -7,10 +7,13 @@ import xml.etree.ElementTree as ET
 from PySide6.QtCore import QLocale, Qt
 from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+from . import unanswered
 from .i18n import _, ngettext
 from .pages.problems import ProblemDialog
 from .problemgroups import MANY as MANY_PROBLEMS
+from .runner import SUCCESS
 from .txqueue import Action
+from .ui import stop_only_if_it_scrolls
 
 PROMPT_CONTINUE, PROMPT_DEP_RESOLVE, PROMPT_LICENSE = 0, 1, 10
 
@@ -51,6 +54,10 @@ def disk_text(value):
     except (TypeError, ValueError):
         return ""
     if n < 0:
+        from . import diskspace
+        if diskspace.snapshots_in_use():  # the files stay in the snapshots of the system until those are deleted
+            return _("About {size} comes back once the snapshots from before this change are deleted").format(
+                size=human_size(-n))
         return _("Frees {size} on disk").format(size=human_size(-n))
     return _("Uses {size} more on disk").format(size=human_size(n))
 
@@ -638,14 +645,16 @@ def problem_items(texts, message_text="", source=""):
     return items
 
 
-def parse_dry_run(text, source=""):
+def parse_dry_run(text, source="", code=None):
     """Return dict(groups, download, disk, messages, problems, problem_items, ok).
 
     problem_items: the solver problems, each with the solutions zypper offers in plain words and the queue
     actions that carry them out (see problem_items()). source: what was simulated ('zypper dup'), for the
-    window that shows them."""
+    window that shows them. code: how zypper ended; unanswered: the repositories that did not answer (it was worked
+    out without them)."""
     m = re.search(r"<stream>.*</stream>", text, re.S)
-    res = dict(groups={}, download=None, disk=None, messages=[], problems=[], problem_items=[], ok=False, raw=text)
+    res = dict(groups={}, download=None, disk=None, messages=[], problems=[], problem_items=[], ok=False, raw=text,
+               unanswered=[])
     if _LOCKED_RX.search(text):  # (a dry run answers in English)
         res["problems"].append(locked_text())
         return res
@@ -659,11 +668,16 @@ def parse_dry_run(text, source=""):
         return res
     for msg in root.iter("message"):
         kind, t = msg.get("type", "info"), (msg.text or "").strip()
-        if not t:
-            continue
-        res["messages"].append((kind, t))
-        if kind == "error":
-            res["problems"].append(t)
+        if t:
+            res["messages"].append((kind, t))
+    # a repository that did not answer: with the summary of what it would do, zypper goes on without it (a notice);
+    # without one (dup), that is why it does nothing (unanswered.py)
+    res["unanswered"], rest = unanswered.without_xml(res["messages"])
+    res["problems"] += [t for kind, t in rest if kind == "error"]
+    if res["unanswered"] and not res["problems"] and next(root.iter("install-summary"), None) is None \
+            and any(unanswered.dup_refused(t, "C") for _kind, t in rest):
+        res["problems"].append(unanswered.waits(res["unanswered"], unanswered.offline(text)))
+        res["refused"] = True  # (the text says everything: it is not "a problem zypper found")
     # Prompt ids come from 'zypper --promptids'. 0 is the ordinary "Continue?" before committing,
     # which a dry run always shows: it is not a problem.
     blocks = []  # zypper's problem texts with their solutions
@@ -708,6 +722,10 @@ def parse_dry_run(text, source=""):
         res["ok"] = not res["problems"]
     elif not res["problems"]:
         res["ok"] = True  # nothing to do
+    if res["ok"] and code is not None and code not in SUCCESS:
+        # an error that zypper did not explain: never "It can be done"
+        res["ok"] = False
+        res["problems"].append(_("zypper ended with an error and did not say why (code {code}).").format(code=code))
     return res
 
 
@@ -716,7 +734,8 @@ def merge_results(results):
     if len(results) == 1:
         return results[0]
     out = dict(groups={}, download=None, disk=None, messages=[], problems=[], problem_items=[], ok=True,
-               raw="\n".join(r["raw"] for r in results))
+               raw="\n".join(r["raw"] for r in results),
+               unanswered=list(dict.fromkeys(n for r in results for n in r.get("unanswered", []))))
 
     def add(a, b):
         try:
@@ -755,6 +774,8 @@ def summary_lines(result):
         lines.append(_("Download: {size}").format(size=human_size(result["download"])))
     if result["disk"]:
         lines.append(disk_text(result["disk"]))
+    if result.get("unanswered") and result["ok"]:
+        lines.append(unanswered.left_out(result["unanswered"]))
     for p in result["problems"]:
         lines.append(_("Problem: {text}").format(text=p))
     if not lines:
@@ -864,6 +885,8 @@ class SimulationDialog(QDialog):
                       "example, lock or remove a package) and simulate again.") if solvable else
                     _("Adjust the prepared changes (for example, lock or remove a package) and simulate again."))
             bv.addWidget(question.box("warn", "\n\n".join(result["problems"][:3]) + "\n\n" + hint, _("Problems")))
+        elif result.get("unanswered"):
+            bv.addWidget(question.box("warn", unanswered.left_out(result["unanswered"])))
         # the prepared changes in neutral words (the words of a system update, "old packages", do not fit
         # what you chose to remove)
         from .pages.updates import _line
@@ -908,10 +931,12 @@ class SimulationDialog(QDialog):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(body)
+        stop_only_if_it_scrolls(scroll)
         lay.addWidget(scroll, 1)
 
-        # as in the questions: Help on the left; on the right "Close" (Enter: it changes nothing), then the action
-        from .question import help_button
+        # as in the questions: Help on the left; on the right "Close" (Enter: it changes nothing), then the action.
+        # Enter on another button would press "Close": it says that Space chooses it instead (question.enter_never)
+        from .question import enter_never, enter_presses, help_button
         row = QHBoxLayout()
         row.addWidget(help_button(self, "queue"))
         row.addStretch(1)
@@ -926,6 +951,7 @@ class SimulationDialog(QDialog):
             out.setToolTip(_("Takes every removal out of the prepared changes, so that nothing is removed when you "
                              "press “Do it now…”. The rest stays prepared."))
             out.clicked.connect(lambda: self.done(self.TAKE_OUT))
+            enter_never(out)
             row.addWidget(out)
         if self.unasked:
             # never one click: a question first, with "Not yet" on Enter; the button is not green
@@ -934,6 +960,7 @@ class SimulationDialog(QDialog):
             self.apply_btn.setToolTip(_("Asks first: zypper would also remove these packages, which you did not "
                                         "prepare."))
             self.apply_btn.clicked.connect(self._confirm_unasked)
+            enter_presses(self.apply_btn)  # it opens a question
         else:
             # it applies at once, what this window shows (no other question): no "…"
             self.apply_btn = QPushButton(_("Do it now"), self)
@@ -941,6 +968,7 @@ class SimulationDialog(QDialog):
             self.apply_btn.setToolTip(_("Makes the changes this window shows, now (with the administrator "
                                         "password)."))
             self.apply_btn.clicked.connect(self.accept)
+            enter_never(self.apply_btn)
         self.apply_btn.setAutoDefault(False)  # Enter never applies anything
         self.apply_btn.setEnabled(can_apply and ok and not self.protected)
         if self.protected:
@@ -955,9 +983,9 @@ class SimulationDialog(QDialog):
                                           "choose one."))
             self.resolve_btn.clicked.connect(self.choose_solution)
             row.addWidget(self.resolve_btn)
-            self.resolve_btn.setDefault(True)
-        else:
-            close.setDefault(True)
+        first = self.resolve_btn or close
+        first.setDefault(True)
+        first.setFocus(Qt.FocusReason.OtherFocusReason)  # where it shows, as in the questions
         lay.addLayout(row)
 
     def _confirm_unasked(self):

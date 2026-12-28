@@ -45,11 +45,11 @@
     </screenshot>
     <screenshot>
       <caption>Updates: one button updates what is ticked, the other simulates it</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/updates.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/d764b0c8b9726e96e77890e6da726ce1c3fe8a04/docs/screenshots/updates.png</image>
     </screenshot>
     <screenshot>
       <caption>What an update will do, in steps and figures, before it changes anything</caption>
-      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/6a769fca1eddcf635705452f0ee175766d7d6edf/docs/screenshots/ask.png</image>
+      <image>https://raw.githubusercontent.com/jordirelats/zypp-desk/d764b0c8b9726e96e77890e6da726ce1c3fe8a04/docs/screenshots/ask.png</image>
     </screenshot>
     <screenshot>
       <caption>Discover programs by theme, with ratings, screenshots and where to install them from</caption>
@@ -81,6 +81,14 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.5.2" date="2026-12-28">
+      <description>
+        <p>A full review of the program. "Undo" and removing a program that has its own installer only touch what is surely
+          theirs. A change that brought a kernel is not undone where that could leave the computer without starting. When a
+          repository or a web site does not answer, the window says which one, and no longer that everything is up to date.
+          The keyboard, the mouse and screen readers work better, and the grey and coloured words are easier to read.</p>
+      </description>
+    </release>
     <release version="2.5.1" date="2026-12-28">
       <description>
         <p>An update no longer takes away, without saying so, a program you installed from its website because openSUSE has

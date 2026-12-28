@@ -25,19 +25,20 @@ import time
 from PySide6.QtCore import (QDateTime, QEvent, QLocale, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer,
                             Signal)
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFocusFrame, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFocusFrame, QFrame,
+                               QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
                                QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import (adminsession, appicons, asking, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast,
-                heaps, host, mirrors, problemgroups, question, repostate, retired, routine, unneeded, updatejob,
-                webkeep, websources, zyppconf)
+                heaps, host, mirrors, problemgroups, question, repostate, retired, routine, unanswered, unneeded,
+                updatejob, webkeep, websources, zyppconf)
 from ..i18n import _, dots, ngettext, pgettext
 from ..txqueue import Action
 from ..runner import PKEXEC_CANCELLED, Step, helper_version
 from ..simulation import (CATEGORIES, disk_text, human_size, parse_dry_run, problems_key, summary_lines,
                           why_not_simulated)
-from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected, title_grey
+from ..style import (BLUE, GREEN, GREEN_FILL, GREY, ICON_GREEN, ORANGE, RED, as_icon, ink, pill_fill, row_hover,
+                     row_selected, title_grey)
 from ..tasks import run_async
 from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, announce, app_link, button, heading, icon, \
     mono, muted, tip_text
@@ -367,6 +368,18 @@ def _more(n):
     return _("… and {n} more").format(n=_n(n))
 
 
+def problem_text(res, n=3):
+    """What stopped a simulation (parse_dry_run)."""
+    said = "\n".join(res["problems"][:n])
+    return said if res.get("refused") else _("zypper found a problem:") + "\n" + said
+
+
+def left_for_later():
+    """You closed the window with the solutions of a problem."""
+    return _("You left it for later: nothing has been installed. Wait a few days, because it often solves itself, or press "
+             "“Update everything…” again and choose the recommended solution.")
+
+
 def join_list(items):
     """'a, b and c' (a list in a sentence)."""
     items = list(items)
@@ -379,7 +392,7 @@ def extras_item(what):
     """The questions' line for what "Update everything" also does after the routine, in the same run, because it
     is ticked and the routine does not update it (UpdatesPage.extra_plan). what: ["2 Flatpak apps", …]."""
     return question.item("checkbox|emblem-checked|dialog-ok",
-                         _("Then, in the same run, what you ticked that the routine does not update"),
+                         _("Then, in the same run, the rest of what you ticked"),
                          join_list(what) + ".")
 
 
@@ -568,7 +581,7 @@ def dup_question(parent, res, steps, facts):
                              need=hs(need), free=hs(root["free"]), left=hs(max(0, root["free"] - need)),
                              margin=hs(space["margin"]))))
             rows.append((RED, _("The disk is nearly full"),
-                         _("Free up space soon, for example by deleting old snapshots in History.")
+                         _("Free up space soon, for example the old snapshots: History says how to delete one.")
                          if space["snapshots"] else _("Free up space soon: other programs need room too.")))
         elif feasible:
             n = len(plan["parts"])
@@ -594,7 +607,7 @@ def dup_question(parent, res, steps, facts):
                          "that Zypp Desk keeps free as room to spare.").format(
                     short=hs(plan.get("short") or space["short"]), margin=hs(space["margin"]))
             if space["snapshots"]:
-                text += " " + _("Free up space first, for example by deleting old snapshots in History.")
+                text += " " + _("Free up space first, for example the old snapshots: History says how to delete one.")
             elif not steps.get("free"):
                 text += " " + _("Free up space first.")
             rows.append((RED, _("Even in parts there is not enough room"), text))
@@ -698,22 +711,22 @@ def routine_question(parent, info, usual, parts, cleaning, system=None):
     else:
         size_text = _("Without a simulation it is not known how big this update is, but a big Tumbleweed update can "
                       "need {size} or more at once, and there are {free} free.")
-    rows = [(ORANGE, _("Your routine downloads the whole update first"),
+    rows = [(ORANGE, _("The whole update is downloaded first"),
              size_text.format(size=hs(info["threshold"]), free=hs(info["free_now"]))),
             (GREEN, _("This time it can go in parts"),
              _("First the repositories are refreshed. Then the update is simulated and split into parts that fit, "
-               "and you are asked before anything is installed. Your saved routine does not change."))]
+               "and you are asked before anything is installed."))]
     tip = _("To know exactly how much room it needs, simulate it first with “Simulate the update…”.")
     extra = [_space_box(_("There is little room on the system disk"), root, 0, caption, rows, tip)]
-    cmds = [(_("Yes, update in parts:"), list(parts)), (_("Run the routine as usual:"), [st.display() for st in usual])]
+    cmds = [(_("Yes, update in parts:"), list(parts)), (_("All at once:"), [st.display() for st in usual])]
     free_btn = None
     if cleaning:
-        card, free_btn = free_card(info["free"], _("Then the free space is checked again, and your routine runs."))
+        card, free_btn = free_card(info["free"], _("Then the free space is checked again, and the update runs."))
         extra.append(card)
         cmds.append((_("First, free up space:"), [st.display() for st in cleaning]))
-    dlg = question.Question(parent, _("Little room on the disk: run the routine in parts?"),
+    dlg = question.Question(parent, _("Little room on the disk: update in parts?"),
                             icon_name="drive-harddisk|computer", extra=extra, commands_=cmds,
-                            buttons=[("no", _("Not yet"), False), ("usual", _("Run the routine as usual"), False),
+                            buttons=[("no", _("Not yet"), False), ("usual", _("Update all at once"), False),
                                      ("parts", _("Yes, update in parts"), True)], width=740, help_topic="update")
     if free_btn is not None:
         free_btn.clicked.connect(lambda: dlg.press("free"))
@@ -897,7 +910,7 @@ class UpdateDelegate(QStyledItemDelegate):
             cr = QRectF(self.check_rect(r))
             if is_checked(index.data(Qt.ItemDataRole.CheckStateRole)):
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QColor(GREEN))
+                p.setBrush(QColor(ICON_GREEN))
                 p.drawRoundedRect(cr, 4, 4)
                 pen = QPen(QColor("white"), 2)
                 pen.setCapStyle(Qt.PenCapStyle.RoundCap)
@@ -919,7 +932,7 @@ class UpdateDelegate(QStyledItemDelegate):
         pill = sfm.elidedText(pill, Qt.TextElideMode.ElideMiddle, 230)
         pw = sfm.horizontalAdvance(pill) + 18
         # where it comes from, in the colours of every page (sources_data.origin_color); firmware has its own
-        color = QColor("#7f8c8d" if row.get("error") else row.get("color") or (
+        color = ink(GREY if row.get("error") else row.get("color") or (
             FIRMWARE_COLOR if row["kind"] == "firmware" else sources_data.origin_color(row["kind"])))
         # what is prepared for it, under the pill, as Programs shows it ("● Prepared: to be updated")
         state = "" if row.get("error") else self.page.prepared_state(row)
@@ -933,12 +946,10 @@ class UpdateDelegate(QStyledItemDelegate):
                        sfm.elidedText("● " + state, Qt.TextElideMode.ElideRight, sw))
         else:
             pr = QRect(r.right() - 8 - pw, r.center().y() - 11, pw, 22)
-        bg = QColor(color)
-        bg.setAlpha(40)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(bg)
+        p.setBrush(pill_fill(color))
         p.drawRoundedRect(pr, pr.height() // 2, pr.height() // 2)
-        p.setPen(color)
+        p.setPen(QColor(color))
         p.setFont(small)
         p.drawText(pr, Qt.AlignmentFlag.AlignCenter, pill)
         # name and versions
@@ -985,6 +996,7 @@ class NoteBand(QFrame):
     def __init__(self, ic, btn, color, parent=None):
         super().__init__(parent)
         self.setObjectName("noteband")
+        color = as_icon(color)
         c = QColor(color)
         self.setStyleSheet(f"QFrame#noteband {{ border: 1px solid {color}; border-radius: 6px; "
                            f"background: rgba({c.red()}, {c.green()}, {c.blue()}, 0.08); }}")
@@ -1153,6 +1165,7 @@ class UpdatesPage(Page):
         self._list_at = None  # where the list was before it is filled again
         self._run_web, self._job_ok, self._job_stopped, self._reboot_needed = [], True, False, False
         self._missed = []  # what the job was asked to update and could not (names): said at the end
+        self._forget_went()
         self._open_when_ready = None  # what another page asked for ("Update everything…") while the list loads
         self.up_pending = set()  # the parts of the list that have not answered yet
         self._waiting_list = None  # the green button pressed while the list loads: its window opens in a moment
@@ -1221,7 +1234,7 @@ class UpdatesPage(Page):
         th.setContentsMargins(0, 0, 0, 0)
         th.addWidget(heading(_("What there is to update"), 1.05, self))
         self.up_count = QLabel("", self)
-        self.up_count.setStyleSheet(f"background: {GREEN}; color: white; border-radius: 9px; padding: 1px 8px;"
+        self.up_count.setStyleSheet(f"background: {GREEN_FILL}; color: white; border-radius: 9px; padding: 1px 8px;"
                                     " font-weight: bold;")
         self.up_count.hide()
         th.addWidget(self.up_count)
@@ -1271,6 +1284,7 @@ class UpdatesPage(Page):
         self.all_box.hide()  # until there is something to tick
         lc.lay.addWidget(self.all_box)
         self.up_list.setFrameShape(QFrame.Shape.NoFrame)
+        self.up_list.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)  # (the wheel jumped three rows)
         self.up_list.setItemDelegate(UpdateDelegate(self))
         self.up_list.setMouseTracking(True)
         self.up_list.setStyleSheet("QListWidget { background: transparent; }")
@@ -1692,16 +1706,19 @@ class UpdatesPage(Page):
         """(the figures, the room on the disk for them or None), in a thread. sim: zypper's own simulation, whose
         figures count. The job also gets what is yours and the update could take away (job.keep)."""
         kind, names, args = job.question()
+        try:  # first: the figures count what our own repository has now
+            wanted = webkeep.wanted(settings)
+        except Exception:  # noqa: BLE001 - next time
+            wanted = None
         try:
             facts = forecast.figures(kind, names, args, settings, None, job.clean)
         except Exception:  # noqa: BLE001 - the window comes without them
             facts = None
         job.keep, job.let_go = retired.risk(facts, settings, args) if kind == "dup" else [], set()
         job.stale = unneeded.held(settings)
-        try:
-            job.keep_web(job.whole and webkeep.wanted(settings))
-        except Exception:  # noqa: BLE001 - next time
-            pass
+        if wanted is not None:
+            job.keep_web(job.whole and wanted)
+        job.lost = webkeep.lost_steps() if kind != "update" else []
         if sim is not None:
             facts = updatejob.from_simulation(sim, facts, job.keep)
         room = None
@@ -1824,7 +1841,7 @@ class UpdatesPage(Page):
             self._simulation_over()
             self._routine_say(why)
             return
-        res = parse_dry_run(st.output, source=flow_texts()["source"])
+        res = parse_dry_run(st.output, source=flow_texts()["source"], code=st.code)
         if res["problems"]:  # (else when what stays is known: _simulation_ready)
             self._say_summary(res)
         items = self._solvable(res) if res["problems"] else []
@@ -1838,7 +1855,7 @@ class UpdatesPage(Page):
             QTimer.singleShot(0, lambda: self._resolve(items, job=found))
             return
         if res["problems"]:
-            self._routine_say(_("zypper found a problem:") + "\n" + "\n".join(res["problems"][:3]), problem=True)
+            self._routine_say(problem_text(res), problem=True)
             return
         self._routine_say("")  # (the page says that it still simulates: the result is what the window shows)
         strip = self._strip()
@@ -1889,6 +1906,7 @@ class UpdatesPage(Page):
         if self.ctx.runner.busy or self._flow_busy() or self._running:
             self._routine_say(_("Wait until the current command finishes."))
             return
+        self._forget_went()
         # The usual routine downloads the whole update first ('dup -d'), so it all must fit at once: when the disk is
         # clearly too full, it asks (statvfs only, at once). Not when the window has just said how much room there is and
         # it was chosen there.
@@ -1901,7 +1919,7 @@ class UpdatesPage(Page):
             if low:
                 self._routine_asking = True
                 self._routine_say(_("Looking at the free space…"))
-                run_async(diskspace.routine_space, 
+                run_async(diskspace.routine_space,
                           on_done=lambda info, err: self._routine_space(job, info, err, refreshed))
                 return
         self._start_job(job, refreshed)
@@ -1930,7 +1948,7 @@ class UpdatesPage(Page):
         elif key == "free":
             self.ctx.run(cleaning, _("Free up space"), on_done=lambda ok: self._routine_freed(cleaning, job))
         else:
-            self._routine_say(_("The routine did not run."))
+            self._routine_say(_("Nothing has been changed."))
 
     def _job_words(self, job):
         """The job in words, for the band at the top, the terminal and the history."""
@@ -2085,10 +2103,16 @@ class UpdatesPage(Page):
             return  # a simulation of the update on its way: nothing of it counts as done
         if code == routine.REBOOT_NEEDED and st.program == "zypper":
             self._reboot_needed = True  # said at the end (a part of an update in parts too)
+        self._silent += [n for n in unanswered.in_steps([st]) if n not in self._silent]
+        self._scripts += unanswered.scripts_in([st])
         self._info_exit(i, st, code)
 
+    def _forget_went(self):
+        """A new update: what did not go well in the one before is not of this one."""
+        self._silent, self._scripts = [], []  # the repositories that did not answer, the scripts that failed
+
     def _info_exit(self, i, st, code):
-        """A zypper step of the routine ended with 102 or 103 (routine.info_exit): zypper did its work, so it counts
+        """A zypper step of the routine ended with one of the codes of routine.info_exit: zypper did its work, so it counts
         as done and the routine goes on, as '&&' would after a success. With 103 a patch updated zypper itself,
         and zypper asks to run the same command once more to install the rest: Zypp Desk runs it once more, right
         after it. This runs before the runner looks at the next step. True when it was one of them."""
@@ -2098,14 +2122,16 @@ class UpdatesPage(Page):
         runner = self.ctx.runner
         st.state = "done"
         runner.last_ok = True
+        if kind in ("silent", "script"):  # the runner has said it, with the names
+            return True
         view = getattr(getattr(self.ctx, "terminal", None), "view", None)
         if kind == "reboot":
             self._reboot_needed = True
             text = _("Exit code 102 is not an error: zypper did its work and says that the computer must be "
-                     "restarted. The routine goes on.")
+                     "restarted. The update goes on.")
         elif getattr(st, "again", False) or not (0 <= i < len(runner.steps) and runner.steps[i] is st):
-            text = _("Exit code 103 is not an error: a patch updated zypper itself again. Run the routine once "
-                     "more later to install the rest.")
+            text = _("Exit code 103 is not an error: a patch updated zypper itself again. Update once more later to "
+                     "install the rest.")
         else:
             again = _copy(st)
             again.again = True
@@ -2159,18 +2185,28 @@ class UpdatesPage(Page):
         elif not ok and any(st.code in PKEXEC_CANCELLED for st in self.run_steps):
             text = _("Stopped: the administrator password was not given.")
         elif not ok:
-            text = _("The update stopped with errors: look at the terminal.")
+            waiting = next((st for st in self.run_steps if st.state == "failed" and unanswered.refused(st)), None)
+            text = (unanswered.waits(unanswered.refused(waiting), unanswered.offline_in([waiting])) if waiting is not None
+                    else _("The update stopped with errors: look at the terminal."))
         else:
             missed = list(self._missed)
             text = (_("Updated, but not everything: {what}. The terminal says why.").format(what=join_list(missed))
-                    if missed else _("The whole computer is up to date.") if job is None or job.whole and not job.late
+                    if missed else _("The whole computer is up to date.") if (job is None or job.whole and not job.late)
+                    and not self._silent else _("Finished.") if self._silent and job is not None and job.names is not None
                     else _("Updated."))
+            if self._silent:
+                text += " " + unanswered.went_on(self._silent)
+            if self._scripts:
+                text += " " + unanswered.scripts_text(self._scripts)
         said, self._clean_said = getattr(self, "_clean_said", ""), ""
         if said:
             text += " " + said
         if self._reboot_needed:
             text += " " + _("zypper says that the computer must be restarted.")
-        self._routine_say(text, problem=not stopped and (not ok or bool(self._missed)))
+        self._routine_say(text, problem=not stopped and (not ok or bool(self._missed or self._silent or self._scripts)))
+        notice = getattr(self.ctx, "_job", None)
+        if notice is not None and job is not None and ok and not stopped:
+            notice.rest = job.rest  # what waits in the list, for the notice of a few packages
         after, self._after_clean = getattr(self, "_after_clean", None), None
         if after is not None:
             after()
@@ -2334,7 +2370,7 @@ class UpdatesPage(Page):
         for i, st in enumerate(self.run_steps):  # a refresh that failed before it (one repository down) does not matter
             if getattr(st, "state", "") == "failed" and st.program == "zypper" \
                     and routine._sub_args(st)[0] in ("dup", "dist-upgrade", "up", "update") \
-                    and st.code == routine.PROBLEM_EXIT:
+                    and st.code == routine.PROBLEM_EXIT and not unanswered.refused(st):
                 return i
         return None
 
@@ -2345,11 +2381,11 @@ class UpdatesPage(Page):
                 if not (hasattr(x, "web_keep") and x.state == "done")]  # (the repository is added once)
         rest[0].cond = "always"  # the first step of the run that goes on
         job = dict(args=tuple(args), say=self._routine_say, rest=rest, web=web, reboot=reboot, resolved=False, upd=upd,
-                   apply_label=_("Do it now and carry on with the routine"),
-                   note=_("The routine stopped before installing anything. What you choose here is done at once "
-                          "(with the administrator password); then Zypp Desk simulates again and the routine goes "
+                   apply_label=_("Do it now and carry on with the update"),
+                   note=_("The update stopped before installing anything. What you choose here is done at once "
+                          "(with the administrator password); then Zypp Desk simulates again and the update goes "
                           "on with the steps that were left."),
-                   cancel=lambda: self._routine_say(_("The routine was stopped: nothing has been installed.")))
+                   cancel=lambda: self._routine_say(left_for_later()))
         job["end"] = lambda: self._routine_problem_end(job)
         strip = self._strip()
         if strip is not None:  # what runs until it goes on counts in the box of the step that stopped
@@ -2362,7 +2398,7 @@ class UpdatesPage(Page):
         job["resimulate"] = again
         self._dup_asking = True  # nothing else may start meanwhile (_flow_busy)
         self._routine_say(_("zypper found a problem it cannot solve on its own. Zypp Desk is reading it: choose a "
-                            "solution in the window, it is done at once and the routine goes on. Nothing has been "
+                            "solution in the window, it is done at once and the update goes on. Nothing has been "
                             "installed."), problem=True)
         self._routine_problem_sim(job)
 
@@ -2377,7 +2413,7 @@ class UpdatesPage(Page):
         if not self.ctx.run(self.run_steps, self._job_words(job["upd"]), on_done=self._routine_done):
             self._run_web = []
             self._end_job()
-            self._routine_say(_("The routine stopped with errors: look at the terminal."))
+            self._routine_say(_("The update stopped with errors: look at the terminal."))
 
     def _routine_problem_end(self, job):
         """The routine does not go on (the window was closed, the problem has no solution here, no password)."""
@@ -2517,10 +2553,10 @@ class UpdatesPage(Page):
 
     def _routine_pre_done(self, job, pre, join, ok):
         if getattr(self.ctx.runner, "stopped", False) or any(st.code in (126, 127) for st in pre):
-            self._job_end(job, _("The routine was stopped: the steps after it did not run."))
+            self._job_end(job, _("The update was stopped: the steps after it did not run."))
             return
         if not ok and join == "success":
-            self._job_end(job, _("The routine stopped with errors: look at the terminal."))
+            self._job_end(job, _("The update stopped with errors: look at the terminal."))
             return
         self._routine_simulate(job)
 
@@ -2637,16 +2673,16 @@ class UpdatesPage(Page):
         if sim.code in (126, 127):
             self._job_end(job, _("Not simulated: the administrator password was not given."))
             return
-        res = parse_dry_run(sim.output, source=flow_texts()["source"])
+        res = parse_dry_run(sim.output, source=flow_texts()["source"], code=sim.code)
         self._say_summary(res, self._held(job))
         if res["problems"]:
             # the same window as in "Simulate the dup…": choose, and the routine goes on
             items = self._solvable(res)
             if items:
-                self._routine_say(_("zypper found a problem:") + "\n" + "\n".join(res["problems"][:3]))
+                self._routine_say(problem_text(res))
                 QTimer.singleShot(0, lambda: self._resolve(items, job=job))
                 return
-            self._job_end(job, _("zypper found a problem:") + "\n" + "\n".join(res["problems"][:3]))
+            self._job_end(job, problem_text(res))
             return
         if not _changes(res):
             self._routine_say(_("Nothing to do: the system is up to date."))
@@ -2684,7 +2720,7 @@ class UpdatesPage(Page):
         sim = _dry_run(job["args"])
         self._sim_step = sim
         if not self.ctx.run([sim], flow_texts()["sim"], on_done=lambda ok: self._routine_problem_simulated(job, sim)):
-            self._job_end(job, _("The routine stopped with errors: look at the terminal."))
+            self._job_end(job, _("The update stopped with errors: look at the terminal."))
 
     def _routine_problem_simulated(self, job, sim):
         if getattr(self.ctx.runner, "stopped", False):
@@ -2693,19 +2729,19 @@ class UpdatesPage(Page):
         if sim.code in (126, 127):
             self._job_end(job, _("Not simulated: the administrator password was not given. Nothing was installed."))
             return
-        res = parse_dry_run(sim.output, source=flow_texts()["source"])
+        res = parse_dry_run(sim.output, source=flow_texts()["source"], code=sim.code)
         self._say_summary(res, self._held(job))
         items = self._solvable(res) if res["problems"] else []
         if items:
             QTimer.singleShot(0, lambda: self._resolve(items, job=job))
             return
         if res["problems"]:
-            self._job_end(job, _("zypper found a problem:") + "\n" + "\n".join(res["problems"][:3]))
+            self._job_end(job, problem_text(res))
             return
         if not job["resolved"]:
             # the step did not stop on a dependency problem (the network, a full disk…): as before
             job["other"] = True
-            self._job_end(job, _("The routine stopped with errors: look at the terminal."))
+            self._job_end(job, _("The update stopped with errors: look at the terminal."))
             return
         self._routine_resume(job)
 
@@ -2719,6 +2755,8 @@ class UpdatesPage(Page):
             names = sorted({p["command"] for p in ps["processes"]})
             msg = _("No need to restart the computer. These programs still use old files; restart them: "
                     "{names}").format(names=", ".join(names[:12]))
+        elif ps.get("partial"):  # asked as the user, zypper does not see the services of the system
+            msg = _("None of your programs has to be restarted (the services of the system were not looked at).")
         else:
             msg = _("No need to restart anything.")
         self.result_lbl.setText(self.result_lbl.text() + " " + msg)
@@ -2726,6 +2764,8 @@ class UpdatesPage(Page):
     # ------------------------------------------------ what there is to update
     def activated(self):
         self._forget_look(answered=True)
+        if getattr(self, "_unspoken", False):
+            QTimer.singleShot(0, self._respeak)
         if self.loaded:
             self.load_updates()
         super().activated()
@@ -2737,7 +2777,7 @@ class UpdatesPage(Page):
         if not hasattr(self, "up_found"):
             self.up_found = {"repo": None, "flatpak": None, "web": None, "firmware": None}
         self.up_errors = {}
-        self._list_at = self.up_list.verticalScrollBar().value() if self.up_list.count() else None
+        self._list_at = None
         self.up_pending = {"repo", "flatpak", "web", "firmware"}
         self.up_round = getattr(self, "up_round", 0) + 1
         rnd = self.up_round
@@ -2938,6 +2978,8 @@ class UpdatesPage(Page):
             self.ctx.set_badge("websources", str(n) if n else "")
         if err:
             self.up_errors[part] = str(err)
+        elif getattr(res, "unanswered", None):  # some Flatpak remotes answered and these did not
+            self.up_errors[part] = ", ".join(name for name, _why in res.unanswered)
         self._up_fill()
 
     def _up_fill(self):
@@ -2959,6 +3001,8 @@ class UpdatesPage(Page):
         on = sum(1 for s in kept.values() if is_checked(s))
         arrives = Qt.CheckState.Unchecked if kept and on * 2 < len(kept) else Qt.CheckState.Checked
         self.up_list.blockSignals(True)
+        if self.up_list.count():  # (read now, not when it began to look: you may have scrolled since)
+            self._list_at = self.up_list.verticalScrollBar().value()
         self.up_list.clear()
         self.updates = {u["name"]: u for u in (f["repo"] or [])}
         for u in f["repo"] or ():
@@ -3036,12 +3080,19 @@ class UpdatesPage(Page):
         self._counted_last = dict(counts, total=total, busy=busy, pending=sorted(self.up_pending),
                                   errors=dict(self.up_errors),
                                   flatpak_ids=[u.get("application") for u in (f["flatpak"] or [])], run=None)
-        errors = [f"{k}: {v[:80]}" for k, v in self.up_errors.items()]
+        from ..tray import _part_name
+        errors = [f"{_part_name(k)}: {v[:120]}" if k != "repo" or len(self.up_errors) > 1 else v[:160]
+                  for k, v in self.up_errors.items()]
+        unsure = bool(errors) or any(r.get("error") for _k, _l, rows in groups for r in rows)
         if busy:
             text = _("Looking…") if self._progress is None else ""  # (the band says it)
         elif total:
             text = ""  # the green number next to the title says it (a line less: the list keeps its room)
             self.up_count.setToolTip(ngettext("{n} update waiting.", "{n} updates waiting.", total).format(n=total))
+        elif unsure:  # nobody knows about the part that could not be asked
+            text = _("No updates found.")
+            if not self.up_list.count():
+                self.details.show_simple(text, _("Not everything could be looked at."), icon("data-warning", "dialog-warning"), "")
         else:
             text = _("Everything is up to date.")
             self.details.show_simple(_("Everything is up to date."), "", icon("checkmark", "dialog-ok"), "")
@@ -3142,9 +3193,9 @@ class UpdatesPage(Page):
                 return _("Prepared: to be updated")
             if st == "remove":
                 return _("Prepared: to be removed")
-            for a in q.of("lock", "unlock"):
-                if a.target == name:
-                    return _("Prepared: to be locked") if a.kind == "lock" else _("Prepared: to be unlocked")
+            st = q.lock_state(name)
+            if st:
+                return _("Prepared: to be locked") if st == "lock" else _("Prepared: to be unlocked")
         elif k == "flatpak":
             st = q.flatpak_state(name, (row.get("data") or {}).get("installation") or None)
             if st == "flatpak-update":
@@ -3158,7 +3209,10 @@ class UpdatesPage(Page):
         return ""
 
     def _respeak(self):
-        """The words of every row for a screen reader again, after the prepared changes changed."""
+        """The words of every row for a screen reader again, after the prepared changes changed (when the page is seen)."""
+        self._unspoken = not self.isVisible()
+        if self._unspoken:
+            return
         for i in range(self.up_list.count()):
             it = self.up_list.item(i)
             row = it.data(ROW_ROLE)
@@ -3262,13 +3316,13 @@ class UpdatesPage(Page):
                                            "updates.")))
         # the exact command the queue runs (txqueue: firmware), shown whole
         cmd = Step("fwupdmgr", ["update", u["id"], "--assume-yes", "--no-reboot-check", "--no-unreported-check"])
-        cmd_html = f"<p style='color:gray;font-family:monospace'>{esc(cmd.display())}</p>"
+        cmd_html = f"<p style='color:{GREY};font-family:monospace'>{esc(cmd.display())}</p>"
         tabs = []
         what = u.get("description") or u.get("release_summary") or ""
         if what:
             tabs.append((_("What changes"), "<p>" + "<br>".join(esc(x) for x in what.split("\n") if x.strip()) + "</p>"))
         if getattr(self, "_fw_devices", None):
-            items = "".join(f"<li>{esc(d['name'])} <span style='color:gray'>{esc(d['version'])}</span></li>"
+            items = "".join(f"<li>{esc(d['name'])} <span style='color:{GREY}'>{esc(d['version'])}</span></li>"
                             for d in self._fw_devices)
             tabs.append((_("All devices"), f"<p>{esc(_('Every device fwupd knows'))}</p><ul>{items}</ul>"))
         elif firmware.available():
@@ -3617,7 +3671,7 @@ class UpdatesPage(Page):
             self.sim_lbl.setText(_("Not simulated: the administrator password was not given."))
             return
         self.sim_tree.clear()
-        res = parse_dry_run(st.output, source=flow_texts()["source"])
+        res = parse_dry_run(st.output, source=flow_texts()["source"], code=st.code)
         # kept for the question only when there is something to do ("up to date" may change with a refresh)
         self._last_sim = ((tuple(args), time.monotonic(), res) if args is not None and res["ok"] and _changes(res)
                           else None)
@@ -3646,10 +3700,10 @@ class UpdatesPage(Page):
             counts.append(disk_text(res["disk"]))
         items = self._solvable(res)
         if items:
-            self.sim_lbl.setText(_("zypper found a problem:") + "\n" + "\n".join(res["problems"][:3]))
+            self.sim_lbl.setText(problem_text(res))
             QTimer.singleShot(0, lambda: self._resolve(items, args, then, seen=seen))
         elif res["problems"]:
-            self.sim_lbl.setText(_("zypper found a problem:") + "\n" + "\n".join(res["problems"][:5]))
+            self.sim_lbl.setText(problem_text(res, 5))
         elif not counts:
             self.sim_lbl.setText(_("Nothing to do: the system is up to date."))
         else:
@@ -3705,6 +3759,9 @@ class UpdatesPage(Page):
         chosen = dlg.chosen()
         wait = getattr(dlg, "wait_requested", False)
         dlg.deleteLater()
+        notice = getattr(self.ctx, "_job", None)
+        if not accepted and notice is not None:
+            notice.left_open = True  # you closed it: the notice at the end does not say that it failed
         if wait:  # on another computer nothing reminds (problems.remind_tomorrow)
             say(_("Zypp Desk will remind you tomorrow morning. Nothing has been changed.") if can_remind() else
                 _("Nothing has been changed."))
@@ -3743,8 +3800,8 @@ class UpdatesPage(Page):
         problemgroups.remember_temp_locks(self.ctx.settings, [
             dict(spec=x, type="package", repo="", added=now, tw=False, why=why, remove_after=True) for x in names])
         job["auto_note"] = ngettext(
-            "The routine goes on. {names} will not be needed after the update: Zypp Desk removes it at the end, "
-            "without asking you.", "The routine goes on. {names} will not be needed after the update: Zypp Desk "
+            "The update goes on. {names} will not be needed after the update: Zypp Desk removes it at the end, "
+            "without asking you.", "The update goes on. {names} will not be needed after the update: Zypp Desk "
             "removes them at the end, without asking you.", n).format(names=join_list(names))
         job["say"](job["auto_note"])
         end = job["end"]
@@ -3994,6 +4051,8 @@ class UpdatesPage(Page):
             note(_("What is new cannot be split into parts, and it fits on the disk: it is done all at once."), "info")
             self._run_job(job, list(job.get("before") or []) + [job["now"]], flow_texts()["now"])
             return
+        if p and not p["feasible"] and not (facts.get("plan") or {}).get("feasible") and not facts["space"].get("fits_tight"):
+            facts = dict(facts, space=space, plan=p)  # what is missing, with the same room to spare as the first window
         self._ask(job, res, dict(facts, plan=facts.get("plan") or p))
 
     def _check_parts(self, job, res, facts, p, sims):
@@ -4036,7 +4095,7 @@ class UpdatesPage(Page):
             return
         new = []
         for part, st in zip(todo, steps):
-            r = parse_dry_run(st.output, source="zypper update")
+            r = parse_dry_run(st.output, source="zypper update", code=st.code)
             new.append((heaps.part_key(part["names"]), r))
         self._between(job, _("Working out the parts…"))
         self._job_async(self._measure_parts, new, bool(facts.get("snapshots")),

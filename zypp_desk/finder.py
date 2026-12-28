@@ -10,11 +10,15 @@ page always do the same thing.
 The search compares what you type, without accents or capitals, with the start of the words of each title and of
 its search words, in the language of the window and in English: the tables are read twice, once with the
 translations and once with the English text (_task_table(_, pgettext) is called with both), so that “clean” also
-finds “Neteja la memòria cau de paquets”.
+finds “Neteja la memòria cau de paquets”. When that finds nothing, words with the same beginning count too (alike():
+“editing” and “edits”), and then the programs that have only some of the words, the most similar first
+(close_programs()). No dictionary: it has to work in every language.
 
 Nothing here runs zypper: the programs come from the AppStream catalogues the window already reads (apps.catalogue,
 read once, in a thread), and what is installed from the list of packages the window keeps (MainWindow._pkgs)."""
 
+import difflib
+import math
 import re
 import time
 import unicodedata
@@ -29,6 +33,7 @@ MIN_LETTERS = 2  # shorter than this, a word finds too much to be of use
 MAX_TASKS = 6
 MAX_OPTIONS = 3
 MAX_PROGRAMS = 5
+SAME_START = 4  # letters two words must share at the beginning to be taken for forms of the same one
 FIGURES_TTL = 60  # seconds a figure of a task card (the size of the cache…) is shown again without looking
 
 
@@ -63,6 +68,35 @@ def match_score(query_words, title_words, other_words):
             return 0
     if title_words and title_words[0].startswith(query_words[0]):
         score += 2
+    return score
+
+
+def alike(typed, word):
+    """How much a word looks like the one typed, from 0 to 1: 1 when it starts with it; less when both begin the same
+    way (another form of the word, or a letter out of place near its end); 0 when they do not."""
+    if word.startswith(typed):
+        return 1.0
+    if typed[:SAME_START] != word[:SAME_START] or min(len(typed), len(word)) < SAME_START:
+        return 0
+    same = next((i for i, (a, b) in enumerate(zip(typed, word)) if a != b), min(len(typed), len(word)))
+    if same < 0.6 * len(typed):
+        return 0
+    return difflib.SequenceMatcher(None, typed, word).ratio()
+
+
+def alike_score(query_words, title_words, other_words):
+    """match_score() for words that only look like them (alike()). The small words people write around the others (“a”,
+    “the”) do not count when nothing has them."""
+    small = set(words_of(FIRST_WORDS, _first_words()))
+    score = 0
+    for q in query_words:
+        title = max((alike(q, w) for w in title_words), default=0)
+        other = max((alike(q, w) for w in other_words), default=0)
+        if not (title or other):
+            if len(q) < 3 or len(q) == 3 and q in small:
+                continue
+            return 0
+        score += max(3 * title, other)
     return score
 
 
@@ -176,6 +210,13 @@ def _task_table(_, pgettext):
             what=_("Keeps the kernels set in zypp.conf (multiversion.kernels; on Tumbleweed /usr/etc/zypp/zypp.conf "
                    "and /etc/zypp/zypp.conf.d) and removes the rest."),
             undo=_("Only by installing that version again, if a repository still has it.")),
+        "space": dict(
+            icon="drive-harddisk", page="computer",
+            title=_("Free up space on the disk"),
+            summary=_("What takes room on the system disk"),
+            words=pgettext("search words", "free up make space room disk full clean empty delete big size occupied"),
+            what=_("Computer says how full the disk is, and “See what takes room…” says what can go."),
+            undo=_("Nothing changes.")),
         "unneeded": dict(
             icon="edit-clear", page="packages",
             title=_("Remove what is no longer needed"),
@@ -282,6 +323,22 @@ def _task_table(_, pgettext):
             what=_("Reads a key from a file, an address or its fingerprint, shows whose it is, and prepares its "
                    "import."),
             undo=_("Yes: delete the key in Sources › Signing keys.")),
+        "remove": dict(
+            icon="edit-delete", page="programs",
+            title=_("Remove a program"),
+            summary=_("Choose it in Programs"),
+            words=pgettext("search words", "remove uninstall delete take out get rid programs app"),
+            what=_("Programs shows what this computer has: choose the program, and its “Remove…” says first what goes "
+                   "with it."),
+            undo=_("Yes: History keeps what it changed, with “Undo…”.")),
+        "undo": dict(
+            icon="edit-undo", page="history",
+            title=_("Undo a change"),
+            summary=_("Choose it in History"),
+            words=pgettext("search words", "undo change history revert go back previous rollback restore snapshots"),
+            what=_("History keeps every change, with its date and what it did. The ones that can be undone have "
+                   "“Undo…”."),
+            undo=_("Nothing changes.")),
         "undo_last": dict(
             icon="edit-undo", page="history",
             title=_("Undo the last change…"),
@@ -679,6 +736,9 @@ ACTIONS = {
     "licenses": dict(now=_maintenance("licenses", ["licenses"]), now_label=lambda: _("List the licenses"),
                      command="zypper licenses", note=lambda: _("It starts at once and only reads: nothing changes.")),
     "health": dict(open="maintenance"),
+    "space": dict(open="computer"),
+    "remove": dict(open="programs"),
+    "undo": dict(open="history"),
     "add_repo": dict(prepare=_go_then("repos", "add_repo"), prepare_label=lambda: _("Add a repository…"),
                      open="repos", command="zypper addrepo"),
     "import_key": dict(prepare=_import_key, prepare_label=lambda: _("Import a key…"), open="keys",
@@ -751,15 +811,19 @@ def make_task(ctx, tid):
 
 
 def find_tasks(ctx, text, limit=MAX_TASKS):
-    """The tasks the words typed find, the best first."""
+    """The tasks the words typed find, the best first; when none has them as they are written, the ones that have other
+    forms of them (alike_score())."""
     q = words_of(text)
     if not q or len("".join(q)) < MIN_LETTERS:
         return []
-    found = []
-    for i, (tid, texts) in enumerate(_tables("tasks").items()):
-        score = match_score(q, texts["title_words"], texts["words_list"])
-        if score and _available(ctx, tid, ACTIONS.get(tid, {})):
-            found.append((-score, i, tid))
+    for how in (match_score, alike_score):
+        found = []
+        for i, (tid, texts) in enumerate(_tables("tasks").items()):
+            score = how(q, texts["title_words"], texts["words_list"])
+            if score and _available(ctx, tid, ACTIONS.get(tid, {})):
+                found.append((-score, i, tid))
+        if found:
+            break
     found.sort()
     return [make_task(ctx, tid) for _s, _i, tid in found[:limit]]
 
@@ -768,14 +832,19 @@ def find_tasks(ctx, text, limit=MAX_TASKS):
 FIRST_WORDS = "install get add put remove uninstall delete update upgrade open find search look for the a program app"
 
 
+def _first_words():
+    """FIRST_WORDS in the language of the window."""
+    pgettext = _ptr  # (the name the translations are collected by)
+    return pgettext("search words", "install get add put remove uninstall delete update "
+                    "upgrade open find search look for the a program app")
+
+
 def meant(ctx, text):
     """What to look for: "install vlc" and "remove the program kate" are about vlc and kate, unless the words find
     something as they are ("update manager", "remove old kernels")."""
-    pgettext = _ptr  # (the name the translations are collected by)
     text = text.strip()
     parts = text.split()
-    first = set(words_of(FIRST_WORDS, pgettext("search words", "install get add put remove uninstall delete update "
-                                               "upgrade open find search look for the a program app")))
+    first = set(words_of(FIRST_WORDS, _first_words()))
     while len(parts) > 1 and all(x in first for x in words_of(parts[0])):
         parts.pop(0)
     rest = " ".join(parts)
@@ -846,22 +915,26 @@ def _action(kind, target, **opts):
 def install_program(ctx, parent, actions, prog):
     """“Install X…”: the window that says what it needs, and on yes it installs it (pages/donow.py)."""
     from .pages import donow
-    donow.install(ctx, parent, actions, prog["name"], prog.get("origin_name") or "", app=True)
+    donow.install(ctx, parent, actions, donow.full_name(prog["name"], prog["package"]), prog.get("origin_name") or "",
+                  app=True)
 
 
 def uninstall_program(ctx, parent, prog, installation):
     """“Uninstall X…” of a Flatpak app: after asking; its data stays."""
     from .pages import donow
-    donow.uninstall_flatpak(ctx, parent, prog["package"], prog["name"], installation, False)
+    donow.uninstall_flatpak(ctx, parent, prog["package"], donow.full_name(prog["name"], prog["package"]), installation,
+                            False)
 
 
 def remove_program(ctx, parent, prog):
     """“Remove X…”: the question of Programs (and what only it needed: --clean-deps), then it is removed."""
     from PySide6.QtGui import QIcon
+    from .pages.donow import full_name
     from .pages.removedlg import RemoveDialog
     d = prog.get("pkg") or package_dict(prog)
     qicon = prog.get("qicon") if isinstance(prog.get("qicon"), QIcon) else QIcon.fromTheme("package-x-generic")
-    dlg = RemoveDialog(ctx, d, qicon, d["name"], parent, title=prog.get("name") or d["name"], now=True)
+    dlg = RemoveDialog(ctx, d, qicon, d["name"], parent, title=full_name(prog.get("name") or d["name"], d["name"]),
+                       now=True)
     dlg.exec()
     dlg.deleteLater()
 
@@ -963,20 +1036,23 @@ def find_options(ctx, text, limit=MAX_OPTIONS):
     if not q or len("".join(q)) < MIN_LETTERS:
         return []
     has_settings = _page(ctx, "settings") is not None
-    found = []
-    for i, opt in enumerate(_options()):
-        score = match_score(q, opt.title_words, opt.words)
-        if not score:
-            continue
-        if has_settings and option_switch(ctx, opt) is None:
-            continue
-        found.append((-score, i, opt))
+    for how in (match_score, alike_score):
+        found = []
+        for i, opt in enumerate(_options()):
+            score = how(q, opt.title_words, opt.words)
+            if not score:
+                continue
+            if has_settings and option_switch(ctx, opt) is None:
+                continue
+            found.append((-score, i, opt))
+        if found:
+            break
     found.sort(key=lambda x: x[:2])
     return [opt for _s, _i, opt in found[:limit]]
 
 
 # ------------------------------------------------------------------ the programs of the catalogues
-_catalogue = {"where": None, "list": None, "loading": False, "waiters": [], "index": None}
+_catalogue = {"where": None, "list": None, "loading": False, "waiters": [], "index": None, "words": None}
 
 
 def _where():
@@ -1013,7 +1089,7 @@ def load_catalogue(ctx, on_done):
     from .tasks import run_async
 
     def done(res, err):
-        _catalogue.update(loading=False, where=where, list=list(res or []) if not err else [], index=None)
+        _catalogue.update(loading=False, where=where, list=list(res or []) if not err else [], index=None, words=None)
         waiters, _catalogue["waiters"] = _catalogue["waiters"], []
         for fn in waiters:
             fn(_catalogue["list"])
@@ -1056,17 +1132,27 @@ def find_programs(ctx, text, installed_rpms=None, installed_flatpaks=None, limit
             if not score:
                 continue
         exact = whole in (fname, ftail)
-        kind = e.get("kind")
-        pkg = e.get("package") or ""
-        inst = (installed_rpms or {}).get(pkg, "") if kind == "rpm" else (installed_flatpaks or {}).get(pkg, "")
-        found.append(((not exact, -score, not inst, kind != "rpm", fname, i),
-                      dict(kind=kind, name=e.get("name") or pkg, package=pkg, summary=e.get("summary") or "",
-                           icon=e.get("icon") or "", remote=e.get("remote") or "",
-                           origin_name=e.get("origin_name") or "", installed=inst,
-                           installation=inst if kind == "flatpak" else "", entry=e)))
+        p = _found(e, installed_rpms, installed_flatpaks)
+        found.append(((not exact, -score, not p["installed"], p["kind"] != "rpm", fname, i), p))
     found.sort(key=lambda x: x[0])
+    return _first_ones([p for _k, p in found], limit)
+
+
+def _found(e, installed_rpms, installed_flatpaks):
+    """A program of the catalogue as find_programs() gives it."""
+    kind = e.get("kind")
+    pkg = e.get("package") or ""
+    inst = (installed_rpms or {}).get(pkg, "") if kind == "rpm" else (installed_flatpaks or {}).get(pkg, "")
+    return dict(kind=kind, name=e.get("name") or pkg, package=pkg, summary=e.get("summary") or "",
+                icon=e.get("icon") or "", remote=e.get("remote") or "",
+                origin_name=e.get("origin_name") or "", installed=inst,
+                installation=inst if kind == "flatpak" else "", entry=e)
+
+
+def _first_ones(found, limit):
+    """The first `limit` programs found, each one once."""
     out, seen = [], set()
-    for _k, p in found:
+    for p in found:
         key = (p["kind"], p["package"])
         if key in seen:
             continue
@@ -1080,6 +1166,53 @@ def find_programs(ctx, text, installed_rpms=None, installed_flatpaks=None, limit
         if p["kind"] == "flatpak" and fold(p["name"]) in names:
             p["shown_name"] = _("{name} (Flatpak)").format(name=p["name"])
     return out
+
+
+def _by_word(cat):
+    """{word: {row of _index: whether its name has it}}, made once per catalogue, the first time it is needed."""
+    hit = _catalogue.get("words")
+    if hit is not None and hit[0] is cat:
+        return hit[1]
+    words = {}
+    for i, (_e, title_w, other_w, _name, _tail) in enumerate(_index(cat)):
+        for w in other_w:
+            words.setdefault(w, {}).setdefault(i, False)
+        for w in title_w:
+            words.setdefault(w, {})[i] = True
+    _catalogue["words"] = (cat, words)
+    return words
+
+
+def close_programs(ctx, text, installed_rpms=None, installed_flatpaks=None, limit=MAX_PROGRAMS, cat=None):
+    """The programs that have some of the words typed, or words that look like them, for when nothing has them all: rows
+    like the ones of find_programs(). The ones that have more of the words first; then a name counts more than a summary,
+    and a rare word more than one that half the catalogue has."""
+    cat = cat or catalogue_now(ctx)
+    q = [w for w in dict.fromkeys(words_of(text)) if len(w) >= 3]
+    if not cat or not q:
+        return []
+    rows, words = _index(cat), _by_word(cat)
+    score, hits = {}, {}
+    for typed in q:
+        if len(typed) >= SAME_START:
+            like = {w: much for w in words for much in [alike(typed, w)] if much}
+        else:  # a short word, whole
+            like = {typed: 1.0} if typed in words else {}
+        if not like and len(typed) >= SAME_START:  # a letter out of place at the beginning
+            near = [w for w in words if abs(len(w) - len(typed)) <= 1 and w[0] == typed[0]]
+            like = {w: 0.7 for w in difflib.get_close_matches(typed, near, 5, 0.75)}
+        best = {}
+        for w, much in like.items():
+            for i, in_name in words[w].items():
+                best[i] = max(best.get(i, 0), much * (1.5 if in_name else 1))
+        if not best or len(typed) < SAME_START and len(best) > len(rows) / 50:
+            continue  # nothing, or a small word that says nothing ("the")
+        rare = math.log(1 + len(rows) / len(best))
+        for i, much in best.items():
+            score[i] = score.get(i, 0) + much * rare
+            hits[i] = hits.get(i, 0) + 1
+    order = sorted(score, key=lambda i: (-hits[i], -round(score[i], 3), rows[i][3], i))
+    return _first_ones([_found(rows[i][0], installed_rpms, installed_flatpaks) for i in order[:4 * limit]], limit)
 
 
 def installed_rpms(ctx):
@@ -1109,7 +1242,8 @@ def figures(tid):
     out = []
     if tid == "clean":
         sizes = zypp_cache_sizes()
-        out.append((nice_bytes(sizes["packages"] + sizes["metadata"]), _("are freed")))
+        # (not the copies of the repositories' lists: they go too, and are downloaded again at once)
+        out.append((nice_bytes(sizes["packages"]), _("are freed")))
         if not host.is_remote():
             import shutil
             try:

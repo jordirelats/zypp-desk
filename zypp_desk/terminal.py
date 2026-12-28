@@ -16,12 +16,13 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QPlainTextEdit,
                                QToolButton, QVBoxLayout, QWidget, QApplication)
 
 from .i18n import _
+from .style import GREY, readable
 from .ui import ElidedLabel, FlowLayout
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
-BG, FG = "#232627", "#eff0f1"
-COLORS = {"green": "#1cdc9a", "yellow": "#fdbc4b", "red": "#ed1515", "blue": "#1d99f3", "cyan": "#1abc9c",
-          "magenta": "#c792ea", "grey": "#7f8c8d", "white": "#ffffff"}
+BG, FG = "#232627", "#eff0f1"  # (every colour of the words, 4.5 to 1 or more on BG)
+COLORS = {"green": "#1cdc9a", "yellow": "#fdbc4b", "red": "#f25555", "blue": "#1d99f3", "cyan": "#1abc9c",
+          "magenta": "#c792ea", "grey": "#828f90", "white": "#ffffff"}
 
 # Words zypper prints at the end of a progress bar, in a few languages.
 DONE_WORDS = ("done", "fet", "hecho", "fertig", "fait", "fatto", "concluído", "klaar", "gotowe")
@@ -360,14 +361,14 @@ class TerminalPanel(QWidget):
             return
         parts = [f"<h3 style='margin:4px 0'>{html.escape(_('What the messages mean'))}</h3>"]
         for d in items:
-            color = severity_color(d["severity"])
-            times = f" <span style='color:gray'>×{d['count']}</span>" if d["count"] > 1 else ""
+            color = readable(severity_color(d["severity"]), ["#ffffff"])  # white words on it
+            times = f" <span style='color:{GREY}'>×{d['count']}</span>" if d["count"] > 1 else ""
             parts.append(
                 f"<p style='margin:10px 0 2px'><span style='background-color:{color};color:white;font-weight:bold'>"
                 f"&nbsp;{html.escape(severity_label(d['severity']))}&nbsp;</span>&nbsp; <b>{html.escape(d['title'])}</b>"
                 f"{times}</p><p style='margin:2px 0'>{html.escape(d['what'])}</p>"
                 f"<p style='margin:2px 0'><b>{html.escape(_('What to do:'))}</b> {html.escape(d['todo'])}</p>"
-                f"<p style='margin:2px 0 8px;color:gray;font-family:monospace;font-size:small'>"
+                f"<p style='margin:2px 0 8px;color:{GREY};font-family:monospace;font-size:small'>"
                 f"{html.escape(d['example'][:200])}</p>")
         self.notes.setHtml("".join(parts))
         self.notes.show()

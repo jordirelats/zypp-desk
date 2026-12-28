@@ -81,7 +81,7 @@ import unicodedata
 
 ZYPPER = "/usr/bin/zypper"
 # The window compares this with its own version and asks to reinstall the helper when they differ.
-VERSION = "2.5.1"
+VERSION = "2.5.2"
 RPM = "/usr/bin/rpm"
 HISTORY = "/var/log/zypp/history"
 
@@ -189,7 +189,7 @@ HELPER_MARK = "==== ZYPP DESK HELPER STARTED ===="
 # Files of the user that zypper gets: copied here by root first (take_files). The package owns the folder (0700).
 COPIES = "/var/cache/zypp-desk"
 MAX_FILE = 8 << 30  # 8 GiB: bigger than any RPM one installs by hand
-MAX_FILES = 32  # --file arguments in one command
+MAX_FILES = 200  # --file arguments in one command (LibreOffice's own site gives some 40 packages)
 MAX_STEPS = 64  # steps in one batch
 BATCH_MARK_RE = re.compile(r"[0-9a-f]{16,64}")  # the window's own mark for the lines of a batch
 COUNT_RE = re.compile(r"[1-9][0-9]{0,3}")

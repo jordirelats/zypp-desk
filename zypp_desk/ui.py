@@ -5,14 +5,15 @@ import html
 
 import shiboken6
 from PySide6 import QtGui
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import QCoreApplication, QElapsedTimer, QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPalette, QPen
-from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication, QComboBox, QFrame, QHBoxLayout, QLabel,
-                               QLayout, QListView, QMessageBox, QPushButton, QSizePolicy, QSplitter, QSplitterHandle,
-                               QStyle, QStyleOptionComboBox, QStylePainter, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication, QComboBox, QFrame, QHBoxLayout, QHeaderView,
+                               QLabel, QLayout, QListView, QMessageBox, QPushButton, QSizePolicy, QSplitter,
+                               QSplitterHandle, QStyle, QStyleOptionComboBox, QStylePainter, QTabWidget, QTextBrowser,
+                               QToolButton, QVBoxLayout, QWidget)
 
 from .i18n import _
-from .style import GREEN
+from .style import ICON_GREEN
 
 # The room between a page and the edges of the window (left, top, right, bottom): the same on every page, so that
 # the cards do not move from one page to the next. (The start page, "What do you want to do?", has its own wider
@@ -89,6 +90,14 @@ class LinkButton(QToolButton):
     def minimumSizeHint(self):
         return self.sizeHint()
 
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):  # as a link in a text does (Qt's buttons: only Space)
+            ev.accept()
+            if not ev.isAutoRepeat():
+                self.click()
+            return
+        super().keyPressEvent(ev)
+
     def paintEvent(self, _ev):
         p = QPainter(self)
         pal = self.palette()
@@ -107,6 +116,33 @@ class LinkButton(QToolButton):
         fm = self.fontMetrics()
         words = fm.elidedText(self._words(), Qt.TextElideMode.ElideRight, self.width())
         p.drawText(self.rect(), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, words)
+
+
+class NoSecondClick(QObject):
+    """For buttons whose place is taken by another one as soon as they are clicked (the ✕ of the prepared changes): the
+    second click of a double click would press that one. After a click on a button it watches, the mouse presses none of
+    them until the time of a double click is over. The keyboard is free: its focus shows where it is."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self._last = QElapsedTimer()
+        self._drop = False
+
+    def watch(self, button):
+        button.installEventFilter(self)
+
+    def eventFilter(self, obj, ev):
+        if ev.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick):
+            drop = self._drop = self._last.isValid() and self._last.elapsed() < QApplication.doubleClickInterval()
+        elif ev.type() == QEvent.Type.MouseButtonRelease:  # (dropped too: the button's parent would take it as a click)
+            drop, self._drop = self._drop, False
+            if not drop and obj.isDown():
+                self._last.start()
+        else:
+            return False
+        if drop:
+            ev.accept()
+        return drop
 
 
 class FitCombo(QComboBox):
@@ -188,8 +224,38 @@ def middle_hint(text, parent=None):
     return box, lbl
 
 
+def _one_colour(ic):
+    """Whether an icon is a drawing in one colour (Breeze's small ones), that can be painted in another."""
+    im = ic.pixmap(16, 16).toImage()
+    seen = [c for c in (im.pixelColor(x, y) for x in range(im.width()) for y in range(im.height())) if c.alpha() > 200]
+    return bool(seen) and all(max(f(c) for c in seen) - min(f(c) for c in seen) < 24
+                              for f in (QColor.red, QColor.green, QColor.blue))
+
+
+class _Button(QPushButton):
+    """The button of button(). While it is green ("primary"), an icon in one colour is white, as its words are."""
+
+    _given = None
+
+    def setIcon(self, ic):
+        self._given = ic
+        if self.property("primary") and not ic.isNull() and _one_colour(ic):
+            white = QIcon()
+            for px in (16, 22, 32):
+                white.addPixmap(white_pixmap(ic, px))
+                white.addPixmap(ic.pixmap(px, px, QIcon.Mode.Disabled), QIcon.Mode.Disabled)
+            ic = white
+        super().setIcon(ic)
+
+    def setProperty(self, name, value):
+        done = super().setProperty(name, value)
+        if name == "primary" and self._given is not None:
+            self.setIcon(self._given)
+        return done
+
+
 def button(text, icon_name=None, slot=None, primary=False, parent=None):
-    b = QPushButton(text, parent)
+    b = _Button(text, parent)
     if icon_name:
         b.setIcon(icon(icon_name))
     if slot:
@@ -211,12 +277,12 @@ def tool(text, icon_name=None, slot=None, parent=None):
     return b
 
 
-def white_pixmap(ic, px):
-    """An icon painted white, for a coloured background."""
+def white_pixmap(ic, px, color="white"):
+    """An icon painted white (or of another colour), for a background that is not the theme's."""
     pm = ic.pixmap(px, px)
     p = QPainter(pm)
     p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
-    p.fillRect(pm.rect(), Qt.GlobalColor.white)
+    p.fillRect(pm.rect(), QColor(color))
     p.end()
     return pm
 
@@ -224,11 +290,12 @@ def white_pixmap(ic, px):
 class ElidedLabel(QLabel):
     """One line that gives way with "…" when there is no room, instead of making the window wider: a command of an
     update in parts, with hundreds of package names, made the window as wide as two screens. The whole text is in
-    its tooltip (and set_full_text() keeps it)."""
+    its tooltip when it is cut or long (and set_full_text() keeps it); a tooltip of its own (setToolTip) stays."""
 
     def __init__(self, text="", parent=None, mode=Qt.TextElideMode.ElideRight):
         super().__init__(parent)
         self._full = ""
+        self._auto_tip = True
         self._mode = mode
         self.setTextFormat(Qt.TextFormat.PlainText)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -237,7 +304,7 @@ class ElidedLabel(QLabel):
 
     def set_full_text(self, text):
         self._full = text or ""
-        self.setToolTip(tip_text(self._full) if len(self._full) > 60 else "")
+        self._auto_tip = True
         self._elide()
 
     def full_text(self):
@@ -247,8 +314,15 @@ class ElidedLabel(QLabel):
         super().resizeEvent(ev)
         self._elide()
 
+    def setToolTip(self, text):
+        self._auto_tip = False
+        super().setToolTip(text)
+
     def _elide(self):
-        self.setText(self.fontMetrics().elidedText(self._full, self._mode, max(20, self.width())))
+        shown = self.fontMetrics().elidedText(self._full, self._mode, max(20, self.width()))
+        self.setText(shown)
+        if self._auto_tip:
+            super().setToolTip(tip_text(self._full) if shown != self._full or len(self._full) > 60 else "")
 
 
 def focus_chain(window):
@@ -291,6 +365,24 @@ def announce(widget, text):
     QAccessible.updateAccessibility(said)
 
 
+def name_views(page, title):
+    """What a screen reader calls the lists, the tables and the texts of a page that say no name of their own: the tab they
+    are in, or the page."""
+    for v in page.findChildren(QAbstractItemView) + page.findChildren(QTextBrowser):
+        p = v.parentWidget()
+        if v.accessibleName() or isinstance(v, QHeaderView) or p is not None and p.inherits("QComboBoxPrivateContainer"):
+            continue
+        name = title
+        inner = v
+        while p is not None and p is not page:
+            if isinstance(p, QTabWidget):
+                name = next((p.tabText(i) for i in range(p.count()) if p.widget(i) is inner or p.widget(i).isAncestorOf(inner)),
+                            title)
+                break
+            p = p.parentWidget()
+        v.setAccessibleName(name.replace("&", ""))
+
+
 def take_out(w):
     """Take a widget that is used again out of where it is (what the layout still had to show is shown first: see
     discard())."""
@@ -310,6 +402,14 @@ class _BodyKeys(QObject):
 
 
 _body_keys = None
+
+
+def see_through(scroll):
+    """The body of a scroll area on what is under it (a card): without this, its own grey shows, also behind the scroll
+    bar (Breeze gives it the colour of the viewport). After setWidget(), which turns the grey on."""
+    scroll.viewport().setAutoFillBackground(False)
+    scroll.viewport().setBackgroundRole(QPalette.ColorRole.Base)
+    scroll.widget().setAutoFillBackground(False)
 
 
 def stop_only_if_it_scrolls(scroll):
@@ -358,7 +458,7 @@ def paint_switch(p, rect, on, pal, enabled=True, hover=False, down=False, focus=
     p.save()
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     if on:
-        track = QColor(GREEN).darker(112) if (down and enabled) else QColor(GREEN)
+        track = QColor(ICON_GREEN).darker(112) if (down and enabled) else QColor(ICON_GREEN)
     else:
         track = pal.color(QPalette.ColorRole.PlaceholderText)
         track.setAlpha(150 if lit else 110)

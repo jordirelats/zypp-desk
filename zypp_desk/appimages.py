@@ -40,7 +40,6 @@ from pathlib import Path
 from . import pictures, websources
 from .backend import vercmp
 from .i18n import _, user_lang
-from .webapps import _exec_words
 
 # where people keep AppImages: (folder, how many levels of sub-folders to look into). The Downloads folder (XDG)
 # is added at its first level only, and the setting "appimage_folders" adds more.
@@ -68,6 +67,8 @@ _SHT_NOBITS = 8
 _GH_NAME = re.compile(r"[A-Za-z0-9_.-]{1,100}")
 _VERSION_RE = re.compile(r"(?<![0-9A-Za-z])[vV]?(\d+(?:\.\d+)+(?:[-~.]?(?:rc|beta|alpha|pre)\.?\d*)?)",
                          re.I)
+_BUILT_ON_RE = re.compile(r"[-_.]?(?<![0-9A-Za-z])(?:ubuntu|debian|fedora|centos|rhel|opensuse|leap|glibc)[-_.]?"
+                          r"\d+(?:\.\d+)*(?![0-9A-Za-z])", re.I)
 _ARCH_WORDS = {
     "x86_64": ("x86_64", "x86-64", "amd64", "x64"),
     "aarch64": ("aarch64", "arm64"),
@@ -531,17 +532,19 @@ def _langs():
 
 def pretty_name(path):
     """A name from the file name when nothing better is known: 'Kaku-2.0.2-x86_64.AppImage' → 'Kaku'."""
-    stem = Path(path).name
-    stem = _without_arch(re.sub(r"\.appimage$", "", stem, flags=re.I))
-    stem = _VERSION_RE.sub("", stem)
+    stem = re.sub(r"\.appimage$", "", Path(path).name, flags=re.I)
+    stem = _VERSION_RE.sub("", _without_arch(stem))
+    stem = re.sub(r"[-_.]linux(?:32|64)?(?![0-9A-Za-z])", "", stem, flags=re.I)
     stem = re.sub(r"[-_.]+", " ", stem).strip()
     return (stem[:1].upper() + stem[1:]) if stem else Path(path).name
 
 
 def _without_arch(text):
+    """A file name without the processor, nor the system it was built on (ubuntu-24.04 is not the program's version)."""
+    text = _BUILT_ON_RE.sub("", text)
     for words in _ARCH_WORDS.values():
         for w in words:
-            text = re.sub(rf"[-_.]?{re.escape(w)}(?![0-9A-Za-z])", "", text, flags=re.I)
+            text = re.sub(rf"[-_.]?(?<![0-9A-Za-z]){re.escape(w)}(?![0-9A-Za-z])", "", text, flags=re.I)
     return text
 
 
@@ -565,9 +568,37 @@ def _exec_quote(path):
     return quoted.replace("%", "%%").replace("\\", "\\\\")
 
 
+def _unescaped(value):
+    """A value of type string of a .desktop file as it is meant: what _desktop_string wrote."""
+    return re.sub(r"\\([\\snrt])", lambda m: {"s": " ", "n": "\n", "r": "\r", "t": "\t"}.get(m[1], m[1]), value or "")
+
+
+def _exec_words(line):
+    """The words of an Exec line, undoing what _exec_quote does: the string escapes, then the quotes; %% is one % and the
+    other field codes (%U) go away. Read as a shell does, for the entries other programs wrote."""
+    text, words, word, quote, i = _unescaped(line), [], None, "", 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and i + 1 < len(text) and quote != "'" and (not quote or text[i + 1] in '"`$\\'):
+            i += 1
+            word = (word or "") + text[i]
+        elif quote and c == quote:
+            quote = ""
+        elif not quote and c in "\"'":
+            quote, word = c, word or ""
+        elif not quote and c.isspace():
+            words.append(word)
+            word = None
+        else:
+            word = (word or "") + c
+        i += 1
+    words = [re.sub(r"%([%A-Za-z])", lambda m: "%" if m[1] == "%" else "", w) for w in (*words, word) if w]
+    return [w for w in words if w]
+
+
 def _targets(entry):
     """The files a menu entry runs: the absolute paths in its Exec and TryExec."""
-    words = _exec_words(entry.get("Exec", "")) + ([entry.get("TryExec", "")] if entry.get("TryExec") else [])
+    words = _exec_words(entry.get("Exec", "")) + ([_unescaped(entry["TryExec"])] if entry.get("TryExec") else [])
     out = []
     for w in words:
         w = os.path.expanduser(w)

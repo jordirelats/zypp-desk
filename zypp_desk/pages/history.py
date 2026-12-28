@@ -20,6 +20,7 @@ import gettext
 import os
 import re
 import shlex
+import subprocess
 import time
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -35,14 +36,13 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBo
 from .. import host, i18n, operations, snapper
 from ..i18n import _, ngettext, pgettext
 from ..runner import PKEXEC_CANCELLED, Step, zypper_subcommand
-from ..style import BLUE, GREEN, ORANGE, RED, row_hover, row_selected, title_grey
+from ..style import BLUE, GREEN, GREY, ORANGE, RED, as_icon, row_hover, row_selected, title_grey
 from ..tasks import run_async
 from ..ui import (Card, ElidedLabel, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, app_link, button, error_box, heading,
                   icon, info_box, middle_hint, mono, muted)
 from .programlist import keyboard_link
 
 ROW_ROLE = Qt.ItemDataRole.UserRole
-GREY = "#7f8c8d"
 INFO_BOX = ("background: rgba(29, 153, 243, 0.12); border: 1px solid rgba(29, 153, 243, 0.30); "
             "border-radius: 10px; padding: 8px 10px;")
 CHANGES_ORDER = ("update", "install", "remove", "downgrade", "reinstall", "radd", "rremove", "ralias", "rurl",
@@ -421,7 +421,7 @@ class SnapshotDialog:
             lead=_("A snapshot keeps the system as it is now (not your home folder). If something goes wrong later, "
                    "the system can go back to how it was."),
             extra=[field, question.box("info", _("It is kept until you delete it: snapshots made by hand are not "
-                                                 "deleted on their own."))],
+                                                 "deleted on their own.") + " " + how_to_delete())],
             commands_=[self.command()], width=620, password_text=_password_text(),
             buttons=[("no", _("Not yet"), False), ("yes", _("Yes, take it"), True)])
         self.yes = self.dlg.buttons["yes"]
@@ -731,6 +731,31 @@ def new_kernel(names):
     return any(KERNEL_RE.match(n) for n in names)
 
 
+def kernels_of(tx):
+    """The packages of a change of zypper's history that bring a kernel or modules for one, whatever it did to them."""
+    return sorted({c.name for c in tx.changes if snapper.is_kernel(c.name)}) if tx is not None else []
+
+
+def how_to_delete(number="N"):
+    """Zypp Desk deletes no snapshot: the command that does."""
+    return _("To delete a snapshot, type this in a terminal, with its number: {command}").format(
+        command=f"sudo snapper delete {number}")
+
+
+def read_all(history_text, snapper_text):
+    """snapper.load's answer, and where the kernel is kept (snapper.kernel_place)."""
+    return (*snapper.load(history_text, snapper_text), snapper.kernel_place() if snapper_text is not None else "inside")
+
+
+def undo_facts(names):
+    """What the question about undoing needs: snapper.outside_snapshots, and snapper.kernel_place."""
+    try:
+        found = snapper.outside_snapshots(names)
+    except (OSError, subprocess.SubprocessError):
+        found = (None, {})
+    return (*found, snapper.kernel_place())
+
+
 def via_word(via):
     """Who made a change of zypper's history, in one word for the right of its row."""
     return {"zypp-desk": "Zypp Desk", "terminal": pgettext("who made a change", "terminal"), "yast": "YaST",
@@ -872,7 +897,7 @@ class EntryDelegate(QStyledItemDelegate):
         p.drawText(QRect(r.left() + 12, r.top(), 46, r.height()),
                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, e.when.strftime("%H:%M"))
         # the dot
-        c = QColor(e.dot)
+        c = QColor(as_icon(e.dot))
         p.setPen(c if e.hollow else Qt.PenStyle.NoPen)
         p.setBrush(Qt.BrushStyle.NoBrush if e.hollow else c)
         p.drawEllipse(r.left() + 62, r.center().y() - 4, 8, 8)
@@ -1189,14 +1214,15 @@ class EntryCard(QWidget):
             self._fit_columns()
         return False
 
-    def _snapper_buttons(self, pre, post):
-        """Compare and undo with snapper, for a pair of snapshots (pre, post); hidden without one."""
+    def _snapper_buttons(self, pre, post, tx=None):
+        """Compare and undo with snapper, for a pair of snapshots (pre, post) around tx; hidden without one."""
         page = self.page
         can = bool(pre and post and page.info is not None)
+        no_undo = can and page.kernel_place != "inside" and bool(kernels_of(tx))  # the question says why
         self.undo_cmd.setText(Step("snapper-undo", [str(pre), str(post)]).display() if can else "")
         for w in (self.undo_cmd, self.b_compare, self.b_snap_undo):
-            w.setVisible(can)
-        if pre and page.info is not None:
+            w.setVisible(can and not (no_undo and w is self.undo_cmd))
+        if pre and page.info is not None and page.kernel_place != "apart":  # (there nothing starts from a snapshot)
             self.info.setText(_("If the computer does not start after a change, choose snapshot #{pre} in the boot "
                                 "menu. Once it has started, “Keep snapshot #{pre}…” will appear here.").format(pre=pre))
             self.info.show()
@@ -1210,6 +1236,7 @@ class EntryCard(QWidget):
         self.b_snap_undo.setEnabled(not booted_old)
         self.b_snap_undo.setToolTip(
             _("Not now: the computer is running from an older snapshot (see the band above).") if booted_old else
+            _("Says why this change cannot be undone from here, and what works instead. Nothing changes.") if no_undo else
             _("Asks first, then puts the system files back as they were in snapshot #{pre}, now.").format(pre=pre)
             + "\n" + self.undo_cmd.text())
 
@@ -1282,7 +1309,7 @@ class EntryCard(QWidget):
         note = page.snapshot_note(tx)
         self.note.setText(note)
         self.note.setVisible(bool(note))
-        self._snapper_buttons(tx.pre, tx.post)
+        self._snapper_buttons(tx.pre, tx.post, tx)
 
     def _show_snap(self, e):
         s = e.snap
@@ -1313,7 +1340,12 @@ class EntryCard(QWidget):
             self.note.setText(_("This change did not finish: there is no snapshot from after it, so it cannot be "
                                 "compared or undone from here."))
             self.note.show()
-        self._snapper_buttons(e.pre, e.post)
+        else:  # the two of a change go together; snapper refuses the ones the computer runs or starts from
+            both = [n for n in (e.pre, e.post) if n] or [s.number]
+            if all(x and x.number and not x.active and not x.default for x in map(self.page.info.by_number, both)):
+                self.note.setText(how_to_delete(" ".join(map(str, both))))
+                self.note.show()
+        self._snapper_buttons(e.pre, e.post, e.tx)
 
 
 class _ClickLabel(QLabel):
@@ -1343,6 +1375,7 @@ class HistoryPage(Page):
         self.txs = []             # zypper's history, newest first, once read (it needs the password)
         self.desc = []            # (title, line, kind) of each transaction
         self.info = None          # snapper.SnapperInfo when snapper's list was read
+        self.kernel_place = "inside"  # snapper.kernel_place(), read with it
         self.snap_state = "unknown"  # absent, ok, none (no root config), failed
         self.snap_error = ""
         self.oldest = None
@@ -1671,20 +1704,21 @@ class HistoryPage(Page):
                 self.snap_state = "failed"
             self.snap_error = out.splitlines()[-1] if out else ""
         self.reading = True
-        run_async(snapper.load, hist.output, snap_text, on_done=self._parsed)
+        run_async(read_all, hist.output, snap_text, on_done=self._parsed)
 
     def _parsed(self, result, err):
         self.reading = False
         if err:
             self._not_read(_("The history could not be read: {error}").format(error=err))
             return
-        txs, info, snap_err = result
+        txs, info, snap_err, *place = result
         if self.snap_state in ("ok", "unknown") and info is None and snap_err:
             self.snap_state, self.snap_error = "failed", snap_err
         elif self.snap_state == "unknown" and info is not None:
             self.snap_state = "ok"
         self.txs = txs
         self.info = info
+        self.kernel_place = place[0] if place else "inside"
         self.oldest = snapper.oldest_pre_epoch(info)
         self.desc = [describe(tx) for tx in txs]
         self.hist_loaded = True
@@ -2028,13 +2062,16 @@ class HistoryPage(Page):
 
     def _compared(self, st, pre, post):
         if st.code != 0:
-            if st.code not in PKEXEC_CANCELLED and st.state != "skipped":
-                tail = "\n".join(st.output.strip().splitlines()[-6:])
-                error_box(self, _("Compare the files"),
-                          _("snapper could not compare the snapshots (exit code {code}).").format(code=st.code)
-                          + ("\n\n" + tail if tail else ""))
+            self._compare_failed(st)
             return
         FilesDialog(self, pre, post, snapper.parse_status(st.output)).exec()
+
+    def _compare_failed(self, st):
+        if st.code not in PKEXEC_CANCELLED and st.state != "skipped":
+            tail = "\n".join(st.output.strip().splitlines()[-6:])
+            error_box(self, _("Compare the files"),
+                      _("snapper could not compare the snapshots (exit code {code}).").format(code=st.code)
+                      + ("\n\n" + tail if tail else ""))
 
     def undo_dialog(self, pair, folders=None, outside=None):
         """folders: what the snapshots of / do not hold (snapper.outside_root()); outside: {package: [folders]}
@@ -2079,14 +2116,64 @@ class HistoryPage(Page):
         b = self.card.b_snap_undo
         was = b.isEnabled()
         b.setEnabled(False)
-        run_async(snapper.outside_snapshots, pair[5],
-                  on_done=lambda res, err: self._undo_ask(entry, pair, was, res, err))
+        run_async(undo_facts, pair[5], on_done=lambda res, err: self._undo_ask(entry, pair, was, res, err))
 
     def _undo_ask(self, entry, pair, was, res, err):
         if self.card.entry is None or self.card.entry.key != entry.key:
             return  # another row was chosen meanwhile (and its card set the button)
         self.card.b_snap_undo.setEnabled(was)
-        folders, outside = res if err is None and res else (None, {})
+        folders, outside, place = res if err is None and res else (None, {}, "unknown")
+        if place == "inside":
+            self._undo_question(pair, folders, outside)
+        elif entry.tx is not None and entry.tx.changes:
+            self._undo_known(pair, folders, outside, place, kernels_of(entry.tx))
+        else:  # a pair without its line in zypper's history: snapper says whether it touched a kernel
+            st = Step("snapper-status", [str(pair[0]), str(pair[1])], capture=True, lang="C")
+            self.ctx.run([st], _("Compare snapshots #{pre} and #{post}").format(pre=pair[0], post=pair[1]),
+                         on_done=lambda ok: self._undo_compared(st, pair, folders, outside, place))
+
+    def _undo_compared(self, st, pair, folders, outside, place):
+        if st.code != 0:
+            self._compare_failed(st)
+            return
+        self._undo_known(pair, folders, outside, place, snapper.kernels_in_status(snapper.parse_status(st.output)))
+
+    def _undo_known(self, pair, folders, outside, place, kernels):
+        if kernels:
+            self.no_undo_dialog(pair, place, kernels).exec()
+        else:
+            self._undo_question(pair, folders, outside)
+
+    def no_undo_dialog(self, pair, place, kernels):
+        """Why a change with a kernel cannot be undone file by file when the snapshots do not hold the kernel the
+        computer starts, and what works. place: snapper.kernel_place() (not "inside"); kernels: packages or versions."""
+        from .. import question
+        pre, _post, title, line, when, _names = pair
+        first = _("This change brought or removed a kernel, or modules for it: {names}.").format(names=join_names(kernels))
+        if place == "unknown":
+            why = _("Zypp Desk could not find out whether the snapshots of this computer hold the kernel it starts with. "
+                    "If they do not, the kernel and its files would no longer match, and the computer could start without "
+                    "Wi-Fi, sound or graphics, or not start at all.")
+        else:
+            why = _("This computer starts its kernel from the boot partition, and the snapshots do not hold that "
+                    "partition. If only the files of the system went back, the two would no longer match, and the "
+                    "computer could start without Wi-Fi, sound or graphics, or not start at all.")
+        if place == "apart":
+            how = [_("Snapshots cannot help here, because /boot is a partition of its own. If this change was made with "
+                     "Zypp Desk, use “Undo…” in its own row of the list: zypper also puts the boot partition right.")]
+        else:
+            how = [_("What does work is to start from the snapshot and keep it: restart the computer and choose snapshot "
+                     "#{pre} in the boot menu. Once it has started, “Keep snapshot #{pre}…” will appear here, in "
+                     "History.").format(pre=pre),
+                   _("The whole system goes back to how it was then, also what was changed later. Your own files in /home "
+                     "are not touched.")]
+        return question.Question(
+            self, _("“{title}” cannot be undone from here").format(title=title), window_title=_("Undo this change"),
+            icon_name="edit-undo", lead=f"{when_text(when)} · {line}",
+            extra=[question.label(text) for text in (first + " " + why, *how)], password=False,
+            buttons=[("no", _("Close"), False)], help_topic="system")
+
+    def _undo_question(self, pair, folders, outside):
         if self.undo_dialog(pair, folders, outside).exec() != QDialog.DialogCode.Accepted:
             return
         pre, post = pair[0], pair[1]

@@ -9,7 +9,9 @@ refreshes the lists of packages and of firmware in a hardened unit (zypp-desk-re
 downloads packages ahead or installs anything. It waits for the unit, so its exit code says how the refresh went.
 
 As anybody at the computer may run it, it refreshes at most once every ten minutes: when the unit last started less
-than that ago and went well, it does nothing (the lists are fresh). systemd forgets a oneshot unit that ended well
+than that ago and went well, and some repository answered since then, it does nothing (the lists are fresh). The unit
+ends well also with no connection: the lists of the repositories tell, as every refresh that worked touches them. systemd
+forgets a oneshot unit that ended well
 (it unloads it, and its start time with it), so the time of the last good start is also kept in STAMP, a file of
 root's under /run. The unit itself has a start limit too (StartLimitIntervalSec, StartLimitBurst), for the runs
 that fail: systemd keeps a failed unit loaded.
@@ -26,6 +28,8 @@ UNIT = "zypp-desk-check.service"
 MIN_GAP_S = 600
 STAMP_DIR = "/run/zypp-desk"
 STAMP = STAMP_DIR + "/check-now.last"
+RAW = "/var/cache/zypp/raw"  # zypper's lists, one folder for each repository: only root writes there
+INDEXES = ("repodata/repomd.xml", "cookie", "content")
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"}
 
 
@@ -113,6 +117,26 @@ def fresh(started, now):
     return started is not None and 0 <= now - started < MIN_GAP_S
 
 
+def answered(since, raw=RAW):
+    """True when the list of some repository was touched since then (or it cannot be told): a refresh that no repository
+    answered (the laptop was opened before the Wi-Fi was there) does not count, and one may ask again at once."""
+    try:
+        with os.scandir(raw) as it:
+            folders = [e.path for e in it if e.is_dir(follow_symlinks=False)]
+    except OSError:
+        return True
+    seen = False
+    for folder in folders:
+        for rel in INDEXES:
+            try:
+                seen = os.lstat(os.path.join(folder, rel)).st_mtime
+            except OSError:
+                continue
+            if seen >= since - 1:
+                return True
+    return seen is False  # no list at all: nothing to compare with
+
+
 def main(argv):
     if argv:
         print("zypp-desk-check-now: it takes no arguments", file=sys.stderr)
@@ -120,7 +144,8 @@ def main(argv):
     if os.geteuid() != 0:
         print("zypp-desk-check-now: must run as root (through pkexec)", file=sys.stderr)
         return 2
-    if fresh(newest(last_good_start(), read_stamp()), time.time()):
+    last = newest(last_good_start(), read_stamp())
+    if fresh(last, time.time()) and answered(last):
         print("zypp-desk-check-now: the lists were refreshed less than ten minutes ago; nothing to do")
         return 0
     started = time.time()

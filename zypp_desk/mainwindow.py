@@ -5,17 +5,18 @@ changes at the bottom (pages/frame.py, pages/prepared.py)."""
 import os
 import re
 import shutil
+import time
 
 import shiboken6
 from pathlib import Path
 
-from PySide6.QtCore import QLocale, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QEventLoop, QLocale, QObject, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import (APP_NAME, VERSION, adminsession, appicons, backend, finished, host, operations, pkagent, protect, retired,
-               question, report, repostate, webkeep, websources)
+               question, report, repostate, unneeded, webkeep, websources)
 from .i18n import _, ngettext, pgettext
 from .pages.adminband import AdminBand
 from .pages.apps import AppsPage
@@ -47,10 +48,11 @@ from .simulation import (SimulationDialog, locked_out, merge_results, parse_dry_
                          why_not_simulated)
 from .tasks import run_async
 from .terminal import TerminalPanel
-from .style import ORANGE
+from .style import BLUE, GREEN, ORANGE, RED
 from .txqueue import (PKG_KINDS, REVIEW_GROUP_FROM, Action, Needs, TxQueue, describe_actions, grouped,
                       installed_names, is_file_target, pkg_ident, quoted, repo_info, repo_name, step_actions)
-from .ui import FlowLayout, announce, error_box, focus_chain, icon, info_box, install_focus_rings, mono, plain, take_out
+from .ui import (FlowLayout, announce, error_box, focus_chain, icon, info_box, install_focus_rings, mono, name_views, plain,
+                 take_out)
 
 EMPTY_TERMINAL = _("zypper's own output appears here while it works.")
 REPORT_WAIT = 4000  # ms: the report of a problem does not wait longer for another computer
@@ -453,6 +455,24 @@ class QueueDialog(QDialog):
         self.accept()
 
 
+class _SideButtons(QObject):
+    """The "back" and "forward" buttons of a mouse, wherever the pointer is, as ‹ and › (and as in a web browser). The
+    filter is on the native window: it sees only what the window itself gets, before any list takes the click."""
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+
+    def eventFilter(self, _obj, ev):
+        if ev.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick):
+            go = {Qt.MouseButton.BackButton: self.win.go_back,
+                  Qt.MouseButton.ForwardButton: self.win.go_forward}.get(ev.button())
+            if go is not None:
+                if QApplication.activeModalWidget() is None:
+                    go()
+                return True
+        return False
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -507,6 +527,7 @@ class MainWindow(QMainWindow):
         for cls in page_classes:
             p = cls(self)
             self.pages[cls.key] = p
+            name_views(p, p.title)
             # each page scrolls on its own when the window is smaller than it (a laptop screen, a big font):
             # the queue bar with Apply must always stay visible
             sa = QScrollArea(self)
@@ -543,6 +564,7 @@ class MainWindow(QMainWindow):
         self.term_toggle.toggled.connect(self._toggle_terminal)
         self._current = None
         self._history, self._ahead = [], []  # the pages seen before and after, for ‹ and ›
+        self._side_buttons = None
         self._last_in_place = {}  # the section last open in each place: a place opens where you left it
 
         # ------------------------------------------------ header, terminal
@@ -683,6 +705,8 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(400, self._warn_no_helper)
         elif helper_version() != VERSION:
             QTimer.singleShot(400, self._warn_old_helper)
+        if self.settings.kept_as:
+            QTimer.singleShot(500, self._warn_lost_settings)
 
     # ------------------------------------------------ navigation
     def go(self, key, run_routine=False, _nav=False):
@@ -1118,7 +1142,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, APP_NAME, _("Wait until the current command finishes."))
             return False
         self._job_add(steps, title)
-        webkeep.make_ready(steps)
+        webkeep.make_ready(steps, dict(self.settings))
         self._terminal_used = True
         # zypper's output goes to the terminal: it shows (also when you hid it before; the setting stays as it
         # is); a run whose output is only read by the window shows it only when the setting says so
@@ -1277,6 +1301,8 @@ class MainWindow(QMainWindow):
                 self._job_kick()
             return
         saved = operations.save(op["title"], op["commands"], outcome, d)
+        if not host.is_remote():  # gone, or installed now by you: not "came in as a dependency" any more
+            unneeded.forget(self.settings, removed={x[0] for kind in ("removed", "installed") for x in d[kind]})
         pending = getattr(self, "pending_undo", None)
         if pending and outcome == "done":
             touched = {x[0] for kind in ("removed", "installed", "changed") for x in d[kind]}
@@ -1339,7 +1365,9 @@ class MainWindow(QMainWindow):
             return
         if job.cancelled():  # the password was not given: nothing started, as the run itself said
             return
-        if job.missed and all(said for _n, _w, said in job.missed) and job._outcome() == ("partial", None) \
+        if job.left_open and not job.changed_anything():
+            return  # you closed the window with the solutions: the page has said that it is for later
+        if job.missed and all(said for _n, _w, said in job.missed) and not job.unanswered() and job._outcome() == ("partial", None) \
                 and not job.changed_anything():
             return  # nothing else changed, and a window has said why already (or you did not accept the file)
         # another computer: its name, where the notice says "your computer"
@@ -1482,11 +1510,11 @@ class MainWindow(QMainWindow):
     def _set_busy(self, busy):
         self.prepared.set_busy(busy)
         if busy:
-            self.statusline.set_chip(self.status_lbl, self.frame.BLUE, _("Working…"))
+            self.statusline.set_chip(self.status_lbl, BLUE, _("Working…"))
         if not busy:
             # at once what it said before the run ("Working · 8 s" would stay until the status is read again,
             # in a thread); update_status() below corrects it a moment later if something changed
-            color, text = self._idle_status or (self.frame.GREEN, _("Package manager free"))
+            color, text = self._idle_status or (GREEN, _("Package manager free"))
             self.statusline.set_chip(self.status_lbl, color, text)
             self.workstrip.end()
             if self._idle_title is not None:  # the title it had before the run
@@ -1505,7 +1533,7 @@ class MainWindow(QMainWindow):
             self._idle_title = self._title
         parts = [APP_NAME, self.computer if self.remote_mode == "ssh" else None, what]
         self.setWindowTitle(" — ".join(p for p in parts if p))
-        self.statusline.set_chip(self.status_lbl, self.frame.BLUE, status)
+        self.statusline.set_chip(self.status_lbl, BLUE, status)
 
     # ------------------------------------------------ queue
     def _queue_changed(self):
@@ -1632,8 +1660,8 @@ class MainWindow(QMainWindow):
         if locked_out(sims):  # not a problem of the changes: it only has to wait
             donow.tell_locked(self)
             return
-        res = merge_results([parse_dry_run(st.output, source="zypper " + (st.args[2] if len(st.args) > 2 else ""))
-                             for st in sims])
+        res = merge_results([parse_dry_run(st.output, source="zypper " + (st.args[2] if len(st.args) > 2 else ""),
+                                           code=st.code) for st in sims])
         for line in summary_lines(res):
             self.terminal.view.note(line, "error" if res["problems"] and line.startswith(_("Problem: {text}").split("{")[0]) else "ok")
         dlg = SimulationDialog(res, preview, extra_steps=others, parent=self,
@@ -1694,7 +1722,6 @@ class MainWindow(QMainWindow):
         auto = None
         if now:
             try:
-                from . import unneeded
                 if unneeded.solution_targets(solutions):
                     auto = unneeded.autoinstalled()
             except Exception:
@@ -1731,7 +1758,6 @@ class MainWindow(QMainWindow):
             # a package that came in as a dependency, installed now at another version or vendor, counts for
             # zypper as installed by you: remembered, so that it can go when nothing needs it (unneeded.py)
             try:
-                from . import unneeded
                 unneeded.remember_solution_deps(self.settings, solutions, auto=auto)
             except OSError:
                 pass
@@ -2049,22 +2075,30 @@ class MainWindow(QMainWindow):
         # thread, so that the next run does not have to wait for it
         if not self.working() and self._pkgs_stamp != operations.rpmdb_stamp():
             self._refresh_pkgs()
+            self._keep_web()
 
     def _status_loaded(self, res, err):
         if err or not res or self.working():
             return
         lock, nr, repos = res
-        fr, sl = self.frame, self.statusline
-        self._idle_status = (fr.ORANGE if lock else fr.GREEN,
+        sl = self.statusline
+        self._idle_status = (ORANGE if lock else GREEN,
                              _("Package manager in use by {proc}").format(proc=lock) if lock
                              else _("Package manager free"))
         sl.set_chip(self.status_lbl, *self._idle_status)
-        sl.set_chip(sl.restart, fr.RED if nr == 102 else fr.GREEN,
+        sl.set_chip(sl.restart, RED if nr == 102 else GREEN,
                     _("Restart needed") if nr == 102 else _("No restart needed"))
-        sl.set_chip(sl.repos, fr.GREEN, ngettext("{n} repository enabled", "{n} repositories enabled", repos or 0)
+        sl.set_chip(sl.repos, GREEN, ngettext("{n} repository enabled", "{n} repositories enabled", repos or 0)
                     .format(n=repos) if repos else "")
-        sl.set_chip(sl.again, fr.ORANGE, _("Open the window again for {version}").format(version=self._told_version)
+        sl.set_chip(sl.again, ORANGE, _("Open the window again for {version}").format(version=self._told_version)
                     if self._told_version else "")
+
+    def _warn_lost_settings(self):
+        """settings.json could not be read: said, as the protected programs and the way of updating were there."""
+        QMessageBox.warning(self, APP_NAME, _("The settings of Zypp Desk could not be read (the file is damaged), so it "
+                                              "starts with the usual ones: look at Settings again, and at the programs you "
+                                              "had protected. The damaged file is kept as {path}.")
+                            .format(path=self.settings.kept_as))
 
     def _warn_old_helper(self):
         """The helper is from another version than this window (updated from the source, install.sh not run
@@ -2228,6 +2262,24 @@ class MainWindow(QMainWindow):
         finally:
             box.deleteLater()
 
+    def _wait_for_record(self, most_s=5):
+        """The last change is written down with the list of packages after it, which takes a second: closing at once would
+        leave it without its "Undo…"."""
+        if not self._recording:
+            return
+        loop, end = QEventLoop(), time.monotonic() + most_s
+        timer = QTimer()
+        timer.timeout.connect(lambda: loop.quit() if not self._recording or time.monotonic() > end else None)
+        timer.start(50)
+        loop.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+        timer.stop()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if self._side_buttons is None and self.windowHandle() is not None:
+            self._side_buttons = _SideButtons(self)
+            self.windowHandle().installEventFilter(self._side_buttons)
+
     def closeEvent(self, ev):
         if self._held:
             QMessageBox.information(self, APP_NAME, _("The update has not ended yet. Wait until it ends, or stop it "
@@ -2251,6 +2303,7 @@ class MainWindow(QMainWindow):
                   "made.").format(computer=self.computer)):
             ev.ignore()
             return
+        self._wait_for_record()
         self._agent_off = True
         self.runner.close_admin()
         if self.pkagent is not None:

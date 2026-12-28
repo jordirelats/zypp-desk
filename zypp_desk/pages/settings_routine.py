@@ -15,7 +15,8 @@ import shlex
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout
 
-from .. import routine
+from .. import distro, routine
+from ..focuskeep import keep
 from ..i18n import _
 from ..style import RED
 from ..ui import Card, ElidedLabel, app_link, button, heading, mono, muted
@@ -254,6 +255,7 @@ class RoutineCard(Card):
         keyboard_link(self.once_link, _("Update once with other options…"))
         self.once_link.linkActivated.connect(lambda _h: self.ctx.pages["updates"].open_dup())
         self.lay.addWidget(self.once_link)
+        keep(self)  # a switch goes to a new box when it is pressed (refresh)
         self.refresh()
 
     # ------------------------------------------------------------------ showing it
@@ -323,10 +325,20 @@ class RoutineCard(Card):
         ps.setToolTip(self.sw_restart.toolTip())
         self.tiles.add(ps)
         self.tiles.relayout()
+        # Tab goes through their switches in the order of the boxes, before the options under them
+        before = self.edit_btn
+        for tile in self.tiles.items:
+            if getattr(tile, "switch", None) is not None:
+                self.setTabOrder(before, tile.switch)
+                before = tile.switch
 
-        down_where = option_steps(items, "no-downgrade")
+        down_where, leap = option_steps(items, "no-downgrade"), distro.kind() == distro.LEAP
         self._quietly(self.sw_down, not has_option(items, "no-downgrade") if down_where
-                      else s.get("dup_allow_downgrade", True))
+                      else s.get("dup_allow_downgrade", True) and not leap)
+        # Leap is updated without dup, and its window of options never goes back either
+        self.sw_down.setEnabled(bool(down_where) or not leap)
+        self.down_row.set_sub(_("when a repository only has an older one (--allow-downgrade)")
+                              if self.sw_down.isEnabled() else _("your routine has no dup step where it applies"))
         where = option_steps(items, "vendor-change")
         self._quietly(self.sw_vendor, has_option(items, "vendor-change"))
         self.sw_vendor.setEnabled(bool(where))

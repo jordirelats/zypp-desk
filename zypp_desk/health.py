@@ -32,7 +32,6 @@ Where the facts come from:
 
 import bisect
 import configparser
-import datetime
 import fnmatch
 import glob
 import io
@@ -48,7 +47,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from . import backend, diskspace, flatpak, host, keys
-from .i18n import _, ngettext
+from .i18n import _, ngettext, pgettext
 
 HIGH, MEDIUM, LOW, OK = "high", "medium", "low", "ok"
 RANK = {HIGH: 0, MEDIUM: 1, LOW: 2, OK: 3}
@@ -750,7 +749,8 @@ def key_problems(all_keys, repos, repo_ids, shipped, now=None, soon_days=KEY_SOO
 
 
 def _date(epoch):
-    return datetime.date.fromtimestamp(epoch).isoformat() if epoch else "?"
+    from .pages.keys import fmt_date  # the same date as in Signing keys and Sources
+    return fmt_date(epoch) or "?"
 
 
 def check_keys(facts):
@@ -1265,10 +1265,16 @@ def check_firmware(facts):
     if plan["metapackage_installed"]:
         total = plan["total_size"] + plan["sizes"].get(FIRMWARE_ALL, 0)
         title = _("The firmware of every possible device: {size}").format(size=size_text(total))
-        text = ngettext("kernel-firmware-all installs {n} firmware package; this computer uses {used}. Removing "
-                        "the rest frees {freed}.",
-                        "kernel-firmware-all installs {n} firmware packages; this computer uses {used}. Removing "
-                        "the rest frees {freed}.", plan["count"]).format(
+        # with snapshots of the system, the files stay in them until those snapshots are deleted
+        text = (ngettext("kernel-firmware-all installs {n} firmware package; this computer uses {used}. If you remove the "
+                         "rest, about {freed} comes back once the snapshots from before this change are deleted.",
+                         "kernel-firmware-all installs {n} firmware packages; this computer uses {used}. If you remove "
+                         "the rest, about {freed} comes back once the snapshots from before this change are deleted.",
+                         plan["count"]) if diskspace.snapshots_in_use() else
+                ngettext("kernel-firmware-all installs {n} firmware package; this computer uses {used}. Removing "
+                         "the rest frees {freed}.",
+                         "kernel-firmware-all installs {n} firmware packages; this computer uses {used}. Removing "
+                         "the rest frees {freed}.", plan["count"])).format(
             n=plan["count"], used=kept_text, freed=size_text(freed))
     else:
         if freed < 50 * 1000 * 1000:
@@ -1288,7 +1294,8 @@ def check_firmware(facts):
 
 def room(facts):
     """What takes most room: dict(packages=[(package, label, bytes)] the biggest first, items=[dict(key, label,
-    bytes, action, data)]). label: the app's name when the package has one in the menu."""
+    bytes, action, data)], snapshots). label: the app's name when the package has one in the menu. snapshots: those of
+    the system keep what is removed, so its room does not come back yet."""
     sizes = Counter()
     for p in facts.installed():
         sizes[p["name"]] += p["size"]
@@ -1313,13 +1320,13 @@ def room(facts):
     if cache["bytes"] >= diskspace.CACHE_WORTH:
         items.append(dict(key="cache", label=_("downloaded packages"), bytes=cache["bytes"], action="clean",
                           data=dict(files=cache["files"])))
-    kernels = diskspace.old_kernels()
+    kernels, snapshots = diskspace.old_kernels(), diskspace.snapshots_in_use()
     if kernels["count"]:
         items.append(dict(key="kernels", label=ngettext("{n} old kernel", "{n} old kernels", kernels["count"]).format(
             n=kernels["count"]), bytes=kernels["bytes"], action="purge",
-            data=dict(items=kernels["items"], snapshots=diskspace.snapshots_in_use())))
+            data=dict(items=kernels["items"], snapshots=snapshots)))
     items.sort(key=lambda i: -i["bytes"])
-    return dict(packages=packages, items=items)
+    return dict(packages=packages, items=items, snapshots=snapshots)
 
 
 # ====================================================================== all together
@@ -1354,11 +1361,12 @@ CHECKS = (("firmware", check_firmware), ("flatpak-eol", check_flatpak_eol), ("ve
           ("duplicates", check_duplicates))
 
 
-def check_names():
-    """Each check in a few words (the page says which ones found nothing, and which could not run)."""
+def check_names(fine=False):
+    """Each check in a few words (the page says which ones found nothing (fine), and which could not run)."""
     return {"firmware": _("firmware"), "flatpak-eol": _("Flatpak apps"), "vendor": _("vendors"),
             "repos": _("repositories"), "keys": _("signing keys"), "orphans": _("orphaned packages"),
-            "duplicates": _("apps installed twice"), "room": _("room")}
+            "duplicates": pgettext("nothing to look at in", "apps installed twice") if fine else
+            _("apps installed twice"), "room": _("room")}
 
 
 def run_all(settings=None, refresh=False, checks=CHECKS, workers=4):

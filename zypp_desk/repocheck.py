@@ -193,7 +193,10 @@ def check_repo(repo):
     for rel in tries:
         res = probe(_join(url, rel))
         if res["state"] == "ok":
-            return res
+            # a folder on the web answers for any address, also one that is not whole; zypper reads plain folders of
+            # packages only where it was told so
+            return res if rel or kind == "plaindir" else _result(
+                "fail", _("it answers, but there is no repository there"), res["detail"])
     return res
 
 

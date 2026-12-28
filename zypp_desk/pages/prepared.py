@@ -13,9 +13,9 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMenu,
 
 from .. import contextmenu, question
 from ..i18n import _, ngettext, pgettext
-from ..style import GREEN
+from ..style import GREEN_FILL, ORANGE, RED_FILL
 from ..txqueue import GROUP_FROM, REVIEW_GROUP_FROM, Action, TxQueue, grouped, installed_names
-from ..ui import APP_LINK_COLOR, button, discard, icon, mono
+from ..ui import APP_LINK_COLOR, NoSecondClick, button, discard, icon, mono
 from .programlist import menu_key
 
 BAR_STYLE = ("QFrame#preparedbar { background: rgba(39,174,96,0.10); border-top: 2px solid rgba(39,174,96,0.55); }"
@@ -287,7 +287,7 @@ class PreparedBar(QFrame):
         self.count = QLabel(self)
         self.count.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.count.setFixedSize(26, 26)
-        self.count.setStyleSheet(f"background: {GREEN}; color: white; border-radius: 13px; font-weight: 700;")
+        self.count.setStyleSheet(f"background: {GREEN_FILL}; color: white; border-radius: 13px; font-weight: 700;")
         h.addWidget(self.count)
         tv = QVBoxLayout()
         tv.setSpacing(0)
@@ -319,11 +319,11 @@ class PreparedBar(QFrame):
         # while something runs: stop it, at once and safely (zypper finishes the package it is on)
         self.b_stop = button(_("Stop now"), None, win.stop_now)
         self.b_stop.setObjectName("stopnow")
-        self.b_stop.setStyleSheet("QPushButton#stopnow { background: #da4453; color: white; font-weight: bold;"
+        self.b_stop.setStyleSheet(f"QPushButton#stopnow {{ background: {RED_FILL}; color: white; font-weight: bold;"
                                   " border: 1px solid #b8303f; border-radius: 6px; padding: 4px 12px; }"
                                   "QPushButton#stopnow:focus { border: 2px solid palette(window-text);"
                                   " padding: 3px 11px; }"
-                                  "QPushButton#stopnow:disabled { background: rgba(246,116,0,0.15); color: #a65200;"
+                                  f"QPushButton#stopnow:disabled {{ background: rgba(246,116,0,0.15); color: {ORANGE};"
                                   " border-color: #f67400; }")
         self.b_stop.setToolTip(_("Stops the command that is running, safely: zypper finishes the package it is "
                                  "installing or removing and does no more. The commands after it do not run. What "
@@ -344,6 +344,8 @@ class PreparedBar(QFrame):
         tall = max(b.sizeHint().height() for b in (self.b_stop, self.b_sim, self.b_apply))
         for b in (self.b_stop, self.b_sim, self.b_apply):
             b.setFixedHeight(tall)
+        # what takes a change out: another button comes under the pointer, and a double click must not press it too
+        self.one_click = NoSecondClick(self)
         self.sheet = PreparedSheet(win, self, parent=win.centralWidget() or win)
         self.sheet.hide()
         self._clicked_at = QElapsedTimer()
@@ -400,7 +402,7 @@ class PreparedBar(QFrame):
         if not n_doing:
             self.q_summary.setText(_("nothing changes until you press “Do it now…”"))
         elif n_doing == len(rows):
-            self.q_summary.setText(_("being done now: each one leaves the bar when it is done"))
+            self.q_summary.setText(ngettext("being done now", "being done now", n_doing))
         else:
             self.q_summary.setText(ngettext("{n} being done now; the others wait for “Do it now…”",
                                             "{n} being done now; the others wait for “Do it now…”",
@@ -411,6 +413,7 @@ class PreparedBar(QFrame):
             tip = words["title"] + (f"\n{words['detail']}" if words.get("detail") else "")
             c = ChangeChip(word_icon(words, self.win.icon_catalog), words["title"], tip, doing=now)
             c.remove.connect(lambda m=members, ch=c: self._remove(m, ch))
+            self.one_click.watch(c.x)
             c.opened.connect(lambda m=members: self.sheet.open_sheet(show=m))
             c.menu_requested.connect(lambda at, m=members, ch=c, d=now: self._chip_menu(m, ch, at, d))
             chips.append(c)
@@ -557,10 +560,10 @@ class PreparedSheet(QFrame):
         f.setPointSizeF(f.pointSizeF() * 1.2)
         t.setFont(f)
         head.addWidget(t)
-        note = QLabel(_("They run in this order when you press “Do it now…”."), self)
-        note.setStyleSheet("color: palette(placeholder-text);")
-        note.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        head.addWidget(note, 1)
+        self.note = QLabel(self)  # (its words: fill())
+        self.note.setStyleSheet("color: palette(placeholder-text);")
+        self.note.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        head.addWidget(self.note, 1)
         self.b_clear = QToolButton(self)
         self.b_clear.setText(_("Take them all out"))
         self.b_clear.setStyleSheet(LINK_STYLE)
@@ -568,6 +571,7 @@ class PreparedSheet(QFrame):
         self.b_clear.setToolTip(_("Takes every change out. Nothing has been done yet, so nothing is undone. With "
                                   "three or more, it asks first."))
         self.b_clear.clicked.connect(self._clear_all)
+        bar.one_click.watch(self.b_clear)
         head.addWidget(self.b_clear)
         v.addLayout(head)
         self.scroll = QScrollArea(self)
@@ -698,6 +702,10 @@ class PreparedSheet(QFrame):
             v.addWidget(self._row(words, members, lines, last=i == len(rows) - 1))
         v.addStretch(1)
         self.scroll.setWidget(body)
+        doing = [self.bar.is_doing(a) for a in acts]
+        self.note.setText(_("They are being done now, in this order.") if doing and all(doing) else
+                          self.bar.q_summary.text() if any(doing) else
+                          _("They run in this order when you press “Do it now…”."))
         self.b_clear.setEnabled(any(not self.bar.is_doing(a) for a in acts))
         if focus_at is not None and self.isVisible():
             self._focus_row(focus_at)
@@ -746,6 +754,7 @@ class PreparedSheet(QFrame):
         else:
             b.setToolTip(_("Takes it out of the prepared changes. Nothing has been done yet, so nothing is undone."))
         b.clicked.connect(lambda _c=False, m=members: self._take_out(m))
+        self.bar.one_click.watch(b)
         h.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
         self.rows.append((members, f, b))
         return f

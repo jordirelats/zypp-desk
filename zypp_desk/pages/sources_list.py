@@ -9,7 +9,7 @@ from PySide6.QtCore import QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QContextMenuEvent, QFont, QFontMetrics, QPainter, QPalette
 from PySide6.QtWidgets import QFrame, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate
 
-from ..style import row_hover, row_selected, title_grey
+from ..style import as_icon, pill_fill, row_hover, row_selected, title_grey
 from .programlist import menu_key
 
 ROW_ROLE = Qt.ItemDataRole.UserRole
@@ -68,7 +68,7 @@ class RowDelegate(QStyledItemDelegate):
         p.setPen(QColor(127, 140, 141, 40))
         p.drawLine(r.left(), r.bottom(), r.right(), r.bottom())
         # the dot
-        dot = QColor(row.get("dot") or "#95a5a6")
+        dot = QColor(as_icon(row.get("dot") or "#95a5a6"))
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(dot)
         cy = r.center().y()
@@ -81,10 +81,8 @@ class RowDelegate(QStyledItemDelegate):
             if right - pw < r.left() + 140:
                 break
             pr = QRect(right - pw, cy - 10, pw, 20)
-            fill = QColor(color)
-            fill.setAlpha(34)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(fill)
+            p.setBrush(pill_fill(color))
             p.drawRoundedRect(pr, 10, 10)
             p.setPen(QColor(color))
             p.setFont(small)
@@ -168,28 +166,12 @@ class SourceList(QListWidget):
         self.blockSignals(False)
         return chosen
 
-    def _first_last(self, last):
-        rows = range(self.count() - 1, -1, -1) if last else range(self.count())
-        for i in rows:
-            it = self.item(i)
-            if it.flags() & Qt.ItemFlag.ItemIsSelectable and not it.isHidden():
-                return it
-        return None
-
     def keyPressEvent(self, ev):
         if menu_key(ev):
             self.menu_requested.emit(None)  # the menu of the row chosen, as the right button gives it
             ev.accept()
             return
         key, mods = ev.key(), ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
-        if key in (Qt.Key.Key_Home, Qt.Key.Key_End) and not mods:
-            # the first or last row that can be chosen (Qt's own stop on the group titles)
-            it = self._first_last(key == Qt.Key.Key_End)
-            if it is not None:
-                self.setCurrentItem(it)
-                self.scrollToItem(it)
-            ev.accept()
-            return
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and not mods:
             it = self.currentItem()
             row = it.data(ROW_ROLE) if it is not None else None

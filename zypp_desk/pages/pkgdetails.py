@@ -15,7 +15,7 @@ import os
 import re
 from functools import cmp_to_key
 
-from PySide6.QtCore import QEvent, QLocale, QObject, QStandardPaths, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QEvent, QLocale, QObject, QSize, QStandardPaths, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QTextOption
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu,
                                QMessageBox, QPlainTextEdit, QStackedWidget, QTabWidget, QTextBrowser, QToolButton,
@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFram
 from .. import appinfo, backend, contextmenu, question
 from .. import host as system  # the computer the window looks after ('host' is the page here)
 from ..i18n import _, dots, pgettext
-from ..style import GREEN, ORANGE
+from ..style import BLUE, GREEN, GREY, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
 from ..ui import FlowLayout, button, error_box, focus_chain, heading, icon, info_box, middle_hint, mono, muted, plain
@@ -35,7 +35,7 @@ DEP_LABELS = {"Provides": _("Provides"), "Requires": _("Requires"), "Recommends"
               "Supplements": _("Supplements")}
 # what zypper calls the installed packages that no repository carries
 NO_REPO = ("(System Packages)", "@System")
-LABEL_CSS = "padding-right:14px;padding-bottom:3px;color:gray;vertical-align:top"
+LABEL_CSS = f"padding-right:14px;padding-bottom:3px;color:{GREY};vertical-align:top"
 RPM_TABS = 4  # Versions, Dependencies, Files, Changes (after Information)
 NAME_FITS = 14  # a longer name in a button label: "Remove it…" instead (the name is right above, in the title)
 
@@ -190,6 +190,69 @@ class _Apart(QWidget):
     def moveEvent(self, ev):
         super().moveEvent(ev)
         self._draw()
+
+
+class CardTabs(QTabWidget):
+    """The tabs of a card. In a card that scrolls inside its page (room_in()), a text that does not get enough room
+    grows to its whole height, and only the card has a scroll bar: never two, one beside the other."""
+    ENOUGH = 200  # with this height, a text scrolls on its own and the card does not have to
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._scroll = None
+        self._rest = None  # () → the height that everything else of the card takes, at a width
+        self._height = 0
+        self._soon = QTimer(self)
+        self._soon.setSingleShot(True)
+        self._soon.setInterval(0)
+        self._soon.timeout.connect(self._measure)
+
+    def room_in(self, scroll, rest):
+        """The card is in this QScrollArea; rest(width): the height of the rest of the card."""
+        self._scroll, self._rest = scroll, rest
+        scroll.viewport().installEventFilter(self)
+        self.currentChanged.connect(lambda _i: self._soon.start())
+        for i in range(self.count()):
+            self.watch(self.widget(i))
+
+    def watch(self, page):
+        """A page of text: measured again when what it says changes."""
+        if self._scroll is not None and isinstance(page, QTextBrowser):
+            page.document().documentLayout().documentSizeChanged.connect(lambda _s: self._soon.start())
+
+    def eventFilter(self, _obj, ev):
+        if ev.type() == QEvent.Type.Resize:
+            self._soon.start()
+        return False
+
+    def look(self):
+        """Something else of the card changed."""
+        if self._scroll is not None:
+            self._soon.start()
+
+    def _measure(self):
+        page = self.currentWidget()
+        if self._scroll is None or page is None:
+            return
+        height = grown = 0
+        if isinstance(page, QTextBrowser):
+            view = self._scroll.viewport()
+            room = view.height() - self._rest(view.width())
+            need = int(page.document().size().height()) + 2 * page.frameWidth() + self.height() - page.height() + 2
+            grown = room < min(need, self.ENOUGH)
+            height = need if grown else min(need, room)
+            page.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff if grown else
+                                            Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        if height != self._height:
+            self._height = height
+            self.updateGeometry()
+
+    def hasHeightForWidth(self):
+        return False if self._height else super().hasHeightForWidth()
+
+    def sizeHint(self):
+        s = super().sizeHint()
+        return QSize(s.width(), self._height) if self._height else s
 
 
 class FitTabs(QObject):
@@ -449,7 +512,7 @@ class PackageDetails(QWidget):
         self.prep_line = prepares_line(self)
         self.prep_line.setTextFormat(Qt.TextFormat.PlainText)
         v.addWidget(self.prep_line)
-        self.tabs = QTabWidget(self)
+        self.tabs = CardTabs(self)
         self.tabs.setUsesScrollButtons(True)
         # it may get small (a 1100×700 window with the terminal open): the card must not make its page scroll
         self.tabs.setMinimumHeight(80)
@@ -500,13 +563,13 @@ class PackageDetails(QWidget):
     def status_text(self, d):
         q = self.ctx.queue.state_of(d["name"])
         if q == "install":
-            return (_("Will be updated") if d["installed"] else _("Will be installed")), "#27ae60", "list-add"
+            return (_("Will be updated") if d["installed"] else _("Will be installed")), GREEN, "list-add"
         if q == "remove":
-            return _("Will be removed"), "#da4453", "list-remove"
+            return _("Will be removed"), RED, "list-remove"
         if d["name"] in self.host.locked_names:
             return _("Locked"), None, "object-locked"
         if self.updatable(d):
-            return _("Update available"), "#1d99f3", "update-low"
+            return _("Update available"), BLUE, "update-low"
         if d["installed"]:
             return _("Installed"), None, "checkmark"
         return _("Not installed"), None, ""
@@ -567,6 +630,10 @@ class PackageDetails(QWidget):
         shown = [b for b in self.card_buttons() if b.isVisible() and b.isEnabled()]
         keep = [b for b in shown if b is self.b_keep or b.objectName() == "prog_keep"]
         same = [b for b in shown if name and b.objectName() == name]
+        rows = getattr(self.host, "focus_rows", None)
+        if shown and rows and not (same or keep or alive and was in shown):
+            rows()  # what was pressed is done: the buttons left do something else ("Remove VLC…" after "Install VLC…")
+            return
         pick = (same or keep or ([was] if alive and was in shown else []) or shown or [None])[0]
         if pick is not None:
             pick.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -926,6 +993,26 @@ class PackageDetails(QWidget):
             self.d_icon.setPixmap(self.host.pkg_icon(self.current).pixmap(56, 56))
 
     # ------------------------------------------------------------ the tabs
+    def scrolls_in(self, scroll):
+        """The card is inside this QScrollArea (Programs): its text and the card never scroll both."""
+        self.tabs.room_in(scroll, self._height_but_tabs)
+        self.tabs.parentWidget().installEventFilter(self)
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Type.LayoutRequest and obj is self.tabs.parentWidget():
+            self.tabs.look()
+        return super().eventFilter(obj, ev)
+
+    def _height_but_tabs(self, width):
+        lay = self.tabs.parentWidget().layout()
+        m = lay.contentsMargins()
+        width -= m.left() + m.right()
+        items = [lay.itemAt(i) for i in range(lay.count())]
+        shown = [it for it in items if not it.isEmpty()]
+        return m.top() + m.bottom() + lay.spacing() * (len(shown) - 1) + sum(
+            it.heightForWidth(width) if it.hasHeightForWidth() else it.sizeHint().height()
+            for it in shown if it.widget() is not self.tabs)
+
     def _set_tabs(self, rpm, extra=()):
         """The RPM tabs only for RPM packages; extra = [(label, html)] after Information."""
         self.tabs.setVisible(True)
@@ -936,6 +1023,7 @@ class PackageDetails(QWidget):
             b = _browser(self)
             self._extra.append(b)
             self.tabs.addTab(b, "")
+            self.tabs.watch(b)
         for i, b in enumerate(self._extra):
             if i < len(extra):
                 label, body = extra[i]
@@ -1000,7 +1088,8 @@ class PackageDetails(QWidget):
     def load(self, d, overrides=None):
         """Show a package (a dict as backend.search returns it). overrides: what the host knows better than
         zypper, shown in the table: {"new": new version, "from": where it comes from, "title": the program's name
-        for the title and the buttons ("Kdenlive" for kdenlive)}."""
+        for the title and the buttons ("Kdenlive" for kdenlive)}. In the list of a repository: "here", the version it
+        has; "alias", to install it from there; "reader", what reads its information instead of zypper."""
         self.stack.setCurrentIndex(1)
         self._set_tabs(True)
         self.current = d
@@ -1022,7 +1111,8 @@ class PackageDetails(QWidget):
         self.t_changes.setPlainText("")
         name, kind = d["name"], d["kind"]
         # "reader": a package of a disabled repository, which zypper does not know (repocontents reads it)
-        run_async(d.get("reader") or backend.info, name, kind, on_done=lambda r, e, n=name: self._info_loaded(n, r, e))
+        reader = d.get("reader") or self.overrides.get("reader") or backend.info
+        run_async(reader, name, kind, on_done=lambda r, e, n=name: self._info_loaded(n, r, e))
         if not d.get("reader"):
             run_async(backend.info_deps, name, kind, on_done=lambda r, e, n=name: self._deps_loaded(n, r, e))
         if d["installed"] and kind == "package":
@@ -1103,7 +1193,7 @@ class PackageDetails(QWidget):
             state, keyid = self._sig
             if state == "checked":
                 sig = (f"<span style='color:{GREEN}'>●&nbsp;{e(_('checked'))}</span> "
-                       f"<span style='color:gray'>· {e(_('key ID {id}').format(id=keyid[-8:]))}</span>")
+                       f"<span style='color:{GREY}'>· {e(_('key ID {id}').format(id=keyid[-8:]))}</span>")
             elif state == "unsigned":
                 sig = f"<span style='color:{ORANGE}'>●&nbsp;{e(_('not signed'))}</span>"
             else:
@@ -1166,19 +1256,27 @@ class PackageDetails(QWidget):
             return
         # patterns, patches and products are installed as "pattern:name"
         target = d["name"] if d["kind"] == "package" else f"{d['kind']}:{d['name']}"
-        self.ctx.queue.add(Action(kind, target, package=d["name"]))
+        self.ctx.queue.add(self._install() if kind == "install" else Action(kind, target, package=d["name"]))
 
-    def _target(self):
-        d = self.current
-        return d["name"] if d["kind"] == "package" else f"{d['kind']}:{d['name']}"
+    def _install(self):
+        """Its installation: what zypper chooses, or the one of the repository whose list it is in."""
+        d, alias = self.current, self.overrides.get("alias")
+        if alias:
+            return Action("install", f"{alias}:{d['name']}", package=d["name"], edition=self.overrides["here"])
+        return Action("install", d["name"] if d["kind"] == "package" else f"{d['kind']}:{d['name']}", package=d["name"])
 
     def _title(self):
-        """The name for people: the program's, else the package's."""
-        return (getattr(self, "entry", None) or {}).get("name") or self.overrides.get("title") or self.current["name"]
+        """The name for people: the program's (with the package's when it is another word), else the package's."""
+        from .donow import full_name
+        name = (getattr(self, "entry", None) or {}).get("name") or self.overrides.get("title") or self.current["name"]
+        return full_name(name, self.current["name"])
 
     def _source(self):
         """Where it would be installed from, in words, or ""."""
-        repo = ((self.current or {}).get("best") or {}).get("repo")
+        if self.overrides.get("alias"):
+            return self.overrides["from"]
+        d, taken = self.current or {}, getattr(self.host, "_taken", None)  # the one zypper takes (Programs)
+        repo = ((taken(d) if taken else d.get("best")) or {}).get("repo")
         pill = getattr(self.host, "repo_pill", None)  # "openSUSE" for its repositories, as the list says
         if repo:
             return pill(repo)[0] if pill else repo_text(repo)
@@ -1192,8 +1290,8 @@ class PackageDetails(QWidget):
             self.queue_current("install")
             return
         from . import donow
-        donow.install(self.ctx, self, [Action("install", self._target(), package=self.current["name"])], self._title(),
-                      self._source(), simulated=simulated, app=bool(getattr(self, "entry", None)))
+        donow.install(self.ctx, self, [self._install()], self._title(), self._source(), simulated=simulated,
+                      app=bool(getattr(self, "entry", None)))
 
     def update_current(self):
         """Update: the window of Updates for this package alone (a compact card), or prepared in the bar."""

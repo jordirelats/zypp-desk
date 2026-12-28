@@ -4,6 +4,7 @@
 import copy
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -77,12 +78,37 @@ def _path():
     return base / "zypp-desk" / "settings.json"
 
 
+def _fits(key, value):
+    """A value of another kind than the one Zypp Desk writes there (a file edited by hand) is left out."""
+    default = DEFAULTS.get(key)
+    if default is None:
+        return True
+    if isinstance(default, bool) or isinstance(value, bool):
+        return isinstance(value, type(default))
+    if isinstance(default, (int, float)):
+        return isinstance(value, (int, float))
+    return isinstance(value, type(default))
+
+
 class Settings(dict):
     def __init__(self):
         super().__init__(copy.deepcopy(DEFAULTS))  # lists in DEFAULTS are never shared
+        self.kept_as = None  # the file could not be read: where it is kept (the next save() writes a new one)
         try:
-            self.update(json.loads(_path().read_text(encoding="utf-8")))
-        except (OSError, ValueError):
+            read = json.loads(_path().read_text(encoding="utf-8"))
+        except OSError:
+            return
+        except ValueError:
+            read = None
+        if isinstance(read, dict):
+            self.update({k: v for k, v in read.items() if _fits(k, v)})
+            return
+        kept = _path().with_name("settings.json.bad")
+        try:
+            shutil.copyfile(_path(), kept)
+            os.chmod(kept, 0o600)
+            self.kept_as = str(kept)
+        except OSError:
             pass
 
     def save(self):

@@ -113,6 +113,42 @@ def version():
     return info["version"] if info else ""
 
 
+def short_name():
+    """How texts call this system: "Tumbleweed", "Slowroll" or "Leap 16.0"."""
+    which = kind()
+    return "Slowroll" if which == SLOWROLL else f"Leap {version()}".strip() if which == LEAP else "Tumbleweed"
+
+
+def here(text):
+    """A text that says Tumbleweed, for this system: the name is the same in every language."""
+    return text.replace("Tumbleweed", short_name())
+
+
+def obs_target():
+    """What the openSUSE Build Service and COPR call this system: dict(project (the one that packages for it are built
+    against), folders (of download.opensuse.org/repositories/<project>/, the usual one first), copr (how its COPR chroots
+    begin, or None when it has none))."""
+    which, ver = kind(), version()
+    if which == SLOWROLL:
+        return dict(project="openSUSE:Slowroll", folders=("openSUSE_Slowroll",), copr=None)
+    if which == LEAP and VERSION_RE.fullmatch(ver):
+        return dict(project=f"openSUSE:Leap:{ver}", folders=(ver, f"openSUSE_Leap_{ver}"), copr=f"opensuse-leap-{ver}-")
+    return dict(project="openSUSE:Factory", folders=("openSUSE_Tumbleweed", "openSUSE_Factory"), copr="opensuse-tumbleweed-")
+
+
+def is_for_this(built_for):
+    """A folder of the Build Service (or the project of openSUSE's own packages) is for this system: openSUSE_Tumbleweed,
+    16.0, openSUSE_Leap_16.0, openSUSE:Backports:SLE-16.0, SUSE:SLE-15-SP6:Update…"""
+    text = built_for or ""
+    which, ver = kind(), version()
+    if which == SLOWROLL:
+        return "Slowroll" in text
+    if which == LEAP and VERSION_RE.fullmatch(ver):
+        major, minor = ver.split(".")
+        return bool(re.search(rf"(^|[^0-9.]){re.escape(ver)}($|[^0-9.])|SLE[-_ ]?{major}[-_]SP{minor}($|[^0-9])", text))
+    return "Tumbleweed" in text or "Factory" in text
+
+
 # ------------------------------------------------------------------ a new Leap version
 # The folders of download.opensuse.org/distribution/leap/ are the versions whose repositories exist (a folder can
 # appear while that version is still a beta). get.opensuse.org says which ones are released ("Stable") and which

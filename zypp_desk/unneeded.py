@@ -483,14 +483,22 @@ def _enabled_repos():
 
 def update_pool(solv):
     """The pool of an update: what is installed now and the enabled repositories, from zypper's own cache."""
+    from . import webkeep
     pool, system = installed_pool(solv)
+    ours = webkeep.files_of()  # (as its folder is now: zypper reads it again before it does anything)
     for alias, prio in _enabled_repos():
         path = os.path.join(SOLV_CACHE, alias, "solv")
-        if not os.path.exists(path):
+        files = ours.get(alias)
+        if files is None and not os.path.exists(path):
             continue
         r = pool.add_repo(alias)
-        if r.add_solv(path):
-            r.priority = -prio  # zypper: a lower number wins; libsolv: a higher one
+        if files is not None:
+            for f in files:
+                r.add_rpm(f, solv.Repo.REPO_NO_INTERNALIZE)
+            r.internalize()
+        elif not r.add_solv(path):
+            continue
+        r.priority = -prio  # zypper: a lower number wins; libsolv: a higher one
     pool.addfileprovides()
     pool.createwhatprovides()
     return pool, system

@@ -23,8 +23,9 @@ from PySide6.QtCore import QLocale, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from . import host, operations
+from . import host, operations, unanswered
 from .i18n import _, ngettext
+from .runner import STOPPED_CODES
 from .style import GREEN, ORANGE, RED
 from .ui import LinkButton, icon, stop_only_if_it_scrolls
 
@@ -200,6 +201,13 @@ def _uname_form(evr):
     return f"{ver}-{rel}" if rel else ver
 
 
+def is_running_kernel(name, evr):
+    """This package at this edition is the kernel this computer runs now."""
+    running = _running_kernel()
+    return running is not None and name.startswith("kernel-") and name[7:].split("-")[0] == running[1] and \
+        _uname_form(evr) == running[0]
+
+
 def _running_kernel():
     """(edition, flavor) of the kernel this computer runs now ('7.3.7-1', 'default'), or None (another computer
     looked after through ssh: it would be this one's)."""
@@ -230,6 +238,9 @@ class Job:
         self.stopped_between = False  # "Stop now" between two of its runs (a download, the look at what is left over)
         self.missed = []  # what it was asked to update and never got to a step: (name, why, a window said it already)
         self.cleaned = False  # what nothing needed any more was looked at, and none of it stays (pages/updates.py)
+        self.left_open = False  # you closed the window with the solutions of a problem: it is for later, it did not fail
+        self.rest = 0  # the updates that wait in the list after updating only the ticked ones (pages/updates.py)
+        self._read = {}  # what the outputs say (unanswered.py), read once: they may be long
 
     def add_run(self, steps, title):
         self.runs.append(dict(steps=list(steps), title=title, outcome=None, start=time.time()))
@@ -266,11 +277,46 @@ class Job:
         runs = self.change_runs()
         return runs[0].get("start", self.start) if runs else self.start
 
+    # ------------------------------------------------ what its commands said (unanswered.py)
+    def _said(self, key, fn, steps):
+        steps = [st for st in steps if getattr(st, "code", None) is not None]
+        key = (key, tuple((id(st), st.code) for st in steps))
+        if key not in self._read:
+            self._read[key] = fn(steps)
+        return self._read[key]
+
+    def unanswered(self):
+        """The repositories that did not answer (also to the refresh of an update in parts, a run of its own)."""
+        return self._said("silent", unanswered.in_steps,
+                          [st for r in self.runs for st in r["steps"] if not getattr(st, "capture", False)])
+
+    def scripts(self):
+        """The packages whose install script failed: they are installed."""
+        return self._said("scripts", unanswered.scripts_in, self.change_steps())
+
+    def refused(self):
+        """The repositories because of which the update of the whole computer did not run, or []."""
+        out, st = self._outcome()
+        return self._said("refused", lambda steps: unanswered.refused(steps[0]) if steps else [], [st]) \
+            if out == "failed" and st is not None else []
+
+    def left_behind(self):
+        """The packages that were ticked to be updated and did not change, because a repository did not answer."""
+        if self.unknown or not self.unanswered():
+            return []
+        asked = [n for st in self._done_steps(self.main_steps()) if st.program == "zypper"
+                 and operations.after_subcommand(st.args)[0] in _UPDATE for n, out in _asked(st) if not out]
+        if not asked:
+            return []
+        touched = {x[0] for lst in self.packages() for x in lst}
+        return [n for n in dict.fromkeys(asked) if n not in touched]
+
     # ------------------------------------------------ how it ended
     def outcome(self):
         """'failed' when a change step of the job failed (or did not run because the step before it failed: the
-        download of the routine), 'stopped' when you stopped it, 'partial' when only an optional() step failed,
-        or when something it was asked for never got to a step (missed), else 'done'. A refresh that failed without stopping anything (one repository down) does not count, nor a
+        download of the routine), 'stopped' when you stopped it, or left it for later, 'partial' when only an optional()
+        step failed, when something it was asked for never got to a step (missed), when a repository did not answer to
+        an update, or the script of a package failed, else 'done'. A refresh that failed does not count on its own, nor a
         step that a later run of the same job did again and that went well then (the routine that goes on after
         its problem window)."""
         return self._outcome()[0]
@@ -304,6 +350,13 @@ class Job:
                 if state == "skipped" and (culprit is None or r["outcome"] == "stopped"):
                     stopped = True
                     continue
+                if r["outcome"] == "stopped" and getattr(culprit, "code", None) in (
+                        STOPPED_CODES | ({1} if culprit.program in _FLATPAK_PROGRAMS else set())):
+                    stopped = True  # "Stop now" while it worked: the command ended because you asked, it did not fail
+                    continue
+                if self.left_open and getattr(culprit, "code", None) == 4:
+                    stopped = True
+                    continue
                 if some_main and optional(st):
                     partial = partial or culprit
                     continue
@@ -312,7 +365,7 @@ class Job:
                 stopped = True
         if stopped:
             return "stopped", None
-        if partial is not None or self.missed:
+        if partial is not None or self.missed or self.scripts() or self.unanswered() and "update" in self.kinds():
             return "partial", partial
         return "done", None
 
@@ -603,6 +656,11 @@ def _explained(st):
     from .explain import SERIOUS, UNKNOWN, WARN, explain
     expl = [e for e in explain(getattr(st, "output", "") or "") if e["severity"] in (SERIOUS, WARN, UNKNOWN)]
     boxes = []
+    if expl and expl[0]["severity"] == UNKNOWN:
+        # Zypp Desk does not know what it means: zypper's own words, never "it is not necessarily bad" about a failure
+        said = [e["example"] for e in expl][-3:]
+        return [("info", "\n".join(said), _("What zypper said")),
+                ("info", _("“Show the terminal” has everything that was said while it ran."), _("What you can do"))]
     if expl and expl[0].get("what"):
         boxes.append(("info", expl[0]["what"], _("What it means")))
     if expl and expl[0].get("todo"):
@@ -625,6 +683,8 @@ def summary(job, finished_at=None, computer=None, explain=True):
     fp = list(dict.fromkeys(_flatpak_label(x) for x in fp))
     fw = job.firmware()
     anything = bool(changed or installed or removed or fp or fw or job.unknown)
+    silent, behind, scripts, refused = job.unanswered(), job.left_behind(), job.scripts(), job.refused()
+    missed = list(job.missed) + [(n, unanswered.no_answer(silent), False) for n in behind]
     # Flatpak › "Remove unused runtimes" only: nobody chose these runtimes by name
     mains = job.main_steps()
     unused_only = bool(mains) and all(st.program in _FLATPAK_PROGRAMS and "--unused" in st.args for st in mains)
@@ -632,24 +692,31 @@ def summary(job, finished_at=None, computer=None, explain=True):
     at = time.strftime("%H:%M", time.localtime(end))
     took = duration(max(1, int(end - job.work_start())))
     single = None
-    if outcome in ("done", "partial") and kind in ("install", "remove") and len(req) == 1:
+    if outcome in ("done", "partial") and kind in ("install", "remove", "update") and len(req) == 1 and not behind:
         single = req[0]
-        if _flatpak_id(single) in fp_ids:
+        if kind == "update" and (fw or len(changed) + len(fp) + len(job.missed) != 1):
+            single = None  # it was not the only thing: the title does not say so
+        elif _flatpak_id(single) in fp_ids:
             single = _flatpak_label(_flatpak_id(single))
     if outcome in ("done", "partial"):
-        if not anything and job.missed:
-            from .pages.updates import join_list
-            title = _("{names} could not be updated").format(names=join_list([m[0] for m in job.missed]))
+        if not anything and missed:
+            title = _("{names} could not be updated").format(names=unanswered.names_text([m[0] for m in missed]))
             single = None
         elif not anything:
             title = _("Everything was already up to date") if kind == "update" else _("Nothing needed changing")
             single = None
         elif unused_only:
             title = _("The Flatpak runtimes that were not used have been removed")
-        elif outcome == "partial" and kind == "update" and (job.missed or not _at_the_end(failed)):
+        elif outcome == "partial" and kind == "update" and (missed or silent == [""] or (
+                failed is not None and not _at_the_end(failed))):
             title = _("Updated, but not everything")  # (as the page says)
+        elif outcome == "partial" and kind == "update" and silent:
+            title = _("Updated, but {names} did not answer").format(names=unanswered.names_text(silent))
+        elif outcome == "partial" and kind == "update" and scripts and failed is None:
+            title = _("Updated, but the script of a package failed")
         else:
-            title = {"update": _("Updated and clean") if job.cleaned and outcome == "done" else
+            title = {"update": _("{name} has been updated").format(name=single) if single else
+                     _("Updated and clean") if job.cleaned and outcome == "done" and not job.rest else
                      _("The update went well"),
                      "install": (_("{name} has been installed").format(name=single) if single else
                                  _("The installation went well")),
@@ -657,11 +724,19 @@ def summary(job, finished_at=None, computer=None, explain=True):
                                 _("What you chose has been removed")),
                      "mixed": _("The changes have been made")}[kind]
         when = _("Finished at {time} · it took {duration}").format(time=at, duration=took)
+        if job.rest and kind == "update" and anything:
+            when += " · " + ngettext("{n} update is still waiting", "{n} updates are still waiting", job.rest).format(
+                n=_n(job.rest))
         state = "ok" if outcome == "done" else "partial"
     elif outcome == "stopped":
         title = _("Stopped as you asked")
         when = _("Stopped at {time} · it had been working for {duration}").format(time=at, duration=took)
         state = "stopped"
+    elif refused:  # nothing went wrong here, and there is nothing to report: a server did not answer
+        title = _("Not updated: there is no Internet connection") if unanswered.offline_in([failed]) else \
+            _("Not updated: {names} did not answer").format(names=unanswered.names_text(refused))
+        when = _("Stopped at {time} · it had been working for {duration}").format(time=at, duration=took)
+        state = "partial"
     else:
         title = {"update": _("The update did not finish"), "install": _("The installation did not finish"),
                  "remove": _("Not everything you chose could be removed"),
@@ -717,8 +792,17 @@ def summary(job, finished_at=None, computer=None, explain=True):
                       _("The new firmware is used when the computer or the device restarts."), None))
     if state == "partial":
         items += [("dialog-warning", _("{name} has not been updated").format(name=name),
-                   why or _("The terminal says why."), None) for name, why, _said in job.missed]
-    if state in ("error", "partial") and failed is not None:
+                   why or _("The terminal says why."), None) for name, why, _said in missed]
+        if silent and not behind and not refused:
+            items.append(("dialog-warning", unanswered.no_answer(silent),
+                          _("What is new there will come with another update."), None))
+        if scripts:
+            items.append(("dialog-warning", _("The script of a package failed"), unanswered.scripts_text(scripts), None))
+    elif state == "ok" and silent:  # installing or removing: it was done without it
+        items.append(("dialog-information", unanswered.no_answer(silent), _("It was done without it."), None))
+    if refused:
+        boxes.append(("warn", unanswered.waits(refused, unanswered.offline_in([failed])), _("What you can do")))
+    elif state in ("error", "partial") and failed is not None:
         what = [n for n, _gone in _asked(failed)][:5]
         detail = " · ".join(x for x in (", ".join(what), _why(failed)) if x)
         if state == "error":
@@ -729,7 +813,7 @@ def summary(job, finished_at=None, computer=None, explain=True):
                           detail, None))
         if explain and getattr(failed, "code", None) not in PASSWORD_NOT_GIVEN:
             boxes += _explained(failed)
-    if state in ("error", "stopped"):
+    if state in ("error", "stopped") or refused:
         if not anything:
             text = _("Nothing was changed on the computer.")
         elif job.ops:

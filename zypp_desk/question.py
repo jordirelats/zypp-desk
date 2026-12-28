@@ -12,18 +12,16 @@ chooses it (enter_never).
 Every text is plain text: package and repository names come from the network.
 """
 
-from PySide6.QtCore import QEvent, QLocale, QObject, QPoint, Qt, QTimer
+from PySide6.QtCore import QEvent, QLocale, QObject, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication, QIcon
-from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
+from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
                                QToolTip, QVBoxLayout, QWidget)
 
 from . import adminsession
 from .i18n import _
-from .style import BLUE, GREEN, ORANGE, RED, ROOT_RED
+from .style import BLUE, GREEN, GREY, ICON_ORANGE, ICON_RED, ORANGE, RED, ROOT_RED, as_icon  # noqa: F401 (GREY)
 from .ui import icon as theme_icon
-from .ui import APP_LINK_COLOR, mono, stop_only_if_it_scrolls, white_pixmap
-
-GREY = "#7f8c8d"
+from .ui import LinkButton, mono, stop_only_if_it_scrolls, white_pixmap
 
 
 def _qicon(ic):
@@ -58,7 +56,7 @@ def _frame(name, color=None, alpha_bg=0.08, alpha_border=0.40, radius=10, bg=Non
     f = QFrame()
     f.setObjectName(name)
     if color:
-        c = QColor(color)
+        c = QColor(as_icon(color))
         rgb = f"{c.red()}, {c.green()}, {c.blue()}"
         f.setStyleSheet(f"QFrame#{name} {{ background: rgba({rgb}, {alpha_bg}); border: 1px solid rgba({rgb}, "
                         f"{alpha_border}); border-radius: {radius}px; }}")
@@ -68,26 +66,48 @@ def _frame(name, color=None, alpha_bg=0.08, alpha_border=0.40, radius=10, bg=Non
     return f
 
 
-class _More(QLabel):
-    """'▸ Show them' under an item: a click shows the full list (names), a second one hides it."""
+class _More(LinkButton):
+    """'▸ Show them' under an item: a click shows the full list (names), a second one hides it. A button, so that a
+    screen reader says that it can be pressed; as wide as the text over it."""
 
     def __init__(self, text_closed, text_open, target, parent=None):
-        super().__init__(text_closed, parent)
+        super().__init__(text_closed, parent=parent)
         self._closed, self._open, self._target = text_closed, text_open, target
-        self.setTextFormat(Qt.TextFormat.PlainText)
-        # the keyboard focus must show: a soft blue background. No room at the left: it starts where the text over it
-        # does, as the other links of the app (ui.LinkButton)
-        self.setStyleSheet(f"QLabel {{ color: {APP_LINK_COLOR}; padding: 1px 3px 1px 0px; border-radius: 4px; }} "
-                           "QLabel:focus { background: rgba(29, 153, 243, 0.18); }")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFont(QApplication.font("QLabel"))  # (the style may have another one for its small buttons)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setAccessibleName(text_closed.lstrip("▸▾ "))
+        self.clicked.connect(lambda _c=False: self._toggle())
+
+    def sizeHint(self):
+        fm = self.fontMetrics()
+        return QSize(fm.horizontalAdvance(self._words()) + 3, fm.height() + 2)
 
     def _toggle(self):
         on = not self._target.isVisible()
         self._target.setVisible(on)
         self.setText(self._open if on else self._closed)
         self.setAccessibleName(self.text().lstrip("▸▾ "))
+        # the window as tall as what it holds now, and the list in sight: it opened under the edge, as if nothing happened
+        win = self.window()
+        fit = (getattr(win, "refit", None) or getattr(win, "_fit", None)) if isinstance(win, QDialog) else None
+        if fit is not None:
+            QTimer.singleShot(0, self, fit)
+        if on:
+            QTimer.singleShot(60, self, self._show_target)  # (once the window has its new height)
+
+    def _show_target(self):
+        """Scrolls so that the list shows, as much of it as fits, with the link over it still in sight."""
+        area = self.parentWidget()
+        while area is not None and not isinstance(area, QScrollArea):
+            area = area.parentWidget()
+        body = area.widget() if area is not None else None
+        if body is None or self._target.isHidden() or not body.isAncestorOf(self._target):
+            return
+        top = self.mapTo(body, QPoint(0, 0)).y()
+        bottom = self._target.mapTo(body, QPoint(0, self._target.height())).y()
+        bar = area.verticalScrollBar()
+        bar.setValue(min(top - 4, max(bar.value(), bottom + 6 - area.viewport().height())))
 
     def set_closed(self, text):
         """Other words for the link while the list is closed (what it lists changed)."""
@@ -95,17 +115,6 @@ class _More(QLabel):
         if self._target.isHidden():
             self.setText(text)
             self.setAccessibleName(text.lstrip("▸▾ "))
-
-    def mouseReleaseEvent(self, ev):
-        if ev.button() == Qt.MouseButton.LeftButton:
-            self._toggle()
-        super().mouseReleaseEvent(ev)
-
-    def keyPressEvent(self, ev):
-        if ev.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self._toggle()
-            return
-        super().keyPressEvent(ev)
 
 
 def item(ic, title, detail="", more=None, right=None):
@@ -163,7 +172,7 @@ def reasons(title, rows, tip=None):
         h = QHBoxLayout()
         h.setSpacing(10)
         dot = QLabel("●")
-        dot.setStyleSheet(f"color: {color}; font-size: 14px;")
+        dot.setStyleSheet(f"color: {as_icon(color)}; font-size: 14px;")
         h.addWidget(dot, 0, Qt.AlignmentFlag.AlignTop)
         tv = QVBoxLayout()
         tv.setSpacing(0)
@@ -173,7 +182,7 @@ def reasons(title, rows, tip=None):
         h.addLayout(tv, 1)
         v.addLayout(h)
     if tip:
-        v.addWidget(label(tip, small=True, color="#2980b9"))
+        v.addWidget(label(tip, small=True, color="palette(link)"))
     return f
 
 
@@ -199,7 +208,7 @@ class Bar(QWidget):
         u = int(w * min(1.0, self.used / self.total))
         e = int(w * min(1.0, (self.used + self.extra) / self.total)) - u
         p.fillRect(0, 0, u, r.height(), QColor("#95a5a6"))
-        p.fillRect(u, 0, max(0, e), r.height(), QColor(ORANGE if self.used + self.extra < self.total else RED))
+        p.fillRect(u, 0, max(0, e), r.height(), QColor(ICON_ORANGE if self.used + self.extra < self.total else ICON_RED))
         p.end()
 
 

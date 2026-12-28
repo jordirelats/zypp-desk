@@ -13,7 +13,7 @@ from PySide6.QtCore import QDate, QLocale, Qt, QTime
 from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                                QPlainTextEdit, QSplitter, QToolButton, QVBoxLayout)
 
-from .. import operations
+from .. import finished, operations
 from ..i18n import _, ngettext
 from ..tasks import run_async
 from ..txqueue import Action
@@ -199,6 +199,9 @@ class OperationsDialog(QDialog):
         lc.lay.setContentsMargins(8, 8, 8, 8)
         self.list = QListWidget(lc)
         self.list.setFrameShape(QFrame.Shape.NoFrame)
+        self.list.setWordWrap(True)  # what a change did goes on to a second line, never cut nor out of sight
+        self.list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         lc.lay.addWidget(self.list)
         tc = Card(None, split)
         tc.lay.setContentsMargins(8, 8, 8, 8)
@@ -316,6 +319,7 @@ def _ask(ctx, op, plan, err, parent):
     old = [c[0] for c in cannot if c[1] in ("gone", "old version gone")]
     since = [c[0] for c in cannot if c[1] == "removed since"]
     last = [c[0] for c in cannot if c[1] == "last version"]
+    needed = [c[0] for c in cannot if c[1] == "needed"]
     warnings = []
     if old:
         warnings.append(ngettext("{n} change cannot be undone: no repository has its earlier version any more "
@@ -330,10 +334,16 @@ def _ask(ctx, op, plan, err, parent):
         warnings.append(ngettext("{n} package is not removed: no other version of it is installed ({names}).",
                                  "{n} packages are not removed: no other version of them is installed ({names}).",
                                  len(last)).format(n=len(last), names=names_text(last)))
+    if needed:
+        warnings.append(ngettext("{n} package that came with it stays: what you have now needs it ({names}).",
+                                 "{n} packages that came with it stay: what you have now needs them ({names}).",
+                                 len(needed)).format(n=len(needed), names=names_text(needed)))
+    if any(finished.is_running_kernel(d[0], d[1]) for d in take_away):
+        warnings.append(_("One of them is the kernel the computer runs now: restart the computer right after it."))
     if not (reinstall or remove or downgrade or put_back or take_away):
         if not cannot:
             text = _("There is nothing to undo: it is already as before.")
-        elif old and not (since or last):
+        elif old and not (since or last or needed):
             text = _("It cannot be undone: no repository has the earlier versions any more ({names}).").format(
                 names=names_text(old))
         else:

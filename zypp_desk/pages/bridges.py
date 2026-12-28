@@ -24,12 +24,11 @@ from .. import bridge, websources
 from ..i18n import _, ngettext
 from ..question import ask_change, box, item, label
 from ..runner import Step
-from ..style import BLUE, GREEN, ORANGE
+from ..style import BLUE, GREEN, GREY, ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
 from ..ui import button, heading, icon, mono, muted
 
-GREY = "#7f8c8d"
 RPM_ICON = "application-x-rpm|package-x-generic"
 
 
@@ -228,7 +227,7 @@ STATE = {
     "orphan": (ORANGE, lambda b: _("It can go: {program} is not installed any more.").format(program=b["program"])),
     "unused": (ORANGE, lambda b: _("It can go: {program} no longer asks for these names.").format(
         program=b["program"])),
-    "replaced": (ORANGE, lambda b: _("It can go: openSUSE now has these names itself ({list}).").format(
+    "replaced": (ORANGE, lambda b: _("It can go: another installed package has these names now ({list}).").format(
         list=", ".join(sorted({x["package"] for v in b["real"].values() for x in v if x["installed"]})))),
     "replaceable": (ORANGE, lambda b: _("It can go: openSUSE now has these names itself. Removing it installs "
                                         "{list} instead.").format(list=", ".join(b["install"]))),

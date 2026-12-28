@@ -31,21 +31,21 @@ import threading
 import urllib.parse
 
 import shiboken6
-from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtCore import QLocale, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon
-from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QTabWidget,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QScrollArea,
+                               QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import backend, flatpak, host, keys, online, sources, webrepos, websources
+from .. import backend, distro, flatpak, host, keys, localrpm, online, sources, webrepos, websources
 from ..explain import SERIOUS, WARN, severity_label
 from ..i18n import _, ngettext, pgettext
-from ..style import BLUE, GREEN, ORANGE, RED, dot
+from ..style import BLUE, GREEN, ORANGE, RED, as_icon, dot
 from ..simulation import human_size
 from ..tasks import run_async
 from ..txqueue import Action, pkg_ident
 from ..question import ask_change, confirm, show_help
 from ..runner import Step
-from ..ui import Card, button, discard, icon, muted, rich_tip
+from ..ui import Card, button, discard, icon, muted, rich_tip, stop_only_if_it_scrolls
 from .apps import Details
 from .bridges import queue_buttons
 from .markbar import flash_queued, prepares_line
@@ -192,8 +192,9 @@ def trust_of(row, kind):
         return color, short, title, text
     if kind == "copr" and row.get("tumbleweed"):
         color, title, text = COPR_TUMBLEWEED
-        return color, _("Tumbleweed build"), title, text
-    return TRUST[row["trust"]]
+        return color, distro.here(_("Tumbleweed build")), distro.here(title), distro.here(text)
+    color, short_, title, text = TRUST[row["trust"]]
+    return color, short_, distro.here(title), distro.here(text)
 
 
 def place_of(kind, row):
@@ -231,7 +232,7 @@ class ComparePanel(QWidget):
         super().__init__(parent)
         self.owner = owner
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setContentsMargins(8, 8, 8, 8)
         self.status = muted("", self)
         lay.addWidget(self.status)
         self.head = QLabel(self)
@@ -249,6 +250,7 @@ class ComparePanel(QWidget):
         self.list.setSpacing(8)
         self.list.addStretch(1)
         self.scroll.setWidget(self.inner)
+        stop_only_if_it_scrolls(self.scroll)
         lay.addWidget(self.scroll, 1)
         self.foot = muted(_("The safest for openSUSE first. The other tabs have every result, and the buttons to "
                             "install."), self)
@@ -385,7 +387,7 @@ class ResultPanel(QWidget):
         super().__init__(parent)
         self.kind = kind
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setContentsMargins(8, 8, 8, 8)
         self.status = muted("", self)
         lay.addWidget(self.status)
         body = QHBoxLayout()
@@ -395,6 +397,11 @@ class ResultPanel(QWidget):
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
+        # the second column (the project, the summary) takes what the others leave: "Trust", the last one, is never cut
+        head = self.tree.header()
+        head.setStretchLastSection(False)
+        head.setMinimumSectionSize(70)
+        head.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         body.addWidget(self.tree, 1)
         self.card = ResultCard(self)
         scroll = QScrollArea(self)  # a long description scrolls inside the card's column
@@ -446,7 +453,7 @@ class ResultPanel(QWidget):
     def set_about(self, color, label, title, text, extra=""):
         self.about.setText(f"<b style='color:{color}'>{html.escape(label)}</b> · <b>{html.escape(title)}</b><br>"
                            f"{html.escape(text)}{extra}")
-        self.about.setStyleSheet(f"QLabel {{ border-left: 4px solid {color}; padding: 6px 10px; "
+        self.about.setStyleSheet(f"QLabel {{ border-left: 4px solid {as_icon(color)}; padding: 6px 10px; "
                                  "background: palette(base); border-radius: 6px; }")
 
 
@@ -906,9 +913,10 @@ class FindRepoDialog(QDialog):
             panel.status.setText(_("Nothing found with this name."))
         elif panel.kind == "obs":
             exact = sum(1 for r in rows if r["exact"])
-            panel.status.setText(ngettext("{n} project publishes exactly this name for Tumbleweed; similar names "
-                                          "follow.", "{n} projects publish exactly this name for Tumbleweed; similar "
-                                          "names follow.", exact).format(n=exact) if exact else
+            panel.status.setText(distro.here(ngettext(
+                "{n} project publishes exactly this name for Tumbleweed; similar names "
+                "follow.", "{n} projects publish exactly this name for Tumbleweed; similar "
+                "names follow.", exact)).format(n=exact) if exact else
                                  _("No project publishes exactly this name; these names are similar."))
         elif panel.kind == "copr":
             panel.status.setText(ngettext("{n} COPR project built a package with this exact name.",
@@ -921,10 +929,11 @@ class FindRepoDialog(QDialog):
                 name=self._pkg_term))
         for r in rows:
             self._add_row(panel, r)
+        most = 20 * panel.tree.fontMetrics().averageCharWidth()  # one very long version leaves room for the project
         for c in range(panel.tree.columnCount()):
             panel.tree.resizeColumnToContents(c)
-        if panel.tree.columnWidth(1) > 380:
-            panel.tree.setColumnWidth(1, 380)
+            if c < panel.tree.columnCount() - 1 and panel.tree.columnWidth(c) > most:
+                panel.tree.setColumnWidth(c, most)
         if panel.tree.topLevelItemCount():
             panel.tree.setCurrentItem(panel.tree.topLevelItem(0))
         if panel.kind in ("obs", "copr", "vendor") and not self.ctx.icon_catalog:
@@ -971,6 +980,8 @@ class FindRepoDialog(QDialog):
         origin = self._installed_origin(r["name"])
         if origin is None:
             return False
+        if kind == "obs" and r["trust"] == online.OFFICIAL:  # (Leap's packages come from several projects, and from SUSE)
+            return bool(localrpm.OFFICIAL_RE.fullmatch(origin[1]) if origin[0] == "obs" else origin[1].startswith("SUSE "))
         if kind == "obs":
             return origin[0] == "obs" and origin[1] == r["project"]
         return origin[0] == "other"
@@ -1150,7 +1161,7 @@ class FindRepoDialog(QDialog):
                                "Zypp Desk asks whether to allow it."))
             elif not self._signer_known(x["signers"]):
                 notes.append(_("The file is signed with a key that this computer does not know yet: zypper refuses "
-                               "it until you import the authors' key (Signing keys → Import a key…)."))
+                               "it until you import the authors' key (Sources → ☰ → Import a signing key…)."))
             if x.get("distro") == "rhel":
                 notes.append(_("Its name says it is made for Fedora or Red Hat: library names can differ in openSUSE, "
                                "so installing it can fail."))
@@ -1597,7 +1608,8 @@ class FindRepoDialog(QDialog):
                                                   "page first.")) + "</b>"
             if r.get("installs"):
                 extra += "<br>" + html.escape(ngettext("{n} installation last month", "{n} installations last month",
-                                                       r["installs"]).format(n=r["installs"]))
+                                                       r["installs"]).format(
+                                                           n=QLocale().toString(int(r["installs"]))))
         panel.set_about(color, short_, title, text, extra)
 
     # ------------------------------------------------------------ actions

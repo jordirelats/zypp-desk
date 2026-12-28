@@ -22,15 +22,18 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog,
                                QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .. import backend, flatpak, repocheck, repoprio, yumrepos
+from ..focuskeep import keep
 from ..i18n import _, ngettext, pgettext
 from ..question import Question, ask_change, confirm
 from ..runner import Step
-from ..style import GREEN, RED, dot
+from ..style import BLUE, GREEN, GREY, RED, dot
 from ..tasks import emit_safely, run_async
 from ..txqueue import Action, TxQueue
 from ..ui import (APP_LINK_COLOR, Chip, PAGE_MARGINS, Page, button, discard, error_box, heading, icon, info_box, muted,
                   tip_text)
-from .repotools import short
+from ..wheelguard import guard as wheel_guard
+from .programlist import A11Y_DESC, A11Y_TEXT
+from .repotools import service_sets, short
 
 COL_ON, COL_NAME, COL_HEALTH, COL_PRIO, COL_AUTO, COL_KEEP, COL_GPG, COL_URL = range(8)
 FCOL_NAME, FCOL_HEALTH, FCOL_ON, FCOL_INST, FCOL_URL = range(5)
@@ -242,6 +245,7 @@ class RepoCard(QFrame):
         super().__init__(parent)
         self.key = key
         self.setObjectName("repocard")
+        self.setProperty("keep_as", "card:" + key)  # (focuskeep: the cards are made anew after each change)
         self.setMinimumWidth(CARD_MIN)
         self._name_full = self._url_full = ""
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -445,6 +449,7 @@ class ReposPage(Page):
         # ---- top row: filter, "only failing", view switch
         self.filter = QLineEdit(self)
         self.filter.setPlaceholderText(_("Filter by name or address…"))
+        self.filter.setAccessibleName(self.filter.placeholderText())
         self.filter.setClearButtonEnabled(True)
         self.filter.textChanged.connect(self._apply_filter)
         self.only_fail = Chip(_("Only those that fail"))
@@ -462,7 +467,7 @@ class ReposPage(Page):
         group.addButton(self.v_cards)
         (self.v_cards if ctx.settings.get("repos_view", "list") == "cards" else self.v_list).setChecked(True)
         self.v_list.toggled.connect(self._view_changed)
-        self.sort = QComboBox(self)
+        self.sort = wheel_guard(QComboBox(self))
         self.sort.addItem(_("Sort by name"), "name")
         self.sort.addItem(_("Sort by priority"), "priority")
         self.sort.setCurrentIndex(1 if ctx.settings.get("repos_sort") == "priority" else 0)
@@ -488,6 +493,7 @@ class ReposPage(Page):
 
         # ---- zypper repositories: table and cards
         self.tree = QTreeWidget(self)
+        self.tree.setAccessibleName(_("Repositories"))
         self.tree.setHeaderLabels([
             _("Enabled"),
             _("Name"),
@@ -526,6 +532,7 @@ class ReposPage(Page):
 
         # ---- Flatpak remotes
         self.ftree = QTreeWidget(self)
+        self.ftree.setAccessibleName(_("Flatpak remotes"))
         self.ftree.setHeaderLabels([_("Name"), _("Works?"), _("Enabled"), _("Installation"), _("Address")])
         self.ftree.setRootIsDecorated(False)
         self.ftree.setAlternatingRowColors(True)
@@ -559,6 +566,7 @@ class ReposPage(Page):
         lay.addLayout(srow)
         lay.addWidget(self.tabs, 1)
         self._make_header()
+        keep(self, self.b_add, self.b_remove, self.b_refresh, self.b_more, then=lambda: self.tree)
         self._view_changed()
         ctx.queue.changed.connect(self._queue_changed)
 
@@ -657,7 +665,7 @@ class ReposPage(Page):
         self.b_refresh.setText(_("Refresh “{name}”").format(name=s) if s else _("Refresh the selected one"))
         self.b_refresh.setToolTip(_("Refresh the list of packages of “{name}” now. It installs nothing. With no "
                                     "repository selected, it refreshes all of them.").format(name=name)
-                                  + "\nzypper -n -v refresh -- " + alias)
+                                  + "\n" + Step("zypper", ["-n", "-v", "refresh", "--", alias]).display())
         self.a_change_url.setText(_("Change the address of “{name}”…").format(name=s) if s else
                                   _("Change the address of the selected one…"))
         self.a_change_url.setToolTip(
@@ -672,7 +680,8 @@ class ReposPage(Page):
     # ------------------------------------------------------------ loading
     def reload(self):
         first = not self.repos
-        run_async(backend.repos, on_done=lambda res, err: self._loaded(res, err, first))
+        run_async(lambda: repoprio.look_at_mirrors(backend.repos()),
+                  on_done=lambda res, err: self._loaded(res, err, first))
         if flatpak.available():
             run_async(flatpak.remotes, on_done=self._remotes_loaded)
 
@@ -847,7 +856,7 @@ class ReposPage(Page):
         removing = rm_a is not None
         style = None
         if o or removing:
-            color = RED if removing else "#1d99f3"
+            color = RED if removing else BLUE
             style = f"color: {color}; font-style: italic;" + (" text-decoration: line-through;" if removing else "")
         return (o, removing, o.get("enabled", r["enabled"]), o.get("autorefresh", r["autorefresh"]),
                 o.get("priority", r["priority"]), style)
@@ -875,7 +884,7 @@ class ReposPage(Page):
         f = arrows.font()
         f.setPointSizeF(f.pointSizeF() * 1.6)
         arrows.setFont(f)
-        arrows.setStyleSheet("color: #1d99f3;")
+        arrows.setStyleSheet(f"color: {BLUE};")
         h.addWidget(arrows)
         v = QVBoxLayout()
         v.setSpacing(0)
@@ -960,6 +969,12 @@ class ReposPage(Page):
             it.setCheckState(COL_KEEP, Qt.CheckState.Checked if o.get("keeppackages", r["keeppackages"])
                              else Qt.CheckState.Unchecked)
             it.setData(COL_PRIO, Qt.ItemDataRole.DisplayRole, prio)
+            if r["service"]:  # what the service puts back is only shown: a grey ✓ in the place of the box
+                it.setData(COL_AUTO, Qt.ItemDataRole.CheckStateRole, None)
+                it.setText(COL_AUTO, "✓" if auto else "–")
+                for c in (COL_PRIO, COL_AUTO):
+                    it.setForeground(c, QBrush(QColor(GREY)))
+                    it.setToolTip(c, tip_text(service_sets(r)))
             # the whole name (the column cuts long ones), and the alias zypper knows it by
             tip = [r["name"]]
             if r["alias"] != r["name"]:
@@ -973,15 +988,18 @@ class ReposPage(Page):
                 f.setItalic(True)
                 f.setStrikeOut(removing)
                 it.setFont(COL_NAME, f)
-                it.setForeground(COL_NAME, QBrush(QColor(RED if removing else "#1d99f3")))
+                it.setForeground(COL_NAME, QBrush(QColor(RED if removing else BLUE)))
             if o.get("url"):  # the new address, as it will be after Apply
                 f = it.font(COL_URL)
                 f.setItalic(True)
                 it.setFont(COL_URL, f)
-                it.setForeground(COL_URL, QBrush(QColor("#1d99f3")))
+                it.setForeground(COL_URL, QBrush(QColor(BLUE)))
             if not r["enabled"] and not o:
                 for c in (COL_NAME, COL_URL):
-                    it.setForeground(c, QBrush(QColor("gray")))
+                    it.setForeground(c, QBrush(QColor(GREY)))
+            # the cells that show only a box: what a screen reader says of them (its row, in the first one)
+            for c, words in ((COL_ON, r["name"]), (COL_AUTO, _("Auto-refresh")), (COL_KEEP, _("Keep packages"))):
+                it.setData(c, A11Y_TEXT, words)
             self.tree.addTopLevelItem(it)
             self.items[r["alias"]] = it
             self._show_health(r["alias"])
@@ -1025,7 +1043,11 @@ class ReposPage(Page):
             ref.setChecked(auto)
             ref.toggled.connect(lambda v, r=r: self._queue_change(r, "autorefresh", v))
             from .repotools import PriorityStepper
-            pr = PriorityStepper(prio, card, name=r["name"], alias=r["alias"])
+            pr = PriorityStepper(prio, card, name=r["name"], alias=r["alias"], side=Qt.AlignmentFlag.AlignRight)
+            if r["service"]:
+                pr.lock(service_sets(r))
+                ref.setEnabled(False)
+                ref.setToolTip(tip_text(service_sets(r)))
             pr.changed.connect(lambda val, r=r: self._queue_change(r, "priority", val))
             card.side.addWidget(pr, 0, Qt.AlignmentFlag.AlignTop)
             card.side_width = pr.sizeHint().width() + 8
@@ -1040,6 +1062,8 @@ class ReposPage(Page):
             card.url_row.addWidget(addr)
             if r["service"]:
                 addr.setEnabled(False)
+            for w, what in ((on, "enabled"), (ref, "autorefresh"), (pr.minus, "lower"), (pr.plus, "higher")):
+                w.setProperty("keep_as", f"{what}:{r['alias']}")
             card.controls.addWidget(on)
             card.controls.addWidget(ref)
             card.controls.addStretch(1)
@@ -1104,6 +1128,8 @@ class ReposPage(Page):
             it.setIcon(COL_HEALTH, dot(STATE_COLOR[state]))
             it.setText(COL_HEALTH, health_text(res))
             it.setToolTip(COL_HEALTH, res["detail"] if res else "")
+            it.setData(COL_ON, A11Y_DESC, ", ".join((health_text(res), _("Priority") + " " + it.text(COL_PRIO),
+                                                     it.text(COL_URL))))
             it.keys = self._sort_keys(r, res)
             brush = QBrush(FAIL_TINT) if state == "fail" else QBrush()
             for c in range(8):
@@ -1206,7 +1232,7 @@ class ReposPage(Page):
             it.setData(0, Qt.ItemDataRole.UserRole, rm)
             it.setToolTip(FCOL_NAME, tip_text(rm["name"]))
             if not rm["enabled"]:
-                it.setForeground(FCOL_NAME, QBrush(QColor("gray")))
+                it.setForeground(FCOL_NAME, QBrush(QColor(GREY)))
             self.ftree.addTopLevelItem(it)
         if self.v_cards.isChecked():
             self._build_fcards()
@@ -1282,7 +1308,11 @@ class ReposPage(Page):
 
     def _double_clicked(self, it, col):
         if col == COL_PRIO:
-            self._ask_priority(it.data(0, Qt.ItemDataRole.UserRole))
+            r = it.data(0, Qt.ItemDataRole.UserRole)
+            if r["service"]:
+                info_box(self, _("Priority"), service_sets(r))
+            else:
+                self._ask_priority(r)
 
     def _ask_priority(self, r):
         cur = self._state(r)[4]

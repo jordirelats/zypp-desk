@@ -30,13 +30,12 @@ from .. import diskspace, heaps, question, retired, routine, webkeep
 from ..i18n import _, ngettext
 from ..runner import zypper_subcommand
 from ..simulation import human_size
-from ..style import BLUE, GREEN, ORANGE
+from ..style import BLUE, GREEN, GREY, GREY_FILL, ORANGE
 from ..txqueue import installation_label
 from ..ui import Chip, FlowLayout, discard, icon, mono
 from ..updatejob import REFRESH, and_more, copy, short_name, update_words
 from .updates import _n, join_list, names_text
 
-GREY = "#7f8c8d"
 SHOWN = 400  # names in the folded list, at most
 ICONS = {"update": "system-software-update", "install": "package-new|list-add", "remove": "package-remove|edit-delete"}
 OLD_LISTS_S = 30 * 60  # the figures say when the lists of the repositories are from, when they are older than this
@@ -76,7 +75,7 @@ def steps_frame(steps):
         h = QHBoxLayout()
         h.setSpacing(11)
         pic = QLabel()
-        pic.setPixmap(_circle(i, "#3daee9" if on else GREY))
+        pic.setPixmap(_circle(i, "#3daee9" if on else GREY_FILL))
         pic.setFixedSize(24, 24)
         h.addWidget(pic, 0, Qt.AlignmentFlag.AlignTop)
         tv = QVBoxLayout()
@@ -480,8 +479,9 @@ class RoomBox(question.QFrame):
             detail = _("There are {free} free. How much this update takes is only known when zypper looks.").format(
                 free=free)
         else:
-            title = {"fits": _("There is room on the disk"), "tight": _("The disk is nearly full"),
-                     "over": _("It does not fit on the disk all at once")}[r["state"]]
+            title = _("There is not enough room for this update") if r["none"] else {
+                "fits": _("There is room on the disk"), "tight": _("The disk is nearly full"),
+                "over": _("It does not fit on the disk all at once")}[r["state"]]
             need = r["need"][1]
             detail = _("All at once it takes {need}, and there are {free} free.").format(need=hs(need), free=free) \
                 if need >= diskspace.MiB else _("It takes no more room, and there are {free} free.").format(free=free)
@@ -489,7 +489,16 @@ class RoomBox(question.QFrame):
             detail += " " + _("That is on the disk of {folder}, where the downloads go. On the system disk it takes "
                               "{need} more, and there are {free} free.").format(
                 folder=r["cache"]["mount"], need=hs(r["grows"]), free=hs(r["root"]["free"]))
-        if better and r["known"] and not r["works"].get(better):
+        if r["none"]:
+            detail += " " + (_("At least {short} more free space is needed, counting the {margin} that Zypp Desk keeps "
+                               "free as room to spare.") if r["keeps"] else
+                             _("Even split into parts, at least {short} more free space is needed, counting the {margin} "
+                               "that Zypp Desk keeps free as room to spare.")).format(
+                short=hs(r["short"]), margin=hs(r["spare"]))
+            detail += " " + (_("Free up space first, for example the old snapshots: History says how to delete one.")
+                             if r["snapshots"] else _("Free up space first."))
+            detail += " " + _("Computer says how full the disk is, and “See what takes room…” says what can go.")
+        elif better and r["known"] and not r["works"].get(better):
             detail += " " + _("Even in parts there may not be enough: then Zypp Desk says it before it installs "
                               "anything, and how to free up space.")
         elif better:
@@ -510,7 +519,7 @@ class RoomBox(question.QFrame):
         size = self.room["need"].get(n)
         if size and size >= diskspace.MiB:
             text += " " + _("It takes about {size} at most.").format(size=human_size(size))
-        if (self.room.get("fits") or {}).get(n) is False:
+        if (self.room.get("works") or {}).get(n) is False:
             text += " " + _("With so little room there may be more parts: Zypp Desk works out how many.")
         return text
 
@@ -841,8 +850,10 @@ def _update_plan(job, simulated):
             "The lock keeps {names} while the update runs: openSUSE has retired a package of the same name.",
             "The locks keep {names} while the update runs: openSUSE has retired packages of the same names.",
             len(job.held)).format(names=_names(job.held)),
-        password=any(st.root for st in steps) or bool(job.web), password_note=question.firmware_note(steps),
+        password=(any(st.root for st in steps) or bool(job.web)) and not (job.room and job.room["none"]),
+        password_note=question.firmware_note(steps),
         room=job.room if split is not None else None, ways=ways, pick=job.pick,
+        never=split is not None and bool(job.room and job.room["none"]),  # (the box with the room says why)
         no_figures=not job.zypper)  # only Flatpak apps, firmware or the web: zypper has nothing to count
 
 
@@ -962,14 +973,16 @@ def remove_several_plan(several, steps, goes, protected=()):
     danger = [(ngettext("{n} package you did not choose would be removed too",
                         "{n} packages you did not choose would be removed too", len(others)).format(n=_n(len(others))),
                others_words(others, names))] if others else []
-    n = len(gone) + len(several) - len(own) if others else len(several)
+    n = len(gone) + len(several) - len(own)
     return dict(kind="remove", title=_("Remove {name}?").format(name=names), sim_title="",
                 lead=_("Removing takes them away from the computer. Your documents stay.") if len(several) > 1 else
                 _("Removing takes the program away from the computer. Your documents stay."), steps=said,
                 facts=dict(ok=True, new=[], changed=[], removed=[[x, ""] for x in gone]) if known else None,
                 no_figures=True, notes=notes, danger=danger, commands=[_short_command(st) for st in steps],
                 password=any(st.root for st in steps), expected=set(gone),
-                yes=ngettext("Remove it", "Remove all {n}", n).format(n=_n(n)))
+                # (the figures over it count also what goes with them)
+                yes=ngettext("Remove it", "Remove all {n}", n).format(n=_n(n)) if others else
+                ngettext("Remove the ticked one", "Remove the {n} ticked", len(several)).format(n=_n(len(several))))
 
 
 def remove_plan(title, steps, facts, others=(), protected=(), said=None, several=False):

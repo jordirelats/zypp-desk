@@ -32,12 +32,12 @@ from PySide6.QtCore import (QCoreApplication, QEvent, QFileSystemWatcher, QLocal
 from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
 from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QLayout, QMenu, QSizePolicy,
+from PySide6.QtWidgets import (QBoxLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLayout, QMenu, QSizePolicy,
                                QSystemTrayIcon, QToolButton, QVBoxLayout, QWidget)
 
 from . import APP_ID, APP_NAME, CHECK_PATHS, VERSION, asking, backend, flatpak, websources
 from .i18n import _, ngettext
-from .style import BLUE, GREEN, GREEN_DARK, ORANGE, PURPLE
+from .style import BLUE, GREEN, GREEN_DARK, ICON_ORANGE, ORANGE, PURPLE, as_icon
 from .tasks import run_async
 from .ui import button, icon, muted
 
@@ -343,10 +343,11 @@ def installed_version():
 
 # ============================================================ what there is to update (in a thread)
 
-def web_updates():
+def web_updates(unanswered=None):
     """Programs from the web with something new, counted like the Updates page does (a newer version, or a
     changed file when the version cannot be read). What the web said is kept ten minutes; GitHub is asked with
-    the ETag of its last answer (websources.check, never forced)."""
+    the ETag of its last answer (websources.check, never forced). unanswered: a list that gets the names of the
+    programs that could not be asked about."""
     sources = [s for s in websources.load() if s.get("type", "github") != "manual"]
     out, failed = [], []
     for src in sources:
@@ -354,6 +355,8 @@ def web_updates():
             f = websources.check(src)
         except Exception as e:  # one site that does not answer must not hide the others
             failed.append(f"{src.get('package')}: {e}")
+            if unanswered is not None:
+                unanswered.append(src.get("package") or "?")
             continue
         if f.get("newer") or (f.get("newer") is None and f.get("changed")):
             out.append(dict(name=src["package"], old=f.get("installed") or "", new=f.get("version") or ""))
@@ -369,11 +372,13 @@ def _repo_updates():
             for u in backend.list_updates()]
 
 
-def _flatpak_updates():
+def _flatpak_updates(unanswered):
+    """The Flatpak updates; unanswered gets the names of the remotes that did not answer when others did."""
     if not flatpak.available():
         return []
-    return [dict(name=u.get("application", ""), new=u.get("version", ""), origin=u.get("origin", ""))
-            for u in flatpak.updates()]
+    rows = flatpak.updates()
+    unanswered += [name for name, _why in getattr(rows, "unanswered", [])]
+    return [dict(name=u.get("application", ""), new=u.get("version", ""), origin=u.get("origin", "")) for u in rows]
 
 
 def _firmware_updates():
@@ -453,7 +458,9 @@ def refresh_now():
 def gather(settings):
     """Look everywhere at once. One part that fails is noted in 'errors' and the others still count."""
     result = empty_result()
-    jobs = {"repo": _repo_updates, "flatpak": _flatpak_updates, "web": web_updates, "reboot": _needs_reboot}
+    asked, remotes = result["web_unanswered"], result["flatpak_unanswered"] = [], []
+    jobs = {"repo": _repo_updates, "flatpak": lambda: _flatpak_updates(remotes), "web": lambda: web_updates(asked),
+            "reboot": _needs_reboot}
     if settings.get("notify_firmware", True):
         jobs["firmware"] = _firmware_updates
         result["firmware_state"] = "ok"
@@ -534,6 +541,7 @@ def answer_text(before, after, refresh_error=None, now=None):
     errors = (after or {}).get("errors") or {}
     if errors.get("all") or errors.get("repo"):
         return _("Could not check"), str(errors.get("all") or errors.get("repo"))[:300]
+    missed = not_checked_text(after)
     fresh, _stale = refreshed_text((after or {}).get("refreshed"), now)
     new = new_updates(before, after)
     if n and before is None:  # nothing to compare with yet
@@ -544,6 +552,9 @@ def answer_text(before, after, refresh_error=None, now=None):
         lines = [_("New: {names}").format(names=_names(new))]
         if n > len(new):
             lines.append(ngettext("{n} update in all.", "{n} updates in all.", n).format(n=n))
+    elif missed and not n:
+        summary = _("No updates found")
+        lines = []
     elif n:
         summary = _("Nothing new")
         lines = [ngettext("Still {n} update waiting, the same as before.",
@@ -551,9 +562,22 @@ def answer_text(before, after, refresh_error=None, now=None):
     else:
         summary = _("Everything is up to date")
         lines = []
+    if missed:
+        lines.append(missed)
     if fresh:
         lines.append(fresh + ".")
     return summary, "\n".join(lines)
+
+
+def not_checked_text(result):
+    """"Could not check: Flatpak, zoom.", or "": the parts that did not answer (each program from the web that did not,
+    when others did)."""
+    errors = (result or {}).get("errors") or {}
+    parts = [_part_name(k) for k in ("repo", "flatpak", "web", "firmware", "reboot", "all") if k in errors]
+    for part in ("flatpak", "web"):
+        if part not in errors:
+            parts += (result or {}).get(f"{part}_unanswered") or []
+    return _("Could not check: {parts}.").format(parts=", ".join(parts)) if parts else ""
 
 
 def _names(items, limit=NAMES_IN_NOTIFICATION):
@@ -737,7 +761,7 @@ def badge_icon(base, n, sizes=(16, 22, 24, 32, 48, 64)):
         w = min(s, max(h, fm.horizontalAdvance(text) + round(h * 0.5)))
         r = QRect(s - w, 0, w, h)
         p.setPen(QColor(255, 255, 255, 200))
-        p.setBrush(QColor(ORANGE))
+        p.setBrush(QColor(ICON_ORANGE))
         p.drawRoundedRect(r.adjusted(0, 0, -1, -1), h / 2, h / 2)
         p.setFont(f)
         p.setPen(QColor("white"))
@@ -790,12 +814,14 @@ def headline(result, checking=False):
         return ngettext("{n} update", "{n} updates", c["total"]).format(n=c["total"]), GREEN
     if result.get("errors", {}).get("repo") or result.get("errors", {}).get("all"):
         return _("Could not check"), ORANGE
+    if not_checked_text(result):
+        return _("No updates found"), ORANGE
     return _("Everything is up to date"), GREEN
 
 
 def _part_name(k):
     return {"repo": _("the repositories"), "flatpak": _("Flatpak"), "web": _("the web"),
-            "reboot": _("whether a restart is needed"), "all": _("everything")}.get(k, k)
+            "firmware": _("the firmware"), "reboot": _("whether a restart is needed"), "all": _("everything")}.get(k, k)
 
 
 def pill_text(kind, n):
@@ -809,7 +835,7 @@ def pill_text(kind, n):
 
 
 def _rgba(color, alpha):
-    c = QColor(color)
+    c = QColor(as_icon(color))
     return f"rgba({c.red()}, {c.green()}, {c.blue()}, {alpha})"
 
 
@@ -986,7 +1012,7 @@ class Popup(QWidget):
                                   "and asks you."))
         self.run_btn.setMinimumHeight(38)
         lay.addWidget(self.run_btn)
-        row = QHBoxLayout()
+        row = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         row.setSpacing(8)
         self.open_btn = button(_("Open Zypp Desk"), None, lambda: self._emit(self.open_app), parent=card)
         self.check_btn = button(_("Look for new updates"), None, lambda: self._emit(self.check_now), parent=card)
@@ -995,6 +1021,11 @@ class Popup(QWidget):
         row.addWidget(self.check_btn, 1)
         lay.addLayout(row)
         self.setFixedWidth(372)
+        for b in (self.open_btn, self.check_btn):
+            b.ensurePolished()
+        sides = sum(m.left() + m.right() for m in (outer.contentsMargins(), lay.contentsMargins()))
+        if row.minimumSize().width() > self.width() - sides:  # long words: one over the other, never cut
+            row.setDirection(QBoxLayout.Direction.TopToBottom)
         self.set_state(None, False)
 
     def _emit(self, signal):
@@ -1033,13 +1064,13 @@ class Popup(QWidget):
         self.reboot.setText("—" if reboot is None else (_("yes, to finish an earlier update") if reboot else _("no")))
         self.reboot.setStyleSheet(f"color: {ORANGE}; font-weight: 600;" if reboot else "")
         errors = (result or {}).get("errors", {})
-        failed = [k for k in ("repo", "flatpak", "web", "reboot", "all") if k in errors]
+        failed = not_checked_text(result)
         lines = []
         if "refresh" in errors:
             lines.append(_("Could not ask the repositories for what is new: {why}. These are the lists from the last "
                            "refresh.").format(why=errors["refresh"]))
         if failed:
-            lines.append(_("Could not check: {parts}.").format(parts=", ".join(_part_name(k) for k in failed)))
+            lines.append(failed)
         self.errors.setText("\n".join(lines))
         self.errors.setVisible(bool(lines))
         if self.isVisible():
@@ -1121,6 +1152,7 @@ class Tray(QObject):
         self._started = time.time()
         self._last_start = None
         self._watch_pending = False
+        self._web_stamp = None  # operations.rpmdb_stamp() when the programs from the web were last looked at
         self._icon_tries = 0
         self.server = None
         from .app import app_icon
@@ -1161,6 +1193,10 @@ class Tray(QObject):
         self.settle.setSingleShot(True)
         self.settle.setInterval(WATCH_SETTLE_MS)
         self.settle.timeout.connect(self._watch_due)
+        self.web_soon = QTimer(self)  # (sooner than the count: the next command of the same terminal may be a dup)
+        self.web_soon.setSingleShot(True)
+        self.web_soon.setInterval(3000)
+        self.web_soon.timeout.connect(self._keep_web)
         self.gap = QTimer(self)
         self.gap.setSingleShot(True)
         self.gap.timeout.connect(self._watch_due)
@@ -1171,6 +1207,7 @@ class Tray(QObject):
         self.tick.start()
         QTimer.singleShot(FIRST_CHECK_S * 1000 + 500, self._on_tick)
         self._sync_watch()
+        QTimer.singleShot(FIRST_CHECK_S * 1000, self._keep_web)
         if show_icon:
             self._show_icon()
 
@@ -1271,6 +1308,7 @@ class Tray(QObject):
 
     def _fs_changed(self, _path):
         self.settle.start()  # restarts while zypper or rpm keep writing
+        self.web_soon.start()
 
     def _watch_due(self):
         self._sync_watch()
@@ -1284,6 +1322,16 @@ class Tray(QObject):
             self.gap.start(int((WATCH_MIN_GAP_S - since) * 1000) + 1000)
             return
         self.check_now()
+
+    def _keep_web(self):
+        """What is installed has changed, maybe outside Zypp Desk (a terminal, a snapshot put back): the repository of the
+        programs from the web follows it, or the next 'zypper dup' of a terminal would go back to the version that its
+        folder still has (webkeep.py)."""
+        from . import operations, webkeep
+        stamp = operations.rpmdb_stamp()
+        if stamp != self._web_stamp:
+            self._web_stamp = stamp
+            run_async(webkeep.sync, dict(self.settings), on_done=lambda _r, _e: None)
 
     def _restart_if_upgraded(self):
         """After a package upgrade (the rpm database changed and is quiet again), a tray of the old version

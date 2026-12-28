@@ -12,31 +12,32 @@ chosen solutions without asking again (mainwindow.apply_solutions(…, confirmed
 import datetime
 import time
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
                                QRadioButton, QScrollArea, QSizePolicy, QStyle, QToolButton, QVBoxLayout, QWidget)
 
 from .. import host, problemgroups
 from .. import question as qmod
+from ..focuskeep import keep
 from ..i18n import _, ngettext
 from ..question import label as qlabel
 from ..runner import Step
 from ..settings import temp_locks_here
-from ..style import BLUE, GREEN, ORANGE
+from ..style import BLUE, GREEN_FILL, ICON_GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import PKG_KINDS, SOLVABLE_KINDS, Action, TxQueue, pkg_ident
-from ..ui import button, error_box, heading, hline, icon, mono, muted
+from ..ui import button, error_box, heading, hline, icon, mono, muted, stop_only_if_it_scrolls
 
 ADVICE = "palette(link)"  # "Recommended: wait a day or two": the link colour, readable in dark mode too
 
 CSS = f"""
 QFrame#solution {{ border: 1px solid rgba(127, 140, 141, 0.40); border-radius: 10px; background: palette(base); }}
-QFrame#solution[on="true"] {{ border: 1px solid {GREEN}; background: rgba(39, 174, 96, 0.08); }}
+QFrame#solution[on="true"] {{ border: 1px solid {ICON_GREEN}; background: rgba(39, 174, 96, 0.08); }}
 QLabel#explain {{ background: rgba(127, 140, 141, 0.13); border-radius: 8px; padding: 10px 12px; }}
 QFrame#cannot {{ border: 1px dashed rgba(127, 140, 141, 0.45); border-radius: 10px; }}
 QFrame#group {{ border: 1px solid rgba(127, 140, 141, 0.40); border-radius: 10px; background: palette(base); }}
-QLabel#pill {{ background: {GREEN}; color: white; border-radius: 8px; padding: 2px 9px; font-weight: 600; }}
+QLabel#pill {{ background: {GREEN_FILL}; color: white; border-radius: 8px; padding: 2px 9px; font-weight: 600; }}
 QToolButton#link {{ color: {BLUE}; border: none; padding: 2px 0px; }}
 QToolButton#link:hover {{ text-decoration: underline; }}
 """
@@ -61,6 +62,7 @@ def _link(text, parent=None):
     b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     b.toggled.connect(lambda on, b=b: b.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow))
+    qmod.enter_presses(b)  # as Space does (Enter would press "Cancel")
     return b
 
 
@@ -217,6 +219,7 @@ class SolutionCard(QFrame):
         h.setSpacing(10)
         self.radio = QRadioButton(self)
         self.radio.setAccessibleName(sol["text"])
+        qmod.enter_presses(self.radio)  # Enter chooses it, as Space does: nothing changes yet
         group.addButton(self.radio)
         h.addWidget(self.radio, 0, Qt.AlignmentFlag.AlignTop)
         v = QVBoxLayout()
@@ -241,6 +244,9 @@ class SolutionCard(QFrame):
         if detail:
             v.addWidget(_plain(detail, self))
         lines = queue_lines(sol, now, queue, locks)
+        # a screen reader says all of it: whether it is the usual one, what it means and what it runs
+        self.radio.setAccessibleDescription("\n".join(x for x in (
+            _("recommended") if sol.get("recommended") else "", detail, *lines) if x))
         if lines:
             cmd = _plain("\n".join(lines), self)
             cmd.setFont(mono())
@@ -388,6 +394,8 @@ class ChoiceCard(QFrame):
         h.setSpacing(10)
         self.radio = QRadioButton(self)
         self.radio.setAccessibleName(title)
+        self.radio.setAccessibleDescription(detail)
+        qmod.enter_presses(self.radio)  # Enter chooses it, as Space does: nothing changes yet
         group.addButton(self.radio)
         h.addWidget(self.radio, 0, Qt.AlignmentFlag.AlignTop)
         v = QVBoxLayout()
@@ -410,6 +418,7 @@ class ChoiceCard(QFrame):
         """The answer, what it means, a warning ('' for none) and the exact commands it runs (shown small)."""
         self.title.setText(title)
         self.radio.setAccessibleName(title)
+        self.radio.setAccessibleDescription("\n".join(x for x in (detail, warning, *(commands or ())) if x))
         self.detail.setText(detail)
         self.warning.setText(("⚠ " + warning) if warning else "")
         self.warning.setVisible(bool(warning))
@@ -519,6 +528,8 @@ class ProblemDialog(QDialog):
         self.next.setToolTip(_("Next problem"))
         self.next.clicked.connect(lambda: self.show_problem(self.current + 1))
         for b in (self.prev, self.next):
+            b.setAccessibleName(b.toolTip())
+            qmod.enter_presses(b)
             b.setAutoRaise(True)
             b.setVisible(n > 1)
             head.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
@@ -552,6 +563,7 @@ class ProblemDialog(QDialog):
         self.body.setFrameShape(QFrame.Shape.NoFrame)
         self.body.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.body.setWidget(holder)
+        stop_only_if_it_scrolls(self.body)
         lay.addWidget(self.body, 1)
 
         lay.addWidget(hline())
@@ -570,6 +582,7 @@ class ProblemDialog(QDialog):
         self.help_btn.setAutoDefault(False)
         self.help_btn.setToolTip(_("What this means, in the help, in a small window over this one. Nothing changes."))
         self.help_btn.clicked.connect(lambda: qmod.show_help(self, "problems"))
+        qmod.enter_presses(self.help_btn)
         bottom.addWidget(self.help_btn)
         self.show_raw = _link(_("Show zypper's text"), self)
         self.show_raw.setToolTip(_("Shows the problem as zypper wrote it, under the solutions."))
@@ -582,6 +595,7 @@ class ProblemDialog(QDialog):
         self.to_summary.setAutoRaise(True)
         self.to_summary.setCursor(Qt.CursorShape.PointingHandCursor)
         self.to_summary.clicked.connect(lambda: self.set_mode("summary"))
+        qmod.enter_presses(self.to_summary)
         self.to_summary.hide()
         bottom.addWidget(self.to_summary)
         bottom.addStretch(1)
@@ -597,6 +611,10 @@ class ProblemDialog(QDialog):
         self.apply.clicked.connect(self._go)
         bottom.addWidget(self.apply)
         lay.addLayout(bottom)
+
+        keep(self)  # "Next problem" greys at the last one, "Grouped by cause" goes
+        self.cancel.setFocus(Qt.FocusReason.OtherFocusReason)  # the safe button, as in the questions
+        self._opened = QElapsedTimer()  # since "Look at them one by one" (_go)
 
         self.resize(760, 10)
         self.show_problem(0)
@@ -908,10 +926,10 @@ class ProblemDialog(QDialog):
             return _queue_label(len(chosen))
         return _("Adjust the prepared changes and simulate again")  # something leaves the queue
 
-    def _set_apply(self, text, enabled, solutions=(), tip=None):
+    def _set_apply(self, text, enabled, solutions=(), tip=None, shows=False):
         """The apply button: its text, and green only when the answer changes the computer now (a lock, or the
         dup's solutions); an answer that only changes the queue, sets a reminder or shows the problems is not
-        green. The tooltip shows the exact commands."""
+        green. The tooltip shows the exact commands. shows: it only shows something, so Enter presses it too."""
         try:
             plan = solution_plan(list(solutions), self.now, self.locks) if solutions else ([], [], [])
         except Exception:
@@ -919,6 +937,7 @@ class ProblemDialog(QDialog):
         now = bool(plan[0])
         self.apply.setText(text)
         self.apply.setEnabled(enabled)
+        (qmod.enter_presses if shows else qmod.enter_never)(self.apply)
         if bool(self.apply.property("primary")) != now:
             self.apply.setProperty("primary", now)
             self.apply.style().unpolish(self.apply)
@@ -957,7 +976,8 @@ class ProblemDialog(QDialog):
                                                      _("Leave them as they are")), bool(keeps), keeps)
             else:
                 self._set_apply(_("Look at them one by one"), True,
-                                tip=_("Shows each problem with the solutions zypper offers. Nothing changes."))
+                                tip=_("Shows each problem with the solutions zypper offers. Nothing changes."),
+                                shows=True)
             return
         groups = [g for g in self.groups if g]
         enabled = bool(groups) and all(g.checkedButton() is not None for g, _c in groups)
@@ -969,6 +989,8 @@ class ProblemDialog(QDialog):
 
     def _go(self):
         """The primary button: what it does depends on the page and the answer."""
+        if self._opened.isValid() and self._opened.elapsed() < QApplication.doubleClickInterval():
+            return  # the second click of a double one: the button was "Look at them one by one" a moment ago
         if self.mode == "summary":
             key = self._choice_key()
             if key == "wait":
@@ -987,6 +1009,12 @@ class ProblemDialog(QDialog):
                     self.accept()
             else:
                 self.set_mode("pages")
+                self._opened.start()
+                # the button is now the one that applies them: the keyboard goes to the solutions
+                group = self.groups[self.current]
+                radio = (group[0].checkedButton() or group[0].buttons()[0]) if group else self
+                keys = self.testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange)  # then its frame shows
+                radio.setFocus(Qt.FocusReason.ShortcutFocusReason if keys else Qt.FocusReason.OtherFocusReason)
             return
         self._keep = None
         self._remember_chosen_locks()

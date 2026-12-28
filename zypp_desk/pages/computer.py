@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QGridLayout, Q
                                QToolButton, QVBoxLayout, QWidget)
 
 from .. import finished, host
+from ..focuskeep import keep
 from ..i18n import _, ngettext, pgettext
 from ..question import GREY, More
 from ..question import label as qlabel
@@ -279,6 +280,8 @@ class ComputerPage(Page):
         return [self.h_title, self.h_summary]
 
     def header_actions(self):
+        if not hasattr(self, "_zd_keep"):
+            keep(self, self.b_more, self.b_check)
         return [self.b_more, self.b_check]
 
     def _tasks_menu(self):
@@ -484,7 +487,7 @@ class ComputerPage(Page):
         clean = (self.health or {}).get("clean") or []
         if clean:
             from .. import health
-            names = health.check_names()
+            names = health.check_names(fine=True)
             return _("Nothing to look at in: {checks}").format(checks=", ".join(names.get(k, k) for k in clean))
         return ""
 
@@ -525,10 +528,14 @@ class ComputerPage(Page):
 
     def _cache_row(self):
         c = self.facts.get("cache")
+        if c is not None and not c["bytes"] and not self.clean_prepared():
+            self.b_clean = None  # nothing to clean but the copies of the repositories' lists, which come back at once
+            return StateRow("package-x-generic", _("Downloaded packages"), _("zypper keeps none in its cache"), GREEN)
         # it prepares the cleaning in the bar at the bottom, as “What do you want to do?” does (one rule for both);
         # “Do it now…” there asks first
         b = button(_("Prepare the clean-up"), None, self.clean_cache)
         self.b_clean = b
+        b.setProperty("keep_as", "clean")
         self._show_clean_state(b)
         if c is None:
             return StateRow("package-x-generic", _("Downloaded packages"),

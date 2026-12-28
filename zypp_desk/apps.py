@@ -295,11 +295,14 @@ def updates():
     rpm = {}
     try:
         rpm = {u["name"]: u["edition"] for u in backend.list_updates()}
-    except backend.ZypperError:
+    except Exception:  # noqa: BLE001 (no repository is on, or zypper did not answer: Flatpak still counts)
         pass
     fp = {}
-    if flatpak.available():
-        fp = {u["application"]: u["version"] for u in flatpak.updates()}
+    try:
+        if flatpak.available():
+            fp = {u["application"]: u["version"] for u in flatpak.updates()}
+    except Exception:  # noqa: BLE001 (Flatpak that does not answer: the packages still count)
+        pass
     return {"rpm": rpm, "flatpak": fp}
 
 

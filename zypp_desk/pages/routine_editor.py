@@ -14,10 +14,12 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 from .. import distro, routine
+from ..focuskeep import keep
 from ..i18n import _
 from ..question import enter_presses
-from ..style import BLUE, GREEN, ORANGE, RED
-from ..ui import APP_LINK_COLOR, button, heading, hline, icon, mono, muted, plain, tool
+from ..style import BLUE_DARK, BLUE_FILL, CHOSEN, ICON_GREEN, ORANGE, RED
+from ..ui import (APP_LINK_COLOR, NoSecondClick, button, heading, hline, icon, mono, muted, plain,
+                  stop_only_if_it_scrolls, tool)
 from ..wheelguard import guard as wheel_guard
 
 MIME = "application/x-zypp-desk-routine-step"
@@ -228,7 +230,7 @@ class StepCard(QWidget):
         badge = QLabel(str(index + 1), self.frame)
         badge.setFixedSize(26, 26)
         badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        badge.setStyleSheet(f"border-radius: 13px; background: {BLUE}; color: white; font-weight: bold;")
+        badge.setStyleSheet(f"border-radius: 13px; background: {BLUE_FILL}; color: white; font-weight: bold;")
         h.addWidget(badge, 0, Qt.AlignmentFlag.AlignTop)
 
         body = QVBoxLayout()
@@ -285,6 +287,9 @@ class StepCard(QWidget):
             b.setEnabled(enabled)
             b.clicked.connect(slot)
             enter_presses(b)  # Enter does what it says, not "Save the routine"
+            editor.one_click.watch(b)
+            if text != "✕":  # with the keyboard, the arrow of the same step again: it can go on moving
+                b.setProperty("keep_as", f"{text}:{id(item)}")
             tools.addWidget(b)
         h.addLayout(tools)
         h.setAlignment(tools, Qt.AlignmentFlag.AlignTop)
@@ -399,7 +404,7 @@ class StepList(QWidget):
         self.lay.setSpacing(0)
         self.lay.addStretch(1)
         self.line = QFrame(self)
-        self.line.setStyleSheet(f"background: {GREEN}; border-radius: 2px;")
+        self.line.setStyleSheet(f"background: {ICON_GREEN}; border-radius: 2px;")
         self.line.hide()
 
     def slot_at(self, y):
@@ -457,6 +462,7 @@ class RoutineEditorDialog(QDialog):
         self._text = (text or "").strip()
         self.items = []
         self.cards = []
+        self.one_click = NoSecondClick(self)  # the steps move under the pointer: not another button of theirs too
         self.setStyleSheet(
             "QPushButton[seg] { border: 1px solid rgba(127, 140, 141, 0.55); padding: 4px 12px;"
             " background: palette(base); }"
@@ -465,8 +471,12 @@ class RoutineEditorDialog(QDialog):
             "QPushButton[seg=\"right\"] { border-top-right-radius: 7px; border-bottom-right-radius: 7px; }"
             # the chosen way to join two steps: the selection colour, as the chips; green is kept for the one
             # main button ("Save the routine")
-            "QPushButton[seg]:checked { background: palette(highlight); color: palette(highlighted-text);"
-            " border-color: palette(highlight); }"
+            f"QPushButton[seg]:checked {{ background: {CHOSEN}; color: palette(highlighted-text);"
+            f" border-color: {CHOSEN}; }}"
+            # the keyboard focus, as the chips: 2 px, and the padding gives them back so that nothing moves
+            "QPushButton[seg]:focus { border: 2px solid palette(highlight); padding: 3px 11px; }"
+            "QPushButton[seg=\"left\"]:focus { padding-right: 10px; }"
+            f"QPushButton[seg]:checked:focus {{ border-color: {BLUE_DARK}; }}"
             "QFrame#preview { background: rgba(127, 140, 141, 0.13); border-radius: 10px; }")
 
         lay = QVBoxLayout(self)
@@ -489,6 +499,8 @@ class RoutineEditorDialog(QDialog):
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll.setMinimumHeight(200)
+        self.scroll.setAccessibleName(_("Edit the routine"))
+        stop_only_if_it_scrolls(self.scroll)
         self.list = StepList(self)
         self.scroll.setWidget(self.list)
         self.scroll.viewport().setAutoFillBackground(False)
@@ -640,6 +652,7 @@ class RoutineEditorDialog(QDialog):
             avail = scr.availableGeometry()
             size = QSize(min(size.width(), avail.width() - 40), min(size.height(), avail.height() - 50))
         self.resize(size)
+        keep(self)
 
     # ------------------------------------------------ the result
     def text(self):

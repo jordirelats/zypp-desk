@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLineEdit, QMenu, QSizePolic
 
 from .. import appicons, backend, devel, question
 from ..i18n import _, ngettext, pgettext
-from ..style import BLUE, GREEN, ORANGE, RED, dot
+from ..style import BLUE, GREEN, ORANGE, RED, dot, ink
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
 from ..ui import (Card, FitCombo, PAGE_MARGINS, Page, RoomSplitter, button, error_box, icon, info_box, muted, rich_tip,
@@ -178,6 +178,7 @@ class PackagesPage(Page):
         self.opts_btn.setMenu(menu)
         self._show_options()
         top.insertWidget(1, self.opts_btn)
+        self.opts_btn.keep_room_for(self.term)
 
         # the lists are other ways to see the list of packages: tabs over it, the first one is the search
         tips = {"": _("What you looked for above."),
@@ -477,6 +478,8 @@ class PackagesPage(Page):
         chosen = [_("Name (always)")] + [self.chips[k].text() for k in on]
         self.opts_btn.setToolTip(rich_tip(_("Where and how the search looks"), ", ".join(chosen) + ".",
                                           notes=[_("Changing an option looks again at once.")]))
+        # (a screen reader would read the tags of the tooltip)
+        self.opts_btn.setAccessibleDescription(f"{', '.join(chosen)}. {_('Changing an option looks again at once.')}")
 
     def _option_changed(self, _on=False):
         self._show_options()
@@ -694,7 +697,7 @@ class PackagesPage(Page):
                     _("{list} and {last}").format(list=", ".join(who[:-1]), last=who[-1]) if len(who) > 1 else
                     who[0])
                 it.setText(2, _("Still needed by {names}").format(names=shown))
-                it.setForeground(2, QColor(ORANGE))
+                it.setForeground(2, QColor(ink(ORANGE)))
                 tip = _("No repository has {name} any more, but these installed packages still need it: {names}. "
                         "Removing it would remove them too. It usually stops being needed after the next update of "
                         "the system.").format(name=d.get("name"), names=", ".join(who[:30]))
@@ -768,10 +771,10 @@ class PackagesPage(Page):
             it.setIcon(0, self._dots[dots[ic]])
         else:
             it.setIcon(0, icon(ic) if ic else QIcon())
-        brush = QBrush(QColor(color)) if color else QBrush()
+        brush = QBrush(QColor(ink(color))) if color else QBrush()
         it.setForeground(0, brush)
         f = it.font(0)
-        f.setBold(bool(color and color != "#1d99f3"))
+        f.setBold(bool(color and ic != "update-low"))  # what a person chose, not that there is something newer
         it.setFont(0, f)
 
     # ------------------------------------------------------------ marking several

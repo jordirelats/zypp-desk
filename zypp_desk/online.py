@@ -6,7 +6,8 @@ else. Each search returns plain dicts; the window decides what to do with them. 
 computer; which packages are installed is asked of the computer the window looks after (host.py), and keys and icons
 are kept in this user's cache.
 
-- openSUSE Build Service (OBS): which projects publish a binary of that name built for Tumbleweed.
+- openSUSE Build Service (OBS): which projects publish a binary of that name built for the system of this computer
+  (Tumbleweed, Slowroll or its version of Leap: distro.obs_target).
   The OBS search API needs an account, so the request goes through the public proxy that the
   'opi' tool of openSUSE uses: https://opi-proxy.opensuse.org/?obs_api_link=…&obs_instance=openSUSE
 - Fedora COPR: the package search of the COPR web site (https://copr.fedorainfracloud.org/coprs/
@@ -31,7 +32,7 @@ import xml.etree.ElementTree as ET
 from functools import cmp_to_key
 from pathlib import Path
 
-from . import host, keys, pictures
+from . import distro, host, keys, pictures
 from .backend import ENV_C, vercmp
 from .i18n import _
 from .websources import USER_AGENT, https_open
@@ -156,14 +157,15 @@ def obs_alias(project):
     return re.sub(r"[^A-Za-z0-9._-]", "_", project)[:60]
 
 
-def _obs_repo_ok(project, repository):
+def _obs_repo_ok(project, repository, target):
     if project == "openSUSE:Factory":
-        return repository in ("standard", "snapshot")
-    return repository.endswith("openSUSE_Tumbleweed") or repository.endswith("openSUSE_Factory")
+        return target["project"] == project and repository in ("standard", "snapshot")
+    # (16.0 is only itself; KDE_Frameworks_openSUSE_Tumbleweed is for Tumbleweed too)
+    return any(repository.endswith(f) if f.startswith("openSUSE_") else repository == f for f in target["folders"])
 
 
-def _obs_repo_rank(repository):
-    return {"openSUSE_Tumbleweed": 0, "openSUSE_Factory": 1}.get(repository, 2)
+def _obs_repo_rank(repository, target):
+    return target["folders"].index(repository) if repository in target["folders"] else len(target["folders"])
 
 
 def obs_trust(project):
@@ -172,15 +174,37 @@ def obs_trust(project):
     return PERSONAL if project.startswith("home:") else TEAM
 
 
+def _official_here(term, target):
+    """openSUSE's own packages whose name contains the term, on Leap and Slowroll: the Build Service does not list them
+    there, so they come from the repositories of openSUSE that this computer has."""
+    from . import backend, repoprio
+    try:
+        ours = {r["name"] for r in backend.repos() if r["enabled"] and repoprio.proposal(r) == 99}
+        found = backend.search(term) if ours else []
+    except Exception:  # noqa: BLE001 (zypper is busy: only what the network says)
+        return []
+    out = []
+    for d in found:
+        editions = [v["edition"] for v in d["versions"] if v["repo"] in ours]
+        if not editions or _DEBUG_RE.search(d["name"]) or not RPM_NAME_RE.fullmatch(d["name"]):
+            continue
+        newest = sorted(editions, key=cmp_to_key(vercmp))[-1]
+        out.append({"name": d["name"], "package": d["name"], "project": target["project"], "repository": "standard",
+                    "version": newest, "url": obs_repo_url(target["project"], "standard"), "trust": OFFICIAL,
+                    "exact": d["name"].lower() == term.lower()})
+    return out
+
+
 def search_obs(term):
-    """Binaries built for Tumbleweed (x86_64 or noarch) whose name contains the term.
+    """Binaries built for the system of this computer (x86_64 or noarch) whose name contains the term.
 
     One row per project and package name: dict(name, package, project, repository, version, url, trust,
     installed, exact). Exact name matches come first, then official, team and personal projects.
     """
     if not valid_term(term):
         raise SearchError(_("Type a package name: letters, digits and . _ + - only."))
-    xpath = (f"contains-ic(@name, '{term}') and path/project='openSUSE:Factory' "
+    target = distro.obs_target()
+    xpath = (f"contains-ic(@name, '{term}') and path/project='{target['project']}' "
              "and (@arch='x86_64' or @arch='noarch') and not(contains-ic(@project, ':branches:'))")
     api = OBS_API + "?" + urllib.parse.urlencode({"match": xpath, "limit": 0})
     url = OBS_PROXY + "?" + urllib.parse.urlencode({"obs_api_link": api, "obs_instance": "openSUSE"})
@@ -192,7 +216,8 @@ def search_obs(term):
     best = {}
     for b in root.iter("binary"):
         name, project, repo = b.get("name") or "", b.get("project") or "", b.get("repository") or ""
-        if not name or _DEBUG_RE.search(name) or _PORTS_RE.search(project) or not _obs_repo_ok(project, repo):
+        if (not name or _DEBUG_RE.search(name) or _PORTS_RE.search(project)
+                or not _obs_repo_ok(project, repo, target)):
             continue
         if not (RPM_NAME_RE.fullmatch(name) and OBS_NAME_RE.fullmatch(project) and OBS_NAME_RE.fullmatch(repo)):
             continue  # not a name zypper could be given safely
@@ -200,15 +225,16 @@ def search_obs(term):
         key = (project, name)
         old = best.get(key)
         if old:
-            better_repo = _obs_repo_rank(repo) < _obs_repo_rank(old["repository"])
-            newer = vercmp(version, old["version"]) > 0
-            if not (better_repo or (newer and _obs_repo_rank(repo) == _obs_repo_rank(old["repository"]))):
+            rank, old_rank = _obs_repo_rank(repo, target), _obs_repo_rank(old["repository"], target)
+            if not (rank < old_rank or (rank == old_rank and vercmp(version, old["version"]) > 0)):
                 continue
         best[key] = {"name": name, "package": b.get("package") or name, "project": project,
                      "repository": repo, "version": version,
                      "url": obs_repo_url(project, repo), "trust": obs_trust(project),
                      "exact": name.lower() == term.lower()}
     rows = list(best.values())
+    if target["project"] != "openSUSE:Factory":
+        rows += _official_here(term, target)
     inst = _installed(r["name"] for r in rows)
     order = {OFFICIAL: 0, TEAM: 1, PERSONAL: 2}
     low = term.lower()
@@ -278,9 +304,15 @@ class _CoprTable(object):
         return out
 
 
+def _own_chroot(chroot):
+    """A chroot of COPR for the system of this computer."""
+    own = distro.obs_target()["copr"]
+    return bool(own) and chroot.startswith(own)
+
+
 def _chroot_rank(chroot):
-    """Best chroot for openSUSE first: a Tumbleweed one, then the newest Fedora release, rawhide last."""
-    if chroot.startswith("opensuse-tumbleweed"):
+    """Best chroot for this computer first: its own system's, then the newest Fedora release, rawhide last."""
+    if _own_chroot(chroot):
         return (0, 0)
     m = re.match(r"fedora-(\d+)-", chroot)
     if m:
@@ -365,12 +397,13 @@ def search_copr(term):
     """COPR projects that built a package with exactly this name for x86_64 (or noarch).
 
     One row per project: dict(name, project, owner, projname, chroot, chroots, version, url, key_url,
-    trust, tumbleweed, installed, description, homepage, fedora, stale). Only Fedora and openSUSE chroots
-    count; fedora is the Fedora release of the chroot chosen (0 for rawhide and Tumbleweed), and stale says
-    that Fedora no longer keeps that release while other projects build for newer ones. COPR
+    trust, tumbleweed (built for this computer's openSUSE), installed, description, homepage, fedora, stale). Only the
+    chroots of Fedora and of this computer's openSUSE count; fedora is the Fedora release of the one chosen (0 for
+    rawhide and openSUSE), and stale says that Fedora no longer keeps that release while other projects build for newer
+    ones. COPR
     matches names exactly, small and capital letters too: 'Zed' finds nothing, so it is asked again as 'zed'.
     description is None when it could not be asked for, "" when the project has none (often a test
-    build or a rebuild of Fedora's own packages). Projects built for Tumbleweed come first, stale ones
+    build or a rebuild of Fedora's own packages). Projects built for this openSUSE come first, stale ones
     last, and in between the ones named after the package, then the ones with a description.
     """
     if not valid_term(term):
@@ -382,7 +415,7 @@ def search_copr(term):
     by_project = {}
     for r in rows:
         if (r["arch"] not in ("x86_64", "noarch") or "x86_64" not in r["chroot"] or "/" not in r["project"]
-                or not r["chroot"].startswith(("fedora-", "opensuse-tumbleweed"))):
+                or not (r["chroot"].startswith("fedora-") or _own_chroot(r["chroot"]))):
             continue
         owner_, _sep, proj_ = r["project"].partition("/")
         if not (RPM_NAME_RE.fullmatch(r["name"]) and COPR_OWNER_RE.fullmatch(owner_) and RPM_NAME_RE.fullmatch(proj_)
@@ -404,7 +437,7 @@ def search_copr(term):
                     "chroot": chroot, "chroots": sorted(p["chroots"], key=_chroot_rank),
                     "version": p["chroots"][chroot], "url": base + chroot + "/", "key_url": base + "pubkey.gpg",
                     "page": f"{COPR}/coprs/{'g/' + owner[1:] if owner.startswith('@') else owner}/{projname}/",
-                    "trust": FOREIGN, "tumbleweed": chroot.startswith("opensuse-tumbleweed"),
+                    "trust": FOREIGN, "tumbleweed": _own_chroot(chroot),
                     "installed": p["name"] in inst, "description": None, "homepage": "",
                     "fedora": _fedora_release(chroot), "stale": False})
     # Fedora keeps its last two releases: a project whose newest build is older was left behind

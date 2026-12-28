@@ -9,6 +9,7 @@ Tumbleweed or signed by the authors, and last what is made for another distribut
 No Qt here: only words and the order.
 """
 
+from . import distro
 from .i18n import _
 
 # how safe a place is for this computer: only "good" and "fine" places are ever recommended
@@ -130,7 +131,7 @@ def pros_cons(place, signed=None):
             pros.append(_("Signed by its makers."))
         else:
             cons.append(_("Not signed, so rpm cannot confirm who made it."))
-    return pros, cons
+    return [distro.here(x) for x in pros], cons
 
 
 def upstream(version):

@@ -17,14 +17,13 @@ from .. import repocontents, websources
 from ..i18n import _, ngettext, pgettext
 from ..question import label as plain
 from ..runner import Step
-from ..style import BLUE, GREEN, ORANGE, RED
+from ..style import BLUE, GREEN, GREY, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import ElidedLabel, FlowLayout, LinkButton, button, heading, icon, mono, muted, tip_text
 from . import sources_data as sd
 from .markbar import amp
 
-GREY = "#95a5a6"
 PREPARES = lambda: _("Each button prepares the change in the bar at the bottom; nothing changes until you "  # noqa: E731
                      "confirm it.")
 AT_ONCE = lambda: _("These buttons ask first, then change it at once: this does not go through the prepared "  # noqa: E731
@@ -237,8 +236,10 @@ class SourceCard(QWidget):
         addr.setEnabled(not r["service"] and not removing)
         refresh = button(_("Refresh"), "view-refresh", lambda: page.refresh_repo(r))
         refresh.setToolTip(_("Refresh the list of packages of “{name}” now (with the administrator password). It "
-                             "installs nothing.").format(name=name) + "\nzypper -n -v refresh -- " + alias)
+                             "installs nothing.").format(name=name) + "\n" +
+                           Step("zypper", ["-n", "-v", "refresh", "--", alias]).display())
         refresh.setEnabled(r["enabled"])
+        refresh.setProperty("keep_as", "refresh")
         if not r["enabled"]:
             refresh.setToolTip(_("zypper does not refresh a disabled repository: enable it first."))
         if removing:
@@ -269,7 +270,8 @@ class SourceCard(QWidget):
             addr.setStyleSheet(f"color: {BLUE}; font-style: italic;")
         self._kv(g, _("Address"), addr)
         # the priority: − n +, what the number means, the suggested one
-        from .repotools import PriorityStepper, _how_it_works
+        from .repotools import PriorityStepper, _how_it_works, service_sets
+        why = service_sets(r) if r["service"] else ""
         pw = QWidget()
         pv = QVBoxLayout(pw)
         pv.setContentsMargins(0, 0, 0, 0)
@@ -279,15 +281,22 @@ class SourceCard(QWidget):
         step = PriorityStepper(prio, pw, name=r["name"], alias=r["alias"])
         step.changed.connect(lambda val: page.queue_change(r, "priority", val))
         step.setEnabled(not removing)
+        if why:
+            step.lock(why)
+        for b, what in ((step.minus, "priority-lower"), (step.plus, "priority-higher")):
+            b.setProperty("keep_as", what)  # (focuskeep: the card is made anew after each change)
         ph.addWidget(step, 0, Qt.AlignmentFlag.AlignTop)
         want, kind = sd.proposed(r)
-        ph.addWidget(muted(_("suggested: {n} ({kind})").format(n=want, kind=kind) if kind else
-                           _("suggested: {n}").format(n=want)), 1, Qt.AlignmentFlag.AlignTop)
+        if not why or want == int(prio):
+            ph.addWidget(muted(_("suggested: {n} ({kind})").format(n=want, kind=kind) if kind else
+                               _("suggested: {n}").format(n=want)), 1, Qt.AlignmentFlag.AlignTop)
+        else:
+            ph.addStretch(1)
         pv.addLayout(ph)
         # under the number, so that a narrow card (940 px, German) does not grow; one under the other if need be
         links_box = QWidget(pw)
         links = FlowLayout(links_box, spacing=4)
-        if want != int(prio) and not removing:
+        if want != int(prio) and not removing and not why:
             links.addWidget(link(_("Use {n}").format(n=want), lambda: page.queue_change(r, "priority", want),
                                  _("Prepares priority {n} for “{name}”, the one of its kind.").format(
                                      n=want, name=r["name"]) + "\n" + commands_of(
@@ -333,10 +342,11 @@ class SourceCard(QWidget):
         later = _("Ticking or unticking it prepares the change in the bar at the bottom.")
         ref = QCheckBox(_("zypper refreshes it by itself"))
         ref.setChecked(bool(auto))
-        ref.setToolTip(_("zypper refreshes “{name}” by itself before it installs or updates.").format(name=r["name"])
-                       + " " + later)
+        ref.setToolTip(why or _("zypper refreshes “{name}” by itself before it installs or updates.").format(
+            name=r["name"]) + " " + later)
         ref.toggled.connect(lambda v: page.queue_change(r, "autorefresh", v))
-        ref.setEnabled(not removing)
+        ref.setEnabled(not removing and not why)
+        ref.setProperty("keep_as", "autorefresh")
         self._kv(g, pgettext("source field", "Refresh"), ref)
         keep = QCheckBox(_("Keep the packages it downloads"))
         keep.setChecked(bool(o.get("keeppackages", r["keeppackages"])))
@@ -344,6 +354,7 @@ class SourceCard(QWidget):
                           "installing.").format(name=r["name"]) + " " + later)
         keep.toggled.connect(lambda v: page.queue_change(r, "keeppackages", v))
         keep.setEnabled(not removing)
+        keep.setProperty("keep_as", "keeppackages")
         self._kv(g, pgettext("source field", "Packages"), keep)
         self._kv(g, _("In zypper"), plain(f"{r['name']} · {r['alias']}", muted=True, selectable=True),
                  _("Its name and its alias, as zypper knows it."))
@@ -426,8 +437,8 @@ class SourceCard(QWidget):
                 w.setVisible(bool(res))
             if get.hasFocus():  # it goes: the keyboard on what came, not on whatever is next
                 (find if res else self.tabs.tabBar()).setFocus()
-            elif res and typing and not self.page.window().focusWidget():
-                find.setFocus()  # you were typing in it when the page was read again
+            elif res and typing and self.page.window().focusWidget() in (None, self.page):
+                find.setFocus()  # you were typing in it when the page was read again (focuskeep: the page has it)
             folder = repocontents.is_folder(r)
             get.setVisible(not res and not err and not folder)
             data["asked"] = False
@@ -580,6 +591,7 @@ class SourceCard(QWidget):
         msg = muted(_("Looking for the apps and runtimes that came from it…"))
         lay.addWidget(msg)
         lst = QListWidget()
+        lst.setAccessibleName(_("Apps from here"))
         lst.hide()
         lay.addWidget(lst, 1)
         holder = self.body
@@ -639,6 +651,7 @@ class SourceCard(QWidget):
             look = button(_("Look for a new version"), "view-refresh", lambda: page.web_check(s))
             look.setToolTip(_("Asks where {name} is published for its latest version. Nothing is downloaded.")
                             .format(name=name))
+            look.setProperty("keep_as", "web-check")  # (the card is made anew while it looks and when it has looked)
             buttons.append(look)
         edit = button(_("Edit…"), "document-edit", lambda: page.web_edit(s))
         edit.setToolTip(_("Change where {name} is published and the folder its new versions go to.").format(name=name))

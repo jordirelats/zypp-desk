@@ -16,18 +16,19 @@ or press Enter, one search at a time (backend.ZYPPER_SLOTS limits the window's z
 import html
 
 from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPalette
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget,
                                QListWidgetItem, QPushButton, QScrollArea, QStackedWidget, QStyle, QStyledItemDelegate,
                                QVBoxLayout, QWidget)
 
 from .. import backend, finder
 from ..i18n import _, ngettext
-from ..style import BLUE, GREEN, PURPLE, RED, row_hover, row_selected, title_grey
+from ..style import BLUE, GREEN, GREY, PURPLE, RED, pill_fill, row_hover, row_selected, title_grey
 from ..tasks import run_async
 from ..ui import (Card, FlowLayout, RoomSplitter, button, discard, heading, icon, mono, muted, paint_switch,
                   stop_only_if_it_scrolls, tip_text)
 from .pkgdetails import ABOUT, PackageDetails
+from .programlist import first_last
 
 ROW_ROLE = Qt.ItemDataRole.UserRole + 21
 LOCAL_PAUSE_MS = 250  # programs, tasks and options: once you stop typing for a moment
@@ -159,9 +160,9 @@ class ResultDelegate(QStyledItemDelegate):
         bfm = QFontMetrics(bold)
         tx = r.left() + 48
         right = r.right() - 10
-        if t == "note":
+        if t == "note":  # (it cannot be chosen, but it has to be read: not in the grey of what is disabled)
             p.setFont(small)
-            p.setPen(pal.placeholderText().color())
+            p.setPen(pal.color(QPalette.ColorGroup.Active, QPalette.ColorRole.PlaceholderText))
             p.drawText(QRect(r.left() + 14, r.top(), r.width() - 24, r.height()),
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                        sfm.elidedText(row["text"], Qt.TextElideMode.ElideRight, r.width() - 24))
@@ -207,10 +208,8 @@ class ResultDelegate(QStyledItemDelegate):
                 col_w = max(col_w, sfm.horizontalAdvance(state))
             if pill:
                 pr = QRect(right - pw, r.top() + 6 if state else r.center().y() - 10, pw, 20)
-                fill = QColor(color)
-                fill.setAlpha(36)
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(fill)
+                p.setBrush(pill_fill(color))
                 p.drawRoundedRect(pr, 10, 10)
                 p.setPen(QColor(color))
                 p.setFont(small)
@@ -317,6 +316,12 @@ class ResultList(QListWidget):
             return
         if k in (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown):
             self.panel.move(k)
+            return
+        if k in (Qt.Key.Key_Home, Qt.Key.Key_End) and not ev.modifiers() & ~Qt.KeyboardModifier.KeypadModifier:
+            item = first_last(self, k == Qt.Key.Key_End)
+            if item is not None:
+                self.setCurrentItem(item)
+                self.scrollToItem(item)
             return
         if k == Qt.Key.Key_Space:
             row = self.panel.current_row()
@@ -721,6 +726,7 @@ class FindPanel(QWidget):
         self.is_active = False
         self.rows = []
         self.programs, self.tasks, self.ptasks, self.options = [], [], [], []
+        self.nearly = []  # programs that have only some of the words, when nothing has them all
         self.programs_first = False  # a program is called what you typed ("vlc"): it goes before the tasks
         self.subject = None  # the program of TASKS WITH …
         self._split_moved = False
@@ -930,6 +936,8 @@ class FindPanel(QWidget):
         self.programs = finder.find_programs(self.ctx, text, self._installed(), self._installed_flatpaks())
         self.tasks = finder.find_tasks(self.ctx, text)
         self.options = finder.find_options(self.ctx, text)
+        self.nearly = [] if self.programs or self.tasks or self.options else finder.close_programs(
+            self.ctx, text, self._installed(), self._installed_flatpaks())
         exact = [p for p in self.programs if q in (finder.fold(p["name"]), finder.fold(p["package"]))]
         self.programs_first = bool(exact) or not self.tasks
         if not self.programs_first:
@@ -1006,7 +1014,8 @@ class FindPanel(QWidget):
         same = keep and self._filled_text == self.text
         cur = self.current_row()
         cur_key = cur.get("key") if cur and same else None
-        if cur_key == ("online",) and getattr(self, "_picked_in", None) != self.text:
+        picked = getattr(self, "_picked_in", None) == self.text
+        if cur_key and not picked and (cur_key == ("online",) or cur.get("close")):
             # chosen on its own while there was nothing else: the packages have come, and Enter is for the first one
             cur_key, same = None, False
         # a task of the program that went (“Install X”, once it is prepared): its program is chosen, and its card
@@ -1044,12 +1053,16 @@ class FindPanel(QWidget):
             group(with_name, ptasks)
         group(_("Options"), opts)
         nothing = not (self.programs or tasks or opts)
+        # nothing has all the words: the programs that have some, or nearly (they go when the packages have them)
+        close = [dict(type="program", prog=p, key=("program", p["kind"], p["package"]), close=True)
+                 for p in self.nearly if nothing and (not self.packages or picked and cur_key and cur.get("close"))]
         if pkgs is not None:
             group(_("Packages") if not nothing or self.packages else _("Programs and packages"), pkgs)
         elif nothing and not self.catalogue_loading:
             hint = (_("Searching the packages of your repositories…") if self._pkg_busy else
                     _("Nothing found yet. Enter searches the packages of your repositories too."))
             group(_("Programs and packages"), [dict(type="note", text=hint)])
+        group(_("Perhaps you are looking for"), close)
         online = dict(type="online", key=("online",))
         if rows:
             rows.append(dict(type="gap"))
@@ -1102,8 +1115,8 @@ class FindPanel(QWidget):
                                                      not d.get("installed"), d["name"]))
         rest = [d for d in found if d["name"] not in shown]
         if not self.packages:
-            return [dict(type="note", text=_("No package is called “{text}”. The names of packages are in "
-                                             "English.").format(text=self.text))]
+            return [dict(type="note", text=(_("No package is called “{text}”.") if self.nearly else _(
+                "No package is called “{text}”. The names of packages are in English.")).format(text=self.text))]
         rows = [dict(type="package", d=d, key=("package", d["name"])) for d in rest[:FIRST_PACKAGES]]
         more = len(rest) - FIRST_PACKAGES
         if more > 0:
@@ -1253,7 +1266,7 @@ class FindPanel(QWidget):
         if r.startswith(("repo-", "opensuse", "update", "download.opensuse")) or r in ("oss", "non-oss"):
             return GREEN
         if r == _("no repository").lower():
-            return "#7f8c8d"
+            return GREY
         return PURPLE
 
     def row_state(self, row):
@@ -1421,7 +1434,7 @@ class FindPanel(QWidget):
                 (_("App ID"), e(p["package"])),
                 (_("State"), e(st or (_("Installed") if installed else _("Not installed"))))]
         from .pkgdetails import table
-        body = table(rows) + ABOUT + "<p style='color:gray'>" + e(_("Flatpak apps run isolated from the system and bring what they need with "
+        body = table(rows) + ABOUT + f"<p style='color:{GREY}'>" + e(_("Flatpak apps run isolated from the system and bring what they need with "
                                          "them; they take more space and are updated apart from zypper.")) + "</p>"
         self.details.set_custom(None)
         self.details.show_simple(p.get("shown_name") or p["name"], p.get("summary") or "",
@@ -1467,7 +1480,8 @@ class FindPanel(QWidget):
             first = next((self.list.item(i) for i in range(self.list.count())
                           if self.list.item(i).flags() & Qt.ItemFlag.ItemIsSelectable), None)
             row = first.data(ROW_ROLE) if first is not None else None
-        if row is None or (row["type"] == "online" and not (self.programs or self.tasks or self.options)
+        close = row is not None and row.get("close") and getattr(self, "_picked_in", None) != self.text
+        if row is None or ((row["type"] == "online" or close) and not (self.programs or self.tasks or self.options)
                            and self.packages is None and len(self.text) >= finder.MIN_LETTERS):
             self._pkg_timer.stop()
             self.search_packages(self.text)

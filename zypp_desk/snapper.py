@@ -908,6 +908,19 @@ OWN_SUBVOLUMES = ("/opt", "/usr/local", "/srv", "/root", "/var", "/home")
 PROGRAM_FOLDERS = ("/opt", "/usr/local", "/srv", "/root")
 
 
+# /etc/sysconfig/bootloader: with these the kernel starts from the boot partition, which no snapshot holds, and every
+# snapshot has its own entries in the boot menu (sdbootutil); with the others it starts from /boot
+BOOTLOADER_CONF = "/etc/sysconfig/bootloader"
+SDBOOTUTIL = "/usr/bin/sdbootutil"
+BLS_LOADERS = ("systemd-boot", "grub2-bls")
+GRUB_LOADERS = ("grub2", "grub2-efi")
+_LOADER_RE = re.compile(r"""^\s*LOADER_TYPE=(["']?)([^"'\s#]*)\1""", re.MULTILINE)
+# packages called kernel-… that bring neither a kernel nor modules
+_KERNEL_NOT = re.compile(r"^kernel-(firmware|source|devel|macros|syms|docs|obs|install-tools)(-|$)|"
+                         r"-(devel|vdso|debuginfo|debugsource)$")
+_MODULES_RE = re.compile(r"^(?:/usr)?/lib/modules/([^/]+)/(?:.*\.ko(?:\.\w+)?|vmlinu[xz]|[bzu]?[iI]mage(?:\.\w+)?)$")
+
+
 def _mount_points(text=None):
     if text is None:
         try:
@@ -931,6 +944,54 @@ def outside_root(mounts=None):
         return list(OWN_SUBVOLUMES)
     others = [m.rstrip("/") for m in mounts if m != "/"]
     return [d for d in OWN_SUBVOLUMES if any(d == m or d.startswith(m + "/") for m in others)]
+
+
+def is_kernel(name):
+    """Whether a package brings a kernel the computer starts from, or modules for one (kernel-default,
+    kernel-default-extra, nvidia-…-kmp-default); not its -devel or its source."""
+    if _KERNEL_NOT.search(name):
+        return False
+    return name.startswith("kernel-") or bool(re.search(r"-kmp(-|$)", name))
+
+
+def kernels_in_status(rows):
+    """The kernels (7.3.10-1-default…) whose image or modules a parse_status list creates, deletes or changes."""
+    return sorted({m.group(1) for flags, path in rows if flags[0] != "."
+                   for m in [_MODULES_RE.match(path)] if m})
+
+
+def _is_there(path):
+    """Whether a file is there; None when it cannot be told."""
+    try:
+        host.stat(path)
+        return True
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        return None
+
+
+def kernel_place(mounts=None, conf=None):
+    """Where the kernel this computer starts is kept, which says whether undoing a change of / takes it along:
+    "inside" the snapshots (GRUB 2 with /boot in the system); "entries": in the boot partition, with entries of every
+    snapshot in the boot menu (systemd-boot, grub2-bls); "apart": GRUB 2 with /boot in a partition of its own, so
+    nothing starts from a snapshot; "unknown" when it cannot be told."""
+    if conf is None:
+        try:
+            conf = host.read_text(BOOTLOADER_CONF, encoding="utf-8", errors="replace")
+        except OSError:
+            conf = ""
+    found = _LOADER_RE.findall(conf)
+    loader = found[-1][1] if found else ""  # a shell file: the last one counts
+    if loader in BLS_LOADERS:
+        return "entries"
+    if mounts is None:
+        mounts = _mount_points()
+    # nothing written there: without sdbootutil, a kernel package only puts its files in /boot
+    grub = loader in GRUB_LOADERS or (not loader and _is_there("/boot/grub2") and _is_there(SDBOOTUTIL) is False)
+    if not grub or mounts is None:
+        return "unknown"
+    return "apart" if "/boot" in {m.rstrip("/") for m in mounts} else "inside"
 
 
 def files_outside(names, folders):

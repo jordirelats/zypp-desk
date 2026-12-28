@@ -38,6 +38,14 @@ sudo sh -c 'if [ -e /etc/systemd/system/zypp-desk-refresh.timer ]; then
             rm -f /usr/local/libexec/zypp-desk/zypp-desk-helper /usr/local/libexec/zypp-desk/zypp-desk-refresh
             rm -f /usr/local/libexec/zypp-desk/zypp-desk-check-now
             rm -f /etc/tmpfiles.d/zypp-desk.conf /etc/zypp/zypp.conf.d/99-zypp-desk-this-download.conf
+            # without Zypp Desk nobody keeps the folder of "Programs from the web" right: its repository stays, disabled
+            if [ "$3" = 0 ]; then
+              for f in /etc/zypp/repos.d/*.repo; do
+                if grep -q "^baseurl=dir:.*/zypp-desk/web-programs/*\$" "$f" 2>/dev/null; then
+                  sed -i "s/^enabled=.*/enabled=0/" "$f"
+                fi
+              done
+            fi
             rmdir /var/cache/zypp-desk 2>/dev/null  # where the helper copies files (empty after each step)
             rmdir --ignore-fail-on-non-empty /usr/local/libexec/zypp-desk 2>/dev/null
             for f in "$1" "$2"; do

@@ -99,6 +99,7 @@ class UpdateJob:
         self.let_go = set()  # of those, the ones you said that may go
         self.stale = []  # the locks that an update cut short left behind (unneeded.held)
         self.web_repo = False  # the repository of the programs from the web is added at the end (webkeep.py)
+        self.lost = []  # the steps that switch off one of another user whose folder is gone: with it, nothing is updated
 
     @property
     def repo_names(self):
@@ -199,6 +200,9 @@ class UpdateJob:
         out = [copy(st) for st in self.steps if not (refreshed and is_refresh(st))] + [copy(st) for st in self.extra]
         if out:
             out[0].cond = "always"
+            for st in self.lost:
+                st.phase = refresh_name()
+            out = [copy(st) for st in self.lost] + out
         name_phases(out, self)
         return retired.hold(out, self.held, stale=self.stale) if hold else out
 

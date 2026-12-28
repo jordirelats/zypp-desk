@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLab
                                QWidget)
 
 from .. import diskspace, drivers
+from ..focuskeep import keep
 from ..i18n import _, ngettext, pgettext
 from ..question import GREY, More, ask_change, box, label
 from ..simulation import human_size
@@ -266,6 +267,7 @@ class DriversPage(Page):
         self.b_again = button(_("Look at the hardware again"), "view-refresh", lambda: self.reload())
         self.b_again.setToolTip(_("Reads the hardware of this computer again: a dock or a device plugged in since. "
                                   "Nothing changes."))
+        keep(self, self.b_again)  # these buttons grey while it looks, or once their change is prepared
         ctx.queue.changed.connect(self._queue_changed)
 
     def header_actions(self):

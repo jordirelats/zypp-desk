@@ -14,13 +14,12 @@ from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QVBoxLayou
 
 from .. import question, zyppconf
 from ..i18n import _, ngettext, pgettext
-from ..style import BLUE, GREEN, ORANGE, PURPLE, RED
+from ..style import BLUE, GREEN, GREY, ORANGE, PURPLE, RED
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, Switch, button, error_box, heading, mono, muted  # (others import Switch from here)
 from ..wheelguard import guard as wheel_guard
 
-GREY = "#7f8c8d"
 
 
 def _texts():

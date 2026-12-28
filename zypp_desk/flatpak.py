@@ -16,6 +16,7 @@ import os
 import re
 
 from . import host
+from .backend import check_answered
 
 # Names and descriptions in the user's language, but numbers with a dot, so sizes can be read.
 ENV = dict(os.environ, LC_NUMERIC="C")
@@ -32,9 +33,18 @@ def _run(args, timeout=120, env=None):
     return host.run(["flatpak", *args], capture_output=True, text=True, env=env or ENV, timeout=timeout)
 
 
-def _table(args, cols, timeout=120, names=()):
-    """A flatpak table. names go after '--', so a name can never be read as an option."""
-    p = _run([*args, "--columns=" + ",".join(cols), *(["--", *names] if names else [])], timeout=timeout)
+class FlatpakError(Exception):
+    """flatpak could not do what it was asked, in its own words."""
+
+
+def _table(args, cols, timeout=120, names=(), env=None, check=False):
+    """A flatpak table. names go after '--', so a name can never be read as an option. check: raise FlatpakError when
+    flatpak says that it could not (else its table is only empty)."""
+    p = _run([*args, "--columns=" + ",".join(cols), *(["--", *names] if names else [])], timeout=timeout, env=env)
+    if check and p.returncode:
+        check_answered(p)  # another computer that cannot be reached: host.Unreachable
+        said = [ln.strip() for ln in (p.stderr or "").splitlines() if ln.strip()]
+        raise FlatpakError(re.sub(r"^error: ", "", said[-1]) if said else f"flatpak: {p.returncode}")
     rows = []
     for line in p.stdout.splitlines():
         if not line.strip():
@@ -60,7 +70,11 @@ def parse_size(text):
 def installed(runtimes=False):
     kind = "--runtime" if runtimes else "--app"
     rows = _table(["list", kind], ["application", "name", "version", "branch", "origin", "installation", "size"])
+    # the sizes apart, in English: in other languages the unit changes too ("142,1 Mo")
+    key = ("application", "branch", "installation")
+    sizes = {tuple(r[k] for k in key): r["size"] for r in _table(["list", kind], [*key, "size"], env=ENV_C)} if rows else {}
     for r in rows:
+        r["size"] = sizes.get(tuple(r[k] for k in key)) or r["size"]
         r["bytes"] = parse_size(r["size"])
     return rows
 
@@ -76,14 +90,40 @@ def installed_from(remote, installation):
     return out
 
 
+class Updates(list):
+    """The rows of updates(), and the remotes that did not answer: unanswered, [(remote, why)]."""
+
+    def __init__(self, rows=(), unanswered=()):
+        super().__init__(rows)
+        self.unanswered = list(unanswered)
+
+
 def updates():
     """Apps and runtimes with an update waiting, in every installation, each with its "installation" ('system' or
     'user'): the system's are updated as root, through the helper, and the user's as the user. A runtime with several
-    branches waiting (25.08 and 26.08) is one entry, with both: 'flatpak update ID' updates every branch there is."""
-    out, seen = [], {}
+    branches waiting (25.08 and 26.08) is one entry, with both: 'flatpak update ID' updates every branch there is.
+
+    A remote that does not answer: flatpak then gives nothing at all, not even of the others, so they are asked one by
+    one. What came is an Updates (its unanswered says which ones did not); when none answered, FlatpakError (or
+    host.Unreachable, when the other computer does not)."""
+    out, seen, dead, there = [], {}, {}, None
     for inst in ("system", "user"):
-        for r in _table(["remote-ls", "--updates", f"--{inst}"], ["application", "version", "branch", "origin"],
-                        timeout=180):
+        args = ["remote-ls", "--updates", f"--{inst}"]
+        cols = ["application", "version", "branch", "origin"]
+        try:
+            rows = _table(args, cols, timeout=180, check=True)
+        except FlatpakError as e:
+            if there is None:
+                there = {(r["installation"], r["name"]) for r in remotes() if r["enabled"]}
+            rows, names = [], sorted(n for i, n in there if i == inst) or [""]
+            for name in names:
+                try:
+                    if len(names) == 1:  # it has just been asked
+                        raise e
+                    rows += _table(args, cols, timeout=180, names=[name], check=True)
+                except FlatpakError as e2:
+                    dead[inst, name] = str(e2)
+        for r in rows:
             first = seen.get((inst, r["application"]))
             if first is None:
                 seen[inst, r["application"]] = first = dict(r, installation=inst)
@@ -92,9 +132,11 @@ def updates():
             for k in ("version", "branch", "origin"):
                 if r.get(k) and r[k] not in (first.get(k) or "").split(", "):
                     first[k] = ", ".join(x for x in (first.get(k), r[k]) if x)
+    if dead and not out and not there - set(dead):
+        raise FlatpakError(next(iter(dead.values())))
     if host.is_remote() and out:
         _copy_icons(r["application"] for r in out)
-    return out
+    return Updates(out, [(name or inst, why) for (inst, name), why in dead.items()])
 
 
 def _copy_icons(app_ids):

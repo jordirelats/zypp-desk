@@ -33,7 +33,7 @@ import os
 import re
 import subprocess
 
-from . import backend, host, rpmwrite
+from . import backend, host, repoprio, rpmwrite
 from .backend import ENV_C, ZYPPER_SLOTS
 from .i18n import _, ngettext
 from .localrpm import SENSE_EQUAL, SENSE_GREATER, SENSE_LESS, SENSE_RPMLIB, op_text, satisfies
@@ -715,15 +715,24 @@ def build_bridge(plan, folder, web_folder=""):
 
 # ------------------------------------------------------------------ is each bridge still needed?
 
+def _opensuse_repos():
+    """The names of openSUSE's own repositories (as zypper search gives them)."""
+    try:
+        repos = repoprio.look_at_mirrors(backend.repos())
+    except (backend.ZypperError, OSError, subprocess.SubprocessError):
+        return set()
+    return {r["name"] for r in repos if repoprio.proposal(r) == 99}
+
+
 def check_bridges(bridges=None):
     """Whether each installed bridge is still needed. Returns the bridges (installed_bridges()) with:
       program_installed, asked {Fedora name: (flags, version) the program asks for now},
       real {Fedora name: [dict(package, installed, repo)]} (providers other than bridges, meeting the version),
       install: [packages to install when the bridge goes] (real providers that are only in a repository),
       state: 'orphan' (the program is not installed), 'unused' (it no longer asks for any of the names),
-             'replaced' (openSUSE now provides every name it asks for, installed), 'replaceable' (… some only
-             in a repository: they are installed when the bridge goes), 'needed'.
-    Read-only: rpm and one zypper search."""
+             'replaced' (installed packages now provide every name it asks for), 'replaceable' (… some only in
+             openSUSE's repositories: they are installed when the bridge goes), 'needed'.
+    Read-only: rpm, one zypper search and the list of repositories."""
     bridges = installed_bridges() if bridges is None else bridges
     if not bridges:
         return []
@@ -748,6 +757,11 @@ def check_bridges(bridges=None):
     need_repo = [n for n in names if not n.startswith("/") and not any(_real(pk) for pk, _f, _v in inst.get(n, []))]
     repo = zypper_providers(need_repo)
     repo_paths = zypper_providers([n for n in names if n.startswith("/") and not inst_paths.get(n)])
+    # what another repository has (a folder of downloaded files…) is not openSUSE's: the bridge does not go for it
+    own = _opensuse_repos() if repo or repo_paths else set()
+    for found in (repo, repo_paths):
+        for n in found:
+            found[n] = [e for e in found[n] if e["installed"] or e["repo"] in own]
     for b in bridges:
         prog = b["program"]
         b["program_installed"] = prog in installed

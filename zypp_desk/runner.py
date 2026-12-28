@@ -24,11 +24,15 @@ import time
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
-from . import HELPER_PATHS, adminsession, host, pkagent, tasks, trust
+from . import HELPER_PATHS, adminsession, host, pkagent, tasks, trust, unanswered
 from .i18n import _, user_lang
 from .sockproc import SocketProcess
 
 SUCCESS = {0, 100, 101, 102, 103, 106, 107}
+# zypper did its work, and says something else: restart (102), run it again (103), a repository did not answer (106), the
+# script of a package failed (107). A shell's '&&' would stop at them (routine.info_exit)
+WORK_DONE = {102, 103, 106, 107}
+MAX_FILES = 200  # files in one command (the helper's own limit, MAX_FILES)
 # The helper's first line on a terminal (another computer): after it, no output is taken for polkit's question.
 HELPER_MARK = "==== ZYPP DESK HELPER STARTED ===="
 PKEXEC_CANCELLED = {126, 127}
@@ -180,6 +184,9 @@ def files_here(args, expected=None):
     does (trust.root_safe). expected: the SHA-256 Zypp Desk checked before (expected_files): a file that is not
     that any more, or that is not there now, is refused (it could come back changed while zypper works)."""
     out = {}
+    if sum(1 for a in set(_file_parts(args)) if a.endswith(".rpm")) > MAX_FILES:  # said before the password
+        raise ValueError(_("Zypp Desk installs {n} files at once at most: put them in a folder and add it in Sources as a "
+                           "repository.").format(n=MAX_FILES))
     for a in _file_parts(args):
         if expected and a in expected and not os.path.isfile(a):
             raise changed_since_checked(a)
@@ -704,6 +711,12 @@ class Runner(QObject):
                 return
             self.index += 1
         steps = [s for s in self.steps if not getattr(s, "optional", False)] or self.steps
+        # a refresh that failed (one repository did not answer) and an update that went well after it: it went well. What
+        # did not answer is said apart (unanswered.py)
+        done = [i for i, s in enumerate(self.steps) if s.state == "done" and zypper_subcommand(s.args) not in _REFRESH]
+        steps = [s for i, s in enumerate(self.steps) if s in steps and not (
+            s.state == "failed" and s.program == "zypper" and s.code == 4 and zypper_subcommand(s.args) in _REFRESH
+            and done and done[-1] > i)] or steps
         ok = all(s.state in ("done", "skipped") for s in steps) and any(s.state == "done" for s in steps)
         ok = ok and not any(s.state == "failed" for s in steps) and not self.stopped
         self.finished.emit(ok)
@@ -1430,13 +1443,33 @@ class Runner(QObject):
                 self.note.emit(_("Stopped as you asked: what was already done stays done, and nothing more was "
                                  "done."), "info")
         elif not ok and (own or code not in PKEXEC_CANCELLED and not (self._tty and (code == 255 or remote_auth))):
-            if st.program == "zypper":
+            names = unanswered.in_steps([st])
+            if st.program == "zypper" and code in WORK_DONE:
+                self._work_done(st, code, names)
+            elif names:  # why it ended so, by the name of the repository (a refresh; an update of the whole system)
+                self.note.emit(unanswered.waits(names, unanswered.offline_in([st])) if unanswered.refused(st) else
+                               unanswered.no_answer(names), "error")
+            elif st.program == "zypper":
                 self.note.emit(_("Exit code {code}: {meaning}").format(
                     code=code, meaning=exit_meaning(code, zypper_subcommand(st.args))), "error")
             else:  # the meanings above are zypper's; other programs (rpm-import, flatpak) print their own reason
                 self.note.emit(_("The command ended with exit code {code}.").format(code=code), "error")
+        elif ok and st.program == "zypper" and code in WORK_DONE:
+            self._work_done(st, code, unanswered.in_steps([st]))
         if emit:
             self.step_finished.emit(self.index, code)
+
+
+    def _work_done(self, st, code, names):
+        """zypper did its work, but not everything went well: the terminal says it in words."""
+        if st.capture:
+            return
+        if code == unanswered.EXIT_WITHOUT_SOME:
+            if "-d" in st.args or "--download-only" in st.args:
+                return  # the step that installs says it
+            self.note.emit(unanswered.went_on(names), "error")
+        elif code == unanswered.EXIT_SCRIPT_FAILED:
+            self.note.emit(unanswered.scripts_text(unanswered.scripts_in([st])), "error")
 
 
 # zypper subcommands by what they work on: some exit codes mean something else for each group

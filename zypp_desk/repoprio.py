@@ -5,22 +5,22 @@ Nothing here changes the system: it classifies repositories, reads public web pa
 only thing it writes is the .repo file of a repository at its new address, in Zypp Desk's own cache folder, for
 the queue (new_address_file).
 
-The system (/etc/os-release, /etc/zypp/repos.d) is the computer this window looks after (host.py); the cache
+The system (/etc/os-release, /etc/zypp/repos.d, zypper's cache) is the computer this window looks after (host.py); the cache
 folder is this window's.
 """
 
 import configparser
 import os
 import re
+import subprocess
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 from . import VERSION, backend, host
 from .i18n import _
-from .style import BLUE, GREEN, ORANGE, PURPLE, RED
+from .style import BLUE, GREEN, GREY, ORANGE, PURPLE, RED
 
-GREY = "#7f8c8d"
 
 
 def tiers():
@@ -48,9 +48,59 @@ def _is_of(server, *domains):
     return any(server == d or server.endswith("." + d) for d in domains)
 
 
+# openSUSE's own folders of download.opensuse.org, and of its mirrors
+_TREE = r"/+(tumbleweed|update|distribution|slowroll|history|debug|source|ports)/"
+_mirrored = set()  # (alias, address) of openSUSE's own repositories on another server, as look_at_mirrors found them
+
+
 def proposal(repo):
-    """The suggested priority of a repository (a dict from backend.repos()). By its server, never by its name, its alias
-    or a piece of its address: those are chosen by whoever offers it, who could so go before openSUSE or look like it."""
+    """The suggested priority of a repository (a dict from backend.repos()). By its server, or by the key that signed what
+    it sends (look_at_mirrors), never by its name, its alias or a piece of its address: those are chosen by whoever offers
+    it, who could so go before openSUSE or look like it."""
+    prio = _by_server(repo)
+    return 99 if prio == 100 and (repo.get("alias"), repo.get("url")) in _mirrored else prio
+
+
+def look_at_mirrors(repos):
+    """Find openSUSE's own repositories among those at another address (a mirror), for proposal(): the ones whose list of
+    packages, as zypper keeps it, is signed with a key openSUSE ships with the system. gpg checks the signature here
+    again: a repository may be set not to be checked. The address only says which ones are worth a look. It reads files
+    and runs gpg: in a thread. Returns repos."""
+    from . import keys
+    wanted = {}
+    for r in repos:
+        alias, url = r.get("alias") or "", r.get("url") or ""
+        if _by_server(r) == 100 and "/" not in alias and alias not in ("", ".", "..") and re.search(
+                _TREE, url.lower() + "/"):
+            wanted[(alias, url)] = [str(keys.RAW_CACHE / alias / "repodata" / f) for f in ("repomd.xml", "repomd.xml.asc")]
+    found = set()
+    if wanted:
+        try:
+            got = host.read_many([p for ps in wanted.values() for p in ps])
+            with keys.gpg_home() as home:
+                gpg = [*keys.gpg_base(home), "--status-fd", "1"]
+                files = keys._names_like(str(keys.SHIPPED_DIR), "*.asc")
+                shipped = b"\n".join(k[:keys.MAX_KEY] for k in (host.read_many(files) if files else {}).values() if k)
+                if shipped:
+                    subprocess.run([*gpg, "--import"], input=shipped, capture_output=True, env=backend.ENV_C, timeout=60)
+                for which, paths in wanted.items():
+                    if not shipped or any(not got.get(p) or len(got[p]) > keys.MAX_KEY for p in paths):
+                        continue
+                    data, sig = Path(home) / "data", Path(home) / "data.asc"
+                    data.write_bytes(got[paths[0]])
+                    sig.write_bytes(got[paths[1]])
+                    p = subprocess.run([*gpg, "--verify", str(sig), str(data)], capture_output=True, env=backend.ENV_C,
+                                       timeout=60)
+                    if p.returncode == 0 and b"\n[GNUPG:] GOODSIG " in b"\n" + p.stdout:
+                        found.add(which)
+        except (OSError, subprocess.SubprocessError):
+            return repos  # as they were
+    _mirrored.clear()
+    _mirrored.update(found)
+    return repos
+
+
+def _by_server(repo):
     url = (repo.get("url") or "").lower()
     try:
         parts = urllib.parse.urlsplit(url)
@@ -61,7 +111,7 @@ def proposal(repo):
             or (server in _PACKMAN and "/packman/" in path):
         return 90
     if server in ("cdn.opensuse.org", "codecs.opensuse.org") or server == "download.opensuse.org" and re.match(
-            r"/+(tumbleweed|update|distribution|slowroll|history|debug|source|ports)/", path):
+            _TREE, path):
         return 99
     if url.startswith(("dir:", "file:", "/")) or repo.get("type") == "plaindir":
         return 120

@@ -25,13 +25,12 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QFr
 
 from .. import appicons, backend, bridge, question, webkeep, websources
 from ..i18n import _, ngettext
-from ..style import BLUE, GREEN, ORANGE, RED
+from ..style import BLUE, GREEN, GREY, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, icon, info_box, muted
 from .bridges import RPM_ICON, BridgesBox, ask_bridge, ask_unmapped, queue_bridge, queue_buttons
 
-GREY = "#7f8c8d"
 SIG_TEXT = {
     "verified": _("signed, and rpm verified the signature"),
     "unsigned": _("not signed"),
@@ -854,10 +853,10 @@ class WebSourcesPage(Page):
                 rows.append((_("Release page"), link(f["page"], f.get("tag"))))
         advanced = ""
         if kind in ("github", "page") and s.get("pattern"):
-            advanced = (f"<p style='color:gray'>{e(_('Advanced'))} · {e(_('pattern that chooses the file'))}: "
+            advanced = (f"<p style='color:{GREY}'>{e(_('Advanced'))} · {e(_('pattern that chooses the file'))}: "
                         f"<code>{e(s['pattern'])}</code></p>")
         self.details.setHtml(f"<h3>{e(name)}</h3><table>" + "".join(
-            f"<tr><td style='color:gray;padding-right:12px'>{k}</td><td>{v}</td></tr>" for k, v in rows if v)
+            f"<tr><td style='color:{GREY};padding-right:12px'>{k}</td><td>{v}</td></tr>" for k, v in rows if v)
             + "</table>" + advanced)
         self._update_get_btn()
 
@@ -1223,7 +1222,7 @@ class WebSourcesPage(Page):
         view.note(_("Version in the file: {version}").format(version=res["version"]), "ok")
         if res["same"]:
             self._drop(res["path"])
-            self._remember_file(s["package"], f.get("fingerprint"))
+            self._remember_file(s["package"], f.get("had") if f.get("version") else f.get("fingerprint"))
             view.note(_("You already have this version: the file was deleted."), "info")
             self._lose(s, _("You already have this version: the file was deleted."), "same")
             info_box(self, self.title, _("{name}: you already have version {version}.").format(
@@ -1252,8 +1251,8 @@ class WebSourcesPage(Page):
             error_box(self, self.title, _(
                 "{name} {version} is signed with the key {key}, which this computer does not know yet, so zypper "
                 "would refuse to install it. Get the vendor's public key from its official web site, check the "
-                "fingerprint there, import it (Signing keys → Import a key…) and download it again. "
-                "The downloaded file was deleted.").format(name=s["package"], version=res["version"], key=sig[6:]))
+                "fingerprint there, import it (Sources → ☰ → Import a signing key…) and download it "
+                "again. The downloaded file was deleted.").format(name=s["package"], version=res["version"], key=sig[6:]))
             return
         pinned = s.get("signer")
         if sig == "verified" and pinned and res.get("signer") and res["signer"] != pinned:

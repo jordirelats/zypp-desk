@@ -23,12 +23,13 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QGridLayout, QHBoxLayout, Q
 
 from .. import apps, appicons, appimages, backend, host, webapps
 from ..i18n import _, ngettext, pgettext
-from ..style import BLUE, GREEN, ORANGE, PURPLE, RED, row_hover, row_selected
+from ..style import BLUE, CHOSEN, GREEN, GREEN_FILL, ORANGE, PURPLE, RED, ink, pill_fill, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Chip, FlowLayout, PAGE_MARGINS, Page, button, discard, heading, icon, mono, muted, rich_tip
 from .home import Tile
 from .markbar import MarkBar, amp, check_rect, is_checked, paint_check, prepares_line
+from .programlist import speak
 from .sources_data import origin_color
 
 MARK_ROLE = Qt.ItemDataRole.UserRole + 7  # True on the rows that can be marked (Discover); QListWidgetItem is
@@ -111,8 +112,7 @@ RELATED = {
 
 SEGMENT_STYLE = (
     "QToolButton { border: 1px solid rgba(127, 140, 141, 0.45); padding: 6px 18px; font-weight: 600; }"
-    "QToolButton:checked { background: palette(highlight); color: palette(highlighted-text);"
-    " border-color: palette(highlight); }"
+    f"QToolButton:checked {{ background: {CHOSEN}; color: palette(highlighted-text); border-color: {CHOSEN}; }}"
     "QToolButton#segleft { border-top-left-radius: 15px; border-bottom-left-radius: 15px; }"
     "QToolButton#segright { border-top-right-radius: 15px; border-bottom-right-radius: 15px; border-left: none; }")
 
@@ -194,20 +194,16 @@ class AppDelegate(QStyledItemDelegate):
         for text, color, filled in reversed(self.page.badges(a)):
             w = sfm.horizontalAdvance(text) + 18
             br = QRect(x - w, r.center().y() - 11, w, 22)
-            c = QColor(color)
             if filled:
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(c)
+                p.setBrush(QColor(GREEN_FILL if color == GREEN else color))
                 p.drawRoundedRect(br, 11, 11)
                 p.setPen(QColor("white"))
             else:
-                bg = QColor(c)
-                bg.setAlpha(40)
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(bg)
+                p.setBrush(pill_fill(color))
                 p.drawRoundedRect(br, 11, 11)
-                p.setPen(c.darker(115) if option.palette.color(QPalette.ColorRole.Base).lightness() > 128
-                         else c.lighter(130))
+                p.setPen(QColor(ink(color)))
             p.drawText(br, Qt.AlignmentFlag.AlignCenter, text)
             x -= w + 6
         version = (a.get("version") or "") if a["kind"] != "appimage" else ""  # an AppImage: its file and size
@@ -235,14 +231,8 @@ class AppDelegate(QStyledItemDelegate):
         p.setFont(line_font)
         p.setPen(option.palette.color(QPalette.ColorRole.PlaceholderText))
         fm = QFontMetrics(line_font)
-        if a["kind"] == "appimage":
-            summary = self.page.appimage_line(a)
-        else:
-            summary = a.get("summary") or (
-                (a.get("host") or _("Web app of {browser}").format(browser=a["origin_name"])) if a["kind"] == "webapp"
-                else a["package"])
         p.drawText(QRect(tx, r.top() + 9 + bfm.height(), tw, fm.height()), Qt.AlignmentFlag.AlignLeft,
-                   fm.elidedText(summary, Qt.TextElideMode.ElideRight, tw))
+                   fm.elidedText(self.page.row_line(a), Qt.TextElideMode.ElideRight, tw))
         p.restore()
 
     def editorEvent(self, event, model, option, index):
@@ -250,8 +240,8 @@ class AppDelegate(QStyledItemDelegate):
         if not index.data(MARK_ROLE):
             return False
         toggle = False
-        if event.type() == QEvent.Type.MouseButtonRelease and check_rect(option.rect.adjusted(4, 2, -4, -2)) \
-                .adjusted(-4, -4, 4, 4).contains(event.position().toPoint()):
+        if event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton and check_rect(
+                option.rect.adjusted(4, 2, -4, -2)).adjusted(-4, -4, 4, 4).contains(event.position().toPoint()):
             toggle = True
         elif event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Select):
             toggle = True
@@ -458,7 +448,7 @@ class SourceCard(QFrame):
         self.newer = None
         if newer:
             self.newer = QLabel(_("newer"), self)
-            self.newer.setStyleSheet(f"color: white; background: {GREEN}; border-radius: 8px; padding: 1px 7px;")
+            self.newer.setStyleSheet(f"color: white; background: {GREEN_FILL}; border-radius: 8px; padding: 1px 7px;")
             nf = self.newer.font()
             nf.setPointSizeF(nf.pointSizeF() * 0.85)
             self.newer.setFont(nf)
@@ -1034,6 +1024,27 @@ class AppsPage(Page):
         text, color = self.origin_badge(a)
         out.append((text if len(text) <= 34 else text[:32] + "…", color, False))
         return out
+
+    def row_line(self, a):
+        """The line under the name of a row."""
+        if a["kind"] == "appimage":
+            return self.appimage_line(a)
+        if a["kind"] == "webapp":
+            return a.get("summary") or a.get("host") or _("Web app of {browser}").format(browser=a["origin_name"])
+        return a.get("summary") or a["package"]
+
+    def _speak(self, lst):
+        """What a screen reader says of the rows: what each one shows (the tick is the row's own state)."""
+        lst.blockSignals(True)  # itemChanged is for the ticks
+        try:
+            for i in range(lst.count()):
+                it = lst.item(i)
+                a = it.data(Qt.ItemDataRole.UserRole)
+                version = (a.get("version") or "") if a["kind"] != "appimage" else ""
+                speak(it, (f"{a['name']}, {self.row_line(a)}",
+                           ", ".join([*([version] if version else []), *(b[0] for b in self.badges(a))])))
+        finally:
+            lst.blockSignals(False)
 
     # ------------------------------------------------------------ the buttons of a card (botons/NORMES.md)
     def _named(self, named, plain, name, **kw):
@@ -1741,6 +1752,8 @@ class AppsPage(Page):
     def _queue_changed(self):
         self.mine_list.viewport().update()
         self.disc_list.viewport().update()
+        self._speak(self.mine_list)
+        self._speak(self.disc_list)
         if self.tabs.currentIndex() == 0:
             self._show_installed(self.mine_list.currentItem())
         else:
@@ -1795,6 +1808,7 @@ class AppsPage(Page):
             it.setToolTip(rich_tip(a["name"], a.get("summary") or "", "", [a["package"]]))
             if a["id"] == cur_id:
                 self.mine_list.setCurrentItem(it)
+        self._speak(self.mine_list)
         if self.mine_list.count() and self.mine_list.currentItem() is None:
             self.mine_list.setCurrentRow(0)
         if not self.mine_list.count():
@@ -2089,6 +2103,7 @@ class AppsPage(Page):
                 it.setCheckState(Qt.CheckState.Checked if (a["kind"], a["package"]) in self.disc_marked
                                  else Qt.CheckState.Unchecked)
             n += 1
+        self._speak(self.disc_list)
         self.disc_count.setText(ngettext("{n} program", "{n} programs", n).format(n=n))
         if n:
             self.disc_list.setCurrentRow(0)

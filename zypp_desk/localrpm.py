@@ -21,12 +21,11 @@ import json
 import os
 import re
 import stat
-import subprocess
 import tempfile
 import urllib.error
 import urllib.request
 
-from . import host, online, websources
+from . import distro, host, online, websources
 from .backend import ENV_C, vercmp
 from .i18n import _
 
@@ -34,7 +33,10 @@ RPM_MAGIC = b"\xed\xab\xee\xdb"  # the first bytes of every .rpm file (its "lead
 TIMEOUT = 15
 OBS_RE = re.compile(r"obs://build\.opensuse\.org/([A-Za-z0-9_][A-Za-z0-9_.:+-]{0,199})(?:/([A-Za-z0-9_.+-]+))?")
 # projects of openSUSE itself: their packages are already in the official repositories
-OFFICIAL_RE = re.compile(r"openSUSE:(Factory|Tumbleweed)(:.*)?")
+OFFICIAL_RE = re.compile(r"openSUSE:(Factory|Tumbleweed|Slowroll|Leap:[0-9.]+|Backports:SLE-[^:]+)(:.*)?")
+# the processors whose packages also run on another one, as rpm sees it (rpm --showrc, "compatible archs")
+RUNS_ALSO = {"x86_64": ("i686", "i586", "i486", "i386"), "i686": ("i586", "i486", "i386"), "i586": ("i486", "i386"),
+             "armv7l": ("armv7hl", "armv6hl")}
 
 DAMAGED = _("The file is damaged, or it was changed after it was made: its checksums or its signature do not "
             "match. Do not install it; download it again from the official site.")
@@ -450,7 +452,7 @@ def read_rpm(path):
     if m and m.group(2):
         project, repo = m.group(1), m.group(2)
         if repo in ("standard", "snapshot", "images"):  # openSUSE's own projects: the project says the system
-            repo = "openSUSE_Tumbleweed" if OFFICIAL_RE.fullmatch(project) else project
+            repo = "openSUSE_Tumbleweed" if project.startswith(("openSUSE:Factory", "openSUSE:Tumbleweed")) else project
         info["built_for"] = repo
 
     # signature: the same check as the programs from the web, plus the checksums of the whole file
@@ -489,7 +491,7 @@ def read_rpm(path):
                            "the program itself, so it cannot be installed. Look for the file whose name ends in "
                            "{arch}.rpm or noarch.rpm.").format(arch=arch)
         info["refuse_kind"] = "source"
-    elif info["arch"] not in (arch, "noarch"):
+    elif info["arch"] not in (arch, "noarch", *RUNS_ALSO.get(arch, ())):
         info["refuse"] = _("This package is made for computers whose processor is {arch}. The processor of this "
                            "computer is {machine}, so it would not work here. Look for the file whose name ends in "
                            "{machine}.rpm or noarch.rpm.").format(arch=info["arch"] or "?", machine=arch)
@@ -513,33 +515,40 @@ def obs_repo(info):
         return None
     if OFFICIAL_RE.fullmatch(project) or not online.OBS_NAME_RE.fullmatch(project):
         return None
-    url = online.obs_repo_url(project, "openSUSE_Tumbleweed")
+    url = online.obs_repo_url(project, distro.obs_target()["folders"][0])
     return {"project": project, "url": url, "key_url": url + "repodata/repomd.xml.key",
             "alias": online.obs_alias(project), "name": project, "built_for": info.get("built_for", "")}
 
 
 def check_obs(obs, keyid=""):
-    """Network: is there a Tumbleweed repository for this project, and, when keyid is given (the file is signed
-    with a key rpm does not know), is the key the project publishes the one that signed the file?
+    """Network: is there a repository for this openSUSE in this project (obs gets the address of the one that answers: its
+    folder has more than one possible name), and, when keyid is given (the file is signed with a key rpm does not know), is
+    the key the project publishes the one that signed the file?
 
     Returns dict(exists: True/False/None (unknown), error, fingerprint, uids, key_matches: True/False/None,
     key_error). The key is only read (online.fetch_key keeps gpg's copy of it in the cache), never imported.
     """
     out = {"exists": None, "error": None, "fingerprint": None, "uids": [], "key_matches": None, "key_error": None}
-    req = urllib.request.Request(obs["url"] + "repodata/repomd.xml", method="HEAD",
-                                 headers={"User-Agent": websources.USER_AGENT})
-    try:
-        with websources.https_open(req, timeout=TIMEOUT) as r:
-            out["exists"] = 200 <= r.status < 300
-    except urllib.error.HTTPError as e:
-        if e.code in (403, 404, 410):
+    for folder in distro.obs_target()["folders"]:
+        url = online.obs_repo_url(obs["project"], folder)
+        req = urllib.request.Request(url + "repodata/repomd.xml", method="HEAD",
+                                     headers={"User-Agent": websources.USER_AGENT})
+        try:
+            with websources.https_open(req, timeout=TIMEOUT) as r:
+                out["exists"] = 200 <= r.status < 300
+        except urllib.error.HTTPError as e:
+            if e.code not in (403, 404, 410):
+                out["exists"] = None
+                out["error"] = _("The server answered with an error ({code}).").format(code=e.code)
+                return out
             out["exists"] = False
-        else:
-            out["error"] = _("The server answered with an error ({code}).").format(code=e.code)
-        return out
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-        out["error"] = str(getattr(e, "reason", e))
-        return out
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            out["exists"] = None
+            out["error"] = str(getattr(e, "reason", e))
+            return out
+        if out["exists"]:
+            obs.update(url=url, key_url=url + "repodata/repomd.xml.key")
+            break
     if out["exists"] and keyid:
         try:
             k = online.fetch_key(obs["key_url"])

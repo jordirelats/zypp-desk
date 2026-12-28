@@ -395,7 +395,7 @@ def spare(total):
     return min(margin(total), GiB)
 
 
-def update_room(facts, keeps=None, root=None, cache=None, snapshots=None, sizes=None):
+def update_room(facts, keeps=None, root=None, cache=None, snapshots=None, sizes=None, free_info=None):
     """What the window of an update says of the disk, before anything is simulated. facts: the figures of
     forecast.figures() or updatejob.from_simulation(), or None when they are not known. To be called in a thread
     (with snapshots, it asks rpm). None when the free space cannot be read. A dict:
@@ -409,6 +409,10 @@ def update_room(facts, keeps=None, root=None, cache=None, snapshots=None, sizes=
                           not fit); not known: "fits" or "tight", as the routine sees it (routine_low)
       splits              it is worth offering parts
       best                how many parts are best: 1 when it fits
+      parts               it may go in parts, in as many as it takes: the rule of heaps.plan(), which makes them (it
+                          also has to fit its biggest package, which is not known here)
+      none                it cannot be done now: neither at once nor in parts, nor after what Zypp Desk can free itself
+                          (freeable()); short: how much is missing then, counting spare, the room kept free
       works               {1: True, …}: whether it fits in that many parts, with the room to spare
       fits                {1: True, …}: whether it fits at all, with nothing to spare
       keeps               every repository keeps what it downloads: parts save nothing"""
@@ -420,9 +424,9 @@ def update_room(facts, keeps=None, root=None, cache=None, snapshots=None, sizes=
     if not facts or not facts.get("ok"):
         low = routine_low(root, cache, snapshots)[0]
         return dict(out, known=False, need={}, grows=0, works={}, fits={}, state="tight" if low else "fits", splits=True,
-                    best=2 if low else 1)
+                    best=2 if low else 1, parts=True, none=False, short=0, spare=spare(root["total"]), snapshots=False)
+    from . import heaps
     if keeps is None:
-        from . import heaps
         keeps = heaps.kept_repos()[0]
     changed = [dict(name=c[0]) for c in facts.get("changed") or []]
     gone = [dict(name=c[0]) for c in facts.get("removed") or []]
@@ -442,13 +446,27 @@ def update_room(facts, keeps=None, root=None, cache=None, snapshots=None, sizes=
             root["free"] >= growth + m and cache["free"] >= dl + mc
         fits[n] = cache["free"] >= need[n] and (out["same"] or root["free"] >= growth)
     state = "fits" if works[1] else "tight" if fits[1] else "over"
-    splits = bool(download) and not keeps and len(changed) + len(facts.get("new") or []) >= WORTH_PARTS
-    if state == "fits" or not splits or whole["fits_tight"] and not any(works.values()):
+    count = len(changed) + len(facts.get("new") or [])
+    splits = bool(download) and not keeps and count >= WORTH_PARTS
+    # the smallest part there can be: what is missing for it, nothing can do without
+    m, mc = spare(root["total"]), margin(cache["total"])
+    dl = download if keeps else -(-download // max(1, min(heaps.MAX_PARTS, count)))
+    grown = growth + m - root["free"]
+    short = max(0, grown + dl if out["same"] else max(grown, dl + mc - cache["free"]))
+    parts, none = not short, False
+    if not works[1] and not whole["fits_tight"] and not parts:
+        free_info = free_info or freeable((), whole["snapshots"])
+        # (on two disks, what is freed on one is no help to the other: the question after the simulation tells)
+        none = short > free_info["bytes"]
+    if none or whole["fits_tight"] and not any(works.values()) or not parts and state != "over":
+        splits = False  # parts would be refused later: it goes all at once, or not at all
+    if state == "fits" or not splits:
         best = 1
     else:
         best = next((n for n in PARTS if works[n]), PARTS[-1])
     return dict(out, known=True, need=need, grows=0 if out["same"] else growth, works=works, fits=fits, state=state,
-                splits=splits, best=best, keeps=keeps)
+                splits=splits, best=best, keeps=keeps, parts=parts, none=none, short=short, spare=m,
+                snapshots=whole["snapshots"])
 
 
 # ------------------------------------------------------------------ the routine (no simulation)
