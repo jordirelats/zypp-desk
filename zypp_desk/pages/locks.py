@@ -21,6 +21,7 @@ from .. import appicons, backend
 from ..i18n import _, ngettext, pgettext
 from ..question import show_help
 from ..runner import Step, zypper_subcommand
+from ..settings import temp_locks_here
 from ..style import BLUE, GREEN, ORANGE, PURPLE, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action
@@ -635,8 +636,7 @@ class LocksPage(Page):
         # records of temporary locks that are gone (unlocked here or by hand) are forgotten
         from .. import problemgroups
         names = {lk["name"] for lk in self.items}
-        gone = [r.get("spec") for r in self.ctx.settings.get("temp_locks") or []
-                if isinstance(r, dict) and r.get("spec") not in names]
+        gone = [r.get("spec") for r in temp_locks_here(self.ctx.settings) if r.get("spec") not in names]
         if gone:
             try:
                 problemgroups.forget_temp_locks(self.ctx.settings, gone)
@@ -739,7 +739,11 @@ class LocksPage(Page):
         if rec.get("repo_name"):
             text += f" ({rec['repo_name']})"
         # why: the problem it left as it was, in plain words (the problem window keeps it with the lock)
-        if rec.get("why"):
+        if rec.get("held"):  # put only while an update ran, which did not end as it should (retired.py)
+            text += "\n" + rec.get("why", "") + " " + _(
+                "The lock was left by an update that was cut short. The next one takes it away when it ends, and the "
+                "program stays.")
+        elif rec.get("why"):
             text += "\n" + _("to leave a problem as it was, so that the rest could go ahead: {problem}").format(
                 problem=rec["why"])
         if rec.get("caught_up") and rec.get("repo_name"):
@@ -964,6 +968,8 @@ class LocksPage(Page):
         except (AttributeError, IndexError, TypeError):
             return
         if code != 0 or st.program != "zypper" or zypper_subcommand(st.args) not in ("removelock", "rl"):
+            return
+        if getattr(st, "releases", None):  # the lock of an update (retired.py), already unlocked to solve a problem
             return
         if not backend.no_lock_removed(st.output, getattr(st, "lang", None)):
             return

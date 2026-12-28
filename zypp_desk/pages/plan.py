@@ -18,20 +18,22 @@ The figures come from zypper's solver, asked without a password (forecast.py), o
 they cannot be known (another computer, no python3-solv), the window says so instead of guessing.
 """
 
+import shlex
 import time
 
 from PySide6.QtCore import QDateTime, QLocale, Qt
 from PySide6.QtGui import QColor, QPainter, QPixmap
-from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QStackedLayout, QVBoxLayout,
+                               QWidget)
 
-from .. import diskspace, heaps, question, routine
+from .. import diskspace, heaps, question, retired, routine, webkeep
 from ..i18n import _, ngettext
 from ..runner import zypper_subcommand
 from ..simulation import human_size
 from ..style import BLUE, GREEN, ORANGE
 from ..txqueue import installation_label
 from ..ui import Chip, FlowLayout, discard, icon, mono
-from ..updatejob import REFRESH, and_more, short_name, update_words
+from ..updatejob import REFRESH, and_more, copy, short_name, update_words
 from .updates import _n, join_list, names_text
 
 GREY = "#7f8c8d"
@@ -87,7 +89,7 @@ def steps_frame(steps):
     return f
 
 
-def _tile(number, word, detail, color):
+def _tile(number, word, detail, color, strong=False):
     f = question._frame("plantile", color if number not in ("0", "+0", "−0") else None, alpha_bg=0.07)
     f.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
     v = QVBoxLayout(f)
@@ -102,13 +104,13 @@ def _tile(number, word, detail, color):
     top.addWidget(n, 0, Qt.AlignmentFlag.AlignBaseline)
     top.addWidget(question.label(word, bold=True), 1, Qt.AlignmentFlag.AlignBaseline)
     v.addLayout(top)
-    v.addWidget(question.label(detail, small=True, muted=True))
+    v.addWidget(question.label(detail, small=True, muted=not strong))
     v.addStretch(1)
     return f
 
 
-def figures(new, changed, removed, removed_note=""):
-    """Three figures: what is added, what is updated, what is removed."""
+def figures(new, changed, removed, removed_note="", strong=False):
+    """Three figures: what is added, what is updated, what is removed. strong: the note under the last one matters."""
     w = QWidget()
     g = QGridLayout(w)
     g.setContentsMargins(0, 0, 0, 0)
@@ -120,7 +122,7 @@ def figures(new, changed, removed, removed_note=""):
          names_text([dict(name=x) for x in changed], 3) if changed else _("What you have stays as it is."), BLUE),
         (f"−{_n(len(removed))}" if removed else "0", ngettext("is removed", "are removed", len(removed)),
          (removed_note or names_text([dict(name=x) for x in removed], 3)) if removed else _("Nothing is removed."),
-         ORANGE)]
+         ORANGE, strong)]
     for i, t in enumerate(tiles):
         g.addWidget(_tile(*t), 0, i)
         g.setColumnStretch(i, 1)
@@ -170,15 +172,100 @@ def simulated_tag():
     return f
 
 
+def stays_words(names, kept=True):
+    """(title, text) about programs of yours that openSUSE's list of retired packages would take away (retired.py)."""
+    n, what = len(names), names_text([dict(name=x) for x in names], 20)
+    if kept:
+        return (ngettext("{names} stays", "{names} stay", n).format(names=what),
+                ngettext("It did not come from openSUSE. But openSUSE has retired a package of the same name, and with "
+                         "this update zypper could take yours away too.",
+                         "They did not come from openSUSE. But openSUSE has retired packages of the same names, and with "
+                         "this update zypper could take yours away too.", n))
+    return (ngettext("{names} will be removed", "{names} will be removed", n).format(names=what),
+            ngettext("openSUSE has retired a package with this name, so zypper takes yours away too. To have it again, "
+                     "you would have to install it again.",
+                     "openSUSE has retired packages with these names, so zypper takes yours away too. To have them "
+                     "again, you would have to install them again.", n))
+
+
+class _Place(QWidget):
+    """A place for one widget out of several, always as tall as the tallest one: what is under it does not move when it
+    turns to another one (the box you are pressing stays under the mouse)."""
+
+    def __init__(self, *widgets):
+        super().__init__()
+        self.stack = QStackedLayout(self)
+        self.put(*widgets)
+
+    def put(self, *widgets):
+        """Other widgets; the same one of them is seen."""
+        i = max(0, self.stack.currentIndex())
+        for old in [self.stack.widget(k) for k in range(self.stack.count())]:
+            self.stack.removeWidget(old)
+            discard(old)
+        for w in widgets:
+            if len(widgets) > 1 and isinstance(w.layout(), QVBoxLayout):
+                w.layout().addStretch(1)  # the shorter one keeps its lines together
+            self.stack.addWidget(w)
+        self.turn(i)
+
+    def turn(self, i):
+        self.stack.setCurrentIndex(min(i, self.stack.count() - 1))
+
+
+class KeepBox(question.QFrame):
+    """Programs of yours that zypper would take away with the update, because openSUSE has retired a package with the
+    same name: they stay, unless you untick it. on_change(keep) is called when you do."""
+
+    def __init__(self, names):
+        super().__init__()
+        self.names, self.on_change = list(names), None
+        self.setObjectName("plankeep")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(12, 8, 12, 9)
+        v.setSpacing(3)
+        self.words = _Place(self._page(True), self._page(False))
+        v.addWidget(self.words)
+        self.check = QCheckBox(_("Keep {name}").format(name=names[0]) if len(names) == 1 else _("Keep them"))
+        self.check.setChecked(True)
+        self.check.setToolTip(_("While the update runs, Zypp Desk locks what stays, and unlocks it at the end."))
+        question.enter_presses(self.check)  # as Space does: it changes nothing yet
+        v.addWidget(self.check, 0, Qt.AlignmentFlag.AlignLeft)
+        self.check.toggled.connect(self._show)
+        self._show(True)
+
+    def _page(self, keep):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(3)
+        title, text = stays_words(self.names, keep)
+        v.addWidget(question.label(title, bold=True))
+        v.addWidget(question.label(text, small=True))
+        return w
+
+    def _show(self, keep):
+        title, text = stays_words(self.names, keep)
+        self.words.turn(0 if keep else 1)
+        self.check.setAccessibleDescription(f"{title}. {text}")
+        c = QColor(BLUE if keep else ORANGE)
+        rgb = f"{c.red()}, {c.green()}, {c.blue()}"
+        self.setStyleSheet(f"QFrame#plankeep {{ background: rgba({rgb}, 0.08); border: 1px solid rgba({rgb}, 0.40); "
+                           "border-radius: 10px; }")
+        if self.on_change:
+            self.on_change(keep)
+
+
 class PlanDialog(question.Question):
     """plan: what update_plan(), install_plan()… give: dict(kind "update" | "install" | "remove", title, sim_title,
     lead, steps [(title, what it means)], facts (forecast.figures(), or None when they are not known), also (names
     updated outside zypper), notes, after (a sentence in a blue box), danger [(title, text)] (red boxes: it would do
     more than what was asked for), commands, yes (the green button), never (it cannot be done from here), room
     (diskspace.update_room(): the box with the room on the disk, and whether to do it all at once or in parts), ways
-    ({n: dict(steps, commands, yes)}: what the window says for that many parts), pick (the parts to start with)).
+    ({n: dict(steps, commands, yes)}: what the window says for that many parts), pick (the parts to start with), keep
+    (the programs of yours that zypper would take away: KeepBox), without (the same dict, for when they are not kept)).
     simulated: the window of the simulation, whose green button does what it shows, with no other question. exec(): "yes",
-    "no" or None; .pick is in how many parts (1: all at once)."""
+    "no" or None; .pick is in how many parts (1: all at once), .keep whether those programs stay."""
 
     def __init__(self, parent, plan, simulated=False):
         facts = plan.get("facts") or {}
@@ -186,18 +273,18 @@ class PlanDialog(question.Question):
         items = [question.box("error", text, head) for head, text in plan.get("danger") or []]
         if simulated and not items:
             items.append(simulated_tag())
-        self.pick, self._ways = 1, plan.get("ways") or {}
-        self._steps = QWidget()
-        sv = QVBoxLayout(self._steps)
-        sv.setContentsMargins(0, 0, 0, 0)
-        sv.addWidget(steps_frame(plan["steps"]))
+        self.pick, self.keep, self._plan = 1, True, plan
+        self._both = [plan] + ([plan["without"]] if plan.get("without") else [])  # kept, not kept
+        self._steps, self._figures = _Place(*[steps_frame(p["steps"]) for p in self._both]), None
         items.append(self._steps)
-        new = [x[0] for x in facts.get("new") or []]
-        changed = [x[0] for x in facts.get("changed") or []] + list(plan.get("also") or [])
-        replaced, clean = [x[0] for x in facts.get("removed") or []], [x[0] for x in facts.get("clean") or []]
-        removed = replaced + [x for x in clean if x not in replaced]
+        self.keep_box = None
+        if plan.get("keep"):  # before the figures: the one thing to decide is seen also on a small screen
+            self.keep_box = KeepBox(plan["keep"])
+            items.append(self.keep_box)
+        count = _count(plan)
         if known:
-            items.append(figures(new, changed, removed, _removed_note(replaced, clean, plan["kind"])))
+            self._figures = _Place(*[_plan_figures(p) for p in self._both])
+            items.append(self._figures)
         elif facts:  # the solver found a problem: zypper will stop on it, and a window asks what to do
             items.append(question.box("warn", _("Before it installs anything, Zypp Desk opens a window with the ways to "
                                                 "solve it, explained, and you choose."),
@@ -211,7 +298,7 @@ class PlanDialog(question.Question):
                                  "there may be a few more.").format(when=_when(facts["lists"]))))
         self.room_box = None
         if plan.get("room"):
-            self.room_box = RoomBox(plan["room"], bool(self._ways), plan.get("pick"))
+            self.room_box = RoomBox(plan["room"], bool(plan.get("ways")), plan.get("pick"))
             items.append(self.room_box)
         if plan.get("after"):
             items.append(question.box("info", plan["after"]))
@@ -225,14 +312,15 @@ class PlanDialog(question.Question):
         fh = QVBoxLayout(self.folds)
         fh.setContentsMargins(2, 0, 0, 0)
         fh.setSpacing(3)
-        if known and (new or changed or removed):
-            total = len(new) + len(changed) + len(removed)
-            fh.addWidget(_folded(ngettext("▸ Show the package", "▸ Show the {n} packages", total).format(n=_n(total)),
-                                 _("▾ Hide the packages"), _listing(facts, plan.get("also") or [])))
+        self._packages = None
+        if known and count:
+            self._packages = _folded(_show_packages(count), _("▾ Hide the packages"),
+                                     _listing(facts, plan.get("also") or []))
+            fh.addWidget(self._packages)
         self._commands = None
         if plan.get("commands"):
             self._commands = _folded(_("▸ Show zypper's commands"), _("▾ Hide zypper's commands"),
-                                     _numbered(plan["commands"]))
+                                     _numbered(plan["commands"], plan.get("commands_note")))
             fh.addWidget(self._commands)
         items.append(self.folds)
         title = plan["sim_title"] if simulated else plan["title"]
@@ -247,27 +335,66 @@ class PlanDialog(question.Question):
         if self.room_box is not None:
             self.room_box.on_pick = self._picked
             self._picked(self.room_box.pick)
+        if self.keep_box is not None:
+            self.keep_box.on_change = self._kept
+
+    def _kept(self, keep):
+        """What zypper would take away stays, or goes with the update: the figures and the commands say it."""
+        self.keep = keep
+        plan = self._plan if keep else self._plan.get("without") or self._plan
+        self._steps.turn(0 if keep else 1)
+        if self._figures is not None:
+            self._figures.turn(0 if keep else 1)
+        if self._packages is not None:
+            set_folded(self._packages, _show_packages(_count(plan)), _listing(plan["facts"], plan.get("also") or []))
+        self._show_way(plan)
 
     def _picked(self, n):
         """All at once, or in n parts: the steps, the commands and the green button say it."""
-        way = self._ways.get(n)
-        if way is None or n == self.pick:
+        if n == self.pick or n not in (self._plan.get("ways") or {}):
             return
         self.pick = n
-        lay = self._steps.layout()
-        old, new = lay.itemAt(0).widget(), steps_frame(way["steps"])
-        lay.replaceWidget(old, new)
-        discard(old)
+        self._steps.put(*[steps_frame(((p.get("ways") or {}).get(n) or p)["steps"]) for p in self._both])
+        self._show_way(self._plan if self.keep else self._plan.get("without") or self._plan)
+
+    def _show_way(self, plan):
+        way = (plan.get("ways") or {}).get(self.pick) or plan
         if self._commands is not None:
-            self._commands.body.setText(_numbered(way["commands"]))
+            self._commands.body.setText(_numbered(way["commands"], plan.get("commands_note")))
         if "yes" in self.buttons:
             self.buttons["yes"].setText(way["yes"])
             self.buttons["yes"].setToolTip("\n".join(way["commands"]))
         self.refit()
 
 
-def _numbered(cmds):
-    return "\n".join(f"{i}. {c}" if len(cmds) > 1 else c for i, c in enumerate(cmds, 1))
+def _moves(plan):
+    """(added, updated, removed, of these the ones that nothing needs any more): the names, from the plan's figures."""
+    facts = plan.get("facts") or {}
+    new = [x[0] for x in facts.get("new") or []]
+    changed = [x[0] for x in facts.get("changed") or []] + list(plan.get("also") or [])
+    replaced, clean = [x[0] for x in facts.get("removed") or []], [x[0] for x in facts.get("clean") or []]
+    return new, changed, replaced, clean
+
+
+def _count(plan):
+    new, changed, replaced, clean = _moves(plan)
+    return len(new) + len(changed) + len(set(replaced) | set(clean))
+
+
+def _plan_figures(plan):
+    new, changed, replaced, clean = _moves(plan)
+    facts = plan.get("facts") or {}
+    return figures(new, changed, replaced + [x for x in clean if x not in replaced],
+                   _removed_note(replaced, clean, plan["kind"], facts),
+                   any(facts.get(k) for k in ("retired", "orphaned", "broken")))
+
+
+def _show_packages(n):
+    return ngettext("▸ Show the package", "▸ Show the {n} packages", n).format(n=_n(n))
+
+
+def _numbered(cmds, note=""):
+    return "\n".join([*(f"{i}. {c}" if len(cmds) > 1 else c for i, c in enumerate(cmds, 1)), *([note] if note else [])])
 
 
 class RoomBox(question.QFrame):
@@ -404,10 +531,50 @@ def _when(ts):
     return loc.toString(when, QLocale.FormatType.ShortFormat)
 
 
-def _removed_note(replaced, clean, kind):
-    """Why packages go, under their figure."""
+def _yours(facts):
+    """Of what openSUSE's list takes away, the names that did not come from openSUSE: it has retired another package."""
+    return {x[0] for x in facts.get("keep") or [] if x[2] != "protected"}
+
+
+def _removed_note(replaced, clean, kind, facts):
+    """Why packages go, under their figure. facts: of those replaced, the ones that go because openSUSE has retired
+    them (retired), only because no repository has them any more and the routine asks for it (orphaned), or though they
+    are yours, because they do not work with what is new (broken): they are said by name."""
     if kind == "remove" or not (replaced or clean):
         return ""
+    old = [x for x in replaced if x in set(facts.get("retired") or [])]
+    mine = [x for x in old if x in _yours(facts)]
+    old = [x for x in old if x not in mine]
+    loose = [x for x in replaced if x in set(facts.get("orphaned") or [])]
+    lost = [x for x in replaced if x in set(facts.get("broken") or [])]
+    said = []
+    if lost:
+        said.append(ngettext("{names}: it does not work with the new packages.",
+                             "{names}: they do not work with the new packages.", len(lost)).format(
+            names=names_text([dict(name=x) for x in lost], 6)))
+    if mine:
+        said.append(ngettext("{names}: named like a package that openSUSE has retired.",
+                             "{names}: named like packages that openSUSE has retired.", len(mine)).format(
+            names=names_text([dict(name=x) for x in mine], 3)))
+    if old:
+        said.append(ngettext("{names}: openSUSE has retired it.", "{names}: openSUSE has retired them.", len(old)).format(
+            names=names_text([dict(name=x) for x in old], 3)))
+    if loose:
+        said.append(ngettext("{names}: no repository has it any more.", "{names}: no repository has them any more.",
+                             len(loose)).format(names=names_text([dict(name=x) for x in loose], 3)))
+    if said:
+        text, old = " ".join(said), lost + mine + old + loose
+        others, clean = [x for x in replaced if x not in old], [x for x in clean if x not in old]
+        if others and clean:
+            text += " " + _("The new versions replace the others or do not work with them, or nothing needs them any "
+                            "more.")
+        elif others:
+            text += " " + ngettext("The new versions replace the other one, or do not work with it.",
+                                   "The new versions replace the others, or do not work with them.", len(others))
+        elif clean:
+            text += " " + ngettext("Nothing needs the other one any more.", "Nothing needs the others any more.",
+                                   len(clean))
+        return text
     if not replaced:
         return ngettext("Nothing needs it any more.", "Nothing needs them any more.", len(clean))
     if not clean:
@@ -431,8 +598,14 @@ def _listing(facts, also):
     short = lambda v: str(v).split(":", 1)[-1]  # noqa: E731 - the epoch means nothing to people
     group(_("Added:"), [f"{n}  {short(v)}" for n, v in facts.get("new") or []])
     group(_("Updated:"), [f"{n}  {short(a)} → {short(b)}" for n, a, b in facts.get("changed") or []] + list(also))
-    group(_("Removed:"), list(dict.fromkeys(f"{n}  {short(v)}" for k in ("removed", "clean")
-                                            for n, v in facts.get(k) or [])))
+    marks = {**dict.fromkeys(facts.get("broken") or [], _("(does not work with the new packages)")),
+             **dict.fromkeys(facts.get("orphaned") or [], _("(in no repository any more)")),
+             **dict.fromkeys(facts.get("retired") or [], _("(retired by openSUSE)")),
+             **dict.fromkeys(_yours(facts).intersection(facts.get("retired") or []),
+                             _("(named like one that openSUSE has retired)"))}
+    group(_("Removed:"), list(dict.fromkeys(
+        f"{n}  {short(v)}" + (f"  {marks[n]}" if n in marks else "")
+        for k in ("removed", "clean") for n, v in facts.get(k) or [])))
     return "\n".join(out)
 
 
@@ -443,7 +616,7 @@ def _short_command(st):
     args = list(st.args)
     if st.program == "zypper" and "--" in args and len(args) - args.index("--") > 6:
         i = args.index("--")
-        return heaps.shown([st.program, *args[:i + 1]], args[i + 1:], _more)
+        return heaps.shown([st.program, *(shlex.quote(x) for x in args[:i + 1])], args[i + 1:], _more)
     return st.display()
 
 
@@ -548,6 +721,8 @@ def job_steps(job, simulated=False, parts=1):
                     (_("It is downloaded and checked before it is installed.") if len(job.web) == 1 else
                      _("{names}. Each one is downloaded and checked before it is installed.").format(
                          names=join_list(job.web))) + (" " + _("zypper cannot simulate this step.") if simulated else "")))
+    if job.web_repo:
+        out.append(webkeep.words())
     if job.clean:
         clean = [x[0] for x in facts.get("clean") or []]
         if clean:
@@ -580,12 +755,24 @@ def _parts_commands(job, split, parts):
             *heaps.part_args([], heaps.update_options(args, lic)), "…"]
     return ([st.display() for st in split["pre"]] + [" ".join(["zypper --xmlout -n", *args, "--dry-run"])]
             + [" ".join(part) + "  " + _("(part {i} of {n})").format(i=_n(i), n=_n(parts)) for i in range(1, parts + 1)]
-            + [split["dup"].display()] + [st.display() for st in split["post"] + job.extra])
+            + [st.display() for st in retired.hold([copy(split["dup"])], job.held)]
+            + [st.display() for st in split["post"] + job.extra])
 
 
 def update_plan(job, simulated=False):
     """What the window says of an updatejob.UpdateJob, with its figures (job.facts) and the room on the disk
-    (job.room)."""
+    (job.room). When zypper would take away something of yours (job.keep), also what it would say without keeping it."""
+    plan = _update_plan(job, simulated)
+    names = retired.choice(job.facts, job.keep) if job.names is None and not job.let_go else []
+    if names:
+        facts, plan["keep"] = job.facts, names
+        job.let_them_go()
+        plan["without"] = _update_plan(job, simulated)
+        job.let_go, job.facts = set(), facts
+    return plan
+
+
+def _update_plan(job, simulated):
     facts = job.facts or {}
     n = len(job.rows)
     rest = job.rest
@@ -598,6 +785,16 @@ def update_plan(job, simulated=False):
     if job.late:
         notes.append(_("Zypp Desk has not finished looking for new versions of these, so they are not in this update: "
                        "{list}.").format(list=join_list(job.late)))
+    safe = [n for n, _v, why in retired.going(facts or None, job.keep) if why == "protected"]
+    if safe and job.names is None:  # zypper would take them away too (retired.py)
+        notes.append(ngettext("You protected {names}: it stays.", "You protected {names}: they stay.",
+                              len(safe)).format(names=_names(safe)))
+    known = [n for n, _v, why in retired.going(facts or None, job.keep) if why == "known"]
+    if known and job.names is None:  # you have already said that they stay
+        notes.append(ngettext("{names} stays, as you said: openSUSE has retired a package of the same name, but yours did "
+                              "not come from openSUSE.",
+                              "{names} stay, as you said: openSUSE has retired packages of the same names, but yours did "
+                              "not come from openSUSE.", len(known)).format(names=_names(known)))
     flat = [r.get("title") or r["name"] for r in job.rows if r["kind"] in ("flatpak", "firmware")]
     one = job.rows[0].get("title") or job.rows[0]["name"] if n == 1 else ""
     single = one if len(one) <= 24 else ""
@@ -640,7 +837,10 @@ def update_plan(job, simulated=False):
         after="" if rest <= 0 else ngettext(
             "The other one stays as it is until the next whole update.",
             "The other {n} stay as they are until the next whole update.", rest).format(n=_n(rest)),
-        commands=[_short_command(st) for st in steps],
+        commands=[_short_command(st) for st in steps], commands_note="" if not job.held else ngettext(
+            "The lock keeps {names} while the update runs: openSUSE has retired a package of the same name.",
+            "The locks keep {names} while the update runs: openSUSE has retired packages of the same names.",
+            len(job.held)).format(names=_names(job.held)),
         password=any(st.root for st in steps) or bool(job.web), password_note=question.firmware_note(steps),
         room=job.room if split is not None else None, ways=ways, pick=job.pick,
         no_figures=not job.zypper)  # only Flatpak apps, firmware or the web: zypper has nothing to count

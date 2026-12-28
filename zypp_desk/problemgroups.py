@@ -35,6 +35,7 @@ import time
 
 from . import backend, host, repostate
 from .i18n import _, ngettext
+from .settings import temp_locks_here
 from .style import BLUE, ORANGE, PURPLE
 from .txqueue import Action
 
@@ -669,7 +670,7 @@ def _temp_locks(facts):
     published = (facts.get("state") or {}).get("published") or {}
     out = {}
     for r in facts.get("temp_locks") or []:
-        if not isinstance(r, dict) or r.get("spec") not in names:
+        if not isinstance(r, dict) or r.get("spec") not in names or r.get("held"):  # held: retired.py, no problem
             continue
         r = dict(r)
         try:
@@ -980,9 +981,10 @@ def remember_temp_locks(settings, records):
     if not records:
         return
     have = {(r["spec"], r.get("type", "package")) for r in records}
-    old = [r for r in settings.get("temp_locks") or []
-           if isinstance(r, dict) and (r.get("spec"), r.get("type", "package")) not in have]
-    settings["temp_locks"] = old + list(records)
+    same = [r for r in temp_locks_here(settings) if (r.get("spec"), r.get("type", "package")) in have]
+    old = [r for r in settings.get("temp_locks") or [] if isinstance(r, dict) and r not in same]
+    there = (host.target() or {}).get("dest")  # on another computer: the record says which one
+    settings["temp_locks"] = old + [dict(r, host=there) if there else r for r in records]
     settings.save()
 
 
@@ -990,7 +992,8 @@ def forget_temp_locks(settings, specs):
     """Take these locks out of settings["temp_locks"] (after they are unlocked) and save."""
     specs = set(specs)
     old = [r for r in settings.get("temp_locks") or [] if isinstance(r, dict)]
-    keep = [r for r in old if r.get("spec") not in specs]
+    gone = [r for r in temp_locks_here(settings) if r.get("spec") in specs]
+    keep = [r for r in old if r not in gone]
     if len(keep) != len(old):
         settings["temp_locks"] = keep
         settings.save()
@@ -1004,8 +1007,8 @@ def temp_locks(settings, locks, repos=None, published=None):
     names = {lk["name"] for lk in locks or []}
     by_alias = {r["alias"]: r for r in repos or []}
     out = []
-    for r in settings.get("temp_locks") or []:
-        if not isinstance(r, dict) or r.get("spec") not in names:
+    for r in temp_locks_here(settings):
+        if r.get("spec") not in names:
             continue
         r = dict(r)
         repo = r.get("repo") or ""
@@ -1019,8 +1022,17 @@ def temp_locks(settings, locks, repos=None, published=None):
     return out
 
 
+def _held_note(records):
+    return _("Zypp Desk locked {names} on {date} while an update ran. The next update takes the lock away when it "
+             "ends.").format(names=_who([r["spec"] for r in records]),
+                             date=_date(min(int(r.get("added") or 0) for r in records)))
+
+
 def temp_locks_note(records):
     """One sentence about the locks an earlier "leave these as they are" made (temp_locks()), or ''."""
+    held = [r for r in records or [] if r.get("held")]
+    if held:  # retired.py: an update that did not end as it should left them behind
+        return " ".join(x for x in (_held_note(held), temp_locks_note([r for r in records if not r.get("held")])) if x)
     if not records:
         return ""
     names = [r["spec"] for r in records]
@@ -1119,8 +1131,8 @@ def prefer_own_unlocks(items, settings):
     """A problem that comes from a lock Zypp Desk made to leave an earlier problem as it was: unlocking it is the
     recommended solution (a lock you made yourself is respected: the recommendation stays as zypper's). The
     items are changed in place; returns how many were."""
-    own = {(r.get("spec"), r.get("type", "package")): r for r in (settings or {}).get("temp_locks") or []
-           if isinstance(r, dict)}
+    own = {(r.get("spec"), r.get("type", "package")): r for r in temp_locks_here(settings)
+           if not r.get("held")}  # (held: without it, the dup would take it away)
     if not own:
         return 0
     n = 0
@@ -1151,6 +1163,9 @@ def prefer_own_unlocks(items, settings):
 def held_back_note(records):
     """Updates: one sentence about the packages that stay at their versions because of locks Zypp Desk made to
     leave a problem as it was (temp_locks()), or ''. Locks made by hand are not in it."""
+    held = [r for r in records or [] if r.get("held")]
+    if held:
+        return " ".join(x for x in (held_back_note([r for r in records if not r.get("held")]), _held_note(held)) if x)
     if not records:
         return ""
     names = [r["spec"] for r in records]

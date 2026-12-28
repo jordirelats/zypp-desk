@@ -22,6 +22,7 @@ from .. import question as qmod
 from ..i18n import _, ngettext
 from ..question import label as qlabel
 from ..runner import Step
+from ..settings import temp_locks_here
 from ..style import BLUE, GREEN, ORANGE
 from ..tasks import run_async
 from ..txqueue import PKG_KINDS, SOLVABLE_KINDS, Action, TxQueue, pkg_ident
@@ -604,8 +605,8 @@ class ProblemDialog(QDialog):
             queued = set()
             if self.queue is not None:
                 queued = {pkg_ident(a) for a in self.queue.of("install")}
-            temp = (self._settings() or {}).get("temp_locks") or []
-            run_async(problemgroups.analyse, self.items, queued, list(temp), on_done=self._analysed)
+            temp = [r for r in temp_locks_here(self._settings()) if not r.get("held")]  # held: only for this update
+            run_async(problemgroups.analyse, self.items, queued, temp, on_done=self._analysed)
 
     def _settings(self):
         """The window's settings (or the ones on disk, as in tests); None when they cannot be read."""

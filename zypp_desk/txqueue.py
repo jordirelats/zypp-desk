@@ -19,7 +19,7 @@ from contextlib import contextmanager
 
 from PySide6.QtCore import QLocale, QObject, Signal
 
-from . import backend, host
+from . import backend, host, webkeep
 from .i18n import _, ngettext, pgettext
 from .runner import Step, rpm_major, zypper_subcommand
 
@@ -1171,6 +1171,11 @@ class TxQueue(QObject):
         have = _have([a.target for a in plain])
         return [a for a in plain if a.target in have]
 
+    def web_files(self):
+        """[(the file, the folder where it is kept once it is installed)] of the programs from the web (webkeep.py)."""
+        files = [(a.target, a.opts.get("move_to") or a.opts.get("copy_to")) for a in self.of("install")]
+        return [f for f in files if f[1]]
+
     def unsigned_files(self):
         """The files the queue installs without a signature (--allow-unsigned-rpm): bridges and files accepted
         as they are."""
@@ -1250,6 +1255,7 @@ class TxQueue(QObject):
             step(acts, "zypper", ["-n", *pkg])
             for st in out[-2:] if pkg[0] == "update" else ():
                 st.keep_auto = True
+        out += webkeep.steps(self.web_files())
         lock_steps("lock", "addlock", later)
         for kind, sub in (("locale-add", "addlocale"), ("locale-remove", "removelocale")):
             acts = self.of(kind)

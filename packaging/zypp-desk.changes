@@ -1,4 +1,36 @@
 -------------------------------------------------------------------
+Mon Dec 28 18:45:22 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.5.1: an update no longer takes your own programs away unannounced
+  * openSUSE keeps a list of the packages it has retired, and "zypper
+    dup" removes them when no repository has them any more. It looks
+    only at the name, so a program installed from its website went
+    too if openSUSE once had a package of the same name (Bitwarden)
+  * Zypp Desk now works it out before the update, says so in the
+    window, and keeps your programs that did not come from openSUSE
+    and the apps you protected: they are locked while the dup runs
+    and unlocked right after it. Untick the box to let yours go. It
+    asks about a program once; the next updates keep it too
+  * A program of yours that does not work with the new packages
+    cannot be kept: the window says that it goes, and why
+  * The programs from the web that are installed are now always in a
+    zypper repository too, "Programs from the web", with the very
+    file of each one, so that no update takes them away, also with
+    zypper in a terminal. It is added with the first program that is
+    installed, or at the end of the next whole update. Your folder is
+    not used as it is: with other versions in it, "zypper dup" would
+    go back to one of them, or fail
+  * It looks again when the dup's turn comes, since the lists that the
+    update itself has just downloaded may have retired one more
+  * The packages openSUSE has retired are named among the ones that
+    are removed. Before, they were not counted
+  * Also when updating in parts, after a simulation, on another
+    computer, in the window of the dup with options (which only says
+    what stays) and in the move to a new Leap
+  * Expert simulates "zypper dup" before it asks, as it does with
+    "remove"
+
+-------------------------------------------------------------------
 Sun Dec 27 17:56:04 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.5.0: install or remove several programs at once, in plain sight

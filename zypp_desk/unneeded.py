@@ -49,6 +49,7 @@ import time
 
 from . import backend, host, protect
 from .i18n import _, ngettext, pgettext
+from .settings import temp_locks_here
 
 AUTO_FILE = "/var/lib/zypp/AutoInstalled"
 REPOS_DIR = "/etc/zypp/repos.d"
@@ -102,8 +103,17 @@ def _solv():
 
 def promised(settings):
     """The packages kept during an update to be removed when it ends (settings["temp_locks"], remove_after)."""
-    return [r["spec"] for r in (settings or {}).get("temp_locks") or []
-            if isinstance(r, dict) and r.get("remove_after") and r.get("spec")]
+    return [r["spec"] for r in temp_locks_here(settings) if r.get("remove_after") and r.get("spec")]
+
+
+def held(settings):
+    """What is locked only so that the dup does not take it away (retired.py): it is unlocked afterwards, and stays."""
+    return [r["spec"] for r in temp_locks_here(settings) if r.get("held") and r.get("spec")]
+
+
+def to_unlock(settings):
+    """The locks of Zypp Desk that must not outlive the update they were put for."""
+    return list(dict.fromkeys(promised(settings) + held(settings)))
 
 
 def _never(name):
@@ -121,15 +131,36 @@ def _user_locked(name, locks, settings):
     return False
 
 
+def whole_lock(lk):
+    """A lock on the package whatever its version and repository. One on some versions, or on one repository, does not
+    keep what is installed: zypper may still remove it."""
+    return lk.get("type", "package") == "package" and not lk.get("range") and not lk.get("repo")
+
+
 def locked_solvables(pool, locks):
-    """The solvables of the pool that the package locks hold."""
-    pats = [lk.get("name") or "" for lk in locks or [] if lk.get("type", "package") == "package" and lk.get("name")]
-    if not pats:
-        return []
+    """The solvables of the pool that the package locks hold: for a lock on some versions or on one repository, only
+    those."""
+    locks = [lk for lk in locks or [] if lk.get("type", "package") == "package" and lk.get("name")]
+    pats = [lk["name"] for lk in locks if whole_lock(lk)]
     exact = {p for p in pats if not any(c in p for c in "*?[")}
     globs = [p for p in pats if p not in exact]
-    return [s for s in pool.solvables_iter()
-            if s.name in exact or any(fnmatch.fnmatchcase(s.name, p) for p in globs)]
+    out = [s for s in pool.solvables_iter()
+           if s.name in exact or any(fnmatch.fnmatchcase(s.name, p) for p in globs)] if pats else []
+    for lk in [lk for lk in locks if not whole_lock(lk)]:
+        out += [s for s in pool.solvables_iter() if fnmatch.fnmatchcase(s.name, lk["name"])
+                and (not lk.get("repo") or s.repo.name == lk["repo"]) and in_range(pool, s, lk.get("range") or "")]
+    return out
+
+
+def in_range(pool, s, rng):
+    """Whether a package is in a lock's range ('> 1', as backend.locks() gives it); '': any version is."""
+    import solv
+    op, _sep, limit = rng.partition(" ")
+    if not limit:
+        return True
+    rel = {"=": solv.REL_EQ, "==": solv.REL_EQ, "!=": solv.REL_LT | solv.REL_GT, "<": solv.REL_LT, ">": solv.REL_GT,
+           "<=": solv.REL_LT | solv.REL_EQ, ">=": solv.REL_GT | solv.REL_EQ}.get(op)
+    return rel is None or s.matchesdep(solv.SOLVABLE_PROVIDES, pool.Dep(s.name).Rel(rel, pool.Dep(limit)))
 
 
 # ------------------------------------------------------------------ an old library in no repository
@@ -307,15 +338,15 @@ def plan(settings, only_promised=False, unneeded=None, auto=None, locks=None, so
     the end, remove what is no longer needed" is off). The other arguments are for the tests: unneeded (names),
     auto (names), locks (backend.locks()), solv and pool ((pool, system)), orphans (names in no repository)."""
     settings = settings or {}
-    unlock = list(dict.fromkeys(promised(settings)))
+    unlock, mine = to_unlock(settings), list(dict.fromkeys(promised(settings)))
     if solv is None:
         solv = _solv()
     if only_promised:
-        cands = list(unlock)
+        cands = list(mine)
     else:
         if unneeded is None:
             unneeded = zypper_unneeded()
-        cands = list(dict.fromkeys(list(unneeded) + list(settings.get("auto_deps") or []) + unlock))
+        cands = list(dict.fromkeys(list(unneeded) + list(settings.get("auto_deps") or []) + mine))
     if auto is None:
         auto = autoinstalled()
     old = []
@@ -380,7 +411,7 @@ def plan(settings, only_promised=False, unneeded=None, auto=None, locks=None, so
         else:
             kept.append(dict(name=n, why=_("it cannot go together with the others")))
     if final and not only_promised:  # and what only they needed, all the layers at once
-        deps = set(auto) | set(settings.get("auto_deps") or []) | set(unlock) | set(old)
+        deps = set(auto) | set(settings.get("auto_deps") or []) | set(mine) | set(old)
         extra = _closure(solv, pool, system, final, deps, blocked)
         if extra:
             trial = final | set(extra)
@@ -570,7 +601,8 @@ def forget(settings, removed=(), unlocked=()):
     remembered locks (saved)."""
     removed, unlocked = set(removed), set(unlocked)
     deps = [n for n in settings.get("auto_deps") or [] if n not in removed]
-    locks = [r for r in settings.get("temp_locks") or [] if not (isinstance(r, dict) and r.get("spec") in unlocked)]
+    gone = [r for r in temp_locks_here(settings) if r.get("spec") in unlocked]
+    locks = [r for r in settings.get("temp_locks") or [] if r not in gone]
     changed = False
     if deps != list(settings.get("auto_deps") or []):
         settings["auto_deps"] = deps

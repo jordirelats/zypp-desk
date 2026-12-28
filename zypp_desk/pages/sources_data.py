@@ -12,7 +12,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-from .. import backend, repoprio
+from .. import backend, repoprio, webkeep
 from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, PURPLE
 
@@ -184,7 +184,7 @@ def local_packages(repos, installed):
     if not installed:
         return out
     for r in repos:
-        if r.get("type") != "plaindir" or not (r.get("url") or "").startswith("dir:"):
+        if r.get("type") != "plaindir" or not (r.get("url") or "").startswith("dir:") or webkeep.is_ours(r["url"]):
             continue
         for name, _ed, _arch in packages_of(r, installed) or []:
             out.setdefault(name, folder_path(r))

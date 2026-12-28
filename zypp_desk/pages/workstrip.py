@@ -33,7 +33,7 @@ from PySide6.QtCore import QLocale, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from .. import APP_ID, adminsession, backend, host, routine, updatejob
+from .. import APP_ID, adminsession, backend, host, retired, routine, updatejob
 from ..asking import duration  # noqa: F401 - also for finished.py
 from ..i18n import _, dots, ngettext, pgettext
 from ..runner import Step, zypper_subcommand
@@ -1456,17 +1456,20 @@ class WorkStrip(QFrame):
                     else:
                         ph.doing = ph.widest = pgettext("phase box", "looking…")
                 elif ks and cur in ks:
-                    pos = ks.index(cur)
-                    f, shown = self.meter.fraction(), self.meter.shown_fraction()
+                    # the lock around the dup (retired.py) is not a piece of its own: it is over in a moment
+                    lock = retired.is_ours(steps[cur])
+                    ks = [k for k in ks if not retired.is_ours(steps[k])] or [cur]
+                    pos = sum(1 for k in ks if k < cur)
+                    f, shown = (0.0, 0.0) if lock else (self.meter.fraction(), self.meter.shown_fraction())
                     if shown is not None:
                         ph.frac = (pos + shown) / len(ks)
                     if f is not None:
                         ph.overall = (pos + f) / len(ks)
                         self._last_frac[j] = max(ph.overall, self._last_frac.get(j, 0.0))
-                    ph.count = self.meter.count()
+                    ph.count = "" if lock else self.meter.count()
                     if self._waits_for_password(cur):
                         ph.doing = ph.widest = pgettext("phase box", "waiting…")
-                    else:
+                    elif not lock:
                         ph.doing, ph.widest = self.meter.doing(), self.meter.widest()
                     part = getattr(steps[cur], "part", None)  # one box for many parts: which one it is at
                     if part and len(ks) > 1:

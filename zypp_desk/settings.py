@@ -30,8 +30,12 @@ DEFAULTS = {
     "update_reminder_at": 0,
     # why: "big" (a big update, Remind me tomorrow) or "problems" (an update with problems): the reminder's words
     "update_reminder_reason": "",
-    # the locks a "leave these as they are" made in the problem window ({spec, type, repo, added, tw}): Locks says so
+    # the locks a "leave these as they are" made in the problem window ({spec, type, repo, added, tw}): Locks says so.
+    # held: put only while an update runs (retired.py). host: the other computer where it was put (temp_locks_here)
     "temp_locks": [],
+    # programs of yours that an update asked about, because openSUSE has retired a package of the same name, and that you
+    # kept (retired.py): the next updates keep them without asking
+    "kept_retired": [],
     # at the end of an update (the routine, "Update in parts"), remove the packages that came in as a dependency
     # and that nothing needs any more (unneeded.py; Edit the routine…)
     "clean_unneeded": True,
@@ -97,3 +101,12 @@ class Settings(dict):
             except OSError:
                 pass
             raise
+
+
+def temp_locks_here(settings):
+    """The locks that Zypp Desk remembers (settings["temp_locks"]) on the computer this window looks after: the settings
+    are the same ones when it looks after another computer, and a lock put there is not here."""
+    from . import host
+    here = (host.target() or {}).get("dest") or ""
+    return [r for r in (settings or {}).get("temp_locks") or []
+            if isinstance(r, dict) and (r.get("host") or "") == here]

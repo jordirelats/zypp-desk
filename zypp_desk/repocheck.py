@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import VERSION, host
+from . import VERSION, host, webkeep
 from .i18n import _, ngettext
 
 TIMEOUT = 15
@@ -163,7 +163,7 @@ def _check_folder(path, plain):
         n = _rpm_files(p)
     except OSError as e:
         return _result("fail", _("the folder cannot be read"), f"{p}\n→ {e}")
-    if not n:
+    if not n and not webkeep.is_ours(str(p)):  # (ours may be empty: its programs were removed)
         return _result("fail", _("the folder has no packages"), str(p))
     return _result("ok", ngettext("works · {n} package", "works · {n} packages", n).format(n=n), str(p))
 

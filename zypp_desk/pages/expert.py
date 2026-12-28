@@ -68,8 +68,9 @@ QUEUE_CARRIES = {
     "modifyrepo": {"--name", "--enable", "--disable", "--refresh", "--no-refresh", "--priority", "--keep-packages",
                    "--no-keep-packages", "-r", "-R"},
 }
-# Simulated before the question: they may remove packages that were not named (see the module's docstring).
-SIMULATE_FIRST = {"remove", "verify"}
+# Simulated before the question: they may remove packages that were not named (see the module's docstring; a dup, also
+# the programs whose names openSUSE has retired: retired.py).
+SIMULATE_FIRST = {"remove", "verify", "dist-upgrade"}
 # The kinds a package name may be written with ('pattern:kde') and the version operators ('vlc>=3', 'vlc=3.0').
 _KINDS = ("package", "patch", "pattern", "product", "srcpackage", "application")
 _VERSION_OP = re.compile(r"\s*(<=|>=|=|<|>).*$")
@@ -1196,6 +1197,12 @@ class ExpertPage(Page):
                     head = ngettext("{n} package you did not choose would be removed too",
                                     "{n} packages you did not choose would be removed too", n).format(n=n)
                     yes = ngettext("Yes, remove it too", "Yes, remove these {n} too", n).format(n=n)
+                elif cmd.name == "dist-upgrade":
+                    text = _("With this upgrade, zypper would remove: {names}. Nothing has been removed yet. Some may be "
+                             "programs of yours: openSUSE has a list of names it has retired, and the upgrade takes them "
+                             "away wherever they came from. The Updates page keeps the ones that did not come from "
+                             "openSUSE.").format(names=names)
+                    head = ngettext("{n} package would be removed", "{n} packages would be removed", n).format(n=n)
                 else:
                     text = _("To fix the dependencies, zypper would remove: {names}. Nothing has been removed yet. "
                              "Make sure you do not use them.").format(names=names)

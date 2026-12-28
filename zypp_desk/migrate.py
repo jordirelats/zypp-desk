@@ -56,7 +56,7 @@ import urllib.parse
 from collections import Counter
 from pathlib import Path
 
-from . import VERSION, appicons, backend, cleandeps, flatpak, host, keys, websources, yumrepos, zyppconf
+from . import VERSION, appicons, backend, cleandeps, flatpak, host, keys, webkeep, websources, yumrepos, zyppconf
 from .i18n import _, ngettext, pgettext
 
 FORMAT = "zypp-desk-migration"
@@ -525,6 +525,8 @@ def collect(settings=None, home=None):
                  "gpg": gpg_mode(raw.get(r["alias"], {})), "keys": []}
         if r.get("type") == "plaindir" or url.startswith(("dir:", "file:")):
             local_aliases.add(r["alias"])
+            if webkeep.is_ours(url):  # Zypp Desk adds its own on the other computer when it is needed
+                continue
             path = urllib.parse.unquote(url.split(":", 1)[1]) if ":" in url else url
             try:
                 folder = home_relative(path, home, realpath)

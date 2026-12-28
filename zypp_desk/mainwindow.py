@@ -14,9 +14,9 @@ from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import (APP_NAME, VERSION, adminsession, appicons, backend, finished, host, operations, pkagent, protect,
-               question, report, repostate, websources)
-from .i18n import _, ngettext
+from . import (APP_NAME, VERSION, adminsession, appicons, backend, finished, host, operations, pkagent, protect, retired,
+               question, report, repostate, webkeep, websources)
+from .i18n import _, ngettext, pgettext
 from .pages.adminband import AdminBand
 from .pages.apps import AppsPage
 from .pages.computer import ComputerPage
@@ -661,7 +661,7 @@ class MainWindow(QMainWindow):
         self.update_status()
         run_async(appicons.load_catalog, on_done=self._catalog_loaded)
         self._refresh_pkgs()  # (update_status already started it: then nothing more)
-        run_async(websources.clean_downloads, on_done=lambda _r, _e: None)
+        run_async(websources.clean_downloads, on_done=lambda _r, _e: self._keep_web())
         self.go("home")
         # at the start the keyboard is in the search of "What do you want to do?" (it says "type a few letters")
         home_field = getattr(self.pages["home"], "search", None)
@@ -1118,6 +1118,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, APP_NAME, _("Wait until the current command finishes."))
             return False
         self._job_add(steps, title)
+        webkeep.make_ready(steps)
         self._terminal_used = True
         # zypper's output goes to the terminal: it shows (also when you hid it before; the setting stays as it
         # is); a run whose output is only read by the window shows it only when the setting says so
@@ -1217,6 +1218,8 @@ class MainWindow(QMainWindow):
             self._job.run_ended(ok, bool(self.runner.stopped))
         if self._op is not None:
             op, self._op = self._op, None
+            if any(retired.is_ours(s) for s in self.runner.steps):  # the lock around the dup, as it was in the end
+                op["commands"] = [s.display() for s in self.runner.steps if not (retired.is_ours(s) and s.idle)]
             outcome = "done" if ok else ("stopped" if self.runner.stopped else "failed")
             self._recording += 1  # the list after it is also the next run's "before"
             stamp = operations.rpmdb_stamp()
@@ -1231,8 +1234,14 @@ class MainWindow(QMainWindow):
         cb, self._on_done = self._on_done, None
         if cb:
             cb(ok)
+        if operations.changes_packages(self.runner.steps):
+            self._keep_web()
         self.update_status()
         self._job_kick()
+
+    def _keep_web(self):
+        """The repository of the programs from the web has what is installed now (webkeep.py)."""
+        run_async(webkeep.sync, dict(self.settings), on_done=lambda _r, _e: None)
 
     def _refresh_pkgs(self):
         """Read the installed packages again, in a thread (one reading at a time)."""
@@ -1778,6 +1787,9 @@ class MainWindow(QMainWindow):
         acts = self.queue.actions
         n = len(acts)
         items = question_items(self.queue.words(), self.icon_catalog)
+        if webkeep.adds(webkeep.steps(self.queue.web_files())):
+            items.append(("folder", pgettext("change", "Add the repository “{name}”").format(name=webkeep.name()),
+                          webkeep.words()[1]))
         extra = []
         if changed == "simulation":
             extra.append(question.box("info", _("Something was prepared or taken out after the simulation: this is "

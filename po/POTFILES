@@ -101,6 +101,7 @@ zypp_desk/repocontents.py
 zypp_desk/repoprio.py
 zypp_desk/report.py
 zypp_desk/repostate.py
+zypp_desk/retired.py
 zypp_desk/routine.py
 zypp_desk/rpmwrite.py
 zypp_desk/runner.py
@@ -121,6 +122,7 @@ zypp_desk/ui.py
 zypp_desk/unneeded.py
 zypp_desk/updatejob.py
 zypp_desk/webapps.py
+zypp_desk/webkeep.py
 zypp_desk/webrepos.py
 zypp_desk/websources.py
 zypp_desk/wheelguard.py

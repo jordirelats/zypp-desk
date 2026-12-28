@@ -29,8 +29,9 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFoc
                                QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
                                QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import (adminsession, appicons, asking, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast, heaps,
-               host, mirrors, problemgroups, question, repostate, routine, unneeded, updatejob, websources, zyppconf)
+from .. import (adminsession, appicons, asking, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast,
+                heaps, host, mirrors, problemgroups, question, repostate, retired, routine, unneeded, updatejob,
+                webkeep, websources, zyppconf)
 from ..i18n import _, dots, ngettext, pgettext
 from ..txqueue import Action
 from ..runner import PKEXEC_CANCELLED, Step, helper_version
@@ -348,7 +349,8 @@ def _copy(st):
         return new
     new = Step(st.program, list(st.args), cond=st.cond, root=st.root, lang=st.lang, capture=st.capture,
                strict=st.strict, shown=st.shown)
-    for attr in ("band_title", "band_cmd", "extra", "phase", "trust", "optional", "notice_name", "part"):
+    for attr in ("band_title", "band_cmd", "extra", "phase", "trust", "optional", "notice_name", "part", "web_keep", "holds",
+                 "releases", "option", "with_next", "idle", "cond_alone"):
         if hasattr(st, attr):
             setattr(new, attr, getattr(st, attr))
     return new
@@ -513,15 +515,27 @@ def dup_question(parent, res, steps, facts):
     """The question before a real 'zypper dup'. steps: dict(now, download, parts=[Step…] (the parts and the final
     dup), free=[Step…], after=[Step…] (what runs after the update when it is the routine's: the rest of the
     routine and what is ticked that it does not update), what=[str] (those ticked ones in words), before=[Step…]
-    (what "now" runs first: on Leap the patches)): the commands each answer runs; facts: dup_facts() (with the plan
+    (what "now" runs first: on Leap the patches), hold=[names] (locked while the dup runs: retired.py), stale=[names]
+    (the locks that an update cut short left behind), stays=[names]
+    (of those, what it would have taken away), safe=[names] (the same, of the apps you protected)): the commands each answer runs; facts: dup_facts() (with the plan
     that heaps.review() checked). Returns a question.Question
     whose exec() gives 'now', 'download', 'parts', 'free', 'remind', 'history', 'no' or None; its .kind is 'D' (the usual one), 'G' (big, or a brand-new Tumbleweed) or 'H' (it
     does not fit on the disk with room to spare: in parts, or not at all)."""
     space = facts.get("space")
     download = _download(res)
     after = [st.display() for st in steps.get("after") or []]
-    now = [st.display() for st in steps.get("before") or []] + [steps["now"].display()]  # "Update everything now"
+    hold, stale = steps.get("hold") or [], steps.get("stale") or []
+    now = [st.display() for st in list(steps.get("before") or [])  # "Update everything now"
+           + retired.hold([_copy(steps["now"])], hold, stale=stale)]
     then = [extras_item(steps["what"])] if steps.get("what") else []
+    if steps.get("stays"):
+        from .plan import stays_words
+        title, text = stays_words(steps["stays"])
+        then.append(question.box("info", text, title))
+    if steps.get("safe"):
+        from .plan import _names
+        then.append(question.box("info", ngettext("You protected {names}: it stays.", "You protected {names}: they stay.",
+                                                  len(steps["safe"])).format(names=_names(steps["safe"]))))
     big = _changes(res) >= BIG_CHANGES or download >= BIG_DOWNLOAD
     tw = facts.get("tw_hours")
     fresh = tw is not None and tw < FRESH_TW_HOURS
@@ -589,7 +603,8 @@ def dup_question(parent, res, steps, facts):
                  change_summary(res)] + then
         cmds = []
         if feasible:
-            cmds.append((_("Yes, update in parts:"), [st.display() for st in steps["parts"]] + after))
+            cmds.append((_("Yes, update in parts:"), [
+                st.display() for st in retired.hold([_copy(st) for st in steps["parts"]], hold, stale=stale)] + after))
         if tight:
             cmds.append((_("Update everything anyway:"), now + after))
         if steps.get("free"):
@@ -706,13 +721,15 @@ def routine_question(parent, info, usual, parts, cleaning, system=None):
 
 
 # ------------------------------------------------------------------ a new Leap version
-def move_facts(found):
+def move_facts(found, settings=None):
     """What the question about moving to a new Leap needs (in a thread: files, rpm, statvfs): dict(fixed
     (distro.repos_fixed_to: repositories that would stay on the old version), helper (the installed helper's
-    version), power (power_state()), snapshots (snapper takes one before))."""
-    facts = dict(fixed=[], helper=None, power=(None, None), snapshots=False)
+    version), power (power_state()), snapshots (snapper takes one before), keep (retired.installed_risk: programs of
+    yours that openSUSE has retired by name, looked at again with the lists of the new version))."""
+    facts = dict(fixed=[], helper=None, power=(None, None), snapshots=False, keep=[])
     for key, fn in (("fixed", lambda: distro.repos_fixed_to(found["current"])), ("helper", helper_version),
-                    ("power", power_state), ("snapshots", diskspace.snapshots_in_use)):
+                    ("power", power_state), ("snapshots", diskspace.snapshots_in_use),
+                    ("keep", lambda: retired.installed_risk(settings))):
         try:
             facts[key] = fn()
         except Exception:  # the question still comes, without that line
@@ -746,6 +763,13 @@ def move_question(parent, found, facts):
                         "before it installs anything. Your Leap {old} does not change until then.").format(
                           new=new, old=old)),
     ]
+    items.append(question.item(
+        "object-locked|security-high", _("Your own programs stay"),
+        (ngettext("{names} did not come from openSUSE, which has retired a package of the same name: zypper would take it "
+                  "away.", "{names} did not come from openSUSE, which has retired packages of the same names: zypper would "
+                  "take them away.", len(facts["keep"])).format(names=join_list([x[0] for x in facts["keep"]])) + " "
+         if facts.get("keep") else "")
+        + _("What did not come from openSUSE is locked during the move, when only its name would take it away.")))
     fixed = facts.get("fixed") or []
     if fixed:
         names = [f"{name} ({url})" for _alias, name, url in fixed]
@@ -1113,6 +1137,8 @@ class UpdatesPage(Page):
     # again when the ticks change it)}; the Home page shows the same numbers
     counted = Signal(object)
 
+    _unlocking = False  # the lock put for an update that did not run is being taken away
+
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
         lay = QVBoxLayout(self)
@@ -1307,6 +1333,9 @@ class UpdatesPage(Page):
         self.show_routine()
         ctx.runner.step_finished.connect(self._step_finished)
         ctx.runner.step_started.connect(self._forget_no)
+        ctx.runner.step_started.connect(self._step_started)
+        if hasattr(ctx.runner, "command_started"):
+            ctx.runner.command_started.connect(lambda i: self._step_started(i, prepared=True))
         ctx.runner.finished.connect(self._any_run_finished)
         # which openSUSE: on another computer it is read over ssh, in a thread; then the words, the routine and,
         # on Leap, whether a newer Leap is out
@@ -1391,7 +1420,7 @@ class UpdatesPage(Page):
             self._routine_say(_("Wait until the current command finishes."))
             return
         self.leap_btn.setEnabled(False)  # one question at a time
-        run_async(move_facts, found, on_done=lambda facts, err: self._move_asked(found, facts or {}))
+        run_async(move_facts, found, dict(self.ctx.settings), on_done=lambda facts, err: self._move_asked(found, facts or {}))
 
     def _move_asked(self, found, facts):
         self.leap_btn.setEnabled(True)
@@ -1406,8 +1435,9 @@ class UpdatesPage(Page):
             return
         new = found["version"]
         self._routine_say("")
-        self.ctx.run(distro.move_steps(new), _("Move to Leap {version}").format(version=new),
-                     on_done=lambda ok: self._moved(new, ok))
+        steps = distro.move_steps(new)  # a dup too: what is yours stays when the new Leap has retired its name
+        steps = self._with_lock(steps, None, [x[0] for x in facts.get("keep") or []], steps[-1].args)
+        self.ctx.run(steps, _("Move to Leap {version}").format(version=new), on_done=lambda ok: self._moved(new, ok))
 
     def _moved(self, new, ok):
         if ok:
@@ -1417,6 +1447,7 @@ class UpdatesPage(Page):
             self._routine_say(_("The move to Leap {version} stopped: look at the terminal. If it stopped after the "
                                 "first command, refresh the repositories before you update as usual.").format(
                 version=new))
+        QTimer.singleShot(0, self._unlock_left if ok else lambda: self._unlock_kept(unneeded.held(self.ctx.settings)))
         distro.reset()  # /etc/os-release says the new version now
         self._leap_asked = False
         self._new_leap_found = None
@@ -1659,14 +1690,20 @@ class UpdatesPage(Page):
     @staticmethod
     def _figures_and_room(job, settings, sim=None):
         """(the figures, the room on the disk for them or None), in a thread. sim: zypper's own simulation, whose
-        figures count."""
+        figures count. The job also gets what is yours and the update could take away (job.keep)."""
         kind, names, args = job.question()
         try:
             facts = forecast.figures(kind, names, args, settings, None, job.clean)
         except Exception:  # noqa: BLE001 - the window comes without them
             facts = None
+        job.keep, job.let_go = retired.risk(facts, settings, args) if kind == "dup" else [], set()
+        job.stale = unneeded.held(settings)
+        try:
+            job.keep_web(job.whole and webkeep.wanted(settings))
+        except Exception:  # noqa: BLE001 - next time
+            pass
         if sim is not None:
-            facts = updatejob.from_simulation(sim, facts)
+            facts = updatejob.from_simulation(sim, facts, job.keep)
         room = None
         if job.whole and job.names is None:
             try:
@@ -1728,6 +1765,8 @@ class UpdatesPage(Page):
         try:
             dlg = plan.PlanDialog(parent or self, plan.update_plan(job, simulated), simulated)
             key, parts = dlg.exec(), dlg.pick
+            if not dlg.keep:  # you said that what openSUSE has retired may go, also yours
+                job.let_them_go()
             dlg.deleteLater()
         finally:
             self._dup_asking = False
@@ -1786,11 +1825,8 @@ class UpdatesPage(Page):
             self._routine_say(why)
             return
         res = parse_dry_run(st.output, source=flow_texts()["source"])
-        view = getattr(getattr(self.ctx, "terminal", None), "view", None)
-        if view is not None:
-            for line in summary_lines(res):
-                view.note(line, "error" if res["problems"] and line.startswith(_("Problem: {text}").split("{")[0])
-                          else "ok")
+        if res["problems"]:  # (else when what stays is known: _simulation_ready)
+            self._say_summary(res)
         items = self._solvable(res) if res["problems"] else []
         if res["problems"]:
             self._simulation_over()
@@ -1812,9 +1848,23 @@ class UpdatesPage(Page):
         self._job_async(self._figures_and_room, job, dict(self.ctx.settings), res,
                         on_done=lambda found, err: self._simulation_ready(job, res, found if not err else None))
 
+    def _say_summary(self, res, held=()):
+        """zypper's simulation in a few lines, in the terminal. held: the programs of yours that it would have taken away
+        and that are kept (retired.py): zypper simulated without the lock."""
+        view = getattr(getattr(self.ctx, "terminal", None), "view", None)
+        if view is None:
+            return
+        left = retired.without(res, held)
+        for line in summary_lines(left):
+            view.note(line, "error" if res["problems"] and line.startswith(_("Problem: {text}").split("{")[0]) else "ok")
+        if left is not res:
+            gone = {x["name"] for x in res["groups"].get("to-remove") or []}
+            view.note(retired.stays_text([n for n in held if n in gone]), "info")
+
     def _simulation_ready(self, job, res, found):
         self._simulation_over()
         self._set_working_out(False)
+        self._say_summary(res, job.held)
         if self._ticks_moved:  # ticked or unticked while it simulated: the window is about what is ticked now
             now = self.make_job()
             if now.rows and now.names != job.names:
@@ -1822,7 +1872,7 @@ class UpdatesPage(Page):
                 self.open_plan(simulated=True, late=True, pick=job.pick)
                 return
             if now.rows:  # only what zypper does not simulate (a Flatpak app, a program from the web): its answer holds
-                now.pick, now.late, now.asked = job.pick, job.late, job.asked
+                now.pick, now.late, now.asked, now.keep = job.pick, job.late, job.asked, job.keep
                 job = now
         job.facts, job.room = found or (updatejob.from_simulation(res), None)
         self._show_plan(job, simulated=True)
@@ -1897,12 +1947,33 @@ class UpdatesPage(Page):
         return ngettext("Updating the ticked one", "Updating the {n} ticked", len(job.rows)).format(n=_n(len(job.rows)))
 
     def _start_job(self, job, refreshed=False):
-        steps = job.run_steps(refreshed)
+        steps = job.run_steps(refreshed, hold=False)
         # the servers tested before the first step that downloads (Settings › Downloads), when it downloads enough
         size = (job.facts or {}).get("download")
         if job.names is None or len(job.names) >= mirrors.QUEUE_NAMES or (size or 0) >= WORTH_TESTING:
             steps = mirrors.insert(steps, self.ctx.settings, None, _("before the update"))
-        self._start_steps(steps, job, self._job_words(job))
+        if job.names is None:  # what it has asked about, and you keep: it does not ask again
+            retired.remember(self.ctx.settings, [n for n in retired.choice(job.facts, job.keep) if n not in job.let_go])
+        gone = {x[0] for x in retired.going(job.facts, job.keep)}
+        note = retired.beforehand(steps, [n for n in job.held if n in gone])
+        if note:
+            self.ctx.terminal.view.note(note, "info")
+        self._start_steps(self._with_lock(steps, job), job, self._job_words(job))
+
+    def _with_lock(self, steps, job, held=None, args=None, fresh=False):
+        """The steps with the lock that keeps what is yours while the dup runs (retired.hold). job: the UpdateJob, or None
+        for the dup window (held and args are its own)."""
+        look = None
+        if job is None or job.names is None:
+            settings = dict(self.ctx.settings)
+            args = job.question()[2] if job is not None else [a for a in args or () if a.startswith("-")]
+            # On another computer that asks for the password every time, a step prepared when its turn comes would ask
+            # once more in the middle of the update: there, only what the window said.
+            if not host.is_remote() or getattr(self.ctx.runner, "_session_there", lambda: False)():
+                def look():
+                    rows = retired.look_again(settings, args, job.let_go if job is not None else ())
+                    return rows, retired.locked_by_you(settings, job.held if job is not None else held or [])
+        return retired.hold(steps, job.held if job is not None else held, look, unneeded.held(self.ctx.settings), fresh)
 
     def _start_steps(self, steps, job, title, on_done=None, before=()):
         """Run these steps as the job (the whole update, the ticked ones, an update in parts), with the boxes of the
@@ -1994,7 +2065,19 @@ class UpdatesPage(Page):
                 strip.end()
         self._plan_labels()
 
+    def _step_started(self, i, prepared=False):
+        steps = getattr(self.ctx.runner, "steps", None) or []
+        if 0 <= i < len(steps) and (prepared or steps[i].prepare is None):
+            retired.step_starts(self.ctx.settings, steps[i])
+
     def _step_finished(self, i, code):
+        steps = getattr(self.ctx.runner, "steps", None) or []
+        if 0 <= i < len(steps) and steps[i].state != "skipped":  # also of the dup window, whose run is not the routine's
+            freed = retired.step_done(self.ctx.settings, steps[i], code)
+            if self._job is not None:
+                self._job.let_go.update(freed)
+            if code == 0 and getattr(steps[i], "holds", None):
+                self.ctx.terminal.view.note(retired.said(steps[i]), "info")
         if not self._running or self._cleaning or self._webbing or i >= len(self.run_steps):
             return
         st = self.run_steps[i]
@@ -2054,7 +2137,8 @@ class UpdatesPage(Page):
                             if getattr(st, "extra", False) and st.state == "failed"]
             web, self._run_web = self._run_web, []
             if web and ok and not runner_stopped:  # after an update that failed, nothing else is started
-                self._web_start(web)
+                # a lock that could not be taken away after the dup would stop the new version of that very program
+                self._unlock_left(lambda: self._web_start(web))
                 return
         elif stage == "web":
             self._webbing = False
@@ -2065,7 +2149,7 @@ class UpdatesPage(Page):
         if stage != "clean":
             # after an update that went well, the removal; after one that failed or was stopped, only the packages kept
             # for it are unlocked (a lock must not stay forgotten)
-            if ok and not stopped and self._clean_wanted() or unneeded.promised(self.ctx.settings):
+            if ok and not stopped and self._clean_wanted() or unneeded.to_unlock(self.ctx.settings):
                 self._clean_start(ok and not stopped, stopped, lambda: self._routine_done(ok, "clean"))
                 return
         job = self._job
@@ -2152,8 +2236,7 @@ class UpdatesPage(Page):
         self._clean_said, self._clean_then = "", then
         self._plan_labels()
         if not ok:
-            p = dict(remove=[], kept=[], unlock=list(dict.fromkeys(unneeded.promised(self.ctx.settings))),
-                     how="together")
+            p = dict(remove=[], kept=[], unlock=unneeded.to_unlock(self.ctx.settings), how="together")
             QTimer.singleShot(0, lambda: self._clean_planned(ok, p, None))
             return
         self._hold_window(True)
@@ -2167,8 +2250,7 @@ class UpdatesPage(Page):
             self._hold_window(False)
             if self._stopped_between:  # only what was kept for the update is unlocked, as after a run that was stopped
                 ok, err = False, None
-                p = dict(remove=[], kept=[], unlock=list(dict.fromkeys(unneeded.promised(self.ctx.settings))),
-                         how="together")
+                p = dict(remove=[], kept=[], unlock=unneeded.to_unlock(self.ctx.settings), how="together")
                 view.note(_("Stopped as you asked: what is no longer needed stays."), "info")
         if err is not None or p is None:
             text = _("Zypp Desk could not look at what is no longer needed: {error}").format(error=err)
@@ -2259,7 +2341,8 @@ class UpdatesPage(Page):
     def _routine_problem(self, i, web, reboot):
         st, upd = self.run_steps[i], self._job
         args, _lic = routine.dup_arguments(st)
-        rest = [_copy(x) for x in self.run_steps[i:]]
+        rest = [_copy(x) for x in retired.bare(self.run_steps[i:])  # (the lock is put again: _routine_resume)
+                if not (hasattr(x, "web_keep") and x.state == "done")]  # (the repository is added once)
         rest[0].cond = "always"  # the first step of the run that goes on
         job = dict(args=tuple(args), say=self._routine_say, rest=rest, web=web, reboot=reboot, resolved=False, upd=upd,
                    apply_label=_("Do it now and carry on with the routine"),
@@ -2288,7 +2371,7 @@ class UpdatesPage(Page):
         stopped, in a new run; the boxes of the band go on from there."""
         self._dup_asking = False
         self._routine_say(job.get("auto_note") or "")
-        self.run_steps = list(job["rest"])
+        self.run_steps = self._with_lock(job["rest"], job["upd"], fresh=True)
         self._run_web = list(job["web"])
         self._reboot_needed = job["reboot"]
         if not self.ctx.run(self.run_steps, self._job_words(job["upd"]), on_done=self._routine_done):
@@ -2302,6 +2385,7 @@ class UpdatesPage(Page):
         said = self.result_lbl.text()
         self._end_job()
         self._routine_say(said, problem=not job.get("other"))
+        QTimer.singleShot(0, lambda: self._unlock_kept(unneeded.to_unlock(self.ctx.settings)))  # put for the dup
         self._after_change()  # the refresh before it, and maybe a chosen solution, changed what there is
 
     # ------------------------------------------------ in parts
@@ -2451,6 +2535,8 @@ class UpdatesPage(Page):
         # the servers tested before the first step that downloads (Settings › Downloads)
         chain = mirrors.insert(chain, self.ctx.settings, None,  # every repository: the list may be old
                                _("before “Update in parts”") if parts else _("before the update"))
+        # what is yours stays when openSUSE has retired its name
+        chain = self._with_lock(chain, job.get("upd"), self._held(job), job.get("args"))
         job["say"]("")  # "Looking at the free space…" and the like are over: the terminal says what runs
 
         def done(ok):
@@ -2468,6 +2554,11 @@ class UpdatesPage(Page):
                 self._routine_say(job["parts_note"])
         else:
             self.ctx.run(chain, title, on_done=done)
+
+    @staticmethod
+    def _held(job):
+        """The names that the dup of this job does not take away: the ones the window said, or the dup window's own."""
+        return job["upd"].held if job.get("upd") is not None else [x[0] for x in job.get("keep") or []]
 
     def edit_routine(self):
         """(2.0) The routine is changed in one place: Settings › The routine."""
@@ -2547,8 +2638,7 @@ class UpdatesPage(Page):
             self._job_end(job, _("Not simulated: the administrator password was not given."))
             return
         res = parse_dry_run(sim.output, source=flow_texts()["source"])
-        for line in summary_lines(res):
-            self.ctx.terminal.view.note(line, "ok")
+        self._say_summary(res, self._held(job))
         if res["problems"]:
             # the same window as in "Simulate the dup…": choose, and the routine goes on
             items = self._solvable(res)
@@ -2604,8 +2694,7 @@ class UpdatesPage(Page):
             self._job_end(job, _("Not simulated: the administrator password was not given. Nothing was installed."))
             return
         res = parse_dry_run(sim.output, source=flow_texts()["source"])
-        for line in summary_lines(res):
-            self.ctx.terminal.view.note(line, "ok")
+        self._say_summary(res, self._held(job))
         items = self._solvable(res) if res["problems"] else []
         if items:
             QTimer.singleShot(0, lambda: self._resolve(items, job=job))
@@ -3680,18 +3769,32 @@ class UpdatesPage(Page):
         """The routine ended without its update after _auto_keep locked these packages: the lock goes (it must not
         stay forgotten); they stay installed, and the next update looks at them again. If it cannot run now, the
         band's box shows them and the next routine unlocks them."""
-        names = [n for n in names if n in set(unneeded.promised(self.ctx.settings))]
-        if not names:
+        names = [n for n in names if n in set(unneeded.to_unlock(self.ctx.settings))]
+        if not names or self.ctx.runner.busy or self._unlocking:  # (it may be this very unlock, asked twice)
             return
         self.ctx.terminal.view.note(_("The update did not end, so nothing is removed. Zypp Desk only takes away the "
                                       "lock it had put on {names} for it: the next update looks at it again.").format(
             names=join_list(names)), "info")
 
         def done(ok):
+            self._unlocking = False
             if ok:
                 unneeded.forget(self.ctx.settings, unlocked=names)
-        self.ctx.run([Step("zypper", ["-n", "removelock", "--", *names])], _("Take away the lock kept for the update"),
-                     on_done=done)
+        self._unlocking = self.ctx.run([Step("zypper", ["-n", "removelock", "--", *names])],
+                                       _("Take away the lock kept for the update"), on_done=done)
+
+    def _unlock_left(self, then=None):
+        """The update ended well but the lock it had put is still there (zypper was busy, no password…): once more."""
+        names = unneeded.held(self.ctx.settings)
+        if not names or self.ctx.runner.busy:
+            if then is not None:
+                then()
+            return
+        free = Step("zypper", ["-n", "removelock", "--", *names])
+        free.releases = names  # (retired.step_done: it is not remembered any more)
+        if not self.ctx.run([free], _("Take away the lock kept for the update"),
+                            on_done=lambda _ok: then and then()) and then is not None:
+            then()
 
     def _apply_solutions(self, chosen, then):
         """MainWindow.apply_solutions for a dup: the problem window was the question, so it does not ask again
@@ -3739,10 +3842,31 @@ class UpdatesPage(Page):
     def _prepare_question(self, job, res):
         self._dup_asking = True
         self._between(job, _("Looking at the free space…"))
-        self._job_async(dup_facts, res, getattr(self, "_repos", None),
-                        on_done=lambda facts, err: self._facts_ready(job, res, facts if not err else {}))
+        self._job_async(self._question_facts, job, res, getattr(self, "_repos", None), dict(self.ctx.settings),
+                        on_done=lambda x, err: self._facts_ready(job, *(x if not err else (res, {}))))
+
+    def _question_facts(self, job, res, repos, settings):
+        """(the simulation without what stays, dup_facts() of it), in a thread. zypper simulated without the lock that
+        keeps what is yours when openSUSE has retired its name (retired.py): job["stays"], what it would have taken."""
+        upd = job.get("upd")
+        if retired.is_dup(job["now"]):  # looked at now: the lists have been refreshed since the window
+            if upd is None:
+                job["keep"] = retired.look_again(settings, [a for a in job["args"] if a.startswith("-")])
+            elif upd.names is None:
+                have = {x[0] for x in upd.keep}
+                upd.keep = upd.keep + [x for x in retired.look_again(settings, upd.question()[2], upd.let_go)
+                                       if x[0] not in have]
+        names = set(self._held(job))
+        gone = [x["name"] for x in (res.get("groups") or {}).get("to-remove") or [] if x["name"] in names]
+        shielded = {x[0] for x in (upd.keep if upd is not None else job.get("keep") or []) if x[2] == "protected"}
+        job["stays"], job["safe"] = [n for n in gone if n not in shielded], [n for n in gone if n in shielded]
+        res = retired.without(res, gone)
+        return res, dup_facts(res, repos)
 
     def _facts_ready(self, job, res, facts):
+        kept = [*(job.get("stays") or []), *(job.get("safe") or [])]
+        if kept and job.get("upd") is None:  # zypper's simulation, in the terminal, says that they go
+            self.ctx.terminal.view.note(retired.stays_text(kept), "info")
         if self._stopped_meanwhile(job):
             return
         if job.get("parts"):
@@ -3767,7 +3891,9 @@ class UpdatesPage(Page):
             parts = part_steps(plan, job["opts"]) + [final_step(job["now"])] if plan and plan["feasible"] else []
             dlg = dup_question(job["parent"], res, dict(now=job["now"], download=job["download"], parts=parts,
                                                         free=cleaning, after=self._job_after(job),
-                                                        what=job.get("what") or [], before=job.get("before") or []),
+                                                        what=job.get("what") or [], before=job.get("before") or [],
+                                                        hold=self._held(job), stale=unneeded.held(self.ctx.settings),
+                                                        **{k: job.get(k) or [] for k in ("stays", "safe")}),
                                facts)
             key = dlg.exec()
             dlg.deleteLater()
@@ -4018,4 +4144,6 @@ class UpdatesPage(Page):
         self.sim_tree.clear()
         t = flow_texts()
         self.sim_lbl.setText(t["finished"] if ok else t["failed"])
+        # a lock it had put for this update, and that is still there, goes now
+        QTimer.singleShot(0, self._unlock_left if ok else lambda: self._unlock_kept(unneeded.held(self.ctx.settings)))
         self._after_change()

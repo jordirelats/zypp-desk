@@ -40,7 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import backend, host, websources
+from . import backend, host, webkeep, websources
 from .backend import ENV_C
 from .i18n import _
 
@@ -556,7 +556,7 @@ def web_folders(settings=None, sources=None):
         found.append(s.get("folder") or "")
     try:
         for r in ([] if host.is_remote() else backend.repos()):
-            if r.get("type") == "plaindir" and r.get("url", "").startswith("dir:"):
+            if r.get("type") == "plaindir" and r.get("url", "").startswith("dir:") and not webkeep.is_ours(r["url"]):
                 found.append(urllib.parse.unquote(r["url"][4:]))
     except (backend.ZypperError, OSError, subprocess.SubprocessError):
         pass

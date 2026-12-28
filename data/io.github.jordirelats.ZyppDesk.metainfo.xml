@@ -81,6 +81,14 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.5.1" date="2026-12-28">
+      <description>
+        <p>An update no longer takes away, without saying so, a program you installed from its website because openSUSE has
+          retired a package of the same name: the window says so, and the program stays unless you say otherwise. The packages
+          openSUSE has retired are now named among those that are removed. The programs from the web that are installed are now
+          always in a zypper repository too.</p>
+      </description>
+    </release>
     <release version="2.5.0" date="2026-12-27">
       <description>
         <p>Install or remove several programs at once: every row in Programs has its box, and a line over the list says what

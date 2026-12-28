@@ -8,11 +8,12 @@ simulation and the run all use. What is said, what is simulated and what runs ar
   updated by name ('zypper update -- names'), after looking for what is new and downloading them first, as the routine
   does. What came in as a dependency stays so (Step.keep_auto).
 - At the end, in both, what nothing needs any more is removed (unneeded.py), unless Settings › The routine says no.
+- What is yours and openSUSE has retired stays (retired.py): locked while the dup runs, unless you say it can go.
 
 Each step has the name of its box in the band at the top of the window (Step.phase): what it does, in words.
 """
 
-from . import routine
+from . import retired, routine, webkeep
 from .i18n import ngettext, pgettext
 from .runner import Step, zypper_subcommand
 
@@ -37,7 +38,8 @@ def copy(st):
     out = Step(st.program, list(st.args), cond=st.cond, root=st.root, lang=st.lang, capture=st.capture,
                strict=st.strict, shown=st.shown, phase=st.phase, trust=st.trust, optional=st.optional)
     out.keep_auto = st.keep_auto
-    for extra in ("band_title", "band_cmd", "actions", "extra", "notice_name"):
+    for extra in ("band_title", "band_cmd", "actions", "extra", "notice_name", "web_keep", "holds", "releases", "option", "with_next",
+                  "idle", "cond_alone"):
         if hasattr(st, extra):
             setattr(out, extra, getattr(st, extra))
     return out
@@ -93,6 +95,10 @@ class UpdateJob:
         self.asked = True  # its simulation asked the repositories itself (False: they had just been asked)
         self.pick = None  # in how many parts the window starts with (None: what is best for the disk)
         self.listed = set()  # the packages of the list, ticked or not
+        self.keep = []  # [[name, version, why]]: yours, but on openSUSE's list of what is retired (retired.risk)
+        self.let_go = set()  # of those, the ones you said that may go
+        self.stale = []  # the locks that an update cut short left behind (unneeded.held)
+        self.web_repo = False  # the repository of the programs from the web is added at the end (webkeep.py)
 
     @property
     def repo_names(self):
@@ -107,6 +113,24 @@ class UpdateJob:
             return []
         asked = set(self.names)
         return list(dict.fromkeys(x[0] for k in ("changed", "new") for x in f.get(k) or [] if x[0] not in asked))
+
+    @property
+    def held(self):
+        """The names that are locked while the dup runs, so that it does not take them away."""
+        return [x[0] for x in self.keep if x[0] not in self.let_go] if self.names is None else []
+
+    def keep_web(self, wanted):
+        """wanted: there are programs from the web and no repository has them yet: it is added at the end (webkeep.py), or,
+        with one of them in the update, in the run that installs it."""
+        self.extra = [st for st in self.extra if not hasattr(st, "web_keep")]
+        self.web_repo = wanted
+        if wanted and not self.web:
+            self.extra += webkeep.steps()
+
+    def let_them_go(self):
+        """What you did not want to keep goes with the update, as zypper does on its own (not a protected app)."""
+        self.let_go = set(retired.choice(self.facts, self.keep))
+        self.facts = retired.unkept(self.facts, self.keep)
 
     @property
     def rest(self):
@@ -128,10 +152,10 @@ class UpdateJob:
         return ("update-all" if args and args[0] == "update" else "dup"), [], [a for a in args if a.startswith("-")]
 
     def final(self):
-        """The step that updates the packages."""
-        return next((st for st in reversed(self.steps) if st.program == "zypper"
-                     and zypper_subcommand(st.args) in ("dup", "dist-upgrade", "up", "update")
-                     and not routine.is_download_only(st)), None)
+        """The step that updates the packages: the dup, when the routine has one (it changes the most), else the last."""
+        steps = [st for st in reversed(self.steps) if st.program == "zypper" and not routine.is_download_only(st)
+                 and zypper_subcommand(st.args) in ("dup", "dist-upgrade", "up", "update")]
+        return next((st for st in steps if retired.is_dup(st)), steps[0] if steps else None)
 
     def simulation(self):
         """The steps of "Simulate": zypper looks for what is new, then the dry run of the update (the last one)."""
@@ -168,14 +192,15 @@ class UpdateJob:
         if not self.names:
             self.steps = []
 
-    def run_steps(self, refreshed=False):
+    def run_steps(self, refreshed=False, hold=True):
         """The steps that run, in order, each with its box's name. refreshed: a simulation has just looked for what is
-        new, so the run starts at the next step (it does what was simulated)."""
+        new, so the run starts at the next step (it does what was simulated). hold: also the lock that keeps what is
+        yours while the dup runs."""
         out = [copy(st) for st in self.steps if not (refreshed and is_refresh(st))] + [copy(st) for st in self.extra]
         if out:
             out[0].cond = "always"
         name_phases(out, self)
-        return out
+        return retired.hold(out, self.held, stale=self.stale) if hold else out
 
 
 def make(steps, rows, ticked, kinds, clean, extra_steps):
@@ -213,9 +238,10 @@ def make(steps, rows, ticked, kinds, clean, extra_steps):
 
 
 # ------------------------------------------------------------------ the figures
-def from_simulation(res, forecast=None):
+def from_simulation(res, forecast=None, keep=()):
     """The figures of zypper's own simulation (simulation.parse_dry_run) as forecast.figures() gives them. What is
-    left over afterwards, and whether a restart is needed, come from the forecast made with the same lists."""
+    left over afterwards, and whether a restart is needed, come from the forecast made with the same lists. keep:
+    UpdateJob.keep: zypper simulated without the lock that keeps them, so it says that they go."""
     g = res.get("groups", {})
     out = dict(ok=bool(res.get("ok")), problems=list(res.get("problems") or []), stuck=[], zypper=True,
                new=[[x["name"], x["edition"]] for x in g.get("to-install", [])],
@@ -235,6 +261,24 @@ def from_simulation(res, forecast=None):
     out["restart"] = bool(out["kernel"] or f.get("restart"))
     out["clean"] = list(f.get("clean") or [])
     out["lists"] = f.get("lists") or 0
+    names = {x[0] for x in out["removed"]}
+    other = f.get("without") or {}
+    listed = set(f.get("retired") or []) | set(other.get("retired") or [])
+    loose = set(f.get("orphaned") or []) | set(other.get("orphaned") or [])  # only because the routine asks for it
+    broken = set(f.get("broken") or []) & names
+    out["keep"], out["goes"] = [list(x) for x in keep], [x[0] for x in keep if x[0] in names]
+    if out["goes"]:
+        out["without"] = dict(removed=out["removed"], clean=list(other.get("clean") or out["clean"]), disk=out["disk"],
+                              retired=sorted(names & (listed | set(out["goes"]) - loose)),
+                              orphaned=sorted(names & loose), broken=sorted(broken))
+        out["removed"] = [x for x in out["removed"] if x[0] not in set(out["goes"])]
+        if f.get("ok"):
+            out["disk"] = f.get("disk") or 0
+    out["retired"] = sorted(listed & {x[0] for x in out["removed"]})
+    out["orphaned"] = sorted(loose & {x[0] for x in out["removed"]})
+    out["broken"] = sorted(broken & {x[0] for x in out["removed"]})
+    if f.get("lock") and out["ok"]:  # zypper simulated without the lock of a protected app, and with it there is a problem
+        out.update(ok=False, problems=list(f.get("problems") or []))
     return out
 
 
@@ -327,7 +371,7 @@ def name_phases(steps, job):
     f = job.facts or {}
     down = len(f.get("new") or []) + len(f.get("changed") or []) if f.get("ok") else 0
     for st in steps:
-        if getattr(st, "mirrors_test", False) or st.program != "zypper":
+        if getattr(st, "mirrors_test", False) or hasattr(st, "web_keep") or st.program != "zypper":
             continue  # their own names (workstrip.phase_name)
         sub = zypper_subcommand(st.args)
         if sub in REFRESH:

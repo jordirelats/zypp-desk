@@ -23,8 +23,8 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QFr
                                QLineEdit, QPushButton, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
-from .. import appicons, backend, bridge, question, websources
-from ..i18n import _, ngettext, pgettext
+from .. import appicons, backend, bridge, question, webkeep, websources
+from ..i18n import _, ngettext
 from ..style import BLUE, GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
@@ -79,7 +79,7 @@ def local_state():
     folders, packages, aliases = {}, {}, set()
     for r in backend.repos():
         aliases.add(r["alias"])
-        if r["type"] != "plaindir" or not r["url"].startswith("dir:"):
+        if r["type"] != "plaindir" or not r["url"].startswith("dir:") or webkeep.is_ours(r["url"]):
             continue
         folder = urllib.parse.unquote(r["url"][4:]).rstrip("/") or "/"
         folders[folder] = r
@@ -660,12 +660,13 @@ class WebSourcesPage(Page):
         if repo:
             where = _("zypper uses it as the repository “{name}” ({alias}), so every version stays together and zypper "
                       "sees them.").format(name=html.escape(repo["name"]), alias=html.escape(repo["alias"]))
-        elif self.folders or self.local:
-            where = _("It is not a zypper repository.")
-        else:
+        elif not webkeep.usable():
             where = ""
+        else:
+            where = _("Zypp Desk also keeps the version you have of each one in the zypper repository “{name}”, so that no "
+                      "update takes them away.").format(name=webkeep.name())
         self.folder_lbl.setText(_("New versions are saved in <b>{folder}</b>.").format(folder=html.escape(folder))
-                                + " " + where)
+                                + (" " + where if where else ""))
 
     def change_folder(self):
         cur = os.path.expanduser(self.default_folder())
@@ -692,21 +693,6 @@ class WebSourcesPage(Page):
                 if s.get("type") != "manual":
                     s["folder"] = short
             websources.save(self.sources)
-        if not self._repo_of(short) and question.confirm(
-                self, _("Add {folder} as a zypper repository?").format(folder=short), _("Prepare it"),
-                buttons=queue_buttons(_("Prepare it")), window_title=self.title, icon_name="folder",
-                items=[("folder", pgettext("change", "Add the repository “{name}”").format(
-                    name=_("Programs from the web")), "dir:" + d)],
-                means=_("zypper sees every RPM you keep there, and you can install them by name. Nothing changes "
-                        "until you press “Do it now…”."),
-                password=False, help_topic="web"):
-            aliases = set(self.aliases) | {a.target for a in self.ctx.queue.of("repo-add")}
-            alias, n = "web-programs", 2
-            while alias in aliases:
-                alias, n = f"web-programs-{n}", n + 1
-            self.ctx.queue.add(Action("repo-add", alias, url="dir:" + urllib.parse.quote(d),
-                                      name=_("Programs from the web"),
-                                      autorefresh=True, priority=99, gpg="default"))
         self._show_folder()
         self._fill()
 

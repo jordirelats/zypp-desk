@@ -359,12 +359,15 @@ def batch_end(steps, i, remote):
     if not steps[i].root or getattr(steps[i], "prepare", None) is not None:
         return i
     j = i
-    while (j + 1 < len(steps) and j + 1 - i < MAX_BATCH and steps[j + 1].root
+    while (j + 1 < len(steps) and j + 1 - i < MAX_BATCH and steps[j + 1].root and not getattr(steps[j + 1], "idle", False)
            and getattr(steps[j + 1], "prepare", None) is None):
         j += 1
     if j > i and (remote or any(trust.needed(s) for s in steps[i:j + 1])):
         return j
-    return i
+    k = i
+    while k < j and getattr(steps[k], "with_next", False):
+        k += 1
+    return k
 
 
 def password_asks(steps, remote):
@@ -437,6 +440,9 @@ class Step:
         # optional: a help, not part of the job. When it fails, the steps after it run as if it had worked, and the
         # run still counts as finished well.
         self.optional = optional
+        # with_next: the helper runs it in the same call as the step after it, with one password (batch_end). idle:
+        # there is nothing for it to do this time (its prepare(), or an earlier step's, knows it): done without running.
+        self.with_next = self.idle = False
         # through the helper's trust mode even when its quick path would take it (written by hand in Expert)
         self.trust = trust
         self.cond = cond
@@ -690,7 +696,10 @@ class Runner(QObject):
         """Start the step at self.index, or the first after it that runs; or end the run."""
         while self.index < len(self.steps):
             st = self.steps[self.index]
-            if not self._skips(st):
+            if getattr(st, "idle", False) and st.prepare is None and not self.stop_requested:
+                st.state, st.code = "done", 0
+                self.step_finished.emit(self.index, 0)
+            elif not self._skips(st):
                 self._start(st)
                 return
             self.index += 1
@@ -722,7 +731,7 @@ class Runner(QObject):
         self.step_started.emit(self.index)
         if st.prepare is not None:
             proc = self.proc
-            if host.is_remote():  # prepared here only: on another computer it does not run
+            if host.is_remote() and not getattr(st.prepare, "anywhere", False):  # prepared here only: it does not run
                 QTimer.singleShot(0, lambda st=st, proc=proc: self._prepared(st, proc, None, None))
                 return
             prep = Prep(self, proc)
@@ -750,12 +759,14 @@ class Runner(QObject):
                 self._fail_now_here(st)
                 return
             args = None
+        elif not args and not st.optional:
+            self.last_ok = True  # its work is done: '&&' goes on
         if args and self.stop_requested:  # "Stop after this step" while it was prepared: no root call for nothing
             args = None
         if not args:
             self.proc.deleteLater()
             self.proc = None
-            st.state, st.code = "done", 0
+            st.state, st.code, st.idle = "done", 0, True
             self.step_finished.emit(self.index, 0)
             self._next()
             return
