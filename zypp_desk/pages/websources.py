@@ -23,11 +23,11 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QFr
                                QLineEdit, QPushButton, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
-from .. import appicons, backend, bridge, question, webkeep, websources
-from ..i18n import _, ngettext
+from .. import appicons, backend, bridge, keys, question, webkeep, websources
+from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, GREY, ORANGE, RED
 from ..tasks import run_async
-from ..txqueue import Action
+from ..txqueue import Action, Needs
 from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, icon, info_box, muted
 from .bridges import RPM_ICON, BridgesBox, ask_bridge, ask_unmapped, queue_bridge, queue_buttons
 
@@ -43,6 +43,16 @@ KINDS = [
     ("manual", _("Do not follow it")),
 ]
 KIND_SHORT = {"github": _("GitHub"), "url": _("Address"), "page": _("Page"), "manual": _("Not followed")}
+
+
+KEY_ICON = "security-high|object-locked|dialog-password"
+
+
+def key_item(k, url, name):
+    """The row of a question that says which key is going to be trusted (k: webrepos.vendor_key)."""
+    return (KEY_ICON, pgettext("change", "Trust the signing key “{name}”").format(name=k.get("name") or name),
+            _("Fingerprint: {fpr}").format(fpr=keys.nice_fpr(k["fingerprint"])) + "\n"
+            + _("Published on {url}. Zypp Desk checked that {name} is signed with it.").format(url=url, name=name))
 
 
 def sig_text(sig):
@@ -469,6 +479,7 @@ class WebSourcesPage(Page):
         self._dl_stop = threading.Event()  # "Stop now" (stop_downloads)
         self._dl_current = None
         self._dl_finished = []
+        self._keys_put = {}  # {package: the import of its key, prepared for it}: it goes when the program does not come
         self.aliases = set()
         self.local = {}
         self.folders = {}
@@ -1132,7 +1143,10 @@ class WebSourcesPage(Page):
         """"Stop now" of an update: the download under way ends where it is, the ones after it do not start, and nothing
         of them is prepared."""
         self._dl_stop.set()
+        waited = [s["package"] for s in self._dl_queue]
         self._dl_queue.clear()
+        for name in waited:
+            self._drop_key(name)
 
     def _next_download(self):
         if self.downloading or not self._dl_queue:
@@ -1165,10 +1179,11 @@ class WebSourcesPage(Page):
                 self.found[s["package"]] = res
                 self._fill()
             # an update says it at its end, with what it did; from the other pages nobody else would say it
-            alone = not getattr(self.ctx.pages.get("updates"), "_webbing", False)
+            alone = not self._in_update()
             self._lose(s, why, "box" if alone else "")
             if alone:
                 info_box(self, self.title, f"{s['package']}: {why}")
+            self._drop_key(s["package"])
             self.downloading = False
             self._dl_current = None
             self._next_download()
@@ -1177,24 +1192,136 @@ class WebSourcesPage(Page):
         self._fill()  # its row says what was found
         self._start_download(s, res)
 
+    # ------------------------------------------------ the key that signs it, before the download
+    def prepare_key(self, package, key, url):
+        """Prepare the import of the key that signs this program (key: webrepos.vendor_key), for the program: if it is
+        not prepared in the end, the key goes too."""
+        if self.ctx.queue.key_state(key["fingerprint"]) == "key-import":
+            return
+        a = Action("key-import", key["fingerprint"], path=key["path"], name=key.get("name") or package, fetched_from=url)
+        self.ctx.queue.add(a)
+        self._keys_put[package] = a
+
+    def _drop_key(self, package):
+        """The key prepared for this program goes, unless the program (or something else) that needs it is prepared."""
+        a = self._keys_put.pop(package, None)
+        actions = self.ctx.queue.actions
+        if a is not None and any(x is a for x in actions) and not Needs(actions).users.get(id(a)):
+            self.ctx.queue.discard_actions([a])
+
     def _start_download(self, s, f):
+        """Look first at the key that signs the file: some are hundreds of MiB, and zypper refuses a file signed with a
+        key that this computer does not know."""
         view = self.ctx.terminal.view
         self.ctx.show_terminal()
         self.ctx.terminal.set_title(_("Download {file}").format(file=f.get("asset") or s["package"]))
+        view.note(_("Looking at the key that signs {file}…").format(file=f.get("asset") or s["package"]), "info")
+        waiting = [(a.target, a.opts["path"]) for a in self.ctx.queue.of("key-import") if a.opts.get("path")]
+        run_async(websources.missing_key, s, f, waiting, on_done=lambda res, err: self._key_looked(s, f, res))
+
+    def _key_looked(self, s, f, res):
+        if self._dl_stop.is_set():
+            self.ctx.terminal.view.note(_("Stopped as you asked: nothing of the download stays."), "info")
+            self._download_done()
+            return
+        if not res:
+            self._really_download(s, f)
+        elif res["waiting"]:
+            self._really_download(s, f, res["waiting"])
+        elif res["key"]:
+            if self._ask_key(s, f, res):
+                self.prepare_key(s["package"], res["key"], res["key_url"])
+                self._really_download(s, f, res["key"]["path"])
+            else:
+                self._key_refused(s)
+        elif self._ask_unknown_key(s, f, res):
+            self._start_download(s, f)  # is the key that you prepared the one that signs it?
+        else:
+            self._key_refused(s)
+
+    def _key_refused(self, s):
+        why = _("It is signed with a key that this computer does not know yet.")
+        self.ctx.terminal.view.note(why + " " + _("Nothing was downloaded."), "info")
+        self._lose(s, why, "you")
+        self._download_done()
+
+    def _in_update(self):
+        """Whether an update is what downloads: it installs the program at once, so the questions say that."""
+        return bool(getattr(self.ctx.pages.get("updates"), "_webbing", False))
+
+    def _file_item(self, s, f):
+        version = f.get("version") or ""
+        size = fmt_size(f["size"]) if f.get("size") else ""
+        return (RPM_ICON, f"{s['package']} {version}".strip(),
+                _("From {where}, {size} to download.").format(where=websources.origin_text(s), size=size) if size else
+                _("From {where}.").format(where=websources.origin_text(s)))
+
+    def _ask_key(self, s, f, res):
+        """The question before the download, when the authors publish the key that signs the file."""
+        k, now = res["key"], self._in_update()
+        yes = _("Import the key and install it") if now else _("Prepare the key and download it")
+        return question.confirm(
+            self, _("Trust the key that signs {name}?").format(name=s["package"]),
+            yes, buttons=None if now else queue_buttons(yes),
+            window_title=_("Import a signing key"), icon_name=KEY_ICON,
+            lead=_("{name} is signed with a key that this computer does not know yet, and zypper refuses it until the key "
+                   "is imported.").format(name=s["package"]),
+            items=[key_item(k, res["key_url"], s["package"]), self._file_item(s, f)],
+            warning=_("From then on, rpm trusts every package signed with this key."),
+            means=_("it is part of this update: {name} is downloaded now, the key is imported, and then {name} is "
+                    "installed.").format(name=s["package"]) if now else
+            _("the key and the program are prepared in the bar at the bottom, the key first. Nothing changes until "
+              "you press “Do it now…”."),
+            password=False, help_topic="web", queue=not now)
+
+    def _ask_unknown_key(self, s, f, res):
+        """The question before the download, when Zypp Desk does not know where the authors publish their key: True when
+        you prepared the import of one."""
+        from .keys import open_import_dialog
+        name = s["package"]
+        signer = res["signers"][0]
+        shown = keys.nice_fpr(signer) if len(signer) == 40 else signer
+        if not question.confirm(
+                self, _("The key that signs {name} is missing").format(name=name), _("Import a signing key…"),
+                buttons=queue_buttons(_("Import a signing key…")),
+                window_title=_("Import a signing key"), icon_name=KEY_ICON,
+                lead=_("{name} is signed with a key that this computer does not know yet, and zypper refuses it until the "
+                       "key is imported.").format(name=name),
+                items=[(KEY_ICON, _("The key that signs it: {key}").format(key=shown),
+                        _("Look for it on the official web site of whoever makes {name}, and compare it there.").format(
+                            name=name)),
+                       self._file_item(s, f)],
+                means=_("the window that imports a key opens. When its import is prepared, {name} is downloaded.").format(
+                    name=name),
+                password=False, help_topic="web", queue=True):
+            return False
+        before = set(map(id, self.ctx.queue.of("key-import")))
+        if not open_import_dialog(self.ctx, self, hint=name):
+            return False
+        new = [a for a in self.ctx.queue.of("key-import") if id(a) not in before]
+        if new:
+            self._keys_put[name] = new[-1]
+        return True
+
+    def _really_download(self, s, f, key=""):
+        view = self.ctx.terminal.view
         view.prompt(f"$ curl -LO {f['url']}")
         view.note(_("Downloading {size}…").format(size=fmt_size(f["size"])) if f.get("size") else _("Downloading…"),
                   "info")
-        run_async(websources.download, s, f, None, self._dl_stop, on_done=lambda res, err: self._downloaded(s, f, res, err))
+        run_async(websources.download, s, f, None, self._dl_stop, key,
+                  on_done=lambda res, err: self._downloaded(s, f, res, err, key))
 
-    def _downloaded(self, s, f, res, err):
+    def _downloaded(self, s, f, res, err, key=""):
         pending = False
         try:
-            pending = self._handle_download(s, f, res, err)
+            pending = self._handle_download(s, f, res, err, key)
         finally:
             if not pending:  # else the look at what it needs ends it (_bridge_checked)
                 self._download_done()
 
     def _download_done(self):
+        if self._dl_current:
+            self._drop_key(self._dl_current)
         self.downloading = False
         self._dl_current = None
         self._next_download()
@@ -1204,7 +1331,7 @@ class WebSourcesPage(Page):
         window has said it already, "you" when you did not accept it, "same" when you had that version."""
         self.lost[s["package"]] = (why, kind)
 
-    def _handle_download(self, s, f, res, err):
+    def _handle_download(self, s, f, res, err, key=""):
         """Check a finished download and, when it is accepted, look at what it needs (in a thread) before it
         goes to the queue. True while that look runs: it ends the download itself."""
         view = self.ctx.terminal.view
@@ -1304,6 +1431,8 @@ class WebSourcesPage(Page):
         path = res["path"]
         action = Action("install", path, package=s["package"], allow_unsigned=allow_unsigned,
                         sha256=res["file_sha256"], move_to=s["folder"], signer=res.get("signer") or "")
+        if key and sig == "verified":  # what the key is called in the changes prepared (a subkey may have signed it)
+            action.opts["keyid"] = Path(key).stem[-16:]
         # a program made for Fedora may ask for things by their Fedora names (a bridge package, new or a new
         # release of it): look before it goes to the queue
         view.note(_("Looking at what it needs…"), "info")
@@ -1327,15 +1456,19 @@ class WebSourcesPage(Page):
 
     def _ask_unsigned(self, s, pending):
         """The question before a file without a signature goes to the queue (when no bridge question says it)."""
+        now = self._in_update()
+        yes = _("Install it anyway") if now else _("Prepare it anyway")
         return question.confirm(
             self, _("{name} {version} is not signed").format(name=s["package"], version=pending["version"]),
-            _("Prepare it anyway"), buttons=queue_buttons(_("Prepare it anyway")),
+            yes, buttons=None if now else queue_buttons(yes),
             window_title=_("Package not verified by rpm"),
             icon_name="security-low|dialog-warning",
             items=[(RPM_ICON, "{name} {version}".format(name=s["package"], version=pending["version"]),
                     _("From {where}.").format(where=websources.origin_text(s)))],
             warning=pending["unsigned"],
-            means=_("it is only prepared in the bar at the bottom: nothing is installed until you confirm it."),
+            means=_("it is part of this update: {name} is installed as soon as the downloads finish.").format(
+                name=s["package"]) if now else
+            _("it is only prepared in the bar at the bottom: nothing is installed until you confirm it."),
             password=False, help_topic="web")
 
     def _queue_download(self, s, action, plan, err, pending):
@@ -1358,7 +1491,8 @@ class WebSourcesPage(Page):
                     self._lose(s, _("You did not accept the file."), "you")
                     view.note(_("Not accepted: the downloaded file was deleted."), "info")
                     return
-            elif not ask_bridge(self, plan, info, action, self.ctx.settings, s["folder"], warnings=warnings):
+            elif not ask_bridge(self, plan, info, action, self.ctx.settings, s["folder"], warnings=warnings,
+                                now=self._in_update()):
                 self._drop(path)
                 self._lose(s, _("You did not accept the file."), "you")
                 view.note(_("Not accepted: the downloaded file was deleted."), "info")

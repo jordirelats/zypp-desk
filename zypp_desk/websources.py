@@ -627,20 +627,51 @@ class Stopped(Exception):
     """You stopped a download: nothing of it stays."""
 
 
-def download(source, found, progress=None, stop=None):
+def missing_key(source, found, waiting=()):
+    """Before a download: the key that signs the file, when this computer does not know it yet (zypper would refuse the
+    file). Only the first bytes of the file are read. waiting: [(fingerprint, path)] of the keys whose import is prepared.
+
+    None when there is nothing to say: rpm knows the key, the file is not signed, or it cannot be told (the download
+    checks it anyway). Else dict(signers, waiting: the path of a prepared key that signs it or "", key: what
+    webrepos.vendor_key says of the key the authors publish or None, key_url)."""
+    from . import keys, known, webrepos
+    url = found.get("url") or ""
+    if urllib.parse.urlsplit(url).path.lower().endswith(".zip"):
+        return None  # the RPM is inside
+    try:
+        info = webrepos.rpm_file(url)
+        signers = sorted((info or {}).get("signers") or (), key=len, reverse=True)
+        if not signers or any(keys.matches_id(k, s) for k in keys.installed_keys().values() for s in signers):
+            return None
+    except Exception:  # the download itself says what is wrong
+        return None
+    for _fpr, path in waiting:
+        try:
+            read = keys.inspect_key(Path(path).read_bytes())
+        except (OSError, ValueError):
+            continue
+        if any(keys.matches_id(k, s) for k in read for s in signers):
+            return dict(signers=signers, waiting=path, key=None, key_url="")
+    address = known.key_address(source["package"])
+    return dict(signers=signers, waiting="", key=webrepos.file_key(address, signers) if address else None,
+                key_url=address)
+
+
+def download(source, found, progress=None, stop=None, key=""):
     """Download the file into a private folder and verify it.
 
     Returns dict(path, sha256, sha256_checked, signature, version, same). The file stays in
     ~/.cache/zypp-desk/downloads until the user accepts it (see place()); a file that fails a check is
     deleted. A .zip is opened and the package's RPM taken out of it. 'version' is the one inside the
-    RPM; 'same' says it is the installed one. stop: a threading.Event; once set, the download ends (Stopped).
+    RPM; 'same' says it is the installed one. key: the file of a key whose import is prepared, which verifies the
+    signature too. stop: a threading.Event; once set, the download ends (Stopped).
     """
     folder = download_dir()
     name = Path(found["asset"] or "download").name
     final = folder / name
     part = final.with_name(final.name + ".part")
     try:
-        return _download(source, found, folder, final, part, progress, stop)
+        return _download(source, found, folder, final, part, progress, stop, key)
     except BaseException:
         part.unlink(missing_ok=True)  # nothing half downloaded stays behind
         raise
@@ -650,7 +681,7 @@ def _cut_short():
     return ValueError(_("The download was cut short: the file did not arrive whole, and it was deleted. Try again."))
 
 
-def _download(source, found, folder, final, part, progress, stop=None):
+def _download(source, found, folder, final, part, progress, stop=None, key=""):
     h = hashlib.sha256()
     done = 0
     with _request(found["url"]) as r, open(part, "wb") as out:
@@ -695,6 +726,8 @@ def _download(source, found, folder, final, part, progress, stop=None):
     part.replace(final)
     inst = installed_version(source["package"])
     sig, signer = signature_of_file(final, with_signer=True)
+    if sig.startswith("nokey:") and key:
+        sig, signer = signature_with_key(final, key)
     if sig == "bad" and rpm_on_file(["-K", "--nosignature"], final).returncode:
         final.unlink(missing_ok=True)
         from .localrpm import DAMAGED
@@ -865,10 +898,20 @@ def place(path, source):
 _SIGNED_RE = re.compile(r"signature, key (?:ID |fingerprint: )(\w+): (OK|NOKEY)$", re.I)
 
 
-def signature_of_file(path, with_signer=False):
+def signature_with_key(path, key):
+    """signature_of_file(with_signer=True) with one more key, in a keyring of its own that is deleted afterwards: rpm does
+    not know the key until its import is done."""
+    with tempfile.TemporaryDirectory(prefix="zypp-desk-key-") as d:
+        apart = [x for name, value in (("_dbpath", d), ("_rpmlock_path", d + "/lock"), ("_keyringpath", d + "/keys"))
+                 for x in ("--define", f"{name} {value}")]
+        subprocess.run(["rpmkeys", *apart, "--import", key], capture_output=True, env=ENV_C)
+        return signature_of_file(path, True, apart)
+
+
+def signature_of_file(path, with_signer=False, options=()):
     """'verified', 'nokey:<key id>', 'bad' (also a damaged file) or 'unsigned' — from rpm -K. With with_signer, also the
     key id that signed it (when rpm verified it), so that each source can remember its key."""
-    p = rpm_on_file(["-Kv"], path, text=True, errors="replace")
+    p = rpm_on_file([*options, "-Kv"], path, text=True, errors="replace")
     # one line for each check, indented (the first line is the name of the file, not a check)
     checks = [ln.strip() for ln in (p.stdout + p.stderr).splitlines() if ln.startswith("    ")]
     sigs = [ln for ln in checks if "signature" in ln.lower()]

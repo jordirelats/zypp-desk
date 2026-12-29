@@ -2228,9 +2228,12 @@ class UpdatesPage(Page):
         self.ctx.pages["websources"].get_new_versions(web, on_finished=lambda: self._web_ready(web))
 
     def _web_ready(self, web):
-        from ..txqueue import is_file_target
+        from ..txqueue import Needs, is_file_target
         acts = [a for a in self.ctx.queue.of("install")
                 if is_file_target(a.target, a.opts) and a.opts.get("package") in set(web)]
+        needs = Needs(self.ctx.queue.actions)  # what goes with them: the key that signs one, its bridge package
+        with_them = list({id(k): k for a in acts for k in needs.all_needs(a) if k.kind == "key-import"}.values())
+        with_them += [b for b in self.ctx.queue.of("install") if b.opts.get("bridge_for") in set(web)]
         got = {a.opts.get("package") for a in acts}
         why = self.ctx.pages["websources"].lost
         for x in web:  # not accepted, or it could not be downloaded: the notice at the end says it, with the reason
@@ -2242,7 +2245,7 @@ class UpdatesPage(Page):
         self._hold_window(False)
         if self._stopped_between:  # what it had downloaded already does not stay in the bar, as something you prepared
             before = set(map(id, self._bar_before))
-            self.ctx.queue.discard_actions([a for a in acts if id(a) not in before])
+            self.ctx.queue.discard_actions([a for a in with_them + acts if id(a) not in before])
         if not acts or self._stopped_between or self.ctx.runner.busy:
             self._missed += sorted(got)
             self._routine_done(False, "web")
@@ -2254,7 +2257,8 @@ class UpdatesPage(Page):
             if not ok:
                 self._missed += sorted(got)
             self._routine_done(ok, "web")
-        if not self.ctx.apply_only(acts, self._job_words(self._job), phase=updatejob.web_name(web), on_done=done):
+        if not self.ctx.apply_only(with_them + acts, self._job_words(self._job), phase=updatejob.web_name(web),
+                                   on_done=done):
             done(False)
 
     # ------------------------------------------------ at the end, remove what is no longer needed (unneeded.py)

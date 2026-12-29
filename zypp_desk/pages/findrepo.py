@@ -48,6 +48,7 @@ from ..runner import Step
 from ..ui import Card, button, discard, icon, muted, rich_tip, stop_only_if_it_scrolls
 from .apps import Details
 from .bridges import queue_buttons
+from .websources import key_item
 from .markbar import flash_queued, prepares_line
 from .repotools import REPO_ICON, commands_of, personal_project_question, pill, short
 
@@ -146,6 +147,20 @@ def vendor_trusted(row):
     """Whether the site of a result comes from a trusted reference (the installed package, openSUSE, a verified
     Flathub app, the address typed), not only from its name."""
     return bool(row["repo"].get("trusted"))
+
+
+def signer_words(x):
+    """Who signs an RPM file: the name of the authors' key when it is known, and its fingerprint in groups that wrap. A
+    file often says both the fingerprint and the key ID, which is its end: once is enough."""
+    if x.get("key"):
+        return f"{x['key'].get('name') or ''} ({keys.nice_fpr(x['key']['fingerprint'])})".strip()
+    return ", ".join(keys.nice_fpr(s) if len(s) == 40 else s for s in x["signers"]
+                     if not any(o != s and o.endswith(s) for o in x["signers"]))
+
+
+def found_label(x):
+    """What the web page of a result is: where it was read, or (an address Zypp Desk knows) only the program's page."""
+    return _("Home page") if x.get("origin") == webrepos.KNOWN else _("Found on")
 
 
 def elsewhere_note(x):
@@ -596,7 +611,8 @@ class FindRepoDialog(QDialog):
             installed = {a["application"] for a in apps}
             user_apps = {(a["application"], a.get("branch") or "") for a in apps if a.get("installation") == "user"}
         try:
-            trusted = set(keys.installed_keys())
+            # also their subkeys: the one that signs a file is often one of them
+            trusted = {x for fpr, k in keys.installed_keys().items() for x in {fpr} | k["fprs"] | k["ids"]}
         except Exception:  # keys that cannot be read: the queue offers to import them (rpm takes a known key again)
             trusted = set()
         return repos, remotes, installed, trusted, user_apps
@@ -849,6 +865,9 @@ class FindRepoDialog(QDialog):
                 panel.status.setText(ngettext(
                     "The authors publish {n} repository on {sites}.", "The authors publish {n} repositories on "
                     "{sites}.", len(repos)).format(n=len(repos), sites=", ".join(hosts)))
+            elif rpm_rows and res.get("known"):
+                panel.status.setText(_("{site} always publishes the newest RPM file at the same address: “Programs from "
+                                       "the web” can follow its new versions.").format(site=", ".join(hosts)))
             elif rpm_rows and authors:
                 panel.status.setText(ngettext(
                     "No RPM repository was found on {sites}, but the authors offer {n} RPM file to download: "
@@ -1159,7 +1178,10 @@ class FindRepoDialog(QDialog):
             if not x.get("signers"):
                 notes.append(_("The file is not signed, so rpm cannot confirm who made it: before it is prepared, "
                                "Zypp Desk asks whether to allow it."))
-            elif not self._signer_known(x["signers"]):
+            elif not self._file_key_known(x) and x.get("key"):
+                notes.append(_("The file is signed with the key of {owner}, which this computer does not know yet: its "
+                               "import is prepared with the program.").format(owner=x["key"].get("name") or r["site"]))
+            elif not self._file_key_known(x):
                 notes.append(_("The file is signed with a key that this computer does not know yet: zypper refuses "
                                "it until you import the authors' key (Sources → ☰ → Import a signing key…)."))
             if x.get("distro") == "rhel":
@@ -1226,18 +1248,18 @@ class FindRepoDialog(QDialog):
             # what the file says about its signature: rpm checks it when it is downloaded (a file can name any key)
             if not x.get("signers"):
                 sig = _("Not signed.")
-            elif self._signer_known(x["signers"]):
+            elif self._file_key_known(x):
                 sig = _("It says it is signed with the key {key}, which this computer trusts; rpm checks the "
-                        "signature when it is downloaded.").format(key=", ".join(x["signers"]))
+                        "signature when it is downloaded.").format(key=signer_words(x))
             else:
                 sig = _("Signed with the key {key}, which this computer does not know yet.").format(
-                    key=", ".join(x["signers"]))
+                    key=signer_words(x))
             have = r.get("installed_version")
             rows = [(_("Version"), e(r["version"])),
                     (_("Installed"), e(have) if have else ""),
                     (_("Download"), e(human_size(x["size"])) if x.get("size") else ""),
                     (_("File"), e(x.get("file") or "")), (_("Signature"), e(sig)),
-                    (_("Found on"), self._link(x["page"])),
+                    (found_label(x), self._link(x["page"])),
                     (_("Server of the file"), e(x.get("elsewhere") or "")),
                     (_("How the site was found"), e(x.get("how") or ""))]
         elif panel.kind == "vendor":
@@ -1257,7 +1279,7 @@ class FindRepoDialog(QDialog):
                                  _("The list of packages is not signed (only the packages are)."))
             rows = [(_("Version"), e(r["version"])),
                     (_("Download"), e(human_size(r["size"])) if r.get("size") else ""),
-                    (_("Repository"), e(x["base"])), (_("Found on"), self._link(x["page"])),
+                    (_("Repository"), e(x["base"])), (found_label(x), self._link(x["page"])),
                     (_("Signing key"), key), (_("Signatures"), e(sig.strip())),
                     (_("How the site was found"), e(x.get("how") or ""))]
         else:
@@ -1781,6 +1803,11 @@ class FindRepoDialog(QDialog):
         have = [f.upper() for f in (self._rpm_keys or ())]
         return any(f.endswith(x.upper()) for x in signers for f in have)
 
+    def _file_key_known(self, x):
+        """Whether rpm trusts the key that signs an RPM file, or its import is prepared (x["key"]: the authors' key, when
+        Zypp Desk knows where they publish it)."""
+        return self._signer_known(x["signers"]) or bool(x.get("key")) and self._key_known(x["key"]["fingerprint"])
+
     def _web_page(self):
         """The page “Programs from the web”, or None where it is not (another computer)."""
         if "websources" in getattr(self.ctx, "unavailable", ()):
@@ -1889,7 +1916,9 @@ class FindRepoDialog(QDialog):
             src = self._rpm_source(r)
             sig = (_("The file is not signed: before it is prepared, Zypp Desk asks whether to allow it.")
                    if not x.get("signers") else _("The file is signed; rpm checks the signature."))
-            items = [("application-x-rpm|package-x-generic", _("{name} {version}, from {site}").format(
+            key = x.get("key") if x.get("signers") and not self._file_key_known(x) else None
+            items = [key_item(key, x["key_url"], name)] if key else []
+            items += [("application-x-rpm|package-x-generic", _("{name} {version}, from {site}").format(
                 name=name, version=r["version"], site=r["site"]),
                 (_("{file}, {size} to download.").format(file=x.get("file") or name, size=human_size(x["size"]))
                  if x.get("size") else x.get("file") or name) + "\n" + sig),
@@ -1899,13 +1928,16 @@ class FindRepoDialog(QDialog):
                     name=name)
                     if self._manual_source(name) else ""))]
             warnings = [n for n in (self._rpm_repo_note(r), file_elsewhere_note(x)) if n]
+            if key:
+                warnings.append(_("From then on, rpm trusts every package signed with this key."))
             if not x["trusted"]:
                 warnings.insert(0, RPM_BY_NAME[2] + "\n" + RPM_BY_NAME[3])
             if not confirm(self, _("Follow {name} in “Programs from the web”?").format(name=name),
                            _("Follow it and prepare it"),
                            buttons=queue_buttons(_("Follow it and prepare it")),
                            window_title=_("An RPM file from the authors"),
-                           icon_name="internet-web-browser" if not warnings else "dialog-warning|internet-web-browser",
+                           icon_name=("internet-web-browser" if len(warnings) == bool(key) else
+                                      "dialog-warning|internet-web-browser"),
                            items=items, warning="\n\n".join(warnings) or None,
                            means=_("“Programs from the web” follows {name} from now on: it downloads the file, checks "
                                    "it and prepares it in the bar at the bottom, and Updates says when there is a new "
@@ -1913,6 +1945,8 @@ class FindRepoDialog(QDialog):
                            password=False, help_topic="web"):
                 return
             web.follow_source(src)
+            if key:
+                web.prepare_key(name, key, x["key_url"])
         web.get_new_versions([name], on_finished=lambda: not self._closed and self._selected(self.vendor))
         self._queued(_("“Programs from the web” downloads and checks {name}; the terminal shows how it goes.").format(
             name=name))
@@ -1967,7 +2001,9 @@ class FindRepoDialog(QDialog):
             question = _("Add the repository of {site} and install {name}?").format(site=site, name=r["name"])
         else:
             question = _("Add the repository of {site}?").format(site=site)
-        if trusted or not origin_name:
+        if origin == webrepos.KNOWN:
+            lead = _("Zypp Desk knows this address of {site}, and has just checked what it gives.").format(site=site)
+        elif trusted or not origin_name:
             lead = _("Found on {page}").format(page=x["page"])
         elif origin == webrepos.GITHUB:
             lead = _("Found on {page}, through the GitHub project {project}, which Zypp Desk found by its name "

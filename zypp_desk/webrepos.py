@@ -12,10 +12,12 @@ Where the web site comes from, in this order:
 2. the Flathub app with this name: its home page;
 3. the GitHub project with this name: its home page, and its README.
 A GitHub address found by 1 or 2 is followed to the project's own home page as well.
+Before all that, the programs of known.py: their authors keep an address that always gives the newest version, but their
+page does not say it where it can be read (only a script does).
 Each result says where its site came from (origin) and whether that is a trusted reference (trusted): the URL of
-the installed package or of a package of an openSUSE repository, a Flathub app its developers verified, or the
-address the user typed. A site found only by its name (the GitHub search, an app Flathub has not verified, a package
-of a repository that is not openSUSE's) may belong to anybody who chose that name.
+the installed package or of a package of an openSUSE repository, a Flathub app its developers verified, the address
+the user typed, or one of known.py. A site found only by its name (the GitHub search, an app Flathub has not
+verified, a package of a repository that is not openSUSE's) may belong to anybody who chose that name.
 
 What is looked for, on the home page and on the pages of the same site that talk about installing or
 downloading (at most PAGES_PER_SITE pages, only https, nothing is run):
@@ -67,7 +69,7 @@ from html.parser import HTMLParser
 from http.client import HTTPException
 from pathlib import Path
 
-from . import host, keys, online
+from . import host, keys, known, online
 from .backend import ENV_C, vercmp
 from .i18n import _
 from .websources import USER_AGENT, absolute, https_open, page_links
@@ -114,10 +116,10 @@ _DISTRO_RHEL = re.compile(r"fedora|\bfc\d+\b|\bel\d+\b|/el/|rhel|centos|rocky|al
 _DISTRO_SUSE = re.compile(r"opensuse|\bsuse\b|sles|tumbleweed", re.I)
 
 
-# where the web site of a result comes from (result["origin"]); the first four are trusted references
-INSTALLED, OPENSUSE, FLATHUB_VERIFIED, TYPED = "installed", "opensuse", "flathub-verified", "typed"
+# where the web site of a result comes from (result["origin"]); the first five are trusted references
+INSTALLED, OPENSUSE, FLATHUB_VERIFIED, TYPED, KNOWN = "installed", "opensuse", "flathub-verified", "typed", "known"
 REPOSITORY, FLATHUB, GITHUB = "repository", "flathub", "github"
-TRUSTED_ORIGINS = (INSTALLED, OPENSUSE, FLATHUB_VERIFIED, TYPED)
+TRUSTED_ORIGINS = (INSTALLED, OPENSUSE, FLATHUB_VERIFIED, TYPED, KNOWN)
 
 
 class Error(Exception):
@@ -380,8 +382,7 @@ def _package_url(term):
     return url, (OPENSUSE if alias in official else REPOSITORY), alias
 
 
-def _plain(name):
-    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+_plain = known.plain
 
 
 # names in the middle of an app ID that say where it is hosted or which desktop it belongs to, not whose it is
@@ -1097,6 +1098,15 @@ def vendor_key(url, signers):
             "created": k.get("created"), "expires": k.get("expires")}
 
 
+def file_key(url, signers):
+    """The key at this address (vendor_key) when it signs a file with these signers and can still be used; else None."""
+    try:
+        k = vendor_key(url, signers)
+    except (Error, ValueError, OSError, subprocess.SubprocessError):
+        return None
+    return k if k["signs"] and not k["revoked"] and not k["expired"] else None
+
+
 # ------------------------------------------------------------------ the whole search
 
 def _matching(packages, term):
@@ -1117,14 +1127,15 @@ def _host_of(url):
     return (urllib.parse.urlsplit(url or "").hostname or "").lower()
 
 
-def _check_repo(d, base, term):
+def _check_repo(d, base, term, first=""):
     """One repository found on a site, checked: the result for the window, or None when it has no package with
-    this name. Raises Error (or anything a damaged answer gives) when it cannot be read."""
+    this name (first: the package that goes before the others). Raises Error (or anything a damaged answer gives)
+    when it cannot be read."""
     repo = read_repo(base)
     pkgs = _matching(repo["packages"], term)
     if not pkgs:
         return None
-    newest = max(pkgs, key=lambda p: (p["name"].lower() == term.lower(), p["installed_size"]))
+    newest = max(pkgs, key=lambda p: (p["name"] == first, p["name"].lower() == term.lower(), p["installed_size"]))
     try:
         signers = package_signers(base + newest["location"])
     except Error:
@@ -1158,7 +1169,7 @@ def _check_repo(d, base, term):
             "signed_metadata": repo["signed_metadata"], "key": key, "key_error": key_error,
             "key_url": key_url, "signers": sorted(signers),
             "signed_by_key": (key["signs"] if key and signers else None),
-            "packages": sorted(pkgs, key=lambda p: p["name"]), "all_packages": len(repo["packages"]),
+            "packages": sorted(pkgs, key=lambda p: (p["name"] != first, p["name"])), "all_packages": len(repo["packages"]),
             "trust": VENDOR}
 
 
@@ -1183,6 +1194,10 @@ def _search(term, progress, site):
     term = (term or "").strip()
     if not online.valid_term(term):
         raise Error(_("Type a package name: letters, digits and . _ + - only."))
+    arch = _arch()
+    program = known.find(term, arch)
+    if program and not site and (got := _known_search(program, arch, end, say)):
+        return got
     if site:
         site = _https(site if "://" in site else "https://" + site)
         if not site.startswith("https://") or not urllib.parse.urlsplit(site).hostname:
@@ -1191,7 +1206,6 @@ def _search(term, progress, site):
     else:
         say(_("Looking for the web site of {name}…").format(name=term))
         places = sites(term)
-    arch = _arch()
     found, pages_read, rpm_links, ref_links = [], [], {}, {}
 
     def rpm_found(url, page, where, final="", chain=(), listed=False):
@@ -1298,8 +1312,39 @@ def _search(term, progress, site):
                                 not r["signed_by_key"]))
     rpms = _rpm_files(term, list(rpm_links.values()), arch, end, say)
     flatpaks = _author_flatpaks(term, list(ref_links.values()), end)
+    theirs = {_base_domain(_host_of(u)) for u in (program.page, program.url, program.repo) if u} if program else ()
+    if (site and not (results or rpms) and _base_domain(_host_of(site)) in theirs
+            and (got := _known_search(program, arch, end, say))):
+        return dict(got, pages=pages_read, flatpaks=flatpaks)  # the page typed does not say it, but it is theirs
     return {"results": results, "sites": [(u, h) for u, h, _o, _n in places], "pages": pages_read,
             "skipped": skipped, "out_of_time": time.monotonic() > end, "rpms": rpms, "flatpaks": flatpaks}
+
+
+def _known_search(program, arch, end, say):
+    """What the address of a program of known.py gives now, checked like anything found on a page: what search()
+    returns, or None when it does not answer, or when its authors' key does not sign it (the search then goes on)."""
+    how = _("an address that Zypp Desk knows: its authors always publish the newest version there")
+    say(_("Reading {site}…").format(site=_host_of(program.repo or program.url)))
+    results, rpms = [], []
+    try:
+        if program.repo:
+            d = dict(url=program.repo, gpgkey=program.key, name=program.title, section=program.match, page=program.page,
+                     how=how, origin=KNOWN, origin_name="")
+            r = _check_repo(d, program.repo, program.match, first=program.package)
+            if r and r["signed_by_key"]:
+                results.append(r)
+        else:
+            link = dict(url=program.url, page=program.page, final="", chain=[], how=how, origin=KNOWN, origin_name="",
+                        key_url=program.key)
+            rpms = [r for r in _rpm_files(program.package, [link], arch, end, say) if r["name"] == program.package]
+    except Cancelled:
+        raise
+    except Exception:  # not there today, or a damaged answer: the search goes on as for any other program
+        return None
+    if not results and not rpms:
+        return None
+    return {"results": results, "sites": [(program.page, how)], "pages": [], "skipped": [], "out_of_time": False,
+            "rpms": rpms, "flatpaks": [], "known": True}
 
 
 def on_flathub(url):
@@ -1543,6 +1588,9 @@ def _rpm_files(term, links, arch, end, say):
                     distro=distro_of(info["file"] + " " + info["release"]), listed=x.get("listed", False),
                     elsewhere=file_elsewhere(x["url"], x["page"]))
         info["follow"] = follow_plan(info)
+        info["key_url"], info["key"] = x.get("key_url") or "", None
+        if info["key_url"] and info["signers"]:
+            info["key"] = file_key(info["key_url"], info["signers"])
         out.append(info)
     out.sort(key=lambda r: (_plain(r["name"]) != t, not r["trusted"]))
     return out

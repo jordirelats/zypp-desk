@@ -151,8 +151,9 @@ def commands_for(plan, program_action, settings):
     return [_("Zypp Desk writes {file} (as you, without rpmbuild)").format(file=home_short(path)), *zyp]
 
 
-def ask_bridge(parent, plan, info, program_action, settings, folder, warnings=()):
-    """The question before making a bridge. True when the answer is "Create the bridge and prepare both".
+def ask_bridge(parent, plan, info, program_action, settings, folder, warnings=(), now=False):
+    """The question before making a bridge. True when the answer is "Create the bridge and prepare both" (now: an update
+    is what asks, and it installs both at once).
     warnings: what else to know about the file (not signed, older than yours), said here instead of in a
     question of its own."""
     system, short = system_words(plan)
@@ -177,13 +178,15 @@ def ask_bridge(parent, plan, info, program_action, settings, folder, warnings=()
                                           "It also needs {list}, which your repositories have: zypper installs them "
                                           "with the program.", len(plan["available"])).format(
             list=", ".join(plan["available"]))))
+    yes = _("Create the bridge and install both") if now else _("Create the bridge and prepare both")
     answer = ask_change(
         parent, _title(plan), window_title=_("A program for another system"), icon_name=RPM_ICON, extra=extra,
-        means=_("both packages are prepared together. Nothing is installed now: zypper installs them when you "
-                "press “Do it now…”."),
+        means=_("it is part of this update: both packages are installed together as soon as the downloads finish.")
+        if now else _("both packages are prepared together. Nothing is installed now: zypper installs them when you "
+                      "press “Do it now…”."),
         warning="\n\n".join(warnings) or None,
         commands_=commands_for(plan, program_action, settings), password=False, width=780, help_topic="web",
-        buttons=queue_buttons(_("Create the bridge and prepare both")))
+        buttons=[("no", _("Not yet"), False), ("yes", yes, True)] if now else queue_buttons(yes))
     return answer == "yes"
 
 

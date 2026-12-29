@@ -27,6 +27,7 @@ zypp_desk/heaps.py
 zypp_desk/host.py
 zypp_desk/i18n.py
 zypp_desk/keys.py
+zypp_desk/known.py
 zypp_desk/langcheck.py
 zypp_desk/localrpm.py
 zypp_desk/loose.py
