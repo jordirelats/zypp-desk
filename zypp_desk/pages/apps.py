@@ -114,7 +114,11 @@ SEGMENT_STYLE = (
     "QToolButton { border: 1px solid rgba(127, 140, 141, 0.45); padding: 6px 18px; font-weight: 600; }"
     f"QToolButton:checked {{ background: {CHOSEN}; color: palette(highlighted-text); border-color: {CHOSEN}; }}"
     "QToolButton#segleft { border-top-left-radius: 15px; border-bottom-left-radius: 15px; }"
-    "QToolButton#segright { border-top-right-radius: 15px; border-bottom-right-radius: 15px; border-left: none; }")
+    "QToolButton#segright { border-top-right-radius: 15px; border-bottom-right-radius: 15px; border-left: none; }"
+    # the keyboard focus: 2 px, and the padding gives back what the border takes, so that nothing moves
+    "QToolButton:focus { border: 2px solid palette(highlight); padding: 5px 17px; }"
+    "QToolButton#segright:focus { border-left: 2px solid palette(highlight); padding-left: 16px; }"
+    "QToolButton:checked:focus, QToolButton#segright:checked:focus { border-color: palette(text); }")
 
 
 def sub_label(token):

@@ -47,7 +47,9 @@ NOTE_GREY, NOTE_GREEN, NOTE_RED, NOTE_ORANGE = "grey", "green", "red", "orange"
 FILTER_STYLE = ("QToolButton { border: 1px solid rgba(127, 140, 141, 0.45); border-radius: 7px; padding: 5px 12px; }"
                 "QToolButton:hover { border-color: rgba(39, 174, 96, 0.8); }"
                 f"QToolButton:checked {{ background: {CHOSEN}; color: palette(highlighted-text);"
-                f" border-color: {CHOSEN}; font-weight: 600; }}")
+                f" border-color: {CHOSEN}; font-weight: 600; }}"
+                "QToolButton:focus { border: 2px solid palette(highlight); padding: 4px 11px; }"
+                "QToolButton:checked:focus { border-color: palette(text); }")
 
 _UNKNOWN_LANGUAGES = (QLocale.Language.C, QLocale.Language.AnyLanguage)
 _ANY_TERRITORY = getattr(QLocale.Country, "AnyTerritory", None) or QLocale.Country.AnyCountry
