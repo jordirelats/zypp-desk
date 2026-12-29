@@ -20,7 +20,8 @@ hay que hacer.</li>
 <h3>Cómo moverte</h3>
 <p>La fila de arriba siempre está ahí. De izquierda a derecha:</p>
 <ul>
-<li>Las dos flechas van atrás y adelante entre las páginas que has abierto (Alt+← y Alt+→).</li>
+<li>Las dos flechas van atrás y adelante entre las páginas que has abierto (Alt+← y Alt+→, o los botones de atrás y
+adelante del ratón).</li>
 <li><b>Este ordenador ▾</b> es el ordenador que administra la ventana; puede ser otro ordenador de tu red de casa
 (consulta «Otro ordenador de casa»).</li>
 <li>Los lugares: <a href="page:home">¿Qué quieres hacer?</a> (Alt+0), <a href="page:programs">Programas</a>
@@ -38,22 +39,23 @@ secciones o filtros como pastillas debajo de esa línea. Los enlaces como <b>Má
 páginas completas; la flecha de atrás te devuelve adonde estabas.</p>
 <h3>¿Qué quieres hacer?</h3>
 <p>El primer lugar es el inicio y el buscador de todo (Ctrl+K desde cualquier sitio). Escribe unas cuantas letras:
-encuentra programas, tareas («limpiar», «quitar vlc», «añadir un repositorio»), las opciones de la Configuración
-con su interruptor y, cuando dejas de escribir o pulsas Intro, los paquetes de tus repositorios. ↑ ↓ eligen y Esc
-vuelve atrás. Intro abre el programa, la página o la ventana que has elegido; en una tarea que hace algo enseguida,
-solo te lleva a su botón. La ficha de un programa tiene el mismo botón que en Programas (<b>Instalar VLC…</b> o
-<b>Quitar VLC…</b>). La ficha de una tarea dice qué hace, su orden, si se puede deshacer y dónde está, con el botón
-que la hace, por ejemplo <b>Actualizar todo…</b>. Algunas tienen dos: <b>Prepararlo</b>, para hacerla junto con
-otros cambios, y <b>Hacerlo ahora…</b>.</p>
+encuentra programas, tareas («limpiar», «quitar vlc», «añadir un repositorio»), las opciones de la Configuración con su
+interruptor y, cuando dejas de escribir o pulsas Intro, los paquetes de tus repositorios. También encuentra un programa
+por lo que hace («editar fotos»), o con una letra fuera de sitio. ↑ ↓ eligen y Esc vuelve atrás. Intro abre el
+programa, la página o la ventana que has elegido; en una tarea que hace algo enseguida, solo te lleva a su botón. La
+ficha de un programa tiene el mismo botón que en Programas (<b>Instalar VLC…</b> o <b>Quitar VLC…</b>). La ficha de una
+tarea dice qué hace, su orden, si se puede deshacer y dónde está, con el botón que la hace, por ejemplo <b>Actualizar
+todo…</b>. Algunas tienen dos: <b>Prepararlo</b>, para hacerla junto con otros cambios, y <b>Hacerlo ahora…</b>.</p>
 <p>Debajo del buscador está lo que vale la pena hacer ahora (<b>Actualizar todo…</b>, <b>Buscar en internet…</b>,
 <b>Añadir un repositorio…</b> y, cuando el disco está casi lleno, hacer sitio en él), los cinco lugares en tarjetas
 que dicen cómo está cada uno, y los <b>Últimos cambios</b>, cada uno con <b>Deshacer…</b>. En Plasma, Preferencias
 del sistema › Sistema › <b>Software y actualizaciones</b> también abre Zypp Desk.</p>
 <h3>La contraseña de administrador</h3>
-<p>Para cambiar el sistema hace falta la contraseña de administrador. Zypp Desk la pide en el primer cambio, y
-desde entonces queda abierto el <b>modo root</b> (root es el administrador de un sistema Linux): los demás cambios
-se hacen sin pedirla, hasta que cierras la ventana. Lo ves todo el tiempo: una franja roja arriba dice <b>MODO
-ROOT</b>, la ventana tiene un marco rojo, y cada pregunta dice que se hará enseguida.</p>
+<p>Para cambiar el sistema hace falta la contraseña de administrador. Según cómo se instaló openSUSE, es la de root o
+la tuya; cuando Zypp Desk sabe que es la tuya, te lo dice. La pide en el primer cambio, y desde entonces queda abierto
+el <b>modo root</b> (root es el administrador de un sistema Linux): los demás cambios se hacen sin pedirla, hasta que
+cierras la ventana. Lo ves todo el tiempo: una franja roja arriba dice <b>MODO ROOT</b>, la ventana tiene un marco
+rojo, y cada pregunta dice que se hará enseguida.</p>
 <ul>
 <li><b>Cerrar el modo root</b>, en la franja roja, lo cierra cuando quieras. El cambio siguiente vuelve a pedir
 la contraseña; no cambia nada más.</li>
@@ -117,23 +119,24 @@ medida que zypper cuenta («descargando 494 de 500»). La franja está en todas 
 ejecuta algo. Cuando zypper lleva un rato sin escribir nada, la franja dice que sigue trabajando, y si está usando
 el procesador. El título de la ventana y la barra de tareas de Plasma también muestran el progreso.</p>
 <h3>Cuando ha terminado</h3>
-<p>Al final de una instalación, una actualización o una desinstalación, un aviso grande dice cómo ha ido: verde
-cuando ha ido bien, naranja cuando lo has detenido o ha fallado un paso que solo era un extra, rojo cuando ha
-fallado un paso. Dice qué ha cambiado (cuántos paquetes se han actualizado, instalado y quitado) y, cuando el
-ordenador tiene que reiniciarse por un núcleo nuevo, <b>Reiniciar ahora…</b> abre la ventana de reinicio de Plasma,
-que primero te pregunta. Cuando acabas de instalar un programa, un botón lo abre (por ejemplo <b>Abrir VLC</b>). Si
-la ventana no estaba delante, Plasma también te avisa. El aviso solo sale cuando ha cambiado algo. Desactívalo en
-la <a href="page:settings">Configuración</a>, en la tarjeta <b>Avisos</b>: <b>Mostrar un aviso grande cuando
-termine una instalación o una actualización</b>.</p>
+<p>Al final de una instalación, una actualización o una desinstalación, un aviso grande dice cómo ha ido: verde cuando
+ha ido bien, naranja cuando lo has detenido o algo no se ha podido hacer, rojo cuando ha fallado un paso. Un aviso
+naranja dice qué falta y por qué: un repositorio que no ha respondido, un programa de la web que no se ha podido
+descargar, o un paso que solo era un extra. Dice qué ha cambiado (cuántos paquetes se han actualizado, instalado y
+quitado) y, cuando el ordenador tiene que reiniciarse por un núcleo nuevo, <b>Reiniciar ahora…</b> abre la ventana de
+reinicio de Plasma, que primero te pregunta. Cuando acabas de instalar un programa, un botón lo abre (por ejemplo
+<b>Abrir VLC</b>). Si la ventana no estaba delante, Plasma también te avisa. El aviso solo sale cuando ha cambiado
+algo. Desactívalo en la <a href="page:settings">Configuración</a>, en la tarjeta <b>Avisos</b>: <b>Mostrar un aviso
+grande cuando termine una instalación o una actualización</b>.</p>
 <h3>Deshacer</h3>
-<p>Después de un cambio que ha instalado, quitado o actualizado paquetes, una franja encima de la página dice qué
-ha hecho, con <b>Mostrar qué ha hecho</b> y <b>Deshacer…</b>. <b>Deshacer…</b> pregunta primero, después prepara
-los cambios contrarios (<b>Preparar el deshacer</b>) y simula todos los cambios preparados, para que veas qué haría
-antes de que cambie nada. Una versión que ya no tiene ningún repositorio no se puede volver a poner, y la pregunta
-te dice cuáles. Cuando un trabajo ha hecho varios cambios (una actualización que también quita lo que ya no hace
-falta), la franja los resume todos, y <b>Deshacer…</b> abre su lista, para deshacer los que quieras. El <a
-href="page:history">Historial</a> guarda todos los cambios hechos con Zypp Desk, cada uno con su <b>Deshacer…</b>;
-un cambio que se ha deshecho dice ahí <b>deshecho</b>.</p>
+<p>Después de un cambio que ha instalado, quitado o actualizado paquetes, una franja encima de la página dice qué ha
+hecho, con <b>Mostrar qué ha hecho</b> y <b>Deshacer…</b>. <b>Deshacer…</b> pregunta primero, después prepara los
+cambios contrarios (<b>Preparar el deshacer</b>) y simula todos los cambios preparados, para que veas qué haría antes
+de que cambie nada. Una versión que ya no tiene ningún repositorio no se puede volver a poner, y un paquete que ahora
+necesita otra cosa no se quita: la pregunta te dice cuáles son. Cuando un trabajo ha hecho varios cambios (una
+actualización que también quita lo que ya no hace falta), la franja los resume todos, y <b>Deshacer…</b> abre su lista,
+para deshacer los que quieras. El <a href="page:history">Historial</a> guarda todos los cambios hechos con Zypp Desk,
+cada uno con su <b>Deshacer…</b>; un cambio que se ha deshecho dice ahí <b>deshecho</b>.</p>
 
 <!-- topic: update | Mantener el sistema al día -->
 <h2>Mantener el sistema al día</h2>
@@ -146,8 +149,9 @@ firmware, cada uno con una casilla para marcar. Al principio están todos marcad
 (por ejemplo <b>Todos (3 de 4 marcados)</b>) los marca o los desmarca todos. La ficha de la derecha te explica la
 fila que eliges.</li>
 <li>La lista muestra lo que sabía el ordenador la última vez que se refrescaron los repositorios; una actualización
-primero mira qué hay de nuevo. <b>Buscar actualizaciones nuevas</b>, arriba a la derecha, pregunta a cada
-repositorio qué hay de nuevo, sin contraseña, y te dice qué ha encontrado.</li>
+primero mira qué hay de nuevo. <b>Buscar actualizaciones nuevas</b>, arriba a la derecha, pregunta a cada repositorio
+qué hay de nuevo, sin contraseña, y te dice qué ha encontrado. Si un repositorio no responde, la página dice cuál es, y
+lo demás sigue.</li>
 <li>Un botón verde, que actualiza lo que está marcado y lo dice: <b>Actualizar todo (97)…</b>, <b>Actualizar solo
 los 3 marcados…</b> o <b>Actualizar solo digikam…</b>. Con todo marcado, ejecuta tu rutina y después actualiza lo
 que la rutina deja fuera (aplicaciones Flatpak, firmware, programas de la web). Con solo algunos marcados, hace los
@@ -164,7 +168,8 @@ botón verde, por ejemplo <b>Actualizar todo</b>, inicia la actualización: sus 
 la ventana, y <b>Detener ahora</b>, abajo, la detiene sin peligro.</p>
 <p>Las cifras salen sin contraseña. Una simulación sí que la necesita, porque primero mira qué hay de nuevo y le
 pregunta al propio zypper: su respuesta es la exacta. El botón verde de su ventana hace lo que se ha simulado, sin
-volver a preguntar. En una ventana de otro ordenador, las cifras solo las sabe la simulación.</p>
+volver a preguntar. En una ventana de otro ordenador, las cifras salen si allí también está instalado Zypp Desk; si no,
+solo las sabe la simulación.</p>
 <h3>Cambiar la rutina</h3>
 <p>Tu rutina son los pasos que actualizan todo el sistema, por ejemplo refrescar los repositorios, descargar las
 actualizaciones y después instalarlas. Se cambia en un solo sitio: <a href="page:settings">Configuración</a> ›
@@ -189,6 +194,14 @@ desactivarlo: Configuración › <b>La rutina</b> › <b>Quitar lo que ya no hac
 <p>A veces la actualización se detiene porque un paquete instalado ya no está en ningún repositorio y «hay que
 reemplazarlo». Cuando después de la actualización no lo necesitará nada, Zypp Desk no pregunta: deja el paquete
 como está mientras dura la actualización y lo quita al final, con el resto. El terminal lo dice.</p>
+<h3>Paquetes que openSUSE ya no ofrece</h3>
+<p>openSUSE tiene una lista de los paquetes que ya no ofrece. Una actualización de todo el ordenador los quita cuando
+ya no están en ningún repositorio, y la ventana los cuenta entre los que se quitan. Pero zypper solo mira el nombre,
+así que también se llevaría un programa tuyo que no venía de openSUSE, si openSUSE tuvo un paquete que se llamaba
+igual. Zypp Desk lo ve antes: la ventana dice, por ejemplo, <b>bitwarden se queda</b>, con la casilla <b>Conservar
+bitwarden</b> marcada. Desmárcala si quieres que se vaya. Por cada programa lo pregunta una sola vez, y las
+actualizaciones siguientes también lo conservan. Si un programa no puede funcionar con los paquetes nuevos, se va, y la
+ventana dice por qué.</p>
 <h3>Cuando la rutina se detiene por un problema</h3>
 <p>Nadie puede responder a zypper en medio de la rutina, así que, cuando encuentra un problema de dependencias, se
 detiene antes de instalar nada. Entonces se abre la ventana de soluciones (consulta «Cuando algo va mal»), y
@@ -244,13 +257,14 @@ antes de instalar nada, y cómo puedes liberar espacio.</p>
 <!-- topic: programs | Instalar y quitar programas -->
 <h2>Instalar y quitar programas</h2>
 <p><a href="page:programs">Programas</a> (Alt+1; Ctrl+F va a su buscador) es una sola lista de lo que tienes, por
-grupos: los programas de tus repositorios, las aplicaciones Flatpak, los programas de la web, las aplicaciones web
-de tus navegadores y las AppImages. Las pastillas de arriba muestran un tipo cada vez (<b>Todos</b>,
-<b>Aplicaciones</b>, <b>Paquetes</b>, <b>Flatpak</b>, <b>De la web</b>, <b>AppImage</b>), y <b>Más listas ▾</b>
-tiene los paquetes huérfanos, los innecesarios, los recomendados, los sugeridos y los retirados, y los programas
-con actualizaciones. <b>Por repositorio ▾</b> muestra todo lo que tiene un repositorio, también uno desactivado,
-sin activarlo ni pedir la contraseña: la lista sale de la caché de zypper o se descarga, y el buscador busca en
-ella. En la ficha de un paquete de un repositorio desactivado, el botón prepara activar ese repositorio.</p>
+grupos: los programas de tus repositorios, las aplicaciones Flatpak, los programas de la web, las aplicaciones web de
+tus navegadores y las AppImages. Las pastillas de arriba muestran un tipo cada vez (<b>Todos</b>, <b>Aplicaciones</b>,
+<b>Paquetes</b>, <b>Flatpak</b>, <b>De la web</b>, <b>AppImage</b>), y <b>Más listas ▾</b> tiene los paquetes
+huérfanos, los innecesarios, los recomendados, los sugeridos y los retirados, y los programas con actualizaciones.
+<b>Por repositorio ▾</b> muestra todo lo que tiene un repositorio, también uno desactivado, sin activarlo ni pedir la
+contraseña: la lista sale de la caché de zypper o se descarga, y el buscador busca en ella. Un paquete que instalas
+desde esta lista viene de ese repositorio, con la versión que tiene. En la ficha de un paquete de un repositorio
+desactivado, el botón prepara activar ese repositorio.</p>
 <ul>
 <li>Escribe en el buscador: los programas salen mientras escribes, y los paquetes de tus repositorios cuando paras.
 <b>Buscar en: nombre ▾</b> también busca en las descripciones, en lo que un paquete proporciona o necesita, o en
@@ -356,6 +370,10 @@ nuevas, las descarga, las comprueba (la firma, o la suma de comprobación que pu
 que están marcadas en <a href="page:updates">Actualizaciones</a> se descargan, se comprueban y se instalan en esa
 misma actualización; antes de aceptar una sin firma, te pregunta. Una vez instalados, los archivos van a la carpeta
 que elegiste, que puede ser un repositorio local de zypper.</p>
+<p>Los programas de la web que tienes están siempre también en un repositorio de zypper, que se llama <b>Programas de
+la web</b>. Zypp Desk lo añade cuando instalas el primero, o al final de la primera actualización de todo el ordenador.
+Solo tiene la versión de cada programa que tienes, y así ninguna actualización se los lleva: déjalo activado. Si la
+carpeta que elegiste ya es un repositorio, hace el mismo trabajo, y no se añade ningún otro.</p>
 <ul>
 <li>En <a href="page:sources">Orígenes</a>, la pastilla <b>Programas de la web (3)</b> los muestra. La ficha de
 cada uno tiene <b>Buscar una versión nueva</b>, <b>Editar…</b> y <b>Dejar de seguir…</b> y, cuando hay una nueva,
@@ -365,9 +383,9 @@ tiene <b>Seguirlo…</b>.</li>
 fija o en una página de descargas. Un proyecto de GitHub que publica varios programas, cada uno con sus propias
 etiquetas, se sigue con <b>Solo las etiquetas que empiezan por:</b> (en <b>Avanzado</b>), por ejemplo
 <code>desktop-v</code>.</li>
-<li>El menú ⋯ de Orígenes tiene <b>Comprobarlo todo ahora</b>, <b>Cambiar la carpeta…</b> y <b>Limpiar las
-versiones antiguas…</b> (que mueve los archivos viejos a la papelera; la versión que tienes siempre se queda). La
-página completa es <a href="page:websources">Programas de la web</a>.</li>
+<li>El menú ☰ de Orígenes tiene <b>Comprobarlo todo ahora</b>, <b>Cambiar la carpeta…</b> y <b>Limpiar las versiones
+antiguas…</b> (que mueve los archivos viejos a la papelera; la versión que tienes siempre se queda). La página completa
+es <a href="page:websources">Programas de la web</a>.</li>
 </ul>
 <p>También puedes abrir con Zypp Desk un archivo <code>.rpm</code> descargado, desde el gestor de archivos. Antes
 de instalar nada, te dice quién lo ha firmado, qué necesita y qué sustituiría. Para instalar un archivo
@@ -386,26 +404,26 @@ muestra todos los sitios de los que vienen tus programas: los repositorios por t
 proyectos, proyectos de OBS, carpetas de este ordenador), los remotos de Flatpak y los programas de la web. Las
 pastillas de arriba muestran un tipo cada vez, los servicios, los desactivados y los que no responden.</p>
 <ul>
-<li>La ficha de un repositorio tiene <b>Desactivar</b> (o <b>Activar</b>), <b>✎ Dirección…</b> (escribir una
-dirección nueva o volver a encontrarla), <b>Refrescar</b> y <b>Quitar…</b>. Su pestaña <b>Información</b> tiene su
-prioridad, con − y +: cuando el mismo paquete está en varios repositorios, gana el número más pequeño. <b>Cómo
-funciona la prioridad…</b> lo explica. La pestaña <b>Qué tiene</b> hace la lista de todos los paquetes del
-repositorio, también cuando está desactivado, con un buscador; <b>Solo los que tienes de aquí</b> deja los que has
-instalado de él, y un doble clic, o <b>Mostrar en Programas</b>, abre el paquete en Programas. La pestaña
-<b>Clave</b> dice quién lo firma.</li>
+<li>La ficha de un repositorio tiene <b>Desactivar</b> (o <b>Activar</b>), <b>✎ Dirección…</b> (escribir una dirección
+nueva o volver a encontrarla), <b>Refrescar</b> y <b>Quitar…</b>. Su pestaña <b>Información</b> tiene su prioridad, con
+− y +: cuando el mismo paquete está en varios repositorios, gana el número más pequeño. Si el repositorio viene de un
+servicio, como suelen hacer los de openSUSE, la prioridad la pone el servicio. <b>Cómo funciona la prioridad…</b> lo
+explica. La pestaña <b>Qué tiene</b> hace la lista de todos los paquetes del repositorio, también cuando está
+desactivado, con un buscador; <b>Solo los que tienes de aquí</b> deja los que has instalado de él, y un doble clic, o
+<b>Mostrar en Programas</b>, abre el paquete en Programas. La pestaña <b>Clave</b> dice quién lo firma.</li>
 <li><b>Proponer un orden…</b> propone una prioridad para cada tipo de repositorio. <b>Comprobar las direcciones</b>
 pregunta a cada repositorio y remoto si responde; entonces una franja roja te propone desactivar o quitar los que
 fallan. Los de openSUSE nunca te los propone, y cuando no responde ninguno, la franja dice que parece que el
 ordenador no tiene conexión, y no te propone nada.</li>
 <li><b>Añadir un origen…</b> añade un repositorio por su dirección, busca en internet, añade un remoto de Flatpak,
-sigue un programa de la web o importa una clave de firma. El menú ⋯ tiene las acciones menos habituales y las
-páginas completas de antes: <a href="page:repos">Repositorios</a>, <a href="page:keys">Claves de firma</a>,
-<a href="page:services">Servicios</a> y las demás.</li>
+sigue un programa de la web o importa una clave de firma. El menú ☰ tiene las acciones menos habituales y las páginas
+completas de antes: <a href="page:repos">Repositorios</a>, <a href="page:keys">Claves de firma</a>, <a
+href="page:services">Servicios</a> y las demás.</li>
 </ul>
-<p>Algunos programas hechos para Fedora dejan su repositorio en <code>/etc/yum.repos.d</code>, donde zypper no
-mira, así que nunca se actualizarían. Una franja azul te lo dice, y <b>Mirarlos en Repositorios</b> te propone
-añadir cada uno a zypper, con su clave. Si elegiste <b>No añadirlo</b>, el menú ⋯ › <b>Mostrar los repositorios de
-Fedora ocultos</b> lo vuelve a mostrar.</p>
+<p>Algunos programas hechos para Fedora dejan su repositorio en <code>/etc/yum.repos.d</code>, donde zypper no mira,
+así que nunca se actualizarían. Una franja azul te lo dice, y <b>Mirarlos en Repositorios</b> te propone añadir cada
+uno a zypper, con su clave. Si elegiste <b>No añadirlo</b>, el menú ☰ › <b>Mostrar los repositorios de Fedora
+ocultos</b> lo vuelve a mostrar.</p>
 <p>Una <b>clave de firma</b> demuestra quién ha hecho un paquete o un repositorio. <b>Añadir un origen…</b> ›
 <b>Importar una clave de firma…</b> obtiene una de una dirección web, de un archivo o de su huella, y te muestra de
 quién es antes de preparar nada. Fíate solo de una clave que venga de un sitio de confianza: una clave deja que su
@@ -490,9 +508,10 @@ programas de la web solo cambian si tú lo dices: primero una pregunta te muestr
 quedaría.</li>
 <li><b>A mano (5)</b> enumera lo que Zypp Desk no puede hacer por ti, cada cosa con lo que hay que hacer. <b>Copiar
 la lista</b> la copia, para tenerla a mano.</li>
-<li>Los paquetes que no están en los repositorios de este ordenador, o que aquí están bloqueados, se quedan fuera,
-y la ventana dice cuáles. Algunos cambios tienen que esperar a los repositorios que se añaden ahora: después de
-<b>Hacerlo ahora…</b>, vuelve a abrir el archivo, y Zypp Desk añade lo que falta.</li>
+<li>Cada paquete se pide al repositorio del que venía. Si ese repositorio no va a estar aquí, viene de otro, quizá con
+otra versión, y la ventana dice cuáles son. Los paquetes que no están en los repositorios de este ordenador, o que aquí
+están bloqueados, se quedan fuera, y la ventana dice cuáles. Algunos cambios tienen que esperar a los repositorios que
+se añaden ahora: después de <b>Hacerlo ahora…</b>, vuelve a abrir el archivo, y Zypp Desk añade lo que falta.</li>
 </ul>
 <p>Abre solo un archivo que hayas hecho tú, o que venga de alguien de quien te fíes: sus repositorios y sus claves
 dejan que zypper instale programas de ellos como administrador. Zypp Desk comprueba todo lo que hay en el archivo,
@@ -527,13 +546,13 @@ Zypp Desk primero crea una (<code>~/.ssh/id_ed25519</code>).</li>
 <li>Si SSH no está en marcha allí, actívalo en ese ordenador (<code>sudo systemctl enable --now sshd</code>) y abre
 el puerto SSH en el cortafuegos de la red de casa.</li>
 </ul>
-<p>Una ventana de otro ordenador tiene arriba una franja azul con su nombre, que también sale en la barra de
-título. Todo lo que haces ahí se hace en el otro ordenador, y las preguntas lo dicen, por ejemplo <b>¿Hacer este
-cambio en IdeaPad?</b> Cuando un cambio necesita la contraseña de administrador, el propio Zypp Desk te pide la
-contraseña de root del otro ordenador, porque desde allí nadie más te la puede pedir. Viaja cifrada por SSH y Zypp
-Desk no la guarda. Como en este ordenador, se pide una vez, hasta que cierras esa ventana; con <b>Cada vez que haga
-falta</b> (consulta «La contraseña de administrador»), cada vez que haces cambios allí. Si un cambio necesita un
-archivo de este ordenador (una clave, un <code>.rpm</code>), primero se copia allí.</p>
+<p>Una ventana de otro ordenador tiene arriba una franja azul con su nombre, que también sale en la barra de título.
+Todo lo que haces ahí se hace en el otro ordenador, y las preguntas lo dicen, por ejemplo <b>¿Hacer este cambio en
+IdeaPad?</b> Cuando un cambio necesita la contraseña de administrador, te la pide el propio Zypp Desk, porque desde
+allí nadie más te la puede pedir, y dice de quién es: la de root de ese ordenador, o la de tu usuario allí. Viaja
+cifrada por SSH y Zypp Desk no la guarda. Como en este ordenador, se pide una vez, hasta que cierras esa ventana; con
+<b>Cada vez que haga falta</b> (consulta «La contraseña de administrador»), cada vez que haces cambios allí. Si un
+cambio necesita un archivo de este ordenador (una clave, un <code>.rpm</code>), primero se copia allí.</p>
 <p><b>Cerrar la conexión</b> o <b>Volver a este ordenador</b>, en la franja azul, la termina. Cerrarla no cambia
 nada en ninguno de los dos ordenadores; si hay cambios preparados que no se han hecho, Zypp Desk pregunta
 antes.</p>
@@ -650,6 +669,12 @@ dos. Puedes esperar y que te lo recuerde, actualizar el resto y dejar esos como 
 tardan unas horas en copiarla. Vuelve a intentarlo dentro de una hora.</li>
 <li><b>Una descarga va muy lenta</b>: Zypp Desk primero prueba los servidores y deja de lado los lentos (consulta
 «Mantener el sistema al día»).</li>
+<li><b>Un repositorio no responde</b>: lo demás se hace sin él, y lo que haya de nuevo allí vendrá con otra
+actualización. A veces zypper los necesita todos; entonces no se instala nada, y el aviso lo dice. Si no responde
+ninguno, mira la conexión a internet. Si siempre es el mismo y no es de openSUSE, lo puedes desactivar en <a
+href="page:sources">Orígenes</a>.</li>
+<li><b>Ha fallado el script de un paquete</b>: todo está instalado, pero lo que ese paquete configura después no ha
+terminado bien. Si el programa no va bien, vuelve a instalar ese paquete.</li>
 <li><b>Algo se ha estropeado después de actualizar</b>: <b>Deshacer…</b>, en la franja que sale después del cambio
 o en el <a href="page:history">Historial</a>, vuelve a dejar los paquetes como estaban (consulta «Deshacer»). El
 Historial también muestra qué ha cambiado en cada actualización y, si el sistema hace instantáneas (snapper), te
@@ -679,13 +704,19 @@ zypper fuera de Zypp Desk</b> añade el historial del propio zypper: lo que se h
 o con Discover. Solo lo puede leer el administrador, así que pide la contraseña una vez.</p>
 <h3>Instantáneas</h3>
 <p>Cuando el ordenador hace instantáneas con snapper (openSUSE con Btrfs las hace), el Historial tiene la pastilla
-<b>Instantáneas</b>, y la ficha de un cambio puede comparar sus archivos (<b>Comparar los archivos…</b>) o
-deshacerlo (<b>Deshacer este cambio…</b>). <b>Hacer una instantánea…</b> guarda el sistema tal como está ahora, por
-ejemplo antes de probar un controlador nuevo: escribe unas cuantas palabras para reconocerla después. Tu carpeta
-personal no entra, y las instantáneas que haces a mano nunca se borran solas. Si más adelante algo va mal, puedes
-arrancar el ordenador desde esa instantánea en el menú de arranque; entonces una franja te propone quedártela.
-<b>Cuántas se guardan…</b> muestra cuántas instantáneas guarda snapper y te deja cambiarlo. Los dos también están
-en Ordenador › <b>Más tareas</b>, y los dos piden la contraseña de administrador.</p>
+<b>Instantáneas</b>, y la ficha de un cambio puede comparar sus archivos (<b>Comparar los archivos…</b>) o deshacerlo
+(<b>Deshacer este cambio…</b>). <b>Hacer una instantánea…</b> guarda el sistema tal como está ahora, por ejemplo antes
+de probar un controlador nuevo: escribe unas cuantas palabras para reconocerla después. Tu carpeta personal no entra, y
+las instantáneas que haces a mano nunca se borran solas. Zypp Desk no borra ninguna: para borrar una, escribe
+<code>sudo snapper delete 12</code> en un terminal, con su número. Si más adelante algo va mal, puedes arrancar el
+ordenador desde esa instantánea en el menú de arranque; entonces una franja te propone quedártela. <b>Cuántas se
+guardan…</b> muestra cuántas instantáneas guarda snapper y te deja cambiarlo. Los dos también están en Ordenador ›
+<b>Más tareas</b>, y los dos piden la contraseña de administrador.</p>
+<p>Un cambio que ha traído un núcleo nuevo no siempre se puede deshacer así. En muchos ordenadores el núcleo arranca
+desde la partición de arranque, que no está en las instantáneas: si solo volvieran atrás los archivos, el ordenador se
+podría quedar sin wifi o sin gráficos, o no arrancar. Entonces Zypp Desk no lo hace: <b>Deshacer este cambio…</b> dice
+por qué y qué funciona. Normalmente es arrancar desde la instantánea en el menú de arranque y elegir <b>Conservar la
+instantánea #12…</b> en el Historial.</p>
 
 <!-- topic: tray | Avisos y configuración -->
 <h2>Avisos y configuración</h2>
@@ -729,10 +760,12 @@ la papelera…</b>: Zypp Desk mueve a la papelera su carpeta, sus entradas del m
 <li>Un programa instalado para todo el ordenador (en <code>/opt</code> o en <code>/usr/local</code>) necesita la
 contraseña de administrador para quitarlo. Zypp Desk no lo hace: <b>Cómo quitarlo…</b> te explica por qué y te da
 las órdenes para ejecutar en un terminal.</li>
-<li><b>Ejecutar un instalador…</b> ejecuta el instalador de un programa que hayas descargado, después de una
-pregunta, con tu usuario, sin la contraseña de administrador, en una ventana de terminal. Cuando termina, Zypp Desk
-apunta qué ha creado, para poder quitar el programa más adelante aunque no tenga desinstalador. Nadie firma estos
-instaladores: ejecuta solo los que hayas descargado de la web del propio programa.</li>
+<li><b>Ejecutar un instalador…</b> ejecuta el instalador de un programa que hayas descargado, después de una pregunta,
+con tu usuario, sin la contraseña de administrador, en una ventana de terminal. Cuando termina, Zypp Desk apunta qué
+hay de nuevo, para poder quitar el programa más adelante aunque no tenga desinstalador. Entonces solo se lleva lo que
+seguro que es del programa: su carpeta, y las entradas del menú, los enlaces y los iconos que llevan a ella. Lo demás
+se queda donde está, y la pregunta dice qué es. Nadie firma estos instaladores: ejecuta solo los que hayas descargado
+de la web del propio programa.</li>
 <li>Las entradas del menú cuyo programa ya no está salen como restos, y Zypp Desk puede moverlas a la
 papelera.</li>
 </ul>
@@ -746,11 +779,11 @@ exacta que ejecutará. También puedes escribir una línea como en un terminal, 
 <li>Las órdenes que solo leen (búsquedas, información, las listas de repositorios, de paquetes o de bloqueos…) se
 ejecutan con tu usuario, sin contraseña, y muestran su salida en el terminal.</li>
 <li>Las órdenes que cambian el sistema primero preguntan, con palabras, y necesitan la contraseña de administrador.
-Siempre se ejecutan con <code>-n</code>: aquí nadie puede responder a zypper, así que toma sus respuestas por
-defecto. Una desinstalación y <code>verify</code> se simulan antes de la pregunta, para que pueda decir qué más se
-iría o vendría. Cuando una orden se puede simular, <b>Simular esta orden</b> muestra qué haría. Las instalaciones,
-las desinstalaciones, los bloqueos, los idiomas y los cambios de repositorios también se pueden preparar con los
-demás cambios, con <b>Preparar esta orden</b>.</li>
+Siempre se ejecutan con <code>-n</code>: aquí nadie puede responder a zypper, así que toma sus respuestas por defecto.
+Una desinstalación, <code>dup</code> y <code>verify</code> se simulan antes de la pregunta, para que pueda decir qué
+más se iría o vendría. Cuando una orden se puede simular, <b>Simular esta orden</b> muestra qué haría. Las
+instalaciones, las desinstalaciones, los bloqueos, los idiomas y los cambios de repositorios también se pueden preparar
+con los demás cambios, con <b>Preparar esta orden</b>.</li>
 <li>Algunas líneas se rechazan antes de que se ejecute nada, y el mensaje dice por qué: más de una orden a la vez
 (<code>;</code>, <code>|</code>, <code>&gt;</code>), cualquier cosa que no sea zypper, <code>zypper shell</code>, y
 las opciones que mandan a zypper a otras carpetas o que aceptan claves por su cuenta (<code>--root</code>,

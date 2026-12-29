@@ -23,7 +23,8 @@ ce qu'il faut faire.</li>
 <h3>Trouver son chemin</h3>
 <p>La rangée du haut est toujours là. De gauche à droite :</p>
 <ul>
-<li>Les deux flèches vont en arrière et en avant entre les pages que vous avez ouvertes (Alt+← et Alt+→).</li>
+<li>Les deux flèches vont en arrière et en avant entre les pages que vous avez ouvertes (Alt+← et Alt+→, ou les boutons
+précédent et suivant de la souris).</li>
 <li><b>Cet ordinateur ▾</b> est l'ordinateur que gère la fenêtre ; ce peut être un autre ordinateur de votre réseau
 domestique (voir « Un autre ordinateur de la maison »).</li>
 <li>Les lieux : <a href="page:home">Que voulez-vous faire ?</a> (Alt+0), <a href="page:programs">Programmes</a>
@@ -40,25 +41,27 @@ s'il faut redémarrer, combien de dépôts sont activés et à quel point le dis
 sections ou leurs filtres sous forme de pastilles sous cette ligne. Des liens comme <b>Plus dans Pilotes ›</b>
 ouvrent les pages complètes ; la flèche de retour vous ramène.</p>
 <h3>Que voulez-vous faire ?</h3>
-<p>Le premier lieu est l'accueil et la recherche de tout (Ctrl+K de n'importe où). Tapez quelques lettres : il
-trouve des programmes, des tâches (« nettoyer », « supprimer vlc », « ajouter un dépôt »), les options des
-Paramètres avec leur interrupteur, et, quand vous arrêtez de taper ou appuyez sur Entrée, les paquets de vos
-dépôts. ↑ ↓ choisissent et Échap revient en arrière. Entrée ouvre le programme, la page ou la fenêtre de votre
-choix ; sur une tâche qui fait quelque chose tout de suite, elle vous amène seulement à son bouton. La carte d'un
-programme a le même bouton que dans Programmes (<b>Installer VLC…</b> ou <b>Supprimer VLC…</b>). La carte d'une
-tâche dit ce qu'elle fait, sa commande, si elle peut être défaite et où elle se trouve, avec le bouton qui la fait,
-par exemple <b>Tout mettre à jour…</b>. Certaines en ont deux : <b>Préparer</b>, pour la faire en même temps que
-d'autres modifications, et <b>Faire maintenant…</b>.</p>
+<p>Le premier lieu est l'accueil et la recherche de tout (Ctrl+K de n'importe où). Tapez quelques lettres : il trouve
+des programmes, des tâches (« nettoyer », « supprimer vlc », « ajouter un dépôt »), les options des Paramètres avec
+leur interrupteur, et, quand vous arrêtez de taper ou appuyez sur Entrée, les paquets de vos dépôts. Il trouve aussi un
+programme par ce qu'il fait (« retoucher photos »), ou avec une lettre mal placée. ↑ ↓ choisissent et Échap revient en
+arrière. Entrée ouvre le programme, la page ou la fenêtre de votre choix ; sur une tâche qui fait quelque chose tout de
+suite, elle vous amène seulement à son bouton. La carte d'un programme a le même bouton que dans Programmes
+(<b>Installer VLC…</b> ou <b>Supprimer VLC…</b>). La carte d'une tâche dit ce qu'elle fait, sa commande, si elle peut
+être défaite et où elle se trouve, avec le bouton qui la fait, par exemple <b>Tout mettre à jour…</b>. Certaines en ont
+deux : <b>Préparer</b>, pour la faire en même temps que d'autres modifications, et <b>Faire maintenant…</b>.</p>
 <p>Sous le champ de recherche se trouvent ce qui vaut la peine d'être fait maintenant (<b>Tout mettre à jour…</b>,
 <b>Rechercher en ligne…</b>, <b>Ajouter un dépôt…</b> et, quand le disque est presque plein, de quoi y faire de la
 place), les cinq lieux sous forme de cartes qui disent comment va chacun, et les <b>Dernières modifications</b>,
 chacune avec <b>Défaire…</b>. Dans Plasma, Configuration du système › Système › <b>Logiciels et mises à jour</b>
 ouvre aussi Zypp Desk.</p>
 <h3>Le mot de passe administrateur</h3>
-<p>Modifier le système demande le mot de passe administrateur. Zypp Desk le demande à la première modification, et
-dès lors le <b>mode root</b> reste ouvert (root est l'administrateur d'un système Linux) : les autres modifications
-se font sans le demander, jusqu'à ce que vous fermiez la fenêtre. Vous le voyez tout le temps : une bande rouge en
-haut dit <b>MODE ROOT</b>, la fenêtre a un cadre rouge, et chaque question dit que ce sera fait tout de suite.</p>
+<p>Modifier le système demande le mot de passe administrateur. Selon la façon dont openSUSE a été installé, c'est celui
+de root ou le vôtre ; quand Zypp Desk sait que c'est le vôtre, il vous le dit. Il le demande à la première
+modification, et dès lors le <b>mode root</b> reste ouvert (root est l'administrateur d'un système Linux) : les autres
+modifications se font sans le demander, jusqu'à ce que vous fermiez la fenêtre. Vous le voyez tout le temps : une bande
+rouge en haut dit <b>MODE ROOT</b>, la fenêtre a un cadre rouge, et chaque question dit que ce sera fait tout de
+suite.</p>
 <ul>
 <li><b>Quitter le mode root</b>, dans la bande rouge, le ferme quand vous voulez. La modification suivante
 redemande le mot de passe ; rien d'autre ne change.</li>
@@ -130,25 +133,26 @@ toutes les pages, et seulement pendant que quelque chose s'exécute. Quand zyppe
 bande dit qu'il travaille encore, et s'il utilise le processeur. Le titre de la fenêtre et la barre des tâches de
 Plasma montrent aussi l'avancement.</p>
 <h3>Quand c'est fini</h3>
-<p>À la fin d'une installation, d'une mise à jour ou d'une suppression, un grand avis dit comment cela s'est
-passé : vert quand tout s'est bien passé, orange quand vous l'avez arrêté ou qu'une étape facultative a échoué,
-rouge quand une étape a échoué. Il dit ce qui a changé (combien de paquets ont été mis à jour, installés et
-supprimés), et quand l'ordinateur doit redémarrer pour un nouveau noyau, <b>Redémarrer maintenant…</b> ouvre la
-fenêtre de redémarrage de Plasma, qui vous demande d'abord. Quand vous venez d'installer un programme, un bouton
-l'ouvre (par exemple <b>Ouvrir VLC</b>). Si la fenêtre n'était pas au premier plan, Plasma vous prévient aussi.
-L'avis n'apparaît que lorsque quelque chose a changé. Désactivez-le dans <a href="page:settings">Paramètres</a>,
-sur la carte <b>Notifications</b> : <b>Afficher un grand avis à la fin d'une installation ou d'une mise à
-jour</b>.</p>
+<p>À la fin d'une installation, d'une mise à jour ou d'une suppression, un grand avis dit comment cela s'est passé :
+vert quand tout s'est bien passé, orange quand vous l'avez arrêté ou que quelque chose n'a pas pu être fait, rouge
+quand une étape a échoué. Un avis orange dit ce qui manque et pourquoi : un dépôt qui n'a pas répondu, un programme du
+web qui n'a pas pu être téléchargé, ou une étape facultative. Il dit ce qui a changé (combien de paquets ont été mis à
+jour, installés et supprimés), et quand l'ordinateur doit redémarrer pour un nouveau noyau, <b>Redémarrer
+maintenant…</b> ouvre la fenêtre de redémarrage de Plasma, qui vous demande d'abord. Quand vous venez d'installer un
+programme, un bouton l'ouvre (par exemple <b>Ouvrir VLC</b>). Si la fenêtre n'était pas au premier plan, Plasma vous
+prévient aussi. L'avis n'apparaît que lorsque quelque chose a changé. Désactivez-le dans <a
+href="page:settings">Paramètres</a>, sur la carte <b>Notifications</b> : <b>Afficher un grand avis à la fin d'une
+installation ou d'une mise à jour</b>.</p>
 <h3>Défaire</h3>
 <p>Après une modification qui a installé, supprimé ou mis à jour des paquets, une bande au-dessus de la page dit ce
-qu'elle a fait, avec <b>Montrer ce qui a été fait</b> et <b>Défaire…</b>. <b>Défaire…</b> demande d'abord, puis
-prépare les modifications inverses (<b>Préparer l'annulation</b>) et simule toutes les modifications préparées :
-vous voyez ainsi ce qui se passerait avant que quoi que ce soit ne change. Une version qu'aucun dépôt n'a plus ne
-peut pas être remise, et la question dit lesquelles. Quand un travail a fait plusieurs modifications (une mise à
-jour qui supprime aussi ce qui n'est plus nécessaire), la bande les résume toutes, et <b>Défaire…</b> ouvre leur
-liste, pour défaire celles que vous voulez. <a href="page:history">Historique</a> garde toutes les modifications
-faites avec Zypp Desk, chacune avec son propre <b>Défaire…</b> ; une modification qui a été défaite y porte la
-mention <b>défaite</b>.</p>
+qu'elle a fait, avec <b>Montrer ce qui a été fait</b> et <b>Défaire…</b>. <b>Défaire…</b> demande d'abord, puis prépare
+les modifications inverses (<b>Préparer l'annulation</b>) et simule toutes les modifications préparées : vous voyez
+ainsi ce qui se passerait avant que quoi que ce soit ne change. Une version qu'aucun dépôt n'a plus ne peut pas être
+remise, et un paquet dont autre chose a maintenant besoin n'est pas supprimé : la question dit lesquels. Quand un
+travail a fait plusieurs modifications (une mise à jour qui supprime aussi ce qui n'est plus nécessaire), la bande les
+résume toutes, et <b>Défaire…</b> ouvre leur liste, pour défaire celles que vous voulez. <a
+href="page:history">Historique</a> garde toutes les modifications faites avec Zypp Desk, chacune avec son propre
+<b>Défaire…</b> ; une modification qui a été défaite y porte la mention <b>défaite</b>.</p>
 
 <!-- topic: update | Garder le système à jour -->
 <h2>Garder le système à jour</h2>
@@ -161,9 +165,10 @@ contient :</p>
 et le micrologiciel, chacun avec une case à cocher. Au départ, tout est coché. La case au-dessus de la liste (par
 exemple <b>Tous (3 sur 4 cochés)</b>) les coche ou les décoche tous. La carte de droite vous présente la ligne que
 vous choisissez.</li>
-<li>La liste montre ce que l'ordinateur savait lors de la dernière actualisation des dépôts ; une mise à jour
-cherche d'abord ce qu'il y a de nouveau. <b>Rechercher de nouvelles mises à jour</b>, en haut à droite, demande à
-chaque dépôt ce qu'il y a de nouveau, sans mot de passe, et vous dit ce qui a été trouvé.</li>
+<li>La liste montre ce que l'ordinateur savait lors de la dernière actualisation des dépôts ; une mise à jour cherche
+d'abord ce qu'il y a de nouveau. <b>Rechercher de nouvelles mises à jour</b>, en haut à droite, demande à chaque dépôt
+ce qu'il y a de nouveau, sans mot de passe, et vous dit ce qui a été trouvé. Si un dépôt ne répond pas, la page dit
+lequel, et le reste continue.</li>
 <li>Un bouton vert, qui met à jour ce qui est coché et le dit : <b>Tout mettre à jour (97)…</b>, <b>Mettre à jour
 seulement les 3 cochés…</b> ou <b>Mettre à jour seulement digikam…</b>. Quand tout est coché, il lance votre
 routine, puis met à jour ce que la routine laisse de côté (applications Flatpak, micrologiciel, programmes du web).
@@ -181,9 +186,9 @@ zypper</b> donne les commandes exactes. <b>Pas encore</b> ne change rien. Le bou
 mettre à jour</b>, lance la mise à jour : ses étapes s'affichent en haut de la fenêtre, et <b>Arrêter
 maintenant</b>, en bas, l'arrête sans risque.</p>
 <p>Les chiffres s'affichent sans mot de passe. Une simulation en a besoin, car elle cherche d'abord ce qu'il y a de
-nouveau et interroge zypper lui-même : c'est sa réponse qui est exacte. Le bouton vert de sa fenêtre fait ce qui a
-été simulé, sans redemander. Dans une fenêtre qui concerne un autre ordinateur, seule la simulation connaît les
-chiffres.</p>
+nouveau et interroge zypper lui-même : c'est sa réponse qui est exacte. Le bouton vert de sa fenêtre fait ce qui a été
+simulé, sans redemander. Dans une fenêtre qui concerne un autre ordinateur, les chiffres s'affichent si Zypp Desk y est
+aussi installé ; sinon, seule la simulation les connaît.</p>
 <h3>Changer la routine</h3>
 <p>Votre routine, ce sont les étapes qui mettent à jour tout le système, par exemple actualiser les dépôts,
 télécharger les mises à jour, puis les installer. Elle se change à un seul endroit :
@@ -211,6 +216,14 @@ routine</b> › <b>Retirer ce qui n'est plus nécessaire</b>.</p>
 <p>Parfois, la mise à jour s'arrête parce qu'un paquet installé n'est plus dans aucun dépôt et « doit être
 remplacé ». Quand plus rien n'en aura besoin après la mise à jour, Zypp Desk ne demande pas : il garde le paquet
 tel quel pendant la mise à jour et le supprime à la fin, avec le reste. Le terminal le dit.</p>
+<h3>Les paquets qu'openSUSE ne propose plus</h3>
+<p>openSUSE tient une liste des paquets qu'il ne propose plus. Une mise à jour de tout l'ordinateur les supprime quand
+aucun dépôt ne les a plus, et la fenêtre les compte parmi ceux qui sont supprimés. Mais zypper ne regarde que le nom :
+il emporterait donc aussi un programme à vous qui ne venait pas d'openSUSE, si openSUSE a eu un paquet du même nom.
+Zypp Desk le voit avant : la fenêtre dit par exemple <b>bitwarden reste</b>, avec la case <b>Garder bitwarden</b>
+cochée. Décochez-la si vous voulez qu'il parte. Il ne le demande qu'une fois par programme, et les mises à jour
+suivantes le gardent aussi. Si un programme ne peut pas fonctionner avec les nouveaux paquets, il part, et la fenêtre
+dit pourquoi.</p>
 <h3>Quand la routine s'arrête sur un problème</h3>
 <p>Personne ne peut répondre à zypper au milieu de la routine ; quand il trouve un problème de dépendances, il
 s'arrête donc avant d'installer quoi que ce soit. La fenêtre des solutions s'ouvre alors (voir « Quand quelque
@@ -270,14 +283,15 @@ d'installer quoi que ce soit, et comment libérer de la place.</p>
 
 <!-- topic: programs | Installer et supprimer des programmes -->
 <h2>Installer et supprimer des programmes</h2>
-<p><a href="page:programs">Programmes</a> (Alt+1 ; Ctrl+F va à sa recherche) est une seule liste de ce que vous
-avez, par groupes : les programmes de vos dépôts, les applications Flatpak, les programmes du web, les applications
-web de vos navigateurs et les AppImages. Les pastilles du haut montrent un type à la fois (<b>Tout</b>,
-<b>Applications</b>, <b>Paquets</b>, <b>Flatpak</b>, <b>Du web</b>, <b>AppImage</b>), et <b>Autres listes ▾</b>
-contient les paquets orphelins, inutiles, recommandés, suggérés et retirés, et les programmes qui ont des mises à
-jour. <b>Par dépôt ▾</b> montre tout ce que contient un dépôt, même désactivé, sans l'activer et sans mot de
-passe : la liste vient du cache de zypper ou est téléchargée, et le champ de recherche y cherche. Sur la carte d'un
-paquet d'un dépôt désactivé, le bouton prépare l'activation de ce dépôt.</p>
+<p><a href="page:programs">Programmes</a> (Alt+1 ; Ctrl+F va à sa recherche) est une seule liste de ce que vous avez,
+par groupes : les programmes de vos dépôts, les applications Flatpak, les programmes du web, les applications web de
+vos navigateurs et les AppImages. Les pastilles du haut montrent un type à la fois (<b>Tout</b>, <b>Applications</b>,
+<b>Paquets</b>, <b>Flatpak</b>, <b>Du web</b>, <b>AppImage</b>), et <b>Autres listes ▾</b> contient les paquets
+orphelins, inutiles, recommandés, suggérés et retirés, et les programmes qui ont des mises à jour. <b>Par dépôt ▾</b>
+montre tout ce que contient un dépôt, même désactivé, sans l'activer et sans mot de passe : la liste vient du cache de
+zypper ou est téléchargée, et le champ de recherche y cherche. Un paquet que vous installez depuis cette liste vient de
+ce dépôt, dans la version qu'il contient. Sur la carte d'un paquet d'un dépôt désactivé, le bouton prépare l'activation
+de ce dépôt.</p>
 <ul>
 <li>Tapez dans le champ de recherche : les programmes apparaissent au fur et à mesure, et les paquets de vos dépôts
 quand vous vous arrêtez. <b>Rechercher dans : nom ▾</b> cherche aussi dans les descriptions, dans ce qu'un paquet
@@ -389,6 +403,10 @@ publie l'auteur) et les prépare. Celles qui sont cochées dans <a href="page:up
 téléchargées, vérifiées et installées dans cette même mise à jour ; il demande avant d'en accepter une sans
 signature. Une fois qu'ils sont installés, les fichiers vont dans le dossier que vous avez choisi, qui peut être un
 dépôt local de zypper.</p>
+<p>Les programmes du web que vous avez sont toujours aussi dans un dépôt de zypper, appelé <b>Programmes du web</b>.
+Zypp Desk l'ajoute avec le premier que vous installez, ou à la fin de la première mise à jour de tout l'ordinateur. Il
+ne contient que la version de chaque programme que vous avez : ainsi, aucune mise à jour ne les emporte. Laissez-le
+activé. Si le dossier que vous avez choisi est déjà un dépôt, il fait le même travail, et aucun autre n'est ajouté.</p>
 <ul>
 <li>Dans <a href="page:sources">Sources</a>, la pastille <b>Programmes du web (3)</b> les liste. La carte de l'un
 d'eux a <b>Chercher une nouvelle version</b>, <b>Modifier…</b> et <b>Ne plus suivre…</b>, et, quand il y en a une
@@ -398,7 +416,7 @@ suivi a <b>Le suivre…</b>.</li>
 fixe ou sur une page de téléchargement. Un projet GitHub qui publie plusieurs programmes, chacun avec ses propres
 étiquettes, se suit avec <b>Seulement les étiquettes qui commencent par :</b> (sous <b>Avancé</b>), par exemple
 <code>desktop-v</code>.</li>
-<li>Le menu ⋯ de Sources contient <b>Tout vérifier maintenant</b>, <b>Changer de dossier…</b> et <b>Nettoyer les
+<li>Le menu ☰ de Sources contient <b>Tout vérifier maintenant</b>, <b>Changer de dossier…</b> et <b>Nettoyer les
 anciennes versions…</b> (qui met les anciens fichiers à la corbeille ; la version que vous avez reste toujours). La
 page complète est <a href="page:websources">Programmes du web</a>.</li>
 </ul>
@@ -421,26 +439,26 @@ liste tous les endroits d'où viennent vos programmes : les dépôts par type (
 projets OBS, dossiers de cet ordinateur), les dépôts distants Flatpak et les programmes du web. Les pastilles du
 haut montrent un type à la fois, les services, ceux qui sont désactivés et ceux qui ne répondent pas.</p>
 <ul>
-<li>La carte d'un dépôt a <b>Désactiver</b> (ou <b>Activer</b>), <b>✎ Adresse…</b> (écrire une nouvelle adresse ou
-la retrouver), <b>Actualiser</b> et <b>Supprimer…</b>. Son onglet <b>Informations</b> contient sa priorité, avec −
-et + : le plus petit nombre l'emporte quand le même paquet se trouve dans plusieurs dépôts. <b>Comment fonctionne
-la priorité…</b> l'explique. L'onglet <b>Contenu</b> liste tous les paquets du dépôt, même quand il est désactivé,
-avec une recherche ; <b>Seulement ce que vous avez d'ici</b> ne garde que ce que vous en avez installé, et un
-double-clic, ou <b>Afficher dans Programmes</b>, ouvre le paquet dans Programmes. L'onglet <b>Clé</b> dit qui le
-signe.</li>
+<li>La carte d'un dépôt a <b>Désactiver</b> (ou <b>Activer</b>), <b>✎ Adresse…</b> (écrire une nouvelle adresse ou la
+retrouver), <b>Actualiser</b> et <b>Supprimer…</b>. Son onglet <b>Informations</b> contient sa priorité, avec − et + :
+le plus petit nombre l'emporte quand le même paquet se trouve dans plusieurs dépôts. Si le dépôt vient d'un service,
+comme souvent ceux d'openSUSE, c'est le service qui la fixe. <b>Comment fonctionne la priorité…</b> l'explique.
+L'onglet <b>Contenu</b> liste tous les paquets du dépôt, même quand il est désactivé, avec une recherche ; <b>Seulement
+ce que vous avez d'ici</b> ne garde que ce que vous en avez installé, et un double-clic, ou <b>Afficher dans
+Programmes</b>, ouvre le paquet dans Programmes. L'onglet <b>Clé</b> dit qui le signe.</li>
 <li><b>Proposer un ordre…</b> propose une priorité pour chaque type de dépôt. <b>Vérifier les adresses</b> demande
 à chaque dépôt et à chaque dépôt distant s'il répond ; une bande rouge propose alors de désactiver ou de supprimer
 ceux qui échouent. Ceux d'openSUSE ne sont jamais proposés, et quand aucun ne répond, la bande dit que
 l'ordinateur semble ne pas avoir de connexion et ne propose rien.</li>
-<li><b>Ajouter une source…</b> ajoute un dépôt par son adresse, cherche en ligne, ajoute un dépôt distant Flatpak,
-suit un programme du web ou importe une clé de signature. Le menu ⋯ contient les actions moins courantes et les
-pages complètes d'avant : <a href="page:repos">Dépôts</a>, <a href="page:keys">Clés de signature</a>,
-<a href="page:services">Services</a> et les autres.</li>
+<li><b>Ajouter une source…</b> ajoute un dépôt par son adresse, cherche en ligne, ajoute un dépôt distant Flatpak, suit
+un programme du web ou importe une clé de signature. Le menu ☰ contient les actions moins courantes et les pages
+complètes d'avant : <a href="page:repos">Dépôts</a>, <a href="page:keys">Clés de signature</a>, <a
+href="page:services">Services</a> et les autres.</li>
 </ul>
-<p>Certains programmes faits pour Fedora laissent leur dépôt dans <code>/etc/yum.repos.d</code>, où zypper ne
-regarde pas : ils ne seraient donc jamais mis à jour. Une bande bleue le signale, et <b>Les voir dans Dépôts</b>
-propose d'ajouter chacun à zypper, avec sa clé. Si vous avez choisi <b>Ne pas l'ajouter</b>, le menu ⋯ ›
-<b>Afficher les dépôts Fedora masqués</b> le fait réapparaître.</p>
+<p>Certains programmes faits pour Fedora laissent leur dépôt dans <code>/etc/yum.repos.d</code>, où zypper ne regarde
+pas : ils ne seraient donc jamais mis à jour. Une bande bleue le signale, et <b>Les voir dans Dépôts</b> propose
+d'ajouter chacun à zypper, avec sa clé. Si vous avez choisi <b>Ne pas l'ajouter</b>, le menu ☰ › <b>Afficher les dépôts
+Fedora masqués</b> le fait réapparaître.</p>
 <p>Une <b>clé de signature</b> prouve qui a fait un paquet ou un dépôt. <b>Ajouter une source…</b> › <b>Importer
 une clé de signature…</b> en obtient une depuis une adresse web, un fichier ou son empreinte, et montre à qui elle
 appartient avant que quoi que ce soit ne soit préparé. Ne faites confiance qu'à une clé d'une source de confiance :
@@ -531,9 +549,11 @@ programmes du web ne changent que si vous le dites : une question montre d'abor
 maintenant et tel qu'il serait.</li>
 <li><b>À la main (5)</b> liste ce que Zypp Desk ne peut pas faire pour vous, chacun avec ce qu'il faut faire.
 <b>Copier la liste</b> la copie, pour l'avoir sous la main.</li>
-<li>Les paquets qui ne sont pas dans les dépôts de cet ordinateur, ou qui y sont verrouillés, restent dehors, et la
-fenêtre dit lesquels. Certaines modifications doivent attendre les dépôts qui ne sont ajoutés que maintenant :
-après <b>Faire maintenant…</b>, rouvrez le fichier, et Zypp Desk ajoute ce qui reste.</li>
+<li>Chaque paquet est demandé au dépôt d'où il venait. Si ce dépôt ne doit pas être ici, il vient d'un autre, peut-être
+dans une autre version, et la fenêtre dit lesquels. Les paquets qui ne sont pas dans les dépôts de cet ordinateur, ou
+qui y sont verrouillés, restent dehors, et la fenêtre dit lesquels. Certaines modifications doivent attendre les dépôts
+qui ne sont ajoutés que maintenant : après <b>Faire maintenant…</b>, rouvrez le fichier, et Zypp Desk ajoute ce qui
+reste.</li>
 </ul>
 <p>N'ouvrez qu'un fichier que vous avez fait vous-même, ou qui vient de quelqu'un de confiance : ses dépôts et ses
 clés permettent à zypper d'en installer des programmes en tant qu'administrateur. Zypp Desk vérifie tout ce que
@@ -571,13 +591,13 @@ pas encore de clé, Zypp Desk en crée d'abord une (<code>~/.ssh/id_ed25519</cod
 et ouvrez le port SSH dans le pare-feu du réseau domestique.</li>
 </ul>
 <p>Une fenêtre qui gère un autre ordinateur a en haut une bande bleue avec son nom, que la barre de titre affiche
-aussi. Tout ce que vous y faites se fait sur l'autre ordinateur, et les questions le disent, par exemple
-<b>Apporter cette modification à IdeaPad ?</b> Quand une modification demande le mot de passe administrateur, Zypp
-Desk demande lui-même le mot de passe root de l'autre ordinateur, car personne d'autre ne peut vous le demander
-depuis là-bas. Il passe chiffré par SSH, et Zypp Desk ne le conserve pas. Comme sur cet ordinateur, il est demandé
-une fois, jusqu'à ce que vous fermiez cette fenêtre ; avec <b>Chaque fois que c'est nécessaire</b> (voir « Le mot
-de passe administrateur »), chaque fois que vous y faites des modifications. Un fichier de cet ordinateur dont une
-modification a besoin (une clé, un <code>.rpm</code>) y est d'abord copié.</p>
+aussi. Tout ce que vous y faites se fait sur l'autre ordinateur, et les questions le disent, par exemple <b>Apporter
+cette modification à IdeaPad ?</b> Quand une modification demande le mot de passe administrateur, Zypp Desk le demande
+lui-même, car personne d'autre ne peut vous le demander depuis là-bas, et il dit à qui il est : celui de root sur cet
+ordinateur-là, ou celui de votre utilisateur là-bas. Il passe chiffré par SSH, et Zypp Desk ne le conserve pas. Comme
+sur cet ordinateur, il est demandé une fois, jusqu'à ce que vous fermiez cette fenêtre ; avec <b>Chaque fois que c'est
+nécessaire</b> (voir « Le mot de passe administrateur »), chaque fois que vous y faites des modifications. Un fichier
+de cet ordinateur dont une modification a besoin (une clé, un <code>.rpm</code>) y est d'abord copié.</p>
 <p><b>Fermer la connexion</b> ou <b>Revenir à cet ordinateur</b>, dans la bande bleue, y met fin. Fermer ne change
 rien sur aucun des deux ordinateurs ; s'il y a des modifications préparées qui n'ont pas été faites, Zypp Desk
 demande d'abord.</p>
@@ -697,6 +717,12 @@ nouveau</b> applique la solution choisie et réessaie.</li>
 les miroirs mettent quelques heures à la copier. Réessayez dans une heure.</li>
 <li><b>Un téléchargement est très lent</b> : Zypp Desk teste d'abord les serveurs et laisse les lents de côté (voir
 « Garder le système à jour »).</li>
+<li><b>Un dépôt ne répond pas</b> : le reste se fait sans lui, et ce qu'il a de nouveau viendra avec une autre mise à
+jour. Parfois, zypper a besoin de tous les dépôts ; alors rien n'est installé, et l'avis le dit. Si aucun ne répond,
+vérifiez la connexion à Internet. Si c'est toujours le même et qu'il n'est pas d'openSUSE, vous pouvez le désactiver
+dans <a href="page:sources">Sources</a>.</li>
+<li><b>Le script d'un paquet a échoué</b> : tout est installé, mais ce que ce paquet configure ensuite ne s'est pas
+bien terminé. Si le programme ne fonctionne pas bien, réinstallez ce paquet.</li>
 <li><b>Quelque chose ne marche plus après une mise à jour</b> : <b>Défaire…</b>, dans la bande qui suit la
 modification ou dans <a href="page:history">Historique</a>, remet les paquets tels qu'ils étaient (voir
 « Défaire »). L'historique montre aussi ce qui a changé à chaque mise à jour et, quand le système prend des
@@ -727,15 +753,21 @@ commandes, <b>Montrer ce qui a été fait</b> et <b>Défaire…</b>. L'interrupt
 avec zypper en dehors de Zypp Desk</b> ajoute l'historique propre de zypper : ce qui a été fait depuis un terminal,
 avec YaST ou avec Discover. Seul l'administrateur peut le lire ; il demande donc le mot de passe une fois.</p>
 <h3>Instantanés</h3>
-<p>Quand l'ordinateur prend des instantanés avec snapper (c'est le cas d'openSUSE sur Btrfs), Historique a la
-pastille <b>Instantanés</b>, et la carte d'une modification peut comparer ses fichiers (<b>Comparer les
-fichiers…</b>) ou la défaire (<b>Défaire cette modification…</b>). <b>Prendre un instantané…</b> enregistre le
-système tel qu'il est maintenant, par exemple avant d'essayer un nouveau pilote : écrivez quelques mots pour le
-reconnaître plus tard. Votre dossier personnel n'en fait pas partie, et les instantanés que vous prenez à la main
-ne sont jamais supprimés d'eux-mêmes. Si quelque chose tourne mal plus tard, vous pouvez démarrer l'ordinateur
-depuis cet instantané dans le menu de démarrage ; une bande propose alors de le garder. <b>Combien en garder…</b>
-montre combien d'instantanés snapper garde et vous permet de le changer. Les deux se trouvent aussi dans Ordinateur
-› <b>Autres tâches</b>, et les deux demandent le mot de passe administrateur.</p>
+<p>Quand l'ordinateur prend des instantanés avec snapper (c'est le cas d'openSUSE sur Btrfs), Historique a la pastille
+<b>Instantanés</b>, et la carte d'une modification peut comparer ses fichiers (<b>Comparer les fichiers…</b>) ou la
+défaire (<b>Défaire cette modification…</b>). <b>Prendre un instantané…</b> enregistre le système tel qu'il est
+maintenant, par exemple avant d'essayer un nouveau pilote : écrivez quelques mots pour le reconnaître plus tard. Votre
+dossier personnel n'en fait pas partie, et les instantanés que vous prenez à la main ne sont jamais supprimés
+d'eux-mêmes. Zypp Desk n'en supprime aucun : pour en supprimer un, tapez <code>sudo snapper delete 12</code> dans un
+terminal, avec son numéro. Si quelque chose tourne mal plus tard, vous pouvez démarrer l'ordinateur depuis cet
+instantané dans le menu de démarrage ; une bande propose alors de le garder. <b>Combien en garder…</b> montre combien
+d'instantanés snapper garde et vous permet de le changer. Les deux se trouvent aussi dans Ordinateur › <b>Autres
+tâches</b>, et les deux demandent le mot de passe administrateur.</p>
+<p>Une modification qui a apporté un nouveau noyau ne peut pas toujours être défaite ainsi. Sur beaucoup d'ordinateurs,
+le noyau démarre depuis la partition de démarrage, que les instantanés ne contiennent pas : si seuls les fichiers
+revenaient en arrière, l'ordinateur pourrait se retrouver sans Wi-Fi ou sans graphismes, ou ne plus démarrer. Zypp Desk
+ne le fait alors pas : <b>Défaire cette modification…</b> dit pourquoi, et ce qui fonctionne. En général, il faut
+démarrer depuis l'instantané dans le menu de démarrage et choisir <b>Garder l'instantané #12…</b> dans Historique.</p>
 
 <!-- topic: tray | Notifications et paramètres -->
 <h2>Notifications et paramètres</h2>
@@ -782,11 +814,12 @@ dossier, ses entrées de menu et ses icônes.</li>
 <li>Un programme installé pour tout l'ordinateur (dans <code>/opt</code> ou <code>/usr/local</code>) demande le mot
 de passe administrateur pour être supprimé. Zypp Desk ne le fait pas : <b>Comment le supprimer…</b> explique
 pourquoi et vous donne les commandes à lancer dans un terminal.</li>
-<li><b>Lancer un programme d'installation…</b> lance l'installateur d'un programme que vous avez téléchargé, après
-une question, avec votre utilisateur, sans le mot de passe administrateur, dans une fenêtre de terminal. Quand il a
-fini, Zypp Desk note ce qu'il a créé, pour pouvoir supprimer le programme plus tard, même sans programme de
-désinstallation. Personne ne signe ces installateurs : ne lancez que ceux que vous avez téléchargés sur le site du
-programme lui-même.</li>
+<li><b>Lancer un programme d'installation…</b> lance l'installateur d'un programme que vous avez téléchargé, après une
+question, avec votre utilisateur, sans le mot de passe administrateur, dans une fenêtre de terminal. Quand il a fini,
+Zypp Desk note ce qui est apparu, pour pouvoir supprimer le programme plus tard, même sans programme de
+désinstallation. Il n'emporte alors que ce qui est sûrement au programme : son dossier, et les entrées du menu, les
+liens et les icônes qui y mènent. Le reste demeure où il est, et la question dit ce que c'est. Personne ne signe ces
+installateurs : ne lancez que ceux que vous avez téléchargés sur le site du programme lui-même.</li>
 <li>Les entrées de menu dont le programme n'est plus là apparaissent comme des restes, et Zypp Desk peut les mettre
 à la corbeille.</li>
 </ul>
@@ -799,11 +832,11 @@ terminal, par exemple <code>zypper se vlc</code> ; <code>sudo</code> est inutil
 <ul>
 <li>Les commandes qui ne font que lire (recherches, informations, listes des dépôts, des paquets ou des verrous…)
 s'exécutent avec votre utilisateur, sans mot de passe, et leur sortie apparaît dans le terminal.</li>
-<li>Les commandes qui modifient le système posent d'abord la question, en termes simples, et ont besoin du mot de
-passe administrateur. Elles s'exécutent toujours avec <code>-n</code> : ici, personne ne peut répondre à zypper, il
-prend donc ses réponses par défaut. Une suppression et <code>verify</code> sont simulées avant la question, pour
-qu'elle puisse dire ce qui partirait ou arriverait en plus. Quand une commande a un essai à blanc, <b>Simuler cette
-commande</b> montre ce qu'elle ferait. Les installations, les suppressions, les verrous, les langues et les
+<li>Les commandes qui modifient le système posent d'abord la question, en termes simples, et ont besoin du mot de passe
+administrateur. Elles s'exécutent toujours avec <code>-n</code> : ici, personne ne peut répondre à zypper, il prend
+donc ses réponses par défaut. Une suppression, <code>dup</code> et <code>verify</code> sont simulés avant la question,
+pour qu'elle puisse dire ce qui partirait ou arriverait en plus. Quand une commande a un essai à blanc, <b>Simuler
+cette commande</b> montre ce qu'elle ferait. Les installations, les suppressions, les verrous, les langues et les
 modifications de dépôts peuvent aussi être préparées avec les autres, avec <b>Préparer cette commande</b>.</li>
 <li>Certaines lignes sont refusées avant que quoi que ce soit ne s'exécute, et le message dit pourquoi : plus d'une
 commande à la fois (<code>;</code>, <code>|</code>, <code>&gt;</code>), tout ce qui n'est pas zypper, <code>zypper

@@ -21,7 +21,8 @@ zypper's own output, and the panel next to it explains its warnings: how serious
 <h3>Finding your way</h3>
 <p>The row at the top is always there. From left to right:</p>
 <ul>
-<li>The two arrows go back and forward between the pages you opened (Alt+← and Alt+→).</li>
+<li>The two arrows go back and forward between the pages you opened (Alt+← and Alt+→, or the back and forward buttons
+of the mouse).</li>
 <li><b>This computer ▾</b> is the computer the window looks after; it can be another computer of your home network
 (see Another computer at home).</li>
 <li>The places: <a href="page:home">What do you want to do?</a> (Alt+0), <a href="page:programs">Programs</a>
@@ -37,21 +38,22 @@ pills under that line. Links such as <b>More in Drivers ›</b> open the full pa
 <h3>What do you want to do?</h3>
 <p>The first place is the start and the search of everything (Ctrl+K from anywhere). Type a few letters: it finds
 programs, tasks (“clean”, “remove vlc”, “add a repository”), the options of Settings with their switch, and, when you
-stop typing or press Enter, the packages of your repositories. ↑ ↓ choose and Esc goes back. Enter opens the chosen
-program, page or window; on a task that does something at once, it only takes you to its button. The card of a
-program has the same button as in Programs (<b>Install VLC…</b> or <b>Remove VLC…</b>). The card of a task says what
-it does, its command, whether it can be undone and where it lives, with the button that does it, for example
-<b>Update everything…</b>. Some have two: <b>Prepare it</b>, to do it together with other changes, and <b>Do it
-now…</b>.</p>
+stop typing or press Enter, the packages of your repositories. It also finds a program by what it is for (“edit
+photos”), or with a letter out of place. ↑ ↓ choose and Esc goes back. Enter opens the chosen program, page or window;
+on a task that does something at once, it only takes you to its button. The card of a program has the same button as in
+Programs (<b>Install VLC…</b> or <b>Remove VLC…</b>). The card of a task says what it does, its command, whether it can
+be undone and where it lives, with the button that does it, for example <b>Update everything…</b>. Some have two:
+<b>Prepare it</b>, to do it together with other changes, and <b>Do it now…</b>.</p>
 <p>Under the search field are the things worth doing now (<b>Update everything…</b>, <b>Search online…</b>, <b>Add a
 repository…</b> and, when the disk is nearly full, giving room back), the five places as cards that say how each one
 is, and the <b>Last changes</b>, each with <b>Undo…</b>. In Plasma, System Settings › System › <b>Software and
 updates</b> opens Zypp Desk too.</p>
 <h3>The administrator password</h3>
-<p>Changing the system needs the administrator password. Zypp Desk asks for it at the first change, and from then
-on <b>root mode</b> is open (root is the administrator of a Linux system): the other changes go without asking,
-until you close the window. You see it all the time: a red band at the top says <b>ROOT MODE</b>, the window has a
-red frame, and every question says that it will be done at once.</p>
+<p>Changing the system needs the administrator password. Depending on how openSUSE was installed, it is root's or your
+own; when Zypp Desk knows that it is yours, it says so. It asks for it at the first change, and from then on <b>root
+mode</b> is open (root is the administrator of a Linux system): the other changes go without asking, until you close
+the window. You see it all the time: a red band at the top says <b>ROOT MODE</b>, the window has a red frame, and every
+question says that it will be done at once.</p>
 <ul>
 <li><b>Close root mode</b>, in the red band, closes it whenever you want. The next change asks for the
 password again; nothing else changes.</li>
@@ -115,20 +117,21 @@ says that it is still working, and whether it is using the processor. The title 
 bar show the progress too.</p>
 <h3>When it has finished</h3>
 <p>At the end of an installation, an update or a removal, a big notice says how it went: green when it went well,
-orange when you stopped it or a step that was only an extra failed, red when a step failed. It says what changed
-(how many packages were updated, installed and removed), and when the computer needs a restart for a new kernel,
-<b>Restart now…</b> opens Plasma's restart window, which asks you first. When you have just installed a program, a
-button opens it (for example <b>Open VLC</b>). If the window was not in front, Plasma tells you too. The notice
-shows only when something changed. Turn it off in <a href="page:settings">Settings</a>, on the card
-<b>Notifications</b>: <b>Show a big notice when an installation or an update ends</b>.</p>
+orange when you stopped it or something could not be done, red when a step failed. An orange notice says what is
+missing and why: a repository that did not answer, a program from the web that could not be downloaded, or a step that
+was only an extra. It says what changed (how many packages were updated, installed and removed), and when the computer
+needs a restart for a new kernel, <b>Restart now…</b> opens Plasma's restart window, which asks you first. When you
+have just installed a program, a button opens it (for example <b>Open VLC</b>). If the window was not in front, Plasma
+tells you too. The notice shows only when something changed. Turn it off in <a href="page:settings">Settings</a>, on
+the card <b>Notifications</b>: <b>Show a big notice when an installation or an update ends</b>.</p>
 <h3>Undo</h3>
-<p>After a change that installed, removed or updated packages, a band over the page says what it did, with <b>Show
-what it did</b> and <b>Undo…</b>. <b>Undo…</b> asks first, then prepares the opposite changes (<b>Prepare the
-undo</b>) and simulates all the prepared changes, so you see what it would do before anything changes. A version
-that no repository has any more cannot be put back, and the question says which. When a job made several changes
-(an update that also removes what is no longer needed), the band sums them all up, and <b>Undo…</b> opens their
-list, to undo the ones you want. <a href="page:history">History</a> keeps every change made with Zypp Desk, each
-with its own <b>Undo…</b>; a change that was undone says <b>undone</b> there.</p>
+<p>After a change that installed, removed or updated packages, a band over the page says what it did, with <b>Show what
+it did</b> and <b>Undo…</b>. <b>Undo…</b> asks first, then prepares the opposite changes (<b>Prepare the undo</b>) and
+simulates all the prepared changes, so you see what it would do before anything changes. A version that no repository
+has any more cannot be put back, and a package that what you have now needs is not removed: the question says which.
+When a job made several changes (an update that also removes what is no longer needed), the band sums them all up, and
+<b>Undo…</b> opens their list, to undo the ones you want. <a href="page:history">History</a> keeps every change made
+with Zypp Desk, each with its own <b>Undo…</b>; a change that was undone says <b>undone</b> there.</p>
 
 <!-- topic: update | Keeping the system up to date -->
 <h2>Keeping the system up to date</h2>
@@ -141,7 +144,7 @@ each with a box to tick. At first they are all ticked. The box over the list (fo
 ticks or unticks them all. The card on the right tells you about the row you choose.</li>
 <li>The list shows what the computer knew the last time the repositories were refreshed; an update looks for what is
 new first. <b>Look for new updates</b>, at the top right, asks every repository for what is new, without a password,
-and tells you what it has found.</li>
+and tells you what it has found. If a repository does not answer, the page says which one, and the rest goes on.</li>
 <li>A green button, which updates what is ticked and says it: <b>Update everything (97)…</b>, <b>Update only the 3
 ticked…</b> or <b>Update only digikam…</b>. With everything ticked, it runs your routine and then updates what the
 routine leaves out (Flatpak apps, firmware, programs from the web). With only some ticked, it does the same steps for
@@ -156,9 +159,10 @@ removed</b>, and whether the computer has to be restarted afterwards. Under that
 them and <b>▸ Show zypper's commands</b> has the exact commands. <b>Not yet</b> changes nothing. The green button,
 for example <b>Update everything</b>, starts the update: its steps show at the top of the window, and <b>Stop
 now</b>, at the bottom, stops it safely.</p>
-<p>The numbers come without a password. A simulation needs the administrator password, because it looks for what is
-new first and asks zypper itself: its answer is the exact one. The green button of its window does what was
-simulated, without asking again. In a window about another computer, only the simulation knows the numbers.</p>
+<p>The numbers come without a password. A simulation needs the administrator password, because it looks for what is new
+first and asks zypper itself: its answer is the exact one. The green button of its window does what was simulated,
+without asking again. In a window about another computer, the numbers show when Zypp Desk is installed there too;
+otherwise, only the simulation knows them.</p>
 <h3>Changing the routine</h3>
 <p>Your routine is the steps that update the whole system, for example refresh the repositories, download the
 updates, then install them. It is changed in one place: <a href="page:settings">Settings</a> › <b>The routine</b>. It
@@ -182,6 +186,13 @@ needed</b>.</p>
 <p>Sometimes the update stops because an installed package is in no repository any more and “must be replaced”. When
 nothing will need it after the update, Zypp Desk does not ask: it keeps the package as it is while the update runs
 and removes it at the end, with the rest. The terminal says so.</p>
+<h3>Packages openSUSE has retired</h3>
+<p>openSUSE keeps a list of the packages it no longer offers. An update of the whole computer removes them when no
+repository has them any more, and the window counts them among the ones that are removed. But zypper looks only at the
+name, so it would also take away a program of yours that openSUSE never gave you, if it once had a package of the same
+name. Zypp Desk sees it beforehand: the window says for example <b>bitwarden stays</b>, with the box <b>Keep
+bitwarden</b> ticked. Untick it to let the program go. It asks about each program once, and the next updates keep it
+too. If a program cannot work with the new packages, it goes, and the window says why.</p>
 <h3>When the routine stops on a problem</h3>
 <p>Nobody can answer zypper in the middle of the routine, so when it finds a dependency problem it stops before
 installing anything. Then the window of solutions opens (see When something goes wrong), and <b>Do it now and carry
@@ -235,14 +246,14 @@ anything, and how to free space.</p>
 
 <!-- topic: programs | Installing and removing programs -->
 <h2>Installing and removing programs</h2>
-<p><a href="page:programs">Programs</a> (Alt+1; Ctrl+F goes to its search) is one list of what you have, in groups:
-the programs of your repositories, the Flatpak apps, the programs from the web, the web apps of your browsers and
-the AppImages. The pills at the top show one kind at a time (<b>All</b>, <b>Applications</b>, <b>Packages</b>,
-<b>Flatpak</b>, <b>From the web</b>, <b>AppImage</b>), and <b>More lists ▾</b> has the orphaned, unneeded,
-recommended, suggested and retracted packages, and the programs with updates. <b>By repository ▾</b> shows
-everything a repository has, also one that is disabled, without enabling it and without a password: the list comes
-from zypper's cache or is downloaded, and the search field looks in it. On the card of a package from a disabled
-repository, the button prepares enabling that repository.</p>
+<p><a href="page:programs">Programs</a> (Alt+1; Ctrl+F goes to its search) is one list of what you have, in groups: the
+programs of your repositories, the Flatpak apps, the programs from the web, the web apps of your browsers and the
+AppImages. The pills at the top show one kind at a time (<b>All</b>, <b>Applications</b>, <b>Packages</b>,
+<b>Flatpak</b>, <b>From the web</b>, <b>AppImage</b>), and <b>More lists ▾</b> has the orphaned, unneeded, recommended,
+suggested and retracted packages, and the programs with updates. <b>By repository ▾</b> shows everything a repository
+has, also one that is disabled, without enabling it and without a password: the list comes from zypper's cache or is
+downloaded, and the search field looks in it. A package you install from this list comes from that repository, in the
+version it has. On the card of a package from a disabled repository, the button prepares enabling that repository.</p>
 <ul>
 <li>Type in the search field: the programs show as you type, and the packages of your repositories when you stop.
 <b>Search in: name ▾</b> also looks in the descriptions, what a package provides or needs, or its files. The last
@@ -340,6 +351,10 @@ versions, downloads them, checks them (the signature, or the checksum the author
 ones ticked in <a href="page:updates">Updates</a> are downloaded, checked and installed in that same update; it asks
 before it accepts one without a signature. After they are installed, the files go to the folder you chose, which can
 be a local zypper repository.</p>
+<p>The programs from the web that you have are always in a zypper repository too, called <b>Programs from the web</b>.
+Zypp Desk adds it with the first one you install, or at the end of the first update of the whole computer. It has only
+the version of each program that you have, so no update takes them away: leave it enabled. If the folder you chose is
+already a repository, it does the same work, and no other one is added.</p>
 <ul>
 <li>In <a href="page:sources">Sources</a>, the pill <b>Programs from the web (3)</b> lists them. The card of one has
 <b>Look for a new version</b>, <b>Edit…</b> and <b>Stop following…</b>, and, when there is a new one, a button such
@@ -347,9 +362,9 @@ as <b>Prepare version 1.5.3</b>. A program installed from a file and not followe
 <li><b>Add a source…</b> › <b>Follow a program…</b> asks where it is published: on GitHub, at a fixed address, or on
 a download page. A GitHub project that publishes several programs, each with tags of its own, is followed with
 <b>Only tags that start with:</b> (under <b>Advanced</b>), for example <code>desktop-v</code>.</li>
-<li>The ⋯ menu of Sources has <b>Check all now</b>, <b>Change the folder…</b> and <b>Tidy up old versions…</b>
-(which moves old files to the trash; the version you have always stays). The full page is
-<a href="page:websources">Programs from the web</a>.</li>
+<li>The ☰ menu of Sources has <b>Check all now</b>, <b>Change the folder…</b> and <b>Tidy up old versions…</b> (which
+moves old files to the trash; the version you have always stays). The full page is <a href="page:websources">Programs
+from the web</a>.</li>
 </ul>
 <p>You can also open a downloaded <code>.rpm</code> file with Zypp Desk from the file manager. It tells you who
 signed it, what it needs and what it would replace, before anything is installed. Installing an <code>.rpm</code>
@@ -368,25 +383,26 @@ every place your programs come from: the repositories by kind (openSUSE, compani
 folders of this computer), the Flatpak remotes and the programs from the web. The pills at the top show one kind at a
 time, the services, the disabled ones and the ones that do not answer.</p>
 <ul>
-<li>The card of a repository has <b>Disable</b> (or <b>Enable</b>), <b>✎ Address…</b> (write a new address or find
-it again), <b>Refresh</b> and <b>Remove…</b>. Its tab <b>Information</b> has its priority, with − and +: a smaller
-number wins when the same package is in several repositories. <b>How the priority works…</b> explains it. The tab
-<b>What it has</b> lists every package of the repository, also when it is disabled, with a search; <b>Only what you
-have from here</b> leaves what you installed from it, and a double click, or <b>Show in Programs</b>, opens the
-package in Programs. The tab <b>Key</b> says who signs it.</li>
+<li>The card of a repository has <b>Disable</b> (or <b>Enable</b>), <b>✎ Address…</b> (write a new address or find it
+again), <b>Refresh</b> and <b>Remove…</b>. Its tab <b>Information</b> has its priority, with − and +: a smaller number
+wins when the same package is in several repositories. When the repository comes from a service, as openSUSE's own
+often do, the service sets it. <b>How the priority works…</b> explains it. The tab <b>What it has</b> lists every
+package of the repository, also when it is disabled, with a search; <b>Only what you have from here</b> leaves what you
+installed from it, and a double click, or <b>Show in Programs</b>, opens the package in Programs. The tab <b>Key</b>
+says who signs it.</li>
 <li><b>Suggest an order…</b> proposes a priority for each kind of repository. <b>Check the addresses</b> asks every
 repository and remote whether it answers; a red band then offers to disable or remove the ones that fail.
 openSUSE's own are never offered, and when nothing answers at all the band says that the computer seems
 to have no connection, and offers nothing.</li>
 <li><b>Add a source…</b> adds a repository by its address, searches online, adds a Flatpak remote, follows a program
-from the web or imports a signing key. The ⋯ menu has the less common actions and the full pages of before:
-<a href="page:repos">Repositories</a>, <a href="page:keys">Signing keys</a>, <a href="page:services">Services</a>
-and the others.</li>
+from the web or imports a signing key. The ☰ menu has the less common actions and the full pages of before: <a
+href="page:repos">Repositories</a>, <a href="page:keys">Signing keys</a>, <a href="page:services">Services</a> and the
+others.</li>
 </ul>
-<p>Some programs made for Fedora leave their repository in <code>/etc/yum.repos.d</code>, where zypper does not
-look, so they would never update. A blue band says so, and <b>Look at them in Repositories</b> offers to add each
-one to zypper, with its key. If you chose <b>Do not add it</b>, the ⋯ menu › <b>Show the hidden repositories for
-Fedora</b> brings it back.</p>
+<p>Some programs made for Fedora leave their repository in <code>/etc/yum.repos.d</code>, where zypper does not look,
+so they would never update. A blue band says so, and <b>Look at them in Repositories</b> offers to add each one to
+zypper, with its key. If you chose <b>Do not add it</b>, the ☰ menu › <b>Show the hidden repositories for Fedora</b>
+brings it back.</p>
 <p>A <b>signing key</b> proves who made a package or a repository. <b>Add a source…</b> › <b>Import a signing
 key…</b> gets one from a web address, a file or its fingerprint, and shows whose it is before anything is prepared.
 Only trust a key from a source you trust: a key lets its owner install anything on your computer. An orange band says
@@ -466,9 +482,11 @@ would win over the others with a low priority. Tick it only if you know why it i
 the web only change if you say so: a question first shows each of them as it is now and as it would be.</li>
 <li><b>By hand (5)</b> lists what Zypp Desk cannot do for you, each with what to do. <b>Copy the list</b> copies
 it, to keep it at hand.</li>
-<li>Packages that are not in the repositories of this computer, or that are locked here, are left out, and the
-window says which. Some changes have to wait for the repositories that are only added now: after <b>Do it
-now…</b>, open the file again, and Zypp Desk adds what is left.</li>
+<li>Each package is asked for from the repository it came from. If that repository will not be here, it comes from
+another one, maybe in another version, and the window says which. Packages that are not in the repositories of this
+computer, or that are locked here, are left out, and the window says which. Some changes have to wait for the
+repositories that are only added now: after <b>Do it now…</b>, open the file again, and Zypp Desk adds what is
+left.</li>
 </ul>
 <p>Open only a file you made yourself, or one from someone you trust: its repositories and keys let zypper
 install programs from them as administrator. Zypp Desk checks everything in the file, and leaves out what does not
@@ -503,13 +521,13 @@ makes one first (<code>~/.ssh/id_ed25519</code>).</li>
 <li>If SSH is not running there, turn it on, on that computer (<code>sudo systemctl enable --now sshd</code>), and
 open the SSH port in the firewall of the home network.</li>
 </ul>
-<p>A window about another computer has a blue band at the top with its name, which the title bar also shows.
-Everything you do there is done on the other computer, and the questions say so, for example <b>Make this change to
-IdeaPad?</b> When a change needs the administrator password, Zypp Desk asks for the other computer's root password
-itself, because nobody else can ask you from there. It travels encrypted over SSH and Zypp Desk does not keep it.
-As on this computer, it is asked once, until you close that window; with <b>Each time it is needed</b> (see The
-administrator password), each time you make changes there. A file of this computer that a change needs (a key, an
-<code>.rpm</code>) is copied there first.</p>
+<p>A window about another computer has a blue band at the top with its name, which the title bar also shows. Everything
+you do there is done on the other computer, and the questions say so, for example <b>Make this change to IdeaPad?</b>
+When a change needs the administrator password, Zypp Desk asks for it itself, because nobody else can ask you from
+there, and it says whose it is: root's on that computer, or the one of your user there. It travels encrypted over SSH
+and Zypp Desk does not keep it. As on this computer, it is asked once, until you close that window; with <b>Each time
+it is needed</b> (see The administrator password), each time you make changes there. A file of this computer that a
+change needs (a key, an <code>.rpm</code>) is copied there first.</p>
 <p><b>Close the connection</b> or <b>Back to this computer</b>, in the blue band, ends it. Closing changes nothing on
 either computer; if there are prepared changes that were not done, Zypp Desk asks first.</p>
 
@@ -619,6 +637,12 @@ simulate again</b> does the solution you chose and tries once more.</li>
 hours to copy it. Try again in an hour.</li>
 <li><b>A download is very slow</b>: Zypp Desk tests the servers first and leaves the slow ones aside (see Keeping the
 system up to date).</li>
+<li><b>A repository does not answer</b>: the rest is done without it, and what is new there comes with another update.
+Sometimes zypper needs them all; then nothing is installed, and the notice says so. If none answers, check the Internet
+connection. If it is always the same one and it is not one of openSUSE's, you can disable it in <a
+href="page:sources">Sources</a>.</li>
+<li><b>The script of a package failed</b>: everything is installed, but what that package sets up afterwards did not
+end well. If the program does not work well, reinstall that package.</li>
 <li><b>Something broke after an update</b>: <b>Undo…</b>, in the band after the change or in
 <a href="page:history">History</a>, puts the packages back as they were (see Undo). History also shows what changed
 in each update and, when the system makes snapshots (snapper), lets you compare the files or undo the change.</li>
@@ -645,13 +669,18 @@ many packages it updated, installed and removed, with its commands, <b>Show what
 switch <b>Show also what was done with zypper outside Zypp Desk</b> adds zypper's own history: what was done from a
 terminal, with YaST or with Discover. Only the administrator can read it, so it asks for the password once.</p>
 <h3>Snapshots</h3>
-<p>When the computer takes snapshots with snapper (openSUSE on Btrfs does), History has the pill
-<b>Snapshots</b>, and the card of a change can compare its files (<b>Compare the files…</b>) or undo it (<b>Undo this
-change…</b>). <b>Take a snapshot…</b> saves the system as it is now, for example before you try a new driver: write a
-few words to recognise it later. Your home folder is not part of it, and snapshots you take by hand are never deleted
-on their own. If something goes wrong later, you can start the computer from that snapshot in the boot menu; then a
-band offers to keep it. <b>How many are kept…</b> shows how many snapshots snapper keeps and lets you change it.
-Both are also in Computer › <b>More tasks</b>, and both ask for the administrator password.</p>
+<p>When the computer takes snapshots with snapper (openSUSE on Btrfs does), History has the pill <b>Snapshots</b>, and
+the card of a change can compare its files (<b>Compare the files…</b>) or undo it (<b>Undo this change…</b>). <b>Take a
+snapshot…</b> saves the system as it is now, for example before you try a new driver: write a few words to recognise it
+later. Your home folder is not part of it, and snapshots you take by hand are never deleted on their own. Zypp Desk
+deletes none: to delete one, type <code>sudo snapper delete 12</code> in a terminal, with its number. If something goes
+wrong later, you can start the computer from that snapshot in the boot menu; then a band offers to keep it. <b>How many
+are kept…</b> shows how many snapshots snapper keeps and lets you change it. Both are also in Computer › <b>More
+tasks</b>, and both ask for the administrator password.</p>
+<p>A change that brought a new kernel cannot always be undone this way. On many computers the kernel starts from the
+boot partition, which the snapshots do not hold: putting back only the files could leave the computer without Wi-Fi or
+graphics, or unable to start. Zypp Desk then does not do it: <b>Undo this change…</b> says why and what works. Usually
+that is to start from the snapshot in the boot menu and choose <b>Keep snapshot #12…</b> in History.</p>
 
 <!-- topic: tray | Notifications and settings -->
 <h2>Notifications and settings</h2>
@@ -695,9 +724,10 @@ trash…</b>: Zypp Desk moves its folder, menu entries and icons to the trash.</
 administrator password to be removed. Zypp Desk does not do it: <b>How to remove it…</b> explains why and gives
 you the commands to run in a terminal.</li>
 <li><b>Run an installer…</b> runs the installer of a program you downloaded, after a question, as you, without the
-administrator password, in a terminal window. When it ends, Zypp Desk notes what it created, so that it can remove
-the program later even without an uninstaller. Nobody signs these installers: run only the ones you downloaded from
-the program's own web site.</li>
+administrator password, in a terminal window. When it ends, Zypp Desk notes what appeared, so that it can remove the
+program later even without an uninstaller. Then it takes only what is surely the program's: its folder, and the menu
+entries, links and icons that lead there. The rest stays where it is, and the question names it. Nobody signs these
+installers: run only the ones you downloaded from the program's own web site.</li>
 <li>Menu entries whose program is not there any more are shown as left behind, and Zypp Desk can move them to the
 trash.</li>
 </ul>
@@ -711,10 +741,10 @@ can also type a line as you would in a terminal, for example <code>zypper se vlc
 <li>Commands that only read (searches, information, the lists of repositories, packages or locks…) run as you,
 without the password, and show their output in the terminal.</li>
 <li>Commands that change the system ask first, in words, and need the administrator password. They always run with
-<code>-n</code>: nobody can answer zypper here, so it takes its default answers. A removal and <code>verify</code>
-are simulated before the question, so that it can say what else would go or come. When a command has a dry run,
-<b>Simulate this command</b> shows what it would do. Installs, removals, locks, languages and repository changes
-can also be prepared with the others, with <b>Prepare this command</b>.</li>
+<code>-n</code>: nobody can answer zypper here, so it takes its default answers. A removal, <code>dup</code> and
+<code>verify</code> are simulated before the question, so that it can say what else would go or come. When a command
+has a dry run, <b>Simulate this command</b> shows what it would do. Installs, removals, locks, languages and repository
+changes can also be prepared with the others, with <b>Prepare this command</b>.</li>
 <li>Some lines are refused before anything runs, and the message says why: more than one command at a time
 (<code>;</code>, <code>|</code>, <code>&gt;</code>), anything that is not zypper, <code>zypper shell</code>, and
 options that point zypper at other folders or trust keys on their own (<code>--root</code>,

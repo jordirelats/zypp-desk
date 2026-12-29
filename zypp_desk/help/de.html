@@ -21,7 +21,8 @@ ist.</li>
 <h3>Sich zurechtfinden</h3>
 <p>Die Zeile ganz oben ist immer da. Von links nach rechts:</p>
 <ul>
-<li>Die beiden Pfeile gehen zwischen den Seiten, die du geöffnet hast, zurück und vor (Alt+← und Alt+→).</li>
+<li>Die beiden Pfeile gehen zwischen den Seiten, die du geöffnet hast, zurück und vor (Alt+← und Alt+→ oder die Zurück-
+und Vorwärts-Tasten der Maus).</li>
 <li><b>Dieser Computer ▾</b> ist der Computer, den das Fenster verwaltet; es kann auch ein anderer Computer in deinem
 Heimnetz sein (siehe „Ein anderer Computer zu Hause“).</li>
 <li>Die Bereiche: <a href="page:home">Was möchtest du tun?</a> (Alt+0), <a href="page:programs">Programme</a>
@@ -39,25 +40,26 @@ ihre Abschnitte oder Filter als runde Schaltflächen unter dieser Zeile. Verweis
 öffnen die vollständigen Seiten; der Zurück-Pfeil bringt dich zurück.</p>
 <h3>Was möchtest du tun?</h3>
 <p>Der erste Bereich ist der Start und die Suche nach allem (Strg+K von überall). Gib ein paar Buchstaben ein: Er
-findet Programme, Aufgaben („aufräumen“, „vlc entfernen“, „Paketquelle hinzufügen“), die Optionen der Einstellungen
-mit ihrem Schalter und, wenn du aufhörst zu tippen oder die Eingabetaste drückst, die Pakete deiner Paketquellen. ↑
-↓ wählen aus, Esc geht zurück. Die Eingabetaste öffnet das gewählte Programm, die gewählte Seite oder das gewählte
-Fenster; bei einer Aufgabe, die sofort etwas tut, bringt sie dich nur zu ihrer Schaltfläche. Die Karte eines
-Programms hat dieselbe Schaltfläche wie unter Programme (<b>VLC installieren …</b> oder <b>VLC entfernen …</b>).
-Die Karte einer Aufgabe sagt, was sie tut, ihren Befehl, ob sie sich rückgängig machen lässt und wo sie zu finden
-ist, mit der Schaltfläche, die sie ausführt, zum Beispiel <b>Alles aktualisieren …</b>. Manche haben zwei:
-<b>Vorbereiten</b>, um sie zusammen mit anderen Änderungen auszuführen, und <b>Jetzt ausführen …</b>.</p>
+findet Programme, Aufgaben („aufräumen“, „vlc entfernen“, „Paketquelle hinzufügen“), die Optionen der Einstellungen mit
+ihrem Schalter und, wenn du aufhörst zu tippen oder die Eingabetaste drückst, die Pakete deiner Paketquellen. Er findet
+ein Programm auch über das, was es tut („fotos bearbeiten“), oder wenn ein Buchstabe nicht stimmt. ↑ ↓ wählen aus, Esc
+geht zurück. Die Eingabetaste öffnet das gewählte Programm, die gewählte Seite oder das gewählte Fenster; bei einer
+Aufgabe, die sofort etwas tut, bringt sie dich nur zu ihrer Schaltfläche. Die Karte eines Programms hat dieselbe
+Schaltfläche wie unter Programme (<b>VLC installieren …</b> oder <b>VLC entfernen …</b>). Die Karte einer Aufgabe sagt,
+was sie tut, ihren Befehl, ob sie sich rückgängig machen lässt und wo sie zu finden ist, mit der Schaltfläche, die sie
+ausführt, zum Beispiel <b>Alles aktualisieren …</b>. Manche haben zwei: <b>Vorbereiten</b>, um sie zusammen mit anderen
+Änderungen auszuführen, und <b>Jetzt ausführen …</b>.</p>
 <p>Unter dem Suchfeld stehen die Dinge, die sich jetzt lohnen (<b>Alles aktualisieren …</b>,
 <b>Online suchen …</b>, <b>Paketquelle hinzufügen …</b> und, wenn die Festplatte fast voll ist, Platz freimachen),
 die fünf Bereiche als Karten, die sagen, wie es um jeden steht, und die Liste <b>Letzte Änderungen</b>, jede mit
 <b>Rückgängig …</b>. In Plasma öffnet auch Systemeinstellungen › System › <b>Software und Aktualisierungen</b> Zypp
 Desk.</p>
 <h3>Das Administratorpasswort</h3>
-<p>Für Änderungen am System ist das Administratorpasswort nötig. Zypp Desk fragt bei der ersten Änderung danach,
-und von da an ist der <b>Root-Modus</b> aktiv (root ist der Administrator eines Linux-Systems): Die weiteren
-Änderungen laufen ohne Nachfrage, bis du das Fenster schließt. Du siehst es die ganze Zeit: Oben steht in einem
-roten Streifen <b>ROOT-MODUS</b>, das Fenster hat einen roten Rahmen, und jede Frage sagt, dass es sofort
-geschieht.</p>
+<p>Für Änderungen am System ist das Administratorpasswort nötig. Je nachdem, wie openSUSE installiert wurde, ist es das
+von root oder dein eigenes; wenn Zypp Desk weiß, dass es deins ist, sagt es das. Es fragt bei der ersten Änderung
+danach, und von da an ist der <b>Root-Modus</b> aktiv (root ist der Administrator eines Linux-Systems): Die weiteren
+Änderungen laufen ohne Nachfrage, bis du das Fenster schließt. Du siehst es die ganze Zeit: Oben steht in einem roten
+Streifen <b>ROOT-MODUS</b>, das Fenster hat einen roten Rahmen, und jede Frage sagt, dass es sofort geschieht.</p>
 <ul>
 <li><b>Root-Modus beenden</b> im roten Streifen beendet ihn, wann immer du willst. Die nächste Änderung fragt
 wieder nach dem Passwort; sonst ändert sich nichts.</li>
@@ -127,25 +129,26 @@ füllt sich blau, während zypper zählt („lädt 494 von 500 herunter“). Der
 solange etwas läuft. Wenn zypper eine Weile nichts schreibt, sagt der Streifen, dass es noch arbeitet und ob es den
 Prozessor benutzt. Auch der Fenstertitel und die Plasma-Taskleiste zeigen den Fortschritt.</p>
 <h3>Wenn es fertig ist</h3>
-<p>Am Ende einer Installation, einer Aktualisierung oder eines Entfernens sagt ein großer Hinweis, wie es gelaufen
-ist: grün, wenn es gut gegangen ist, orange, wenn du es angehalten hast oder ein Schritt fehlgeschlagen ist, der nur
-ein Extra war, rot, wenn ein Schritt fehlgeschlagen ist. Er sagt, was sich geändert hat (wie viele Pakete
-aktualisiert, installiert und entfernt wurden), und wenn der Computer für einen neuen Kernel neu gestartet werden
-muss, öffnet <b>Jetzt neu starten …</b> das Neustart-Fenster von Plasma, das dich zuerst fragt. Wenn du gerade ein
-Programm installiert hast, öffnet eine Schaltfläche es (zum Beispiel <b>VLC öffnen</b>). War das Fenster nicht im
-Vordergrund, sagt es dir auch Plasma. Der Hinweis erscheint nur, wenn sich etwas geändert hat. Ausschalten kannst du
-ihn in den <a href="page:settings">Einstellungen</a>, auf der Karte <b>Benachrichtigungen</b>:
+<p>Am Ende einer Installation, einer Aktualisierung oder eines Entfernens sagt ein großer Hinweis, wie es gelaufen ist:
+grün, wenn es gut gegangen ist, orange, wenn du es angehalten hast oder etwas nicht ging, rot, wenn ein Schritt
+fehlgeschlagen ist. Ein oranger Hinweis sagt, was fehlt und warum: eine Paketquelle, die nicht geantwortet hat, ein
+Programm aus dem Web, das sich nicht herunterladen ließ, oder ein Schritt, der nur ein Extra war. Er sagt, was sich
+geändert hat (wie viele Pakete aktualisiert, installiert und entfernt wurden), und wenn der Computer für einen neuen
+Kernel neu gestartet werden muss, öffnet <b>Jetzt neu starten …</b> das Neustart-Fenster von Plasma, das dich zuerst
+fragt. Wenn du gerade ein Programm installiert hast, öffnet eine Schaltfläche es (zum Beispiel <b>VLC öffnen</b>). War
+das Fenster nicht im Vordergrund, sagt es dir auch Plasma. Der Hinweis erscheint nur, wenn sich etwas geändert hat.
+Ausschalten kannst du ihn in den <a href="page:settings">Einstellungen</a>, auf der Karte <b>Benachrichtigungen</b>:
 <b>Einen großen Hinweis zeigen, wenn eine Installation oder Aktualisierung endet</b>.</p>
 <h3>Rückgängig machen</h3>
-<p>Nach einer Änderung, die Pakete installiert, entfernt oder aktualisiert hat, sagt ein Streifen über der Seite,
-was sie getan hat, mit <b>Zeigen, was es getan hat</b> und <b>Rückgängig …</b>. <b>Rückgängig …</b> fragt zuerst,
-bereitet dann die gegenteiligen Änderungen vor (<b>Das Rückgängigmachen vorbereiten</b>) und simuliert alle
-vorbereiteten Änderungen, damit du siehst, was es tun würde, bevor sich etwas ändert. Eine Version, die keine
-Paketquelle mehr hat, lässt sich nicht zurückholen, und die Frage sagt, welche. Wenn ein Vorgang mehrere Änderungen
-gemacht hat (eine Aktualisierung, die auch Überflüssiges entfernt), fasst der Streifen sie alle zusammen, und
-<b>Rückgängig …</b> öffnet ihre Liste, damit du die rückgängig machst, die du willst. Der <a
-href="page:history">Verlauf</a> enthält jede Änderung, die mit Zypp Desk gemacht wurde, jede mit ihrer eigenen
-Schaltfläche <b>Rückgängig …</b>; bei einer Änderung, die rückgängig gemacht wurde, steht dort <b>rückgängig
+<p>Nach einer Änderung, die Pakete installiert, entfernt oder aktualisiert hat, sagt ein Streifen über der Seite, was
+sie getan hat, mit <b>Zeigen, was es getan hat</b> und <b>Rückgängig …</b>. <b>Rückgängig …</b> fragt zuerst, bereitet
+dann die gegenteiligen Änderungen vor (<b>Das Rückgängigmachen vorbereiten</b>) und simuliert alle vorbereiteten
+Änderungen, damit du siehst, was es tun würde, bevor sich etwas ändert. Eine Version, die keine Paketquelle mehr hat,
+lässt sich nicht zurückholen, und ein Paket, das jetzt etwas anderes braucht, wird nicht entfernt: Die Frage sagt,
+welche es sind. Wenn ein Vorgang mehrere Änderungen gemacht hat (eine Aktualisierung, die auch Überflüssiges entfernt),
+fasst der Streifen sie alle zusammen, und <b>Rückgängig …</b> öffnet ihre Liste, damit du die rückgängig machst, die du
+willst. Der <a href="page:history">Verlauf</a> enthält jede Änderung, die mit Zypp Desk gemacht wurde, jede mit ihrer
+eigenen Schaltfläche <b>Rückgängig …</b>; bei einer Änderung, die rückgängig gemacht wurde, steht dort <b>rückgängig
 gemacht</b>.</p>
 
 <!-- topic: update | Das System aktuell halten -->
@@ -160,8 +163,9 @@ Firmware, jedes mit einem Kästchen zum Anhaken. Am Anfang sind alle angehakt. D
 Beispiel <b>Alle (3 von 4 angehakt)</b>) setzt oder entfernt alle Haken. Die Karte rechts erklärt dir die Zeile,
 die du auswählst.</li>
 <li>Die Liste zeigt, was der Computer beim letzten Neuladen der Paketquellen erfahren hat; eine Aktualisierung sucht
-zuerst nach Neuem. <b>Nach neuen Aktualisierungen suchen</b>, oben rechts, fragt jede Paketquelle, was es Neues
-gibt, ohne Passwort, und sagt dir, was gefunden wurde.</li>
+zuerst nach Neuem. <b>Nach neuen Aktualisierungen suchen</b>, oben rechts, fragt jede Paketquelle, was es Neues gibt,
+ohne Passwort, und sagt dir, was gefunden wurde. Antwortet eine Paketquelle nicht, sagt die Seite, welche es ist, und
+mit den übrigen geht es weiter.</li>
 <li>Eine grüne Schaltfläche, die aktualisiert, was angehakt ist, und das auch sagt:
 <b>Alles aktualisieren (97) …</b>, <b>Nur die 3 angehakten aktualisieren …</b> oder
 <b>Nur digikam aktualisieren …</b>. Ist alles angehakt, führt sie deine Routine aus und aktualisiert danach, was
@@ -179,10 +183,10 @@ gestartet werden muss. Darunter listet <b>▸ Die 42 Pakete anzeigen</b> sie auf
 <b>▸ Befehle von zypper anzeigen</b> enthält die genauen Befehle. <b>Noch nicht</b> ändert nichts. Die grüne
 Schaltfläche, zum Beispiel <b>Alles aktualisieren</b>, startet die Aktualisierung: Ihre Schritte erscheinen oben im
 Fenster, und <b>Jetzt anhalten</b> unten hält sie sicher an.</p>
-<p>Für die Zahlen brauchst du kein Passwort. Eine Simulation braucht das Administratorpasswort, weil sie zuerst
-nach Neuem sucht und zypper selbst fragt: Seine Antwort ist die genaue. Die grüne Schaltfläche ihres Fensters führt
-aus, was simuliert wurde, ohne noch einmal zu fragen. In einem Fenster für einen anderen Computer kennt nur die
-Simulation die Zahlen.</p>
+<p>Für die Zahlen brauchst du kein Passwort. Eine Simulation braucht das Administratorpasswort, weil sie zuerst nach
+Neuem sucht und zypper selbst fragt: Seine Antwort ist die genaue. Die grüne Schaltfläche ihres Fensters führt aus, was
+simuliert wurde, ohne noch einmal zu fragen. In einem Fenster für einen anderen Computer erscheinen die Zahlen, wenn
+auch dort Zypp Desk installiert ist; sonst kennt sie nur die Simulation.</p>
 <h3>Die Routine ändern</h3>
 <p>Deine Routine sind die Schritte, die das ganze System aktualisieren, zum Beispiel die Paketquellen neu laden,
 die Aktualisierungen herunterladen und sie dann installieren. Sie wird an einer einzigen Stelle geändert:
@@ -209,6 +213,14 @@ oder du sie anhältst, wird nichts entfernt. Ausschalten kannst du das hier: Ein
 <p>Manchmal hält die Aktualisierung an, weil ein installiertes Paket in keiner Paketquelle mehr ist und „ersetzt
 werden muss“. Wenn es nach der Aktualisierung nichts mehr braucht, fragt Zypp Desk nicht: Es lässt das Paket während
 der Aktualisierung, wie es ist, und entfernt es am Ende mit dem Rest. Das Terminal sagt das.</p>
+<h3>Pakete, die openSUSE nicht mehr anbietet</h3>
+<p>openSUSE führt eine Liste der Pakete, die es nicht mehr anbietet. Eine Aktualisierung des ganzen Computers entfernt
+sie, wenn keine Paketquelle sie mehr hat, und das Fenster zählt sie zu denen, die entfernt werden. zypper sieht aber
+nur auf den Namen und nähme deshalb auch ein Programm von dir mit, das nicht von openSUSE kam, wenn openSUSE früher ein
+Paket mit demselben Namen hatte. Zypp Desk erkennt das vorher: Das Fenster sagt zum Beispiel <b>bitwarden bleibt</b>,
+und das Kästchen <b>bitwarden behalten</b> ist angehakt. Nimm das Häkchen weg, wenn das Programm gehen soll. Für jedes
+Programm fragt es nur einmal, und die nächsten Aktualisierungen behalten es auch. Kann ein Programm mit den neuen
+Paketen nicht funktionieren, wird es entfernt, und das Fenster sagt, warum.</p>
 <h3>Wenn die Routine wegen eines Problems anhält</h3>
 <p>Mitten in der Routine kann niemand zypper antworten; findet es also ein Abhängigkeitsproblem, hält es an, bevor
 es etwas installiert. Dann öffnet sich das Fenster mit den Lösungen (siehe „Wenn etwas schiefgeht“), und
@@ -269,15 +281,16 @@ installiert wird, und auch, wie du Platz schaffst.</p>
 
 <!-- topic: programs | Programme installieren und entfernen -->
 <h2>Programme installieren und entfernen</h2>
-<p><a href="page:programs">Programme</a> (Alt+1; Strg+F springt in seine Suche) ist eine einzige Liste dessen, was
-du hast, in Gruppen: die Programme deiner Paketquellen, die Flatpak-Apps, die Programme aus dem Web, die Web-Apps
-deiner Browser und die AppImages. Die Schaltflächen oben zeigen jeweils nur eine Art (<b>Alle</b>,
-<b>Anwendungen</b>, <b>Pakete</b>, <b>Flatpak</b>, <b>Aus dem Web</b>, <b>AppImage</b>), und <b>Weitere Listen
-▾</b> enthält die verwaisten, nicht benötigten, empfohlenen, vorgeschlagenen und zurückgezogenen Pakete sowie die
-Programme mit Aktualisierungen. <b>Nach Repository ▾</b> zeigt alles, was eine Paketquelle enthält, auch eine
-deaktivierte, ohne sie zu aktivieren und ohne Passwort: Die Liste kommt aus dem Zwischenspeicher von zypper oder
-wird heruntergeladen, und das Suchfeld sucht darin. Auf der Karte eines Pakets aus einer deaktivierten Paketquelle
-bereitet die Schaltfläche vor, diese Paketquelle zu aktivieren.</p>
+<p><a href="page:programs">Programme</a> (Alt+1; Strg+F springt in seine Suche) ist eine einzige Liste dessen, was du
+hast, in Gruppen: die Programme deiner Paketquellen, die Flatpak-Apps, die Programme aus dem Web, die Web-Apps deiner
+Browser und die AppImages. Die Schaltflächen oben zeigen jeweils nur eine Art (<b>Alle</b>, <b>Anwendungen</b>,
+<b>Pakete</b>, <b>Flatpak</b>, <b>Aus dem Web</b>, <b>AppImage</b>), und <b>Weitere Listen ▾</b> enthält die
+verwaisten, nicht benötigten, empfohlenen, vorgeschlagenen und zurückgezogenen Pakete sowie die Programme mit
+Aktualisierungen. <b>Nach Repository ▾</b> zeigt alles, was eine Paketquelle enthält, auch eine deaktivierte, ohne sie
+zu aktivieren und ohne Passwort: Die Liste kommt aus dem Zwischenspeicher von zypper oder wird heruntergeladen, und das
+Suchfeld sucht darin. Ein Paket, das du aus dieser Liste installierst, kommt aus dieser Paketquelle, in der Version,
+die sie hat. Auf der Karte eines Pakets aus einer deaktivierten Paketquelle bereitet die Schaltfläche vor, diese
+Paketquelle zu aktivieren.</p>
 <ul>
 <li>Tippe in das Suchfeld: Die Programme erscheinen beim Tippen, die Pakete deiner Paketquellen, wenn du aufhörst.
 <b>Suchen in: Name ▾</b> sucht auch in den Beschreibungen, in dem, was ein Paket bereitstellt oder braucht, oder in
@@ -390,6 +403,11 @@ veröffentlicht) und bereitet sie vor. Die, die unter <a href="page:updates">Akt
 werden in derselben Aktualisierung heruntergeladen, geprüft und installiert; bevor es eine ohne Signatur annimmt,
 fragt Zypp Desk. Nach der Installation kommen die Dateien in den Ordner, den du gewählt hast; das kann eine lokale
 Paketquelle von zypper sein.</p>
+<p>Die Programme aus dem Web, die du hast, sind immer auch in einer Paketquelle von zypper, die <b>Programme aus dem
+Web</b> heißt. Zypp Desk fügt sie mit dem ersten hinzu, das du installierst, oder am Ende der ersten Aktualisierung des
+ganzen Computers. Sie enthält von jedem Programm nur die Version, die du hast, damit keine Aktualisierung es entfernt:
+Lass sie aktiviert. Ist der Ordner, den du gewählt hast, schon eine Paketquelle, erfüllt er denselben Zweck, und es
+kommt keine weitere hinzu.</p>
 <ul>
 <li>Unter <a href="page:sources">Quellen</a> listet die Schaltfläche <b>Programme aus dem Web (3)</b> sie auf. Die
 Karte eines Programms hat <b>Nach neuer Version suchen</b>, <b>Bearbeiten …</b> und
@@ -400,9 +418,9 @@ Karte eines Programms hat <b>Nach neuer Version suchen</b>, <b>Bearbeiten …</b
 einer festen Adresse oder auf einer Download-Seite. Ein GitHub-Projekt, das mehrere Programme veröffentlicht, jedes
 mit eigenen Tags, wird mit <b>Nur Tags, die beginnen mit:</b> (unter <b>Erweitert</b>) beobachtet, zum Beispiel
 <code>desktop-v</code>.</li>
-<li>Das Menü ⋯ von Quellen enthält <b>Jetzt alle prüfen</b>, <b>Ordner ändern …</b> und
-<b>Alte Versionen aufräumen …</b> (verschiebt alte Dateien in den Papierkorb; die Version, die du hast, bleibt
-immer). Die vollständige Seite ist <a href="page:websources">Programme aus dem Web</a>.</li>
+<li>Das Menü ☰ von Quellen enthält <b>Jetzt alle prüfen</b>, <b>Ordner ändern …</b> und <b>Alte Versionen aufräumen
+…</b> (verschiebt alte Dateien in den Papierkorb; die Version, die du hast, bleibt immer). Die vollständige Seite ist
+<a href="page:websources">Programme aus dem Web</a>.</li>
 </ul>
 <p>Du kannst auch eine heruntergeladene <code>.rpm</code>-Datei im Dateimanager mit Zypp Desk öffnen. Bevor etwas
 installiert wird, sagt es dir, wer sie signiert hat, was sie braucht und was sie ersetzen würde. Um eine
@@ -422,29 +440,28 @@ erstellt kein Brückenpaket.</p>
 Projekte, OBS-Projekte, Ordner dieses Computers), die Flatpak-Quellen und die Programme aus dem Web. Die
 Schaltflächen oben zeigen jeweils nur eine Art, die Dienste, die deaktivierten und die, die nicht antworten.</p>
 <ul>
-<li>Die Karte einer Paketquelle hat <b>Deaktivieren</b> (oder <b>Aktivieren</b>), <b>✎ Adresse …</b> (eine neue
-Adresse eingeben oder sie wiederfinden), <b>Neu laden</b> und <b>Entfernen …</b>. Ihre Registerkarte
-<b>Informationen</b> enthält ihre Priorität, mit − und +: Die kleinere Zahl gewinnt, wenn dasselbe Paket in
-mehreren Paketquellen ist. <b>So funktioniert die Priorität …</b> erklärt es. Die Registerkarte <b>Inhalt</b>
-listet alle Pakete der Paketquelle auf, auch wenn sie deaktiviert ist, mit einer Suche; <b>Nur, was du von hier
-hast</b> lässt nur stehen, was du von dort installiert hast, und ein Doppelklick oder <b>Unter Programme
-anzeigen</b> öffnet das Paket unter Programme. Die Registerkarte <b>Schlüssel</b> sagt, wer sie signiert.</li>
+<li>Die Karte einer Paketquelle hat <b>Deaktivieren</b> (oder <b>Aktivieren</b>), <b>✎ Adresse …</b> (eine neue Adresse
+eingeben oder sie wiederfinden), <b>Neu laden</b> und <b>Entfernen …</b>. Ihre Registerkarte <b>Informationen</b>
+enthält ihre Priorität, mit − und +: Die kleinere Zahl gewinnt, wenn dasselbe Paket in mehreren Paketquellen ist. Kommt
+die Paketquelle von einem Dienst, wie oft die von openSUSE, legt der Dienst sie fest. <b>So funktioniert die Priorität
+…</b> erklärt es. Die Registerkarte <b>Inhalt</b> listet alle Pakete der Paketquelle auf, auch wenn sie deaktiviert
+ist, mit einer Suche; <b>Nur, was du von hier hast</b> lässt nur stehen, was du von dort installiert hast, und ein
+Doppelklick oder <b>Unter Programme anzeigen</b> öffnet das Paket unter Programme. Die Registerkarte <b>Schlüssel</b>
+sagt, wer sie signiert.</li>
 <li><b>Reihenfolge vorschlagen …</b> schlägt für jede Art von Paketquelle eine Priorität vor.
 <b>Adressen prüfen</b> fragt jede Paketquelle und jede Flatpak-Quelle, ob sie antwortet; ein roter Streifen bietet
 dann an, die, die nicht funktionieren, zu deaktivieren oder zu entfernen. Die von openSUSE bietet er nie
 an, und wenn gar keine antwortet, sagt der Streifen, dass der Computer anscheinend keine Verbindung hat, und
 bietet nichts an.</li>
-<li><b>Quelle hinzufügen …</b> fügt eine Paketquelle über ihre Adresse hinzu, sucht online, fügt eine
-Flatpak-Quelle hinzu, beobachtet ein Programm aus dem Web oder importiert einen Signaturschlüssel. Das Menü ⋯
-enthält die seltener gebrauchten Aktionen und die vollständigen Seiten von früher:
-<a href="page:repos">Paketquellen</a>, <a href="page:keys">Signaturschlüssel</a>,
-<a href="page:services">Dienste</a> und die anderen.</li>
+<li><b>Quelle hinzufügen …</b> fügt eine Paketquelle über ihre Adresse hinzu, sucht online, fügt eine Flatpak-Quelle
+hinzu, beobachtet ein Programm aus dem Web oder importiert einen Signaturschlüssel. Das Menü ☰ enthält die seltener
+gebrauchten Aktionen und die vollständigen Seiten von früher: <a href="page:repos">Paketquellen</a>, <a
+href="page:keys">Signaturschlüssel</a>, <a href="page:services">Dienste</a> und die anderen.</li>
 </ul>
-<p>Manche Programme, die für Fedora gemacht sind, legen ihre Paketquelle in <code>/etc/yum.repos.d</code> ab, wo
-zypper nicht nachsieht, daher würden sie nie aktualisiert. Ein blauer Streifen sagt das, und
-<b>In Paketquellen ansehen</b> bietet an, jede mit ihrem Schlüssel zu zypper hinzuzufügen. Wenn du
-<b>Nicht hinzufügen</b> gewählt hast, holt sie das Menü ⋯ › <b>Ausgeblendete Fedora-Paketquellen anzeigen</b>
-zurück.</p>
+<p>Manche Programme, die für Fedora gemacht sind, legen ihre Paketquelle in <code>/etc/yum.repos.d</code> ab, wo zypper
+nicht nachsieht, daher würden sie nie aktualisiert. Ein blauer Streifen sagt das, und <b>In Paketquellen ansehen</b>
+bietet an, jede mit ihrem Schlüssel zu zypper hinzuzufügen. Wenn du <b>Nicht hinzufügen</b> gewählt hast, holt sie das
+Menü ☰ › <b>Ausgeblendete Fedora-Paketquellen anzeigen</b> zurück.</p>
 <p>Ein <b>Signaturschlüssel</b> beweist, wer ein Paket oder eine Paketquelle gemacht hat.
 <b>Quelle hinzufügen …</b> › <b>Signaturschlüssel importieren …</b> holt einen über eine Webadresse, eine Datei oder
 seinen Fingerabdruck und zeigt, wem er gehört, bevor etwas vorbereitet wird. Vertraue einem Schlüssel nur, wenn er
@@ -536,9 +553,11 @@ Programme aus dem Web ändern sich nur, wenn du es sagst: Eine Frage zeigt zuers
 wie es danach wäre.</li>
 <li><b>Von Hand (5)</b> nennt, was Zypp Desk nicht für dich tun kann, jeweils mit dem, was zu tun ist.
 <b>Liste kopieren</b> kopiert sie, damit du sie zur Hand hast.</li>
-<li>Pakete, die nicht in den Paketquellen dieses Computers sind oder hier gesperrt sind, bleiben draußen, und das
-Fenster sagt, welche. Manche Änderungen müssen auf die Paketquellen warten, die erst jetzt hinzukommen: Öffne nach
-<b>Jetzt ausführen …</b> die Datei noch einmal, dann fügt Zypp Desk den Rest hinzu.</li>
+<li>Jedes Paket wird aus der Paketquelle geholt, aus der es kam. Wenn es diese Paketquelle hier nicht geben wird, kommt
+es aus einer anderen, vielleicht in einer anderen Version, und das Fenster sagt, welche Pakete das sind. Pakete, die
+nicht in den Paketquellen dieses Computers sind oder hier gesperrt sind, bleiben draußen, und das Fenster sagt, welche.
+Manche Änderungen müssen auf die Paketquellen warten, die erst jetzt hinzukommen: Öffne nach <b>Jetzt ausführen …</b>
+die Datei noch einmal, dann fügt Zypp Desk den Rest hinzu.</li>
 </ul>
 <p>Öffne nur eine Datei, die du selbst gemacht hast oder die von jemandem kommt, dem du vertraust: Ihre
 Paketquellen und Schlüssel erlauben zypper, Programme daraus als Administrator zu installieren. Zypp Desk prüft
@@ -577,12 +596,12 @@ gefragt. Hast du noch keinen Schlüssel, erstellt Zypp Desk zuerst einen (<code>
 </ul>
 <p>Ein Fenster für einen anderen Computer hat oben einen blauen Streifen mit seinem Namen, den auch die Titelleiste
 zeigt. Alles, was du dort tust, geschieht auf dem anderen Computer, und die Fragen sagen das, zum Beispiel <b>Diese
-Änderung an IdeaPad vornehmen?</b> Braucht eine Änderung das Administratorpasswort, fragt Zypp Desk selbst nach dem
-Root-Passwort des anderen Computers, weil dich von dort sonst niemand fragen kann. Es wird verschlüsselt über SSH
-übertragen, und Zypp Desk speichert es nicht. Wie auf diesem Computer wird einmal danach gefragt, bis du jenes
-Fenster schließt; mit <b>Jedes Mal, wenn es nötig ist</b> (siehe „Das Administratorpasswort“) jedes Mal, wenn du
-dort Änderungen machst. Eine Datei dieses Computers, die eine Änderung braucht (ein Schlüssel, eine
-<code>.rpm</code>-Datei), wird vorher dorthin kopiert.</p>
+Änderung an IdeaPad vornehmen?</b> Braucht eine Änderung das Administratorpasswort, fragt Zypp Desk selbst danach, weil
+dich von dort sonst niemand fragen kann, und sagt, wessen Passwort es ist: das von root auf jenem Computer oder das
+deines Benutzers dort. Es wird verschlüsselt über SSH übertragen, und Zypp Desk speichert es nicht. Wie auf diesem
+Computer wird einmal danach gefragt, bis du jenes Fenster schließt; mit <b>Jedes Mal, wenn es nötig ist</b> (siehe „Das
+Administratorpasswort“) jedes Mal, wenn du dort Änderungen machst. Eine Datei dieses Computers, die eine Änderung
+braucht (ein Schlüssel, eine <code>.rpm</code>-Datei), wird vorher dorthin kopiert.</p>
 <p><b>Verbindung trennen</b> oder <b>Zurück zu diesem Computer</b> im blauen Streifen beendet sie. Das Trennen
 ändert auf keinem der beiden Computer etwas; gibt es vorbereitete Änderungen, die nicht ausgeführt wurden, fragt
 Zypp Desk zuerst.</p>
@@ -703,6 +722,12 @@ und versucht es noch einmal.</li>
 die Spiegelserver ein paar Stunden, um sie zu kopieren. Versuche es in einer Stunde noch einmal.</li>
 <li><b>Ein Download ist sehr langsam</b>: Zypp Desk testet zuerst die Server und lässt die langsamen beiseite
 (siehe „Das System aktuell halten“).</li>
+<li><b>Eine Paketquelle antwortet nicht</b>: Der Rest geschieht ohne sie, und was es dort Neues gibt, kommt mit einer
+anderen Aktualisierung. Manchmal braucht zypper alle; dann wird nichts installiert, und der Hinweis sagt das. Antwortet
+keine, prüfe die Internetverbindung. Ist es immer dieselbe und keine von openSUSE, kannst du sie unter <a
+href="page:sources">Quellen</a> deaktivieren.</li>
+<li><b>Das Skript eines Pakets ist fehlgeschlagen</b>: Alles ist installiert, aber was dieses Paket danach einrichtet,
+ist nicht gut ausgegangen. Funktioniert das Programm nicht richtig, installiere das Paket neu.</li>
 <li><b>Nach einer Aktualisierung ist etwas kaputt</b>: <b>Rückgängig …</b> im Streifen nach der Änderung oder im
 <a href="page:history">Verlauf</a> stellt die Pakete wieder so her, wie sie waren (siehe „Rückgängig machen“). Der
 Verlauf zeigt außerdem, was sich bei jeder Aktualisierung geändert hat, und wenn das System Snapshots erstellt
@@ -734,14 +759,20 @@ was in einem Terminal, mit YaST oder mit Discover gemacht wurde. Nur der Adminis
 einmal nach dem Passwort gefragt.</p>
 <h3>Snapshots</h3>
 <p>Wenn der Computer mit snapper Snapshots erstellt (openSUSE auf Btrfs tut das), hat der Verlauf den Filter
-<b>Snapshots</b>, und die Karte einer Änderung kann ihre Dateien vergleichen (<b>Dateien vergleichen …</b>) oder
-sie rückgängig machen (<b>Diese Änderung rückgängig machen …</b>). <b>Snapshot erstellen …</b> hält das System so
-fest, wie es jetzt ist, zum Beispiel bevor du einen neuen Treiber ausprobierst: Schreib ein paar Worte dazu, damit
-du ihn später wiedererkennst. Dein persönlicher Ordner gehört nicht dazu, und von Hand erstellte Snapshots werden
-nie von selbst gelöscht. Wenn später etwas schiefgeht, kannst du den Computer im Bootmenü von diesem Snapshot aus
-starten; dann bietet ein Streifen an, ihn zu behalten. <b>Wie viele behalten …</b> zeigt, wie viele Snapshots
-snapper behält, und lässt dich das ändern. Beide gibt es auch unter Computer › <b>Weitere Aufgaben</b>, und beide
-fragen nach dem Administratorpasswort.</p>
+<b>Snapshots</b>, und die Karte einer Änderung kann ihre Dateien vergleichen (<b>Dateien vergleichen …</b>) oder sie
+rückgängig machen (<b>Diese Änderung rückgängig machen …</b>). <b>Snapshot erstellen …</b> hält das System so fest, wie
+es jetzt ist, zum Beispiel bevor du einen neuen Treiber ausprobierst: Schreib ein paar Worte dazu, damit du ihn später
+wiedererkennst. Dein persönlicher Ordner gehört nicht dazu, und von Hand erstellte Snapshots werden nie von selbst
+gelöscht. Zypp Desk löscht keine: Um einen zu löschen, gib <code>sudo snapper delete 12</code> mit seiner Nummer in
+einem Terminal ein. Wenn später etwas schiefgeht, kannst du den Computer im Bootmenü von diesem Snapshot aus starten;
+dann bietet ein Streifen an, ihn zu behalten. <b>Wie viele behalten …</b> zeigt, wie viele Snapshots snapper behält,
+und lässt dich das ändern. Beide gibt es auch unter Computer › <b>Weitere Aufgaben</b>, und beide fragen nach dem
+Administratorpasswort.</p>
+<p>Eine Änderung, die einen neuen Kernel gebracht hat, lässt sich so nicht immer rückgängig machen. Auf vielen
+Computern startet der Kernel von der Bootpartition, die in den Snapshots fehlt: Gingen nur die Dateien zurück, könnte
+der Computer ohne WLAN oder Grafik dastehen oder gar nicht starten. Dann macht Zypp Desk es nicht: <b>Diese Änderung
+rückgängig machen …</b> sagt, warum, und was funktioniert. Meistens heißt das, im Bootmenü vom Snapshot zu starten und
+im Verlauf <b>Snapshot #12 behalten …</b> zu wählen.</p>
 
 <!-- topic: tray | Benachrichtigungen und Einstellungen -->
 <h2>Benachrichtigungen und Einstellungen</h2>
@@ -789,11 +820,12 @@ verschiebt seinen Ordner, seine Menüeinträge und Symbole in den Papierkorb.</l
 <li>Ein Programm, das für den ganzen Computer installiert ist (in <code>/opt</code> oder <code>/usr/local</code>),
 braucht zum Entfernen das Administratorpasswort. Zypp Desk macht das nicht: <b>So entfernst du es …</b> erklärt,
 warum, und gibt dir die Befehle, die du in einem Terminal ausführen kannst.</li>
-<li><b>Installationsprogramm ausführen …</b> führt den Installer eines Programms aus, das du heruntergeladen hast,
-nach einer Frage, unter deinem Benutzerkonto, ohne Administratorpasswort, in einem Terminalfenster. Wenn er fertig
-ist, notiert Zypp Desk, was er angelegt hat, damit es das Programm später entfernen kann, auch ohne
-Deinstallationsprogramm. Niemand signiert diese Installer: Führe nur solche aus, die du von der Website des
-Programms selbst heruntergeladen hast.</li>
+<li><b>Installationsprogramm ausführen …</b> führt den Installer eines Programms aus, das du heruntergeladen hast, nach
+einer Frage, unter deinem Benutzerkonto, ohne Administratorpasswort, in einem Terminalfenster. Wenn er fertig ist,
+notiert Zypp Desk, was dazugekommen ist, damit es das Programm später entfernen kann, auch ohne
+Deinstallationsprogramm. Dann nimmt es nur mit, was sicher zum Programm gehört: seinen Ordner und die Menüeinträge,
+Verknüpfungen und Symbole, die dorthin führen. Der Rest bleibt, wo er ist, und die Frage nennt ihn. Niemand signiert
+diese Installer: Führe nur solche aus, die du von der Website des Programms selbst heruntergeladen hast.</li>
 <li>Menüeinträge, deren Programm nicht mehr da ist, werden als Überreste angezeigt, und Zypp Desk kann sie in den
 Papierkorb verschieben.</li>
 </ul>
@@ -807,11 +839,11 @@ der genaue Befehl, der ausgeführt wird. Du kannst auch eine Zeile wie in einem 
 <li>Befehle, die nur lesen (Suchen, Informationen, die Listen der Paketquellen, Pakete oder Sperren …), laufen
 unter deinem Benutzerkonto, ohne Passwort, und ihre Ausgabe erscheint im Terminal.</li>
 <li>Befehle, die das System ändern, fragen zuerst in Worten nach und brauchen das Administratorpasswort. Sie laufen
-immer mit <code>-n</code>: Hier kann niemand zypper antworten, deshalb nimmt es seine Standardantworten. Ein
-Entfernen und <code>verify</code> werden vor der Frage simuliert, damit sie sagen kann, was sonst noch wegfallen
-oder dazukommen würde. Wenn ein Befehl einen Probelauf hat, zeigt <b>Diesen Befehl simulieren</b>, was er tun
-würde. Installationen, Entfernungen, Sperren, Sprachen und Änderungen an Paketquellen lassen sich auch mit den
-anderen vorbereiten, mit <b>Diesen Befehl vorbereiten</b>.</li>
+immer mit <code>-n</code>: Hier kann niemand zypper antworten, deshalb nimmt es seine Standardantworten. Ein Entfernen,
+<code>dup</code> und <code>verify</code> werden vor der Frage simuliert, damit sie sagen kann, was sonst noch wegfallen
+oder dazukommen würde. Wenn ein Befehl einen Probelauf hat, zeigt <b>Diesen Befehl simulieren</b>, was er tun würde.
+Installationen, Entfernungen, Sperren, Sprachen und Änderungen an Paketquellen lassen sich auch mit den anderen
+vorbereiten, mit <b>Diesen Befehl vorbereiten</b>.</li>
 <li>Manche Zeilen werden abgelehnt, bevor irgendetwas läuft, und die Meldung sagt, warum: mehr als ein Befehl auf
 einmal (<code>;</code>, <code>|</code>, <code>&gt;</code>), alles, was nicht zypper ist, <code>zypper shell</code>
 und Optionen, die zypper auf andere Ordner lenken oder von sich aus Schlüsseln vertrauen (<code>--root</code>,
