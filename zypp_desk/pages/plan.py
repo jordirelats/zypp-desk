@@ -292,21 +292,16 @@ class PlanDialog(question.Question):
             items.append(_note(_("How many packages it adds, updates or removes is only known when zypper looks: the "
                                  "simulation shows it without changing anything.")))
         items += [_note(x) for x in plan.get("notes") or []]
-        if known and not simulated and facts.get("lists") and time.time() - facts["lists"] > OLD_LISTS_S:
-            items.append(_note(_("These figures are from the lists of {when}. Zypp Desk looks for what is new first, so "
-                                 "there may be a few more.").format(when=_when(facts["lists"]))))
+        if known and not simulated and old_lists(facts):
+            items.append(_note(old_lists(facts)))
         self.room_box = None
         if plan.get("room"):
             self.room_box = RoomBox(plan["room"], bool(plan.get("ways")), plan.get("pick"))
             items.append(self.room_box)
         if plan.get("after"):
             items.append(question.box("info", plan["after"]))
-        if known and facts.get("restart"):
-            kernel = facts.get("kernel")
-            items.append(question.box(
-                "warn", _("You can go on working and restart when it suits you."),
-                _("Afterwards the computer has to be restarted: there is a new kernel ({version}).").format(
-                    version=kernel) if kernel else _("Afterwards the computer has to be restarted.")))
+        if known and restart_box(facts) is not None:
+            items.append(restart_box(facts))
         self.folds = QWidget()
         fh = QVBoxLayout(self.folds)
         fh.setContentsMargins(2, 0, 0, 0)
@@ -364,6 +359,25 @@ class PlanDialog(question.Question):
             self.buttons["yes"].setText(way["yes"])
             self.buttons["yes"].setToolTip("\n".join(way["commands"]))
         self.refit()
+
+
+def old_lists(facts):
+    """What the figures are from, when the lists of the repositories are not of now; ""."""
+    if not facts.get("lists") or time.time() - facts["lists"] <= OLD_LISTS_S:
+        return ""
+    return _("These figures are from the lists of {when}. Zypp Desk looks for what is new first, so there may be a few "
+             "more.").format(when=_when(facts["lists"]))
+
+
+def restart_box(facts):
+    """The orange box that says that the computer has to be restarted afterwards; None."""
+    if not facts.get("restart"):
+        return None
+    kernel = facts.get("kernel")
+    return question.box(
+        "warn", _("You can go on working and restart when it suits you."),
+        _("Afterwards the computer has to be restarted: there is a new kernel ({version}).").format(version=kernel)
+        if kernel else _("Afterwards the computer has to be restarted."))
 
 
 def _moves(plan):

@@ -1831,7 +1831,12 @@ class MainWindow(QMainWindow):
                            "prepared."))
         else:
             means.append(_("If it fails, it stays prepared."))
-        if any(a.kind in PKG_KINDS for a in acts):
+        # how many packages it is in all, with what they need: known a moment after the question opens
+        from .pages import comes
+        packages = comes.of_queue(self, self.simulate_queue)
+        if packages is not None:
+            extra.append(packages)
+        elif any(a.kind in PKG_KINDS for a in acts):
             means.append(_("“Simulate”, in the bar at the bottom, shows first what else zypper would install or "
                            "remove with these changes."))
         if any(getattr(s, "mirrors_test", False) for s in steps):

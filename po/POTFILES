@@ -41,6 +41,7 @@ zypp_desk/pages/adminband.py
 zypp_desk/pages/appinfo.py
 zypp_desk/pages/apps.py
 zypp_desk/pages/bridges.py
+zypp_desk/pages/comes.py
 zypp_desk/pages/computer.py
 zypp_desk/pages/computer_facts.py
 zypp_desk/pages/donow.py
@@ -97,6 +98,7 @@ zypp_desk/privacy.py
 zypp_desk/problemgroups.py
 zypp_desk/protect.py
 zypp_desk/question.py
+zypp_desk/queueforecast.py
 zypp_desk/remote.py
 zypp_desk/repocheck.py
 zypp_desk/repocontents.py

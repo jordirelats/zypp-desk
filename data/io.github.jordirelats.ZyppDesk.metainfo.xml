@@ -81,6 +81,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.5.5" date="2026-12-29">
+      <description>
+        <p>Before it makes the prepared changes, "Do it now…" says how many packages they are in all, with the ones that the
+          programs need, and lists them: how many are added, updated and removed.</p>
+      </description>
+    </release>
     <release version="2.5.4" date="2026-12-29">
       <description>
         <p>"Authors' web sites" finds programs whose page does not say where their download is, such as Zoom, Webex, Google

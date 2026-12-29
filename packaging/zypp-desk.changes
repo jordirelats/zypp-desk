@@ -1,4 +1,19 @@
 -------------------------------------------------------------------
+Tue Dec 29 17:52:12 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.5.5: "Do it now..." says how many packages the prepared changes are
+  * Its question said "2 changes" for a signing key and a program that
+    brings fifteen packages with it. Now it says how many packages it is
+    in all, with the three figures of Programs (added, updated, removed)
+    and the list, one click away. No password is needed for it
+  * Also for a file downloaded from the web, and for a package of a
+    repository that these same changes add or enable
+  * A problem is said before, with a button that opens the simulation,
+    where it is solved. When the figures cannot be known, it says so
+  * Programs too: the packages with the translations into the languages
+    asked of zypper are counted, as zypper brings them
+
+-------------------------------------------------------------------
 Tue Dec 29 17:12:46 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.5.4: programs whose web page does not say where their download is,

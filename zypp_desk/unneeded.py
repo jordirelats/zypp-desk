@@ -481,12 +481,15 @@ def _enabled_repos():
     return out
 
 
-def update_pool(solv):
-    """The pool of an update: what is installed now and the enabled repositories, from zypper's own cache."""
+def update_pool(solv, without=()):
+    """The pool of an update: what is installed now and the enabled repositories (but the ones of these aliases), from
+    zypper's own cache."""
     from . import webkeep
     pool, system = installed_pool(solv)
     ours = webkeep.files_of()  # (as its folder is now: zypper reads it again before it does anything)
     for alias, prio in _enabled_repos():
+        if alias in without:
+            continue
         path = os.path.join(SOLV_CACHE, alias, "solv")
         files = ours.get(alias)
         if files is None and not os.path.exists(path):

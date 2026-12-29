@@ -28,6 +28,8 @@ figures() gives a dict:
   lists       when the lists of the repositories were last refreshed (seconds since 1970), or 0
   needed      (a removal) of those removed, the ones that need what is removed: they go with it, whatever the options;
               the others were only there for it. auto: the ones that came as dependencies; sizes: name -> bytes
+  asked       (the prepared changes, queueforecast.py) the names of the packages asked for; missing: what was asked for
+              and no list has: it is not in the figures
 or None when it cannot tell: no python3-solv, a cache that cannot be read.
 
 For another computer (host.py) it runs there, as the user, with the copy of this file of the Zypp Desk installed there
@@ -53,9 +55,10 @@ TIMEOUT_S = 90
 THERE = "/usr/share/zypp-desk/zypp_desk/forecast.py"  # where the package puts this file
 
 
-def figures(kind, names=(), args=(), settings=None, locks=None, clean=True):
-    """kind: "dup" (the whole system), "update-all" (the same on Leap, with 'zypper update'), "update" (only names), "install" (names) or "remove" (names; args with
-    "--clean-deps": also what only they needed). args: the options of the zypper command that change what it does.
+def figures(kind, names=(), args=(), settings=None, locks=None, clean=True, more=None):
+    """kind: "dup" (the whole system), "update-all" (the same on Leap, with 'zypper update'), "update" (only names),
+    "install" (names), "remove" (names; args with "--clean-deps": also what only they needed) or "queue" (the prepared
+    changes: more, from queueforecast.py). args: the options of the zypper command that change what it does.
     clean: whether what nothing needs any more is removed at the end. To be called in a thread."""
     settings = settings or {}
     if kind == "dup" and any(a.split("=", 1)[0] in ("-r", "--repo") for a in args):
@@ -70,7 +73,8 @@ def figures(kind, names=(), args=(), settings=None, locks=None, clean=True):
                       for lk in locks or []],
                auto_deps=list(settings.get("auto_deps") or []), promised=unneeded.promised(settings),
                held=unneeded.held(settings), known=list(settings.get("kept_retired") or []),
-               protected=[k.split(":", 1)[1] for k in sorted(protect.protected(settings)) if k.startswith("rpm:")])
+               protected=[k.split(":", 1)[1] for k in sorted(protect.protected(settings)) if k.startswith("rpm:")],
+               more=more or {})
     now = []  # what zypper itself does not need now: asked at the same time (a thread)
     look = threading.Thread(target=lambda: now.append(_unneeded_now()), daemon=True)
     if ask["clean"] and kind in CLEANS:
@@ -91,7 +95,7 @@ def figures(kind, names=(), args=(), settings=None, locks=None, clean=True):
 
 
 LOCK = dict(name="", type="package", spec="", range="", repo="")  # what the child needs of a lock (backend.locks())
-CLEANS = ("dup", "update-all", "update")  # what ends by removing what nothing needs any more
+CLEANS = ("dup", "update-all", "update", "queue")  # what ends by removing what nothing needs any more
 
 
 def _unneeded_now():
@@ -184,6 +188,70 @@ def _yours(solv, pool, system, ask, locks):
     return out
 
 
+FILES = "@files"  # the repository of the pool with the files that the prepared changes install
+
+
+def _more_repos(solv, pool, more):
+    """What the prepared changes bring to the pool: the repositories they add or enable, and their files."""
+    for r in more.get("repos") or []:
+        f = solv.xfopen(r["path"])
+        if f:
+            repo = pool.add_repo(r["alias"])
+            repo.add_solv(f) if r["where"] == "zypper" else repo.add_rpmmd(f, None)
+            repo.priority = -r["priority"]
+            f.close()
+    files = {}
+    paths = [j["file"] for j in more.get("jobs") or [] if j.get("file")]
+    if paths:
+        repo = pool.add_repo(FILES)
+        for path in paths:
+            files[path] = repo.add_rpm(path, solv.Repo.REPO_NO_INTERNALIZE)
+        repo.internalize()
+    pool.addfileprovides()
+    pool.createwhatprovides()
+    return files
+
+
+def _asked(solv, pool, more, files):
+    """(the jobs of the prepared changes, the names of the packages they ask for, what no list has)."""
+    J, jobs, asked, missing = solv.Job, [], [], []
+    by_name = {}
+    for s in pool.solvables_iter():
+        by_name.setdefault(s.name, []).append(s)
+    for j in more.get("jobs") or []:
+        name, evr, alias = j["name"], j.get("evr") or "", j.get("repo") or ""
+        if j.get("file"):
+            s = files.get(j["file"])
+            if s:
+                jobs.append(pool.Job(J.SOLVER_SOLVABLE | J.SOLVER_INSTALL, s.id))
+                asked.append(s.name)
+            else:
+                missing.append(name)
+        elif j["do"] == "update":
+            jobs.append(pool.Job(J.SOLVER_SOLVABLE_NAME | J.SOLVER_UPDATE, pool.str2id(name)))
+            asked.append(name)
+        elif evr or alias:
+            some = [s for s in by_name.get(name, []) if s.repo is not pool.installed and s.installable()
+                    and (not alias or s.repo.name == alias)
+                    and (not evr or evr in (s.evr, s.evr.split(":", 1)[-1], s.evr.rsplit("-", 1)[0]))]
+            best = None
+            for s in some:
+                best = s if best is None or s.evrcmp(best) > 0 else best
+            if best is None:
+                missing.append(name)
+            else:
+                jobs.append(pool.Job(J.SOLVER_SOLVABLE | J.SOLVER_INSTALL, best.id))
+                asked.append(name)
+        elif name in by_name:
+            jobs.append(pool.Job(J.SOLVER_SOLVABLE_NAME | J.SOLVER_INSTALL, pool.str2id(name)))
+            asked.append(name)
+        elif not j.get("odd") and pool.whatprovides(pool.str2id(name)):  # as zypper: what gives something of that name
+            jobs.append(pool.Job(J.SOLVER_SOLVABLE_PROVIDES | J.SOLVER_INSTALL, pool.str2id(name)))
+        else:
+            missing.append(name)
+    return jobs, asked, missing
+
+
 def _jobs(solv, pool, ask, locks):
     J = solv.Job
     jobs = []
@@ -195,6 +263,8 @@ def _jobs(solv, pool, ask, locks):
     if kind in ("dup", "update-all"):
         jobs.append(pool.Job((J.SOLVER_DISTUPGRADE if kind == "dup" else J.SOLVER_UPDATE) | J.SOLVER_SOLVABLE_ALL, 0))
         return jobs
+    if kind == "queue":
+        return jobs + ask["jobs"]
     what = {"update": J.SOLVER_UPDATE, "install": J.SOLVER_INSTALL, "remove": J.SOLVER_ERASE}[kind]
     if kind == "remove" and "--clean-deps" in ask["args"]:
         what |= J.SOLVER_CLEANDEPS
@@ -213,16 +283,40 @@ def _jobs(solv, pool, ask, locks):
     return jobs
 
 
+REQUESTED = "/var/lib/zypp/RequestedLocales"
+
+
+def _languages(solv, pool, path=None):
+    """The languages asked of zypper ('zypper addlocale'): the translations of a program (ibus-lang) come with it, because
+    of them. As libzypp: with none, English. After createwhatprovides(), which forgets them."""
+    try:
+        with open(path or REQUESTED, encoding="utf-8") as f:
+            codes = [x.strip() for x in f if x.strip() and not x.startswith("#")]
+    except (OSError, UnicodeDecodeError):
+        codes = []
+    for code in {y for x in codes or ["en"] for y in (x, x.split("_", 1)[0])}:  # (ca_ES: ca too)
+        pool.set_namespaceproviders(solv.NAMESPACE_LANGUAGE, pool.str2id(code), True)
+
+
 def child(ask, solv, pool=None):
     """The answer of figures(), from libsolv (solv) and a pool (the tests give theirs)."""
-    pool, system = pool or unneeded.update_pool(solv)
+    more = ask.get("more") or {}
+    pool, system = pool or unneeded.update_pool(solv, more.get("without") or ())
+    asked = missing = ()
+    if ask["kind"] == "queue":
+        ask["jobs"], asked, missing = _asked(solv, pool, more, _more_repos(solv, pool, more))
+    if ask["kind"] != "remove":  # (it is about what a program brings with it)
+        _languages(solv, pool)
     own = set(ask["promised"]) | set(ask.get("held") or [])  # locks of Zypp Desk, only for an update that did not end
     locks = [lk for lk in ask["locks"] if lk.get("spec") not in own]
     jobs = _jobs(solv, pool, ask, locks)
     tr, problems = _solve(solv, pool, ask, jobs)
     if ask["kind"] == "dup":
         return _with_retired(solv, pool, system, ask, locks, jobs, tr, problems)
-    return dict(ok=False, problems=problems) if problems else _read(solv, pool, system, ask, locks, tr, {})
+    out = dict(ok=False, problems=problems) if problems else _read(solv, pool, system, ask, locks, tr, {})
+    if ask["kind"] == "queue":
+        out.update(asked=sorted(set(asked)), missing=sorted(set(missing)))
+    return out
 
 
 def _with_retired(solv, pool, system, ask, locks, jobs, first, problems):
@@ -371,6 +465,8 @@ def _read(solv, pool, system, ask, locks, tr, seen, drops=()):
 def _to_download(solv, s):
     """Its size, or 0 when zypper has it already (downloaded by an earlier step)."""
     size = s.lookup_num(solv.SOLVABLE_DOWNLOADSIZE) or 0
+    if s.repo.name == FILES:
+        return 0
     try:
         where = s.lookup_location()[0]
         if where and os.path.exists(os.path.join(PACKAGES_CACHE, s.repo.name, where)):
