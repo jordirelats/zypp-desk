@@ -1,4 +1,22 @@
 -------------------------------------------------------------------
+Tue Dec 29 17:12:46 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.5.4: programs whose web page does not say where their download is,
+  and the signing key before the download
+  * "Authors' web sites" finds Zoom, Webex, Google Chrome, Microsoft
+    Edge, Opera, Vivaldi, TeamViewer, AnyDesk, Mullvad VPN and NordVPN:
+    their page writes the download with a script, or does not say it.
+    Zypp Desk knows the address of their authors that always gives the
+    newest version, and checks it each time, with the authors' key
+  * Programs from the web: the key that signs a program is looked at
+    before the download. If this computer does not know it, one
+    question shows the key and its fingerprint, and prepares the key
+    and the program. Before, the file was downloaded and then deleted
+  * Inside an update, the questions about a program from the web say
+    that it is installed at once, and the bridge package of a program
+    is installed with it
+
+-------------------------------------------------------------------
 Tue Dec 29 06:56:13 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.5.3: a darker green and blue behind white words

@@ -81,6 +81,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.5.4" date="2026-12-29">
+      <description>
+        <p>"Authors' web sites" finds programs whose page does not say where their download is, such as Zoom, Webex, Google
+          Chrome, TeamViewer or AnyDesk. When this computer does not know the key that signs a program from the web, Zypp Desk
+          says so before the download, shows the key and prepares both.</p>
+      </description>
+    </release>
     <release version="2.5.3" date="2026-12-29">
       <description>
         <p>The green buttons, the counters and the chosen filter have a darker colour, so that the white words on them are
