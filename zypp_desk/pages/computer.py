@@ -30,7 +30,7 @@ from ..i18n import _, ngettext, pgettext
 from ..question import GREY, More
 from ..question import label as qlabel
 from ..runner import Step
-from ..style import BLUE, GREEN, ORANGE, RED
+from ..style import BLUE, GREEN, ORANGE, RED, as_icon
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, ElidedLabel, LinkButton, PAGE_MARGINS, Page, app_link, button, heading, icon, muted
@@ -70,7 +70,7 @@ def state_word(color):
 def dot(color, parent=None, meaning=""):
     d = QLabel(parent)
     d.setFixedSize(10, 10)
-    d.setStyleSheet(f"background: {color}; border-radius: 5px;" if color else "background: transparent;")
+    d.setStyleSheet(f"background: {as_icon(color)}; border-radius: 5px;" if color else "background: transparent;")
     if meaning:
         d.setAccessibleName(meaning)
         d.setToolTip(meaning)

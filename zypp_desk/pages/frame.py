@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QSi
 
 from .. import APP_ID, host
 from ..i18n import _, ngettext
-from ..style import BLUE_DARK, BLUE_FILL, GREEN, GREEN_FILL, ORANGE
+from ..style import BLUE_FILL, GREEN, GREEN_FILL, ORANGE
 from ..ui import discard, icon
 
 # (key, name, icon, its sections: the pages it holds, in order; Alt+n). The first is the start, and the search.
@@ -514,7 +514,7 @@ SECTION_STYLE = ("QToolButton { border: 1px solid rgba(127,140,141,0.45); border
                  f"QToolButton:checked {{ background: {BLUE_FILL}; color: white; border-color: {BLUE_FILL}; }}"
                  "QToolButton:disabled { color: palette(placeholder-text); }"
                  "QToolButton:focus { border: 2px solid palette(highlight); padding: 2px 11px; }"
-                 f"QToolButton:checked:focus {{ border-color: {BLUE_DARK}; }}")
+                 "QToolButton:checked:focus { border-color: palette(text); }")
 
 
 class Sections(QWidget):

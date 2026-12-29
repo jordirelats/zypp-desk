@@ -37,7 +37,7 @@ from .. import APP_ID, adminsession, backend, host, retired, routine, updatejob
 from ..asking import duration  # noqa: F401 - also for finished.py
 from ..i18n import _, dots, ngettext, pgettext
 from ..runner import Step, zypper_subcommand
-from ..style import GREEN, GREEN_FILL, ICON_GREEN, ICON_RED, ORANGE, RED, RED_FILL, contrast
+from ..style import BLUE_FILL, GREEN, GREEN_FILL, ICON_GREEN, ICON_RED, ORANGE, RED, RED_FILL, contrast
 from ..ui import icon
 
 STYLE = "#workstrip { background: palette(window); border-bottom: 1px solid palette(mid); }"
@@ -948,7 +948,7 @@ class PhaseBoxes(PhaseBar):
     STYLES = {"pending": (None, None), "running": (QColor(61, 174, 233), QColor(61, 174, 233, 36)),
               "done": (QColor(39, 174, 96), QColor(39, 174, 96, 20)),
               "failed": (QColor(218, 68, 83), QColor(218, 68, 83, 20))}
-    CIRCLES = {"done": GREEN_FILL, "failed": RED_FILL}  # the mark or the number in them is white
+    CIRCLES = {"done": GREEN_FILL, "failed": RED_FILL}  # the others, blue; the mark or the number in them is white
 
     def __init__(self, parent=None):
         super().__init__(parent, labels=True)
@@ -1066,9 +1066,9 @@ class PhaseBoxes(PhaseBar):
             if circle:
                 b = QRectF(tx, self.PAD_V, self.BADGE, self.BADGE)
                 p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QColor(self.CIRCLES.get(ph.state) or pal.color(QPalette.ColorRole.Highlight)))
+                p.setBrush(QColor(self.CIRCLES.get(ph.state, BLUE_FILL)))
                 p.drawEllipse(b)
-                p.setPen(QColor("white") if ph.state in self.CIRCLES else pal.color(QPalette.ColorRole.HighlightedText))
+                p.setPen(QColor("white"))
                 p.setFont(self.number)
                 mark = {"done": "✓", "failed": "✕", "running": "…"}.get(ph.state, str(i + 1))
                 p.drawText(b, int(Qt.AlignmentFlag.AlignCenter), mark)

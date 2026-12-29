@@ -17,7 +17,7 @@ from .. import distro, routine
 from ..focuskeep import keep
 from ..i18n import _
 from ..question import enter_presses
-from ..style import BLUE_DARK, BLUE_FILL, CHOSEN, ICON_GREEN, ORANGE, RED
+from ..style import BLUE_FILL, CHOSEN, ICON_GREEN, ORANGE, RED
 from ..ui import (APP_LINK_COLOR, NoSecondClick, button, heading, hline, icon, mono, muted, plain,
                   stop_only_if_it_scrolls, tool)
 from ..wheelguard import guard as wheel_guard
@@ -476,7 +476,7 @@ class RoutineEditorDialog(QDialog):
             # the keyboard focus, as the chips: 2 px, and the padding gives them back so that nothing moves
             "QPushButton[seg]:focus { border: 2px solid palette(highlight); padding: 3px 11px; }"
             "QPushButton[seg=\"left\"]:focus { padding-right: 10px; }"
-            f"QPushButton[seg]:checked:focus {{ border-color: {BLUE_DARK}; }}"
+            "QPushButton[seg]:checked:focus { border-color: palette(text); }"
             "QFrame#preview { background: rgba(127, 140, 141, 0.13); border-radius: 10px; }")
 
         lay = QVBoxLayout(self)

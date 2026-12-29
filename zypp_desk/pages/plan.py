@@ -30,7 +30,7 @@ from .. import diskspace, heaps, question, retired, routine, webkeep
 from ..i18n import _, ngettext
 from ..runner import zypper_subcommand
 from ..simulation import human_size
-from ..style import BLUE, GREEN, GREY, GREY_FILL, ORANGE
+from ..style import BLUE, BLUE_FILL, GREEN, GREY, GREY_FILL, ORANGE
 from ..txqueue import installation_label
 from ..ui import Chip, FlowLayout, discard, icon, mono
 from ..updatejob import REFRESH, and_more, copy, short_name, update_words
@@ -75,7 +75,7 @@ def steps_frame(steps):
         h = QHBoxLayout()
         h.setSpacing(11)
         pic = QLabel()
-        pic.setPixmap(_circle(i, "#3daee9" if on else GREY_FILL))
+        pic.setPixmap(_circle(i, BLUE_FILL if on else GREY_FILL))
         pic.setFixedSize(24, 24)
         h.addWidget(pic, 0, Qt.AlignmentFlag.AlignTop)
         tv = QVBoxLayout()

@@ -10,7 +10,7 @@ comes in two:
  - ICON_…: as it is, for what is not words (a dot, a line, the tint behind a note);
  - GREEN, BLUE, ORANGE, RED, PURPLE, GREY: the same colour for words, only as much darker or lighter as the theme needs
    (ink(): any other colour).
-White words go on GREEN_FILL, BLUE_FILL and RED_FILL, bold. The grey and the links of the theme get the same treatment
+White words go on GREEN_FILL, BLUE_FILL and RED_FILL. The grey and the links of the theme get the same treatment
 (readable_palette): a theme whose colours can already be read, as one of high contrast, stays as it is.
 """
 
@@ -28,12 +28,11 @@ ICON_ORANGE = "#f67400"
 ICON_RED = "#da4453"
 ICON_PURPLE = "#9b59b6"
 ICON_GREY = "#7f8c8d"
-# behind white words, always bold: a button, a counter, the number of a step
-GREEN_FILL = ICON_GREEN
-BLUE_FILL = ICON_BLUE
-RED_FILL = ICON_RED
-GREY_FILL = ICON_GREY
-BLUE_DARK = "#0a5c99"
+# white on them: 4.5 to 1
+GREEN_FILL = "#1e864a"
+BLUE_FILL = "#0b7aca"
+RED_FILL = "#d63243"
+GREY_FILL = "#6d797a"
 ROOT_RED = "#c0392b"  # the administrator is open (white on it: 5.4 to 1)
 
 # The selected row of every list and table, and the row under the mouse: the soft green of the icon, the same in
@@ -138,8 +137,21 @@ def as_icon(color):
     return _AS_ICON.get(QColor(color).name(), color)
 
 
-# what is chosen among several (a pill, a segment)
-CHOSEN = "palette(highlight)"  # (for a style sheet)
+def _chosen():
+    """What is chosen among several (a pill, a segment): the theme's highlight, dark (or light) enough for the theme's
+    words on it."""
+    p = _palette()
+    words, fill = (_rgb(p.color(r)) for r in (QPalette.ColorRole.HighlightedText, QPalette.ColorRole.Highlight))
+    # the words stay: it is the fill that gives way, away from them
+    step = -0.004 if _light(words) > _light(fill) else 0.004
+    h, li, sat = rgb_to_hls(*fill)
+    while contrast(QColor.fromRgbF(*fill).name(), words) < READABLE and 0 < li + step < 1:
+        li += step
+        fill = hls_to_rgb(h, li, sat)
+    return QColor.fromRgbF(*fill).name()
+
+
+CHOSEN = _chosen()
 
 
 def readable_palette(app):
@@ -185,10 +197,10 @@ QListWidget#sidebar::item:selected {{ background: {ROW_SELECTED_CSS}; color: pal
 QListWidget#sidebar::item:disabled {{ color: palette(placeholder-text); padding-top: 10px; }}
 
 /* the main action of each place */
-QPushButton[primary="true"] {{ background: {GREEN_FILL}; color: white; border: 1px solid {ICON_GREEN_DARK};
+QPushButton[primary="true"] {{ background: {GREEN_FILL}; color: white; border: 1px solid #186b3b;
   border-radius: 7px; padding: 6px 16px; font-weight: 600; }}
-QPushButton[primary="true"]:hover {{ background: #2ec36c; }}
-QPushButton[primary="true"]:pressed {{ background: {ICON_GREEN_DARK}; }}
+QPushButton[primary="true"]:hover {{ background: #1a7541; }}
+QPushButton[primary="true"]:pressed {{ background: #16602f; }}
 /* disabled: as pale as the other buttons that cannot be pressed, and not in bold, so that it never looks as if it could
    (light and dark). On white and in bold it was pressed, and nothing happened */
 QPushButton[primary="true"]:disabled {{ background: rgba(127, 140, 141, 0.10); color: rgba(127, 140, 141, 0.80);
@@ -213,7 +225,8 @@ QToolButton[chip="true"]:pressed {{ background: rgba(29, 153, 243, 0.26); }}
 QToolButton[chip="true"]:checked {{ background: {CHOSEN}; color: palette(highlighted-text); border-color: {CHOSEN}; }}
 /* the keyboard focus: 2 px of the highlight colour, the padding gives 1 px back so that nothing moves */
 QToolButton[chip="true"]:focus {{ border: 2px solid palette(highlight); padding: 1px 8px; }}
-QToolButton[chip="true"]:checked:focus {{ border-color: {BLUE_DARK}; }}
+/* on the blue of what is chosen, the colour of the words: a blue would not show */
+QToolButton[chip="true"]:checked:focus {{ border-color: palette(text); }}
 
 /* cards */
 QFrame#card {{ border: 1px solid rgba(127, 140, 141, 0.35); border-radius: 12px; background: palette(base); }}

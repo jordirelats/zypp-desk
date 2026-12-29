@@ -16,7 +16,7 @@ from .. import keys as keyring
 from ..focuskeep import keep
 from ..i18n import _, ngettext, pgettext
 from ..question import confirm
-from ..style import (BLUE, BLUE_DARK, CHOSEN, GREEN, GREY, ORANGE, PURPLE, RED, as_icon, ink, pill_fill, row_hover,
+from ..style import (BLUE, CHOSEN, GREEN, GREY, ORANGE, PURPLE, RED, as_icon, ink, pill_fill, row_hover,
                      row_selected, title_grey)
 from ..tasks import run_async
 from ..txqueue import Action, repo_info
@@ -721,7 +721,7 @@ QPushButton[seg="true"] {{ border: 1px solid rgba(127, 140, 141, 0.45); border-r
 QPushButton[seg="true"]:hover {{ background: rgba(39, 174, 96, 0.10); }}
 QPushButton[seg="true"]:checked {{ background: {CHOSEN}; color: palette(highlighted-text); border-color: {CHOSEN}; }}
 QPushButton[seg="true"]:focus {{ border: 2px solid palette(highlight); padding: 5px 13px; }}
-QPushButton[seg="true"]:checked:focus {{ border-color: {BLUE_DARK}; }}
+QPushButton[seg="true"]:checked:focus {{ border-color: palette(text); }}
 QPushButton[segpos="first"] {{ border-top-left-radius: 7px; border-bottom-left-radius: 7px; }}
 QPushButton[segpos="last"] {{ border-top-right-radius: 7px; border-bottom-right-radius: 7px; }}
 """
