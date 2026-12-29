@@ -1262,7 +1262,7 @@ class WebSourcesPage(Page):
         yes = _("Import the key and install it") if now else _("Prepare the key and download it")
         return question.confirm(
             self, _("Trust the key that signs {name}?").format(name=s["package"]),
-            yes, buttons=None if now else queue_buttons(yes),
+            yes, buttons=[("no", _("Not yet"), False), ("yes", yes, True)] if now else queue_buttons(yes),
             window_title=_("Import a signing key"), icon_name=KEY_ICON,
             lead=_("{name} is signed with a key that this computer does not know yet, and zypper refuses it until the key "
                    "is imported.").format(name=s["package"]),
@@ -1460,7 +1460,7 @@ class WebSourcesPage(Page):
         yes = _("Install it anyway") if now else _("Prepare it anyway")
         return question.confirm(
             self, _("{name} {version} is not signed").format(name=s["package"], version=pending["version"]),
-            yes, buttons=None if now else queue_buttons(yes),
+            yes, buttons=[("no", _("Not yet"), False), ("yes", yes, True)] if now else queue_buttons(yes),
             window_title=_("Package not verified by rpm"),
             icon_name="security-low|dialog-warning",
             items=[(RPM_ICON, "{name} {version}".format(name=s["package"], version=pending["version"]),
