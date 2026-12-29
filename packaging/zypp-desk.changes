@@ -1,4 +1,13 @@
 -------------------------------------------------------------------
+Tue Dec 29 06:56:13 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.5.3: a darker green and blue behind white words
+  * The green buttons, the counters, the chosen filter and the circles
+    of the steps are easier to read, in light and dark themes
+  * The keyboard focus shows better on a chosen filter
+  * The coloured dots of Computer are the ones of the other pages
+
+-------------------------------------------------------------------
 Mon Dec 28 21:30:00 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.5.2: a full review of the program: by hand, with the keyboard, the

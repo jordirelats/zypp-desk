@@ -81,6 +81,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.5.3" date="2026-12-29">
+      <description>
+        <p>The green buttons, the counters and the chosen filter have a darker colour, so that the white words on them are
+          easier to read, in light and dark themes.</p>
+      </description>
+    </release>
     <release version="2.5.2" date="2026-12-28">
       <description>
         <p>A full review of the program. "Undo" and removing a program that has its own installer only touch what is surely
