@@ -1049,7 +1049,7 @@ class SettingsPage(Page):
 
     def __init__(self, ctx, parent=None):
         super().__init__(ctx, parent)
-        from .settings_cards import (AnotherCard, DownloadsCard, ExpertsCard, InstallCard, NotificationsCard,
+        from .settings_cards import (AnotherCard, DownloadsCard, ExpertsCard, InstallCard, LanguageCard, NotificationsCard,
                                      PasswordCard, TerminalCard)
         from .settings_parts import AdvancedLine, CardGrid, pill, small
         from .settings_routine import RoutineCard
@@ -1072,11 +1072,12 @@ class SettingsPage(Page):
         self.mirrors_card = self.downloads  # (the name of 1.3.1)
         self.terminal_card = TerminalCard(ctx, self.more_grid)
         self.another = AnotherCard(ctx, self.grid)
+        self.language = LanguageCard(ctx, self.grid)
         self.experts = ExpertsCard(ctx, self.more_grid)
         self.zconf = self.experts.zconf
         self.media_card = self.install.media_row
         self.rpm = self.install.rpm_row
-        for card in (self.password_card, self.notify_card, self.install, self.another):
+        for card in (self.password_card, self.notify_card, self.install, self.another, self.language):
             self.grid.add(card)
         self.advanced = [c for c in (self.downloads, self.terminal_card, self.experts) if c is not None]
         for card in self.advanced:

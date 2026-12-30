@@ -37,6 +37,8 @@ DEFAULTS = {
     # programs of yours that an update asked about, because openSUSE has retired a package of the same name, and that you
     # kept (retired.py): the next updates keep them without asking
     "kept_retired": [],
+    # the language of Zypp Desk: "" the computer's, or its code (i18n.py reads it before anything else)
+    "language": "",
     # the programs whose “Why is it not updated?” you have closed (whynot.py): {name: the reason}
     "why_left": {},
     # at the end of an update (the routine, "Update in parts"), remove the packages that came in as a dependency

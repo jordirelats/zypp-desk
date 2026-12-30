@@ -33,11 +33,11 @@ from PySide6.QtCore import QLocale, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-from .. import APP_ID, adminsession, backend, host, retired, routine, updatejob
+from .. import APP_ID, adminsession, backend, host, retired, routine, timeleft, updatejob
 from ..asking import duration  # noqa: F401 - also for finished.py
 from ..i18n import _, dots, ngettext, pgettext
 from ..runner import Step, zypper_subcommand
-from ..style import BLUE_FILL, GREEN, GREEN_FILL, ICON_GREEN, ICON_RED, ORANGE, RED, RED_FILL, contrast
+from ..style import BLUE, BLUE_FILL, GREEN, GREEN_FILL, ICON_GREEN, ICON_RED, ORANGE, RED, RED_FILL, contrast
 from ..ui import icon
 
 STYLE = "#workstrip { background: palette(window); border-bottom: 1px solid palette(mid); }"
@@ -131,6 +131,22 @@ def summary_downloads(line, lang=None):
             return None
     return total
 
+
+
+_SIZE_RE = re.compile(r"^\s*(-?[\d.,\u00a0\u202f]+)\s*([KMGT]i?)?B\b")
+
+
+def size_line(line):
+    """The bytes of a line of zypper's sizes ("  1,2 GiB  |  …"): the first column, what is really downloaded once what
+    is in the cache already is taken away. None when it has none."""
+    m = _SIZE_RE.match(line)
+    if not m:
+        return None
+    try:
+        value = float(re.sub(r"[\u00a0\u202f]", "", m.group(1)).replace(",", "."))
+    except ValueError:
+        return None
+    return int(value * 1024 ** " KMGT".index((m.group(2) or " ")[0]))
 
 
 # What zypper does when it gives no count, by its own words (the English ones; the step's language from its catalogs)
@@ -415,6 +431,8 @@ class Meter:
         self._repos = None  # a refresh: {name or alias: alias} of the repositories it goes through
         self._refreshed = set()
         self._to_download = None  # how many packages zypper's summary says it downloads (summary_downloads)
+        self.to_fetch = None  # and how many bytes (size_line)
+        self._sizes = False  # inside that part of the summary
         self._preloaded = 0  # the files the preload has (PRELOAD_FILE_RE)
         self._cached_only = True  # … and all of them were here already
         self._counted = False  # zypper has given its own "(n/N)" count in this step
@@ -436,6 +454,8 @@ class Meter:
 
     def _line(self, line, complete):
         line = ANSI_RE.sub("", line)
+        if complete:
+            self._size(line)
         if not line.strip():
             return
         shown = clean_line(line)
@@ -477,6 +497,18 @@ class Meter:
             if _words(text) and not text.endswith(("?", ")")):
                 self.kind, self.phase_text = None, text
                 self.moment = moment(text, getattr(self.step, "lang", None))
+
+    def _size(self, line):
+        """“Package download size:” and the lines under it, up to an empty one."""
+        text = line.strip()
+        if self._sizes:
+            size = size_line(line) if text else None
+            self._sizes = bool(text)
+            if size is not None:
+                self.to_fetch = max(0, size)
+        elif text.endswith(":") and self.to_fetch is None:
+            head = "Package download size:"
+            self._sizes = text in (head, _zypper_catalog(getattr(self.step, "lang", None)).gettext(head).strip())
 
     def _preload_line(self, line, complete):
         """The summary before zypper asks (how many packages it downloads), and each file of the preload, counted
@@ -1147,6 +1179,15 @@ class WorkStrip(QFrame):
         top.addWidget(self.title, 1)
         self.inline_bar = PhaseBar(self, labels=False)  # one phase: the bar on the same line (rutina-v1-D)
         top.addWidget(self.inline_bar, 1)
+        self.left = QLabel(self)  # how long the download still takes (timeleft.py)
+        self.left.setTextFormat(Qt.TextFormat.PlainText)
+        lf = self.left.font()
+        lf.setBold(True)
+        self.left.setFont(lf)
+        self.left.setStyleSheet(f"color: {BLUE};")
+        self.left.hide()
+        top.addWidget(self.left)
+        self._time_left = self._left_of = None
         self.right = QLabel(self)
         self.right.setTextFormat(Qt.TextFormat.PlainText)
         self.right.setStyleSheet("color: palette(placeholder-text);")
@@ -1292,6 +1333,7 @@ class WorkStrip(QFrame):
     def end(self):
         """A run ended. In the middle of a job with a plan the band stays a moment for the next run."""
         stays = self._plan is not None and self._shown
+        self.left.hide()
         self.active = False
         self.waiting = ""
         for t in (self._clock, self._anim, self._show_timer, self._dirty):
@@ -1611,7 +1653,27 @@ class WorkStrip(QFrame):
         cur = self._current_index()
         if self._look is None:
             self._quiet_text(quiet_for, cur, now)
+        self._look_at_time(now)
         self._refresh(emit=True)
+
+    def _look_at_time(self, now):
+        """“about 4 minutes left”, while it downloads (timeleft.py)."""
+        m, text = self.meter, ""
+        if m.to_fetch and self._look is None and not _remote() and m.kind != "install":
+            if self._left_of is not m:
+                have = timeleft.on_disk()
+                self._left_of, self._time_left = m, timeleft.TimeLeft(m.to_fetch, have, now) if have is not None else None
+            elif self._time_left is not None:
+                have = timeleft.on_disk()
+                if have is not None:
+                    self._time_left.add(have, now)
+            downloads = m.kind == "download" or not m.kind and m.moment == "preload"  # (before its first file has come)
+            left = self._time_left.left() if self._time_left is not None and downloads else None
+            if left is not None:
+                text = _("less than a minute left") if not left else ngettext(
+                    "about {n} minute left", "about {n} minutes left", left).format(n=number(left))
+        self.left.setText(text)
+        self.left.setVisible(bool(text))
 
     def _quiet_text(self, quiet_for, cur, now):
         if cur < 0 or quiet_for < SAMPLE_FROM_S or self._waits_for_password(cur):
@@ -1685,6 +1747,7 @@ class WorkStrip(QFrame):
     def state(self):
         """What the band says now: title, right, quiet, the phases (name, state, count) and whether it shows."""
         return dict(title=self.title.full_text(), right=self.right.text(), quiet=self.quiet.text(),
+                    left=self.left.text() if not self.left.isHidden() else "",
                     phases=[(ph.name, ph.state, ph.count) for ph in self.phases], shown=self.isVisible(),
                     doing=next((ph.doing for ph in self.phases if ph.state == "running"), ""),
                     warn=bool(self.quiet.text()) and ORANGE in self.quiet.styleSheet())

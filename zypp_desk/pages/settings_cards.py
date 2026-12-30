@@ -10,11 +10,11 @@ test of the servers (as before)."""
 
 import shiboken6
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QLocale, Qt, QTimer
 from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QRadioButton,
                                QScrollArea, QVBoxLayout, QWidget)
 
-from .. import VERSION, adminsession, mirrors, question, tray, zyppconf
+from .. import VERSION, adminsession, host, i18n, mirrors, question, tray, zyppconf
 from ..focuskeep import keep
 from ..i18n import _, ngettext, pgettext
 from ..runner import Step
@@ -663,6 +663,37 @@ class PasswordCard(SettingsCard):
         self.ctx.settings["admin_session"] = key
         self.ctx.settings.save()
         self.ctx.apply_admin_mode()
+
+
+# ================================================================== The language
+class LanguageCard(SettingsCard):
+    """The language of Zypp Desk when it is not the computer's. Every text is read as the window starts, so it counts
+    from the next time; the icon of the tray starts again now."""
+
+    def __init__(self, ctx, parent=None):
+        super().__init__(pgettext("settings", "Language"), "preferences-desktop-locale", parent)
+        self.ctx = ctx
+        self.box = QComboBox(self)
+        self.box.addItem(_("The computer's ({language})").format(language=self._name(i18n.computer_language())), "")
+        for code in sorted(i18n.available(), key=lambda c: self._name(c).lower()):
+            self.box.addItem(self._name(code), code)
+        self.box.setCurrentIndex(max(0, self.box.findData(ctx.settings.get("language") or "")))
+        self.box.setToolTip(_("The language of Zypp Desk, of what zypper says in its terminal and of the help."))
+        wheel_guard(self.box)
+        self.add(OptionRow(_("Language of Zypp Desk"), _("from the next time you open the window"), [self.box], parent=self))
+        self.box.currentIndexChanged.connect(lambda i: self._set(self.box.itemData(i)))
+
+    @staticmethod
+    def _name(code):
+        name = "English" if code == "en" else QLocale(code).nativeLanguageName()
+        return name[:1].upper() + name[1:] if name else code
+
+    def _set(self, code):
+        self.ctx.settings["language"] = code
+        self.ctx.settings.save()
+        if not host.is_remote() and tray.tray_running():
+            tray.poke("quit")
+            QTimer.singleShot(1500, lambda: tray.tray_running() or tray.start_tray())
 
 
 # ================================================================== Another computer

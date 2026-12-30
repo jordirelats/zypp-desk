@@ -26,7 +26,7 @@ from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem,
                                QMenu, QPushButton, QScrollArea, QToolButton, QVBoxLayout)
 
-from .. import (apps, appicons, backend, contextmenu, finder, finished, flatpak, host, protect, repocontents, webapps,
+from .. import (apps, appicons, backend, contextmenu, finder, finished, flatpak, flatpakperms, host, protect, repocontents, webapps,
                websources)
 from ..i18n import _, dots, ngettext
 from ..runner import Step
@@ -2160,8 +2160,12 @@ class ProgramsPage(Page):
                         + (f"<br>{e(_('It was replaced by {app}.').format(app=rebase))}" if rebase else "") + "</p>"
                         + body)
             if details.get("perms"):
+                said = "".join(f"<tr><td style='color:{ORANGE if way else GREEN};padding-right:8px'>●</td><td>{e(text)}</td></tr>"
+                               for way, text in flatpakperms.explain(details["perms"]))
                 tabs.append((_("Permissions"), f"<p>{e(_('What this app may use outside its sandbox.'))}</p>"
-                                               f"<pre>{e(details['perms'])}</pre>"))
+                             + (f"<table cellspacing='4'>{said}</table>"
+                                f"<p style='color:{GREY}'>{e(_('The same, in the words of Flatpak:'))}</p>" if said else "")
+                             + f"<pre>{e(details['perms'])}</pre>"))
         else:
             rows = [(_("Comes from"), e(_("Flatpak, from the remote {remote}").format(remote=remote))),
                     (_("App ID"), e(app))]

@@ -15,7 +15,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                                QTextBrowser, QTextEdit, QVBoxLayout, QWidget)
 
-from .. import APP_ID, APP_NAME, VERSION
+from .. import APP_ID, APP_NAME, VERSION, i18n
 from ..i18n import _
 from ..style import GREEN
 from ..ui import open_web  # noqa: I001
@@ -31,6 +31,8 @@ STYLE = (f"h2 {{ color: {GREEN}; margin-top: 4px; }} h3 {{ margin-top: 14px; }} 
 
 def help_language():
     """The two letters of the language the help is shown in: the user's, if there is a help file for it."""
+    if i18n.CHOSEN:
+        return i18n.CHOSEN if (HELP_DIR / f"{i18n.CHOSEN}.html").is_file() else "en"
     for var in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
         for part in (os.environ.get(var) or "").split(":"):
             code = part.split("_")[0].split(".")[0].split("@")[0].lower()

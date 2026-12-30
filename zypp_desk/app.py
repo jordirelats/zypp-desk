@@ -16,7 +16,7 @@ from PySide6.QtCore import QLibraryInfo, QLocale, Qt, QTimer, QTranslator
 from PySide6.QtGui import QCursor, QIcon
 from PySide6.QtWidgets import QApplication
 
-from . import APP_ID, APP_NAME, VERSION, tasks
+from . import APP_ID, APP_NAME, VERSION, i18n, tasks
 
 
 def app_icon():
@@ -269,6 +269,8 @@ def main(argv=None):
     app.setApplicationDisplayName(APP_NAME)
     app.setApplicationVersion(VERSION)
     app.setDesktopFileName(APP_ID)
+    if i18n.CHOSEN:  # chosen in Settings: also the dates and the numbers, that go inside its sentences
+        QLocale.setDefault(QLocale(i18n.user_lang().split(".")[0]))
     # Qt's own words (Yes, No, Cancel in dialogs) in the user's language, also outside Plasma
     qt_tr = QTranslator(app)
     if qt_tr.load(QLocale(), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
