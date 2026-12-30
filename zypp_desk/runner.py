@@ -729,7 +729,9 @@ class Runner(QObject):
         st.state = "running"
         st.output = ""
         self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
-        if host.is_remote():  # ssh: polkit's question there is answered through its input
+        # ssh: polkit's question there is answered through its input. A root step here: what the window says to the
+        # helper ("stop", and to a batch which steps run) and what the helper answers, where no other program can write
+        if host.is_remote() or st.root:
             self.proc = SocketProcess(self)
         else:
             self.proc = QProcess(self)
@@ -737,7 +739,7 @@ class Runner(QObject):
         # Nobody can type into the child. zypper reads its answers from the terminal, and without one it gives
         # up ("cannot read input", exit 4): every zypper step that can ask a question must carry -n (the queue
         # and the routines add it). The null device only makes sure nothing waits for ever.
-        # A root step keeps a pipe: the helper reads "stop" there ("Stop now") and gives zypper /dev/null itself.
+        # A root step keeps its input: the helper reads "stop" there ("Stop now") and gives zypper /dev/null itself.
         # The input of a step on the other computer is its terminal there (the password, "stop", Ctrl+C).
         self._tty = False
         if not st.root and not host.is_remote():

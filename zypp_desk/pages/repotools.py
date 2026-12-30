@@ -224,6 +224,7 @@ class ProposeOrderDialog(QDialog):
             tv.setSpacing(2)
             th = QHBoxLayout()
             title = QLabel(name, row)
+            title.setTextFormat(Qt.TextFormat.PlainText)  # a repository's name comes from its .repo file
             tf = title.font()
             tf.setBold(True)
             title.setFont(tf)
@@ -252,6 +253,7 @@ class ProposeOrderDialog(QDialog):
                        "in the next installs and updates."), self)
         lay.addWidget(note)
         self.cmd = QLabel(self)
+        self.cmd.setTextFormat(Qt.TextFormat.PlainText)
         self.cmd.setFont(mono())
         self.cmd.setWordWrap(True)
         self.cmd.setStyleSheet("color: palette(placeholder-text);")

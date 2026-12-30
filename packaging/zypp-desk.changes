@@ -1,4 +1,36 @@
 -------------------------------------------------------------------
+Wed Dec 30 09:08:14 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.6.0: a protected repository for the programs from the web
+  * The repository "Programs from the web" is now a folder that only
+    root can write (/var/lib/zypp-desk/web-programs), not one of the
+    user's: until now any program of the user could put a package
+    there, and zypper would have offered it like those of the other
+    repositories
+  * A package file goes in only through the root helper (web-keep),
+    named with its SHA-256, and only when it is, bit by bit, the
+    package that is installed: every digest of the file is checked,
+    its header must carry the digest of its contents, and the header
+    must be the installed one. It goes in under the package's own
+    name, as a copy of root's
+  * What is no longer installed is taken out before and after every
+    change of packages made through the helper, and by "Look for new
+    updates" (zypp-desk-check-now) after a change made in a terminal
+  * The repository of 2.5.x, in the home folder, is moved at the end
+    of the next whole update; every package file installed through
+    Zypp Desk is kept, also one opened by hand
+  * Sources says who can write each repository that is a folder: only
+    Zypp Desk, only the administrator, or any program of yours
+  * The orders of a batch of root steps ("go", "skip") go through an
+    unnamed socket, as those of root mode did: the helper refuses a
+    batch whose input another program could write to, and every root
+    step is started that way
+  * Headings and the names of repositories are never read as rich
+    text, nor the SHA-256 that GitHub publishes
+  * The helper and the window must both be 2.6.0: close the window
+    and open it again after the update
+
+-------------------------------------------------------------------
 Wed Dec 30 07:08:02 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.5.7: what the review of 2.5.5 had left

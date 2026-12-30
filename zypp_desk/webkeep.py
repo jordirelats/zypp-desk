@@ -228,6 +228,18 @@ def pending(settings=None):
         return list(_todo), bool(good)
 
 
+def stale():
+    """Whether the repository still has the file of something that is no longer installed: packages were changed
+    outside Zypp Desk (a terminal, a snapshot put back), and a 'zypper dup' of a terminal would go back to that file.
+    Root's tidy takes it out (the helper before and after its own changes, and zypp-desk-check-now)."""
+    with _LOCK:
+        mine = {p: _read(p) for p in _files(folder())}
+        if not mine:
+            return False
+        there = _installed({r[0] for r in mine.values() if r})
+        return any(not r or r[:2] not in there for r in mine.values())
+
+
 def sync(settings=None, quick=False):
     """Looks again at what there is to keep (pending); True when the repository has anything. In a thread."""
     return pending(settings)[1]

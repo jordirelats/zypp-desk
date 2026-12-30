@@ -418,6 +418,16 @@ class Asked(tuple):
         return self
 
 
+def _tidy_web(settings):
+    """After a change of packages made outside Zypp Desk: when the repository of the programs from the web still has
+    the file of something that is no longer installed, zypp-desk-check-now has root take it out (no password; it also
+    refreshes the lists when they are not fresh)."""
+    from . import webkeep
+    webkeep.sync(settings)
+    if webkeep.usable() and webkeep.stale():
+        refresh_now()
+
+
 def refresh_now():
     """Ask every repository for what is new, now: zypp-desk-check-now starts zypp-desk-check.service, which
     refreshes the lists of packages (and of firmware) as root and never installs anything. Its polkit action lets
@@ -1327,11 +1337,11 @@ class Tray(QObject):
         """What is installed has changed, maybe outside Zypp Desk (a terminal, a snapshot put back): the repository of the
         programs from the web follows it, or the next 'zypper dup' of a terminal would go back to the version that its
         folder still has (webkeep.py)."""
-        from . import operations, webkeep
+        from . import operations
         stamp = operations.rpmdb_stamp()
         if stamp != self._web_stamp:
             self._web_stamp = stamp
-            run_async(webkeep.sync, dict(self.settings), on_done=lambda _r, _e: None)
+            run_async(_tidy_web, dict(self.settings), on_done=lambda _r, _e: None)
 
     def _restart_if_upgraded(self):
         """After a package upgrade (the rpm database changed and is quiet again), a tray of the old version

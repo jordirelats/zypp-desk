@@ -322,6 +322,7 @@ class Details(QFrame):
         self.name = heading("", 1.3, self)
         self.name.setWordWrap(True)
         self.summary = QLabel(self)
+        self.summary.setTextFormat(Qt.TextFormat.PlainText)  # (what a repository or a catalogue says of the program)
         self.summary.setWordWrap(True)
         self.info = QLabel(self)
         self.info.setWordWrap(True)

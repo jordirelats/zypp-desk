@@ -261,6 +261,7 @@ class RepoCard(QFrame):
         self.dot = QLabel(self)
         self.dot.setFixedSize(16, 16)
         self.name = QLabel(self)
+        self.name.setTextFormat(Qt.TextFormat.PlainText)  # a repository's name comes from its .repo file
         f = self.name.font()
         f.setBold(True)
         self.name.setFont(f)

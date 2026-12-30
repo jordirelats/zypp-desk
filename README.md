@@ -6,7 +6,7 @@ want the full power of zypper without giving up a desktop application: search, i
 remove packages, upgrade the distribution, manage repositories, locks, languages, history and
 maintenance — and always see the exact zypper command and its real output.
 
-> **Status: 2.5.** The administrator password is asked once, and the window is marked in red while
+> **Status: 2.6.** The administrator password is asked once, and the window is marked in red while
 > root mode is open. One window says what will happen before it happens (the steps, and how many packages
 > are added, updated and removed), for updating, installing, removing and simulating. With little room on the
 > disk, the update is done in 2, 3 or 4 parts. Programs shows everything a repository has, also a disabled

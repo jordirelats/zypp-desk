@@ -205,6 +205,7 @@ class FitCombo(QComboBox):
 
 def heading(text, scale=1.15, parent=None):
     lbl = QLabel(text, parent)
+    lbl.setTextFormat(Qt.TextFormat.PlainText)  # often the name of a program, a repository or a key: never read as HTML
     f = lbl.font()
     f.setBold(True)
     f.setPointSizeF(f.pointSizeF() * scale)

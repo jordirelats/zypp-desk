@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A program whose input and output are one unnamed socket: ssh, when a step runs on the other computer.
+"""A program whose input and output are one unnamed socket: every root step (pkexec and the helper), and ssh when a
+step runs on the other computer.
 
 The answer to polkit's question goes through its input. The pipes of a QProcess can be opened by any other program of
 the same user (/proc/<pid>/fd/0): it could read that answer, or write to the output what looks like the question. A
-socket cannot be opened that way (as in adminsession.Session).
+socket cannot be opened that way (as in adminsession.Session). The same goes for the words the window says to a batch
+of root steps ("go", "skip": which of the steps that were authorized run) and for the lines the helper answers with.
 
 It has the part of QProcess that Runner uses. Start it from the window's thread."""
 import os
@@ -60,9 +62,15 @@ class SocketProcess(QObject):
         return len(data)
 
     def kill(self):
+        self._signal(signal.SIGKILL)
+
+    def terminate(self):
+        self._signal(signal.SIGTERM)
+
+    def _signal(self, sig):
         if self._state != QProcess.ProcessState.NotRunning:
             try:
-                self._proc.send_signal(signal.SIGKILL)
+                self._proc.send_signal(sig)
             except OSError:
                 pass
 

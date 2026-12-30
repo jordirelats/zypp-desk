@@ -81,6 +81,14 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.6.0" date="2026-12-30">
+      <description>
+        <p>Safer. The programs from the web are kept in a repository that only the administrator can write: a package
+          file goes in through the root helper, and only when it is, bit by bit, the package that is installed. Sources
+          says who can write each repository that is a folder. The orders of a batch of root steps go through a socket
+          that no other program can write to. Names that come from outside are never read as rich text.</p>
+      </description>
+    </release>
     <release version="2.5.7" date="2026-12-30">
       <description>
         <p>What the review of 2.5.5 had left. Another computer can be on an SSH port of its own or be a name of

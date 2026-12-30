@@ -531,6 +531,38 @@ class Helper(unittest.TestCase):
         self.assertEqual(H.step_verb(["--lang", "C", "--keep-auto", "zypper", "update"]), "zypper")
         self.assertEqual(H.still_installed({"rpm", "zz-not-a-package"}), {"rpm"})
 
+    def test_check_now_tidies_the_web_repository(self):
+        """Only when there is a repository of root's with something in it, with no word of the caller's, and whatever
+        the helper answers."""
+        c = load("zypp_desk_check_now", os.path.join(TOP, "helper", "zypp-desk-check-now"))
+        top = tempfile.mkdtemp(prefix="zypp-desk-tidy-")
+        try:
+            folder, said = os.path.join(top, "web-programs"), os.path.join(top, "said")
+            helper = os.path.join(top, "helper")
+            with open(helper, "w") as f:
+                f.write(f'#!/bin/sh\nprintf "%s|" "$@" "$PATH" "$(pwd)" > {said}\nexit 3\n')
+            os.chmod(helper, 0o755)
+            me = os.getuid()
+            self.assertFalse(c.tidy(helper, folder, me))  # no repository
+            os.mkdir(folder, 0o755)
+            os.chmod(folder, 0o755)
+            self.assertFalse(c.tidy(helper, folder, me))  # nothing in it
+            with open(os.path.join(folder, "a-1-1.noarch.rpm"), "w") as f:
+                f.write("x")
+            os.chmod(folder, 0o777)
+            self.assertFalse(c.tidy(helper, folder, me))  # others can write it: not the protected repository
+            os.chmod(folder, 0o755)
+            self.assertFalse(c.tidy(helper, folder, me + 1))  # not root's
+            self.assertFalse(os.path.exists(said))
+            self.assertTrue(c.tidy(helper, folder, me))
+            with open(said) as f:
+                self.assertEqual(f.read().split("|")[:3], ["run", "web-keep", c.ENV["PATH"]])
+            self.assertFalse(c.tidy(os.path.join(top, "nothing"), folder, me))  # no helper: the refresh goes on
+        finally:
+            shutil.rmtree(top, ignore_errors=True)
+        self.assertEqual(c.WEB_REPO, H.WEB_REPO)
+        self.assertEqual(os.path.basename(c.HELPER), "zypp-desk-helper")
+
     def test_check_now_takes_no_arguments(self):
         prog = os.path.join(TOP, "helper", "zypp-desk-check-now")
         p = subprocess.run([sys.executable, "-I", prog, "--now"], capture_output=True, text=True)

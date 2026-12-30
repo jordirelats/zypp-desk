@@ -984,6 +984,7 @@ class CommandLine(ElidedLabel):
 
 def small_caps(text, parent=None):
     lbl = QLabel(text, parent)
+    lbl.setTextFormat(Qt.TextFormat.PlainText)
     f = lbl.font()
     f.setBold(True)
     f.setPointSizeF(f.pointSizeF() * 0.82)

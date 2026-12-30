@@ -15,6 +15,11 @@ forgets a oneshot unit that ended well
 (it unloads it, and its start time with it), so the time of the last good start is also kept in STAMP, a file of
 root's under /run. The unit itself has a start limit too (StartLimitIntervalSec, StartLimitBurst), for the runs
 that fail: systemd keeps a failed unit loaded.
+
+Before that, every time, it has the helper take out of the repository of the programs from the web the files of what is
+no longer installed (zypp-desk-helper run web-keep, with no files: it only tidies). Nothing the caller says or owns
+reaches it: the folder is root's, and what is installed is rpm's word. So a package changed in a terminal does not
+leave there an old file that the next 'zypper dup' would go back to.
 """
 
 import os
@@ -31,6 +36,24 @@ STAMP = STAMP_DIR + "/check-now.last"
 RAW = "/var/cache/zypp/raw"  # zypper's lists, one folder for each repository: only root writes there
 INDEXES = ("repodata/repomd.xml", "cookie", "content")
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"}
+HELPER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "zypp-desk-helper")
+WEB_REPO = "/var/lib/zypp-desk/web-programs"  # (the helper's WEB_REPO)
+
+
+def tidy(helper=HELPER, folder=WEB_REPO, owner=0):
+    """Have the helper tidy the repository of the programs from the web, when there is one with something in it.
+    Whatever happens, the refresh goes on. True when the helper was run."""
+    if not _safe_dir(folder, owner):
+        return False
+    try:
+        with os.scandir(folder) as it:
+            if not any(True for _e in it):
+                return False
+        subprocess.run([helper, "run", "web-keep"], env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return True
 
 
 def last_good_start():
@@ -144,6 +167,7 @@ def main(argv):
     if os.geteuid() != 0:
         print("zypp-desk-check-now: must run as root (through pkexec)", file=sys.stderr)
         return 2
+    tidy()
     last = newest(last_good_start(), read_stamp())
     if fresh(last, time.time()) and answered(last):
         print("zypp-desk-check-now: the lists were refreshed less than ten minutes ago; nothing to do")

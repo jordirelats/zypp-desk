@@ -876,7 +876,7 @@ class WebSourcesPage(Page):
             rows.append((_("Size"), e(fmt_size(f["size"])) if f.get("size") else ""))
             rows.append((_("Published"), e(f.get("published") or "")))
             if kind == "github":
-                rows.append((_("SHA-256 published by GitHub"), f"<code>{f['sha256']}</code>" if f.get("sha256") else
+                rows.append((_("SHA-256 published by GitHub"), f"<code>{e(str(f['sha256']))}</code>" if f.get("sha256") else
                              _("none: the download cannot be checked")))
             if f.get("version") is None and f and not f.get("error"):
                 rows.append((_("Version"), e(_("the address does not say it: Zypp Desk compares the file with the "

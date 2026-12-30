@@ -88,7 +88,7 @@ import unicodedata
 
 ZYPPER = "/usr/bin/zypper"
 # The window compares this with its own version and asks to reinstall the helper when they differ.
-VERSION = "2.5.7"
+VERSION = "2.6.0"
 RPM = "/usr/bin/rpm"
 HISTORY = "/var/log/zypp/history"
 
@@ -912,7 +912,7 @@ def batch(mode, argv):
     """Several steps with one password (one polkit authorization). Each step is this helper again, as a child, with
     the same mode and its own arguments: the same checks as alone, nothing more. The window decides each step, as
     it does for steps one by one: before each step it writes a line on our input, "go" (run it), "skip" (do not)
-    or "end" (no more steps); "stop" while a step runs is "Stop now" (its gentle stop). We write the line READY
+    or "end" (no more steps), and that input must be something no other program can write to (private_input); "stop" while a step runs is "Stop now" (its gentle stop). We write the line READY
     before the first step and DONE with the exit code after each one, both after the window's mark, which the
     output of a step cannot know."""
     import queue
@@ -920,6 +920,9 @@ def batch(mode, argv):
     mark, steps = parse_batch(argv)
     if os.geteuid() != 0:
         die("must run as root (through pkexec)")
+    if not private_input():  # another program could say "go" to a step the window had decided to skip
+        die("the orders of a batch must come through an unnamed socket or a terminal: other programs can write to a "
+            "pipe. If Zypp Desk was updated while its window was open, close the window and open it again")
     forget_speed_dropin()
     if any(os.isatty(fd) for fd in (0, 1, 2)):  # see main
         print(HELPER_MARK, flush=True)
