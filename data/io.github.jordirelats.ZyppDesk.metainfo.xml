@@ -85,7 +85,9 @@
       <description>
         <p>What the review of 2.5.5 had left. Another computer can be on an SSH port of its own or be a name of
           ~/.ssh/config, and each computer has its own routine; the move to a newer Leap first disables the repositories
-          that do not exist for it; settings that cannot be saved are said; the help is up to date.</p>
+          that do not exist for it; settings that cannot be saved are said; the help is up to date. A repository whose
+          signing key zypper refuses has a "Look at the key..." button; the notices of Sources no longer move the
+          list.</p>
       </description>
     </release>
     <release version="2.5.6" date="2026-12-30">

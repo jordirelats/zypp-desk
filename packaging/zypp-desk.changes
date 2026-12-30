@@ -15,6 +15,17 @@ Wed Dec 30 07:08:02 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     the move after the window had said that all was ready
   * Settings that cannot be saved (a full disk, a folder that cannot
     be written) are said once, and no change fails for it
+  * When zypper refuses the signing key of a repository, Sources says
+    so with a notice and "Look at the key...", which shows the key
+    with its fingerprint; the same button is in Updates and in the
+    notice at the end, whose title no longer says "did not answer"
+  * The notices of Sources are under the list: the list and the card
+    no longer move under the mouse when the addresses have answered,
+    and the filters keep their place
+  * "Do it now..." folds its commands under a link, as the other
+    questions do
+  * The icons of the places are all line drawings, the same in the
+    top row, on the cards of the start and in the title of each page
   * The help is up to date in the five languages: "Do it now..." and
     its figures, the key before a download, the trash of programs
     with their own installer, what arrives unticked, the keyboard
