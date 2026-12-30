@@ -1216,11 +1216,11 @@ class LockDialog(QDialog):
         detail = ", ".join(names[:5]) + (", …" if n > 5 else "")
         # only prepared (MarkBar(to_queue=True): the grey line under it): the lock is made with “Do it now…”
         label = (_("Lock {name}").format(name=amp(names[0])) if n == 1 and len(names[0]) <= 24 else
-                 ngettext("Lock the marked one", "Lock the {n} marked", n).format(n=n))
+                 ngettext("Lock the ticked one", "Lock the {n} ticked", n).format(n=n))
         tip = (_("Prepares the locks in the bar at the bottom: nothing changes until you press “Do it now…”.") + "\n"
                + "\n".join(Step("zypper", ["-n", "addlock", "--", name]).display() for name in names[:5])
                + ("\n…" if n > 5 else ""))
-        self.markbar.set_state(n, ngettext("{n} marked", "{n} marked", n).format(n=n), detail,
+        self.markbar.set_state(n, ngettext("{n} ticked", "{n} ticked", n).format(n=n), detail,
                                [("lock", label, True, False, tip)])
 
     def _mark_action(self, key):

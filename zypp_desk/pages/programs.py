@@ -1588,7 +1588,7 @@ class ProgramsPage(Page):
 
     def _count_text(self):
         n = len(self.marks)
-        return ngettext("{n} marked", "{n} marked", n).format(n=n)
+        return ngettext("{n} ticked", "{n} ticked", n).format(n=n)
 
     def _markable_rows(self):
         return [e for e in self.rows if self.markable(e)]
@@ -1702,10 +1702,10 @@ class ProgramsPage(Page):
         rows = self._markable_rows()
         more.append(None)
         if not all(self.is_marked(e) for e in rows):
-            more.append(("all", _("Mark all"), "edit-select-all", _(
+            more.append(("all", _("Tick all"), "edit-select-all", _(
                 "Tick every row that can be ticked, to do the same with all of them. Nothing changes until you choose "
                 "what to do with them.")))
-        more.append(("none", _("Unmark all"), "edit-select-none", _("Untick every row. What is prepared stays as it "
+        more.append(("none", _("Untick all"), "edit-select-none", _("Untick every row. What is prepared stays as it "
                                                                     "is.")))
         if self._thinking:
             texts, tip = [_("Looking at what it needs…"), _("Looking…")], ""
@@ -2084,9 +2084,9 @@ class ProgramsPage(Page):
                     _("Downloads {name} {version} from {site} and checks it, then prepares it in the bar at the bottom "
                       "(the checks may ask questions).").format(name=name, version=new, site=a["origin_name"] or "?"),
                     prepares=True))
-            btns.append(self._btn("prog_websources", _("Open Web sources"), "internet-web-browser",
+            btns.append(self._btn("prog_websources", _("Open Programs from the web"), "internet-web-browser",
                                   lambda: self.ctx.go("websources"),
-                                  _("Go to Web sources, where Zypp Desk looks for new versions of the programs from "
+                                  _("Go to Programs from the web, where Zypp Desk looks for new versions of the programs from "
                                     "the web.")))
         if installed and not a.get("catalogue"):
             btns.append(self._protect_button(a))

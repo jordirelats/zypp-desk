@@ -1858,7 +1858,7 @@ class AppsPage(Page):
             note = _("Nobody looks for new versions of this program. In Programs from the web you can say where it is "
                      "published.")
         elif a["origin"] == "web":
-            note = _("Web sources looks for new versions of this program.")
+            note = _("Programs from the web looks for new versions of this program.")
         if a["kind"] != "webapp" and self.is_protected(a):
             note = (note + "\n\n" if note else "") + _("Protected: no page of Zypp Desk prepares its removal "
                                                        "until you stop protecting it.")
@@ -1910,9 +1910,9 @@ class AppsPage(Page):
                                     "build-bundle), so that it can be installed again even if its remote drops it. "
                                     "It is not a prepared change.")))
         if a["origin"] == "web" and self.local:
-            rest.append(self._btn("app_websources", _("Open Web sources"), "go-next",
+            rest.append(self._btn("app_websources", _("Open Programs from the web"), "go-next",
                                   lambda: self.ctx.go("websources"),
-                                  _("Go to Web sources, where Zypp Desk looks for new versions of the programs from "
+                                  _("Go to Programs from the web, where Zypp Desk looks for new versions of the programs from "
                                     "the web.")))
         if a["kind"] == "flatpak":
             rest.append(self._btn("app_show_flatpak", self._named(_("Show {name} in Flatpak"), _("Show it in Flatpak"),
@@ -2144,7 +2144,7 @@ class AppsPage(Page):
         tip = _("Prepares the installation of {names} in the bar at the bottom ({command}).").format(
             names=names, command="; ".join(cmds)) + " " + _("Nothing changes until you press “Do it now…”.")
         # only prepares: never green (the bar was made with to_queue=True)
-        self.disc_markbar.set_state(n, ngettext("{n} marked", "{n} marked", n).format(n=n), names,
+        self.disc_markbar.set_state(n, ngettext("{n} ticked", "{n} ticked", n).format(n=n), names,
                                     [("install", label, n > 0, False, tip)] if n else [])
 
     def _disc_unmark_all(self):

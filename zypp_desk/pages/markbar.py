@@ -137,7 +137,7 @@ class MarkBar(QFrame):
         top.addWidget(self.detail, 1)
         v.addLayout(top)
         self.row = FlowLayout(spacing=6, right=True)  # on two lines when they do not fit: never cut
-        self.clear_btn = button(_("Unmark all"), "edit-clear", on_clear)
+        self.clear_btn = button(_("Untick all"), "edit-clear", on_clear)
         self.clear_btn.setToolTip(_("Untick every row. What is prepared stays as it is."))
         self.row.addWidget(self.clear_btn)
         v.addLayout(self.row)

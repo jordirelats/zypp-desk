@@ -91,7 +91,7 @@ class TickedLine(QFrame):
         self._on_action = on_action
         self.main_key, self.more, self.look = None, [], None
         self.label = _Fitted(self)
-        self.all_btn = tool(_("Mark all"), "edit-select-all", lambda: self._on_action("all"))
+        self.all_btn = tool(_("Tick all"), "edit-select-all", lambda: self._on_action("all"))
         self.all_btn.setObjectName("mark_all")
         self.all_btn.setToolTip(_("Tick every row that can be ticked, to do the same with all of them. Nothing changes "
                                   "until you choose what to do with them."))

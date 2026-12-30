@@ -7187,7 +7187,7 @@ msgstr ""
 "« Programmes du web », vous pouvez indiquer où il est publié."
 
 #: zypp_desk/pages/apps.py:1860
-msgid "Web sources looks for new versions of this program."
+msgid "Programs from the web looks for new versions of this program."
 msgstr ""
 "« Programmes du web » recherche les nouvelles versions de ce programme."
 
@@ -7300,13 +7300,13 @@ msgstr ""
 "son dépôt distant ne la propose plus. Ce n'est pas une modification préparée."
 
 #: zypp_desk/pages/apps.py:1912 zypp_desk/pages/programs.py:2039
-msgid "Open Web sources"
+msgid "Open Programs from the web"
 msgstr "Ouvrir Programmes du web"
 
 #: zypp_desk/pages/apps.py:1914 zypp_desk/pages/programs.py:2041
 msgid ""
-"Go to Web sources, where Zypp Desk looks for new versions of the programs "
-"from the web."
+"Go to Programs from the web, where Zypp Desk looks for new versions of the "
+"programs from the web."
 msgstr ""
 "Aller dans « Programmes du web », où Zypp Desk cherche les nouvelles "
 "versions des programmes du web."
@@ -7429,8 +7429,8 @@ msgstr "Prépare l'installation de {names} dans la barre du bas ({command})."
 #: zypp_desk/pages/apps.py:2146 zypp_desk/pages/locks.py:1223
 #: zypp_desk/pages/packages.py:833 zypp_desk/pages/programs.py:1543
 #, python-brace-format
-msgid "{n} marked"
-msgid_plural "{n} marked"
+msgid "{n} ticked"
+msgid_plural "{n} ticked"
 msgstr[0] "{n} coché"
 msgstr[1] "{n} cochés"
 

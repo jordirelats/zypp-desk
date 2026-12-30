@@ -210,7 +210,7 @@ class PackagesPage(Page):
 
         self.info = muted("", self)  # it can be long ("Not found…", "… still needed"): two lines, not a wider window
         # mark several and do the same with all of them
-        self.mark_all_btn = tool(_("Mark all"), "edit-select-all", self.toggle_mark_all)
+        self.mark_all_btn = tool(_("Tick all"), "edit-select-all", self.toggle_mark_all)
         self._mark_all_tip = _("Tick every package in the list, to do the same with all of them. Nothing changes "
                                "until you choose what to do with them.")
         self.mark_all_btn.setToolTip(self._mark_all_tip)
@@ -816,7 +816,7 @@ class PackagesPage(Page):
         marked = self.marked()
         n = len(marked)
         items = self._items()
-        self.mark_all_btn.setText(_("Unmark all") if items and n == len(items) else _("Mark all"))
+        self.mark_all_btn.setText(_("Untick all") if items and n == len(items) else _("Tick all"))
         to_install = [d for d in marked if not d["installed"]]
         have = [d for d in marked if d["installed"]]
         lockable = [d for d in marked if d["kind"] == "package" and d["name"] not in self.locked_names]
@@ -832,7 +832,7 @@ class PackagesPage(Page):
                                 ("install", to_install, "zypper install")):
             if group:
                 actions.append((key, self._mark_label(key, group, n), True, False, self._mark_tip(key, group, cmd)))
-        self.markbar.set_state(n, ngettext("{n} marked", "{n} marked", n).format(n=n), ", ".join(parts), actions)
+        self.markbar.set_state(n, ngettext("{n} ticked", "{n} ticked", n).format(n=n), ", ".join(parts), actions)
 
     @staticmethod
     def _mark_label(key, group, n):

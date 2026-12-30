@@ -7201,7 +7201,7 @@ msgstr ""
 "dem Web“ kannst du angeben, wo es veröffentlicht wird."
 
 #: zypp_desk/pages/apps.py:1860
-msgid "Web sources looks for new versions of this program."
+msgid "Programs from the web looks for new versions of this program."
 msgstr "„Programme aus dem Web“ sucht nach neuen Versionen dieses Programms."
 
 #: zypp_desk/pages/apps.py:1862
@@ -7314,13 +7314,13 @@ msgstr ""
 "vorbereitete Änderung."
 
 #: zypp_desk/pages/apps.py:1912 zypp_desk/pages/programs.py:2039
-msgid "Open Web sources"
+msgid "Open Programs from the web"
 msgstr "Programme aus dem Web öffnen"
 
 #: zypp_desk/pages/apps.py:1914 zypp_desk/pages/programs.py:2041
 msgid ""
-"Go to Web sources, where Zypp Desk looks for new versions of the programs "
-"from the web."
+"Go to Programs from the web, where Zypp Desk looks for new versions of the "
+"programs from the web."
 msgstr ""
 "Zu „Programme aus dem Web“ wechseln, wo Zypp Desk nach neuen Versionen der "
 "Programme aus dem Web sucht."
@@ -7445,8 +7445,8 @@ msgstr ""
 #: zypp_desk/pages/apps.py:2146 zypp_desk/pages/locks.py:1223
 #: zypp_desk/pages/packages.py:833 zypp_desk/pages/programs.py:1543
 #, python-brace-format
-msgid "{n} marked"
-msgid_plural "{n} marked"
+msgid "{n} ticked"
+msgid_plural "{n} ticked"
 msgstr[0] "{n} angehakt"
 msgstr[1] "{n} angehakt"
 

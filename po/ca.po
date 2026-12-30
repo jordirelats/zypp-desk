@@ -5939,7 +5939,7 @@ msgid "Nobody looks for new versions of this program. In Programs from the web y
 msgstr "Ningú no busca versions noves d'aquest programa. A Programes de la web pots dir on es publica."
 
 #: zypp_desk/pages/apps.py:1860
-msgid "Web sources looks for new versions of this program."
+msgid "Programs from the web looks for new versions of this program."
 msgstr "Programes de la web en busca les versions noves."
 
 #: zypp_desk/pages/apps.py:1862
@@ -6029,11 +6029,11 @@ msgid "Asks where, then writes the whole app to one .flatpak file at once (flatp
 msgstr "Pregunta on i, de seguida, escriu tota l'aplicació en un sol fitxer .flatpak (flatpak build-bundle), perquè es pugui tornar a instal·lar encara que el seu remot la deixi de tenir. No és un canvi preparat."
 
 #: zypp_desk/pages/apps.py:1912 zypp_desk/pages/programs.py:2039
-msgid "Open Web sources"
+msgid "Open Programs from the web"
 msgstr "Obre Programes de la web"
 
 #: zypp_desk/pages/apps.py:1914 zypp_desk/pages/programs.py:2041
-msgid "Go to Web sources, where Zypp Desk looks for new versions of the programs from the web."
+msgid "Go to Programs from the web, where Zypp Desk looks for new versions of the programs from the web."
 msgstr "Ves a Programes de la web, on Zypp Desk busca versions noves dels programes de la web."
 
 #: zypp_desk/pages/apps.py:1917 zypp_desk/pages/programs.py:2186
@@ -6137,8 +6137,8 @@ msgstr "Prepara la instal·lació de {names} a la barra de baix ({command})."
 #: zypp_desk/pages/apps.py:2146 zypp_desk/pages/locks.py:1223
 #: zypp_desk/pages/packages.py:833 zypp_desk/pages/programs.py:1543
 #, python-brace-format
-msgid "{n} marked"
-msgid_plural "{n} marked"
+msgid "{n} ticked"
+msgid_plural "{n} ticked"
 msgstr[0] "{n} marcat"
 msgstr[1] "{n} marcats"
 
