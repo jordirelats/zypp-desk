@@ -275,6 +275,8 @@ def main(argv=None):
         app.installTranslator(qt_tr)
     if QIcon.fromTheme("package-x-generic").isNull():
         QIcon.setThemeName("breeze")
+    # the icons the desktop's own theme lacks (Adwaita has few of the names used here) come from Breeze, not blank
+    QIcon.setFallbackThemeName("breeze")
     app.setWindowIcon(app_icon())
     from . import style
     style.apply(app)

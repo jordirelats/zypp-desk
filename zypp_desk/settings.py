@@ -94,6 +94,7 @@ class Settings(dict):
     def __init__(self):
         super().__init__(copy.deepcopy(DEFAULTS))  # lists in DEFAULTS are never shared
         self.kept_as = None  # the file could not be read: where it is kept (the next save() writes a new one)
+        self._seen = copy.deepcopy(dict(self))  # as the file had it when it was last read or written (see save)
         try:
             read = json.loads(_path().read_text(encoding="utf-8"))
         except OSError:
@@ -102,6 +103,7 @@ class Settings(dict):
             read = None
         if isinstance(read, dict):
             self.update({k: v for k, v in read.items() if _fits(k, v)})
+            self._seen = copy.deepcopy(dict(self))
             return
         kept = _path().with_name("settings.json.bad")
         try:
@@ -111,9 +113,24 @@ class Settings(dict):
         except OSError:
             pass
 
+    def _take_others(self):
+        """Another window (of another computer) or the tray may have saved since this one read the file: what this one
+        has not changed is taken from the file as it is now, so that saving one switch here does not undo what was
+        done there (a protected program, a remembered lock)."""
+        try:
+            now = json.loads(_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if not isinstance(now, dict):
+            return
+        for k, v in now.items():
+            if _fits(k, v) and self.get(k) == self._seen.get(k) and v != self.get(k):
+                self[k] = v
+
     def save(self):
         p = _path()
         p.parent.mkdir(parents=True, exist_ok=True)
+        self._take_others()
         # a temp name of its own: the window and the tray may save at the same moment
         fd, tmp = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=p.parent)
         try:
@@ -121,6 +138,7 @@ class Settings(dict):
                 f.write(json.dumps(self, indent=2, ensure_ascii=False))
             os.chmod(tmp, 0o600)  # it names the other computers
             os.replace(tmp, p)
+            self._seen = copy.deepcopy(dict(self))
         except BaseException:
             try:
                 os.unlink(tmp)

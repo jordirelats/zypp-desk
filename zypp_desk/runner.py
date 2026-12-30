@@ -1415,6 +1415,10 @@ class Runner(QObject):
             pass
         elif self._tty and code == 255 and not remote_auth:  # ssh's own code: the connection, not the command
             self.note.emit(_("The connection with {computer} was lost.").format(computer=host.name()), "error")
+            if st.root:  # (the root helper there does not stop with the connection: what it was doing, it ends)
+                self.note.emit(_("What had already started goes on at {computer} until it is done. When the "
+                                 "connection is back, look at what it has done before trying again.").format(
+                                     computer=host.name()), "error")
             ok = False
             self.stop_requested = True
         elif self._tty and self._auth_failed and not self._auth_cancelled:
