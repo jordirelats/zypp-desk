@@ -1174,7 +1174,7 @@ class MainWindow(QMainWindow):
         if self.working():
             QMessageBox.information(self, APP_NAME, _("Wait until the current command finishes."))
             return False
-        asked_here = self.presence.allows()
+        asked_here = self.presence.allows() or not any(st.root for st in steps)
         if not asked_here:
             # another program can press the buttons of a window, but not use its keyboard nor its mouse: neither root
             # mode nor the few minutes polkit remembers the password are for what starts that way
@@ -1190,7 +1190,7 @@ class MainWindow(QMainWindow):
             self._set_terminal(True)
         self.terminal.set_title(title)
         self.terminal.notes.hide()
-        if not asked_here and adminsession.STATE.mode != "each" and any(st.root for st in steps):
+        if not asked_here and adminsession.STATE.mode != "each":
             self.terminal.view.note(_("This was not confirmed with the keyboard or the mouse in this window: it asks for "
                                       "the password again."), "info")
         self._run_start = self.terminal.view.document().blockCount()
