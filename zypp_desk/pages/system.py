@@ -706,6 +706,8 @@ class MaintenancePage(Page):
             return _("Opens Sources, where each repository says what it has and can be disabled or removed.")
         if action == "leftovers":
             return _("Shows each folder with its size, to choose which ones go to the trash. Nothing is deleted.")
+        if action == "new-config":
+            return _("Shows your file and the new one, with what differs. Nothing changes.")
         if action == "orphans":
             return _("Opens Programs with the packages that no repository has (zypper packages --orphaned).")
         if action == "verify":
@@ -722,6 +724,8 @@ class MaintenancePage(Page):
             return "package-x-generic"  # its own question, about packages from another vendor
         if action == "leftovers":
             return "user-trash"  # its own question
+        if action == "new-config":
+            return "document-preview"
         if action in ("firmware", "show-app", "duplicates", "repos", "keys", "orphans", "unused-repos"):
             return "go-next"  # it opens Drivers, Programs, Repositories or Keys
         return "system-run"  # it runs a maintenance task (verify), as the task cards' buttons
@@ -759,6 +763,9 @@ class MaintenancePage(Page):
         elif action == "leftovers":
             from .leftoversdlg import ask
             ask(self, data["apps"])
+        elif action == "new-config":
+            from .newconfdlg import show
+            show(self, data["files"])
 
     def _ask_firmware(self, plan):
         from .. import health
@@ -1093,7 +1100,7 @@ class SettingsPage(Page):
         # the header: a pill per card (one for the folded ones), and at the right that each option is only here
         self.places = [(self.routine_card, _("The routine"))] + [
             (c, c.title_text) for c in (self.password_card, self.notify_card, self.install, self.downloads,
-                                        self.terminal_card, self.another, self.experts) if c is not None]
+                                        self.terminal_card, self.another, self.language, self.experts) if c is not None]
         self.pills = []
         for card, text in [x for x in self.places if x[0] not in self.advanced] + [(self.b_advanced, _("Advanced"))]:
             p = pill(text, _("Shows the card “{card}”.").format(card=text), None, self)

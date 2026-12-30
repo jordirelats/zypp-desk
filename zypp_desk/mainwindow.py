@@ -1439,7 +1439,8 @@ class MainWindow(QMainWindow):
             return
         if job.left_open and not job.changed_anything():
             return  # you closed the window with the solutions: the page has said that it is for later
-        if job.missed and all(said for _n, _w, said in job.missed) and not job.unanswered() and job._outcome() == ("partial", None) \
+        if job.missed and all(said for _n, _w, said in job.missed) and not job.unanswered() \
+                and job._outcome() == ("partial", None) \
                 and not job.changed_anything():
             return  # nothing else changed, and a window has said why already (or you did not accept the file)
         # another computer: its name, where the notice says "your computer"

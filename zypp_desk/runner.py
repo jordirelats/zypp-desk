@@ -25,7 +25,7 @@ import time
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
 from . import HELPER_PATHS, adminsession, host, pkagent, tasks, trust, unanswered
-from .i18n import _, user_lang
+from .i18n import _, message_env, user_lang
 from .sockproc import SocketProcess
 
 SUCCESS = {0, 100, 101, 102, 103, 106, 107}
@@ -866,8 +866,8 @@ class Runner(QObject):
                 self._launch_root(st, self.proc, helper, {}, None)
         else:
             env = QProcessEnvironment.systemEnvironment()
-            env.insert("LANG", st.lang)
-            env.insert("LC_ALL", st.lang)
+            for k, v in {**message_env(), "LANG": st.lang, "LC_ALL": st.lang}.items():
+                env.insert(k, v)
             env.insert("COLUMNS", "120")
             self.proc.setProcessEnvironment(env)
             self.proc.start(st.program, st.args)
@@ -1100,7 +1100,7 @@ class Runner(QObject):
                                   *keep_auto_args(st, version or ""), *(file_args(hashes) if st.program in FILE_VERBS else []), st.program, *args],
                                  env={"LC_ALL": "C", "LANG": "C"}, tty=True, agent=True)
         else:
-            argv = host.ssh_argv([st.program, *args], env={"LANG": st.lang, "LC_ALL": st.lang, "COLUMNS": "120"},
+            argv = host.ssh_argv([st.program, *args], env={**message_env(), "LANG": st.lang, "LC_ALL": st.lang, "COLUMNS": "120"},
                                  tty=True)
         self.proc.start(argv[0], argv[1:])
 

@@ -21,6 +21,7 @@ zypp_desk/finder.py
 zypp_desk/finished.py
 zypp_desk/firmware.py
 zypp_desk/flatpak.py
+zypp_desk/flatpakperms.py
 zypp_desk/focuskeep.py
 zypp_desk/forecast.py
 zypp_desk/health.py
@@ -36,6 +37,7 @@ zypp_desk/loose.py
 zypp_desk/mainwindow.py
 zypp_desk/migrate.py
 zypp_desk/mirrors.py
+zypp_desk/newconf.py
 zypp_desk/online.py
 zypp_desk/operations.py
 zypp_desk/pages/__init__.py
@@ -64,6 +66,7 @@ zypp_desk/pages/locks.py
 zypp_desk/pages/markbar.py
 zypp_desk/pages/migrate.py
 zypp_desk/pages/mirrorsdlg.py
+zypp_desk/pages/newconfdlg.py
 zypp_desk/pages/notifysettings.py
 zypp_desk/pages/onlinepill.py
 zypp_desk/pages/operations.py
@@ -95,6 +98,7 @@ zypp_desk/pages/tickedline.py
 zypp_desk/pages/twnews.py
 zypp_desk/pages/updates.py
 zypp_desk/pages/websources.py
+zypp_desk/pages/whycard.py
 zypp_desk/pages/workstrip.py
 zypp_desk/pages/zyppconf.py
 zypp_desk/pictures.py
@@ -124,6 +128,7 @@ zypp_desk/sources.py
 zypp_desk/style.py
 zypp_desk/tasks.py
 zypp_desk/terminal.py
+zypp_desk/timeleft.py
 zypp_desk/tray.py
 zypp_desk/trust.py
 zypp_desk/twnews.py
@@ -137,6 +142,7 @@ zypp_desk/webkeep.py
 zypp_desk/webrepos.py
 zypp_desk/websources.py
 zypp_desk/wheelguard.py
+zypp_desk/whynot.py
 zypp_desk/winstate.py
 zypp_desk/yumrepos.py
 zypp_desk/zyppcmds.py

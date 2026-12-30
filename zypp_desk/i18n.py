@@ -3,6 +3,7 @@
 
 import gettext
 import json
+import locale
 import os
 from pathlib import Path
 
@@ -69,10 +70,14 @@ def used_lang() -> str:
 def user_lang() -> str:
     """The locale of the messages, passed to zypper so the terminal speaks the language of the window: the computer's,
     or that of the language chosen in Settings."""
-    mine = _computer_lang()
-    if not CHOSEN or mine.split(".")[0].split("_")[0] == CHOSEN:
-        return mine
-    return f"{CHOSEN}_{_COUNTRY.get(CHOSEN, CHOSEN.upper())}.UTF-8"
+    return _CHOSEN_LOCALE or _computer_lang()
+
+
+def message_env() -> dict:
+    """The environment of a program that must speak that language. LANGUAGE goes before the locale in gettext, so the
+    computer's must not stay in it when another language was chosen."""
+    lang = user_lang()
+    return {"LANG": lang, "LC_ALL": lang, **({"LANGUAGE": CHOSEN} if CHOSEN else {})}
 
 
 def computer_language():
@@ -84,9 +89,27 @@ def computer_language():
     return "en"
 
 
+def _locale_of(code):
+    """The locale of the chosen language; the computer's when it is of that language already, or when the system does not
+    have the other one (a small installation: a program would speak English with it)."""
+    mine = _computer_lang()
+    if not code or mine.split(".")[0].split("_")[0] == code:
+        return ""
+    name, before = f"{code}_{_COUNTRY.get(code, code.upper())}.UTF-8", locale.setlocale(locale.LC_CTYPE)
+    try:
+        locale.setlocale(locale.LC_CTYPE, name)
+        locale.setlocale(locale.LC_CTYPE, before)
+    except locale.Error:
+        return ""
+    return name
+
+
 def _computer_lang():
     for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
         v = os.environ.get(var)
         if v:
             return v
     return "C"
+
+
+_CHOSEN_LOCALE = _locale_of(CHOSEN)

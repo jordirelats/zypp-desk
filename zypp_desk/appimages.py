@@ -39,7 +39,7 @@ from pathlib import Path
 
 from . import pictures, websources
 from .backend import vercmp
-from .i18n import _, user_lang
+from .i18n import CHOSEN, _, user_lang
 
 # where people keep AppImages: (folder, how many levels of sub-folders to look into). The Downloads folder (XDG)
 # is added at its first level only, and the setting "appimage_folders" adds more.
@@ -521,7 +521,7 @@ def _pick(values, langs):
 def _langs():
     """The user's languages for Name[xx]: 'ca_ES.UTF-8' → ['ca_ES', 'ca']."""
     out = []
-    for value in (os.environ.get("LANGUAGE") or "").split(":") + [user_lang()]:
+    for value in [CHOSEN] + (os.environ.get("LANGUAGE") or "").split(":") + [user_lang()]:
         value = value.split(".")[0].split("@")[0]
         if value and value not in ("C", "POSIX"):
             for v in (value, value.split("_")[0]):

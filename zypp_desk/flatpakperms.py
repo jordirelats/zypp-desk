@@ -100,7 +100,8 @@ def explain(text):
     if "x11" in sockets or "fallback-x11" in sockets and "wayland" not in sockets:
         out.append((True, _("It uses the old way of drawing windows (X11): it can see what you type in other programs that use "
                             "it too.")))
-    keys = [w for k, w in (("ssh-auth", _("your SSH keys")), ("gpg-agent", _("your GPG keys")), ("pcsc", _("your smart cards"))) if k in sockets]
+    keys = [w for k, w in (("ssh-auth", _("your SSH keys")), ("gpg-agent", _("your GPG keys")),
+                             ("pcsc", _("your smart cards"))) if k in sockets]
     if bus.get("org.freedesktop.secrets") in ("talk", "own") or any(k.startswith("org.kde.kwalletd") and v != "none"
                                                                     for k, v in bus.items()):
         keys.append(_("the passwords kept in the wallet of your desktop"))

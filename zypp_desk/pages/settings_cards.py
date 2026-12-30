@@ -685,7 +685,8 @@ class LanguageCard(SettingsCard):
 
     @staticmethod
     def _name(code):
-        name = "English" if code == "en" else QLocale(code).nativeLanguageName()
+        # (Qt says "español de España" and "American English" for these two)
+        name = {"en": "English", "es": "Español"}.get(code) or QLocale(code).nativeLanguageName()
         return name[:1].upper() + name[1:] if name else code
 
     def _set(self, code):

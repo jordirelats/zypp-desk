@@ -1,4 +1,24 @@
 -------------------------------------------------------------------
+Wed Dec 30 16:43:45 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.8.0: it says what it does, and whether it did it
+  * When an installation, a removal or an update ends, the notice
+    says whether it did what the window had said, and names what
+    was added, removed or left out
+  * "Why is it not updated?" in the card of a program: a lock,
+    another vendor, a better priority or packages that must change
+    together; and a button to switch the vendor of its packages
+  * How long a download still takes, in the band
+  * What a Flatpak app may do outside its sandbox, in words
+  * "Copy it to ask for help" when a job fails: what they ask for in
+    a forum, with your name and folders covered; nothing is sent
+  * Settings: the language of Zypp Desk, when it is not the one of
+    the computer
+  * The health check finds the configuration files that an update
+    left beside yours (.rpmnew), and compares them; it only shows
+    them
+
+-------------------------------------------------------------------
 Wed Dec 30 15:11:08 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.7.0: easier to find, easier to use

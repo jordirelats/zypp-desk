@@ -888,6 +888,19 @@ def check_leftovers(facts):
                     check="leftovers")]
 
 
+# ====================================================================== configuration files an update left beside yours
+
+def check_new_config(facts):
+    from . import newconf
+    found = newconf.find()
+    n = len(found)
+    return [finding(LOW, ngettext("{n} configuration file waits for you to look at it",
+                                  "{n} configuration files wait for you to look at them", n).format(n=n),
+                    _("Your version goes on working. Compare them, and see whether you need anything from the new one."),
+                    "new-config", _("Compare…"), [f["path"] for f in found], dict(files=found), weight=n,
+                    check="new-config")] if found else []
+
+
 # ====================================================================== repositories nothing comes from
 
 def unused_repos(installed, index, repos):
@@ -1433,7 +1446,7 @@ class Facts:
 CHECKS = (("firmware", check_firmware), ("flatpak-eol", check_flatpak_eol), ("vendor", check_vendor),
           ("repos", check_repos), ("keys", check_keys), ("orphans", check_orphans),
           ("duplicates", check_duplicates), ("unused-repos", check_unused_repos),
-          ("leftovers", check_leftovers))
+          ("leftovers", check_leftovers), ("new-config", check_new_config))
 
 
 def check_names(fine=False):
@@ -1442,7 +1455,8 @@ def check_names(fine=False):
             "repos": _("repositories"), "keys": _("signing keys"), "orphans": _("orphaned packages"),
             "duplicates": pgettext("nothing to look at in", "apps installed twice") if fine else
             _("apps installed twice"), "unused-repos": _("unused repositories"),
-            "leftovers": _("data of apps that are gone"), "room": _("room")}
+            "leftovers": _("data of apps that are gone"), "new-config": _("configuration files"),
+            "room": _("room")}
 
 
 def run_all(settings=None, refresh=False, checks=CHECKS, workers=4):

@@ -397,6 +397,13 @@ def _task_table(_, pgettext):
             summary=_("The languages zypper installs the translations of"),
             words=pgettext("search words", "language languages translations locale add"),
             undo=_("Yes: a language can be taken out again.")),
+        "own_language": dict(
+            icon="preferences-desktop-locale", page="settings",
+            title=_("Language of Zypp Desk"),
+            summary=_("When it is not the one of the computer"),
+            words=pgettext("search words", "language of the window change english german french spanish catalan"),
+            what=_("The language of Zypp Desk, of what zypper says in its terminal and of the help."),
+            undo=_("Yes: choose another one, or the computer's.")),
         "locks": dict(
             icon="object-locked", page="locks",
             title=_("Locks"),
@@ -625,6 +632,13 @@ def _update_everything(ctx, _parent):
         run()
 
 
+def _own_language(ctx, _parent):
+    from PySide6.QtCore import QTimer
+    page = _page(ctx, "settings")
+    ctx.go("settings")
+    QTimer.singleShot(0, lambda: page.show_card(page.language))
+
+
 def _edit_routine(ctx, parent):
     """Settings › The routine, where the routine is changed (Updates' own way when Settings has no such card)."""
     page = _page(ctx, "settings")
@@ -764,6 +778,7 @@ ACTIONS = {
     "remote": dict(now=_remote, now_label=lambda: _("Look after another computer…"), opens=True,
                    avail=lambda ctx: not host.is_remote()),
     "locales": dict(open="locales"),
+    "own_language": dict(now=_own_language, now_label=lambda: _("Choose the language…"), opens=True, card="language"),
     "locks": dict(open="locks", prefer_open=True, prepare=_go_then("locks", "add"),
                   prepare_label=lambda: _("Lock a package…")),
     "drivers": dict(open="drivers"),

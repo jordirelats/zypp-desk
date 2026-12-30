@@ -45,7 +45,8 @@ SEVERITY = {"high": RED, "medium": ORANGE, "low": GREY, "ok": GREEN}
 FINDING_ICONS = {"firmware": "cpu", "flatpak-eol": "application-vnd.flatpak.ref|flatpak-discover",
                  "vendor": "package-x-generic", "repos": "repository|server-database",
                  "keys": "security-medium|security-high", "orphans": "package-x-generic",
-                 "duplicates": "edit-copy", "unused-repos": "repository|server-database", "leftovers": "user-trash"}
+                 "duplicates": "edit-copy", "unused-repos": "repository|server-database", "leftovers": "user-trash",
+                 "new-config": "document-edit"}
 DEVICE_ICONS = {"graphics": "video-display", "wifi": "network-wireless", "network": "network-wired",
                 "bluetooth": "preferences-system-bluetooth", "sound": "audio-card", "camera": "camera-web",
                 "reader": "media-flash-sd-mmc|media-flash"}

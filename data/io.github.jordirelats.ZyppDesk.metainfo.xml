@@ -81,6 +81,14 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.8.0" date="2026-12-30">
+      <description>
+        <p>When a job ends, Zypp Desk says whether it did what it had said. The card of a program says why it is not
+          updated, and the one of a Flatpak app what it may do, in words. The band says how long a download still takes.
+          The language of the window can be chosen in Settings, and the new configuration files that an update left
+          beside yours can be compared.</p>
+      </description>
+    </release>
     <release version="2.7.0" date="2026-12-30">
       <description>
         <p>Programs and Sources have the search on the internet always in view. The search of the first page understands

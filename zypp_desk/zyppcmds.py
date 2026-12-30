@@ -30,7 +30,7 @@ import subprocess
 import tempfile
 
 from . import host
-from .i18n import _, user_lang
+from .i18n import CHOSEN, _, message_env, user_lang
 
 ZYPPER = "/usr/bin/zypper"
 FORMAT = 2  # of the cached JSON: a new parser writes a new number, and the old cache is read again from zypper
@@ -122,7 +122,7 @@ def help_language():
     base = loc.split(".")[0].split("@")[0]
     if base in ("", "C", "POSIX"):
         return ""  # gettext ignores LANGUAGE with the C locale: zypper speaks English
-    lang = (os.environ.get("LANGUAGE", "").split(":")[0] or base).split(".")[0].split("@")[0]
+    lang = (CHOSEN or os.environ.get("LANGUAGE", "").split(":")[0] or base).split(".")[0].split("@")[0]
     return "" if not re.fullmatch(r"[A-Za-z]{2,3}(_[A-Za-z]{2})?", lang) or lang.startswith("en") else lang
 
 
@@ -133,7 +133,7 @@ def _zypper(args, timeout=30, localized=False):
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("LC_") and (k not in ("LANG", "LANGUAGE") or k in keep)}
     if localized:
-        env.update(LC_ALL=user_lang())
+        env.update(message_env())
     else:
         env.update(LC_ALL="C", LANG="C")
     with ZYPPER_SLOTS:
