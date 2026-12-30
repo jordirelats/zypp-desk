@@ -566,6 +566,7 @@ class MainWindow(QMainWindow):
         self._history, self._ahead = [], []  # the pages seen before and after, for ‹ and ›
         self._side_buttons = None
         self._last_in_place = {}  # the section last open in each place: a place opens where you left it
+        self._left_on = {}  # the control that had the keyboard on each page when it was left
 
         # ------------------------------------------------ header, terminal
         # a place with several sections: their pills at the left; with one, its title. The page's buttons at the
@@ -659,7 +660,9 @@ class MainWindow(QMainWindow):
         self._queue_changed()
         QShortcut(QKeySequence("Ctrl+F"), self, activated=lambda: (self.go("programs"),
                                                                    self.pages["programs"].focus_search()))
-        QShortcut(QKeySequence(QKeySequence.StandardKey.HelpContents), self, activated=lambda: self.go("help"))
+        # (the focus too: from the bar of the prepared changes it stayed on "Do it now…", with the help in sight)
+        QShortcut(QKeySequence(QKeySequence.StandardKey.HelpContents), self,
+                  activated=lambda: (self.go("help"), self._focus_page("help")))
         # the places: Alt+0 ("What do you want to do?"), Alt+1…5; Ctrl+K the search; Alt+← and Alt+→ back and
         # forward. One shortcut for each, with every key it has: two shortcuts with the same key (Alt+← is also
         # the system's "Back") would cancel each other and do nothing
@@ -715,6 +718,16 @@ class MainWindow(QMainWindow):
         page = self.pages[key]
         frame = self.frame
         place = frame.PLACE_OF.get(key, "home")
+        sheet = getattr(getattr(self, "prepared", None), "sheet", None)
+        if sheet is not None and sheet.isVisible():
+            sheet.close_sheet()  # (a shortcut with the sheet open: the page would change under its shade)
+        if self._current is not None and self._current != key:
+            # where the keyboard was on the page that goes: Alt+← comes back there (to the link that was followed)
+            fw, wrap = self.focusWidget(), self._wrap.get(self._current)
+            if fw is not None and wrap is not None and wrap.isAncestorOf(fw) and shiboken6.createdByPython(fw):
+                self._left_on[self._current] = fw
+            else:
+                self._left_on.pop(self._current, None)
         if not _nav and self._current is not None and self._current != key:
             self._history.append(self._current)
             del self._history[:-60]
@@ -805,7 +818,7 @@ class MainWindow(QMainWindow):
                     self._ahead.append(self._current)
                 self.go(key, _nav=True)
                 if keyboard:
-                    self._focus_page(key, only_if_lost=True)
+                    self._focus_back(key)
                 return
 
     def go_forward(self, keyboard=False):
@@ -816,8 +829,18 @@ class MainWindow(QMainWindow):
                     self._history.append(self._current)
                 self.go(key, _nav=True)
                 if keyboard:
-                    self._focus_page(key, only_if_lost=True)
+                    self._focus_back(key)
                 return
+
+    def _focus_back(self, key):
+        """Back on a page with the keyboard: the focus where it was when the page was left, if that is still there."""
+        was = self._left_on.pop(key, None)
+        if was is not None and shiboken6.isValid(was) and was.isVisible() and was.isEnabled():
+            if not was.hasFocus():
+                was.setFocus(Qt.FocusReason.OtherFocusReason if isinstance(was, QLineEdit)
+                             else Qt.FocusReason.ShortcutFocusReason)
+            return
+        self._focus_page(key, only_if_lost=True)
 
     def _focus_page(self, key, only_if_lost=False):
         """The keyboard on the first control of a page (its search field when it has one). only_if_lost: only when
@@ -1424,6 +1447,7 @@ class MainWindow(QMainWindow):
         about = self._report_about(info.get("failed"))
         dlg = finished.FinishedDialog(self, info, buttons, apps, report=lambda: self.report_problem(about))
         self._notice = dlg
+        question.deaf_at_first(dlg)  # Space on its way to a list or a button under it would press "OK"
         dlg.show()
         dlg.raise_()
         if not self.isActiveWindow():  # it worked in the background: Plasma says it too
@@ -1505,6 +1529,7 @@ class MainWindow(QMainWindow):
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setWindowModality(Qt.WindowModality.NonModal)  # the run's own questions may follow: never in their way
         box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        question.deaf_at_first(box)
         box.show()
 
     def _set_busy(self, busy):
@@ -1674,7 +1699,8 @@ class MainWindow(QMainWindow):
                                queue_count=len(snapshot),
                                not_simulated=len([a for a in snapshot if a.kind not in PKG_KINDS])
                                + len(self.queue.not_simulable()))
-        rc = dlg.exec()
+        # the result comes when zypper ends, not when a button is pressed: it waits while you write somewhere else
+        rc = dlg.exec() if question.comes_alone(dlg) else QDialog.DialogCode.Rejected
         chosen = getattr(dlg, "chosen", None) or []
         dlg.deleteLater()
         if rc == QDialog.DialogCode.Accepted:

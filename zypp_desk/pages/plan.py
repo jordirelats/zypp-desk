@@ -228,7 +228,9 @@ class KeepBox(question.QFrame):
         self.check = QCheckBox(_("Keep {name}").format(name=names[0]) if len(names) == 1 else _("Keep them"))
         self.check.setChecked(True)
         self.check.setToolTip(_("While the update runs, Zypp Desk locks what stays, and unlocks it at the end."))
-        question.enter_presses(self.check)  # as Space does: it changes nothing yet
+        # Enter on it would answer the question ("Not yet"). Nor does it untick it: that makes what the green button does
+        # bigger. It says that Space chooses it
+        question.enter_never(self.check)
         v.addWidget(self.check, 0, Qt.AlignmentFlag.AlignLeft)
         self.check.toggled.connect(self._show)
         self._show(True)
@@ -313,7 +315,10 @@ class PlanDialog(question.Question):
             fh.addWidget(self._packages)
         self._commands = None
         if plan.get("commands"):
-            self._commands = _folded(_("▸ Show zypper's commands"), _("▾ Hide zypper's commands"),
+            # (a Flatpak app: its commands are flatpak's, not zypper's)
+            zypper = any("zypper" in c for c in plan["commands"])
+            self._commands = _folded(_("▸ Show zypper's commands") if zypper else _("▸ Show the commands"),
+                                     _("▾ Hide zypper's commands") if zypper else _("▾ Hide the commands"),
                                      _numbered(plan["commands"], plan.get("commands_note")))
             fh.addWidget(self._commands)
         items.append(self.folds)

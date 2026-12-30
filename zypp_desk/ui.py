@@ -101,7 +101,8 @@ class LinkButton(QToolButton):
     def paintEvent(self, _ev):
         p = QPainter(self)
         pal = self.palette()
-        if self.hasFocus():  # where the keyboard is
+        # where the keyboard is (not after a click, nor when a page opens by itself: as the style's buttons)
+        if self.hasFocus() and self.window().testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange):
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             c = QColor(pal.color(QPalette.ColorRole.Highlight))
             c.setAlphaF(0.22)

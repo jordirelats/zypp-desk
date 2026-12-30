@@ -13,7 +13,8 @@ from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
 from ..txqueue import Action, flatpak_installation, installation_label
-from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, muted
+from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, middle_hint, muted
+from ..wheelguard import guard as wheel_guard
 from .markbar import amp, flash_queued, prepares_line
 from ..style import GREEN, ORANGE, RED
 
@@ -54,7 +55,14 @@ def _tree(headers, parent):
     t.setRootIsDecorated(False)
     t.setAlternatingRowColors(True)
     t.setSortingEnabled(True)
+    _no_bar_when_empty(t)
     return t
+
+
+def _no_bar_when_empty(t):
+    """No horizontal bar under a table with no rows: the titles of its columns alone were wider than it."""
+    t.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded if t.topLevelItemCount()
+                                   else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
 
 class AddRemoteDialog(QDialog):
@@ -73,6 +81,7 @@ class AddRemoteDialog(QDialog):
         self.inst = QComboBox(self)
         self.inst.addItem(installation_label("system"), "system")
         self.inst.addItem(installation_label("user"), "user")
+        wheel_guard(self.inst)
         form.addRow(_("Name:"), self.name)
         form.addRow(_("Address (.flatpakrepo or repository URL):"), self.url)
         form.addRow(_("Installation:"), self.inst)
@@ -123,6 +132,7 @@ class FlatpakPage(Page):
             return
 
         self.tabs = QTabWidget(self)
+        wheel_guard(self.tabs.tabBar())  # the wheel scrolls the page: it changes nothing in passing
         # installed
         inst = QWidget(self)
         il = QVBoxLayout(inst)
@@ -159,6 +169,7 @@ class FlatpakPage(Page):
         sr = QHBoxLayout()
         self.term = QLineEdit(self)
         self.term.setPlaceholderText(_("Search Flatpak apps, for example krita"))
+        self.term.setAccessibleName(self.term.placeholderText())
         self.term.setClearButtonEnabled(True)
         self.term.returnPressed.connect(self.search)
         sr.addWidget(self.term, 1)
@@ -179,6 +190,8 @@ class FlatpakPage(Page):
         self.target.addItem(installation_label("system"), "system")
         self.target.addItem(installation_label("user"), "user")
         self.target.setToolTip(_("For every user of this computer, or only for you"))
+        self.target.setAccessibleName(self.target.toolTip())
+        wheel_guard(self.target)
         self.target.currentIndexChanged.connect(lambda _i: self._install_button())
         sb.addWidget(self.target)
         self.inst_btn = button(_("Install the selected app"), "list-add", self.queue_install)
@@ -224,6 +237,10 @@ class FlatpakPage(Page):
         self.details.viewport().setAutoFillBackground(False)
         self.details.setStyleSheet("QTextBrowser { background: transparent; }")
         dl.addWidget(self.details, 1)
+        # nothing chosen yet: the grey line in the middle, as on the card of a package
+        self.hint_box, _lbl = middle_hint(_("Choose an app on the left."), dbox)
+        dl.addWidget(self.hint_box, 1)
+        self.details.hide()
         pr = QHBoxLayout()
         pr.addStretch(1)
         pr.addWidget(self.perm_btn)
@@ -432,6 +449,7 @@ class FlatpakPage(Page):
             self.t_inst.setCurrentItem(self.t_inst.topLevelItem(0))
         for c in range(7):
             self.t_inst.resizeColumnToContents(c)
+        _no_bar_when_empty(self.t_inst)
         # which apps are no longer maintained (one 'flatpak info' each, in the background)
         apps = [r for r in rows if flatpak.APP_ID_RE.fullmatch(r["application"])][:80]
         run_async(flatpak.eol_apps, apps, on_done=self._eol_loaded)
@@ -482,6 +500,7 @@ class FlatpakPage(Page):
             it.setData(0, Qt.ItemDataRole.UserRole, r)
         for c in range(4):
             self.t_rem.resizeColumnToContents(c)
+        _no_bar_when_empty(self.t_rem)
         self._remote_buttons()
 
     def search(self):
@@ -507,6 +526,7 @@ class FlatpakPage(Page):
         self.t_search.sortByColumn(0, Qt.SortOrder.AscendingOrder)
         for c in range(5):
             self.t_search.resizeColumnToContents(c)
+        _no_bar_when_empty(self.t_search)
 
     # ------------------------------------------------------------ details
     def _select(self, kind, item):
@@ -516,6 +536,8 @@ class FlatpakPage(Page):
         self.selected = (kind, r)
         self.shown = None
         self.perm_btn.hide()
+        self.hint_box.hide()
+        self.details.show()
         self.details.setHtml(f"<h3>{html.escape(r['name'])}</h3><p><i>{html.escape(_('Loading…'))}</i></p>")
         app = r["application"]
         if kind == "installed":

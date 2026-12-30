@@ -31,8 +31,10 @@ def fill(menu, buttons, *, keep_green=False, hidden=False):
             sep = False
         text = b.text() or b.toolTip().split("\n")[0]
         own = getattr(b, "menu", None) and b.menu()
+        # (a green button paints its icon white: in the menu, the icon it was given)
+        ic = getattr(b, "_given", None) or b.icon()
         if own is not None:
-            sub = menu.addMenu(b.icon(), text)
+            sub = menu.addMenu(ic, text)
             sub.setToolTipsVisible(True)
             for a in own.actions():
                 if a.isSeparator():
@@ -40,7 +42,7 @@ def fill(menu, buttons, *, keep_green=False, hidden=False):
                 elif a.isVisible():
                     sub.addAction(a)
             continue
-        a = menu.addAction(b.icon(), text)
+        a = menu.addAction(ic, text)
         a.setToolTip(b.toolTip())
         a.setEnabled(b.isEnabled())
         a.triggered.connect(b.click)

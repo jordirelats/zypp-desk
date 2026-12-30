@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QFrame,
 from .. import VERSION, adminsession, host, question, remote, tasks
 from ..i18n import _, dots
 from ..ui import button, icon, mono
+from ..wheelguard import guard as wheel_guard
 
 BLUE_RGB = "41,128,185"
 
@@ -302,12 +303,13 @@ class ConnectDialog(question.Question):
         addr.setEditable(True)
         addr.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         addr.setMinimumWidth(260)
-        addr.lineEdit().setPlaceholderText(_("for example ideapad.local"))
+        wheel_guard(addr)  # (the wheel in passing chose another computer)
+        addr.lineEdit().setPlaceholderText(_("for example laptop.local"))
         # a screen reader says what the field is (its label), not only "editable text"
         l_addr.setBuddy(addr)
         addr.setAccessibleName(_("Computer"))
         addr.lineEdit().setAccessibleName(_("Computer"))
-        addr.setAccessibleDescription(_("its name or address on the home network, for example ideapad.local"))
+        addr.setAccessibleDescription(_("its name or address on the home network, for example laptop.local"))
         g.addWidget(addr, 0, 1)
         where = _small("")
         g.addWidget(where, 0, 2)
@@ -815,7 +817,8 @@ def _password_question(win, title, label, lead, info, commands, commands_title, 
     le.returnPressed.connect(lambda: le.text() and dlg.press("yes"))
     QTimer.singleShot(0, le.setFocus)
     try:
-        key = dlg.exec()
+        # it comes in the middle of a job: while you write somewhere else it waits (the letters would go to its field)
+        key = dlg.exec() if question.comes_alone(dlg, deaf=False) else None
         return le.text() if key == "yes" else None
     finally:
         le.clear()

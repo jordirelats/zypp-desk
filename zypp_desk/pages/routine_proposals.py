@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabe
 
 from .. import routine
 from ..i18n import _
+from ..question import enter_presses
 from ..style import BLUE_FILL, GREEN_FILL, GREY_FILL, ICON_GREEN
 from ..tasks import run_async
 from ..ui import FlowLayout, button, heading, hline, mono, muted, stop_only_if_it_scrolls
@@ -153,6 +154,7 @@ class ProposalsDialog(QDialog):
         self.use.setToolTip(_("Puts the chosen routine in the editor, in place of its steps. Nothing is saved "
                               "until you save the routine, and nothing runs."))
         self.use.setAutoDefault(False)
+        enter_presses(self.use)  # (Enter on it answered "Cancel" without a word)
         self.use.setEnabled(False)
         foot.addWidget(cancel)
         foot.addWidget(self.use)

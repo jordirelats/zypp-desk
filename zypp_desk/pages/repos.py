@@ -138,6 +138,7 @@ class AddRepoDialog(QDialog):
         self.gpg.addItem(_("Check signatures (recommended)"), "default")
         self.gpg.addItem(_("Packages signed, repository metadata unsigned"), "allow-unsigned-repo")
         self.gpg.addItem(_("Do not check signatures (not recommended)"), "off")
+        wheel_guard(self.prio, self.gpg)  # the wheel in passing left "Do not check signatures" chosen
         form.addRow(_("Address (URL):"), self.url)
         form.addRow(_("Alias (short name, no spaces):"), self.alias)
         form.addRow(_("Name:"), self.name)
@@ -470,6 +471,7 @@ class ReposPage(Page):
         self.sort = wheel_guard(QComboBox(self))
         self.sort.addItem(_("Sort by name"), "name")
         self.sort.addItem(_("Sort by priority"), "priority")
+        self.sort.setAccessibleName(_("Order of the list"))
         self.sort.setCurrentIndex(1 if ctx.settings.get("repos_sort") == "priority" else 0)
         self.sort.currentIndexChanged.connect(self._sort_changed)
         top = QHBoxLayout()
@@ -556,6 +558,7 @@ class ReposPage(Page):
         self.tabs.setDocumentMode(True)
         self.tabs.addTab(zpage, icon("repository", "folder-download"), "zypper")
         self.tabs.addTab(fpage, icon("flatpak-discover", "application-vnd.flatpak.ref"), "Flatpak")
+        wheel_guard(self.tabs.tabBar())
         self.tabs.currentChanged.connect(lambda _i: self._update_actions())
 
         lay = QVBoxLayout(self)
@@ -891,6 +894,7 @@ class ReposPage(Page):
         title = QLabel("<b>" + _("Priority: the lowest number wins.") + "</b>", band)
         v.addWidget(title)
         self.prio_text = muted("", band)
+        self.prio_text.setMaximumWidth(800)  # short lines, as in Settings
         v.addWidget(self.prio_text)
         h.addLayout(v, 1)
         b_how = button(_("How the priority works…"), "help-about", self._how_it_works)

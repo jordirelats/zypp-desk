@@ -345,6 +345,12 @@ class TerminalPanel(QWidget):
         lay.setSpacing(0)
         lay.addWidget(bar)
         lay.addWidget(self.split, 1)
+        self._bar = bar
+
+    def resizeEvent(self, ev):
+        # in a short window the layout gave the header the height of one line of buttons, and the second was cut
+        self._bar.setMinimumHeight(self._bar.layout().heightForWidth(self.width()))
+        super().resizeEvent(ev)
 
     def _button(self, text, checkable=False):
         b = QToolButton(self)

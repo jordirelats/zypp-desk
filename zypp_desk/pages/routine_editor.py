@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
 from .. import distro, routine
 from ..focuskeep import keep
 from ..i18n import _
-from ..question import enter_presses
+from ..question import enter_never, enter_presses
 from ..style import BLUE_FILL, CHOSEN, ICON_GREEN, ORANGE, RED
 from ..ui import (APP_LINK_COLOR, NoSecondClick, button, heading, hline, icon, mono, muted, plain,
                   stop_only_if_it_scrolls, tool)
@@ -626,11 +626,12 @@ class RoutineEditorDialog(QDialog):
         # it saves the routine only: nothing runs (that is "Update everything" on the Updates page)
         save = button(_("Save the routine"), None, self.save, primary=True)
         save.setToolTip(_("Saves these steps as your routine. Nothing runs now."))
-        for b in (usual, cancel):
+        for b in (usual, cancel, save):
             b.setAutoDefault(False)
-        # Enter on a button that has the focus does what it says ("Cancel" cancels); elsewhere it saves
+        # Enter on a button that has the focus does what it says ("Cancel" cancels). It never saves: on the list or a
+        # box of a step it closed the window with what an arrow had just changed, and no button is the default
         enter_presses(usual, cancel, self.hand_btn, proposed)
-        save.setDefault(True)
+        enter_never(save)
         for b in (usual, cancel, save):
             foot.addWidget(b)
         lay.addLayout(foot)

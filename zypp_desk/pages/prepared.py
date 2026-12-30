@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMenu,
                                QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from .. import contextmenu, question
+from ..focuskeep import keep
 from ..i18n import _, ngettext, pgettext
 from ..style import GREEN_FILL, ORANGE, RED_FILL
 from ..txqueue import GROUP_FROM, REVIEW_GROUP_FROM, Action, TxQueue, grouped, installed_names
@@ -346,6 +347,9 @@ class PreparedBar(QFrame):
             b.setFixedHeight(tall)
         # what takes a change out: another button comes under the pointer, and a double click must not press it too
         self.one_click = NoSecondClick(self)
+        # Enter: "Show them" only shows; the others say that Space chooses them (Enter never makes a change)
+        question.enter_presses(self.b_review)
+        question.enter_never(self.b_stop, self.b_sim, self.b_apply)
         self.sheet = PreparedSheet(win, self, parent=win.centralWidget() or win)
         self.sheet.hide()
         self._clicked_at = QElapsedTimer()
@@ -359,6 +363,9 @@ class PreparedBar(QFrame):
         # the changes "Do it now…" is making right now (ids of their actions): no ✕, and the bar says so
         self.doing = set()
         self._refocus = None  # the ✕ that had the keyboard focus: the next one gets it after the bar draws again
+        # "Do it now…" and "Simulate" hide while their job runs, and "Stop now" shows in their place: the focus must
+        # never go there by itself (a second Space would stop the job that has just begun). The bar keeps it
+        keep(self)
         self.refresh()
 
     def set_doing(self, actions):
@@ -389,14 +396,17 @@ class PreparedBar(QFrame):
             if self.sheet.isVisible():
                 self.sheet.close_sheet()
             self._review_text()
+            self._focus_on()
             return
         rows = grouped(acts, installed=installed_names(TxQueue.update_candidates(acts)), group_from=GROUP_FROM)
-        self.count.setText(str(len(rows)) if len(rows) < 100 else "99+")
+        # every change, as the sheet lists them and the question counts them (not the chips: many of a kind share one)
+        n = len(acts)
+        self.count.setText(str(n) if n < 100 else "99+")
         if getattr(self.win, "remote_mode", None) == "ssh":  # way 2: they are made on the other computer
             self.q_title.setText(ngettext("prepared change for {computer}", "prepared changes for {computer}",
-                                          len(rows)).format(computer=self.win.computer))
+                                          n).format(computer=self.win.computer))
         else:
-            self.q_title.setText(ngettext("prepared change", "prepared changes", len(rows)))
+            self.q_title.setText(ngettext("prepared change", "prepared changes", n))
         doing = [any(self.is_doing(a) for a in members) for _w, members in rows]
         n_doing = sum(doing)
         if not n_doing:
@@ -425,6 +435,18 @@ class PreparedBar(QFrame):
         if self.sheet.isVisible():
             self.sheet.fill()
         self._focus_again()
+        self._focus_on()
+
+    def _focus_on(self):
+        """The job that a button of the bar started is over and the bar still keeps its focus: back to "Do it now…"
+        when it is there, else (the changes are made, the bar is empty) to the page."""
+        if self.busy or self.window().focusWidget() is not self:
+            return
+        framed = self._zd_keep.framed
+        if self.b_apply.isVisible() and self.b_apply.isEnabled():
+            self.b_apply.setFocus(Qt.FocusReason.ShortcutFocusReason if framed else Qt.FocusReason.OtherFocusReason)
+        elif framed and not len(self.queue) and self.win.isActiveWindow() and getattr(self.win, "_current", None):
+            self.win._focus_page(self.win._current)  # (only for the keyboard: a click needs no focus anywhere)
 
     def _simulable(self):
         """"Simulate" only when something can be simulated (packages); else grey, and its tooltip says why."""
@@ -642,7 +664,7 @@ class PreparedSheet(QFrame):
         acts = [a for a in self.queue.actions if not self.bar.is_doing(a)]
         if not acts:
             return
-        n = len(grouped(acts, installed=installed_names(TxQueue.update_candidates(acts)), group_from=GROUP_FROM))
+        n = len(acts)
         if n >= 3 and not question.confirm(
                 self.win, ngettext("Take the {n} prepared change out?", "Take the {n} prepared changes out?",
                                    n).format(n=n),

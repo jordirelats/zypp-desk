@@ -33,7 +33,7 @@ from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED, as_icon
 from ..tasks import run_async
 from ..txqueue import Action
-from ..ui import Card, ElidedLabel, LinkButton, PAGE_MARGINS, Page, app_link, button, heading, icon, muted
+from ..ui import CappedLabel, Card, ElidedLabel, LinkButton, PAGE_MARGINS, Page, app_link, button, heading, icon, muted
 from . import computer_facts as facts
 from .drivers import pill
 from .system import MAINTENANCE, MAINTENANCE_BUTTONS, clear_layout, keyboard_links, maintenance_step, nice_bytes
@@ -228,7 +228,8 @@ class ComputerPage(Page):
         self.drv_box = QVBoxLayout()
         self.drv_box.setSpacing(4)
         self.c_drivers.lay.addLayout(self.drv_box)
-        self.drv_fw = QLabel(self.c_drivers)
+        self.drv_fw = CappedLabel(self.c_drivers)
+        self.drv_fw.setMaximumWidth(800)  # short lines, as in Settings
         self.drv_fw.setTextFormat(Qt.TextFormat.RichText)
         self.drv_fw.setWordWrap(True)
         self.drv_fw.setStyleSheet("color: palette(placeholder-text);")

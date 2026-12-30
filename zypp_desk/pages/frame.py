@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QSi
 
 from .. import APP_ID, host
 from ..i18n import _, ngettext
+from ..question import enter_presses
 from ..style import BLUE_FILL, GREEN, GREEN_FILL, ORANGE
 from ..ui import discard, icon
 
@@ -225,6 +226,7 @@ def _corner_button(name, icon_name, parent):
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     b.setFixedSize(34, 32)
     b.setAccessibleName(name)
+    enter_presses(b)  # it only goes to a place, as the places at its side do with Enter
     return b
 
 
@@ -272,6 +274,7 @@ class TopBar(QFrame):
         self.b_fwd.setAccessibleName(_("Forward"))
         self.b_fwd.setAccessibleDescription(_("the page you came back from") + " · Alt+→")
         for b, sig in ((self.b_back, self.back), (self.b_fwd, self.forward)):
+            enter_presses(b)
             b.setStyleSheet(NAV_STYLE)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setIconSize(QSize(16, 16))
@@ -442,6 +445,7 @@ class StatusLine(QFrame):
         self.term.setCursor(Qt.CursorShape.PointingHandCursor)
         self.term.setStyleSheet(TERM_STYLE)
         self.term.toggled.connect(self._term_text)
+        enter_presses(self.term)  # (it only shows or hides)
         self._term_text(False)
         h.addWidget(self.term)
 
@@ -549,6 +553,7 @@ class Sections(QWidget):
                 b.setIconSize(QSize(16, 16))
                 b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
                 b.clicked.connect(lambda _c=False, k=key: self.chosen.emit(k))
+                enter_presses(b)  # (it only shows another section)
                 if key in getattr(self.win, "unavailable", ()):
                     b.setEnabled(False)
                     b.setToolTip(_("Not from afar yet: open the window of {computer} instead (the first way of "

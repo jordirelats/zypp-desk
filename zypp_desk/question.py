@@ -12,10 +12,11 @@ chooses it (enter_never).
 Every text is plain text: package and repository names come from the network.
 """
 
-from PySide6.QtCore import QEvent, QLocale, QObject, QPoint, QSize, Qt, QTimer
+import shiboken6
+from PySide6.QtCore import QElapsedTimer, QEvent, QEventLoop, QLocale, QObject, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication, QIcon
-from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy,
-                               QToolTip, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+                               QScrollArea, QSizePolicy, QTextEdit, QToolTip, QVBoxLayout, QWidget)
 
 from . import adminsession
 from .i18n import _
@@ -133,7 +134,7 @@ def item(ic, title, detail="", more=None, right=None):
     v.setSpacing(2)
     v.addWidget(label(title, bold=True))
     if detail:
-        v.addWidget(label(detail, small=True, muted=True))
+        v.addWidget(label(detail, small=True, muted=True, selectable=True))  # (the fingerprint of a key: to copy it)
     if more:
         names = label("\n".join(more) if len(more) <= 400 else "\n".join(list(more[:400]) + ["…"]),
                       small=True, selectable=True, font=mono())
@@ -156,7 +157,7 @@ def box(kind, text, title=None):
     v.setSpacing(2)
     if title:
         v.addWidget(label(title, bold=True))
-    v.addWidget(label(text, small=True))
+    v.addWidget(label(text, small=True, selectable=True))  # (an error: to copy it; the mouse only, Tab passes it by)
     return f
 
 
@@ -302,13 +303,15 @@ class Question(QDialog):
     of the button pressed (None when the window is closed). The default (Enter) is the first button that is not
     primary. password: what password_row says under it ("own": the program that runs asks for it itself, not Zypp
     Desk). queue=True: the answer only prepares changes (the bar at the bottom), so it is not green (green is kept
-    for what changes the computer now); Enter still goes to the first button that is not primary."""
+    for what changes the computer now); Enter still goes to the first button that is not primary. alone=True: nobody
+    has just pressed anything for it to open (it comes in the middle of a job): see comes_alone."""
 
     def __init__(self, parent, title, *, window_title=None, icon_name="system-software-update", lead=None,
                  items=(), means=None, warning=None, extra=(), commands_=None, commands_title=None, password=True,
                  buttons=None, width=660, help_topic=None, queue=False, password_text=None,
-                 password_note=None):
+                 password_note=None, alone=False):
         super().__init__(parent)
+        self.alone = alone
         self.setWindowTitle(window_title or title)
         self.setModal(True)
         self.result_key = None
@@ -483,8 +486,122 @@ class Question(QDialog):
             self.move(self.x(), max(scr.top(), self.y() - over))
 
     def exec(self):
+        if self.alone and not comes_alone(self):
+            return self.result_key  # (the window under it went away while it waited: as closed)
         super().exec()
         return self.result_key
+
+
+# A window that opens by itself, in the middle of a job: the keys on their way were meant for what is under it
+ALONE_QUIET = 1500  # ms without a new letter in the field that is being written in, before it opens
+ALONE_MOST = 30000  # it never waits longer than this: the job waits for the answer
+ALONE_DEAF = 500  # ms it takes no key once it shows
+
+
+def typing():
+    """The text of the field that is being written in (the one with the keyboard focus); None: in none."""
+    fw = QApplication.focusWidget()
+    if isinstance(fw, QLineEdit):
+        text = fw.text()
+    elif isinstance(fw, (QTextEdit, QPlainTextEdit)):
+        text = fw.toPlainText()
+    else:
+        return None
+    return None if fw.isReadOnly() or not text else text
+
+
+def wait_while_typing(most=ALONE_MOST):
+    """Returns when nobody is writing: at once when the keyboard is not in a field with text, else when that text has
+    not changed for a moment. The window goes on working meanwhile."""
+    was, waited = typing(), 0
+    while was is not None and waited < most:
+        loop = QEventLoop()
+        QTimer.singleShot(ALONE_QUIET, loop.quit)
+        loop.exec()
+        waited += ALONE_QUIET
+        now = typing()
+        if now == was:
+            return
+        was = now
+
+
+class _Deaf(QObject):
+    """No key reaches the window during its first moment, nor a key held down since then until it is let go."""
+    KEYS = (QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverride)
+
+    def __init__(self, win, ms):
+        super().__init__(win)
+        self.win, self.ms = win, ms
+        self.clock = QElapsedTimer()
+        self.held = set()
+        win.installEventFilter(self)
+        QApplication.instance().installEventFilter(self)
+        if win.isVisible():
+            self._shown()
+
+    def _shown(self):
+        if not self.clock.isValid():
+            self.clock.start()
+            QTimer.singleShot(self.ms + 20, self, self._over)
+
+    def _deaf(self):
+        return not self.clock.isValid() or self.clock.elapsed() < self.ms
+
+    def _over(self):
+        if not self._deaf() and not self.held:
+            QApplication.instance().removeEventFilter(self)
+            self.win.removeEventFilter(self)
+            self.deleteLater()
+
+    def eventFilter(self, obj, ev):
+        t = ev.type()
+        if t not in self.KEYS:
+            if obj is self.win:
+                if t == QEvent.Type.Show:
+                    self._shown()
+                elif t == QEvent.Type.Hide:  # closed: nothing more to look after
+                    self.held.clear()
+                    self.ms = 0
+                    self.clock.start()
+                    QTimer.singleShot(0, self, self._over)
+            return False
+        if not obj.isWidgetType() or obj.window() is not self.win:
+            return False
+        key = ev.key()
+        if t == QEvent.Type.KeyRelease:
+            if key not in self.held:
+                return False
+            if not ev.isAutoRepeat():
+                self.held.discard(key)
+                self._over()
+            return True
+        if self._deaf() or key in self.held:
+            if t == QEvent.Type.KeyPress:
+                self.held.add(key)
+            return True
+        return False
+
+
+def deaf_at_first(win, ms=ALONE_DEAF):
+    """A window that opens by itself takes no key during its first moment (Space on its way to a list would press its
+    button). Before or just after it is shown."""
+    _Deaf(win, ms)
+
+
+def comes_alone(win, deaf=True):
+    """For a window or a question that nobody has just asked for (a key to trust, a file that is not signed, the
+    solutions in the middle of an update): just before its exec() or show(). While you write in a field it waits, as
+    the notice at the end of a job does: it would take the letters, and the first space would answer it. Then it
+    takes no key for a moment (deaf=False: a window with a field of its own, as a password). False: the window
+    under it went away while it waited, and this one must not open."""
+    under = win.parentWidget()
+    seen = under is not None and under.isVisible()
+    wait_while_typing()
+    if not shiboken6.isValid(win) or seen and not (shiboken6.isValid(under) and under.isVisible()):
+        return False
+    if deaf:
+        deaf_at_first(win)
+    return True
 
 
 class _EnterKeys(QObject):
@@ -585,6 +702,7 @@ def show_help(parent, topic):
     view.setOpenExternalLinks(True)  # page: links do nothing here: the question is still open
     view.document().setDefaultStyleSheet(STYLE)
     view.setHtml(found[1] if found else "")
+    view.setAccessibleName(dlg.windowTitle())
     v.addWidget(view, 1)
     bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, dlg)
     bb.rejected.connect(dlg.reject)

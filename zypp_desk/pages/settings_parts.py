@@ -146,6 +146,7 @@ class CardGrid(QWidget):
         self.items = []
         self.left_out = set()  # cards that are not shown (set_shown)
         self.cols = 0
+        self.one_row = None  # card -> the width it needs to go with all the others in one row (None: min_width)
 
     def add(self, w):
         if w.parentWidget() is not self:
@@ -176,6 +177,10 @@ class CardGrid(QWidget):
         sp = self.grid.spacing()
         n = len(self.shown()) or 1
         fit = max(1, min(n, (max(0, width) + sp) // (self.min_width + sp)))
+        if fit == n > 2 and self.one_row is not None:
+            # all in one row only when none is cramped in it (a title in two lines, a word alone): else two rows
+            if max(self.one_row(w) for w in self.shown()) > (width - sp * (n - 1)) // n:
+                fit = n - 1
         rows = -(-n // fit)
         return -(-n // rows)
 

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QAccessibleWidget, QFrame, QGridLayout, QHBoxLayo
 
 from .. import APP_ID, backend, flatpak, host, langcheck, websources
 from ..i18n import _, ngettext
+from ..question import enter_never, enter_presses
 from ..style import GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
@@ -184,6 +185,7 @@ class PlaceCard(CardButton, QFrame):
         self.small = muted("…", self)
         self.small.setWordWrap(True)
         v.addWidget(self.small)
+        v.addStretch(1)  # (the cards are as tall as the tallest: the room left goes under the words, in all of them)
         self.setToolTip(_("Opens {place} (Alt+{n})").format(place=title, n=alt))
         self.setAccessibleDescription(self.toolTip())
 
@@ -344,6 +346,10 @@ class HomePage(Page):
         self.b_look.hide()
         for b in (self.run_btn, self.b_look, self.b_online, self.b_disk, self.b_repo):
             self.sugg.addWidget(b)
+        # Enter as on the places of the top row: it presses what only looks, opens or goes; the one that updates
+        # says that Space chooses it
+        enter_presses(self.b_look, self.b_online, self.b_disk, self.b_repo)
+        enter_never(self.run_btn)
         lay.addWidget(sugg)
         lay.addSpacing(10)
 

@@ -32,6 +32,7 @@ from ..tasks import run_async
 from ..terminal import BG, FG
 from ..txqueue import Action, is_file_target
 from ..ui import CappedLabel, Card, FlowLayout, PAGE_MARGINS, Page, button, heading, mono
+from ..wheelguard import guard as wheel_guard
 
 TOGGLE = "__all__"  # the "All commands" row of the list
 
@@ -353,6 +354,7 @@ class ExpertPage(Page):
         self.line.setFont(mono())
         self.line.setStyleSheet(f"QLineEdit {{ {DARK_STYLE} }}")
         self.line.setPlaceholderText("zypper se vlc")
+        self.line.setAccessibleName(_("Or type it:").rstrip(" :\u00a0\u202f"))
         self.line.setClearButtonEnabled(True)
         self.line.returnPressed.connect(self.run_typed)  # a change still asks first, and there Enter is "Not yet"
         self.line.textChanged.connect(lambda _t: self._line_edited())  # also ↑ and ↓, which write it
@@ -428,6 +430,7 @@ class ExpertPage(Page):
             if self.catalog is not None:
                 return  # keep the commands already shown
             self.list.clear()
+            self.list.setWordWrap(True)  # (the only row: whole, in two lines, where it was cut with "…")
             it = QListWidgetItem(_("It could not be read."))
             it.setFlags(Qt.ItemFlag.NoItemFlags)
             self.list.addItem(it)
@@ -439,6 +442,7 @@ class ExpertPage(Page):
         name = self.cmd.name if self.cmd else "install"
         self.cmd = None  # the form is made again with the new zypper's options
         self.catalog = catalog
+        self.list.setWordWrap(False)
         self._fill_list()
         self.select(name)
         self._line_note()
@@ -603,6 +607,7 @@ class ExpertPage(Page):
             self.arg_edit = QLineEdit()
             self.arg_edit.setFont(mono())
             self.arg_edit.setPlaceholderText(cmd.args)
+            self.arg_edit.setAccessibleName(arg_label(cmd.args_kind))
             self.arg_edit.setClearButtonEnabled(True)
             self.arg_edit.textChanged.connect(self._refresh_command)
             v.addWidget(self.arg_edit)
@@ -617,6 +622,9 @@ class ExpertPage(Page):
             v.addSpacing(4)
             v.addWidget(_bold(_("From the repository")))
             self.repo_combo = QComboBox()
+            # the wheel scrolls the form: in passing it left "--from" a repository in the command
+            wheel_guard(self.repo_combo)
+            self.repo_combo.setAccessibleName(_("From the repository"))
             # as wide as the form, not as the longest repository name (it made the form wider than the column)
             self.repo_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             self.repo_combo.setMinimumContentsLength(12)
@@ -697,10 +705,12 @@ class ExpertPage(Page):
                 field.addItems(o.choices)
                 field.lineEdit().setPlaceholderText(o.value)
                 field.currentTextChanged.connect(self._refresh_command)
+                wheel_guard(field)
             else:
                 field = QLineEdit()
                 field.setPlaceholderText(o.value)
                 field.textChanged.connect(self._refresh_command)
+            field.setAccessibleName(f"{o.label} {o.value}".strip())
             field.setMinimumWidth(160)
             field.setMaximumWidth(340)
             h.addWidget(field, 1)

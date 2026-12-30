@@ -160,6 +160,12 @@ class StepTile(QFrame):
         v.addWidget(self.cmd)
         self._look()
 
+    def one_line(self):
+        """The width at which the title takes one line."""
+        m = self.layout().contentsMargins()
+        sw = self.switch.sizeHint().width() + 7 if self.switch is not None else 0
+        return m.left() + 20 + 7 + self.title.fontMetrics().horizontalAdvance(self.title.text()) + 2 + sw + m.right()
+
     def _look(self, *_a):
         off = self.switch is not None and not self.switch.isChecked()
         self.setStyleSheet(TILE_STYLE.format(line="dashed" if self.dotted else "solid",
@@ -193,6 +199,7 @@ class RoutineCard(Card):
         self.lay.addLayout(head)
 
         self.tiles = CardGrid(min_width=168, spacing=8, parent=self, top=False)
+        self.tiles.one_row = StepTile.one_line
         self.lay.addWidget(self.tiles)
         self.error = QLabel(self)
         self.error.setWordWrap(True)

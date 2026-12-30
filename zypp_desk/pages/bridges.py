@@ -151,9 +151,10 @@ def commands_for(plan, program_action, settings):
     return [_("Zypp Desk writes {file} (as you, without rpmbuild)").format(file=home_short(path)), *zyp]
 
 
-def ask_bridge(parent, plan, info, program_action, settings, folder, warnings=(), now=False):
+def ask_bridge(parent, plan, info, program_action, settings, folder, warnings=(), now=False, alone=False):
     """The question before making a bridge. True when the answer is "Create the bridge and prepare both" (now: an update
-    is what asks, and it installs both at once).
+    is what asks, and it installs both at once). alone: it comes after a download, not after a button
+    (question.comes_alone).
     warnings: what else to know about the file (not signed, older than yours), said here instead of in a
     question of its own."""
     system, short = system_words(plan)
@@ -186,14 +187,14 @@ def ask_bridge(parent, plan, info, program_action, settings, folder, warnings=()
                       "press “Do it now…”."),
         warning="\n\n".join(warnings) or None,
         commands_=commands_for(plan, program_action, settings), password=False, width=780, help_topic="web",
-        buttons=[("no", _("Not yet"), False), ("yes", yes, True)] if now else queue_buttons(yes))
+        buttons=[("no", _("Not yet"), False), ("yes", yes, True)] if now else queue_buttons(yes), alone=alone)
     return answer == "yes"
 
 
-def ask_unmapped(parent, plan, info, warnings=()):
+def ask_unmapped(parent, plan, info, warnings=(), alone=False):
     """A program from the web that asks for things openSUSE has under no name Zypp Desk knows: say which, and
     let you decide whether it is prepared anyway (zypper will say it cannot install it). No bridge.
-    warnings: what else to know about the file (not signed…)."""
+    warnings: what else to know about the file (not signed…). alone: as in ask_bridge."""
     rows = "\n".join("• {req}: {why}".format(req=r, why=why) for r, why in plan["unmapped"])
     system = system_words(plan)[0]
     made_for = _("made for {system}").format(system=system) if system else _("made for another system")
@@ -208,7 +209,7 @@ def ask_unmapped(parent, plan, info, warnings=()):
         means=_("zypper will not be able to install it as it is. A bridge package cannot help here: openSUSE has "
                 "these things under no name Zypp Desk knows. Look for a version of the program made for openSUSE."),
         warning="\n\n".join(warnings) or None, password=False, width=720, help_topic="web",
-        buttons=queue_buttons(_("Prepare it anyway")))
+        buttons=queue_buttons(_("Prepare it anyway")), alone=alone)
     return answer == "yes"
 
 
@@ -255,9 +256,11 @@ class BridgesBox(QFrame):
         self.state = muted("", self)
         top.addWidget(self.state, 1)
         v.addLayout(top)
-        v.addWidget(muted(_("Zypp Desk made them so that programs made for Fedora could be installed: each one tells "
-                            "zypper that a Fedora name is met by what openSUSE calls it. Zypp Desk checks them each "
-                            "time you open this page."), self))
+        intro = muted(_("Zypp Desk made them so that programs made for Fedora could be installed: each one tells "
+                        "zypper that a Fedora name is met by what openSUSE calls it. Zypp Desk checks them each "
+                        "time you open this page."), self)
+        intro.setMaximumWidth(800)  # short lines, as in Settings
+        v.addWidget(intro)
         self.rows = QWidget(self)
         self.rows_lay = QVBoxLayout(self.rows)
         self.rows_lay.setContentsMargins(0, 0, 0, 0)
