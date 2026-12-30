@@ -559,7 +559,8 @@ def unused_after_update(names, settings=None, args=(), vendor_change=False, auto
         vendor_change = True
     elif "--no-allow-vendor-change" in args:
         vendor_change = False
-    no_rec = "--no-recommends" in args
+    from .forecast import no_recommends  # (it imports this module)
+    no_rec = no_recommends(args)
     if pool is None:
         pool = update_pool(solv)
     pool, system = pool

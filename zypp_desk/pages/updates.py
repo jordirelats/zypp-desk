@@ -351,7 +351,7 @@ def _copy(st):
     new = Step(st.program, list(st.args), cond=st.cond, root=st.root, lang=st.lang, capture=st.capture,
                strict=st.strict, shown=st.shown)
     for attr in ("band_title", "band_cmd", "extra", "phase", "trust", "optional", "notice_name", "part", "web_keep", "holds",
-                 "releases", "option", "with_next", "idle", "cond_alone"):
+                 "releases", "option", "with_next", "idle", "cond_alone", "keep_auto"):
         if hasattr(st, attr):
             setattr(new, attr, getattr(st, attr))
     return new
@@ -411,6 +411,7 @@ def part_steps(plan, opts):
                                  count).format(i=i, n=n, count=_n(count))
         st.band_cmd = " ".join(["zypper", *head, "…"])
         st.phase, st.part = workstrip.part_phase(i, n), (i, n)
+        st.keep_auto = True  # (named one by one: what came in as a dependency stays so)
         out.append(st)
     return out
 

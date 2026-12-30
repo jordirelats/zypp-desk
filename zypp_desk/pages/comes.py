@@ -93,6 +93,12 @@ class ComesWith(QWidget):
             n = plan._count(p)
             if n:
                 out.append(plan._folded(plan._show_packages(n), _("▾ Hide the packages"), plan._listing(facts, [])))
+            stuck = facts.get("stuck") or []
+            if stuck:
+                out.append(plan._note(ngettext(
+                    "{names} cannot be updated on its own: it goes with the next whole update.",
+                    "{names} cannot be updated on their own: they go with the next whole update.",
+                    len(stuck)).format(names=plan.names_text([dict(name=x) for x in stuck]))))
             if facts.get("missing"):
                 out.append(plan._note(ngettext("Not counted: {names}. It is in no list of this computer.",
                                                "Not counted: {names}. They are in no list of this computer.",
@@ -147,8 +153,8 @@ def sentence(facts):
     """'16 packages in all: zoom and 15 that it needs.'"""
     names = moved(facts)
     asked = [x for x in facts.get("asked") or [] if x in names]
-    if not names:
-        return _("They are already on this computer and up to date.")
+    if not names:  # (what cannot be updated on its own has its own note)
+        return "" if facts.get("stuck") else _("They are already on this computer and up to date.")
     more = len(names) - len(asked)
     if not asked:
         return ""

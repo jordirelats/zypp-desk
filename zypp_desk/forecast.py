@@ -130,8 +130,16 @@ def _flags(solv, solver, kind, args):
     vendor = on("allow-vendor-change", _vendor_change(dup))
     solver.set_flag(S.SOLVER_FLAG_ALLOW_VENDORCHANGE, int(vendor))
     solver.set_flag(S.SOLVER_FLAG_DUP_ALLOW_VENDORCHANGE, int(vendor))
-    solver.set_flag(S.SOLVER_FLAG_IGNORE_RECOMMENDED, int("--no-recommends" in args))
+    solver.set_flag(S.SOLVER_FLAG_IGNORE_RECOMMENDED, int(no_recommends(args)))
     solver.set_flag(S.SOLVER_FLAG_ALLOW_UNINSTALL, int(kind == "remove"))
+
+
+def no_recommends(args):
+    """Whether zypper leaves the recommended packages out: the option of the command, or zypp.conf's own word
+    (solver.onlyRequires) when the command says neither."""
+    if "--no-recommends" in args:
+        return True
+    return "--recommends" not in args and yes_or_no("solver.onlyRequires", False)
 
 
 def yes_or_no(key, default):
@@ -305,6 +313,8 @@ def child(ask, solv, pool=None):
     asked = missing = ()
     if ask["kind"] == "queue":
         ask["jobs"], asked, missing = _asked(solv, pool, more, _more_repos(solv, pool, more))
+        ask["asked"] = list(asked)
+        ask["updates"] = [j["name"] for j in more.get("jobs") or [] if j["do"] == "update" and not j.get("file")]
     if ask["kind"] != "remove":  # (it is about what a program brings with it)
         _languages(solv, pool)
     own = set(ask["promised"]) | set(ask.get("held") or [])  # locks of Zypp Desk, only for an update that did not end
@@ -431,9 +441,10 @@ def _read(solv, pool, system, ask, locks, tr, seen, drops=()):
     removed = [[n, x.evr] for n, olds in gone.items() if n not in names for x in olds]
     moved = {c[0] for c in changed} | {x[0] for x in new}
     stuck = []
-    if ask["kind"] == "update":
+    if ask["kind"] in ("update", "queue"):
         have = {s.name for s in system.solvables}
-        stuck = [n for n in ask["names"] if n not in moved and n in have]
+        wanted = ask["names"] if ask["kind"] == "update" else _newer(pool, system, ask.get("updates") or ())
+        stuck = [n for n in wanted if n not in moved and n in have]
     more = {}
     if ask["kind"] == "remove":
         again = pool.Solver()
@@ -450,7 +461,9 @@ def _read(solv, pool, system, ask, locks, tr, seen, drops=()):
     clean, clean_now = [], []
     if ask["clean"] and ask["kind"] in CLEANS:
         after = kept + incoming
-        auto = unneeded.autoinstalled() | set(ask["auto_deps"]) | set(ask["promised"]) | {x[0] for x in new}
+        # (what comes in is a dependency, but not what you asked for by name: that is yours from then on)
+        auto = unneeded.autoinstalled() | set(ask["auto_deps"]) | set(ask["promised"]) | \
+            ({x[0] for x in new} - set(ask.get("asked") or ()))
         clean = [[s.name, s.evr] for s in unneeded.left_over(solv, pool, after, auto, locks, seen)]
         if clean:  # the same, of the computer as it is now, without the old libraries zypper never counts: believable()
             there = [s for s in system.solvables if package(s)]
@@ -460,6 +473,19 @@ def _read(solv, pool, system, ask, locks, tr, seen, drops=()):
                 clean=sorted(clean), clean_now=clean_now, stuck=stuck, download=sum(_to_download(solv, s) for s in incoming),
                 disk=1024 * int(tr.calc_installsizechange()), kernel=kernel, restart=bool(restart or kernel),
                 lists=backend.repos_refreshed_at() or 0, **more)
+
+
+def _newer(pool, system, names):
+    """Of these names, the ones some list has a newer version of than the one installed."""
+    mine = {}
+    for s in system.solvables:
+        if s.name in names:
+            mine.setdefault(s.name, []).append(s)
+    out = set()
+    for s in pool.solvables_iter():
+        if s.name in mine and s.repo is not pool.installed and all(s.evrcmp(x) > 0 for x in mine[s.name]):
+            out.add(s.name)
+    return [n for n in names if n in out]
 
 
 def _to_download(solv, s):
