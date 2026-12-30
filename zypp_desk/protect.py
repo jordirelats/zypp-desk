@@ -27,7 +27,7 @@ def key(kind, ident):
 
 
 def protected(settings):
-    return set(settings.get("protected_apps") or [])
+    return {x for x in settings.get("protected_apps") or [] if isinstance(x, str)}
 
 
 def is_protected(settings, kind, ident):

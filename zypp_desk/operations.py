@@ -229,7 +229,9 @@ def load_all():
             op = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if isinstance(op, dict) and "id" in op:
+        # (a file of another shape, written by hand or cut short, is left out: the pages count on these fields)
+        if isinstance(op, dict) and "id" in op and isinstance(op.get("time"), (int, float)) \
+                and not isinstance(op.get("time"), bool) and 0 <= op["time"] < 1e11:
             out.append(op)
     return out
 
@@ -238,6 +240,8 @@ def mark_undone(op_id, undo_id):
     f = folder() / f"{op_id}.json"
     try:
         op = json.loads(f.read_text(encoding="utf-8"))
+        if not isinstance(op, dict):
+            return
         op["undone_by"] = undo_id
         tmp = f.with_name(f".{op_id}.tmp")
         tmp.write_text(json.dumps(op, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -77,9 +77,34 @@ def _path():
 def load():
     try:
         data = json.loads(_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError:
         return []
-    return [s for s in data if isinstance(s, dict) and s.get("package")]
+    except ValueError:
+        data = None
+    if not isinstance(data, list):
+        _keep_bad()
+        return []
+    return [s for s in data if _well_formed(s)]
+
+
+_TEXTS = ("package", "type", "folder", "repo", "url", "page", "pattern", "tag_prefix", "note", "signer")
+
+
+def _well_formed(s):
+    """A source as this file writes them: a package name, and text where text goes (a file written by hand, or by
+    something else, with a number or a list there would stop the pages that read it)."""
+    return (isinstance(s, dict) and isinstance(s.get("package"), str) and s["package"]
+            and all(isinstance(s[k], str) for k in _TEXTS if s.get(k) is not None))
+
+
+def _keep_bad():
+    """The file cannot be read as a list of sources: a copy is kept beside it (the next save writes a new one)."""
+    try:
+        kept = _path().with_name("web-sources.json.bad")
+        shutil.copyfile(_path(), kept)
+        os.chmod(kept, 0o600)
+    except OSError:
+        pass
 
 
 def save(sources):
@@ -730,9 +755,14 @@ def _download(source, found, folder, final, part, progress, stop=None, key=""):
     with _request(found["url"]) as r, open(part, "wb") as out:
         sent = int(r.headers.get("Content-Length") or 0)
         total = sent or int(found.get("size") or 0)
+        # what has arrived, as it arrives (read1): on a very slow line a full read() of 64 KiB takes a minute, and
+        # "Stop now" would wait for it
+        read = getattr(r, "read1", r.read)
         while True:
+            if stop is not None and stop.is_set():
+                raise Stopped
             try:
-                chunk = r.read(1 << 16)
+                chunk = read(1 << 16)
             except http.client.IncompleteRead as e:
                 raise _cut_short() from e
             if stop is not None and stop.is_set():

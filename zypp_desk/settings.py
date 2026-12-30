@@ -134,8 +134,13 @@ class Settings(dict):
         # a temp name of its own: the window and the tray may save at the same moment
         fd, tmp = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=p.parent)
         try:
+            text = json.dumps(self, indent=2, ensure_ascii=False)
+            try:
+                text.encode("utf-8")
+            except UnicodeEncodeError:  # (a name with a byte that is no text: written with escapes, not lost)
+                text = json.dumps(self, indent=2)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write(json.dumps(self, indent=2, ensure_ascii=False))
+                f.write(text)
             os.chmod(tmp, 0o600)  # it names the other computers
             os.replace(tmp, p)
             self._seen = copy.deepcopy(dict(self))
