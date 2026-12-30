@@ -16,6 +16,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout
 
 from .. import distro, routine
+from .. import settings as settings_mod
 from ..focuskeep import keep
 from ..i18n import _
 from ..style import RED
@@ -267,7 +268,7 @@ class RoutineCard(Card):
 
     # ------------------------------------------------------------------ showing it
     def text(self):
-        return routine.effective(self.ctx.settings.get("routine") or "")
+        return routine.effective(settings_mod.routine_here(self.ctx.settings))
 
     @staticmethod
     def _quietly(sw, on):
@@ -370,7 +371,7 @@ class RoutineCard(Card):
         if text is None:
             self.refresh()
             return
-        self.ctx.settings["routine"] = text.strip()
+        settings_mod.set_routine_here(self.ctx.settings, text.strip())
         self.ctx.settings.save()
         self._tell()
 
@@ -406,7 +407,7 @@ class RoutineCard(Card):
         the editor offers it (off)."""
         new = with_option(self.text(), "no-recommends", not on)
         if new is not None and new != self.text():
-            self.ctx.settings["routine"] = new.strip()
+            settings_mod.set_routine_here(self.ctx.settings, new.strip())
             self.ctx.settings.save()
             self._tell()
 
@@ -417,7 +418,7 @@ class RoutineCard(Card):
                                   clean=bool(self.ctx.settings.get("clean_unneeded", True)))
         try:
             if dlg.exec():
-                self.ctx.settings["routine"] = dlg.text()
+                settings_mod.set_routine_here(self.ctx.settings, dlg.text())
                 self.ctx.settings["clean_unneeded"] = dlg.clean_checked()
                 self.ctx.settings.save()
                 self._tell()

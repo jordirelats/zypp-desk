@@ -794,8 +794,9 @@ def _flatpak_here():
 
 def _routine_text(ctx):
     from . import routine
+    from .settings import routine_here
     settings = getattr(ctx, "settings", {}) or {}
-    return str(routine.effective(settings.get("routine") or "") or "")
+    return str(routine.effective(routine_here(settings)) or "")
 
 
 def _available(ctx, tid, act):

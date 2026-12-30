@@ -65,6 +65,9 @@ DEFAULTS = {
     "admin_session": "window",
     # the computers you connected to (remote.py)
     "remote_computers": [],
+    # the routine of each other computer this one looks after, {"user@computer": text} (routine_here): a Leap there
+    # and a Tumbleweed here do not share one
+    "routines_there": {},
     # the folder where "Download…" of a package card last saved a file
     "download_folder": "",
     # before a download (the routine, "Update in parts", Apply), test the mirrors of the openSUSE repositories and
@@ -95,6 +98,8 @@ class Settings(dict):
         super().__init__(copy.deepcopy(DEFAULTS))  # lists in DEFAULTS are never shared
         self.kept_as = None  # the file could not be read: where it is kept (the next save() writes a new one)
         self._seen = copy.deepcopy(dict(self))  # as the file had it when it was last read or written (see save)
+        self.unsaved = None  # why the last save() failed (a full disk, a folder that cannot be written), or None
+        self.on_unsaved = None  # called with that reason the first time a save fails (the window says it)
         try:
             read = json.loads(_path().read_text(encoding="utf-8"))
         except OSError:
@@ -128,6 +133,24 @@ class Settings(dict):
                 self[k] = v
 
     def save(self):
+        """Write the file. True when it is written. When it cannot be (a full disk, a folder with no permission), it
+        does not raise: most callers are switches, and the change stays for this window. The reason is in .unsaved,
+        and on_unsaved is told once, until a save works again."""
+        try:
+            self._write()
+        except OSError as e:
+            first = self.unsaved is None
+            self.unsaved = e.strerror or str(e)
+            if first and self.on_unsaved is not None:
+                try:
+                    self.on_unsaved(self.unsaved)
+                except Exception:  # noqa: BLE001 (telling it must never break the change that was being made)
+                    pass
+            return False
+        self.unsaved = None
+        return True
+
+    def _write(self):
         p = _path()
         p.parent.mkdir(parents=True, exist_ok=True)
         self._take_others()
@@ -159,3 +182,29 @@ def temp_locks_here(settings):
     here = (host.target() or {}).get("dest") or ""
     return [r for r in (settings or {}).get("temp_locks") or []
             if isinstance(r, dict) and (r.get("host") or "") == here]
+
+
+def routine_here(settings):
+    """The saved routine of the computer this window looks after: this computer's own ("routine"), or the one kept for
+    the other computer; one that has none yet starts with the usual routine, which routine.effective() turns into
+    Leap's on a Leap."""
+    from . import host
+    dest = (host.target() or {}).get("dest") or ""
+    if not dest:
+        return (settings or {}).get("routine") or ""
+    there = (settings or {}).get("routines_there")
+    text = there.get(dest) if isinstance(there, dict) else None
+    return text if isinstance(text, str) and text.strip() else DEFAULT_ROUTINE
+
+
+def set_routine_here(settings, text):
+    """Keep the routine of the computer this window looks after (see routine_here); save() is the caller's."""
+    from . import host
+    dest = (host.target() or {}).get("dest") or ""
+    if not dest:
+        settings["routine"] = text
+        return
+    there = settings.get("routines_there")
+    there = dict(there) if isinstance(there, dict) else {}
+    there[dest] = text
+    settings["routines_there"] = there

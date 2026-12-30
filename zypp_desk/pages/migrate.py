@@ -828,7 +828,8 @@ class ImportDialog(question.Question):
                            "security fix."),
                          [lk["target"] + (f"  ({lk['repo']})" if lk["repo"] else "") for lk in p["locks"]], False))
         if p["routine"]:  # checked in _planned
-            now = self.ctx.settings.get("routine") or ""
+            from ..settings import routine_here
+            now = routine_here(self.ctx.settings)
             rows.append(("routine", _("Use the routine of the other computer"),
                          _("“Update everything” runs it as administrator."),
                          [_("Now: {text}").format(text=now), _("New: {text}").format(text=p["routine"])], False))
@@ -925,7 +926,8 @@ class ImportDialog(question.Question):
         settings = ctx.settings
         changed = False
         if "routine" in change and p["routine"]:
-            settings["routine"] = p["routine"]
+            from ..settings import set_routine_here
+            set_routine_here(settings, p["routine"])
             changed = True
         if "protected" in change and p["protected"]:
             settings["protected_apps"] = sorted(set(settings.get("protected_apps") or []) | set(p["protected"]))

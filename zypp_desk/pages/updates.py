@@ -33,6 +33,7 @@ from ..wheelguard import guard as wheel_guard
 from .. import (adminsession, appicons, asking, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast,
                 heaps, host, mirrors, problemgroups, question, repostate, retired, routine, unanswered, unneeded,
                 updatejob, webkeep, websources, zyppconf)
+from .. import settings as settings_mod
 from ..i18n import _, dots, ngettext, pgettext
 from ..txqueue import Action
 from ..runner import PKEXEC_CANCELLED, Step, helper_version
@@ -738,11 +739,13 @@ def routine_question(parent, info, usual, parts, cleaning, system=None):
 # ------------------------------------------------------------------ a new Leap version
 def move_facts(found, settings=None):
     """What the question about moving to a new Leap needs (in a thread: files, rpm, statvfs): dict(fixed
-    (distro.repos_fixed_to: repositories that would stay on the old version), helper (the installed helper's
+    (distro.repos_fixed_to: repositories that would stay on the old version), missing (distro.repos_missing_in:
+    repositories that do not exist for the new version, and that the move disables first), helper (the installed helper's
     version), power (power_state()), snapshots (snapper takes one before), keep (retired.installed_risk: programs of
     yours that openSUSE has retired by name, looked at again with the lists of the new version))."""
-    facts = dict(fixed=[], helper=None, power=(None, None), snapshots=False, keep=[])
-    for key, fn in (("fixed", lambda: distro.repos_fixed_to(found["current"])), ("helper", helper_version),
+    facts = dict(fixed=[], missing=[], helper=None, power=(None, None), snapshots=False, keep=[])
+    for key, fn in (("fixed", lambda: distro.repos_fixed_to(found["current"])),
+                    ("missing", lambda: distro.repos_missing_in(found["version"])), ("helper", helper_version),
                     ("power", power_state), ("snapshots", diskspace.snapshots_in_use),
                     ("keep", lambda: retired.installed_risk(settings))):
         try:
@@ -758,7 +761,8 @@ def move_question(parent, found, facts):
     exec() gives 'move' or 'no' (Enter) or None. The yes button stays disabled while the installed helper does not
     let zypper run with --releasever (distro.helper_takes_releasever)."""
     new, old = found["version"], found["current"]
-    steps = distro.move_steps(new)
+    missing = facts.get("missing") or []
+    steps = distro.move_steps(new, [alias for alias, _name, _url in missing])
     items = [
         question.item("distributor-logo-opensuse|system-software-update",
                       _("openSUSE Leap {version}, a new version of Leap").format(version=new),
@@ -797,7 +801,19 @@ def move_question(parent, found, facts):
                      "zypper only changes $releasever in an address, so they would stay on Leap {old}. Change "
                      "their addresses to use $releasever, or disable them, before you move.", len(fixed)).format(
                 old=old), more=names))
-    else:
+    if missing:
+        items.append(question.item(
+            "dialog-warning",
+            ngettext("{n} repository does not exist for Leap {new}", "{n} repositories do not exist for Leap {new}",
+                     len(missing)).format(n=_n(len(missing)), new=new),
+            ngettext("With it enabled, zypper would stop before changing anything, so the move disables it first "
+                     "(the first command below). What it gave may be in the other repositories of Leap {new}, or "
+                     "come later: look at Sources afterwards.",
+                     "With them enabled, zypper would stop before changing anything, so the move disables them first "
+                     "(the first command below). What they gave may be in the other repositories of Leap {new}, or "
+                     "come later: look at Sources afterwards.", len(missing)).format(new=new),
+            more=[f"{name} ({url})" for _alias, name, url in missing]))
+    if not fixed and not missing:
         items.append(question.item(
             "dialog-ok|checkbox", _("Your repositories follow the version"),
             _("Their addresses use $releasever (or no version at all), so zypper moves them to Leap {new} "
@@ -1372,7 +1388,7 @@ class UpdatesPage(Page):
     # ------------------------------------------------ the openSUSE (distro.py)
     def routine_text(self):
         """The routine as it runs: the saved one; on Leap the usual one is Leap's (routine.effective)."""
-        return routine.effective(self.ctx.settings["routine"])
+        return routine.effective(settings_mod.routine_here(self.ctx.settings))
 
     def _distro_read(self, info, err):
         if err or not info:
@@ -1451,18 +1467,26 @@ class UpdatesPage(Page):
             return
         new = found["version"]
         self._routine_say("")
-        steps = distro.move_steps(new)  # a dup too: what is yours stays when the new Leap has retired its name
+        # a dup too: what is yours stays when the new Leap has retired its name
+        disabled = [alias for alias, _name, _url in facts.get("missing") or []]
+        steps = distro.move_steps(new, disabled)
         steps = self._with_lock(steps, None, [x[0] for x in facts.get("keep") or []], steps[-1].args)
-        self.ctx.run(steps, _("Move to Leap {version}").format(version=new), on_done=lambda ok: self._moved(new, ok))
+        self.ctx.run(steps, _("Move to Leap {version}").format(version=new),
+                     on_done=lambda ok: self._moved(new, ok, disabled))
 
-    def _moved(self, new, ok):
+    def _moved(self, new, ok, disabled=()):
         if ok:
             self._routine_say(_("The move to Leap {version} finished. Restart the computer to start it.").format(
                 version=new))
         else:
-            self._routine_say(_("The move to Leap {version} stopped: look at the terminal. If it stopped after the "
-                                "first command, refresh the repositories before you update as usual.").format(
-                version=new))
+            text = _("The move to Leap {version} stopped: look at the terminal. If it stopped after the "
+                     "first command, refresh the repositories before you update as usual.").format(version=new)
+            if disabled:
+                text += " " + ngettext(
+                    "If you stay on the Leap you have, enable {names} again in Sources: the move had disabled it.",
+                    "If you stay on the Leap you have, enable {names} again in Sources: the move had disabled them.",
+                    len(disabled)).format(names=join_list(list(disabled)))
+            self._routine_say(text)
         QTimer.singleShot(0, self._unlock_left if ok else lambda: self._unlock_kept(unneeded.held(self.ctx.settings)))
         distro.reset()  # /etc/os-release says the new version now
         self._leap_asked = False
@@ -2612,7 +2636,7 @@ class UpdatesPage(Page):
         from .routine_editor import RoutineEditorDialog
         dlg = RoutineEditorDialog(self.routine_text(), self, clean=self._clean_wanted())
         if dlg.exec():
-            self.ctx.settings["routine"] = dlg.text()
+            settings_mod.set_routine_here(self.ctx.settings, dlg.text())
             self.ctx.settings["clean_unneeded"] = dlg.clean_checked()
             self.ctx.settings.save()
             self.show_routine()

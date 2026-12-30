@@ -691,7 +691,8 @@ def collect(settings=None, home=None):
     data["locales"] = requested_locales()
     data["zypp_conf"] = {k: zyppconf.normalize(k, v) for k, v in zyppconf.ours().items()
                          if zyppconf.validate(k, zyppconf.normalize(k, v))}
-    data["routine"] = settings.get("routine") or ""
+    from .settings import routine_here
+    data["routine"] = routine_here(settings)
     data["protected_apps"] = [p for p in settings.get("protected_apps") or [] if isinstance(p, str)]
     counts["locks"] = len(data["locks"])
     counts["locales"] = len(data["locales"])
@@ -1173,7 +1174,8 @@ def look_here(clean_data, settings=None):
             except (ValueError, OSError, subprocess.SubprocessError):
                 found = []
             r["key_fprs"] = [x["fpr"] for x in found if not x.get("revoked")]
-    here["routine"] = settings.get("routine") or ""
+    from .settings import routine_here
+    here["routine"] = routine_here(settings)
     here["protected_apps"] = list(settings.get("protected_apps") or [])
     return here
 

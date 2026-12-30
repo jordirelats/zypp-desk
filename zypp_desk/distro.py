@@ -236,12 +236,19 @@ def repos_fixed_to(old_version, repos_d=REPOS_D):
     for the old version. Read on the computer this window looks after (the files are readable by everyone)."""
     if not VERSION_RE.fullmatch(old_version or ""):
         return []
+    written = re.compile(r"(?<![0-9.])" + re.escape(old_version) + r"(?![0-9])")
+    return [(alias, name, url) for alias, name, url, _kind in _enabled_repos(repos_d)
+            if "releasever" not in url and written.search(url)]
+
+
+def _enabled_repos(repos_d=REPOS_D):
+    """[(alias, name, address, "baseurl" | "mirrorlist" | "metalink")] of the enabled repositories, as their files
+    say them (with $releasever still written). Read on the computer this window looks after."""
     try:
         files = sorted(os.path.join(repos_d, f) for f in host.listdir(repos_d) if f.endswith(".repo"))
         texts = host.read_many(files)  # in one go (on another computer, one call)
     except OSError:
         return []
-    written = re.compile(r"(?<![0-9.])" + re.escape(old_version) + r"(?![0-9])")
     out = []
     for path in files:
         data = texts.get(path)
@@ -256,10 +263,65 @@ def repos_fixed_to(old_version, repos_d=REPOS_D):
                     fields[k.strip().lower()] = v.strip()
             if fields.get("enabled", "1").lower() not in ("1", "yes", "true", "on"):
                 continue
-            url = fields.get("baseurl") or fields.get("mirrorlist") or fields.get("metalink") or ""
-            if url and "releasever" not in url and written.search(url):
-                out.append((alias.strip(), fields.get("name") or alias.strip(), url))
+            kind_ = next((k for k in ("baseurl", "mirrorlist", "metalink") if fields.get(k)), "")
+            if kind_:
+                out.append((alias.strip(), fields.get("name") or alias.strip(), fields[kind_], kind_))
     return out
+
+
+def at_version(url, version, arch="x86_64"):
+    """A repository's address as zypper --releasever=version reads it."""
+    major, _dot, minor = version.partition(".")
+    for var, val in (("releasever_major", major), ("releasever_minor", minor), ("releasever", version),
+                     ("basearch", arch), ("arch", arch)):
+        url = url.replace("${" + var + "}", val).replace("$" + var, val)
+    return url
+
+
+def _not_found(url, timeout=10):
+    """True when the server says that this repository does not exist (404 or 410 for its repodata/repomd.xml). No
+    answer, or any other answer: False, because nobody knows."""
+    import urllib.error
+    import urllib.request
+    target = url.rstrip("/") + "/repodata/repomd.xml"
+    if not target.lower().startswith(("http://", "https://")):
+        return False
+    for method in ("HEAD", "GET"):
+        req = urllib.request.Request(target, method=method, headers={"User-Agent": "zypp-desk"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                r.read(1)
+            return False
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410):
+                return True
+            if method == "HEAD" and e.code in (400, 403, 405, 406, 501):
+                continue  # (a server that only refuses HEAD)
+            return False
+        except (OSError, ValueError):
+            return False
+    return False
+
+
+def repos_missing_in(new_version, repos_d=REPOS_D, not_found=None):
+    """[(alias, name, the address for new_version)] of the enabled repositories that follow the version ($releasever in
+    a baseurl) and that do not exist for new_version: with one of them enabled, zypper's refresh fails and the dup
+    after it refuses to start (Leap 16 has no update repositories of its own, for example). Network, a few at a time;
+    in a thread."""
+    if not VERSION_RE.fullmatch(new_version or ""):
+        return []
+    try:
+        arch = host.machine() or "x86_64"
+    except OSError:
+        arch = "x86_64"
+    asked = [(alias, name, at_version(url, new_version, arch)) for alias, name, url, kind_ in _enabled_repos(repos_d)
+             if kind_ == "baseurl" and "releasever" in url]
+    if not asked:
+        return []
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        gone = list(pool.map(not_found or _not_found, [url for _a, _n, url in asked]))
+    return [row for row, is_gone in zip(asked, gone) if is_gone]
 
 
 # The helper (zypp-desk-helper, the part that runs as root) accepts --releasever from this version on.
@@ -272,14 +334,16 @@ def helper_takes_releasever(helper_version):
     return bool(m) and tuple(int(x) for x in m.groups()) >= RELEASEVER_HELPER
 
 
-def move_steps(new_version):
+def move_steps(new_version, disable=()):
     """The two commands that move a Leap to new_version: the repositories read for it, then everything moved to it
     (downloaded whole first: if a download fails, nothing is installed), the second one only if the first worked.
-    -n: nobody can answer in the middle; with a decision to make, zypper stops without changing anything."""
+    -n: nobody can answer in the middle; with a decision to make, zypper stops without changing anything.
+    disable: the aliases of the repositories that do not exist for new_version (repos_missing_in), disabled first."""
     from .runner import Step
     if not VERSION_RE.fullmatch(new_version or ""):
         raise ValueError(f"not a Leap version: {new_version!r}")
     rv = f"--releasever={new_version}"
-    return [Step("zypper", [rv, "-n", "-v", "refresh"], cond="always"),
-            Step("zypper", [rv, "-n", "-v", "dup", "--download-in-advance", "--auto-agree-with-licenses"],
-                 cond="success")]
+    first = [Step("zypper", ["-n", "modifyrepo", "--disable", "--", *disable], cond="always")] if disable else []
+    return first + [Step("zypper", [rv, "-n", "-v", "refresh"], cond="success" if first else "always"),
+                    Step("zypper", [rv, "-n", "-v", "dup", "--download-in-advance", "--auto-agree-with-licenses"],
+                         cond="success")]

@@ -710,6 +710,7 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(400, self._warn_old_helper)
         if self.settings.kept_as:
             QTimer.singleShot(500, self._warn_lost_settings)
+        self.settings.on_unsaved = lambda why: QTimer.singleShot(0, lambda: self._warn_unsaved_settings(why))
 
     # ------------------------------------------------ navigation
     def go(self, key, run_routine=False, _nav=False):
@@ -2130,6 +2131,15 @@ class MainWindow(QMainWindow):
                                               "starts with the usual ones: look at Settings again, and at the programs you "
                                               "had protected. The damaged file is kept as {path}.")
                             .format(path=self.settings.kept_as))
+
+    def _warn_unsaved_settings(self, why):
+        """settings.json could not be written (a full disk, a folder with no permission): said once, because the
+        switch on the screen did change and the next window would start without it."""
+        from .settings import _path
+        QMessageBox.warning(self, APP_NAME, _("Zypp Desk could not save its settings ({error}). What you change now "
+                                              "works in this window, but it will be forgotten when you close it. "
+                                              "Check that the disk is not full and that you can write in {folder}.")
+                            .format(error=why, folder=str(_path().parent)))
 
     def _warn_old_helper(self):
         """The helper is from another version than this window (updated from the source, install.sh not run

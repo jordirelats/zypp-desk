@@ -205,7 +205,7 @@ class Switcher(QAbstractButton):
             menu.addSection(_("Other computers at home"))
             for c in known:
                 a = menu.addAction(icon("computer-laptop"), dots(c.get("name") or c["address"]))
-                a.setToolTip(remote.dest_of(c.get("user"), c["address"]))
+                a.setToolTip(remote.dest_of(c.get("user"), remote.with_port(c["address"], c.get("port"))))
                 a.triggered.connect(lambda _c=False, c=c: ConnectDialog.open(win, c))
         menu.addSeparator()
         a = menu.addAction(icon("list-add"), _("Another computer…"))
@@ -351,7 +351,8 @@ class ConnectDialog(question.Question):
         self.ways.addButton(c1.radio)
         self.ways.addButton(c2.radio)
         self.result_box = rv
-        self.probed = None  # (user, address, way-independent result)
+        self.probed = None  # (user, what the address field says, way-independent result)
+        self.copied = None  # (user, the field): your key was copied there in this question
         self.busy = False
         self.connect_after = False
         self._fill_addresses(computer)
@@ -372,12 +373,14 @@ class ConnectDialog(question.Question):
         for c in known:
             if c["address"] not in seen:
                 seen.add(c["address"])
-                self.addr.addItem(icon("computer-laptop"), c["address"], c.get("name") or "")
+                self.addr.addItem(icon("computer-laptop"), remote.with_port(c["address"], c.get("port")),
+                                  c.get("name") or "")
         for h in remote.ssh_config_hosts():
             if h not in seen:
                 seen.add(h)
                 self.addr.addItem(icon("network-server"), h, "")
-        self.addr.setCurrentText(computer.get("address") or (known[0]["address"] if known else ""))
+        first = computer if computer.get("address") else (known[0] if known else {})
+        self.addr.setCurrentText(remote.with_port(first.get("address") or "", first.get("port")))
 
     def _discovered(self, found, error):
         if error or not found:
@@ -391,8 +394,19 @@ class ConnectDialog(question.Question):
             self.addr.setEditText(current)
         self._changed()
 
-    def address(self):
+    def typed(self):
         return self.addr.currentText().strip()
+
+    def address(self):
+        """The computer, without the port that may be written after it (server.local:2222)."""
+        return remote.split_port(self.typed())[0]
+
+    def port(self):
+        """The SSH port: the one written after the address, else the one remembered for it; None is ssh's own."""
+        a, port = remote.split_port(self.typed())
+        if port:
+            return port
+        return next((c.get("port") for c in remote.known(self.win.settings) if c["address"] == a), None)
 
     def user_name(self):
         return self.user.text().strip()
@@ -402,9 +416,9 @@ class ConnectDialog(question.Question):
 
     def name(self):
         """How to call it: its own host name once tested, else what the list knows, else its address."""
-        if self.probed and self.probed[:2] == (self.user_name(), self.address()) and self.probed[2].get("name"):
+        if self.probed and self.probed[:2] == (self.user_name(), self.typed()) and self.probed[2].get("name"):
             return self.probed[2]["name"]
-        i = self.addr.findText(self.address())
+        i = self.addr.findText(self.typed())
         known = self.addr.itemData(i) if i >= 0 else ""
         return known or self.address().split(".")[0] or _("the other computer")
 
@@ -441,7 +455,7 @@ class ConnectDialog(question.Question):
         else:
             tip = _("Opens a window of this computer that works on {computer}. Nothing changes on either computer.")
         yes.setToolTip(tip.format(computer=name) if a else "")
-        tested = self.probed and self.probed[:2] == (u, a)
+        tested = self.probed and self.probed[:2] == (u, self.typed())
         if not tested and self.probed is not None and not self.busy:
             self._show_hint()
         elif tested:
@@ -454,7 +468,7 @@ class ConnectDialog(question.Question):
         self.buttons["yes"].setEnabled(ok and not self.busy and self._ready_or_untested())
 
     def _ready_or_untested(self):
-        tested = self.probed and self.probed[:2] == (self.user_name(), self.address())
+        tested = self.probed and self.probed[:2] == (self.user_name(), self.typed())
         return not tested or self._ready(self.probed[2])[0]
 
     # ------------------------------------------------------------ the result
@@ -545,6 +559,12 @@ class ConnectDialog(question.Question):
         if state == "new-host":
             scan = res.get("scan") or {}
             prints = scan.get("fingerprints") or []
+            if not prints and scan.get("through"):
+                self._set_result(_note("warn", None, _(
+                    "ssh reaches {address} through another computer (~/.ssh/config), and Zypp Desk cannot read its key "
+                    "from here. Connect to it once in a terminal (ssh {address}), accept its key there, and test the "
+                    "connection again.").format(address=a)))
+                return
             if not prints:
                 self._set_result(_note("error", None, _("{address} does not show its key: Zypp Desk does not connect "
                                                         "to it.").format(address=a)))
@@ -562,7 +582,19 @@ class ConnectDialog(question.Question):
             self._set_result(_note("error", _("The key of {computer} is not the one you knew").format(computer=name),
                                    _("Perhaps it was reinstalled; or someone pretends to be it. Zypp Desk does not "
                                      "connect. If you know why it changed, remove the old key in a terminal: "
-                                     "ssh-keygen -R {address}").format(address=a)))
+                                     "ssh-keygen -R {address}").format(address=res.get("known_as") or a)))
+            return
+        if state == "no-key" and self.copied == (self.user_name(), self.typed()):
+            # the key was copied and it still does not let you in: copying it again would change nothing
+            if remote.key_asks_password():
+                text = _("Your key is on {computer} now, but the key has a password of its own, and ssh cannot ask "
+                         "for it from this window. Open the key for this session in a terminal (ssh-add), and test "
+                         "the connection again.")
+            else:
+                text = _("Your key is on {computer} now, but it still does not let you in with the key alone. "
+                         "Perhaps it asks for a second step (a code), or it does not accept keys. Zypp Desk can only "
+                         "enter with a key and nothing else.")
+            self._set_result(_note("warn", None, text.format(computer=name)))
             return
         if state == "no-key":
             b = button(_("Copy your key there…"), "dialog-password", self._copy_key)
@@ -573,13 +605,17 @@ class ConnectDialog(question.Question):
             return
         texts = {
             "no-name": _("No computer called {address} was found. Check that it is on, and its name (for example "
-                         "ideapad.local)."),
+                         "laptop.local, or laptop.local:2222 when its SSH is not on the usual port)."),
             "no-ssh": _("{address} answers, but SSH is not running there. On it, turn SSH on (sudo systemctl enable "
                         "--now sshd) and open the SSH port in the firewall of the home network."),
             "unreachable": _("{address} does not answer. Check that it is on and on the same network."),
         }
         if state in texts:
-            self._set_result(_note("warn", None, texts[state].format(address=a)))
+            text = texts[state].format(address=a)
+            if state == "no-ssh" and not self.port():
+                text += " " + _("If its SSH is on another port, write it after the name: {address}:2222.").format(
+                    address=a)
+            self._set_result(_note("warn", None, text))
         else:
             self._set_result(_note("error", None, _("It could not connect: {error}").format(
                 error=res.get("message") or "?")))
@@ -590,7 +626,7 @@ class ConnectDialog(question.Question):
             self._test()
             return
         if key == "yes":
-            tested = self.probed and self.probed[:2] == (self.user_name(), self.address())
+            tested = self.probed and self.probed[:2] == (self.user_name(), self.typed())
             if not tested:
                 self.connect_after = True
                 self._test()
@@ -609,16 +645,16 @@ class ConnectDialog(question.Question):
         self.busy = True
         self._buttons()
         self._set_result(_small(_("Testing the connection with {address}…").format(address=a)))
-        port = next((c.get("port") for c in remote.known(self.win.settings) if c["address"] == a), None)
+        port, typed = self.port(), self.typed()
 
         def done(res, error):
             self.busy = False
             if error is not None:
                 res = {"state": "error", "message": str(error)}
-            self.probed = (u, a, res)
+            self.probed = (u, typed, res)
             self._changed()
             if self.connect_after and res.get("state") == "ok" and self._ready(res)[0] and \
-                    (u, a) == (self.user_name(), self.address()):
+                    (u, typed) == (self.user_name(), self.typed()):
                 self._connect()
             self.connect_after = False
         tasks.run_async(remote.probe, u, a, port, on_done=done)
@@ -636,7 +672,8 @@ class ConnectDialog(question.Question):
         cmds = []
         if remote.own_key() is None:
             cmds.append("ssh-keygen -t ed25519 -N \"\" -f ~/.ssh/id_ed25519")
-        cmds.append(" ".join(remote.copy_key_command(u, a)))
+        port, typed = self.port(), self.typed()
+        cmds.append(" ".join(remote.copy_key_command(u, a, port)))
         extra = []
         if remote.own_key() is None:
             extra.append(question.box("info", _("You have no SSH key yet: Zypp Desk makes one (~/.ssh/id_ed25519), "
@@ -661,12 +698,13 @@ class ConnectDialog(question.Question):
         def work():
             if remote.own_key() is None:
                 remote.make_key()
-            return remote.copy_key(u, a)
+            return remote.copy_key(u, a, port)
 
         def done(result, error):
             self.busy = False
             ok, msg = result if result else (False, str(error))
             if ok:
+                self.copied = (u, typed)
                 self._test()
             else:
                 self._set_result(_note("error", None, _("The key could not be copied: {error}").format(error=msg)))
@@ -681,15 +719,15 @@ class ConnectDialog(question.Question):
     def _waypipe_there(self):
         u, a = self.user_name(), self.address()
         res = self.probed[2]
-        remote.remember(self.win.settings, a, u, res.get("name") or self.name(), "ssh")
-        start_this_window(self.win, u, a, res.get("name") or self.name(), extra=["--search", "waypipe"])
+        remote.remember(self.win.settings, a, u, res.get("name") or self.name(), "ssh", self.port())
+        start_this_window(self.win, u, a, res.get("name") or self.name(), self.port(), extra=["--search", "waypipe"])
         self.press("no")
 
     def _connect(self):
         u, a = self.user_name(), self.address()
         res = self.probed[2]
         name = res.get("name") or self.name()
-        port = next((c.get("port") for c in remote.known(self.win.settings) if c["address"] == a), None)
+        port = self.port()
         remote.remember(self.win.settings, a, u, name, self.way(), port)
         if self.way() == "window":
             open_its_window(self.win, u, a, name, port)
