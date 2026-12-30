@@ -43,6 +43,7 @@ from .pkgdetails import ABOUT, NO_REPO, table
 from .sources_data import origin_color, origin_kind
 from .tickedline import TickedLine
 from .updates import names_text
+from .onlinepill import OnlinePill
 from .programlist import (APP, HEAD, HINT, LINK, NAME_FITS, ONLINE, PKG, ROW_ROLE, CardAdapter, ProgramCard,
                           ProgramDelegate, ProgramList, speak)
 
@@ -147,6 +148,7 @@ class ProgramsPage(Page):
         self.rows = []
         self.marking = True  # the rows have a box (not in the lists that only show)
         self.marks = {}  # key (_mark_key) → what is ticked (_mark_info); a package's key is its name
+        self._mark_from = None  # the row ticked or unticked last: Shift+click goes from it (toggle_mark)
         self._marks_of = None  # the place they belong to (_place)
         self._put_by = {}  # place → its ticks while another one shows: they come back with it
         self._main = None  # what the main button of the ticked ones does ("install", "remove"), as you ticked them
@@ -236,7 +238,8 @@ class ProgramsPage(Page):
         split.setChildrenCollapsible(False)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(*PAGE_MARGINS)
-        lay.addWidget(split, 1)
+        self.online = OnlinePill(self, split, self._online_left)
+        lay.addWidget(self.online.stack, 1)
 
         # ------------------------------------------------ the header: the filters and "More ▾"
         self._build_filters()
@@ -321,11 +324,12 @@ class ProgramsPage(Page):
         self.filter_group.addButton(self.repo_btn)
         self.repo_btn.setMenu(QMenu(self.repo_btn))
         self.repo_btn.menu().aboutToHide.connect(lambda: QTimer.singleShot(0, self, self._mark_filter))
+        self.filter_group.addButton(self.online.button)
 
     def _mark_filter(self):
         """The pill of what the list shows is the marked one: a menu that closes without choosing left its own marked.
         What each menu button shows is in its name, for a screen reader."""
-        now = (self.repo_btn if self.list_key == "repo" else self.lists_btn if self.list_key else
+        now = (self.online.button if self.online.on else self.repo_btn if self.list_key == "repo" else self.lists_btn if self.list_key else
                self.chips.get(self.filter))
         if now is not None and not now.isChecked():
             now.blockSignals(True)  # (nothing was chosen: the list stays as it is)
@@ -335,7 +339,7 @@ class ProgramsPage(Page):
             b.setAccessibleName(f"{name}: {b.text().removesuffix(' ▾')}" if b is now else name)
 
     def header_filters(self):
-        return list(self.chips.values()) + [self.lists_btn, self.repo_btn]
+        return list(self.chips.values()) + [self.lists_btn, self.repo_btn, self.online.button]
 
     def _fill_repo_btn(self, repos):
         menu = self.repo_btn.menu()
@@ -387,8 +391,6 @@ class ProgramsPage(Page):
 
         add("discover", _("Discover by theme"), "applications-all", self.discover,
             _("Programs to install, by theme, from the openSUSE repositories and your Flatpak remotes"))
-        add("online", _("Search online…"), "internet-services", self.search_online,
-            _("Look for it in the openSUSE Build Service, in Fedora COPR and on Flathub"))
         if self.local:
             m.addSeparator()
             add("appimage", _("Add an AppImage…"), "list-add", self.add_appimage,
@@ -656,8 +658,16 @@ class ProgramsPage(Page):
         self._main = None
         self._look_marks()  # what has been installed or removed meanwhile is done
 
+    def online_term(self):
+        """What the search on line starts with: what is written in the field."""
+        return "" if self.list_key else self.term.text()
+
+    def _online_left(self):
+        self._mark_filter()
+
     def _filter_chosen(self, key):
         self.filter = key
+        self.online.leave()
         if self.list_key:
             self.list_key = None
             self.list_results = None  # (a repository's: tens of thousands of packages)
@@ -680,6 +690,7 @@ class ProgramsPage(Page):
         if key != "repo":
             self._put_text("")
         self.list_key = key
+        self.online.leave()
         if key == "repo":
             self.lists_btn.setText(_("More lists") + " ▾")
             self.repo_btn.setText(self.list_repo["name"] + " ▾")
@@ -774,6 +785,7 @@ class ProgramsPage(Page):
         """Show Programs with this search ("What do you want to do?" opens it so): the programs at once, the
         packages of the repositories a moment later."""
         text = (text or "").strip()
+        self.online.leave()
         if self.filter not in ("all", "apps", "packages") or self.list_key:
             self.chips["all"].setChecked(True)
         self.term.setText(text)
@@ -783,6 +795,9 @@ class ProgramsPage(Page):
             self._start_search(now=True)
 
     def focus_search(self):
+        if self.online.on:
+            self.online.focus()
+            return
         self.term.setFocus(Qt.FocusReason.ShortcutFocusReason)
         self.term.selectAll()
 
@@ -854,12 +869,7 @@ class ProgramsPage(Page):
         self.card.refresh_icon()
 
     def search_online(self):
-        try:
-            from .findrepo import FindRepoDialog
-        except ImportError:
-            return
-        # the dialog deletes itself when it closes (WA_DeleteOnClose)
-        FindRepoDialog(self.ctx, term=self.term.text().strip(), parent=self).exec()
+        self.online.open(self.online_term())
 
     # ------------------------------------------------------------ the rows
     def row(self, i):
@@ -1576,12 +1586,23 @@ class ProgramsPage(Page):
         self.list.viewport().update()
         self._show_marking()
 
-    def toggle_mark(self, e):
+    def toggle_mark(self, e, to_here=False):
+        """Tick or untick a row. to_here (Shift+click): the same for every row from the last one that was clicked."""
         key = self._mark_key(e)
-        if key in self.marks:
-            del self.marks[key]
-        else:
-            self.marks[key] = self._mark_info(e)
+        on = key not in self.marks
+        rows = [e]
+        if to_here and self._mark_from is not None:
+            keys = [self._mark_key(r) if self.markable(r) else None for r in self.rows]
+            if key in keys and self._mark_from in keys:
+                a, b = sorted((keys.index(self._mark_from), keys.index(key)))
+                rows = [r for r in self.rows[a:b + 1] if self.markable(r)]
+        for r in rows:
+            k = self._mark_key(r)
+            if on:
+                self.marks.setdefault(k, self._mark_info(r))
+            else:
+                self.marks.pop(k, None)
+        self._mark_from = key
         self._marks_changed()
         n = len(self.marks)
         announce(self.list, self._count_text() if n else _("Nothing is ticked"))

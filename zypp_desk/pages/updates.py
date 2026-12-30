@@ -1000,6 +1000,9 @@ class UpdateDelegate(QStyledItemDelegate):
             toggle = True
         if toggle:
             on = is_checked(index.data(Qt.ItemDataRole.CheckStateRole))
+            if event.type() == QEvent.Type.MouseButtonRelease and self.page.tick_to_here(
+                    index.row(), not on, bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)):
+                return True
             model.setData(index, Qt.CheckState.Unchecked if on else Qt.CheckState.Checked,
                           Qt.ItemDataRole.CheckStateRole)
             return True
@@ -1327,6 +1330,7 @@ class UpdatesPage(Page):
         self._row_timer.timeout.connect(lambda: self._show_row_now(self.up_list.currentItem()))
         self.up_list.currentItemChanged.connect(lambda cur, _p: self._row_timer.start())
         self.up_list.itemDoubleClicked.connect(self._up_double)
+        self._ticked_last = None  # the row whose box was clicked last (tick_to_here)
         # the two buttons say what they act on, as the ticks change
         self.up_list.itemChanged.connect(lambda _it: self._ticks_changed())
         lc.lay.addWidget(self.up_list, 1)
@@ -1742,6 +1746,10 @@ class UpdatesPage(Page):
         """(the figures, the room on the disk for them or None), in a thread. sim: zypper's own simulation, whose
         figures count. The job also gets what is yours and the update could take away (job.keep)."""
         kind, names, args = job.question()
+        try:
+            job.snapshots = diskspace.snapshots_in_use()
+        except Exception:  # noqa: BLE001 - the window promises nothing
+            job.snapshots = None
         try:  # first: the figures count what our own repository has now
             wanted = webkeep.wanted(settings)
         except Exception:  # noqa: BLE001 - next time
@@ -3395,6 +3403,29 @@ class UpdatesPage(Page):
         row = item.data(ROW_ROLE)
         if row and row.get("kind") == "web":
             self.ctx.go("websources")
+
+    def tick_to_here(self, i, on, shift):
+        """A click on the box of row i. With Shift, every row from the last one that was clicked is ticked (or
+        unticked) as this one, in one go. False: only this row, which its delegate ticks."""
+        lst = self.up_list
+        rows = [lst.item(k).data(ROW_ROLE) or {} for k in range(lst.count())]
+        last, self._ticked_last = self._ticked_last, row_key(rows[i])
+        if not shift or last is None:
+            return False
+        ticks = [k for k, r in enumerate(rows) if r and not r.get("header") and not r.get("error")]
+        start = next((k for k in ticks if row_key(rows[k]) == last), None)
+        if start is None or start == i:
+            return False
+        lst.blockSignals(True)
+        try:
+            for k in ticks:
+                if min(start, i) <= k <= max(start, i):
+                    lst.item(k).setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
+        finally:
+            lst.blockSignals(False)
+        lst.viewport().update()
+        self._ticks_changed()
+        return True
 
     def set_all_ticked(self, on):
         """Tick (or untick) every row that can be ticked, in one go: one repaint, no card loaded per row."""

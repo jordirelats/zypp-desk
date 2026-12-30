@@ -15,8 +15,8 @@ from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import (APP_NAME, VERSION, adminsession, appicons, backend, finished, host, operations, pkagent, presence, protect,
-               retired, question, report, repostate, trust, unneeded, webkeep, websources)
+from . import (APP_NAME, VERSION, adminsession, appicons, backend, dropzone, finished, host, operations, pkagent, presence,
+               protect, retired, question, report, repostate, trust, unneeded, webkeep, websources, winstate)
 from .i18n import _, ngettext, pgettext
 from .pages.adminband import AdminBand
 from .pages.apps import AppsPage
@@ -685,6 +685,11 @@ class MainWindow(QMainWindow):
             sc = QShortcut(self)
             sc.setKeys(_unique_keys(*keys))
             sc.activated.connect(slot)
+        # F5: the button "Look for new updates" of Updates, from anywhere
+        QShortcut(QKeySequence("F5"), self, activated=self.look_for_updates)
+        self.kept = winstate.Keeper(self)  # the size of the window and its lists, as you left them
+        # a file dropped on the window opens (this computer's: a window that looks after another one takes none)
+        self.drop_zone = None if self.remote_mode == "ssh" else dropzone.DropZone(self, self.open_files)
         self.status_timer = QTimer(self)
         self.status_timer.timeout.connect(self.update_status)
         self.status_timer.start(30000)
@@ -1077,6 +1082,13 @@ class MainWindow(QMainWindow):
         files = [f for f in req.get("files") or [] if isinstance(f, str)]
         if files:
             QTimer.singleShot(0, lambda: self.open_files(files))
+
+    def look_for_updates(self):
+        """F5: Updates, and what its button "Look for new updates" does (while something runs, only the page)."""
+        up = self.pages["updates"]
+        self.go("updates")
+        if not self.working() and up.look_btn.isEnabled():
+            up.look_for_new()
 
     def open_files(self, paths):
         """Downloaded .rpm files and software lists of "Move to another computer" (.zdesk), opened from Dolphin or
@@ -2406,6 +2418,7 @@ class MainWindow(QMainWindow):
                   "made.").format(computer=self.computer)):
             ev.ignore()
             return
+        self.kept.keep()
         self._wait_for_record()
         self._agent_off = True
         self.runner.close_admin()

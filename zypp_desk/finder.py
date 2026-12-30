@@ -823,12 +823,66 @@ def make_task(ctx, tid):
     return Task(tid, **{**texts, **act})
 
 
+def _symptom_table(pgettext):
+    """What people write when something goes wrong, and the tasks that can help, the most likely first. Each symptom: the
+    ways to say it, separated by “|”; the words of one way must all be typed, in any order. Translators: write the
+    ways people would say it in your language, as many as you like."""
+    return (
+        (pgettext("symptoms", "no sound|no audio|sound not|audio not|cannot hear|microphone not|no microphone"),
+         ("drivers", "undo_last", "reboot")),
+        (pgettext("symptoms", "no wifi|no internet|no network|wifi not|internet not|network not|no bluetooth|"
+                              "bluetooth not|cannot connect"), ("drivers", "undo_last", "reboot")),
+        (pgettext("symptoms", "black screen|screen flickers|screen not|graphics not|no graphics"),
+         ("drivers", "undo_last", "reboot")),
+        (pgettext("symptoms", "disk full|no space|no room|out of space|not enough space"),
+         ("clean", "space", "unneeded", "purge", "flatpak_unused", "update_parts")),
+        (pgettext("symptoms", "cannot update|update fails|update failed|update error|update not|dependency problem"),
+         ("update_sim", "verify", "report")),
+        (pgettext("symptoms", "program disappeared|program missing|program gone|lost program|removed by mistake"),
+         ("undo_last", "undo")),
+        (pgettext("symptoms", "computer slow|very slow|goes slow|runs slow"), ("health", "reboot", "space")),
+        # the last one: the most general words
+        (pgettext("symptoms", "broken|broke|crash|crashes|not work|not working|stopped working|does not start|not start|"
+                              "not open|something wrong|goes wrong|since the update|after the update|worked before"),
+         ("undo_last", "verify", "reboot", "undo", "report")),
+    )
+
+
+_symptoms = []
+
+
+def symptoms():
+    """[([[words of a way to say it]…], task IDs)], in the language of the window and in English."""
+    if not _symptoms:
+        for mine, english in zip(_symptom_table(_ptr), _symptom_table(lambda _c, s: s)):
+            ways = [words_of(w) for w in "|".join((mine[0], english[0])).split("|")]
+            _symptoms.append(([w for w in ways if w], mine[1]))
+    return _symptoms
+
+
+def _says(typed, way):
+    """Whether the words typed say it: each word of it is there, as it is or longer when it is not a small one."""
+    return all(any(t == w or len(w) > 3 and t.startswith(w) for t in typed) for w in way)
+
+
+def find_symptom(ctx, text):
+    """The tasks for what goes wrong, when the words typed say so (“I have no sound”); else []."""
+    q = words_of(text)
+    for ways, tids in symptoms():
+        if any(_says(q, way) for way in ways):
+            return [make_task(ctx, t) for t in tids if _available(ctx, t, ACTIONS.get(t, {}))]
+    return []
+
+
 def find_tasks(ctx, text, limit=MAX_TASKS):
     """The tasks the words typed find, the best first; when none has them as they are written, the ones that have other
-    forms of them (alike_score())."""
+    forms of them (alike_score()). When the words say that something goes wrong, what can help goes first."""
     q = words_of(text)
     if not q or len("".join(q)) < MIN_LETTERS:
         return []
+    help_ = find_symptom(ctx, text)
+    if help_:
+        return help_[:limit]
     for how in (match_score, alike_score):
         found = []
         for i, (tid, texts) in enumerate(_tables("tasks").items()):

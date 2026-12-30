@@ -73,6 +73,9 @@ DEFAULTS = {
     # before a download (the routine, "Update in parts", Apply), test the mirrors of the openSUSE repositories and
     # leave aside, for that download, the slow ones and the ones without today's files (mirrors.py)
     "test_mirrors": True,
+    # the window as you left it (winstate.py): {"w", "h", "max"}, and on each page the part of the width of the list
+    "window_size": {},
+    "window_splits": {},
 }
 
 

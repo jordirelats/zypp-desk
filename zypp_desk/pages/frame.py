@@ -392,6 +392,7 @@ class TextLabel(QLabel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._plain = ""
+        self.quiet = False  # it only says that all is well (green): the status line leaves it out
         self._target = None
         self._target_tip = ""
 
@@ -408,6 +409,7 @@ class TextLabel(QLabel):
 
     def set_plain(self, color, text, tip=""):
         self._plain = text
+        self.quiet = color == GREEN
         if not text:
             self.hide()
             return
@@ -416,7 +418,7 @@ class TextLabel(QLabel):
         self.setToolTip(tip + ("\n" + self._target_tip if self._target is not None and self._target_tip else ""))
         self.setAccessibleName(text)
         self.setAccessibleDescription(self._target_tip if self._target is not None else "")
-        self.show()
+        self.setVisible(not self.quiet)
 
     def mouseReleaseEvent(self, ev):
         if (self._target is not None and ev.button() == Qt.MouseButton.LeftButton
@@ -438,8 +440,9 @@ def _chip(parent):
 
 
 class StatusLine(QFrame):
-    """How the computer is now, in short chips (the package manager, restart, repositories, room on the disk), and
-    "Show the terminal" at the right."""
+    """What there is to know about the computer now, in short chips (the package manager in use, a restart, a disk
+    nearly full), and "Show the terminal" at the right. A chip that would only say that all is well does not show:
+    Computer says it."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -516,7 +519,7 @@ class StatusLine(QFrame):
         room = self.width() - m.left() - m.right() - self.term.sizeHint().width() - lay.spacing()
         used = 0
         for c in self.chips:
-            if not c.text():
+            if not c.text() or c.quiet:
                 c.hide()
                 continue
             w = c.sizeHint().width() + lay.spacing()

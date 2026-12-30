@@ -4,9 +4,12 @@ left, with a grey line under it, and its control at the right), a grid of cards 
 the window is narrow, and the pills of the page's header."""
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QToolButton, QVBoxLayout,
-                               QWidget)
+from PySide6.QtGui import QPainter, QPalette
+from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QToolButton,
+                               QVBoxLayout, QWidget)
 
+from ..i18n import _
+from ..question import enter_presses
 from ..ui import Card, FlowLayout, heading, icon, muted
 
 PILL_STYLE = ("QToolButton { border: 1px solid rgba(127,140,141,0.45); border-radius: 13px; padding: 2px 9px;"
@@ -217,6 +220,58 @@ class CardGrid(QWidget):
     def minimumSizeHint(self):
         s = super().minimumSizeHint()
         return QSize(min(s.width(), self.min_width), s.height())
+
+
+class AdvancedLine(QToolButton):
+    """“▸ Advanced · Downloads · The terminal · For experts”: a line from side to side that shows or hides the cards
+    under it. It is checked while they show."""
+
+    def __init__(self, names, parent=None):
+        super().__init__(parent)
+        self.names = names
+        self.setCheckable(True)
+        self.setObjectName("advancedline")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setStyleSheet("QToolButton#advancedline { border: 1px solid rgba(127,140,141,0.35); border-radius: 10px;"
+                           " background: palette(base); }"
+                           "QToolButton#advancedline:hover { background: rgba(29,153,243,0.10); }"
+                           "QToolButton#advancedline:focus { border: 2px solid palette(highlight); }")
+        self.setToolTip(_("Shows or hides the options that hardly anybody needs to change."))
+        enter_presses(self)  # (it only shows or hides)
+        self.toggled.connect(self._say)
+        self._say(False)
+
+    def _say(self, on):
+        self.setAccessibleName(_("Advanced"))
+        self.setAccessibleDescription(", ".join(self.names) + ". " + (_("They show.") if on else _("They are hidden.")))
+        self.update()
+
+    def sizeHint(self):
+        return QSize(self.fontMetrics().horizontalAdvance(_("Advanced")) + 60, self.fontMetrics().height() + 22)
+
+    def minimumSizeHint(self):
+        return self.sizeHint()
+
+    def paintEvent(self, ev):
+        super().paintEvent(ev)
+        p = QPainter(self)
+        r = self.rect().adjusted(14, 0, -14, 0)
+        p.setPen(self.palette().color(QPalette.ColorRole.WindowText))
+        f = self.font()
+        bold = self.font()
+        bold.setBold(True)
+        p.setFont(bold)
+        head = ("▾ " if self.isChecked() else "▸ ") + _("Advanced")
+        fm = p.fontMetrics()
+        p.drawText(r, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, head)
+        r.setLeft(r.left() + fm.horizontalAdvance(head) + 14)
+        p.setFont(f)
+        p.setPen(self.palette().color(QPalette.ColorRole.PlaceholderText))
+        p.drawText(r, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                   p.fontMetrics().elidedText(" · ".join(self.names), Qt.TextElideMode.ElideRight, r.width()))
+        p.end()
 
 
 def pill(text, tip, slot, parent=None):

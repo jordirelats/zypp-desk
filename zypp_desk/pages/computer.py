@@ -45,7 +45,7 @@ SEVERITY = {"high": RED, "medium": ORANGE, "low": GREY, "ok": GREEN}
 FINDING_ICONS = {"firmware": "cpu", "flatpak-eol": "application-vnd.flatpak.ref|flatpak-discover",
                  "vendor": "package-x-generic", "repos": "repository|server-database",
                  "keys": "security-medium|security-high", "orphans": "package-x-generic",
-                 "duplicates": "edit-copy"}
+                 "duplicates": "edit-copy", "unused-repos": "repository|server-database", "leftovers": "user-trash"}
 DEVICE_ICONS = {"graphics": "video-display", "wifi": "network-wireless", "network": "network-wired",
                 "bluetooth": "preferences-system-bluetooth", "sound": "audio-card", "camera": "camera-web",
                 "reader": "media-flash-sd-mmc|media-flash"}
@@ -596,11 +596,15 @@ class ComputerPage(Page):
                 text = ngettext("{n} installed: {version}, which you use, and {k} older ones",
                                 "{n} installed: {version}, which you use, and {k} older ones", n).format(
                     n=n, version=running, k=len(others))
+        spare = running if newer else next((e for e in reversed(inst) if e != running), "") if running else ""
+        if spare:
+            text += ".\n" + _("If the computer does not start with the new one, choose {version} in the menu it shows when it "
+                              "is turned on (in GRUB, under “Advanced options”).").format(version=spare)
         remove = plan.get("remove") or []
         buttons = []
         color = GREEN
         if remove:
-            text += " · " + ngettext("{n} old one can go ({size})", "{n} old ones can go ({size})",
+            text += ("\n" if spare else " · ") + ngettext("{n} old one can go ({size})", "{n} old ones can go ({size})",
                                      len(remove)).format(n=len(remove), size=nice_bytes(plan.get("size") or 0))
             color = ORANGE
             b = button(MAINTENANCE_BUTTONS["purge"][1], None, lambda: self.task("purge"))

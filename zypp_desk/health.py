@@ -870,6 +870,61 @@ def check_flatpak_eol(facts):
     return eol_findings(apps, flatpak.eol_apps(apps), facts.settings)
 
 
+# ====================================================================== what apps that are gone left behind
+
+def check_leftovers(facts):
+    from . import leftovers
+    found = leftovers.find()
+    total = sum(a["bytes"] for a in found)
+    if total < leftovers.WORTH:
+        return []
+    n = len(found)
+    return [finding(LOW, ngettext("{n} app that is gone left {size}", "{n} apps that are gone left {size}", n).format(
+                        n=n, size=size_text(total)),
+                    _("Their settings and files, in your folder. They are yours: look at them first. They go to the "
+                      "trash, and you can take them back from it."),
+                    "leftovers", _("Move them to the trash…"),
+                    [f"{a['id']} · {size_text(a['bytes'])}" for a in found], dict(apps=found), weight=total,
+                    check="leftovers")]
+
+
+# ====================================================================== repositories nothing comes from
+
+def unused_repos(installed, index, repos):
+    """The enabled repositories none of the installed packages can have come from: the ones that have no package with the
+    name of an installed one from the same vendor (nor that very edition). openSUSE's own, the ones a service
+    looks after and the folders of this computer are left out. When in doubt (the vendor is not known), it is used."""
+    from . import repoprio
+    used, mine = set((index.get("installed_in") or {}).values()), {}
+    for p in installed:
+        mine.setdefault(p["name"], []).append(p)
+    for name, cands in index["by_name"].items():
+        for alias, evr, _arch, vendor in cands:
+            if alias not in used and any(vendor is None or evr == p["evr"] or vendor.lower() == p["vendor"].lower()
+                                         for p in mine.get(name, ())):
+                used.add(alias)
+    return [r for r in repos if r.get("enabled") and r["alias"] not in used and not r.get("service")
+            and not (r.get("url") or "").lower().startswith(("dir:", "file:", "/")) and repoprio.proposal(r) != 99]
+
+
+def check_unused_repos(facts):
+    index = facts.index()
+    if not index.get("solvables"):
+        return []  # no list could be read: nothing is known
+    found = unused_repos(facts.installed(), index, facts.repos())
+    if not found:
+        return []
+    n = len(found)
+    names = [r.get("name") or r["alias"] for r in found]
+    return [finding(LOW, ngettext("{n} repository you have nothing from", "{n} repositories you have nothing from",
+                                  n).format(n=n),
+                    _("{names}: no installed package comes from here. Each one makes looking for updates slower. If you "
+                      "do not want them any more, disable or remove them.").format(names=_join(names)),
+                    "unused-repos", _("Show it in Sources") if n == 1 else _("Show them in Sources"),
+                    [f"{r.get('name') or r['alias']} · {r.get('url') or ''}" for r in found],
+                    dict(aliases=[r["alias"] for r in found]), weight=n, check="unused-repos")]
+
+
 # ====================================================================== the same app twice
 
 def desktop_apps():
@@ -1367,7 +1422,8 @@ class Facts:
 
 CHECKS = (("firmware", check_firmware), ("flatpak-eol", check_flatpak_eol), ("vendor", check_vendor),
           ("repos", check_repos), ("keys", check_keys), ("orphans", check_orphans),
-          ("duplicates", check_duplicates))
+          ("duplicates", check_duplicates), ("unused-repos", check_unused_repos),
+          ("leftovers", check_leftovers))
 
 
 def check_names(fine=False):
@@ -1375,7 +1431,8 @@ def check_names(fine=False):
     return {"firmware": _("firmware"), "flatpak-eol": _("Flatpak apps"), "vendor": _("vendors"),
             "repos": _("repositories"), "keys": _("signing keys"), "orphans": _("orphaned packages"),
             "duplicates": pgettext("nothing to look at in", "apps installed twice") if fine else
-            _("apps installed twice"), "room": _("room")}
+            _("apps installed twice"), "unused-repos": _("unused repositories"),
+            "leftovers": _("data of apps that are gone"), "room": _("room")}
 
 
 def run_all(settings=None, refresh=False, checks=CHECKS, workers=4):

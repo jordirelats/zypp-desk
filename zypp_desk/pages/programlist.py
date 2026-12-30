@@ -356,7 +356,9 @@ class ProgramDelegate(QStyledItemDelegate):
         elif event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Select):
             toggle = True
         if toggle:
-            self.page.toggle_mark(e)
+            shift = event.type() == QEvent.Type.MouseButtonRelease and \
+                bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+            self.page.toggle_mark(e, to_here=shift)
             return True
         return False
 

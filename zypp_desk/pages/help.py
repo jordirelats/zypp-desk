@@ -20,6 +20,7 @@ from ..i18n import _
 from ..style import GREEN
 from ..ui import open_web  # noqa: I001
 from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, heading, icon, muted
+from .shortcuts import show_shortcuts
 
 HELP_DIR = Path(__file__).resolve().parent.parent / "help"
 HOME = "https://github.com/jordirelats/zypp-desk"
@@ -123,6 +124,8 @@ class HelpPage(Page):
         split.setStretchFactor(1, 1)
         split.setChildrenCollapsible(False)
         lay.addWidget(split, 1)
+        self.b_keys = button(_("Keyboard shortcuts…"), "input-keyboard", lambda: show_shortcuts(self))
+        self.b_keys.setToolTip(_("The keys that Zypp Desk understands, in a small window."))
         self._html = {}
         for tid, title, html in topics():
             it = QListWidgetItem(title)
@@ -135,6 +138,9 @@ class HelpPage(Page):
             self.list.setCurrentRow(0)
         else:
             self.view.setPlainText(_("The help files are missing."))
+
+    def header_actions(self):
+        return [self.b_keys]
 
     def show_topic(self, tid):
         for i in range(self.list.count()):

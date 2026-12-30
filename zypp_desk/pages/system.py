@@ -702,6 +702,10 @@ class MaintenancePage(Page):
             return _("Opens Repositories, where each repository says how its signatures are checked.")
         if action == "keys":
             return _("Opens Signing keys, where each key says which repositories use it.")
+        if action == "unused-repos":
+            return _("Opens Sources, where each repository says what it has and can be disabled or removed.")
+        if action == "leftovers":
+            return _("Shows each folder with its size, to choose which ones go to the trash. Nothing is deleted.")
         if action == "orphans":
             return _("Opens Programs with the packages that no repository has (zypper packages --orphaned).")
         if action == "verify":
@@ -716,7 +720,9 @@ class MaintenancePage(Page):
             return "cpu"  # its own question, about the firmware of the hardware
         if action == "vendor":
             return "package-x-generic"  # its own question, about packages from another vendor
-        if action in ("firmware", "show-app", "duplicates", "repos", "keys", "orphans"):
+        if action == "leftovers":
+            return "user-trash"  # its own question
+        if action in ("firmware", "show-app", "duplicates", "repos", "keys", "orphans", "unused-repos"):
             return "go-next"  # it opens Drivers, Programs, Repositories or Keys
         return "system-run"  # it runs a maintenance task (verify), as the task cards' buttons
 
@@ -745,6 +751,14 @@ class MaintenancePage(Page):
                 page.search(special="orphaned")
         elif action == "verify":
             self._maintenance("verify")
+        elif action == "unused-repos":
+            self.ctx.go("sources")
+            page = self.ctx.pages["sources"]
+            page.set_filter("repos")
+            page.choose("repo:" + data["aliases"][0])
+        elif action == "leftovers":
+            from .leftoversdlg import ask
+            ask(self, data["apps"])
 
     def _ask_firmware(self, plan):
         from .. import health
@@ -1037,7 +1051,7 @@ class SettingsPage(Page):
         super().__init__(ctx, parent)
         from .settings_cards import (AnotherCard, DownloadsCard, ExpertsCard, InstallCard, NotificationsCard,
                                      PasswordCard, TerminalCard)
-        from .settings_parts import CardGrid, pill, small
+        from .settings_parts import AdvancedLine, CardGrid, pill, small
         from .settings_routine import RoutineCard
         # a window that looks after another computer (host.py): the tray icon, its notifications, the timer, the
         # test of the servers and the program that opens .rpm files belong to this computer, so they are left out
@@ -1048,31 +1062,39 @@ class SettingsPage(Page):
         self.routine_card = RoutineCard(ctx, self)
         lay.addWidget(self.routine_card)
         self.grid = CardGrid(min_width=330, spacing=12, parent=self)
+        # what hardly anybody touches, folded under a line at the end ("Advanced"); the search finds it all the same
+        self.more_grid = CardGrid(min_width=330, spacing=12, parent=self)
         self.notify_card = NotificationsCard(ctx, here, self.grid)
         self.notify = self.notify_card if here else None  # the tray's part: None from afar
         self.install = InstallCard(ctx, here, self.grid)
         self.password_card = PasswordCard(ctx, self.grid)
-        self.downloads = DownloadsCard(ctx, self.grid) if here else None
+        self.downloads = DownloadsCard(ctx, self.more_grid) if here else None
         self.mirrors_card = self.downloads  # (the name of 1.3.1)
-        self.terminal_card = TerminalCard(ctx, self.grid)
+        self.terminal_card = TerminalCard(ctx, self.more_grid)
         self.another = AnotherCard(ctx, self.grid)
-        self.experts = ExpertsCard(ctx, self.grid)
+        self.experts = ExpertsCard(ctx, self.more_grid)
         self.zconf = self.experts.zconf
         self.media_card = self.install.media_row
         self.rpm = self.install.rpm_row
-        for card in (self.password_card, self.notify_card, self.install, self.downloads, self.terminal_card,
-                     self.another, self.experts):
-            if card is not None:
-                self.grid.add(card)
+        for card in (self.password_card, self.notify_card, self.install, self.another):
+            self.grid.add(card)
+        self.advanced = [c for c in (self.downloads, self.terminal_card, self.experts) if c is not None]
+        for card in self.advanced:
+            self.more_grid.add(card)
         lay.addWidget(self.grid)
+        self.b_advanced = AdvancedLine([c.title_text for c in self.advanced], self)
+        self.b_advanced.toggled.connect(self.more_grid.setVisible)
+        lay.addWidget(self.b_advanced)
+        lay.addWidget(self.more_grid)
+        self.more_grid.hide()
         lay.addStretch(1)
 
-        # the header: a pill per card, and at the right that each option is only here
+        # the header: a pill per card (one for the folded ones), and at the right that each option is only here
         self.places = [(self.routine_card, _("The routine"))] + [
             (c, c.title_text) for c in (self.password_card, self.notify_card, self.install, self.downloads,
                                         self.terminal_card, self.another, self.experts) if c is not None]
         self.pills = []
-        for card, text in self.places:
+        for card, text in [x for x in self.places if x[0] not in self.advanced] + [(self.b_advanced, _("Advanced"))]:
             p = pill(text, _("Shows the card “{card}”.").format(card=text), None, self)
             p.clicked.connect(lambda _c=False, w=card, p=p: self.show_card(w, keyboard=p.hasFocus()))
             self.pills.append(p)
@@ -1100,6 +1122,11 @@ class SettingsPage(Page):
     def show_card(self, card, keyboard=False):
         """A pill: the page scrolls so that the card is at the top, and the card says "here" for a moment. keyboard: the
         pill was pressed with it, and it goes on from the first control of the card."""
+        if card in self.advanced or card is self.b_advanced:
+            if not self.b_advanced.isChecked():
+                self.b_advanced.setChecked(True)
+                QTimer.singleShot(0, self, lambda: self.show_card(card, keyboard))  # once they are laid out
+                return
         sa = self.parentWidget()
         while sa is not None and not isinstance(sa, QScrollArea):
             sa = sa.parentWidget()
@@ -1107,20 +1134,22 @@ class SettingsPage(Page):
             # the card's top where the first card's is (the page's top margin): the routine scrolls back to 0
             y = card.mapTo(sa.widget(), QPoint(0, 0)).y() - self.layout().contentsMargins().top()
             sa.verticalScrollBar().setValue(max(0, y))
-        if hasattr(card, "flash"):
+        if card is self.b_advanced:
+            pass  # (it says itself that it is open)
+        elif hasattr(card, "flash"):
             card.flash()
         else:  # the routine's card
             from .settings_parts import FLASH_STYLE
-            from PySide6.QtCore import QTimer
             card.setStyleSheet(FLASH_STYLE)
             QTimer.singleShot(1300, lambda: card.setStyleSheet(""))
         if keyboard:
-            stops = [w for w in card.findChildren(QWidget) if w.isVisible() and w.isEnabled()
+            where_to = self.more_grid if card is self.b_advanced else card
+            stops = [w for w in where_to.findChildren(QWidget) if w.isVisible() and w.isEnabled()
                      and w.focusPolicy() & Qt.FocusPolicy.TabFocus
                      and (not isinstance(w, QRadioButton) or w.isChecked())]  # (of a group, the chosen one)
             if stops:
                 def where(w):
-                    at = w.mapTo(card, QPoint(0, 0))
+                    at = w.mapTo(where_to, QPoint(0, 0))
                     return at.y() // 16, at.x()
                 min(stops, key=where).setFocus(Qt.FocusReason.TabFocusReason)
 

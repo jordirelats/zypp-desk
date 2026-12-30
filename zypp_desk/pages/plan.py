@@ -312,6 +312,8 @@ class PlanDialog(question.Question):
             items.append(self.room_box)
         if plan.get("after"):
             items.append(question.box("info", plan["after"]))
+        if plan.get("back"):
+            items.append(_note("↩ " + plan["back"]))
         if known and restart_box(facts) is not None:
             items.append(restart_box(facts))
         self.folds = QWidget()
@@ -378,6 +380,17 @@ def old_lists(facts):
         return ""
     return _("These figures are from the lists of {when}. Zypp Desk looks for what is new first, so there may be a few "
              "more.").format(when=_when(facts["lists"]))
+
+
+def way_back(snapshots):
+    """What can be done when an update goes wrong, said before it starts. snapshots: diskspace.snapshots_in_use();
+    None when it is not known (then nothing is promised)."""
+    if snapshots is None:
+        return ""
+    if snapshots:
+        return _("If something goes wrong: a snapshot of the system is taken first. You can go back to it from History or, "
+                 "if the computer does not start, from the menu it shows when it is turned on.")
+    return _("If something goes wrong: History has “Undo…”, which puts back the versions that a repository still has.")
 
 
 def restart_box(facts):
@@ -871,6 +884,7 @@ def _update_plan(job, simulated):
         after="" if rest <= 0 else ngettext(
             "The other one stays as it is until the next whole update.",
             "The other {n} stay as they are until the next whole update.", rest).format(n=_n(rest)),
+        back=way_back(job.snapshots) if job.zypper and not simulated else "",
         commands=[_short_command(st) for st in steps], commands_note="" if not job.held else ngettext(
             "The lock keeps {names} while the update runs: openSUSE has retired a package of the same name.",
             "The locks keep {names} while the update runs: openSUSE has retired packages of the same names.",

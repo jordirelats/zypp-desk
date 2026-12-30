@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton,
-                               QScrollArea, QToolButton, QVBoxLayout)
+                               QScrollArea, QToolButton, QVBoxLayout, QWidget)
 
 from .. import backend, contextmenu, flatpak, repocheck, repoprio, unanswered, websources, yumrepos
 from .. import keys as keyring
@@ -33,6 +33,7 @@ from ..tasks import run_async
 from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, icon, muted, see_through, stop_only_if_it_scrolls
 from . import sources_data as sd
 from .repos import Checker, check_with_address, checked_as, health_text
+from .onlinepill import OnlinePill
 from .programlist import over_titles, settling
 from .sources_card import GREY, SourceCard
 from .sources_list import ROW_ROLE, SourceList
@@ -167,9 +168,6 @@ class SourcesPage(Page):
         a = menu.addAction(icon("folder-cloud", "repository"), _("Add a repository…"), self.add_repo)
         a.setToolTip(_("Write the address of a repository (zypper addrepo). It is prepared in the bar at the bottom: "
                        "nothing changes until you confirm it."))
-        a = menu.addAction(icon("edit-find", "search"), _("Search online…"), self.search_online)
-        a.setToolTip(_("Look for a program on OBS, Fedora COPR, Flathub and the authors' web sites, with how much each "
-                       "place can be trusted."))
         self.a_remote = menu.addAction(icon("flatpak-discover", "application-vnd.flatpak.ref"),
                                        _("Add a Flatpak remote…"), self.add_remote)
         self.a_remote.setToolTip(_("A place Flatpak apps come from, by its name and address. A question comes first; "
@@ -245,7 +243,8 @@ class SourcesPage(Page):
         self._pill_texts()
 
     def header_filters(self):
-        return [self.pills[k] for k in self.FILTERS]
+        # (the one of the internet always shows, so it goes before the ones that come when they have something)
+        return [self.pills[k] for k in self.FILTERS[:2]] + [self.online.button] + [self.pills[k] for k in self.FILTERS[2:]]
 
     def header_actions(self):
         return [self.b_propose, self.b_check, self.b_add, self.b_more]
@@ -345,7 +344,7 @@ class SourcesPage(Page):
 
         for narrow in range(0 if relax else self._narrow, 4):
             words = self._pill_words(narrow)
-            width = sum(wide(k, words[k]) + 6 for k in shown)
+            width = sum(wide(k, words[k]) + 6 for k in shown) + self.online.button.sizeHint().width() + 6
             for b in actions[2 if narrow else 0:]:
                 b.ensurePolished()
                 width += b.sizeHint().width() + 6
@@ -387,12 +386,23 @@ class SourcesPage(Page):
             if b.parentWidget() is not None or not want:
                 b.setVisible(want)
         if not n[self.filter] and self.filter not in ("all", "repos") and self._read:
-            self.set_filter("all")
+            if self.online.on:  # (the list is under the search on line, which stays)
+                self.filter = "all"
+                self._fill()
+            else:
+                self.set_filter("all")
         self._fit_header(relax)
+
+    def online_term(self):
+        return ""
+
+    def _online_left(self):
+        self.pills[self.filter].setChecked(True)
 
     def set_filter(self, key):
         if key not in self.pills:
             return
+        self.online.leave()
         self.filter = key
         self.pills[key].setChecked(True)
         self._fill()
@@ -464,9 +474,16 @@ class SourcesPage(Page):
         split.setStretchFactor(1, 2)
         left.setMinimumWidth(330)
         right.setMinimumWidth(396)  # (with the margins of every page: its tabs keep their room at 940 px, in Spanish)
-        lay.addWidget(split, 1)
+        body = QWidget(self)  # the list, the card and the bands: the search on line takes the place of all of them
+        bl = QVBoxLayout(body)
+        bl.setContentsMargins(0, 0, 0, 0)
+        bl.setSpacing(8)
+        bl.addWidget(split, 1)
         for band in (self.fail_band, self.trust_band, self.keys_band, self.yum_band):
-            lay.addWidget(band)
+            bl.addWidget(band)
+        self.online = OnlinePill(self, body, self._online_left)
+        self.group.addButton(self.online.button)
+        lay.addWidget(self.online.stack, 1)
 
     def _band(self, name, color, icon_name, text, slot, tip):
         f = QFrame(self)
@@ -1110,6 +1127,7 @@ class SourcesPage(Page):
 
     def choose(self, key):
         """Choose a row by its key ("repo:<alias>", "service:<alias>", "web:<name>", "web-all"…) if it shows."""
+        self.online.leave()
         self.current = key
         self._fill()
         self._settle.stop()
@@ -1211,8 +1229,7 @@ class SourcesPage(Page):
             rp.add_repo()
 
     def search_online(self):
-        from .findrepo import FindRepoDialog
-        FindRepoDialog(self.ctx, term="", parent=self).exec()
+        self.online.open()
 
     def clean_cache(self):
         """(2.0.1) Prepares cleaning zypper's cache in the bar at the bottom, as Computer and the search do: it runs

@@ -474,15 +474,38 @@ class ResultPanel(QWidget):
                                  "background: palette(base); border-radius: 6px; }")
 
 
+class Notice(QLabel):
+    """What has just been done, at the bottom; it takes no room while there is nothing to say."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setWordWrap(True)
+        self.hide()
+
+    def setText(self, text):
+        super().setText(text)
+        self.setVisible(bool(text))
+
+
 class FindRepoDialog(QDialog):
-    def __init__(self, ctx, term="", parent=None):
+    """The search on line: a window or, with leave (onlinepill.py), a part of a page, which stays as it was when you come
+    back to it. leave(): what to do instead of closing."""
+
+    def __init__(self, ctx, term="", parent=None, leave=None):
         super().__init__(parent or ctx)
         self.ctx = ctx
-        # Freed when closed; answers that arrive later (searches, icons, keys) see _closed and do nothing.
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.leave = leave
         self._closed = False
-        self.setWindowTitle(_("Find software on line"))
-        self.resize(1120, 720)  # the list and, beside it, the card of the selected result
+        if leave is None:
+            # Freed when closed; answers that arrive later (searches, icons, keys) see _closed and do nothing.
+            self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            self.setWindowTitle(_("Find software on line"))
+            self.resize(1120, 720)  # the list and, beside it, the card of the selected result
+        else:
+            self.setWindowFlags(Qt.WindowType.Widget)
+            # what is prepared here can be taken back from the bar at the bottom while it shows
+            ctx.queue.changed.connect(self._queue_changed)
         self.generation = 0
         self.repos = []
         self.flatpak_remotes = []
@@ -502,6 +525,8 @@ class FindRepoDialog(QDialog):
         self._vendor_timer.timeout.connect(self._vendor_progress)
 
         lay = QVBoxLayout(self)
+        if leave is not None:
+            lay.setContentsMargins(0, 0, 0, 0)
         top = QHBoxLayout()
         self.term = QLineEdit(self)
         self.term.setObjectName("bigsearch")
@@ -562,16 +587,19 @@ class FindRepoDialog(QDialog):
         for b in (self.b_web_page, self.b_web_repo, self.b_web_install):
             self.vendor.buttons.addWidget(b)
 
-        self.notice = muted("", self)
+        self.notice = Notice(self)
         bottom = QHBoxLayout()
         b_help = button(_("Help"), None, lambda: show_help(self, "repos"), parent=self)
         b_help.setIcon(icon("help-contents", "help-about"))
         b_help.setFlat(True)
         b_help.setAutoDefault(False)
+        b_help.setVisible(leave is None)  # (the window has its own)
         b_help.setToolTip(_("What this means, in the help, in a small window over this one. Nothing changes."))
         bottom.addWidget(b_help)
         bottom.addWidget(self.notice, 1)
+        bottom.addStretch(1)
         b_close = button(_("Close"), None, self.accept)
+        b_close.setVisible(leave is None)
         b_close.setToolTip(_("Closes this window. What you prepared stays in the bar at the bottom."))
         bottom.addWidget(b_close)
         lay.addLayout(bottom)
@@ -591,9 +619,20 @@ class FindRepoDialog(QDialog):
             self.search()
 
     def done(self, result):
+        if self.leave is not None:  # Esc
+            self.leave()
+            return
         self._closed = True
         self._vendor_stop.set()  # a search of the authors' sites still running stops
         super().done(result)
+
+    def read_again(self):
+        """The repositories, the Flatpak apps and the keys of the computer, when it is shown again."""
+        run_async(self._local_state, on_done=self._local_loaded)
+
+    def _queue_changed(self, *_a):
+        for panel in (self.obs, self.copr, self.flathub, self.vendor):
+            self._selected(panel)
 
     def closeEvent(self, ev):
         self._closed = True
