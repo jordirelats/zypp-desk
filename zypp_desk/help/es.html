@@ -32,6 +32,10 @@ información emergente.</li>
 <li>A la derecha, dos iconos: el primero abre la <a href="page:settings">Configuración</a>, donde están todas las
 opciones de Zypp Desk, y solo allí; el segundo abre esta <a href="page:help">Ayuda</a> (F1) y los
 <a href="page:about">Créditos</a>.</li>
+<li>Con el teclado: el Tab va de un control al siguiente, y F6 (Mayús+F6 para volver atrás) de una parte de la ventana
+a la siguiente (la fila de arriba, la página, la barra de abajo). La tecla de menú, o Mayús+F10, abre el menú de la
+fila en la que estás, el mismo que abre el botón derecho del ratón. El Espacio pulsa el botón en el que estás; Intro
+nunca inicia un cambio.</li>
 </ul>
 <p>Debajo, una línea dice cómo está el ordenador ahora: si el gestor de paquetes está libre u ocupado, si hace
 falta reiniciar, cuántos repositorios hay activados y lo lleno que está el disco. Algunos lugares tienen sus
@@ -98,9 +102,11 @@ cambios, pregunta antes). Esc lo cierra.</li>
 descargaría y si hay algún problema. Si lo hay, puedes elegir una solución explicada con palabras. Solo se pueden
 simular los cambios de paquetes: los repositorios, los bloqueos, los idiomas y las aplicaciones Flatpak no tienen
 simulación, y solo se hacen cuando los haces de verdad.</li>
-<li><b>Hacerlo ahora…</b> te muestra los cambios una vez más y los hace. Si algunos actualizan lo que tienes,
-primero mira qué hay de nuevo y, al final, lo deja limpio, como hace Actualizaciones. Si un paso falla, Zypp Desk
-se detiene ahí: lo que se ha hecho queda hecho, y el resto sigue preparado, para volver a intentarlo.</li>
+<li><b>Hacerlo ahora…</b> te muestra los cambios una vez más y, al cabo de un momento, cuántos paquetes son en total
+(por ejemplo «16 paquetes en total: zoom y 15 que necesita.»), con la lista; el botón verde espera a eso, y después los
+hace. Si primero hay que resolver un problema, la ventana lo dice y ofrece <b>Simular</b>. Si algunos actualizan lo que
+tienes, primero mira qué hay de nuevo y, al final, lo deja limpio, como hace Actualizaciones. Si un paso falla, Zypp
+Desk se detiene ahí: lo que se ha hecho queda hecho, y el resto sigue preparado, para volver a intentarlo.</li>
 <li>Mientras se ejecuta algo, el botón rojo <b>Detener ahora</b> de la barra lo detiene sin peligro: zypper termina
 el paquete que está instalando o quitando y no hace ninguno más, y los pasos que vienen después no se ejecutan. Lo
 que ya se había hecho queda hecho.</li>
@@ -204,10 +210,10 @@ actualizaciones siguientes también lo conservan. Si un programa no puede funcio
 ventana dice por qué.</p>
 <h3>Cuando la rutina se detiene por un problema</h3>
 <p>Nadie puede responder a zypper en medio de la rutina, así que, cuando encuentra un problema de dependencias, se
-detiene antes de instalar nada. Entonces se abre la ventana de soluciones (consulta «Cuando algo va mal»), y
-<b>Hacerlo ahora y continuar la rutina</b> aplica la solución, vuelve a simular y hace los pasos que faltaban. Si
-vuelve el mismo problema, Zypp Desk se detiene y lo dice, en lugar de volver a preguntarte lo mismo. Cuando Zypp
-Desk puede saberlo de antemano, la ventana que pregunta ya dice <b>Primero hay que resolver un problema.</b></p>
+detiene antes de instalar nada. Entonces se abre la ventana de soluciones (consulta «Cuando algo va mal»), y <b>Hacerlo
+ahora y seguir con la actualización</b> aplica la solución, vuelve a simular y hace los pasos que faltaban. Si vuelve
+el mismo problema, Zypp Desk se detiene y lo dice, en lugar de volver a preguntarte lo mismo. Cuando Zypp Desk puede
+saberlo de antemano, la ventana que pregunta ya dice <b>Primero hay que resolver un problema.</b></p>
 <p>Una solución que deja un paquete como está lo bloquea. Zypp Desk escribe en el bloqueo cuándo y por qué lo puso,
 y <a href="page:locks">Bloqueos</a> lo muestra. Cuando un problema posterior viene de uno de estos bloqueos, la
 solución recomendada es desbloquearlo. Actualizaciones también dice, en una franja naranja, qué paquetes se quedan
@@ -239,9 +245,10 @@ solo te ayuda a decidir si actualizas ahora o esperas un día. Nada de esto camb
 <p>Zypp Desk mira qué openSUSE tiene el ordenador. Tumbleweed y Slowroll se actualizan con <code>zypper dup</code>;
 Slowroll es como Tumbleweed, con una versión nueva más o menos cada mes. Leap nunca se actualiza con dup: tu rutina
 primero instala los parches (<code>zypper patch</code>) y después actualiza el resto (<code>zypper update</code>).
-Cuando sale una versión más nueva de Leap, una franja te lo dice, y su botón te explica el paso y te pregunta antes
-de cambiar nada. Haz primero una copia de tus archivos. Solo cambian de versión los repositorios cuya dirección usa
-<code>$releasever</code>, y la pregunta te dice cuáles no lo hacen.</p>
+Cuando sale una versión más nueva de Leap, una franja te lo dice, y su botón te explica el paso y te pregunta antes de
+cambiar nada. Haz primero una copia de tus archivos. Solo cambian de versión los repositorios cuya dirección usa
+<code>$releasever</code>, y la pregunta te dice cuáles no lo hacen. Un repositorio que no existe para el Leap nuevo
+detendría el paso: la pregunta dice cuál es, y el paso lo desactiva primero.</p>
 <h3>Actualizar en varias veces</h3>
 <p>Cuando está todo marcado, la ventana de <b>Actualizar todo…</b> dice cuánto ocupa la actualización en el disco y
 cuánto hay libre. Debajo eliges cómo hacerlo: <b>Todo de una vez</b>, <b>En 2 veces</b>, <b>En 3 veces</b> o <b>En
@@ -288,11 +295,11 @@ desbloquees) y <b>Preparar la instalación en la barra</b> o, si el programa ya 
 en la barra…</b>, que solo lo preparan (consulta «Cambios preparados: simular y hacerlo ahora»). Cuando hay un
 cambio preparado, el botón es <b>Dejarlo como está</b>, que vuelve a quitar el cambio. Cuando el nombre es
 demasiado largo, un botón dice por ejemplo <b>Quitarlo…</b>.</li>
-<li>Para hacer <b>varios a la vez</b>, marca sus casillas: puedes buscar uno, marcarlo y buscar el siguiente. La línea de
-encima de la lista dice entonces, por ejemplo, <b>Instalar los 3 marcados…</b>: los instala todos con una sola pregunta.
-<b>Más</b>, al lado, lo prepara en la barra de abajo, los bloquea, y marca o desmarca todas las filas. Si solo hay
-programas que ya tienes, el botón los quita. En las listas de lo que puede sobrar (huérfanos, innecesarios), <b>Marcar
-todo</b> está en la misma línea.</li>
+<li>Para hacer <b>varios a la vez</b>, marca sus casillas: puedes buscar uno, marcarlo y buscar el siguiente. La línea
+de encima de la lista dice entonces, por ejemplo, <b>Instalar los 3 marcados…</b>: los instala todos con una sola
+pregunta. <b>Más</b>, al lado, lo prepara en la barra de abajo, los bloquea, y marca o desmarca todas las filas. Si
+solo hay programas que ya tienes, el botón los quita. En las listas de lo que puede sobrar (huérfanos, innecesarios),
+<b>Marcar todo</b> está en la misma línea.</li>
 <li>Las aplicaciones Flatpak se instalan y se desinstalan igual. Su botón abre primero un menú pequeño: para quién
 instalarla (para todos los usuarios o solo para ti) o, para desinstalarla, si también se van sus datos. Los cambios
 de las aplicaciones instaladas para todos los usuarios (la instalación del sistema) piden la contraseña de
@@ -370,6 +377,11 @@ nuevas, las descarga, las comprueba (la firma, o la suma de comprobación que pu
 que están marcadas en <a href="page:updates">Actualizaciones</a> se descargan, se comprueban y se instalan en esa
 misma actualización; antes de aceptar una sin firma, te pregunta. Una vez instalados, los archivos van a la carpeta
 que elegiste, que puede ser un repositorio local de zypper.</p>
+<p>Cuando un programa está firmado con una clave que este ordenador aún no conoce, Zypp Desk lo pregunta antes de
+descargar nada: <b>¿Confiar en la clave que firma Zoom?</b> muestra la clave con su huella, y <b>Preparar la clave y
+descargarlo</b> (dentro de una actualización, <b>Importar la clave e instalarlo</b>) hace las dos cosas. De unos
+cuantos programas conocidos cuya página no tiene ningún enlace (Zoom, Webex, Chrome, Edge, Opera, Vivaldi, TeamViewer,
+AnyDesk, Mullvad VPN y NordVPN), <b>Webs de los autores</b> conoce la dirección y la clave de sus autores.</p>
 <p>Los programas de la web que tienes están siempre también en un repositorio de zypper, que se llama <b>Programas de
 la web</b>. Zypp Desk lo añade cuando instalas el primero, o al final de la primera actualización de todo el ordenador.
 Solo tiene la versión de cada programa que tienes, y así ninguna actualización se los lleva: déjalo activado. Si la
@@ -501,8 +513,9 @@ que instalaría, los bloqueos y los idiomas que añadiría, y cuánto hay ya aqu
 cambios hay, por ejemplo <b>Preparar los 312 cambios</b>, los prepara todos; los simulas y los haces como cualquier
 otro cambio. Hasta que no pulsas <b>Hacerlo ahora…</b>, no cambia nada.</p>
 <ul>
-<li>Lo que podría hacer daño llega sin marcar: un repositorio que no comprueba las firmas, que tiene una dirección
-poco habitual o que ganaría a los demás con una prioridad baja. Márcalo solo si sabes por qué es así.</li>
+<li>Lo que podría hacer daño llega sin marcar: un repositorio que no comprueba las firmas, que tiene una dirección poco
+habitual o que ganaría a los demás con una prioridad baja; y también uno hecho para otro openSUSE (el de Tumbleweed en
+un Leap, o el de otro Leap), con el motivo. Márcalo solo si sabes por qué es así.</li>
 <li>Tu rutina, las opciones de zypper (<code>zypp.conf</code>), los bloqueos, las aplicaciones protegidas y los
 programas de la web solo cambian si tú lo dices: primero una pregunta te muestra cada uno tal como es ahora y como
 quedaría.</li>
@@ -519,11 +532,12 @@ y deja fuera lo que no pasa, antes de mostrarte nada.</p>
 
 <!-- topic: remote | Otro ordenador de casa -->
 <h2>Otro ordenador de casa</h2>
-<p>Zypp Desk puede administrar otro ordenador de tu red de casa a través de SSH, sin abrir nada a internet. Haz
-clic en <b>Este ordenador ▾</b> en la fila de arriba y elige <b>Otro ordenador…</b>, o uno al que ya te habías
-conectado; también está en <a href="page:settings">Configuración</a> › <b>Otro ordenador</b>. La pregunta
-<b>Administrar otro ordenador</b> te pide qué ordenador es (su nombre en la red de casa, por ejemplo
-<code>ideapad.local</code>), tu usuario en él y cómo quieres trabajar en él:</p>
+<p>Zypp Desk puede administrar otro ordenador de tu red de casa a través de SSH, sin abrir nada a internet. Haz clic en
+<b>Este ordenador ▾</b> en la fila de arriba y elige <b>Otro ordenador…</b>, o uno al que ya te habías conectado;
+también está en <a href="page:settings">Configuración</a> › <b>Otro ordenador</b>. La pregunta <b>Administrar otro
+ordenador</b> te pide qué ordenador es (su nombre en la red de casa, por ejemplo <code>portatil.local</code>, o
+<code>portatil.local:2222</code> si su SSH no está en el puerto habitual; también sirve un nombre de tu
+<code>~/.ssh/config</code>), tu usuario en él y cómo quieres trabajar en él:</p>
 <ul>
 <li><b>Abrir su ventana</b>: el Zypp Desk del otro ordenador, en una ventana aquí, como si estuvieras delante. Todo
 funciona. Hace falta <code>waypipe</code> en los dos ordenadores; si este no lo tiene, la pregunta te propone
@@ -541,8 +555,10 @@ SSH y si tiene Zypp Desk y waypipe.</p>
 entonces, ssh comprueba que siempre sea el mismo ordenador. Si un día la clave es diferente, Zypp Desk no se
 conecta: o bien el ordenador se ha reinstalado, o bien alguien se hace pasar por él.</li>
 <li>Si el ordenador solo te deja entrar con contraseña, <b>Copiar allí tu clave…</b> pone en él tu clave SSH
-(<code>ssh-copy-id</code>). Te pide una vez tu contraseña de ese ordenador. Si todavía no tienes ninguna clave,
-Zypp Desk primero crea una (<code>~/.ssh/id_ed25519</code>).</li>
+(<code>ssh-copy-id</code>). Te pide una vez tu contraseña de ese ordenador. Si todavía no tienes ninguna clave, Zypp
+Desk primero crea una (<code>~/.ssh/id_ed25519</code>). Si después sigue sin dejarte entrar, Zypp Desk dice por qué: tu
+clave tiene una contraseña propia (ábrela en un terminal con <code>ssh-add</code>), o ese ordenador pide un segundo
+paso.</li>
 <li>Si SSH no está en marcha allí, actívalo en ese ordenador (<code>sudo systemctl enable --now sshd</code>) y abre
 el puerto SSH en el cortafuegos de la red de casa.</li>
 </ul>
@@ -552,7 +568,8 @@ IdeaPad?</b> Cuando un cambio necesita la contraseña de administrador, te la pi
 allí nadie más te la puede pedir, y dice de quién es: la de root de ese ordenador, o la de tu usuario allí. Viaja
 cifrada por SSH y Zypp Desk no la guarda. Como en este ordenador, se pide una vez, hasta que cierras esa ventana; con
 <b>Cada vez que haga falta</b> (consulta «La contraseña de administrador»), cada vez que haces cambios allí. Si un
-cambio necesita un archivo de este ordenador (una clave, un <code>.rpm</code>), primero se copia allí.</p>
+cambio necesita un archivo de este ordenador (una clave, un <code>.rpm</code>), primero se copia allí. Cada ordenador
+tiene su propia rutina: la que cambias en esa ventana solo se guarda para ese ordenador.</p>
 <p><b>Cerrar la conexión</b> o <b>Volver a este ordenador</b>, en la franja azul, la termina. Cerrarla no cambia
 nada en ninguno de los dos ordenadores; si hay cambios preparados que no se han hecho, Zypp Desk pregunta
 antes.</p>
@@ -754,9 +771,11 @@ carpetas sin entrada en el menú que alguien copió a mano (en <code>~/bin</code
 <code>/usr/local/bin</code>), con lo que va con cada una, por ejemplo una biblioteca que solo usa ella. En esta
 página no se ejecuta nada como administrador.</p>
 <ul>
-<li><b>Desinstalarlo…</b> ejecuta el desinstalador del propio programa, si lo tiene, con tu usuario, en una ventana
-de terminal donde puedes responder a sus preguntas. Si no lo tiene y está en tu carpeta, el botón dice <b>Moverlo a
-la papelera…</b>: Zypp Desk mueve a la papelera su carpeta, sus entradas del menú y sus iconos.</li>
+<li><b>Desinstalarlo…</b> ejecuta el desinstalador del propio programa, si lo tiene, con tu usuario, en una ventana de
+terminal donde puedes responder a sus preguntas. Si no lo tiene y está en tu carpeta, el botón dice <b>Moverlo a la
+papelera…</b>: Zypp Desk mueve a la papelera su carpeta, sus entradas del menú y sus iconos. La carpeta solo se va
+entera cuando es claramente del programa; si en ella hay otras cosas tuyas (documentos, un proyecto), el botón dice
+<b>Quitarlo del menú…</b> y solo se va la entrada del menú.</li>
 <li>Un programa instalado para todo el ordenador (en <code>/opt</code> o en <code>/usr/local</code>) necesita la
 contraseña de administrador para quitarlo. Zypp Desk no lo hace: <b>Cómo quitarlo…</b> te explica por qué y te da
 las órdenes para ejecutar en un terminal.</li>

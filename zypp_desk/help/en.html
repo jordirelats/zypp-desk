@@ -31,6 +31,10 @@ of the mouse).</li>
 window they show only their icons; their names are in the tooltips.</li>
 <li>At the right, two icons: the first opens <a href="page:settings">Settings</a>, where every option of Zypp Desk
 is, and only there; the second opens this <a href="page:help">Help</a> (F1) and <a href="page:about">About</a>.</li>
+<li>With the keyboard: Tab goes from one control to the next, and F6 (Shift+F6 to go back) from one part of the window
+to the next (the top row, the page, the bar at the bottom). The menu key, or Shift+F10, opens the menu of the row you
+are on, the same one the right button of the mouse opens. Space presses the button you are on; Enter never starts a
+change.</li>
 </ul>
 <p>Under it, a line says how the computer is now: whether the package manager is free or in use, whether a restart is
 needed, how many repositories are enabled and how full the disk is. Some places have their sections or filters as
@@ -96,9 +100,11 @@ it.</li>
 remove, how much it would download, and whether there is a problem. If there is one, you can choose a solution in
 plain words. Only the package changes can be simulated: repositories, locks, languages and Flatpak apps have no dry
 run, and they run only when you do it.</li>
-<li><b>Do it now…</b> shows the changes once more and runs them. If some of them update what you have, it looks for
-what is new first and, at the end, leaves it clean, as Updates does. If a step fails, Zypp Desk stops there: what was
-done stays done, and the rest stays prepared, to try again.</li>
+<li><b>Do it now…</b> shows the changes once more and, after a moment, how many packages they are in all (for example
+“16 packages in all: zoom and 15 that it needs.”), with their list; the green button waits for that, and then it runs
+them. If there is a problem to solve first, the window says so and offers <b>Simulate</b>. If some of them update what
+you have, it looks for what is new first and, at the end, leaves it clean, as Updates does. If a step fails, Zypp Desk
+stops there: what was done stays done, and the rest stays prepared, to try again.</li>
 <li>While something runs, the red <b>Stop now</b> in the bar stops it safely: zypper finishes the package it is
 installing or removing and does no more, and the steps after it do not run. What was already done stays done.</li>
 </ul>
@@ -195,10 +201,10 @@ bitwarden</b> ticked. Untick it to let the program go. It asks about each progra
 too. If a program cannot work with the new packages, it goes, and the window says why.</p>
 <h3>When the routine stops on a problem</h3>
 <p>Nobody can answer zypper in the middle of the routine, so when it finds a dependency problem it stops before
-installing anything. Then the window of solutions opens (see When something goes wrong), and <b>Do it now and carry
-on with the routine</b> does the solution, simulates again and runs the steps that were left. If the same problem
-comes back, Zypp Desk stops and says so, rather than ask you the same thing again. When Zypp Desk can tell
-beforehand, the window that asks already says <b>There is a problem to solve first.</b></p>
+installing anything. Then the window of solutions opens (see When something goes wrong), and <b>Do it now and carry on
+with the update</b> does the solution, simulates again and runs the steps that were left. If the same problem comes
+back, Zypp Desk stops and says so, rather than ask you the same thing again. When Zypp Desk can tell beforehand, the
+window that asks already says <b>There is a problem to solve first.</b></p>
 <p>A solution that leaves a package as it is locks it. Zypp Desk writes on the lock when and why it made it, and
 <a href="page:locks">Locks</a> shows it. When a later problem comes from such a lock, the recommended solution is to
 unlock it. Updates also says, in an orange band, which packages stay at their version because of these locks, with
@@ -226,12 +232,13 @@ been reported in Bugzilla since it came out, a second link, such as <b>2 serious
 A reported bug does not mean it will happen to you; it only helps you decide whether to update now or wait a day.
 Nothing here changes your computer.</p>
 <h3>Leap and Slowroll</h3>
-<p>Zypp Desk reads which openSUSE your computer runs. Tumbleweed and Slowroll are updated with <code>zypper
-dup</code>; Slowroll is like Tumbleweed, with a new version about once a month. Leap is never updated with dup: your
-routine first installs the patches (<code>zypper patch</code>) and then updates the rest (<code>zypper
-update</code>). When a newer Leap comes out, a band says so, and its button explains the move and asks before
-anything changes. Make a copy of your files first. Only repositories whose address uses <code>$releasever</code> move
-with it, and the question tells you which ones do not.</p>
+<p>Zypp Desk reads which openSUSE your computer runs. Tumbleweed and Slowroll are updated with <code>zypper dup</code>;
+Slowroll is like Tumbleweed, with a new version about once a month. Leap is never updated with dup: your routine first
+installs the patches (<code>zypper patch</code>) and then updates the rest (<code>zypper update</code>). When a newer
+Leap comes out, a band says so, and its button explains the move and asks before anything changes. Make a copy of your
+files first. Only repositories whose address uses <code>$releasever</code> move with it, and the question tells you
+which ones do not. A repository that does not exist for the new Leap would stop the move: the question names it, and
+the move disables it first.</p>
 <h3>Updating in parts</h3>
 <p>When everything is ticked, the window of <b>Update everything…</b> says how much room the update takes on the
 disk and how much is free. Under that, you choose how to do it: <b>All at once</b>, <b>In 2 parts</b>, <b>In 3
@@ -277,10 +284,11 @@ it) and <b>Prepare the installation in the bar</b> or, for a program you have, <
 bar…</b>, which only prepare it (see Prepared changes: simulate and do it now). When a change is prepared, the
 button is <b>Leave as it is</b>, which takes the change out again. When the name is too long, a button says for
 example <b>Remove it…</b>.</li>
-<li>To do <b>several at once</b>, tick their boxes: you can search for one, tick it, and search for the next. The line over
-the list then says for example <b>Install the 3 ticked…</b>: it installs them all after one question. <b>More</b>, next
-to it, prepares it in the bar at the bottom instead, locks them, and ticks or unticks every row. With only programs you
-have, the button removes them. In the lists of what can go (orphaned, unneeded), <b>Mark all</b> is on the line.</li>
+<li>To do <b>several at once</b>, tick their boxes: you can search for one, tick it, and search for the next. The line
+over the list then says for example <b>Install the 3 ticked…</b>: it installs them all after one question. <b>More</b>,
+next to it, prepares it in the bar at the bottom instead, locks them, and ticks or unticks every row. With only
+programs you have, the button removes them. In the lists of what can go (orphaned, unneeded), <b>Tick all</b> is on the
+line.</li>
 <li>Flatpak apps are installed and uninstalled in the same way. Their button opens a small menu first: for whom to
 install it (for every user or only for you), or, to uninstall it, whether its data goes too. Changes to the apps
 installed for every user (the system installation) ask for the administrator password, as zypper does; your own apps
@@ -351,6 +359,11 @@ versions, downloads them, checks them (the signature, or the checksum the author
 ones ticked in <a href="page:updates">Updates</a> are downloaded, checked and installed in that same update; it asks
 before it accepts one without a signature. After they are installed, the files go to the folder you chose, which can
 be a local zypper repository.</p>
+<p>When a program is signed with a key this computer does not know yet, Zypp Desk asks before it downloads anything:
+<b>Trust the key that signs Zoom?</b> shows the key with its fingerprint, and <b>Prepare the key and download it</b>
+(in an update, <b>Import the key and install it</b>) does both. For a few well-known programs whose page has no link
+(Zoom, Webex, Chrome, Edge, Opera, Vivaldi, TeamViewer, AnyDesk, Mullvad VPN and NordVPN), <b>Authors' web sites</b>
+knows the address and the key of their authors.</p>
 <p>The programs from the web that you have are always in a zypper repository too, called <b>Programs from the web</b>.
 Zypp Desk adds it with the first one you install, or at the end of the first update of the whole computer. It has only
 the version of each program that you have, so no update takes them away: leave it enabled. If the folder you chose is
@@ -476,8 +489,9 @@ install, the locks and languages to add, and how much is here already. <b>Choose
 many changes there are, for example <b>Prepare the 312 changes</b>, prepares them all; you simulate them and do them
 like any other change. Until you press <b>Do it now…</b>, nothing changes.</p>
 <ul>
-<li>What could do harm arrives unticked: a repository that does not check signatures, has an unusual address or
-would win over the others with a low priority. Tick it only if you know why it is so.</li>
+<li>What could do harm arrives unticked: a repository that does not check signatures, has an unusual address or would
+win over the others with a low priority; so does one made for another openSUSE than this one (Tumbleweed's on a Leap,
+or another Leap's), with the reason. Tick it only if you know why it is so.</li>
 <li>Your routine, zypper's settings (<code>zypp.conf</code>), the locks, the protected apps and the programs from
 the web only change if you say so: a question first shows each of them as it is now and as it would be.</li>
 <li><b>By hand (5)</b> lists what Zypp Desk cannot do for you, each with what to do. <b>Copy the list</b> copies
@@ -496,9 +510,10 @@ pass, before it shows you anything.</p>
 <h2>Another computer at home</h2>
 <p>Zypp Desk can look after another computer of your home network through SSH, without opening anything to the
 internet. Click <b>This computer ▾</b> in the top row and choose <b>Another computer…</b>, or one you connected to
-before; <a href="page:settings">Settings</a> › <b>Another computer</b> has it too. The question <b>Look after
-another computer</b> asks which computer (its name on the home network, for example <code>ideapad.local</code>),
-your user on it, and how you want to work on it:</p>
+before; <a href="page:settings">Settings</a> › <b>Another computer</b> has it too. The question <b>Look after another
+computer</b> asks which computer (its name on the home network, for example <code>laptop.local</code>, or
+<code>laptop.local:2222</code> when its SSH is not on the usual port; a name from your <code>~/.ssh/config</code> works
+too), your user on it, and how you want to work on it:</p>
 <ul>
 <li><b>Open its window</b>: the other computer's own Zypp Desk, in a window here, as if you were sitting at it.
 Everything works. It needs <code>waypipe</code> on both computers; if this one has none, the question offers to
@@ -516,8 +531,10 @@ shows (on it: <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>) and
 on, ssh checks that it is always the same computer. If one day the key is different, Zypp Desk does not connect:
 either the computer was reinstalled, or someone pretends to be it.</li>
 <li>If the computer lets you in only with a password, <b>Copy your key there…</b> puts your SSH key on it
-(<code>ssh-copy-id</code>). It asks for your password on that computer once. If you have no key yet, Zypp Desk
-makes one first (<code>~/.ssh/id_ed25519</code>).</li>
+(<code>ssh-copy-id</code>). It asks for your password on that computer once. If you have no key yet, Zypp Desk makes
+one first (<code>~/.ssh/id_ed25519</code>). If it still does not let you in after that, Zypp Desk says why: your key
+has a password of its own (open it in a terminal with <code>ssh-add</code>), or that computer asks for a second
+step.</li>
 <li>If SSH is not running there, turn it on, on that computer (<code>sudo systemctl enable --now sshd</code>), and
 open the SSH port in the firewall of the home network.</li>
 </ul>
@@ -527,7 +544,8 @@ When a change needs the administrator password, Zypp Desk asks for it itself, be
 there, and it says whose it is: root's on that computer, or the one of your user there. It travels encrypted over SSH
 and Zypp Desk does not keep it. As on this computer, it is asked once, until you close that window; with <b>Each time
 it is needed</b> (see The administrator password), each time you make changes there. A file of this computer that a
-change needs (a key, an <code>.rpm</code>) is copied there first.</p>
+change needs (a key, an <code>.rpm</code>) is copied there first. Each computer has its own routine: the one you change
+in that window is kept for that computer only.</p>
 <p><b>Close the connection</b> or <b>Back to this computer</b>, in the blue band, ends it. Closing changes nothing on
 either computer; if there are prepared changes that were not done, Zypp Desk asks first.</p>
 
@@ -717,9 +735,11 @@ a menu entry that somebody copied by hand (in <code>~/bin</code>, <code>~/.local
 <code>/usr/local/bin</code>), with what goes with each one, for example a library that only it uses. Nothing on
 this page runs as administrator.</p>
 <ul>
-<li><b>Uninstall it…</b> runs the program's own uninstaller, if it has one, as you, in a terminal window where
-you can answer its questions. If it has none and it is in your folder, the button says <b>Move it to the
-trash…</b>: Zypp Desk moves its folder, menu entries and icons to the trash.</li>
+<li><b>Uninstall it…</b> runs the program's own uninstaller, if it has one, as you, in a terminal window where you can
+answer its questions. If it has none and it is in your folder, the button says <b>Move it to the trash…</b>: Zypp Desk
+moves its folder, menu entries and icons to the trash. The folder goes whole only when it is clearly the program's own;
+if other things of yours are in it (documents, a project), the button says <b>Take it out of the menu…</b> and only the
+menu entry goes.</li>
 <li>A program installed for the whole computer (in <code>/opt</code> or <code>/usr/local</code>) needs the
 administrator password to be removed. Zypp Desk does not do it: <b>How to remove it…</b> explains why and gives
 you the commands to run in a terminal.</li>

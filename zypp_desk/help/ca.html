@@ -30,6 +30,9 @@ finestra estreta només en surt la icona; el nom és a l'explicació emergent.</
 <li>A la dreta, dues icones: la primera obre la <a href="page:settings">Configuració</a>, on hi ha totes les opcions de
 Zypp Desk, i només allà; la segona obre aquesta <a href="page:help">Ajuda</a> (F1) i els
 <a href="page:about">Crèdits</a>.</li>
+<li>Amb el teclat: el Tab va d'un control al següent, i F6 (Maj+F6 per tornar enrere) d'una part de la finestra a la
+següent (la fila de dalt, la pàgina, la barra de baix). La tecla de menú, o Maj+F10, obre el menú de la fila on ets, el
+mateix que obre el botó dret del ratolí. L'Espai prem el botó on ets; el Retorn no comença mai cap canvi.</li>
 </ul>
 <p>A sota, una línia diu com està l'ordinador ara: si el gestor de paquets està lliure o ocupat, si cal reiniciar,
 quants repositoris hi ha actius i com és de ple el disc. Alguns llocs tenen les seves seccions o filtres com a
@@ -96,9 +99,11 @@ Esc ho tanca.</li>
 baixaria i si hi ha algun problema. Si n'hi ha, pots triar una solució explicada en paraules. Només es poden simular
 els canvis de paquets: els repositoris, els bloquejos, les llengües i les aplicacions Flatpak no tenen simulació, i
 només es fan quan els fas de debò.</li>
-<li><b>Fes-ho ara…</b> t'ensenya els canvis un cop més i els fa. Si n'hi ha que actualitzen el que tens, primer mira
-què hi ha de nou i al final ho deixa net, com fa Actualitzacions. Si un pas falla, Zypp Desk s'atura allà: el que
-s'ha fet queda fet, i la resta queda preparada, per tornar-ho a provar.</li>
+<li><b>Fes-ho ara…</b> t'ensenya els canvis un cop més i, al cap d'un moment, quants paquets són en total (per exemple
+«16 paquets en total: zoom i 15 que necessita.»), amb la llista; el botó verd s'hi espera, i després els fa. Si primer
+s'ha de resoldre un problema, la finestra ho diu i ofereix <b>Simula-ho</b>. Si n'hi ha que actualitzen el que tens,
+primer mira què hi ha de nou i al final ho deixa net, com fa Actualitzacions. Si un pas falla, Zypp Desk s'atura allà:
+el que s'ha fet queda fet, i la resta queda preparada, per tornar-ho a provar.</li>
 <li>Mentre s'executa alguna cosa, el botó vermell <b>Atura ara</b> de la barra l'atura sense perill: zypper acaba el
 paquet que està instal·lant o traient i no en fa cap més, i els passos que venen després no s'executen. El que ja
 s'havia fet queda fet.</li>
@@ -201,10 +206,10 @@ següents també el conserven. Si un programa no pot funcionar amb els paquets n
 què.</p>
 <h3>Quan la rutina s'atura per un problema</h3>
 <p>Ningú no pot respondre a zypper enmig de la rutina, i per això, quan troba un problema de dependències, s'atura
-abans d'instal·lar res. Llavors s'obre la finestra de solucions (mira «Quan alguna cosa va malament»), i <b>Fes-ho
-ara i continua la rutina</b> fa la solució, torna a simular i fa els passos que faltaven. Si torna el mateix
-problema, Zypp Desk s'atura i ho diu, en lloc de tornar-te a preguntar el mateix. Quan Zypp Desk ho pot saber abans,
-la finestra que pregunta ja diu <b>Primer s'ha de resoldre un problema.</b></p>
+abans d'instal·lar res. Llavors s'obre la finestra de solucions (mira «Quan alguna cosa va malament»), i <b>Fes-ho ara
+i continua l'actualització</b> fa la solució, torna a simular i fa els passos que faltaven. Si torna el mateix
+problema, Zypp Desk s'atura i ho diu, en lloc de tornar-te a preguntar el mateix. Quan Zypp Desk ho pot saber abans, la
+finestra que pregunta ja diu <b>Primer s'ha de resoldre un problema.</b></p>
 <p>Una solució que deixa un paquet com està el bloqueja. Zypp Desk escriu al bloqueig quan i per què l'ha posat, i
 <a href="page:locks">Bloquejos</a> ho ensenya. Quan un problema posterior ve d'un d'aquests bloquejos, la solució
 recomanada és desbloquejar-lo. Actualitzacions també diu, en una franja taronja, quins paquets es queden a la seva
@@ -238,7 +243,8 @@ Slowroll és com Tumbleweed, amb una versió nova més o menys cada mes. Leap no
 rutina primer instal·la els pedaços (<code>zypper patch</code>) i després actualitza la resta (<code>zypper
 update</code>). Quan surt un Leap més nou, una franja t'ho diu, i el seu botó t'explica el pas i et pregunta abans de
 canviar res. Primer fes una còpia dels teus fitxers. Només canvien de versió els repositoris amb una adreça que fa
-servir <code>$releasever</code>, i la pregunta et diu quins no ho fan.</p>
+servir <code>$releasever</code>, i la pregunta et diu quins no ho fan. Un repositori que no existeix per al Leap nou
+aturaria el pas: la pregunta diu quin és, i el pas el desactiva primer.</p>
 <h3>Actualitzar en més d'una vegada</h3>
 <p>Quan tot és marcat, la finestra d'<b>Actualitza-ho tot…</b> diu quant ocupa l'actualització al disc i quant n'hi
 ha de lliure. A sota, tries com ho vols fer: <b>Tot de cop</b>, <b>En 2 vegades</b>, <b>En 3 vegades</b> o <b>En 4
@@ -285,11 +291,11 @@ desbloquegis) i <b>Prepara la instal·lació a la barra</b> o, si el programa ja
 barra…</b>, que només ho preparen (mira «Canvis preparats: simular i fer-ho ara»). Quan hi ha un canvi preparat, el
 botó és <b>Deixa'l com està</b>, que torna a treure el canvi. Quan el nom és massa llarg, un botó diu per exemple
 <b>Treu-lo…</b>.</li>
-<li>Per fer-ne <b>diversos de cop</b>, marca'n les caselles: en pots buscar un, marcar-lo i buscar el següent. Llavors la
-línia de sobre la llista diu, per exemple, <b>Instal·la els 3 marcats…</b>: els instal·la tots amb una sola pregunta.
-<b>Més</b>, al costat, ho prepara a la barra de baix, els bloqueja, i marca o desmarca totes les files. Si només hi ha
-programes que ja tens, el botó els treu. A les llistes del que pot sobrar (orfes, innecessaris), <b>Marca-ho tot</b>
-és a la mateixa línia.</li>
+<li>Per fer-ne <b>diversos de cop</b>, marca'n les caselles: en pots buscar un, marcar-lo i buscar el següent. Llavors
+la línia de sobre la llista diu, per exemple, <b>Instal·la els 3 marcats…</b>: els instal·la tots amb una sola
+pregunta. <b>Més</b>, al costat, ho prepara a la barra de baix, els bloqueja, i marca o desmarca totes les files. Si
+només hi ha programes que ja tens, el botó els treu. A les llistes del que pot sobrar (orfes, innecessaris),
+<b>Marca-ho tot</b> és a la mateixa línia.</li>
 <li>Les aplicacions Flatpak s'instal·len i es desinstal·len igual. El seu botó primer obre un menú petit: per a qui
 s'instal·la (per a tots els usuaris o només per a tu) o, per desinstal·lar-la, si també se n'han d'anar les seves
 dades. Els canvis de les aplicacions instal·lades per a tots els usuaris (la instal·lació del sistema) demanen la
@@ -365,6 +371,11 @@ noves, les baixa, les comprova (la signatura, o la suma de comprovació que publ
 ha marcades a <a href="page:updates">Actualitzacions</a> es baixen, es comproven i s'instal·len en la mateixa
 actualització; abans d'acceptar-ne una sense signatura, t'ho pregunta. Un cop instal·lats, els fitxers van a la
 carpeta que hagis triat, que pot ser un repositori local de zypper.</p>
+<p>Quan un programa està signat amb una clau que aquest ordinador encara no coneix, Zypp Desk ho pregunta abans de
+baixar res: <b>Confiar en la clau que signa Zoom?</b> ensenya la clau amb la seva empremta, i <b>Prepara la clau i
+baixa'l</b> (dins d'una actualització, <b>Importa la clau i instal·la'l</b>) fa les dues coses. D'uns quants programes
+coneguts que no posen cap enllaç a la seva pàgina (Zoom, Webex, Chrome, Edge, Opera, Vivaldi, TeamViewer, AnyDesk,
+Mullvad VPN i NordVPN), <b>Webs dels autors</b> en sap l'adreça i la clau dels autors.</p>
 <p>Els programes de la web que tens sempre són també en un repositori de zypper, que es diu <b>Programes de la web</b>.
 Zypp Desk l'afegeix quan n'instal·les el primer, o al final de la primera actualització de tot l'ordinador. Només hi ha
 la versió de cada programa que tens, i així cap actualització no se'ls emporta: deixa'l activat. Si la carpeta que has
@@ -497,7 +508,8 @@ hi ha, per exemple <b>Prepara els 312 canvis</b>, els prepara tots; els simules 
 Fins que no prems <b>Fes-ho ara…</b>, no canvia res.</p>
 <ul>
 <li>El que podria fer mal arriba desmarcat: un repositori que no comprova les signatures, que té una adreça poc
-habitual o que guanyaria els altres amb una prioritat baixa. Marca'l només si saps per què és així.</li>
+habitual o que guanyaria els altres amb una prioritat baixa; i també un de fet per a un altre openSUSE (el de
+Tumbleweed en un Leap, o el d'un altre Leap), amb el motiu. Marca'l només si saps per què és així.</li>
 <li>La teva rutina, les opcions de zypper (<code>zypp.conf</code>), els bloquejos, les aplicacions protegides i els
 programes de la web només canvien si tu ho dius: primer una pregunta t'ensenya cadascuna com és ara i com
 quedaria.</li>
@@ -516,9 +528,10 @@ fora el que no passa, abans d'ensenyar-te res.</p>
 <h2>Un altre ordinador de casa</h2>
 <p>Zypp Desk pot administrar un altre ordinador de la xarxa de casa a través d'SSH, sense obrir res a internet. Fes
 clic a <b>Aquest ordinador ▾</b> a la fila de dalt i tria <b>Un altre ordinador…</b>, o un al qual ja t'havies
-connectat; també és a <a href="page:settings">Configuració</a> › <b>Un altre ordinador</b>. La pregunta
-<b>Administrar un altre ordinador</b> et demana quin ordinador és (el seu nom a la xarxa de casa, per exemple
-<code>ideapad.local</code>), el teu usuari d'aquell ordinador i com hi vols treballar:</p>
+connectat; també és a <a href="page:settings">Configuració</a> › <b>Un altre ordinador</b>. La pregunta <b>Administrar
+un altre ordinador</b> et demana quin ordinador és (el seu nom a la xarxa de casa, per exemple
+<code>portatil.local</code>, o <code>portatil.local:2222</code> si el seu SSH no és al port habitual; també serveix un
+nom del teu <code>~/.ssh/config</code>), el teu usuari d'aquell ordinador i com hi vols treballar:</p>
 <ul>
 <li><b>Obre la seva finestra</b>: el Zypp Desk de l'altre ordinador, en una finestra aquí, com si hi fossis davant.
 Tot funciona. Cal <code>waypipe</code> als dos ordinadors; si aquest no en té, la pregunta et proposa
@@ -537,7 +550,9 @@ partir d'aquí, ssh comprova que sigui sempre el mateix ordinador. Si un dia la 
 connecta: o bé l'ordinador s'ha reinstal·lat, o bé algú es fa passar per ell.</li>
 <li>Si l'ordinador només et deixa entrar amb contrasenya, <b>Copia-hi la teva clau…</b> hi posa la teva clau SSH
 (<code>ssh-copy-id</code>). Et demana una vegada la teva contrasenya d'aquell ordinador. Si encara no tens cap clau,
-Zypp Desk primer en fa una (<code>~/.ssh/id_ed25519</code>).</li>
+Zypp Desk primer en fa una (<code>~/.ssh/id_ed25519</code>). Si després encara no et deixa entrar, Zypp Desk diu per
+què: la teva clau té una contrasenya pròpia (obre-la en un terminal amb <code>ssh-add</code>), o aquell ordinador
+demana un segon pas.</li>
 <li>Si l'SSH no està en marxa allà, engega'l en aquell ordinador (<code>sudo systemctl enable --now sshd</code>) i
 obre el port SSH al tallafoc de la xarxa de casa.</li>
 </ul>
@@ -547,7 +562,8 @@ Quan un canvi necessita la contrasenya d'administrador, te la demana Zypp Desk m
 te la pot demanar, i diu de qui és: la de root d'aquell ordinador, o la del teu usuari d'allà. Viatja xifrada per SSH i
 Zypp Desk no la guarda. Com en aquest ordinador, es demana una vegada, fins que tanques aquella finestra; amb <b>Cada
 vegada que calgui</b> (mira «La contrasenya d'administrador»), cada vegada que hi fas canvis. Si un canvi necessita un
-fitxer d'aquest ordinador (una clau, un <code>.rpm</code>), primer s'hi copia.</p>
+fitxer d'aquest ordinador (una clau, un <code>.rpm</code>), primer s'hi copia. Cada ordinador té la seva rutina: la que
+canvies en aquella finestra només es desa per a aquell ordinador.</p>
 <p><b>Tanca la connexió</b> o <b>Torna a aquest ordinador</b>, a la franja blava, acaba la connexió. Tancar-la no
 canvia res en cap dels dos ordinadors; si hi ha canvis preparats que no s'han fet, Zypp Desk primer t'ho
 pregunta.</p>
@@ -706,7 +722,7 @@ engegar l'ordinador des d'aquella instantània al menú d'arrencada; llavors una
 Ordinador › <b>Més tasques</b>, i tots dos demanen la contrasenya d'administrador.</p>
 <p>Un canvi que ha portat un nucli nou no sempre es pot desfer així. En molts ordinadors el nucli s'engega des de la
 partició d'arrencada, que no és a les instantànies: si només tornessin enrere els fitxers, l'ordinador es podria quedar
-sense Wi-Fi o sense gràfics, o no engegar-se. Llavors Zypp Desk no ho fa: <b>Desfés aquest canvi…</b> diu per què i què
+sense wifi o sense gràfics, o no engegar-se. Llavors Zypp Desk no ho fa: <b>Desfés aquest canvi…</b> diu per què i què
 funciona. Normalment és engegar des de la instantània al menú d'arrencada i triar <b>Conserva la instantània #12…</b> a
 l'Historial.</p>
 
@@ -745,9 +761,11 @@ sense entrada al menú que algú hi va copiar a mà (a <code>~/bin</code>, <code
 <code>/usr/local/bin</code>), amb el que va amb cadascuna, per exemple una biblioteca que només fa servir ella. En
 aquesta pàgina no s'executa res com a administrador.</p>
 <ul>
-<li><b>Desinstal·la'l…</b> executa el desinstal·lador del mateix programa, si en té, amb el teu usuari, en una
-finestra de terminal on pots respondre el que et pregunti. Si no en té i és a la teva carpeta, el botó diu <b>Mou-lo
-a la paperera…</b>: Zypp Desk mou a la paperera la seva carpeta, les entrades del menú i les icones.</li>
+<li><b>Desinstal·la'l…</b> executa el desinstal·lador del mateix programa, si en té, amb el teu usuari, en una finestra
+de terminal on pots respondre el que et pregunti. Si no en té i és a la teva carpeta, el botó diu <b>Mou-lo a la
+paperera…</b>: Zypp Desk mou a la paperera la seva carpeta, les entrades del menú i les icones. La carpeta només se'n
+va sencera quan és clarament del programa; si hi ha altres coses teves (documents, un projecte), el botó diu <b>Treu-lo
+del menú…</b> i només se'n va l'entrada del menú.</li>
 <li>Un programa instal·lat per a tot l'ordinador (a <code>/opt</code> o a <code>/usr/local</code>) necessita la
 contrasenya d'administrador per treure'l. Zypp Desk no ho fa: <b>Com treure-ho…</b> t'explica per què i et dona les
 ordres per executar en un terminal.</li>

@@ -33,6 +33,10 @@ erscheinen, wenn du mit der Maus darauf zeigst.</li>
 <li>Rechts sind zwei Symbole: Das erste öffnet die <a href="page:settings">Einstellungen</a>, wo jede Option von Zypp
 Desk ist, und nur dort; das zweite öffnet diese <a href="page:help">Hilfe</a> (F1) und die Seite
 <a href="page:about">Über</a>.</li>
+<li>Mit der Tastatur: Tab geht von einem Bedienelement zum nächsten, F6 (Umschalt+F6 zurück) von einem Teil des
+Fensters zum nächsten (die obere Zeile, die Seite, die Leiste unten). Die Menütaste oder Umschalt+F10 öffnet das Menü
+der Zeile, auf der du bist, dasselbe wie die rechte Maustaste. Die Leertaste drückt die Schaltfläche, auf der du bist;
+die Eingabetaste startet nie eine Änderung.</li>
 </ul>
 <p>Darunter sagt eine Zeile, wie es gerade um den Computer steht: ob die Paketverwaltung frei oder belegt ist, ob ein
 Neustart nötig ist, wie viele Paketquellen aktiviert sind und wie voll die Festplatte ist. Manche Bereiche zeigen
@@ -106,10 +110,12 @@ in Worten, mit ihrem Befehl und <b>Herausnehmen</b>. <b>Alle herausnehmen</b> le
 oder entfernen würde, wie viel es herunterladen würde und ob es ein Problem gibt. Wenn ja, kannst du eine Lösung
 wählen, die in einfachen Worten beschrieben ist. Nur die Änderungen an Paketen lassen sich simulieren: Paketquellen,
 Sperren, Sprachen und Flatpak-Apps haben keinen Probelauf und laufen erst, wenn du sie ausführst.</li>
-<li><b>Jetzt ausführen …</b> zeigt die Änderungen noch einmal und führt sie aus. Wenn einige davon aktualisieren,
-was du hast, sucht es zuerst nach Neuem und räumt am Ende auf, wie unter Aktualisierungen. Wenn ein Schritt
-fehlschlägt, hält Zypp Desk dort an: Was erledigt ist, bleibt erledigt, und der Rest bleibt vorbereitet, damit du
-es noch einmal versuchen kannst.</li>
+<li><b>Jetzt ausführen …</b> zeigt die Änderungen noch einmal und nach einem Moment, wie viele Pakete es insgesamt sind
+(zum Beispiel „Insgesamt 16 Pakete: zoom und 15, die es braucht.“), mit ihrer Liste; die grüne Schaltfläche wartet
+darauf, dann führt es sie aus. Ist zuerst ein Problem zu lösen, sagt das Fenster es und bietet <b>Simulieren</b> an.
+Wenn einige davon aktualisieren, was du hast, sucht es zuerst nach Neuem und räumt am Ende auf, wie unter
+Aktualisierungen. Wenn ein Schritt fehlschlägt, hält Zypp Desk dort an: Was erledigt ist, bleibt erledigt, und der Rest
+bleibt vorbereitet, damit du es noch einmal versuchen kannst.</li>
 <li>Während etwas läuft, hält die rote Schaltfläche <b>Jetzt anhalten</b> in der Leiste es sicher an: zypper macht
 das Paket fertig, das es gerade installiert oder entfernt, und macht nichts mehr, und die Schritte danach laufen
 nicht. Was schon erledigt ist, bleibt erledigt.</li>
@@ -222,12 +228,12 @@ und das Kästchen <b>bitwarden behalten</b> ist angehakt. Nimm das Häkchen weg,
 Programm fragt es nur einmal, und die nächsten Aktualisierungen behalten es auch. Kann ein Programm mit den neuen
 Paketen nicht funktionieren, wird es entfernt, und das Fenster sagt, warum.</p>
 <h3>Wenn die Routine wegen eines Problems anhält</h3>
-<p>Mitten in der Routine kann niemand zypper antworten; findet es also ein Abhängigkeitsproblem, hält es an, bevor
-es etwas installiert. Dann öffnet sich das Fenster mit den Lösungen (siehe „Wenn etwas schiefgeht“), und
-<b>Jetzt ausführen und mit der Routine weitermachen</b> führt die Lösung aus, simuliert erneut und führt die
-restlichen Schritte aus. Kommt dasselbe Problem wieder, hält Zypp Desk an und sagt das, statt dich noch einmal
-dasselbe zu fragen. Wenn Zypp Desk das Problem schon vorher erkennen kann, steht in dem Fenster, das dich fragt,
-bereits <b>Zuerst ist ein Problem zu lösen.</b></p>
+<p>Mitten in der Routine kann niemand zypper antworten; findet es also ein Abhängigkeitsproblem, hält es an, bevor es
+etwas installiert. Dann öffnet sich das Fenster mit den Lösungen (siehe „Wenn etwas schiefgeht“), und <b>Jetzt
+ausführen und weiter aktualisieren</b> führt die Lösung aus, simuliert erneut und führt die restlichen Schritte aus.
+Kommt dasselbe Problem wieder, hält Zypp Desk an und sagt das, statt dich noch einmal dasselbe zu fragen. Wenn Zypp
+Desk das Problem schon vorher erkennen kann, steht in dem Fenster, das dich fragt, bereits <b>Zuerst ist ein Problem zu
+lösen.</b></p>
 <p>Eine Lösung, die ein Paket so lässt, wie es ist, sperrt es. Zypp Desk schreibt an die Sperre, wann und warum es
 sie gesetzt hat, und <a href="page:locks">Paketsperren</a> zeigt das. Wenn ein späteres Problem von so einer Sperre
 kommt, ist die empfohlene Lösung, sie aufzuheben. Aktualisierungen sagt außerdem in einem orangefarbenen Streifen,
@@ -258,13 +264,14 @@ Beispiel <b>2 schwere Fehler gemeldet ›</b>, ihre Liste. Ein gemeldeter Fehler
 auftritt; er hilft dir nur zu entscheiden, ob du jetzt aktualisierst oder einen Tag wartest. Nichts davon ändert
 deinen Computer.</p>
 <h3>Leap und Slowroll</h3>
-<p>Zypp Desk liest, welches openSUSE auf deinem Computer läuft. Tumbleweed und Slowroll werden mit
-<code>zypper dup</code> aktualisiert; Slowroll ist wie Tumbleweed, mit etwa einer neuen Version im Monat. Leap wird
-nie mit dup aktualisiert: Deine Routine installiert zuerst die Patches (<code>zypper patch</code>) und aktualisiert
-dann den Rest (<code>zypper update</code>). Wenn ein neueres Leap erscheint, sagt es dir ein Streifen, und seine
-Schaltfläche erklärt den Umstieg und fragt, bevor sich etwas ändert. Mach vorher eine Kopie deiner Dateien. Nur
-Paketquellen, deren Adresse <code>$releasever</code> verwendet, ziehen mit um, und die Frage sagt dir, welche das
-nicht tun.</p>
+<p>Zypp Desk liest, welches openSUSE auf deinem Computer läuft. Tumbleweed und Slowroll werden mit <code>zypper
+dup</code> aktualisiert; Slowroll ist wie Tumbleweed, mit etwa einer neuen Version im Monat. Leap wird nie mit dup
+aktualisiert: Deine Routine installiert zuerst die Patches (<code>zypper patch</code>) und aktualisiert dann den Rest
+(<code>zypper update</code>). Wenn ein neueres Leap erscheint, sagt es dir ein Streifen, und seine Schaltfläche erklärt
+den Umstieg und fragt, bevor sich etwas ändert. Mach vorher eine Kopie deiner Dateien. Nur Paketquellen, deren Adresse
+<code>$releasever</code> verwendet, ziehen mit um, und die Frage sagt dir, welche das nicht tun. Eine Paketquelle, die
+es für das neue Leap nicht gibt, würde den Umstieg aufhalten: Die Frage nennt sie, und der Umstieg deaktiviert sie
+zuerst.</p>
 <h3>In Etappen aktualisieren</h3>
 <p>Wenn alles angehakt ist, sagt das Fenster von <b>Alles aktualisieren …</b>, wie viel Platz die Aktualisierung
 auf der Festplatte braucht und wie viel frei ist. Darunter wählst du, wie du es machen möchtest: <b>Alles auf
@@ -321,7 +328,7 @@ zum Beispiel <b>Entfernen …</b>.</li>
 der Liste sagt dann zum Beispiel <b>Die 3 angehakten installieren …</b>: Sie installiert alle nach einer einzigen
 Rückfrage. <b>Mehr</b> daneben bereitet es stattdessen in der Leiste unten vor, sperrt sie und hakt alle Zeilen an oder
 ab. Sind es nur Programme, die du schon hast, entfernt der Knopf sie. In den Listen dessen, was weg kann (verwaiste,
-nicht benötigte), steht <b>Alle markieren</b> in derselben Zeile.</li>
+nicht benötigte), steht <b>Alle anhaken</b> in derselben Zeile.</li>
 <li>Flatpak-Apps werden genauso installiert und deinstalliert. Ihre Schaltfläche öffnet zuerst ein kleines Menü:
 für wen die App installiert werden soll (für alle Benutzer oder nur für dich) oder, beim Deinstallieren, ob auch
 ihre Daten gelöscht werden sollen. Änderungen an den Apps, die für alle Benutzer installiert sind (die
@@ -403,6 +410,12 @@ veröffentlicht) und bereitet sie vor. Die, die unter <a href="page:updates">Akt
 werden in derselben Aktualisierung heruntergeladen, geprüft und installiert; bevor es eine ohne Signatur annimmt,
 fragt Zypp Desk. Nach der Installation kommen die Dateien in den Ordner, den du gewählt hast; das kann eine lokale
 Paketquelle von zypper sein.</p>
+<p>Ist ein Programm mit einem Schlüssel signiert, den dieser Computer noch nicht kennt, fragt Zypp Desk, bevor es etwas
+herunterlädt: <b>Dem Schlüssel vertrauen, der Zoom signiert?</b> zeigt den Schlüssel mit seinem Fingerabdruck, und
+<b>Schlüssel vorbereiten und herunterladen</b> (in einer Aktualisierung <b>Schlüssel importieren und installieren</b>)
+erledigt beides. Für einige bekannte Programme, deren Seite keinen Link enthält (Zoom, Webex, Chrome, Edge, Opera,
+Vivaldi, TeamViewer, AnyDesk, Mullvad VPN und NordVPN), kennt <b>Websites der Autoren</b> die Adresse und den Schlüssel
+der Autoren.</p>
 <p>Die Programme aus dem Web, die du hast, sind immer auch in einer Paketquelle von zypper, die <b>Programme aus dem
 Web</b> heißt. Zypp Desk fügt sie mit dem ersten hinzu, das du installierst, oder am Ende der ersten Aktualisierung des
 ganzen Computers. Sie enthält von jedem Programm nur die Version, die du hast, damit keine Aktualisierung es entfernt:
@@ -546,8 +559,9 @@ Beispiel <b>Die 312 Änderungen vorbereiten</b>, bereitet sie alle vor; du simul
 jede andere Änderung. Bevor du <b>Jetzt ausführen …</b> drückst, ändert sich nichts.</p>
 <ul>
 <li>Was schaden könnte, kommt nicht angehakt an: eine Paketquelle, die keine Signaturen prüft, eine ungewöhnliche
-Adresse hat oder mit einer niedrigen Priorität Vorrang vor den anderen bekäme. Hake sie nur an, wenn du weißt,
-warum das so ist.</li>
+Adresse hat oder mit einer niedrigen Priorität Vorrang vor den anderen bekäme; ebenso eine, die für ein anderes
+openSUSE gemacht ist (die von Tumbleweed auf einem Leap oder die eines anderen Leap), mit dem Grund. Hake sie nur an,
+wenn du weißt, warum das so ist.</li>
 <li>Deine Routine, die Einstellungen von zypper (<code>zypp.conf</code>), die Sperren, die geschützten Apps und die
 Programme aus dem Web ändern sich nur, wenn du es sagst: Eine Frage zeigt zuerst jedes davon, wie es jetzt ist und
 wie es danach wäre.</li>
@@ -565,11 +579,12 @@ alles in der Datei und lässt weg, was die Prüfung nicht besteht, bevor es dir 
 
 <!-- topic: remote | Ein anderer Computer zu Hause -->
 <h2>Ein anderer Computer zu Hause</h2>
-<p>Zypp Desk kann über SSH einen anderen Computer in deinem Heimnetz verwalten, ohne etwas zum Internet hin zu
-öffnen. Klicke in der oberen Zeile auf <b>Dieser Computer ▾</b> und wähle <b>Anderer Computer …</b> oder einen, mit
-dem du schon einmal verbunden warst; auch <a href="page:settings">Einstellungen</a> › <b>Ein anderer Computer</b>
-hat es. Die Frage <b>Einen anderen Computer verwalten</b> fragt nach dem Computer (seinem Namen im Heimnetz, zum
-Beispiel <code>ideapad.local</code>), nach deinem Benutzerkonto darauf und danach, wie du ihn verwalten
+<p>Zypp Desk kann über SSH einen anderen Computer in deinem Heimnetz verwalten, ohne etwas zum Internet hin zu öffnen.
+Klicke in der oberen Zeile auf <b>Dieser Computer ▾</b> und wähle <b>Anderer Computer …</b> oder einen, mit dem du
+schon einmal verbunden warst; auch <a href="page:settings">Einstellungen</a> › <b>Ein anderer Computer</b> hat es. Die
+Frage <b>Einen anderen Computer verwalten</b> fragt nach dem Computer (seinem Namen im Heimnetz, zum Beispiel
+<code>laptop.local</code> oder <code>laptop.local:2222</code>, wenn sein SSH nicht auf dem üblichen Port läuft; auch
+ein Name aus deiner <code>~/.ssh/config</code> geht), nach deinem Benutzerkonto darauf und danach, wie du ihn verwalten
 möchtest:</p>
 <ul>
 <li><b>Sein Fenster öffnen</b>: das Zypp Desk des anderen Computers selbst, in einem Fenster hier, als würdest du
@@ -589,8 +604,10 @@ den jener Computer anzeigt (dort: <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519
 anderer, verbindet sich Zypp Desk nicht: Entweder wurde der Computer neu installiert, oder jemand gibt sich für ihn
 aus.</li>
 <li>Lässt dich der Computer nur mit Passwort hinein, legt <b>Deinen Schlüssel dorthin kopieren …</b> deinen
-SSH-Schlüssel dort ab (<code>ssh-copy-id</code>). Dabei wird einmal nach deinem Passwort auf jenem Computer
-gefragt. Hast du noch keinen Schlüssel, erstellt Zypp Desk zuerst einen (<code>~/.ssh/id_ed25519</code>).</li>
+SSH-Schlüssel dort ab (<code>ssh-copy-id</code>). Dabei wird einmal nach deinem Passwort auf jenem Computer gefragt.
+Hast du noch keinen Schlüssel, erstellt Zypp Desk zuerst einen (<code>~/.ssh/id_ed25519</code>). Lässt er dich danach
+immer noch nicht hinein, sagt Zypp Desk, warum: Dein Schlüssel hat ein eigenes Passwort (öffne ihn in einem Terminal
+mit <code>ssh-add</code>), oder jener Computer verlangt einen zweiten Schritt.</li>
 <li>Läuft SSH dort nicht, schalte es auf jenem Computer ein (<code>sudo systemctl enable --now sshd</code>) und
 öffne den SSH-Port in der Firewall des Heimnetzes.</li>
 </ul>
@@ -601,7 +618,8 @@ dich von dort sonst niemand fragen kann, und sagt, wessen Passwort es ist: das v
 deines Benutzers dort. Es wird verschlüsselt über SSH übertragen, und Zypp Desk speichert es nicht. Wie auf diesem
 Computer wird einmal danach gefragt, bis du jenes Fenster schließt; mit <b>Jedes Mal, wenn es nötig ist</b> (siehe „Das
 Administratorpasswort“) jedes Mal, wenn du dort Änderungen machst. Eine Datei dieses Computers, die eine Änderung
-braucht (ein Schlüssel, eine <code>.rpm</code>-Datei), wird vorher dorthin kopiert.</p>
+braucht (ein Schlüssel, eine <code>.rpm</code>-Datei), wird vorher dorthin kopiert. Jeder Computer hat seine eigene
+Routine: Die, die du in jenem Fenster änderst, wird nur für jenen Computer gespeichert.</p>
 <p><b>Verbindung trennen</b> oder <b>Zurück zu diesem Computer</b> im blauen Streifen beendet sie. Das Trennen
 ändert auf keinem der beiden Computer etwas; gibt es vorbereitete Änderungen, die nicht ausgeführt wurden, fragt
 Zypp Desk zuerst.</p>
@@ -814,9 +832,11 @@ jeweils dazugehört, zum Beispiel einer Bibliothek, die nur dieser Befehl benutz
 Administrator.</p>
 <ul>
 <li><b>Deinstallieren …</b> führt das eigene Deinstallationsprogramm des Programms aus, falls es eines hat, unter
-deinem Benutzerkonto, in einem Terminalfenster, in dem du seine Fragen beantworten kannst. Hat es keines und liegt
-es in deinem persönlichen Ordner, heißt die Schaltfläche <b>In den Papierkorb verschieben …</b>: Zypp Desk
-verschiebt seinen Ordner, seine Menüeinträge und Symbole in den Papierkorb.</li>
+deinem Benutzerkonto, in einem Terminalfenster, in dem du seine Fragen beantworten kannst. Hat es keines und liegt es
+in deinem persönlichen Ordner, heißt die Schaltfläche <b>In den Papierkorb verschieben …</b>: Zypp Desk verschiebt
+seinen Ordner, seine Menüeinträge und Symbole in den Papierkorb. Der Ordner geht nur dann ganz, wenn er eindeutig dem
+Programm gehört; liegen darin andere Dinge von dir (Dokumente, ein Projekt), heißt die Schaltfläche <b>Aus dem Menü
+entfernen …</b>, und nur der Menüeintrag geht.</li>
 <li>Ein Programm, das für den ganzen Computer installiert ist (in <code>/opt</code> oder <code>/usr/local</code>),
 braucht zum Entfernen das Administratorpasswort. Zypp Desk macht das nicht: <b>So entfernst du es …</b> erklärt,
 warum, und gibt dir die Befehle, die du in einem Terminal ausführen kannst.</li>
