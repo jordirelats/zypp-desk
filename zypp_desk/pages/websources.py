@@ -125,6 +125,12 @@ def github_guess(name):
     return [i["full_name"] for i in items]
 
 
+def _confirm_alone(parent, title, yes, **kw):
+    """A question nobody has just pressed a button for (it comes after a download or a look at the web): it waits
+    while you write, and takes no key at first (question.comes_alone)."""
+    return question.confirm(parent, title, yes, alone=True, **kw)
+
+
 class SourceDialog(QDialog):
     """Where a program is published: GitHub, a fixed address, a download page, or not followed.
 
@@ -1274,7 +1280,7 @@ class WebSourcesPage(Page):
         k, now = res["key"], self._in_update()
         yes = _("Import the key and install it") if now else _("Prepare the key and download it")
         selectable_in_question(keys.nice_fpr(k["fingerprint"]))
-        return question.confirm(
+        return _confirm_alone(
             self, _("Trust the key that signs {name}?").format(name=s["package"]),
             yes, buttons=[("no", _("Not yet"), False), ("yes", yes, True)] if now else queue_buttons(yes),
             window_title=_("Import a signing key"), icon_name=KEY_ICON,
@@ -1305,7 +1311,7 @@ class WebSourcesPage(Page):
         # the key whose import was prepared for this program a moment ago does not sign the file
         put = self._keys_put.get(name)
         wrong = put.target[-8:] if put is not None and put.target in (res.get("others") or ()) else ""
-        if not question.confirm(
+        if not _confirm_alone(
                 self, _("The key that signs {name} is missing").format(name=name), _("Import a signing key…"),
                 buttons=queue_buttons(_("Import a signing key…")),
                 window_title=_("Import a signing key"), icon_name=KEY_ICON,
@@ -1409,7 +1415,7 @@ class WebSourcesPage(Page):
         pinned = s.get("signer")
         if sig == "verified" and pinned and res.get("signer") and res["signer"] != pinned:
             # the same program, signed now by another key that rpm also trusts: it may be a renewed key, or not
-            if not question.confirm(
+            if not _confirm_alone(
                     self, _("{name} {version} is signed with a different key").format(
                         name=s["package"], version=res["version"]), _("Prepare it anyway"),
                     buttons=queue_buttons(_("Prepare it anyway")),
@@ -1483,7 +1489,7 @@ class WebSourcesPage(Page):
         """The question before a file without a signature goes to the queue (when no bridge question says it)."""
         now = self._in_update()
         yes = _("Install it anyway") if now else _("Prepare it anyway")
-        return question.confirm(
+        return _confirm_alone(
             self, _("{name} {version} is not signed").format(name=s["package"], version=pending["version"]),
             yes, buttons=[("no", _("Not yet"), False), ("yes", yes, True)] if now else queue_buttons(yes),
             window_title=_("Package not verified by rpm"),
@@ -1511,13 +1517,13 @@ class WebSourcesPage(Page):
         elif plan.get("needs_bridge") or plan.get("unmapped"):
             info = plan.get("file") or {"name": s["package"]}
             if plan.get("unmapped"):
-                if not ask_unmapped(self, plan, info, warnings=warnings):
+                if not ask_unmapped(self, plan, info, warnings=warnings, alone=True):
                     self._drop(path)
                     self._lose(s, _("You did not accept the file."), "you")
                     view.note(_("Not accepted: the downloaded file was deleted."), "info")
                     return
             elif not ask_bridge(self, plan, info, action, self.ctx.settings, s["folder"], warnings=warnings,
-                                now=self._in_update()):
+                                now=self._in_update(), alone=True):
                 self._drop(path)
                 self._lose(s, _("You did not accept the file."), "you")
                 view.note(_("Not accepted: the downloaded file was deleted."), "info")

@@ -3761,7 +3761,8 @@ class UpdatesPage(Page):
         dlg = ProblemDialog(items, parent, apply_label=(job or {}).get("apply_label") or _("Do it now and simulate "
                                                                                           "again"),
                             note=(job or {}).get("note") or flow_texts()["resolve_note"], now=True)
-        accepted = dlg.exec()
+        # (in the middle of a job nobody has just asked for this window: it waits while you write)
+        accepted = dlg.exec() if job is None or question.comes_alone(dlg) else 0
         chosen = dlg.chosen()
         wait = getattr(dlg, "wait_requested", False)
         dlg.deleteLater()

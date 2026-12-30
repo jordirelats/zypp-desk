@@ -1,4 +1,41 @@
 -------------------------------------------------------------------
+Wed Dec 30 03:07:30 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.5.6: a full review of 2.5.5
+  * Programs with their own installer: a personal folder with a
+    hand-made menu entry was proposed for the trash whole. A folder now
+    goes whole only when it is clearly the program's
+  * Two windows (this computer and another one) no longer undo each
+    other's settings: a protected program or a remembered lock stays
+  * The finder knows what you already have: it is the first row, and
+    the same program from another place says so before installing it.
+    It also finds programs by what they are for ("office", "browser")
+  * With Flathub added only for the user, nothing is prepared for the
+    whole system
+  * A second Space after the yes of "Do it now..." no longer presses
+    "Stop now"; a question that comes by itself waits while you write;
+    Enter in the routine editor saves nothing; the mouse wheel changes
+    no choice it only passes over
+  * "Do it now..." with a problem keeps the green button off; the
+    notice at the end is orange when a prepared lock or key has failed
+  * An update in parts and undoing an update keep the mark of the
+    packages that came as dependencies; zypp.conf's only-requires is
+    followed by the figures; SUSE and openSUSE are one vendor for them
+  * Firmware for devices that are plugged in later (USB adapters) is
+    never proposed for removal
+  * A file from another computer: repositories made for another system
+    or version arrive unticked. Programs from the web: a file for
+    another processor is refused, and a test version does not come
+    before a finished one
+  * zypper's messages are explained in German and French too; a refused
+    key of a repository is not called a connection problem
+  * A file of settings of another shape, or a byte that is not UTF-8 in
+    rpm's output, no longer stops the window or empties a page; "Stop
+    now" works on a very slow download
+  * On GNOME and Xfce, the icons their theme lacks come from Breeze
+  * Translations corrected in Catalan, Spanish, German and French
+
+-------------------------------------------------------------------
 Tue Dec 29 17:52:12 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.5.5: "Do it now..." says how many packages the prepared changes are

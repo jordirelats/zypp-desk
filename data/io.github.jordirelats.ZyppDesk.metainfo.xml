@@ -81,6 +81,14 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.5.6" date="2026-12-30">
+      <description>
+        <p>A full review of 2.5.5. A folder goes to the trash whole only when it is clearly the program's; two windows no
+          longer undo each other's settings; the finder knows what you already have and finds programs by what they are
+          for; the keyboard and the mouse wheel never do what was not meant; zypper's messages are explained in German
+          and French too.</p>
+      </description>
+    </release>
     <release version="2.5.5" date="2026-12-29">
       <description>
         <p>Before it makes the prepared changes, "Do it now…" says how many packages they are in all, with the ones that the
