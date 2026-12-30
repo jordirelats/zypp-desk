@@ -56,6 +56,10 @@ MAX_RPM_IN_ZIP = 2 * 1024 * 1024 * 1024
 MAX_DOWNLOAD = 2 * 1024 * 1024 * 1024
 ARCH_RE = re.compile(r"x86[_-]64|amd64|aarch64|arm64|i[3-6]86|noarch", re.I)
 VERSION_RE = re.compile(r"\d+(?:[._]\d+)+")
+# words of a file name that say it is a version to try out, not a finished one
+PRERELEASE_RE = re.compile(r"(?<![a-z])(?:rc|beta|alpha|nightly|preview|snapshot|unstable|testing)[-_.]?\d*(?![a-z])"
+                           r"|\d(?:rc|beta|alpha)\d*(?![a-z])", re.I)
+_ARCH_NAMES = {"x86_64": "x86_64", "x86-64": "x86_64", "amd64": "x86_64", "aarch64": "aarch64", "arm64": "aarch64"}
 TAG_VERSION_RE = re.compile(r"(?:\d+(?:\.\d+)+|\d+(?:_\d+)+)(?:(?:a|b|rc|alpha|beta)\d+)?", re.I)
 # The patterns that choose the file: Python's re holds the whole program while it matches, so a pattern must be
 # one that cannot take long (usable_pattern; safe_pattern, stricter, for a pattern that comes from a file), and it
@@ -492,12 +496,31 @@ def _release(source):
     return rel, prefix
 
 
+def machine():
+    from .localrpm import machine_arch
+    return machine_arch()
+
+
+def runs_here(arch):
+    """A package made for this processor (the ARCH of its header) runs on this computer."""
+    from .localrpm import RUNS_ALSO
+    mine = machine()
+    return not arch or arch in (mine, "noarch", *RUNS_ALSO.get(mine, ()))
+
+
+def named_for_another(name):
+    """The file name says it is for another processor (…aarch64.rpm on an x86_64 computer) and not for this one."""
+    said = {_ARCH_NAMES.get(m.lower(), "i686" if m.lower().startswith("i") else m.lower()) for m in ARCH_RE.findall(name)}
+    return bool(said) and not any(runs_here(a) for a in said)
+
+
 def _check_github(source):
     rel, prefix = _release(source)
     tag = rel.get("tag_name") or ""
     rx = _pattern(source)
+    # the first file that matches, and is not named for another processor: such a file would not work here
     asset = next((a for a in rel.get("assets", []) if isinstance(a.get("name"), str)
-                  and len(a["name"]) <= NAME_MAX and rx.search(a["name"])), None)
+                  and len(a["name"]) <= NAME_MAX and rx.search(a["name"]) and not named_for_another(a["name"])), None)
     digest = (asset or {}).get("digest") or ""
     return {
         "tag": tag, "version": re.sub(r"^[vV]", "", tag[len(prefix):]),
@@ -551,8 +574,14 @@ def _check_page(source):
              and _same_site(urllib.parse.urlsplit(u).hostname or "", host) and rx.search(urllib.parse.unquote(u))]
     if not links:
         raise ValueError(_("No link on the page matches {pattern}.").format(pattern=source["pattern"]))
+
+    def file_name(u):
+        return urllib.parse.unquote(urllib.parse.urlsplit(u).path).rsplit("/", 1)[-1]
+    links = [u for u in links if not named_for_another(file_name(u))] or links  # (the download refuses the others)
     versioned = [(version_in_url(u), u) for u in links]
     versioned = [(v, u) for v, u in versioned if v]
+    # a version to try out (2.0.0-rc1, beta) is not the newest one when there is a finished one
+    versioned = [(v, u) for v, u in versioned if not PRERELEASE_RE.search(file_name(u))] or versioned
     if versioned:
         best = versioned[0]
         for v, u in versioned[1:]:
@@ -633,7 +662,9 @@ def missing_key(source, found, waiting=()):
 
     None when there is nothing to say: rpm knows the key, the file is not signed, or it cannot be told (the download
     checks it anyway). Else dict(signers, waiting: the path of a prepared key that signs it or "", key: what
-    webrepos.vendor_key says of the key the authors publish or None, key_url)."""
+    webrepos.vendor_key says of the key the authors publish or None, key_url, key_problem: why the key at the address
+    that is known is not offered: "" | "unread" (nothing could be read there) | "other" (the key there does not sign
+    the file) | "old" (it has expired or was revoked), others: the names of the prepared keys that do not sign it)."""
     from . import keys, known, webrepos
     url = found.get("url") or ""
     if urllib.parse.urlsplit(url).path.lower().endswith(".zip"):
@@ -645,16 +676,28 @@ def missing_key(source, found, waiting=()):
             return None
     except Exception:  # the download itself says what is wrong
         return None
-    for _fpr, path in waiting:
+    others = []
+    for fpr, path in waiting:
         try:
             read = keys.inspect_key(Path(path).read_bytes())
         except (OSError, ValueError):
             continue
         if any(keys.matches_id(k, s) for k in read for s in signers):
-            return dict(signers=signers, waiting=path, key=None, key_url="")
+            return dict(signers=signers, waiting=path, key=None, key_url="", key_problem="", others=[])
+        others.append(fpr)
     address = known.key_address(source["package"])
-    return dict(signers=signers, waiting="", key=webrepos.file_key(address, signers) if address else None,
-                key_url=address)
+    key, problem = None, ""
+    if address:  # (as webrepos.file_key, and why not)
+        try:
+            k = webrepos.vendor_key(address, signers)
+        except (webrepos.Error, ValueError, OSError, subprocess.SubprocessError):
+            problem = "unread"
+        else:
+            if k["signs"] and not k["revoked"] and not k["expired"]:
+                key = k
+            else:
+                problem = "old" if k["signs"] else "other"
+    return dict(signers=signers, waiting="", key=key, key_url=address, key_problem=problem, others=others)
 
 
 def download(source, found, progress=None, stop=None, key=""):
@@ -720,6 +763,11 @@ def _download(source, found, folder, final, part, progress, stop=None, key=""):
         part.unlink(missing_ok=True)
         raise ValueError(_("The file contains the package “{found}”, not “{expected}”. It was deleted.")
                          .format(found=head["name"] or "?", expected=source["package"]))
+    if not runs_here(head["arch"]):
+        part.unlink(missing_ok=True)
+        raise ValueError(_("This package is made for computers whose processor is {arch}. The processor of this "
+                           "computer is {machine}, so it would not work here. Look for the file whose name ends in "
+                           "{machine}.rpm or noarch.rpm.").format(arch=head["arch"], machine=machine()))
     if source.get("type", "github") != "github" or part.suffix != ".rpm":
         # files like someapp_openSUSE_x86_64.rpm carry no version: name them as rpm does, to keep each version
         final = folder / _safe_name(f"{head['name']}-{head['version']}-{head['release']}.{head['arch']}.rpm")

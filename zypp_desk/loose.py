@@ -8,8 +8,9 @@ What counts:
   owns (not an AppImage: those are shown with the AppImages; not a text script: those are your own). The
   libraries it loads that no package owns, and the file of /etc/ld.so.conf.d that tells the computer where they
   are, go with it;
-- a folder of ~/bin with an ELF program in it, and no menu entry: the archive it came from (the same name, next to
-  it) and a .desktop file next to it that starts it go with it;
+- a folder of ~/bin with an ELF program in it, and no menu entry, when the whole folder is clearly that program's
+  (scripts.whole_folder: it has the program's name, and no documents or project of somebody): the archive it came from
+  (the same name, next to it) and a .desktop file next to it that starts it go with it;
 - a folder (anywhere a program's folder can be) reached through a link of those bin folders: the link goes with it.
   When the folder may hold more than that program (a project of yours, a folder of many tools), only the link counts:
   what it leads to stays (link_folder).
@@ -456,6 +457,8 @@ def find(places, known, owned):
         elves = _elf_inside(f)
         if not elves:
             continue
+        if not scripts.whole_folder(f, [os.path.basename(x) for x in elves], places, named=True):
+            continue  # it may hold more than that program (a project, a folder of tools): it is not one to remove
         name = Path(f).name
         nxt = _next_to(f, scripts, places)
         version = ""

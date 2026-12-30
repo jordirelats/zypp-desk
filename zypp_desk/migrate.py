@@ -1196,6 +1196,53 @@ def _fnmatch_any(name, patterns):
     return any(fnmatch.fnmatchcase(name, p) for p in patterns)
 
 
+_SLOWROLL = re.compile(r"(^|/)slowroll(/|$)|opensuse_slowroll")
+_TUMBLEWEED = re.compile(r"(^|/)tumbleweed(/|$)|opensuse_(tumbleweed|factory)(/|$)")
+_LEAP = re.compile(r"(?:^|/)leap/(\d{1,3}\.\d{1,2}|\$\{?releasever\}?)(?:/|$)|opensuse_leap_(\d{1,3}\.\d{1,2})(?:/|$)"
+                   r"|/repositories/.+/(\d{1,3}\.\d{1,2})/?$")
+
+
+def system_kind(ident):
+    """'tumbleweed', 'slowroll' or 'leap' from the ID of os-release; '' for any other system."""
+    ident = (ident or "").lower()
+    if "slowroll" in ident:
+        return "slowroll"
+    if "tumbleweed" in ident:
+        return "tumbleweed"
+    return "leap" if ident == "opensuse-leap" else ""
+
+
+def made_for(url):
+    """(kind, version) of the openSUSE system a repository is made for, as the folders of its address say (openSUSE's own
+    …/distribution/leap/15.6/…, …/tumbleweed/repo/…, and the folder of an OBS project or of Packman: openSUSE_Leap_15.6,
+    openSUSE_Tumbleweed, 15.6); ('', '') when they do not say. A Leap address with $releasever has no version: it follows
+    the system."""
+    try:
+        path = urllib.parse.unquote(urllib.parse.urlsplit(url).path).lower()
+    except ValueError:
+        return "", ""
+    if _SLOWROLL.search(path):
+        return "slowroll", ""
+    m = _LEAP.search(path)
+    if m:
+        version = m.group(1) or m.group(2) or m.group(3)
+        return "leap", "" if version.startswith("$") else version
+    return ("tumbleweed", "") if _TUMBLEWEED.search(path) else ("", "")
+
+
+def other_system(url, system):
+    """The name of the system a repository is made for ('Leap 15.6', 'Tumbleweed') when it is not this one (system: id
+    and version of os-release); '' when it fits, or when nothing says (the address, or a system that is not openSUSE
+    Tumbleweed, Slowroll or Leap)."""
+    mine = system_kind((system or {}).get("id"))
+    kind, version = made_for(url)
+    if not mine or not kind:
+        return ""
+    if kind == mine and (kind != "leap" or not version or version == (system or {}).get("version")):
+        return ""
+    return {"leap": f"Leap {version}".strip(), "tumbleweed": "Tumbleweed", "slowroll": "Slowroll"}[kind]
+
+
 def plan(data, here, queued=None, remote_add=False):
     """What importing `data` (from clean()) on this computer (`here`, from look_here()) means, as plain data; the
     import window turns it into queue changes. queued: dict(aliases, urls, packages, flatpaks) of what the queue
@@ -1203,7 +1250,8 @@ def plan(data, here, queued=None, remote_add=False):
 
     The plan (every list can be empty):
       repos: [{alias, name, url, opts, keys, kind: 'add', risks}] — opts are the repo-add options of the queue;
-        risks: 'http' (not encrypted: https does not answer there), 'priority' (comes before openSUSE's);
+        risks: 'http' (not encrypted: https does not answer there), 'priority' (comes before openSUSE's), 'system' (it is
+        made for another system or another Leap: "system" names it);
       repos_enable: [{alias, name, keys}] — the same repository here, disabled: enable it;
       repos_have: how many are here already; keys: [{fpr, name, data, for_repo, repos}] — keys to trust (repos:
         every new repository it signs; for_repo: the first one);
@@ -1228,6 +1276,11 @@ def plan(data, here, queued=None, remote_add=False):
         out["warnings"].append(_("The file comes from another system ({there}; this one is {here}): its "
                                  "repositories may not fit this one.").format(there=sys_file["id"],
                                                                               here=sys_here["id"]))
+    elif (system_kind(sys_here.get("id")) == "leap" and sys_file.get("id") == sys_here["id"] and sys_file.get("version")
+          and sys_here.get("version") and sys_file["version"] != sys_here["version"]):  # another Leap
+        out["warnings"].append(_("The file comes from another system ({there}; this one is {here}): its "
+                                 "repositories may not fit this one.").format(
+            there=f"{sys_file['id']} {sys_file['version']}", here=f"{sys_here['id']} {sys_here['version']}"))
     if sys_file.get("arch") and sys_here.get("arch") and sys_file["arch"] != sys_here["arch"]:
         out["warnings"].append(_("The file comes from a computer of another kind ({there}; this one is {here}): "
                                  "some programs may not exist for this one.").format(there=sys_file["arch"],
@@ -1293,9 +1346,12 @@ def plan(data, here, queued=None, remote_add=False):
             risks.append("priority")
         if opts["gpg"] != "default":
             risks.append(opts["gpg"])
+        other = "" if r.get("home_folder") else other_system(url, sys_here)
+        if other:
+            risks.append("system")  # the packages of another system, or of another version of this one
         out["repos"].append({"alias": alias, "name": r["name"], "url": url, "opts": opts, "keys": r["keys"],
                              "local": bool(r.get("home_folder")), "file_alias": r["alias"], "risks": risks,
-                             "priority": r["priority"]})
+                             "priority": r["priority"], "system": other})
 
     # ---- keys of the new repositories
     trusted = here.get("trusted") or set()

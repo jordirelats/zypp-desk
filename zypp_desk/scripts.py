@@ -351,18 +351,106 @@ def _subdirs(folder, limit=50):
         return []
 
 
-DOCUMENTS = {".odt", ".ods", ".odp", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".jpg", ".jpeg", ".heic",
-             ".mp4", ".mov", ".mkv", ".mp3", ".flac", ".eml", ".kdbx"}
+DOCUMENTS = {".odt", ".ods", ".odp", ".odg", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".jpg", ".jpeg", ".heic",
+             ".mp4", ".mov", ".mkv", ".mp3", ".flac", ".eml", ".kdbx", ".tex", ".csv", ".epub", ".xcf", ".psd", ".tif",
+             ".tiff", ".avi", ".m4a", ".ics", ".vcf", ".gpx"}
+# these are somebody's too, unless their name is one a program gives its own papers (README.txt, License.pdf)
+PAPERS = {".pdf", ".rtf"}
+NOTES = {".txt"}
+OFFICE = {".odt", ".ods", ".odp", ".odg", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".eml", ".kdbx", ".tex",
+          ".csv", ".pdf"}
+PROGRAM_PAPER = re.compile(r"(read[-_ ]?me|user|licen[sc]e|copying|copyright|change(s|log)|release|notice|authors|credits|eula|"
+                           r"manual|help|install|third|version|news|about|legal|terms|guide|quick|faq|history|thanks|"
+                           r"contribut|lli[cs][eè]ncia|l[eé]e[-_ ]?me|lizenz|lisez)", re.I)
+PAPER_DIRS = {"doc", "docs", "documentation", "help", "manual", "manuals", "license", "licenses", "legal"}
+VERSION_CONTROL = (".git", ".hg", ".svn", ".bzr", ".jj", "CVS")
+PROJECT_FILES = ("Makefile", "CMakeLists.txt", "meson.build", "Cargo.toml", "go.mod", "package.json", "pyproject.toml",
+                 "setup.py", "configure.ac", "build.gradle", "pom.xml")
 
 
-def _has_documents(folder):
-    """The folder holds documents, photos or music of somebody, next to its subfolders: it is not a program's."""
+def _somebodys(name, notes=False, kinds=None):
+    ext = os.path.splitext(name)[1].lower()
+    if kinds is not None and ext not in kinds:
+        return False
+    if ext in PAPERS or (notes and ext in NOTES):
+        return not PROGRAM_PAPER.match(name)
+    return ext in DOCUMENTS
+
+
+def _has_documents(folder, notes=False, kinds=None):
+    """The folder holds documents, photos or music of somebody, next to its subfolders: it is not a program's. With
+    notes, loose text files count too."""
     try:
         with os.scandir(folder) as it:
-            return any(os.path.splitext(e.name)[1].lower() in DOCUMENTS and e.is_file(follow_symlinks=False)
+            return any(_somebodys(e.name, notes, kinds) and e.is_file(follow_symlinks=False)
                        for _i, e in zip(range(2000), it))
     except OSError:
         return False
+
+
+def _documents_below(folder, limit=200):
+    """Office documents one level down (not in the folder of a program's own papers: docs, help…)."""
+    try:
+        with os.scandir(folder) as it:
+            subs = [e.path for _i, e in zip(range(2000), it)
+                    if e.is_dir(follow_symlinks=False) and e.name.lower() not in PAPER_DIRS]
+    except OSError:
+        return False
+    return any(_has_documents(d, kinds=OFFICE) for d in subs[:limit])
+
+
+def _program_files(folder, depth=3, limit=4000):
+    """There are program files in the folder or a few levels down: an ELF program or library, or a .jar."""
+    seen = 0
+    for root, dirs, files in os.walk(folder):
+        if len(Path(root).relative_to(folder).parts) >= depth:
+            dirs[:] = []
+        for n in files:
+            seen += 1
+            if seen > limit:
+                return False
+            x = os.path.join(root, n)
+            if n.lower().endswith(".jar"):
+                return True
+            if not os.path.islink(x) and (os.access(x, os.X_OK) or ".so" in n) and is_elf(x):
+                return True
+    return False
+
+
+def _letters(text):
+    return re.sub(r"[^a-z]", "", re.sub(r"[-_. ]v?\d.*$", "", _fold(os.path.splitext(text)[0]).replace(" ", "-")))
+
+
+def same_name(folder, names):
+    """The folder has (almost) the name of the program: 'eina' in Eina-2.1, 'studio' in android-studio."""
+    f = _letters(Path(folder).name + ".")
+    return any(min(len(f), len(n)) >= 3 and (f in n or n in f) for n in map(_letters, names) if n)
+
+
+def whole_folder(folder, names, places, named=False, inside=None):
+    """The folder is clearly one program's own, so that it can go whole. Nothing in it looks like somebody's work: no
+    documents, photos or music, no office documents one level down, no project (version control up to the home, build
+    files). And it has its own uninstaller, or program files (ELF, .jar) and either the name of the program (names: its
+    file, its menu entries) or no loose text files. With named, the name is a must: a folder that nothing else ties
+    to the program. inside: the folder of the program file, somewhere in it: no project on the way down either."""
+    folder = Path(folder)
+    found = _root_of(folder, places)
+    if not os.path.isdir(folder) or os.path.islink(folder):
+        return False
+    if _has_documents(folder) or _documents_below(folder) or any(os.path.lexists(folder / x) for x in PROJECT_FILES):
+        return False
+    down = Path(os.path.normpath(str(inside))) if inside and _under(inside, folder) else folder
+    for d in (down, *down.parents):
+        if found and d == Path(found[0]) or d == d.parent:
+            break
+        if any(os.path.lexists(d / x) for x in (*VERSION_CONTROL, *(PROJECT_FILES if _under(d, folder) else ()))):
+            return False
+    same = same_name(folder, names)
+    if named and not same:
+        return False
+    if find_uninstaller(folder):
+        return True
+    return _program_files(folder) and (same or not _has_documents(folder, notes=True))
 
 
 def showable(path):
@@ -645,6 +733,12 @@ def _all_desktops(places, langs):
     return out
 
 
+def _names(e):
+    """The names a program goes by: its file, its menu entry and the file of the entry."""
+    return [os.path.basename(e.get("prog") or ""), os.path.basename(e.get("prog_written") or ""), e.get("name") or "",
+            e.get("id") or ""]
+
+
 def find_programs(places=None, owned=rpm_owned, which=shutil.which, langs=None):
     """Every program installed with its own installer, and the entries left behind by programs that are gone.
 
@@ -654,7 +748,9 @@ def find_programs(places=None, owned=rpm_owned, which=shutil.which, langs=None):
       entries are | 'empty': a folder of /opt with only empty folders in it),
       entries (their .desktop dicts: file, name, hidden, prog…), desktop_copies (the same entries on the desktop),
       icons, mime_files (the user's files named after the entries), uninstaller (path or None),
-      recorded (what Zypp Desk noted when it ran the installer, or None), extra (other paths it noted).
+      recorded (what Zypp Desk noted when it ran the installer, or None), extra (other paths it noted),
+      stays (the folder the program is in when that folder is not clearly its own: then folder is None, and neither
+      the folder nor the program file ever goes: only its menu entries do).
     """
     places = places or default_places()
     langs = lang_keys() if langs is None else langs
@@ -672,6 +768,7 @@ def find_programs(places=None, owned=rpm_owned, which=shutil.which, langs=None):
         e["exists"] = prog["exists"]
         cands[f] = e
     owned_progs = owned({p for e in cands.values() if e["exists"] for p in (e["prog"], e["prog_written"])})
+    noted = {x for rec in load_manifest(places).get("installed", []) for xs in _noted(rec).values() for x in xs}
 
     groups = {}
     for f, e in cands.items():
@@ -699,9 +796,19 @@ def find_programs(places=None, owned=rpm_owned, which=shutil.which, langs=None):
         else:
             if scope is None:
                 continue  # a program elsewhere (/usr/java…): not one of these
+            stays = None
+            if scope == "home":  # (for the whole computer nothing ever goes: only commands are shown)
+                if folder and not whole_folder(folder, _names(e), places, inside=os.path.dirname(e["prog"])):
+                    stays, folder = str(folder), None  # it may hold other things: it never goes, only the entry does
+                if not folder and not is_elf(e["prog"]) and not {f, e["prog"], e["prog_written"]} & noted:
+                    continue  # a text script with a menu entry made by hand: somebody's own, not a program to remove
+                if stays and not mine:
+                    continue  # nothing of it could go: the folder stays, and the entry is not yours
             key = ("ok", str(folder) if folder else e["prog"])
         g = groups.setdefault(key, {"folder": str(folder) if folder else None, "scope": scope,
                                      "state": key[0], "entries": []})
+        if key[0] == "ok" and not folder:
+            g["stays"] = stays or g.get("stays")
         g["entries"].append(e)
 
     # left behind, but not in the menu either (NoDisplay): nothing anybody sees
@@ -788,7 +895,7 @@ def _describe(g, places, copies, records, used_records, used):
          "icons": _icon_files(only, places),
          "mime_files": _mime_files(only, places), "recorded": None, "extra": [],
          "uninstaller": find_uninstaller(folder) if g["state"] == "ok" and folder else None,
-         "progs": sorted({e["prog_written"] for e in entries})}
+         "progs": sorted({e["prog_written"] for e in entries}), "stays": g.get("stays")}
     # the installer of this program was run by Zypp Desk: what it noted and leads to it goes with it
     for i, (rec, theirs, _sure, _others) in enumerate(records):
         if theirs and (theirs in progs or (folder and _under(folder, theirs))):
@@ -882,6 +989,9 @@ def own_part(rec, places):
             prog = exec_program(e["exec"], places.home) if e and not e["other"] else None
             if prog and _root_of(prog["written"], places):
                 into = program_folder(os.path.dirname(prog["written"]), places)[0] or prog["written"]
+                if (os.path.isdir(into) and str(into) not in folders
+                        and not whole_folder(into, [os.path.basename(prog["written"]), e["name"], e["id"]], places)):
+                    into = None  # a folder that was there before, with other things in it
         if into is not None:
             found[str(into)] = True
     for f in folders:
@@ -1416,7 +1526,7 @@ def safe_to_trash(path, places):
 def removal_paths(program, places):
     """What moving the program to the trash takes away, in order: its folder, its menu entries (and their copies on
     the desktop), its icons and mime types, and what Zypp Desk noted when it installed it. Only what is in the
-    user's home and still there."""
+    user's home and still there. Of a program in a folder that is not clearly its own ("stays"), only the entries."""
     want = []
     folder = program.get("folder")
     if folder and program.get("state") != "missing":
@@ -1426,7 +1536,7 @@ def removal_paths(program, places):
     want += program.get("desktop_copies", []) + program.get("icons", []) + program.get("mime_files", [])
     want += program.get("extra", [])
     want += [w["path"] for w in program.get("with", [])]  # what goes with it (loose.py)
-    if not folder:
+    if not folder and not program.get("stays"):
         want += [p for p in program.get("progs", []) if os.path.isfile(p)]
     out = []
     for p in want:

@@ -81,7 +81,7 @@ def _size_text(size):
 
 
 def _where(p, places):
-    path = p.get("folder") or p.get("cmd")
+    path = p.get("folder") or p.get("cmd") or next(iter(p.get("progs") or ()), None)
     return scripts.home_short(path, places.home) if path else "?"
 
 
@@ -269,7 +269,13 @@ def uninstall_question(p, argv, paths, places, size=None, terminal=True):
 def trash_question(p, paths, places, size=None):
     """The question when Zypp Desk removes the program itself: everything goes to the trash."""
     yes = _("Move it to the trash")
-    if p.get("state") == "missing":
+    if p.get("stays") and p.get("state") == "ok":
+        title = _("Take {name} out of the menu?").format(name=p["name"])
+        yes = _("Take it out of the menu")
+        means = _("its folder ({folder}) holds other things too, so Zypp Desk leaves the folder and the program where they "
+                  "are. Only what puts it in the menu goes to the trash, as you, without the administrator password: you "
+                  "can bring it back from the trash.").format(folder=scripts.home_short(p["stays"], places.home))
+    elif p.get("state") == "missing":
         title = _("Clean up what is left of {name}?").format(name=p["name"])
         yes = _("Move what is left to the trash")
         means = _("its program is not there any more. Zypp Desk moves what is left to the trash, as you, without "
@@ -546,6 +552,10 @@ class ScriptsPage(Page):
         else:
             rows.append((_("Where"), _("{folder} · for the whole computer: removing it needs the administrator "
                                        "password").format(folder=where)))
+        if p.get("stays"):
+            rows.append((_("Watch out"), _("{folder} holds other things too, so it stays where it is, with the program: "
+                                           "only the menu entry would go").format(
+                folder=scripts.home_short(p["stays"], self.places.home))))
         if p.get("link_to"):
             rows.append((_("Leads to"), _("{file} · it stays where it is: only the link would go").format(
                 file=scripts.home_short(p["link_to"], self.places.home))))
@@ -589,7 +599,7 @@ class ScriptsPage(Page):
         unin = p.get("uninstaller")
         if unin:
             text = _("yes: {file}, from the program itself").format(file=os.path.basename(unin))
-        elif p["scope"] == "home":
+        elif p["scope"] == "home" and not p.get("stays"):
             text = _("none: Zypp Desk can move it to the trash")
         else:
             text = _("none")
@@ -733,7 +743,7 @@ class ScriptsPage(Page):
     @staticmethod
     def _folder_of(p):
         """The folder that "Open its folder" shows: the program's, or the one its command is in."""
-        f = p.get("folder") or (os.path.dirname(p["cmd"]) if p.get("cmd") else None)
+        f = p.get("folder") or p.get("stays") or (os.path.dirname(p["cmd"]) if p.get("cmd") else None)
         return f if f and os.path.isdir(f) else None
 
     def open_folder(self, p):
@@ -775,6 +785,12 @@ class ScriptsPage(Page):
             return _("Move what is left to the trash…"), _(
                 "Moves the menu entries and icons left by {name} to the trash at once, as you, after a question (it "
                 "is not a prepared change). You can bring them back from the trash.").format(name=name)
+        if p.get("stays"):
+            return _("Take it out of the menu…"), _(
+                "Moves the menu entry of {name} to the trash at once, as you, after a question (it is not a prepared "
+                "change). The program stays where it is, because its folder ({folder}) holds other things too. You can "
+                "bring the entry back from the trash.").format(
+                name=name, folder=scripts.home_short(p["stays"], self.places.home))
         if p.get("kind"):
             return _("Move it to the trash…"), _(
                 "{name} has no uninstaller of its own: Zypp Desk moves it, and what goes with it, to the trash at "

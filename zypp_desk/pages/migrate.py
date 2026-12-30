@@ -9,8 +9,8 @@ come from a file). The import changes nothing by itself: "Prepare it" adds the c
 changes) in one batch, and they run only when "Do it now…" is pressed. The routine, the protected apps and the programs from the
 web are settings of Zypp Desk, not changes in the queue: they change only after a question of their own, which
 also asks about the locks and zypper's settings (those two go to the queue). What could do harm when the file is
-not yours starts unticked: a repository that is not encrypted (http) or that comes before openSUSE's (priority
-under 99), and in the question the locks, the routine, zypper's settings and the programs from the web.
+not yours starts unticked: a repository that is not encrypted (http), that comes before openSUSE's (priority
+under 99) or that is made for another system or another version of it, and in the question the locks, the routine, zypper's settings and the programs from the web.
 
 In a window that looks after another computer (host.py), the programs from the web, the AppImages, the web apps and
 the programs with their own installer are left out: they are this computer's files and settings, not the other's.
@@ -410,6 +410,8 @@ class ImportDialog(question.Question):
             out.append(_("not encrypted (http): anybody on the network could change what it sends"))
         if "priority" in r.get("risks", ()):
             out.append(_("priority {n}: it comes before openSUSE's repositories").format(n=r.get("priority", "?")))
+        if "system" in r.get("risks", ()):
+            out.append(_("made for {system}, not for this system").format(system=r.get("system") or "?"))
         if "allow-unsigned-repo" in r.get("risks", ()):
             out.append(_("its list of packages may be without a signature"))
         if "allow-unsigned-package" in r.get("risks", ()):
@@ -455,6 +457,15 @@ class ImportDialog(question.Question):
                                          "And enable {n} that are here but disabled.", len(enable)).format(
                     n=_num(len(enable)))
             risky = [r for r in p["repos"] if r.get("risks") and r["alias"] not in self.sel_repos]
+            other = [r for r in risky if "system" in r["risks"]]  # not a matter of trust: they do not fit
+            risky = [r for r in risky if r not in other]
+            if other:
+                detail += "\n" + ngettext(
+                    "{n} more is not ticked: it is made for another system or another version of it ({systems}), not for "
+                    "this one.",
+                    "{n} more are not ticked: they are made for another system or another version of it ({systems}), not "
+                    "for this one.", len(other)).format(
+                    n=_num(len(other)), systems=", ".join(sorted({r.get("system") or "?" for r in other})))
             if risky:
                 detail += "\n" + ngettext(
                     "{n} more is not ticked: it is not encrypted (http), it may bring packages without a signature, "

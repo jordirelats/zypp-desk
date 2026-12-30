@@ -17,9 +17,9 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QLocale, QSize, Qt, Signal
+from PySide6.QtCore import QFile, QLocale, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QIcon
-from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QTextBrowser, QToolButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
@@ -28,6 +28,7 @@ from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, GREY, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action, Needs
+from ..wheelguard import guard as wheel_guard
 from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, icon, info_box, muted
 from .bridges import RPM_ICON, BridgesBox, ask_bridge, ask_unmapped, queue_bridge, queue_buttons
 
@@ -53,6 +54,17 @@ def key_item(k, url, name):
     return (KEY_ICON, pgettext("change", "Trust the signing key “{name}”").format(name=k.get("name") or name),
             _("Fingerprint: {fpr}").format(fpr=keys.nice_fpr(k["fingerprint"])) + "\n"
             + _("Published on {url}. Zypp Desk checked that {name} is signed with it.").format(url=url, name=name))
+
+
+def selectable_in_question(text):
+    """The label with this text (a key's fingerprint) in the question that opens next can be selected with the mouse, to
+    copy it or to compare it with the one on the authors' site."""
+    def go():
+        w = QApplication.activeModalWidget()
+        for lbl in (w.findChildren(QLabel) if w is not None else ()):
+            if text in lbl.text():
+                lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    QTimer.singleShot(0, go)
 
 
 def sig_text(sig):
@@ -144,6 +156,7 @@ class SourceDialog(QDialog):
         self.kind = QComboBox(self)
         for k, label in KINDS:
             self.kind.addItem(label, k)
+        wheel_guard(self.package, self.kind)  # (the wheel over them, passing by, changes nothing)
         form.addRow(_("Installed package:"), self.package)
         form.addRow(_("Where it is published:"), self.kind)
 
@@ -1260,6 +1273,7 @@ class WebSourcesPage(Page):
         """The question before the download, when the authors publish the key that signs the file."""
         k, now = res["key"], self._in_update()
         yes = _("Import the key and install it") if now else _("Prepare the key and download it")
+        selectable_in_question(keys.nice_fpr(k["fingerprint"]))
         return question.confirm(
             self, _("Trust the key that signs {name}?").format(name=s["package"]),
             yes, buttons=[("no", _("Not yet"), False), ("yes", yes, True)] if now else queue_buttons(yes),
@@ -1281,6 +1295,16 @@ class WebSourcesPage(Page):
         name = s["package"]
         signer = res["signers"][0]
         shown = keys.nice_fpr(signer) if len(signer) == 40 else signer
+        selectable_in_question(shown)
+        # why the key at the authors' address, when one is known, is not offered
+        why = {"unread": _("The authors' key should be at {url}, but nothing could be read there."),
+               "other": _("At {url} there is a key, but it is not the one that signs this file: the authors may have "
+                          "changed their key."),
+               "old": _("The key at {url} has expired or was revoked.")}.get(res.get("key_problem") or "", "")
+        look = _("Look for it on the official web site of whoever makes {name}, and compare it there.").format(name=name)
+        # the key whose import was prepared for this program a moment ago does not sign the file
+        put = self._keys_put.get(name)
+        wrong = put.target[-8:] if put is not None and put.target in (res.get("others") or ()) else ""
         if not question.confirm(
                 self, _("The key that signs {name} is missing").format(name=name), _("Import a signing key…"),
                 buttons=queue_buttons(_("Import a signing key…")),
@@ -1288,9 +1312,10 @@ class WebSourcesPage(Page):
                 lead=_("{name} is signed with a key that this computer does not know yet, and zypper refuses it until the "
                        "key is imported.").format(name=name),
                 items=[(KEY_ICON, _("The key that signs it: {key}").format(key=shown),
-                        _("Look for it on the official web site of whoever makes {name}, and compare it there.").format(
-                            name=name)),
+                        (why.format(url=res.get("key_url") or "?") + "\n" + look) if why else look),
                        self._file_item(s, f)],
+                warning=_("The key you prepared ({key}) is not the one that signs this file.").format(
+                    key=wrong) if wrong else None,
                 means=_("the window that imports a key opens. When its import is prepared, {name} is downloaded.").format(
                     name=name),
                 password=False, help_topic="web", queue=True):
