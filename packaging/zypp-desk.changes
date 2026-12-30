@@ -1,4 +1,21 @@
 -------------------------------------------------------------------
+Wed Dec 30 12:52:52 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.6.1: while root mode is open, only the person at the window uses it
+  * No other program of the user can look into the window, change it
+    or take a copy of its private channel to the root helper
+    (PR_SET_DUMPABLE); with a debugger already inside there is no
+    root mode
+  * A change counts as asked for only when it was confirmed with the
+    keyboard, the mouse or a finger. Another program can press the
+    buttons of a window through the accessibility interface: then
+    root mode closes and the change asks for the password, also when
+    polkit still remembered it
+  * Root mode closes when the screen is locked (at the end of the
+    job, when something runs)
+  * The launcher no longer adds the user's PYTHONPATH
+
+-------------------------------------------------------------------
 Wed Dec 30 09:08:14 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.6.0: a protected repository for the programs from the web

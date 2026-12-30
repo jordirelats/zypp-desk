@@ -8,7 +8,7 @@
 # /usr/libexec/zypp-desk on Tumbleweed, Slowroll and Leap 16, where runner.HELPER_PATHS looks first
 %define helperdir %{_libexecdir}/%{name}
 Name:           zypp-desk
-Version:        2.6.0
+Version:        2.6.1
 Release:        0
 Summary:        Every zypper feature in a window
 License:        GPL-3.0-or-later
@@ -90,7 +90,7 @@ python3 -m compileall -q -j0 -d %{_datadir}/%{name} %{buildroot}%{_datadir}/%{na
 install -d %{buildroot}%{_bindir}
 cat > %{buildroot}%{_bindir}/%{name} <<'EOF'
 #!/bin/sh
-PYTHONPATH=%{_datadir}/%{name}${PYTHONPATH:+:$PYTHONPATH} exec %{_bindir}/python3 -P -s -m zypp_desk "$@"
+PYTHONPATH=%{_datadir}/%{name} exec %{_bindir}/python3 -P -s -m zypp_desk "$@"
 EOF
 chmod 0755 %{buildroot}%{_bindir}/%{name}
 

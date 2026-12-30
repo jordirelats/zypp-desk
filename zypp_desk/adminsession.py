@@ -7,6 +7,9 @@ open and takes the commands of the window one by one, each with the same checks 
 with the button of the red band (pages/adminband.py), or after 15 minutes without changes when Settings says so
 ("admin_session": window, idle or each; each is the way without a session, with polkit's own five minutes).
 
+It is for the person at this window only (presence.py): it also closes when the screen is locked, and at once when a
+change starts that nobody confirmed with the keyboard, the mouse or a finger.
+
 Its orders go through a socketpair, never through a pipe: every program of the same user can open
 /proc/<pid>/fd/<n> of a pipe and write orders to it, and nobody can open a socket that way. The helper refuses a
 pipe. The mark that tells the helper's own lines from the output of the commands goes through it too, so it is in
@@ -301,7 +304,7 @@ def until_words():
         return ngettext("root mode closes by itself after {n} minute without changes",
                         "root mode closes by itself after {n} minutes without changes",
                         IDLE_S // 60).format(n=IDLE_S // 60)
-    return _("root mode stays open until you close the window")
+    return _("root mode stays open until you close the window or the screen is locked")
 
 
 def footer():

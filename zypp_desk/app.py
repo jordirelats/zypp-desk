@@ -280,6 +280,11 @@ def main(argv=None):
     app.setWindowIcon(app_icon())
     from . import style
     style.apply(app)
+    if not args.tray:  # (after the desktop's portals were asked for the colours: they refuse a program that is shut)
+        from . import presence
+        if presence.shut() and ("portal" in os.environ.get("QT_QPA_PLATFORMTHEME", "")
+                                or os.environ.get("PLASMA_INTEGRATION_USE_PORTAL") == "1"):
+            app.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)  # the portal's would not open
 
     if args.tray:
         from . import tray

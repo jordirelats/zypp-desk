@@ -15,8 +15,8 @@ from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import (APP_NAME, VERSION, adminsession, appicons, backend, finished, host, operations, pkagent, protect, retired,
-               question, report, repostate, unneeded, webkeep, websources)
+from . import (APP_NAME, VERSION, adminsession, appicons, backend, finished, host, operations, pkagent, presence, protect,
+               retired, question, report, repostate, unneeded, webkeep, websources)
 from .i18n import _, ngettext, pgettext
 from .pages.adminband import AdminBand
 from .pages.apps import AppsPage
@@ -488,6 +488,11 @@ class MainWindow(QMainWindow):
         self.queue = TxQueue(self.settings, self)
         self.queue.refused.connect(lambda text: info_box(self, APP_NAME, text))
         self.runner = Runner(self)
+        # while root mode is open only the person at this window uses it (presence.py)
+        self.presence = presence.Watch(QApplication.instance())
+        self._screen_lock = presence.ScreenLock(self)
+        self._screen_lock.locked.connect(self._screen_locked)
+        self._close_admin_after = False  # the screen was locked while something ran
         self._on_done = None
         self._starting = False  # inside self.runner.run(): a run that ends at once is answered a moment later
         self._finish_pending = False
@@ -1157,6 +1162,10 @@ class MainWindow(QMainWindow):
         if self._held == bool(on):
             return
         self._held = bool(on)
+        if not self._held:
+            self.presence.ended()  # its next run belongs to the same job
+            if self._close_admin_after:
+                QTimer.singleShot(int(presence.NEXT * 1000), self, self._close_admin_when_free)
         self._set_busy(self._held)
 
     def run(self, steps, title, on_done=None):
@@ -1165,6 +1174,14 @@ class MainWindow(QMainWindow):
         if self.working():
             QMessageBox.information(self, APP_NAME, _("Wait until the current command finishes."))
             return False
+        asked_here = self.presence.allows()
+        if not asked_here:
+            # another program can press the buttons of a window, but not use its keyboard nor its mouse: neither root
+            # mode nor the few minutes polkit remembers the password are for what starts that way
+            self.runner.close_admin()
+            for st in steps:
+                if st.root:
+                    st.trust = True
         self._job_add(steps, title)
         self._terminal_used = True
         # zypper's output goes to the terminal: it shows (also when you hid it before; the setting stays as it
@@ -1173,6 +1190,9 @@ class MainWindow(QMainWindow):
             self._set_terminal(True)
         self.terminal.set_title(title)
         self.terminal.notes.hide()
+        if not asked_here and any(st.root for st in steps):
+            self.terminal.view.note(_("This was not confirmed with the keyboard or the mouse in this window: it asks for "
+                                      "the password again."), "info")
         self._run_start = self.terminal.view.document().blockCount()
         self._on_done = on_done
         self._op = None
@@ -1251,7 +1271,10 @@ class MainWindow(QMainWindow):
             self._finish_pending = True
             QTimer.singleShot(0, lambda: self._finished_later(ok))
             return
+        self.presence.ended()
         self._set_busy(False)
+        if self._close_admin_after:
+            QTimer.singleShot(int(presence.NEXT * 1000), self, self._close_admin_when_free)
         if ok:
             self.terminal.view.note(_("Finished."), "ok")
         elif self.runner.stopped and not any(s.state in ("done", "failed") for s in self.runner.steps):
@@ -2222,6 +2245,8 @@ class MainWindow(QMainWindow):
         adminsession.STATE.computer = self.computer if self.remote_mode == "ssh" else None
         mode = self.settings.get("admin_session", "window")
         there = self.remote_mode == "ssh"
+        if presence.traced():  # a debugger looks into this window: no root mode with it
+            mode = "each"
         if (not there or version is not None) and not helper_at_least(helper_path(), SESSION_HELPER, version):
             mode = "each"
         changed = mode != adminsession.STATE.mode
@@ -2238,11 +2263,26 @@ class MainWindow(QMainWindow):
         if not self.working():
             self.runner.close_admin()
 
+    def _screen_locked(self):
+        """The screen is locked: nobody is here, and root mode closes; when something runs, at the end of all of it (an
+        update goes on alone)."""
+        self._close_admin_after = adminsession.is_open()
+        self._close_admin_when_free()
+
+    def _close_admin_when_free(self):
+        if self._close_admin_after and not self.working():
+            self._close_admin_after = False
+            self.runner.close_admin()
+
     def _admin_changed(self):
         on = adminsession.is_open()
         self.admin_band.refresh()
         if on == self._admin_was:
             return
+        if on:
+            self.presence.granted()
+        else:
+            self._close_admin_after = False
         self._admin_was = on
         self.setWindowTitle(self._title)
         text = (_("From now on, {until}.").format(until=adminsession.until_words()) if on else
@@ -2341,6 +2381,7 @@ class MainWindow(QMainWindow):
         if self._side_buttons is None and self.windowHandle() is not None:
             self._side_buttons = _SideButtons(self)
             self.windowHandle().installEventFilter(self._side_buttons)
+        self.presence.look_at(self.windowHandle())
 
     def closeEvent(self, ev):
         if self._held:

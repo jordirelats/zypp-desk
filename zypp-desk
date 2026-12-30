@@ -3,4 +3,4 @@
 # Start Zypp Desk from the source tree.
 DIR="$(dirname "$(readlink -f "$0")")"
 # -P: the current folder is not searched for modules (a downloaded argparse.py must never run here)
-PYTHONPATH="$DIR${PYTHONPATH:+:$PYTHONPATH}" exec python3 -P -m zypp_desk "$@"
+PYTHONPATH="$DIR" exec python3 -P -m zypp_desk "$@"

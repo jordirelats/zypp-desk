@@ -81,6 +81,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.6.1" date="2026-12-30">
+      <description>
+        <p>Safer. While root mode is open, only the person at the window uses it: no other program can look into the
+          window or take its channel to the root helper, and a change that was not confirmed with the keyboard, the mouse
+          or a finger asks for the password again. Root mode also closes when the screen is locked.</p>
+      </description>
+    </release>
     <release version="2.6.0" date="2026-12-30">
       <description>
         <p>Safer. The programs from the web are kept in a repository that only the administrator can write: a package
