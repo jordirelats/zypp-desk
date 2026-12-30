@@ -81,6 +81,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.5.7" date="2026-12-30">
+      <description>
+        <p>What the review of 2.5.5 had left. Another computer can be on an SSH port of its own or be a name of
+          ~/.ssh/config, and each computer has its own routine; the move to a newer Leap first disables the repositories
+          that do not exist for it; settings that cannot be saved are said; the help is up to date.</p>
+      </description>
+    </release>
     <release version="2.5.6" date="2026-12-30">
       <description>
         <p>A full review of 2.5.5. A folder goes to the trash whole only when it is clearly the program's; two windows no

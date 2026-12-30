@@ -1,4 +1,25 @@
 -------------------------------------------------------------------
+Wed Dec 30 07:08:02 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.5.7: what the review of 2.5.5 had left
+  * Another computer: an SSH port written after its name
+    (server.local:2222) is used, kept and offered again; a host of
+    ~/.ssh/config works the first time too (its key is read where ssh
+    goes), and one reached through another computer says what to do;
+    when the key was copied and it still does not let you in, the
+    window says why instead of offering to copy it again
+  * Each computer has its own routine: a Leap looked after from a
+    Tumbleweed no longer shares one with it
+  * Moving to a newer Leap: the repositories that do not exist for it
+    are named in the question and disabled first, instead of stopping
+    the move after the window had said that all was ready
+  * Settings that cannot be saved (a full disk, a folder that cannot
+    be written) are said once, and no change fails for it
+  * The help is up to date in the five languages: "Do it now..." and
+    its figures, the key before a download, the trash of programs
+    with their own installer, what arrives unticked, the keyboard
+
+-------------------------------------------------------------------
 Wed Dec 30 03:07:30 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.5.6: a full review of 2.5.5
