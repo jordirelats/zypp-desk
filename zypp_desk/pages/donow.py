@@ -197,6 +197,24 @@ def install(ctx, parent, actions, title, source="", simulated=False, then=None, 
     run_async(forecast.figures, "install", names, args, dict(ctx.settings), None, False, on_done=known)
 
 
+def _have_already(ctx, actions):
+    """What the window says first when the one program asked for is the same as one you have from another place (a
+    Flatpak app of a program you have as a package, or the other way round), else ''."""
+    if len(actions) != 1 or actions[0].kind not in ("install", "flatpak-install"):
+        return ""
+    from .. import finder
+    a = actions[0]
+    try:
+        twin = finder.have_already(ctx, "flatpak" if a.kind == "flatpak-install" else "rpm", a.target,
+                                   a.opts.get("name") or "")
+    except Exception:  # noqa: BLE001 (what the window has read is not as expected: the question goes without it)
+        twin = None
+    if not twin:
+        return ""
+    return finder.twin_text(twin) + ". " + _("With this one you would have the program twice, each with its own entry "
+                                             "in the menu and its own settings.")
+
+
 def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then, app, several=None):
     flat = all(a.kind == "flatpak-install" for a in actions)
     if facts and facts.get("ok") and not any(facts.get(k) for k in ("new", "changed", "removed")) and not any(
@@ -213,6 +231,9 @@ def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then,
         p = plan.several_plan(several, steps, facts)
     else:
         p = plan.install_plan(title, steps, facts, source, flatpak=flat, app=app or flat)
+        twice = _have_already(ctx, actions)
+        if twice:
+            p["lead"] = twice + " " + p["lead"]
     dlg = plan.PlanDialog(parent, p, simulated)
     key = dlg.exec()
     dlg.deleteLater()

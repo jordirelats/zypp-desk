@@ -674,14 +674,18 @@ class Parsed:
 
 
 def _forbidden_error(flag):
+    if flag == "--releasever":  # it has a place of its own
+        return LineError(_("“{option}” is not accepted here. Moving to a newer Leap is done from Updates, which offers "
+                           "it when the new version is out.").format(option=flag))
     return LineError(_("“{option}” is not accepted here. Options that point zypper at another root, configuration, "
                        "cache or repository folder, or that add repositories or trust keys on their own, are refused, "
                        "as the helper that runs zypper as administrator refuses them.").format(option=flag))
 
 
 def unquoted_operator(text):
-    """The first shell operator (; & | < >) outside quotes, or None. Nothing runs through a shell here, so a line
-    with one would not do what it says."""
+    """The first shell operator (; & | < > and the command substitutions $( and `) outside quotes, or None. Nothing
+    runs through a shell here, so a line with one would not do what it says. Inside double quotes a shell would
+    still run a substitution: it counts there too."""
     quote, escaped = None, False
     for i, ch in enumerate(text):
         if escaped:
@@ -694,6 +698,8 @@ def unquoted_operator(text):
         if ch == "\\":
             escaped = True
             continue
+        if ch == "`" or text.startswith("$(", i):
+            return "`" if ch == "`" else "$("
         if quote == '"':
             if ch == '"':
                 quote = None

@@ -336,6 +336,8 @@ class SourceCard(QWidget):
         # does it answer
         res = page.health.get("zypper:" + r["alias"])
         ans = page.answer_text(res, page.published.get(r["alias"]) if r["enabled"] else None)
+        if not res and not r["enabled"]:  # a disabled one is only asked with "Check the addresses"
+            ans = _("not checked yet")
         dot = {"ok": GREEN, "fail": RED}.get((res or {}).get("state"), GREY)
         self._kv(g, _("Answers"), plain("● " + ans, color=dot if res else None, muted=not res),
                  (res or {}).get("detail") or "")

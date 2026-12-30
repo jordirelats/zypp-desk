@@ -638,13 +638,14 @@ class SourcesPage(Page):
 
     def _forget_stale(self, now):
         """After the lists were read again: the results of what is gone or has another address no longer count;
-        returns the checks for what has none and is not being checked."""
+        returns the checks for what has none, is not being checked and is enabled."""
         for key in list(self.health):
             if key not in now or self._health_as.get(key) != checked_as(now[key]):
                 self.health.pop(key, None)
                 self._health_as.pop(key, None)
+        # by itself, only the ones in use: a disabled one is asked with "Check the addresses"
         return [(k, self._check_fn(k), r) for k, r in now.items()
-                if k not in self.health and (k, checked_as(r)) not in self._in_flight]
+                if k not in self.health and (k, checked_as(r)) not in self._in_flight and r.get("enabled", True)]
 
     def check_all(self):
         """“Check the addresses”: every repository and remote, again."""
@@ -699,6 +700,11 @@ class SourcesPage(Page):
             self.status.setText("")
             return
         text = f"<span style='color:{GREEN}'>● " + ngettext("{n} works", "{n} work", ok).format(n=ok) + "</span>"
+        ok_remotes = sum(1 for m in self.merged if (self.remote_health(m) or {}).get("state") == "ok")
+        if ok_remotes and ok > ok_remotes:  # Repositories counts only its own: say what the others are
+            text = (f"<span style='color:{GREEN}'>● " + _("{repositories} and {remotes} work").format(
+                repositories=ngettext("{n} repository", "{n} repositories", ok - ok_remotes).format(n=ok - ok_remotes),
+                remotes=ngettext("{n} remote", "{n} remotes", ok_remotes).format(n=ok_remotes)) + "</span>")
         if bad:
             text += (f" &nbsp;<span style='color:{RED}'>● " + ngettext("{n} does not work", "{n} do not work", bad)
                      .format(n=bad) + "</span>")

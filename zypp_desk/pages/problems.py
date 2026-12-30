@@ -599,7 +599,7 @@ class ProblemDialog(QDialog):
         self.to_summary.hide()
         bottom.addWidget(self.to_summary)
         bottom.addStretch(1)
-        self.cancel = QPushButton(_("Cancel"), self)
+        self.cancel = QPushButton(_("Not yet"), self)  # (as in every other question)
         self.cancel.clicked.connect(self.reject)
         self.cancel.setDefault(True)  # Enter never starts a change
         self.cancel.setToolTip(_("Close this window: nothing changes, and the prepared changes stay as they are."))

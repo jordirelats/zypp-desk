@@ -18,6 +18,14 @@ _NOT_REFRESHED = "Some of the repositories have not been refreshed because of an
 _REFUSES = ("Due to the treatment of orphaned packages dist-upgrade depends on a proper repository setup more than any other "
             "command. It must not continue if enabled repositories fail to refresh. This may severely damage the system. "
             "If a failing repository is actually not needed, it must be disabled.")
+# what zypper and libzypp write when they refuse the signing key of a repository (with -n they never ask: they reject)
+_KEY_REFUSED = ("New repository or package signing key received:", "Signature verification failed",
+                "Signature verification failed for file '%1%' from repository '%2%'.",
+                "File '%1%' is signed with an unknown key '%2%'.",
+                "File '%1%' from repository '%3%' is signed with an unknown key '%2%'.",
+                "Signatures public key is not available")
+_key = set()  # the repositories whose key was refused the last time zypper said why it skipped them
+_key_words = {}
 _NO_HOST = re.compile(r"could not resolve host(?:name)?:?\s*'?([\w-]+(?:\.[\w-]+)+)", re.I)
 _SCRIPT = re.compile(r"%(?:pre|post|preun|postun|pretrans|posttrans|preuntrans|postuntrans|trigger\w*|filetrigger\w*|"
                      r"transfiletrigger\w*)\(([^()\s]+)\)")
@@ -34,14 +42,44 @@ def _line_rx(lang):
     return _rx[lang]
 
 
+def _refusal_words(lang):
+    """The words of _KEY_REFUSED in English and in the language zypper runs in: of each sentence, its longest piece
+    between the names it carries."""
+    if lang not in _key_words:
+        from .pages.workstrip import _zypper_catalog
+        said = set()
+        for w in _KEY_REFUSED:
+            for cat in (None, _zypper_catalog(lang), _zypper_catalog(lang, "zypp")):
+                piece = max(re.split(r"%\d%|%s", cat.gettext(w) if cat else w), key=len).strip(" '\"“”«».:")
+                if len(piece) >= 12:
+                    said.add(piece.lower())
+        _key_words[lang] = tuple(said)
+    return _key_words[lang]
+
+
 def in_text(text, lang=None):
-    """The names of the repositories that did not answer, as zypper writes them."""
+    """The names of the repositories that did not answer, as zypper writes them. It also keeps which of them zypper
+    skipped because it does not trust their signing key (key_refused()): what it wrote before naming each one."""
     from .i18n import user_lang
     from .pages.workstrip import ANSI_RE
-    found = []
-    for m in _line_rx(lang if lang is not None else user_lang()).finditer(ANSI_RE.sub("", text or "")):
-        found.append(next(g for g in m.groups() if g).strip())
+    lang = lang if lang is not None else user_lang()
+    text = ANSI_RE.sub("", text or "")
+    found, at = [], 0
+    for m in _line_rx(lang).finditer(text):
+        name = next(g for g in m.groups() if g).strip()
+        found.append(name)
+        before, at = text[at:m.start()].lower(), m.end()
+        if any(w in before for w in _refusal_words(lang)):
+            _key.add(name)
+        elif before.strip():  # (a line alone says nothing about why)
+            _key.discard(name)
     return list(dict.fromkeys(found))
+
+
+def key_refused(names):
+    """The ones among these that zypper skipped because of their signing key: a new one, a changed one, or one this
+    computer no longer has. It is not a matter of the connection."""
+    return [n for n in names if n and n in _key]
 
 
 def says_the_same(line, names, lang=None):
@@ -110,7 +148,20 @@ def names_text(names):
     return join([n for n in names if n])
 
 
+def _split(names):
+    """(the ones whose key zypper refused, the others)."""
+    key = key_refused(names)
+    return key, [n for n in names if n not in key]
+
+
+def _no_key(names):
+    return _("zypper does not trust the signing key of {names}.").format(names=names_text(names))
+
+
 def no_answer(names):
+    key, rest = _split(names)
+    if key:
+        return _no_key(key) + (" " + no_answer(rest) if rest else "")
     if not any(names):
         return _("A repository did not answer.")
     return _("{names} did not answer.").format(names=names_text(names))
@@ -118,6 +169,10 @@ def no_answer(names):
 
 def went_on(names):
     """It was done without them: for the end of a change."""
+    key, rest = _split(names)
+    if key:
+        return _("zypper does not trust the signing key of {names}: nothing new comes from there until you import "
+                 "its key.").format(names=names_text(key)) + (" " + went_on(rest) if rest else "")
     if not any(names):
         return _("A repository did not answer: what is new there will come with another update.")
     return _("{names} did not answer: what is new there will come with another update.").format(names=names_text(names))
@@ -125,6 +180,12 @@ def went_on(names):
 
 def left_out(names):
     """A simulation without them."""
+    key, rest = _split(names)
+    if key and not rest:
+        return (_("zypper does not trust the signing key of {names}: this is what can be done without it.")
+                if len(names) == 1 else
+                _("zypper does not trust the signing key of {names}: this is what can be done without them.")).format(
+                    names=names_text(names))
     return (_("{names} did not answer: this is what can be done without it.") if len(names) == 1 else
             _("{names} did not answer: this is what can be done without them.")).format(names=names_text(names))
 
@@ -133,8 +194,21 @@ def waits(names, no_internet=False):
     """Nothing was done: an update of the whole system needs all of them."""
     if no_internet:
         return no_connection() + " " + _("Nothing has been installed.")
+    key, rest = _split(names)
+    if key:
+        text = _("zypper does not trust the signing key of {names}: the key has changed, or this computer does not "
+                 "have it. An update of the whole computer needs every repository, so nothing has been "
+                 "installed.").format(names=names_text(key)) + " " + key_todo()
+        return text + (" " + no_answer(rest) + " " + todo() if rest else "")
     return _("{names} did not answer. An update of the whole computer needs every repository, so nothing has been "
              "installed.").format(names=names_text(names)) + " " + todo()
+
+
+def key_todo():
+    """What to do about a repository whose key zypper refuses: trying again later does not help."""
+    return _("It is not the connection. Look for the key on the repository's own web site, check its fingerprint "
+             "there and import it (Sources → ☰ → Import a signing key…). Until then, if it is not one of "
+             "openSUSE's, you can disable the repository in Sources.")
 
 
 def no_connection():

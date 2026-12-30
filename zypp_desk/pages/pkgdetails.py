@@ -1342,6 +1342,16 @@ class PackageDetails(QWidget):
         else:
             self.ctx.queue.add(Action("lock", name))
 
+    def _alias_of(self, repo):
+        """The alias of a repository as the list of versions names it, from the repositories Programs has read; ''
+        when it is not known (then zypper chooses among the repositories that have that version)."""
+        known = getattr(getattr(self.ctx, "pages", {}).get("programs"), "repos", None)
+        if not isinstance(known, dict) or not repo:
+            return ""
+        r = known.get(repo) or next((x for x in known.values() if x.get("alias") == repo), None)
+        alias = (r or {}).get("alias") or ""
+        return alias if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+@-]*", alias) else ""
+
     def install_version(self, item, _col):
         if not self.current:
             return
@@ -1349,5 +1359,8 @@ class PackageDetails(QWidget):
         if v["status"] == "installed":
             return
         target = f"{self.current['name']}={v['edition']}"
+        alias = self._alias_of(v["repo"])
+        if alias:  # the version of the row chosen: two repositories may have the same one
+            target = f"{alias}:{target}"
         old = bool(self.current["installed"] and backend.vercmp(v["edition"], self.current["installed"]["edition"]) < 0)
         self.ctx.queue.add(Action("install", target, oldpackage=old, repo=v["repo"], package=self.current["name"]))

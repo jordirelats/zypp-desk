@@ -195,8 +195,19 @@ def _official_here(term, target):
     return out
 
 
+def _arch():
+    """The processor of the computer the window looks after, as rpm, the Build Service and COPR call it: what is
+    looked for must be for it."""
+    try:
+        m = host.machine() or "x86_64"
+    except OSError:  # the other computer did not answer: the most common one
+        m = "x86_64"
+    m = {"amd64": "x86_64", "arm64": "aarch64", "i386": "i586", "i486": "i586", "i686": "i586"}.get(m, m)
+    return m if re.fullmatch(r"[a-z0-9_]+", m) else "x86_64"
+
+
 def search_obs(term):
-    """Binaries built for the system of this computer (x86_64 or noarch) whose name contains the term.
+    """Binaries built for the system of this computer (its processor, or noarch) whose name contains the term.
 
     One row per project and package name: dict(name, package, project, repository, version, url, trust,
     installed, exact). Exact name matches come first, then official, team and personal projects.
@@ -205,7 +216,7 @@ def search_obs(term):
         raise SearchError(_("Type a package name: letters, digits and . _ + - only."))
     target = distro.obs_target()
     xpath = (f"contains-ic(@name, '{term}') and path/project='{target['project']}' "
-             "and (@arch='x86_64' or @arch='noarch') and not(contains-ic(@project, ':branches:'))")
+             f"and (@arch='{_arch()}' or @arch='noarch') and not(contains-ic(@project, ':branches:'))")
     api = OBS_API + "?" + urllib.parse.urlencode({"match": xpath, "limit": 0})
     url = OBS_PROXY + "?" + urllib.parse.urlencode({"obs_api_link": api, "obs_instance": "openSUSE"})
     body = _get(url, accept="application/xml")
@@ -355,8 +366,13 @@ def _copr_rows(term, arch):
     return rows, last > COPR_PAGES
 
 
+def _copr_arch():
+    """This computer's processor as COPR writes it in its chroots (fedora-43-x86_64)."""
+    return {"i586": "i386"}.get(_arch(), _arch())
+
+
 def _copr_any(term):
-    rows, _more = _copr_rows(term, "x86_64")
+    rows, _more = _copr_rows(term, _copr_arch())
     if not rows:
         rows, _more = _copr_rows(term, "noarch")
     return rows
@@ -394,7 +410,7 @@ def _copr_infos(pairs):
 
 
 def search_copr(term):
-    """COPR projects that built a package with exactly this name for x86_64 (or noarch).
+    """COPR projects that built a package with exactly this name for this computer's processor (or noarch).
 
     One row per project: dict(name, project, owner, projname, chroot, chroots, version, url, key_url,
     trust, tumbleweed (built for this computer's openSUSE), installed, description, homepage, fedora, stale). Only the
@@ -413,8 +429,9 @@ def search_copr(term):
         term = term.lower()  # almost every package name is written in small letters
         rows = _copr_any(term)
     by_project = {}
+    arch = _copr_arch()
     for r in rows:
-        if (r["arch"] not in ("x86_64", "noarch") or "x86_64" not in r["chroot"] or "/" not in r["project"]
+        if (r["arch"] not in (arch, "noarch") or arch not in r["chroot"] or "/" not in r["project"]
                 or not (r["chroot"].startswith("fedora-") or _own_chroot(r["chroot"]))):
             continue
         owner_, _sep, proj_ = r["project"].partition("/")

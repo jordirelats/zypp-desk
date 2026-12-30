@@ -551,10 +551,11 @@ class KeysPage(Page):
         if repos:
             names = ", ".join(name for _a, name, _e in repos)
             return ngettext("Deleting it removes no program, but {names} uses it: at its next refresh, zypper will "
-                            "ask you again whether to trust this key, and will not update from it until you say yes.",
+                            "refuse that repository, and nothing will be updated from it until you import this key "
+                            "again (“Import a key…”).",
                             "Deleting it removes no program, but {names} use it: at their next refresh, zypper will "
-                            "ask you again whether to trust this key, and will not update from them until you say "
-                            "yes.", len(repos)).format(names=names), "orange"
+                            "refuse those repositories, and nothing will be updated from them until you import this "
+                            "key again (“Import a key…”).", len(repos)).format(names=names), "orange"
         if n:
             return ngettext("Deleting it removes no program, but rpm can no longer check the package it signed, "
                             "and a new version signed with this key will be refused until you import it again.",

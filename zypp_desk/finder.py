@@ -14,6 +14,11 @@ finds “Neteja la memòria cau de paquets”. When that finds nothing, words wi
 “editing” and “edits”), and then the programs that have only some of the words, the most similar first
 (close_programs()). No dictionary: it has to work in every language.
 
+A program is found by its name, by what it is for (the search words and the categories its catalogue or its menu entry
+give, in the language of the window and as written: “office”, “web browser”) and by its summary; the words typed may
+be written together or apart (“libre office”). The programs you have go first, and a program from another place that
+is the same as one you have says so (twin_text()).
+
 Nothing here runs zypper: the programs come from the AppStream catalogues the window already reads (apps.catalogue,
 read once, in a thread), and what is installed from the list of packages the window keeps (MainWindow._pkgs)."""
 
@@ -35,6 +40,10 @@ MAX_OPTIONS = 3
 MAX_PROGRAMS = 5
 SAME_START = 4  # letters two words must share at the beginning to be taken for forms of the same one
 FIGURES_TTL = 60  # seconds a figure of a task card (the size of the cache…) is shown again without looking
+SHORT_LETTERS, SHORT_ALIKE = 6, 0.8  # a word typed this short only looks like one that is almost the same
+INSIDE_LETTERS = 5  # a word this long also finds the names that have it inside ("office": LibreOffice)
+THEME_LETTERS = 4  # a word this long finds the start of a word that says what a program is for; shorter, the whole word
+MAX_THEME_FIRST = 2  # programs you have found only by what they are for, before the names that have the words
 
 
 # ------------------------------------------------------------------ words
@@ -81,7 +90,9 @@ def alike(typed, word):
     same = next((i for i, (a, b) in enumerate(zip(typed, word)) if a != b), min(len(typed), len(word)))
     if same < 0.6 * len(typed):
         return 0
-    return difflib.SequenceMatcher(None, typed, word).ratio()
+    ratio = difflib.SequenceMatcher(None, typed, word).ratio()
+    # a short word that only shares its start with another one is another word ("correu" is not "correcta")
+    return ratio if ratio >= (SHORT_ALIKE if len(typed) <= SHORT_LETTERS else 0) else 0
 
 
 def alike_score(query_words, title_words, other_words):
@@ -703,6 +714,7 @@ ACTIONS = {
     "update_sim": dict(now=_go_then("updates", "simulate_everything"), now_label=lambda: _("Simulate the update…"),
                        command=lambda ctx: _routine_text(ctx),
                        note=lambda: _("Nothing changes.") if adminsession.is_open() else
+                       _("It asks for your password, and nothing changes.") if adminsession.own_password() else
                        _("It asks for the administrator password, and nothing changes.")),
     "update_parts": dict(now=_go_then("updates", "update_in_parts"), now_label=lambda: _("Update in parts…"),
                          green=True, opens=True, command=lambda ctx: _routine_text(ctx)),
@@ -895,13 +907,15 @@ def program_tasks(ctx, prog, locked=(), queue_state=None):
                     name=name),
                 command=f"flatpak uninstall --{inst} {pkg}"))
         elif queue_state != "flatpak-install":
+            from .apps import install_where
+            where = install_where(prog.get("entry") or {})  # (its remote may be only the user's)
             out.append(task("p_install", now=lambda c, p: install_program(c, p, [_action(
-                "flatpak-install", pkg, remote=prog.get("remote") or "flathub", installation="system",
+                "flatpak-install", pkg, remote=prog.get("remote") or "flathub", installation=where,
                 name=name)], prog), opens=True, green=True,
                 now_label=_("Install {name}…").format(name=name),
                 what=_("Installs the Flatpak app {name} from {remote}, after asking.").format(
                     name=name, remote=prog.get("origin_name") or prog.get("remote") or "Flathub"),
-                command=f"flatpak install --system {prog.get('remote') or 'flathub'} {pkg}"))
+                command=f"flatpak install --{where} {prog.get('remote') or 'flathub'} {pkg}"))
     out.append(task("p_compare", now=lambda c, p, t=pkg: compare(c, p, t), opens=True,
                     now_label=_("Compare where {name} is").format(name=name)))
     return out
@@ -1096,46 +1110,281 @@ def load_catalogue(ctx, on_done):
     run_async(apps.catalogue, on_done=done)
 
 
+_theme_cache = {}
+
+
+def _category_words(token):
+    """The words of a category: as the window names it (“Web browsers”) and as freedesktop writes it (WebBrowser: web
+    browser). Categories that are not a theme (the toolkit, X-…) have none."""
+    hit = _theme_cache.get(token)
+    if hit is None:
+        from . import apps
+        hit = []
+        if token not in apps.NOT_THEMES and not token.startswith("X-"):
+            try:
+                from .pages.apps import CATEGORIES, SUBCATEGORIES
+                label = (CATEGORIES.get(token) or ("",))[0] or SUBCATEGORIES.get(token) or ""
+            except Exception:  # noqa: BLE001 (no window: the name as written still counts)
+                label = ""
+            hit = words_of(label, re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", token))
+        _theme_cache[token] = hit
+    return hit
+
+
+def entry_words(e):
+    """The words of a program, made once and kept with it: (title words, summary words, folded name, folded package
+    or last part of the app ID, the words that say what it is for, the name written together)."""
+    hit = e.get("_words")
+    if hit is None:
+        name = e.get("name") or e.get("package") or ""
+        pkg = e.get("package") or ""
+        tail = pkg.rsplit(".", 1)[-1] if e.get("kind") == "flatpak" else pkg
+        theme = words_of(*(e.get("keywords") or ()))
+        for c in e.get("categories") or ():
+            theme += _category_words(c)
+        fname = fold(name)
+        hit = e["_words"] = (words_of(name, tail), words_of(e.get("summary") or ""), fname, fold(tail),
+                             list(dict.fromkeys(theme)), fname.replace(" ", ""))
+    return hit
+
+
 def _index(cat):
-    """The words of every program, made once per catalogue: (entry, title words, other words, folded name)."""
+    """The words of every program, made once per catalogue: (entry, title words, summary words, folded name, folded
+    package, theme words, name written together)."""
     idx = _catalogue.get("index")
     if idx is not None and idx[0] is cat:
         return idx[1]
     rows = []
     for a in cat:
         for e in [a] + list(a.get("alts") or ()):
-            name = e.get("name") or e.get("package") or ""
-            pkg = e.get("package") or ""
-            tail = pkg.rsplit(".", 1)[-1] if e.get("kind") == "flatpak" else pkg
-            rows.append((e, words_of(name, tail), words_of(e.get("summary") or ""), fold(name), fold(tail)))
+            rows.append((e, *entry_words(e)))
     _catalogue["index"] = (cat, rows)
     return rows
 
 
+def _theme_has(q, theme_w):
+    """A word typed says what the program is for: a whole theme word, or the start of one not much longer (“navegador”
+    finds “navegadors”; “spot” does not find “spotlight”)."""
+    return any(w == q or len(q) >= THEME_LETTERS and w.startswith(q) and 2 * len(q) >= len(w) for w in theme_w)
+
+
+def how_found(q, title_w, other_w, fname, ftail, theme_w, fjoin):
+    """How the words typed find a program: (class, score), or None. Class 0: its name has them (at the start of its
+    words; also written together or apart: “libre office”); 1: a word is inside its name (“office”: LibreOffice);
+    2: a word says what it is for (theme words); 3: a word is only in its summary."""
+    score = match_score(q, title_w, [])
+    if score:
+        return 0, score
+    joined = "".join(q)
+    if len(joined) >= INSIDE_LETTERS and (fjoin.startswith(joined) or len(q) > 1 and (
+            ftail.replace(" ", "").startswith(joined) or any(w.startswith(joined) for w in title_w))):
+        return 0, 3
+    if len(q) == 1 and len(q[0]) < 3:
+        return None  # two letters outside the names find half the catalogue
+    worst = 0
+    for w in q:
+        if any(t.startswith(w) for t in title_w):
+            continue
+        if len(w) >= INSIDE_LETTERS and any(w in t for t in title_w):
+            worst = max(worst, 1)
+        elif _theme_has(w, theme_w):
+            worst = max(worst, 2)
+        elif any(t.startswith(w) for t in other_w):
+            worst = 3
+        else:
+            return None
+    return worst, 1
+
+
+def _tier(cls, installed):
+    """Where a program found goes: what you have first (found by its name, then by what it is for), then the names,
+    then what the others are for, and a summary only after all of them."""
+    if cls == 3:
+        return 5
+    if installed:
+        return 0 if cls < 2 else 1
+    return 2 + max(cls, 0)
+
+
+# ------------------------------------------------------------------ what you have, and the same program elsewhere
+def installed_apps(ctx):
+    """The programs you have as Programs read them (apps.installed()), or [] while it has not."""
+    have = getattr(_page(ctx, "programs"), "installed", None)
+    return have if isinstance(have, list) else []
+
+
+def badge(ctx, a):
+    """Where a program you have comes from: (the words of its pill in Programs, its colour or None)."""
+    try:
+        text, color = _page(ctx, "apps").origin_badge(a)[:2]
+        if isinstance(text, str) and text:
+            return text, color
+    except Exception:  # noqa: BLE001 (no Applications page: its repository or remote, as it is called)
+        pass
+    name = a.get("origin_name") or ""
+    return (name.capitalize() if name == "flathub" else name), None
+
+
+def _place(ctx, a):
+    return badge(ctx, a)[0]
+
+
+_mine_cache = {}
+
+
+def _mine(ctx, cat, rpms, fps):
+    """What you have, to tell a program from another place that is the same: dict(names: folded name → program,
+    progs: (kind, package) → program, pairs: (kind, package) → the entries of the catalogue with the same AppStream
+    id, extra: the programs you have that no catalogue has, as entries). A program: dict(kind, package, name, place,
+    entry)."""
+    have = installed_apps(ctx)
+    key = (id(cat), id(have), len(have), id(rpms), len(rpms or ()), tuple(sorted((fps or {}).items())))
+    if _mine_cache.get("key") == key:
+        return _mine_cache["mine"]
+    names, progs, pairs, extra = {}, {}, {}, []
+    in_cat = set()
+    for a in cat or ():
+        group = [a] + list(a.get("alts") or ())
+        for e in group:
+            in_cat.add((e.get("kind"), e.get("package")))
+            if len(group) > 1:
+                pairs[e.get("kind"), e.get("package")] = group
+    for a in have:
+        if a.get("kind") not in ("rpm", "flatpak"):
+            continue
+        k = (a["kind"], a["package"])
+        mine = dict(kind=a["kind"], package=a["package"], name=a.get("name") or a["package"], place=_place(ctx, a),
+                    entry=a)
+        progs.setdefault(k, mine)
+        names.setdefault(fold(mine["name"]), mine)
+        if k not in in_cat:
+            extra.append(a)
+    for a in cat or ():
+        for e in [a] + list(a.get("alts") or ()):
+            k = (e.get("kind"), e.get("package"))
+            there = (rpms or {}).get(k[1]) if k[0] == "rpm" else (fps or {}).get(k[1])
+            if there and k not in progs:
+                progs[k] = dict(kind=k[0], package=k[1], name=e.get("name") or k[1],
+                                place=e.get("origin_name") or "", entry=e)
+            if k in progs:
+                names.setdefault(fold(e.get("name") or ""), progs[k])
+    mine = dict(names=names, progs=progs, pairs=pairs, extra=extra, rpms={n.lower(): n for n in rpms or ()})
+    _mine_cache.update(key=key, mine=mine)
+    return mine
+
+
+def twin_of(mine, e):
+    """The program you have that is the same as this one, which comes from another place: the same AppStream id, the
+    same name, or a package called like the last part of the Flatpak app's ID (or like a part in the middle, when that
+    package has an entry in the menu). None when you do not have it, or when this one is the one you have."""
+    k = (e.get("kind"), e.get("package"))
+    if k in mine["progs"]:
+        return None
+    for other in mine["pairs"].get(k, ()):
+        t = mine["progs"].get((other.get("kind"), other.get("package")))
+        if t:
+            return t
+    t = mine["names"].get(fold(e.get("name") or ""))
+    if t and (t["kind"], t["package"]) != k:
+        return t
+    if k[0] == "flatpak":
+        parts = (k[1] or "").lower().split(".")
+        pkg = mine["rpms"].get(parts[-1])
+        if pkg:
+            return mine["progs"].get(("rpm", pkg)) or dict(kind="rpm", package=pkg, name=pkg, place="", entry=None)
+        for part in parts[1:-1]:  # com.example.desktop: the package "example", when it is a program of the menu
+            t = mine["progs"].get(("rpm", mine["rpms"].get(part)))
+            if t and "origin" in (t["entry"] or ()):
+                return t
+    return None
+
+
+def twin_text(twin):
+    """“You already have X (where from)”: the line of a program that is the same as one you have."""
+    if twin.get("place"):
+        return _("You already have {name} ({place})").format(name=twin["name"], place=twin["place"])
+    return _("You already have {name}").format(name=twin["name"])
+
+
+def have_already(ctx, kind, package, name=""):
+    """The program you already have that is the same as this one from another place (twin_of()), or None: for the
+    question that installs it. It looks at what the window has read already; it runs nothing."""
+    home = _page(ctx, "home")
+    fps = {}
+    for r in getattr(home, "_fp_apps", None) or ():
+        if isinstance(r, dict) and r.get("application"):
+            fps.setdefault(r["application"], r.get("installation") or "system")
+    for a in installed_apps(ctx):
+        if a.get("kind") == "flatpak":
+            fps.setdefault(a["package"], a.get("installation") or "system")
+    cat = catalogue_now(ctx) or getattr(_page(ctx, "programs"), "catalogue_raw", None)
+    cat = cat if isinstance(cat, list) else []
+    entry = next((e for a in cat for e in [a] + list(a.get("alts") or ())
+                  if e.get("kind") == kind and e.get("package") == package), None)
+    return twin_of(_mine(ctx, cat, installed_rpms(ctx), fps), entry or dict(kind=kind, package=package, name=name))
+
+
+def _have_first(found, mine, rpms, fps):
+    """A program you have goes before the same program from another place, also when the words did not find it."""
+    out, at = [], set()
+    for p in found:
+        t = p.get("twin")
+        k = (t["kind"], t["package"]) if t else None
+        if k and k not in at and t.get("entry") is not None:
+            at.add(k)
+            out.append(next((x for x in found if (x["kind"], x["package"]) == k), None) or
+                       _found(t["entry"], rpms, fps))
+        k = (p["kind"], p["package"])
+        if k not in at:
+            at.add(k)
+            out.append(p)
+    return out
+
+
 def find_programs(ctx, text, installed_rpms=None, installed_flatpaks=None, limit=MAX_PROGRAMS):
-    """The programs of the catalogue the words typed find, the best first: rows of dict(kind 'rpm'|'flatpak', name,
-    package, summary, icon, remote, origin_name, installed (the edition, or the installation of a Flatpak app, or
-    ''), entry). The exact name first, then the names that start like it, then the installed ones; a summary that
-    has the words only after every name."""
+    """The programs the words typed find, the best first: rows of dict(kind 'rpm'|'flatpak', name, package, summary,
+    icon, remote, origin_name, installed (the edition, or the installation of a Flatpak app, or ''), entry, and twin
+    when it is the same program as one you have, from another place: twin_of()). The programs of the catalogue and
+    the ones you have that no catalogue has. The exact name first, then what you have, then the package called so and
+    the names that have the words, then the programs that are for it (how_found()); a summary that has the words only
+    after all of them."""
     cat = catalogue_now(ctx)
     q = words_of(text)
     if not cat or not q or len("".join(q)) < MIN_LETTERS:
         return []
     whole = fold(text)
+    mine = _mine(ctx, cat, installed_rpms, installed_flatpaks)
+    rows = _index(cat) + [(e, *entry_words(e)) for e in mine["extra"]]
+    # a program you have is also found by the words of its entry in the menu
+    menu = {k: entry_words(t["entry"]) for k, t in mine["progs"].items() if "origin" in (t["entry"] or ())}
     found = []
-    for i, (e, title_w, other_w, fname, ftail) in enumerate(_index(cat)):
-        score = match_score(q, title_w, [])
-        if not score:
-            if len(q) == 1 and len(q[0]) < 3:
-                continue  # two letters in a summary find half the catalogue
-            score = match_score(q, [], other_w) and 1
-            if not score:
-                continue
-        exact = whole in (fname, ftail)
+    for i, (e, title_w, other_w, fname, ftail, theme_w, fjoin) in enumerate(rows):
+        how = how_found(q, title_w, other_w, fname, ftail, theme_w, fjoin)
+        own = menu.get((e.get("kind"), e.get("package"))) if menu else None
+        if own is not None and e.get("_words") is not own:
+            how = min((h for h in (how, how_found(q, *own)) if h), default=None)
+        if how is None:
+            continue
+        cls, score = how
+        if whole == ftail:  # called exactly so: before the other names, never before what you have
+            cls = -1
         p = _found(e, installed_rpms, installed_flatpaks)
-        found.append(((not exact, -score, not p["installed"], p["kind"] != "rpm", fname, i), p))
+        if not p["installed"]:
+            twin = twin_of(mine, e)
+            if twin:
+                p["twin"] = twin
+        found.append(((whole != fname, _tier(cls, bool(p["installed"])), cls, -score, p["kind"] != "rpm", fname, i), p))
     found.sort(key=lambda x: x[0])
-    return _first_ones([p for _k, p in found], limit)
+    # only a few of the ones found by what they are for go before the names that have the words
+    first = [x for x in found if not x[0][0] or x[0][1] == 0]
+    theme = [x for x in found if x[0][0] and x[0][1] == 1]
+    rest = [x for x in found if x[0][0] and x[0][1] > 1]
+    names = [x for x in rest if x[0][1] in (2, 3)]
+    if names and len(theme) > MAX_THEME_FIRST:
+        rest = names + theme[MAX_THEME_FIRST:] + [x for x in rest if x[0][1] > 3]
+        theme = theme[:MAX_THEME_FIRST]
+    found = [p for _k, p in (first + theme + rest)[:8 * limit]]
+    return _first_ones(_have_first(found, mine, installed_rpms, installed_flatpaks), limit)
 
 
 def _found(e, installed_rpms, installed_flatpaks):
@@ -1143,8 +1392,12 @@ def _found(e, installed_rpms, installed_flatpaks):
     kind = e.get("kind")
     pkg = e.get("package") or ""
     inst = (installed_rpms or {}).get(pkg, "") if kind == "rpm" else (installed_flatpaks or {}).get(pkg, "")
+    mine = "origin" in e  # one you have, as apps.installed() gives it
+    if mine and not inst:
+        inst = e.get("installation") or e.get("version") or "installed"
     return dict(kind=kind, name=e.get("name") or pkg, package=pkg, summary=e.get("summary") or "",
-                icon=e.get("icon") or "", remote=e.get("remote") or "",
+                icon=e.get("icon") or "", remote=e.get("remote") or (mine and kind == "flatpak" and
+                                                                      e.get("origin_name")) or "",
                 origin_name=e.get("origin_name") or "", installed=inst,
                 installation=inst if kind == "flatpak" else "", entry=e)
 
@@ -1174,8 +1427,8 @@ def _by_word(cat):
     if hit is not None and hit[0] is cat:
         return hit[1]
     words = {}
-    for i, (_e, title_w, other_w, _name, _tail) in enumerate(_index(cat)):
-        for w in other_w:
+    for i, (_e, title_w, other_w, _name, _tail, theme_w, _join) in enumerate(_index(cat)):
+        for w in other_w + theme_w:
             words.setdefault(w, {}).setdefault(i, False)
         for w in title_w:
             words.setdefault(w, {})[i] = True

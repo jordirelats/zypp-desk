@@ -133,6 +133,8 @@ class ProgramsPage(Page):
         self._by_appstream = {}  # AppStream id → its entries in the catalogues ("also on Flathub")
         self._appstream_of = {}  # (kind, package) → its AppStream id
         self.rpm_names, self.flatpak_ids = set(), set()
+        self._names_dict = (None, {})
+        self._twins = {}  # (kind, package) of a row of the search → the same program, which you have (finder.twin_of)
         self.results, self.results_key, self.search_error = [], None, ""
         self._by_name = {}  # the packages of the search, by name
         self._searching = None  # the key of the search running now
@@ -554,6 +556,13 @@ class ProgramsPage(Page):
         self.installed = res or []
         self._fill()
 
+    def have_read(self, res):
+        """What you have, read for the search of the start before this page was opened: it reads it again when it
+        opens."""
+        if self.installed is None and res is not None:
+            self.installed = list(res)
+            self._fill()
+
     def _repos_loaded(self, res, err):
         if err or res is None:
             return
@@ -927,29 +936,64 @@ class ProgramsPage(Page):
         return True
 
     def _programs(self, term):
-        """The programs that match a search: what you have, then the catalogues (each place on a row of its own)."""
+        """The programs that match a search: what you have, then the catalogues (each place on a row of its own). A
+        program is found as in the search of the start (finder.how_found: its name, what it is for, its summary), or
+        with the text anywhere in its name. A program of a catalogue that is the same as one you have (finder.twin_of)
+        goes right after yours, and its row says it (self._twins)."""
         t = term.lower()
-        have = [a for a in self._have_apps() if matches(a, t)]
+        q, whole = finder.words_of(term), finder.fold(term)
+        short = len("".join(q)) < finder.MIN_LETTERS
+
+        def how(a):
+            found = None if short or not q else finder.how_found(q, *finder.entry_words(a))
+            return found or ((1, 0) if matches(a, t) else None)
+        ranks = {}
+        have = []
+        for a in self._have_apps():
+            h = how(a)
+            if h:
+                ranks[id(a)] = h
+                have.append(a)
         seen = {(a["kind"], a["package"]) for a in have}
         found = []
         for a in self.catalogue or ():
             k = (a["kind"], a["package"])
-            if k not in seen and matches(a, t):
+            if k in seen:
+                continue
+            h = how(a)
+            if h:
                 seen.add(k)
+                ranks[id(a)] = h
                 found.append(a)
         status = self._status()
+        if self._names_dict[0] is not self.rpm_names:  # (one dict per answer of rpm: finder keeps what it works out)
+            self._names_dict = (self.rpm_names, dict.fromkeys(self.rpm_names, "installed"))
+        mine = finder._mine(self.ctx, self.catalogue_raw or [], self._names_dict[1],
+                            dict.fromkeys(self.flatpak_ids, "system"))
+        self._twins = {}
 
         def rank(a):
             name, pkg = a["name"].lower(), a["package"].lower()
-            exact = t in (name, pkg, pkg.rsplit(".", 1)[-1])
-            return (not exact, not self._installed_app(a), not name.startswith(t), name)
+            cls = -1 if t in (pkg, pkg.rsplit(".", 1)[-1]) else ranks[id(a)][0]
+            return (finder.fold(a["name"]) != whole, finder._tier(cls, bool(self._installed_app(a))), cls,
+                    not name.startswith(t), name)
         out = []
         for a in sorted(have + found, key=rank):
             if status == "installed" and not self._installed_app(a):
                 continue
             if status == "not-installed" and self._installed_app(a):
                 continue
-            out.append(a)
+            twin = None if a["kind"] not in ("rpm", "flatpak") or self._installed_app(a) else finder.twin_of(mine, a)
+            if twin:
+                self._twins[a["kind"], a["package"]] = twin
+                mate = twin.get("entry")
+                if status == "all" and mate is not None and not any(x is mate for x in out):
+                    k = (twin["kind"], twin["package"])
+                    mate = next((x for x in have + found if (x["kind"], x["package"]) == k), mate)
+                    if not any(x is mate for x in out):
+                        out.append(mate)  # yours first, also when the words did not find it
+            if not any(x is a for x in out):
+                out.append(a)
         return out
 
     def _search_rows(self, term):
@@ -1322,6 +1366,8 @@ class ProgramsPage(Page):
             if a["kind"] == "webapp":
                 return name, a.get("summary") or a.get("host") or _("Web app of {browser}").format(
                     browser=a["origin_name"])
+            if a.get("catalogue") and self.term.text().strip() and (a["kind"], a["package"]) in self._twins:
+                return name, finder.twin_text(self._twins[a["kind"], a["package"]])
             return name, a.get("summary") or a["package"]
         if t == PKG:
             return e["d"]["name"], e.get("line") or e["d"].get("summary") or ""
@@ -1509,7 +1555,9 @@ class ProgramsPage(Page):
             return dict(name=a["package"], kind="flatpak", installed=inst, title=a["name"], app=True,
                         remote=a.get("remote") or a.get("origin_name") or "flathub",
                         source=a.get("origin_name") or a.get("remote") or "Flathub",
-                        installation=flatpak_installation(a.get("installation")) if inst else "")
+                        # (installed: where it is; else where its remote is, which may be only the user's)
+                        installation=flatpak_installation(a.get("installation")) if inst else
+                        apps.install_where(a) if a.get("installations") else "")
         return dict(name=a["package"], kind="package", installed=inst, title=a["name"], app=True,
                     source=a.get("origin_name") or "")
 
@@ -2163,7 +2211,7 @@ class ProgramsPage(Page):
                           None, _("Installs {name} ({command}), after asking; the menu says for whom.").format(
                               name=name, command=f"flatpak install {remote} {app}"))
             m = QMenu(b)
-            for inst_key in ("system", "user"):
+            for inst_key in a.get("installations") or ("system", "user"):  # (only where its remote is)
                 m.addAction(dots(installation_label(inst_key)), lambda k=inst_key: donow.install(
                     self.ctx, self, [Action("flatpak-install", app, remote=remote, installation=k, name=name)], name,
                     a.get("origin_name") or remote))

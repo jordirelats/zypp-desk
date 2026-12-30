@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Warnings explained for people who know nothing about zypper, with how serious they are.
 
-Each rule matches a message in English, Catalan or Spanish (zypper writes in the user's language). A
-line that looks like a warning or an error but matches no rule is still listed, as "unknown".
-To add a rule: a regular expression, a severity, a title, what it means and what to do.
+Each rule matches a message as zypper, libzypp and rpm write it (zypper writes in the user's language): their own
+sentences, read from their catalogues in the language of the terminal and in the languages of the window (_SAID,
+_said()), besides the words written here by hand. A line that looks like a warning or an error but matches no rule is
+still listed, as "unknown".
+To add a rule: a regular expression (and the sentences of the catalogues), a severity, a title, what it means and what
+to do.
 """
 
 import errno
@@ -54,6 +57,110 @@ _TIMEOUT = re.compile(r"(Timeout exceeded when accessing|Timeout reached Curl er
                       r"Zeitüberschreitung beim Zugriff|Temps maximal dépassé)", re.I)
 
 
+# What zypper ("zypper"), libzypp ("zypp") and rpm ("rpm") write, as the msgid of their catalogues: a sentence, or
+# (singular, plural). The window finds each one in any language those programs speak.
+_SAID = {
+    "unsigned": (("zypp", "Package header is not signed!"), ("zypp", "Package payload is not signed!"),
+                 ("zypp", "File is unsigned"), ("zypper", "File '%1%' is unsigned."),
+                 ("zypper", "File '%1%' from repository '%2%' is unsigned.")),
+    "signature": (("zypper", "Signature verification failed for file '%1%' from repository '%2%'."),
+                  ("zypper", "Signature verification failed for file '%1%'."),
+                  ("zypper", "File '%1%' from repository '%3%' is signed with an unknown key '%2%'."),
+                  ("zypper", "File '%1%' is signed with an unknown key '%2%'."),
+                  ("zypp", "Signature verification failed"), ("zypp", "Signatures public key is not available")),
+    "expired": (("zypper", "The gpg key signing file '%1%' has expired."),),
+    "running": (("zypper", "There are running programs which still use files and libraries deleted or updated by "
+                 "recent upgrades. They should be restarted to benefit from the latest updates. Run '%1%' to list "
+                 "these programs."),),
+    "input": (("zypper", "Cannot read input: bad stream or EOF."),),
+    "dup": (("zypper", "You are about to do a distribution upgrade with all enabled repositories. Make sure these "
+             "repositories are compatible before you continue. See '%s' for more information about this command."),),
+    "unchecked": (("zypper", ("%1% package had to be excluded from file conflicts check because it is not yet "
+                              "download.", "%1% packages had to be excluded from file conflicts check because they "
+                              "are not yet downloaded.")),),
+    "locked": (("zypp", "System management is locked by the application with pid %d (%s).\n"
+                "Close this application before trying again."),),
+    "full": (("zypper", "Perhaps you are running out of disk space."),),
+    "digest": (("zypper", "Digest verification failed for file '%1%'\n[%2%]\n\n  expected %3%\n  but got  %4%\n"),
+               ("zypp", "Digest verification failed for file '%s'"),
+               ("zypp", "The downloaded data did not result in a valid checksum")),
+    "silent": (("zypper", "Repository '%s' could not be refreshed. Using old cache."),
+               ("zypper", "Problem retrieving files from '%s'."), ("zypper", "Repository '%s' is invalid."),
+               ("zypp", "Timeout exceeded when accessing '%s'.")),
+    "dependency": (("zypp", "nothing provides '%1%' needed by the installed %2%"),
+                   ("zypp", "nothing provides '%1%' needed by the to be installed %2%"),
+                   ("zypp", "nothing provides the requested '%1%'"),
+                   ("zypp", "the installed %1% conflicts with '%2%' provided by itself"),
+                   ("zypp", "the installed %1% conflicts with '%2%' provided by the installed %3%"),
+                   ("zypp", "the installed %1% conflicts with '%2%' provided by the to be installed %3%"),
+                   ("zypp", "the to be installed %1% conflicts with '%2%' provided by itself"),
+                   ("zypp", "the to be installed %1% conflicts with '%2%' provided by the installed %3%"),
+                   ("zypp", "the to be installed %1% conflicts with '%2%' provided by the to be installed %3%"),
+                   ("zypper", "Problem: %s")),
+    "script": (("rpm", "%s scriptlet failed, exit status %d\n"), ("rpm", "%s scriptlet failed, signal %d\n"),
+               ("rpm", "%s scriptlet failed, waitpid(%d) rc %d: %s\n")),
+    "reboot": (("zypper", "System reboot required."),
+               ("zypper", "Reboot is suggested to ensure that your system benefits from these updates."),
+               ("zypper", "Since the last system boot core libraries or services have been updated."),
+               ("zypper", "One of the installed patches requires a reboot of your machine. Reboot as soon as "
+                "possible.")),
+    "no-root": (("zypper", "Note: Not running as root you are limited to searching for files you have permission to "
+                 "examine with the system stat(2) function. The result might be incomplete."),),
+    "files": (("zypper", ("Detected %1% file conflict:", "Detected %1% file conflicts:")),
+              ("zypper", "File conflicts happen when two packages attempt to install files with the same name but "
+               "different contents. If you continue, conflicting files will be replaced losing the previous content."),
+              ("rpm", "file %s from install of %s conflicts with file from package %s"),
+              ("rpm", "file %s conflicts between attempted installs of %s and %s"),
+              ("zypp", "File %1%\n  from install of\n     %2%\n  conflicts with file from package\n     %3%"),
+              ("zypp", "File %1%\n  from install of\n     %2%\n  conflicts with file from install of\n     %3%"),
+              ("zypp", "File %1%\n  from package\n     %2%\n  conflicts with file from package\n     %3%"),
+              ("zypp", "File %1%\n  from package\n     %2%\n  conflicts with file from install of\n     %3%"),
+              ("zypp", "File %1%\n  from install of\n     %2%\n  conflicts with file\n     %3%\n  from package\n"
+               "     %4%")),
+}
+# a simulation's "--dry-run is set, otherwise a system reboot would be required.": nothing changed, nothing to restart
+_DRY_RUN = (("zypper", "%1% is set, otherwise a system reboot would be required."),)
+_WINDOW_LANGS = ("ca", "es", "de", "fr")  # zypper may run in the language of the window, whatever the terminal's is
+_PLACE = re.compile(r"%\d+%|%(?:\d+\$)?[sdu]")
+_said_cache = {}
+
+
+def _sentence_rx(text):
+    """The regular expressions of a sentence of a catalogue: of each of its lines that says enough, the words with
+    anything where a name goes."""
+    out = []
+    for n, line in enumerate(x.strip() for x in text.split("\n") if x.strip()):
+        pieces = _PLACE.split(line[:90].rsplit("%", 1)[0] if len(line) > 90 and "%" in line[80:90] else line[:90])
+        while pieces and not pieces[0].strip():
+            pieces.pop(0)
+        while pieces and not pieces[-1].strip():
+            pieces.pop()
+        if sum(len(x.strip()) for x in pieces) >= (16 if n else 8):
+            out.append(".+?".join(re.escape(x) for x in pieces))
+    return out
+
+
+def _said_in(sentences):
+    """"|…": what these sentences (_SAID) look like in English, in the language of the terminal and in the window's."""
+    from .i18n import user_lang
+    lang = user_lang()
+    key = (sentences, lang)
+    if key not in _said_cache:
+        from .pages.workstrip import _zypper_catalog
+        forms = set()
+        for domain, msgid in sentences:
+            forms.update((msgid,) if isinstance(msgid, str) else msgid)
+            for one in dict.fromkeys((lang, *_WINDOW_LANGS)):
+                cat = getattr(_zypper_catalog(one, domain), "_catalog", None) or {}
+                forms.update((cat.get(msgid),) if isinstance(msgid, str) else (cat.get((msgid[0], i)) for i in range(6)))
+        _said_cache[key] = "".join("|" + rx for rx in sorted({rx for f in forms if f for rx in _sentence_rx(f)}))
+    return _said_cache[key]
+
+
+def _said(rule):
+    return _said_in(_SAID[rule])
+
+
 def _too_slow_title():
     return _("A server sent more slowly than the minimum speed")
 
@@ -71,6 +178,13 @@ def _silent_explained(d, names, text):
         return
     if names:
         d["title"] = unanswered.no_answer(names).rstrip(".")
+    if names and len(unanswered.key_refused(names)) == len(names):  # not the connection: zypper refused their key
+        d.update(what=_("The key that signs the repository has changed, or this computer does not have it. zypper never "
+                        "accepts a key by itself, so it leaves that repository out."),
+                 todo=unanswered.key_todo())
+        if unanswered.dup_refused(text):
+            d["what"] += " " + _("An update of the whole computer needs every repository, so zypper has not done it.")
+        return
     if unanswered.dup_refused(text):
         d["what"] = _("The server of a repository did not respond. An update of the whole computer needs every repository, "
                       "so zypper has not done it.")
@@ -134,7 +248,7 @@ def _rules():
          _("While updating, the package tried to tidy up a folder that did not exist. Nothing went wrong."),
          _("Nothing.")),
         (r"(Package header is not signed|capçalera del paquet no està signada|Cabecera del paquete sin firmar|"
-         r"is not signed|no està signat|no está firmado)", WARN,
+         r"is not signed|no està signat|no está firmado)" + _said("unsigned"), WARN,
          _("The package is not signed"),
          _("A signature proves who made a package and that nobody changed it. This one has none, so the "
            "system cannot check where it comes from. If you downloaded it from the official web site and the "
@@ -142,54 +256,57 @@ def _rules():
          _("Install only packages from places you trust.")),
         (r"(NOKEY|unknown key|clau desconeguda|clave desconocida|Signature verification failed|ha fallat la "
          r"verificació de la signatura|Error de verificación de (la )?firma|signatures? .*NOT OK|"
-         r"SIGNATURES NO ÉS CORRECTE)", SERIOUS,
+         r"SIGNATURES NO ÉS CORRECTE)" + _said("signature"), SERIOUS,
          _("A signature could not be verified"),
          _("The package or the repository is signed with a key your system does not trust, or the signature "
            "does not match. It can be a key that has not been imported yet, but it can also mean the file was "
            "changed."),
          _("Do not go on until you know why. Import the vendor's key only after checking its fingerprint on "
            "the official web site.")),
-        (r"(key .* has expired|[Kk]ey .*expired|clau .*ha caducat|caducada|clave .*ha caducado)", SERIOUS,
+        (r"(key .* has expired|[Kk]ey .*expired|clau .*ha caducat|caducada|clave .*ha caducado)" + _said("expired"),
+         SERIOUS,
          _("A signing key has expired"),
          _("The key that guarantees a repository is out of date, so nothing from that repository can be "
            "installed or updated until the key is renewed."),
          _("Usually the vendor publishes a renewed key: import it (Sources → ☰ → Import a signing key…).")),
         (r"(running programs which still use files|programes en execució que encara usen fitxers|"
-         r"programas en ejecución que aún usan archivos)", INFO,
+         r"programas en ejecución que aún usan archivos)" + _said("running"), INFO,
          _("Some open programs still use the old version"),
          _("Programs that were open during the update keep using the old files until they are closed. "
            "Nothing is broken."),
          _("Close and reopen them when it suits you. Restart the computer only if Zypp Desk says so.")),
         (r"(Cannot read input: bad stream or EOF|No es pot llegir l'entrada|No es posible leer la entrada|"
          r"Eingabe kann nicht gelesen werden|"
-         r"Impossible de lire l'entrée)", WARN,
+         r"Impossible de lire l'entrée)" + _said("input"), WARN,
          _("zypper asked a question that nobody could answer"),
          _("zypper stopped to ask (for example “Continue?”), but it was not running in a terminal, so it could "
            "not read an answer and gave up. Nothing was changed by that command."),
          _("Run it again: Zypp Desk now adds -n so that zypper takes its default answers.")),
         (r"(about to do a distribution upgrade with all enabled repositories|"
-         r"punt de fer una actualització de la distribució|a punto de realizar una actualización de distribución)", INFO,
+         r"punt de fer una actualització de la distribució|a punto de realizar una actualización de distribución)"
+         + _said("dup"), INFO,
          _("Reminder before a distribution upgrade"),
          _("zypper always says this before 'dup': it will use every enabled repository, so they should all be "
            "meant for your version of the system."),
          _("Nothing, if your repositories are the usual ones.")),
         (r"(excluded from file conflicts? check|excloure .* de la comprovació de conflictes|"
-         r"excluir .* de la comprobación de conflictos)", INFO,
+         r"excluir .* de la comprobación de conflictos)" + _said("unchecked"), INFO,
          _("Some packages were not checked for file conflicts"),
          _("In a simulation the packages are not downloaded, so zypper cannot look inside them. The real "
            "installation does check them."),
          _("Nothing.")),
         (r"(System management is locked|gestió del sistema està (blocada|bloquejada)|"
-         r"gestión del sistema está bloqueada)", WARN,
+         r"gestión del sistema está bloqueada)" + _said("locked"), WARN,
          _("Another program is using the package manager"),
          _("Only one program at a time can use zypper. It may be Zypp Desk's own refresh in the background "
            "(its timer, when it is on, refreshes the repositories every six hours), or zypper in a terminal."),
          _("Wait a moment and try again. The line under the places, at the top, says which program is using it.")),
-        (_disk_full_rx(), SERIOUS,
+        (_disk_full_rx() + _said("full"), SERIOUS,
          _("The disk is full"),
          _("There was no room left to go on. What was already installed stays installed; the rest was not."),
          _("Make some room (the page Computer says what takes it) and do it again: it goes on with what is missing.")),
-        (r"(Digest verification failed|Ha fallat la verificació del resum|ha fallado la verificación del resumen)", SERIOUS,
+        (r"(Digest verification failed|Ha fallat la verificació del resum|ha fallado la verificación del resumen)"
+         + _said("digest"), SERIOUS,
          _("A file arrived damaged"),
          _("What was downloaded is not what the repository says, so zypper did not use it. Usually the download was cut "
            "or a server had an old copy."),
@@ -211,21 +328,21 @@ def _rules():
          r"no s'ha pogut refrescar|No s'han pogut refrescar|Repository .* is invalid|Timeout exceeded|"
          r"Error al obtener los archivos|Error de descarga|No es posible actualizar (el|los) repositorio|"
          r"El repositorio .* no es válido|Se ha superado el tiempo de espera|"
-         r"Could not resolve host)", WARN,
+         r"Could not resolve host)" + _said("silent"), WARN,
          _silent_title(),
          _("The server of a repository did not respond, or there is no Internet connection. zypper uses what "
            "it already knew about that repository."),
          unanswered.todo()),
         (r"(nothing provides|no hi ha res que proporcioni|nada proporciona|conflicts with (?!file)|"
          r"té conflicte amb (?!el fitxer)|"
-         r"Problem: |Problema: )",
+         r"Problem: |Problema: )" + _said("dependency"),
          SERIOUS,
          _("A dependency problem"),
          _("What you asked for needs something that is missing, or clashes with something you have. zypper "
            "stops so it does not break anything."),
          _("Do it again: a window opens with the solutions zypper offers, explained, and one of them is recommended. "
            "In an update, waiting a few days often solves it.")),
-        (r"(scriptlet failed|%post.*failed|ha fallat un script|warning: %(post|pre|postun|preun))", WARN,
+        (r"(scriptlet failed|%post.*failed|ha fallat un script|warning: %(post|pre|postun|preun))" + _said("script"), WARN,
          _("A package's install script failed"),
          _("The package was installed, but the small program that sets it up afterwards reported an error. "
            "Sometimes it does not matter; sometimes something stays unconfigured."),
@@ -233,13 +350,13 @@ def _rules():
         (r"(Reboot is suggested|reboot is required|Caldrà reiniciar|caldria reiniciar el sistema|reinici suggerit|"
          r"Es necesario reiniciar|(?<!No )[Ss]e han actualizado bibliotecas o servicios básicos|"
          r"needs to be rebooted|(?<!No )core libraries or services have been updated|"
-         r"(?<!No )s'han actualitzat biblioteques o serveis de base)", WARN,
+         r"(?<!No )s'han actualitzat biblioteques o serveis de base)" + _said("reboot"), WARN,
          _("Restart the computer"),
          _("An update changed something basic (for example the kernel or the system libraries) that only "
            "takes effect after a restart."),
          _("Restart when it suits you.")),
         (r"(Not running as root you are limited|Sense executar com a root|si no ho feu amb privilegis d'administrador|"
-         r"si no se ejecuta como usuario root)", NONE,
+         r"si no se ejecuta como usuario root)" + _said("no-root"), NONE,
          _("Checked without administrator rights"),
          _("This check ran as your user, so it could only look at your own programs."),
          _("Nothing.")),
@@ -249,7 +366,7 @@ def _rules():
          _("Update the app; if it keeps using it, look for a newer version or an alternative.")),
         (r"(File conflicts happen|conflictes entre fitxers .* (detectat|trobat)|conflicts with file|"
          r"té conflicte amb el fitxer|Detected \d+ file conflicts?|S'ha(n)? detectat \d+ conflictes? de fitxer|"
-         r"tiene un conflicto con (el|un) archivo|Se ha(n)? detectado \d+ conflictos?)",
+         r"tiene un conflicto con (el|un) archivo|Se ha(n)? detectado \d+ conflictos?)" + _said("files"),
          SERIOUS,
          _("Two packages want the same file"),
          _("Two packages contain a file with the same name. Installing both could overwrite one with the "
@@ -259,6 +376,7 @@ def _rules():
 
 
 _COMPILED = None
+FOLLOW_LINES = 2  # after an explained warning or error, this many lines are taken as part of it
 
 
 def severity_of_line(line):
@@ -266,10 +384,21 @@ def severity_of_line(line):
     global _COMPILED
     if _COMPILED is None:
         _COMPILED = [(re.compile(rx, re.I), sev) for rx, sev, *_rest in _rules()]
+    if _only_simulated(line):
+        return None
     for rx, sev in _COMPILED:
         if rx.search(line):
             return sev
     return None
+
+
+def _only_simulated(line):
+    """A simulation's own line about what would have been needed (a restart): nothing was changed, so no rule is for
+    it."""
+    rx = _said_cache.get("dry-run")
+    if rx is None:
+        rx = _said_cache["dry-run"] = re.compile(_said_in(_DRY_RUN)[1:] or "(?!)", re.I)
+    return "--dry-run" in line and bool(rx.search(line))
 
 
 # A line counts as an unknown warning only when it looks like one ("warning: …", "Error: …",
@@ -286,6 +415,7 @@ def explain(text):
     rules = [(re.compile(rx, re.I), sev, title, what, todo) for rx, sev, title, what, todo in _rules()]
     found, unknown = {}, {}
     last = None
+    near = 0  # the lines right after an explained error that only go on about it ("Error code: …") are not unknown
     lines = text.splitlines()
     missing_at = {i for i, line in enumerate(lines) if _MISSING.search(line)}
     too_slow = any(_TOO_SLOW.search(line) for line in lines)
@@ -298,8 +428,9 @@ def explain(text):
                 last["count"] += int(m.group(1))
             continue
         last = None
-        if not s or s.startswith(("#", "$")):
+        if not s or s.startswith(("#", "$")) or _only_simulated(s):
             continue
+        near -= 1
         if _MISSING_LEAD.search(s) and ({i + 1, i + 2} & missing_at):
             continue  # it only announces the missing file of the next lines
         if i in missing_at and i - 1 in missing_at:
@@ -311,8 +442,11 @@ def explain(text):
                 d = found.setdefault(title, dict(severity=sev, title=title, what=what, todo=todo, count=0, example=s))
                 d["count"] += 1
                 last = d
+                near = FOLLOW_LINES + 1 if sev in (WARN, SERIOUS) else 0
                 break
         else:
+            if near > 0:
+                continue
             if _WARN_RE.search(s) and not s.startswith("CommitResult") and not _SKIP_RE.match(s):
                 d = unknown.setdefault(s[:160], dict(
                     severity=UNKNOWN, title=_("A message Zypp Desk does not know yet"),

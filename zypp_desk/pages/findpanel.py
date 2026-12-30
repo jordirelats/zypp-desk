@@ -860,6 +860,20 @@ class FindPanel(QWidget):
         if finder.catalogue_now(self.ctx) is None and not self.catalogue_loading:
             self.catalogue_loading = True
             finder.load_catalogue(self.ctx, self._catalogue_loaded)
+        # what you have (the menu's programs and where each one comes from), when Programs has not read it yet: a
+        # program you have goes first, and the same one from another place says so
+        page = getattr(self.ctx, "pages", {}).get("programs")
+        if getattr(page, "installed", 0) is None and not getattr(self, "_have_asked", False):
+            self._have_asked = True
+            from .. import apps
+            run_async(apps.installed, on_done=self._have_loaded)
+
+    def _have_loaded(self, res, err):
+        page = getattr(self.ctx, "pages", {}).get("programs")
+        if not err and res is not None and hasattr(page, "have_read"):
+            page.have_read(res)
+        if self.is_active:
+            self._look_local()
 
     def _catalogue_loaded(self, _cat):
         self.catalogue_loading = False
@@ -1185,6 +1199,8 @@ class FindPanel(QWidget):
         t = row.get("type")
         if t == "program":
             p = row["prog"]
+            if p.get("twin"):  # the same program as one you have: the row says it
+                return p.get("shown_name") or p["name"], finder.twin_text(p["twin"])
             return p.get("shown_name") or p["name"], p.get("summary") or p["package"]
         if t == "package":
             d = row["d"]
@@ -1248,6 +1264,10 @@ class FindPanel(QWidget):
                 return p.get("origin_name") or p.get("remote") or "Flatpak", BLUE
             d = self._package_of(p["package"])
             repo = self._repo_of(d) if d else ""
+            if not repo and "origin" in (p.get("entry") or ()):  # one you have: its pill of Programs
+                text, color = finder.badge(self.ctx, p["entry"])
+                if text:
+                    return text, color or self._repo_color(text)
             return repo or p.get("origin_name") or "openSUSE", self._repo_color(repo or "openSUSE")
         repo = self._repo_of(row["d"])
         return repo, self._repo_color(repo)
@@ -1432,7 +1452,8 @@ class FindPanel(QWidget):
         st, _c = self.row_state(dict(type="program", prog=p))
         rows = [(_("Comes from"), e(p.get("origin_name") or p.get("remote") or "")),
                 (_("App ID"), e(p["package"])),
-                (_("State"), e(st or (_("Installed") if installed else _("Not installed"))))]
+                (_("State"), e(st or (_("Installed") if installed else finder.twin_text(p["twin"]) if p.get("twin")
+                                      else _("Not installed"))))]
         from .pkgdetails import table
         body = table(rows) + ABOUT + f"<p style='color:{GREY}'>" + e(_("Flatpak apps run isolated from the system and bring what they need with "
                                          "them; they take more space and are updated apart from zypper.")) + "</p>"

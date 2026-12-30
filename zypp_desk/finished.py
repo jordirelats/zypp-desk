@@ -365,9 +365,30 @@ class Job:
                 stopped = True
         if stopped:
             return "stopped", None
-        if partial is not None or self.missed or self.scripts() or self.unanswered() and "update" in self.kinds():
+        if partial is not None or self.missed or self.scripts() or self.unanswered() and "update" in self.kinds() \
+                or self.undone():
             return "partial", partial
         return "done", None
+
+    def undone(self):
+        """The prepared changes that are not about packages (a lock, a key, the cache…) and were not made, because
+        their step failed or never ran after another one failed: [(the change, its step)]. The packages changed all the
+        same; these stay among the prepared changes."""
+        out = []
+        for r in self.runs:
+            if r["outcome"] == "stopped":
+                continue
+            for i, st in enumerate(r["steps"]):
+                acts = getattr(st, "actions", None) or []
+                state = getattr(st, "state", "")
+                if not acts or step_kind(st) or getattr(st, "capture", False) or state not in ("failed", "skipped"):
+                    continue
+                if state == "skipped" and not any(getattr(b, "state", "") == "failed" for b in r["steps"][:i]):
+                    continue
+                if state == "failed" and getattr(st, "code", None) in STOPPED_CODES:
+                    continue
+                out += [(a, st) for a in acts if not any(a is x for x, _st in out)]
+        return out
 
     def cancelled(self):
         """It failed because the administrator password was not given, and nothing changed: there was no job."""
@@ -646,6 +667,9 @@ def _why(st):
     """Why a step failed, in a few words: the password, or zypper's exit code."""
     code = getattr(st, "code", None)
     if code in PASSWORD_NOT_GIVEN:
+        from . import adminsession
+        if adminsession.own_password():  # the same name the question gave it
+            return _("Your password was not given.")
         return _("The administrator password was not given.")
     return _("Exit code {code}.").format(code=code) if code is not None else ""
 
@@ -685,6 +709,10 @@ def summary(job, finished_at=None, computer=None, explain=True):
     anything = bool(changed or installed or removed or fp or fw or job.unknown)
     silent, behind, scripts, refused = job.unanswered(), job.left_behind(), job.scripts(), job.refused()
     missed = list(job.missed) + [(n, unanswered.no_answer(silent), False) for n in behind]
+    undone = job.undone()
+    from .backend import vercmp
+    back = [x for x in changed if vercmp(x[2], x[1]) < 0]  # taken back to an older version: not "updated"
+    changed = [x for x in changed if x not in back]
     # Flatpak › "Remove unused runtimes" only: nobody chose these runtimes by name
     mains = job.main_steps()
     unused_only = bool(mains) and all(st.program in _FLATPAK_PROGRAMS and "--unused" in st.args for st in mains)
@@ -694,7 +722,7 @@ def summary(job, finished_at=None, computer=None, explain=True):
     single = None
     if outcome in ("done", "partial") and kind in ("install", "remove", "update") and len(req) == 1 and not behind:
         single = req[0]
-        if kind == "update" and (fw or len(changed) + len(fp) + len(job.missed) != 1):
+        if kind == "update" and (fw or len(changed) + len(back) + len(fp) + len(job.missed) != 1):
             single = None  # it was not the only thing: the title does not say so
         elif _flatpak_id(single) in fp_ids:
             single = _flatpak_label(_flatpak_id(single))
@@ -707,15 +735,20 @@ def summary(job, finished_at=None, computer=None, explain=True):
             single = None
         elif unused_only:
             title = _("The Flatpak runtimes that were not used have been removed")
-        elif outcome == "partial" and kind == "update" and (missed or silent == [""] or (
+        elif outcome == "partial" and kind == "update" and not back and (missed or undone or silent == [""] or (
                 failed is not None and not _at_the_end(failed))):
             title = _("Updated, but not everything")  # (as the page says)
+        elif outcome == "partial" and undone:
+            title = _("Done, but not everything")
         elif outcome == "partial" and kind == "update" and silent:
             title = _("Updated, but {names} did not answer").format(names=unanswered.names_text(silent))
         elif outcome == "partial" and kind == "update" and scripts and failed is None:
             title = _("Updated, but the script of a package failed")
         else:
-            title = {"update": _("{name} has been updated").format(name=single) if single else
+            title = {"update": _("{name} has gone back to an older version").format(name=single)
+                     if single and any(x[0] == single for x in back) else
+                     _("{name} has been updated").format(name=single) if single else
+                     _("The changes have been made") if back and not changed else
                      _("Updated and clean") if job.cleaned and outcome == "done" and not job.rest else
                      _("The update went well"),
                      "install": (_("{name} has been installed").format(name=single) if single else
@@ -749,9 +782,14 @@ def summary(job, finished_at=None, computer=None, explain=True):
         items.append(("system-software-update",
                       ngettext("{n} package updated", "{n} packages updated", len(changed)).format(n=_n(len(changed))),
                       _names_line(names(changed)), sorted(names(changed))))
+    if back:
+        items.append(("edit-undo|system-software-update",
+                      ngettext("{n} package taken back to an older version", "{n} packages taken back to an older version",
+                               len(back)).format(n=_n(len(back))),
+                      _names_line(names(back)), sorted(f"{x[0]} {x[2].split(':', 1)[-1]}" for x in back)))
     if installed:
         kern = job.new_kernel()
-        alone = bool(single) and kind == "install" and single in names(installed)
+        alone = bool(single) and kind == "install" and single in names(installed) and not undone
         others = [x for x in installed if x[0] != single] if alone else installed
         more = sorted(f"{x[0]} {x[1].split(':', 1)[-1]}" for x in others)
         if alone:
@@ -793,6 +831,9 @@ def summary(job, finished_at=None, computer=None, explain=True):
     if state == "partial":
         items += [("dialog-warning", _("{name} has not been updated").format(name=name),
                    why or _("The terminal says why."), None) for name, why, _said in missed]
+        items += [("dialog-warning", _("Not done: {change}").format(change=a.describe()),
+                   " ".join(x for x in (_why(st), _("It stays among the prepared changes.")) if x), None)
+                  for a, st in undone]
         if silent and not behind and not refused:
             items.append(("dialog-warning", unanswered.no_answer(silent),
                           _("What is new there will come with another update."), None))

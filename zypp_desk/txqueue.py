@@ -1175,6 +1175,18 @@ class TxQueue(QObject):
             out.append((self._install_args(inst, dry, flag) + ["--"] + names, inst + rem))
         return out
 
+    @staticmethod
+    def _only_other_versions(acts):
+        """This install takes packages you have to another version (“Undo…” of an update, a version chosen by hand) and
+        chooses nothing else of what is installed: what came in as a dependency stays so (Step.keep_auto). A package
+        that is not installed is never in that list, so a program asked for anew stays chosen by you."""
+        inst = [a for a in acts if a.kind == "install"]
+        if any(is_file_target(a.target, a.opts) or a.opts.get("bridge_for") for a in inst):
+            return False
+        versions = [a for a in inst if a.opts.get("oldpackage") or re.search(r"[<>=]", a.target)]
+        others = [pkg_ident(a) for a in inst if not any(a is v for v in versions)]
+        return bool(versions) and not (others and _have(others))
+
     def updates(self, among=None):
         """The installs that only bring something you have up to date: a package by its name, already installed, with no
         version, repository, vendor or file chosen."""
@@ -1277,6 +1289,8 @@ class TxQueue(QObject):
             step(acts, "zypper", ["-n", *pkg])
             for st in out[-2:] if pkg[0] == "update" else ():
                 st.keep_auto = True
+            if pkg[0] == "install" and self._only_other_versions(acts):
+                out[-1].keep_auto = True
         out += webkeep.steps(self.web_files())
         lock_steps("lock", "addlock", later)
         for kind, sub in (("locale-add", "addlocale"), ("locale-remove", "removelocale")):

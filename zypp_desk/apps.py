@@ -130,9 +130,13 @@ def _desktop_entry(path, langs, data=_UNREAD):
                 return v
         return e.get(key, "")
 
+    # what the search looks at besides the name: what kind of program it is and its search words, in the user's
+    # language and as written
+    words = [loc("GenericName"), e.get("GenericName", "")]
+    words += [k for v in (loc("Keywords"), e.get("Keywords", "")) for k in v.split(";")]
     return {"name": loc("Name"), "summary": loc("Comment") or loc("GenericName"), "icon": e.get("Icon", ""),
             "categories": [c for c in e.get("Categories", "").split(";") if c], "desktop": path.name,
-            "exec": e.get("Exec", "")}
+            "exec": e.get("Exec", ""), "keywords": list(dict.fromkeys(k.strip() for k in words if k.strip()))}
 
 
 def _exec_program(exec_line):
@@ -254,14 +258,15 @@ def installed():
         out.append(dict(id=e["desktop"], kind="rpm", name=e["name"] or pkg, summary=e["summary"], icon=e["icon"],
                         package=pkg, version=ver, origin=origin, origin_name=origin_name,
                         repo_alias=r["alias"] if r else "", repo_url=r["url"] if r else "", installation="",
-                        categories=e["categories"],
+                        categories=e["categories"], keywords=e["keywords"],
                         web_kind=src.get("type", "github") if src else "", web_note=src.get("note", "") if src else ""))
     if flatpak.available():
         for a in flatpak.installed():
             out.append(dict(id=a["application"], kind="flatpak", name=a["name"] or a["application"], summary="",
                             icon=a["application"], package=a["application"], version=a["version"],
                             origin="flatpak", origin_name=a["origin"], repo_alias="",
-                            installation=a["installation"], categories=[], web_kind="", web_note=""))
+                            installation=a["installation"], categories=[], keywords=[], web_kind="",
+                            web_note=""))
         _flatpak_summaries([a for a in out if a["kind"] == "flatpak"], langs)
         if host.is_remote():  # their catalogue icons, copied here for the window (appicons.flatpak_icon_file)
             try:
@@ -286,6 +291,7 @@ def _flatpak_summaries(apps, langs):
                     a["summary"] = _loc_text(comp, "summary", langs)
                     a["name"] = _loc_text(comp, "name", langs) or a["name"]
                     a["categories"] = [c.text for c in comp.findall("categories/category") if c.text]
+                    a["keywords"] = _keywords(comp, langs)
         except (OSError, ET.ParseError, EOFError):
             continue
 
@@ -353,6 +359,19 @@ def _loc_text(comp, tag, langs):
     return default
 
 
+def _keywords(comp, langs):
+    """The search words of a component (<keywords>), as written and in the user's language: the language is on
+    <keywords> or on each <keyword>, depending on who made the catalogue."""
+    out = []
+    for group in comp.findall("keywords"):
+        glang = group.get(XML_LANG)
+        for k in group.findall("keyword"):
+            lg = k.get(XML_LANG) or glang
+            if (lg is None or lg in langs) and k.text and k.text.strip():
+                out.append(k.text.strip())
+    return list(dict.fromkeys(out))
+
+
 def _strip_desktop(cid):
     """An AppStream id without the ".desktop" older catalogues put at its end: 'org.kde.kdenlive.desktop' →
     'org.kde.kdenlive'."""
@@ -373,12 +392,36 @@ def _flatpak_id(comp):
     return _strip_desktop(comp.findtext("id"))
 
 
+def remote_installations():
+    """{remote: ['system', 'user'] or one of them}: the installations each Flatpak remote belongs to, the system's
+    first. An app can only be installed where its remote is: Flathub added for the user alone is not seen by the
+    system installation. {} when flatpak does not say."""
+    out = {}
+    try:
+        for r in flatpak.remotes():
+            if r.get("name") and r["installation"] not in out.setdefault(r["name"], []):
+                out[r["name"]].append(r["installation"])
+    except Exception:  # noqa: BLE001 (no flatpak, or it does not answer: the folder of the catalogue says it)
+        pass
+    return {name: sorted(insts) for name, insts in out.items()}  # ("system" before "user")
+
+
+def install_where(entry):
+    """'system' or 'user': where a Flatpak app of the catalogue is installed when nothing else is chosen (the system,
+    unless its remote is only the user's)."""
+    return next(iter(entry.get("installations") or ()), "system")
+
+
+_catalogue_of = {}  # remote → 'system' or 'user': the installation whose folder has its catalogue
+
+
 def _flatpak_catalogues():
-    """(remote, catalogue file, icons folder) for every Flatpak remote with a catalogue on disk."""
+    """(remote, catalogue file, icons folder) for every Flatpak remote with a catalogue on disk. It keeps in
+    _catalogue_of the installation whose folder has each one."""
     from .drivers import fs_many
     seen = set()
     arch = flatpak_arch()
-    for base in appicons.flatpak_appstream_dirs():
+    for n, base in enumerate(appicons.flatpak_appstream_dirs()):  # (the system's first, then the user's)
         try:
             remotes = host.listdir(base)
         except (FileNotFoundError, NotADirectoryError):
@@ -390,6 +433,7 @@ def _flatpak_catalogues():
             for f in ("appstream.xml.gz", "appstream.xml"):
                 if isfile[active / f] and name not in seen:
                     seen.add(name)
+                    _catalogue_of[name] = "user" if n else "system"
                     yield name, active / f, active / "icons"
                     break
 
@@ -433,8 +477,10 @@ def catalogue():
     """Programs to discover: openSUSE repositories and Flatpak remotes.
 
     Returns a list of dicts: id, kind ('rpm'|'flatpak'), name, summary, icon (path or theme name),
-    package (rpm name or app ID), remote, categories, origin_name, appstream (the AppStream id without ".desktop",
-    '' when the catalogue gives none), release (the version of its first <release>, or ''). A program in both
+    package (rpm name or app ID), remote, categories, keywords (its search words, as written and in the user's
+    language), origin_name, appstream (the AppStream id without ".desktop", '' when the catalogue gives none), release
+    (the version of its first <release>, or ''), and for a Flatpak app installations (the ones its remote belongs
+    to: 'system', 'user' or both; see install_where()). A program in both
     places is one openSUSE entry with "alts": its Flatpak entries (pair_sources). Each catalogue is read once.
     """
     langs = lang_keys()
@@ -459,12 +505,17 @@ def catalogue():
                                     summary=_loc_text(comp, "summary", langs),
                                     icon=ic[1] if ic else "", package=pkg, remote="",
                                     categories=[c.text for c in comp.findall("categories/category") if c.text],
+                                    keywords=_keywords(comp, langs),
                                     origin_name="openSUSE", appstream=_strip_desktop(comp.findtext("id")),
                                     release=_release(comp)))
             except (OSError, ET.ParseError, EOFError):
                 continue
+    folder_of, known = _catalogue_of, None
     for remote, f, icons_dir in _flatpak_catalogues():
         seen = set()
+        if known is None:
+            known = remote_installations()
+        installations = known.get(remote) or [folder_of.get(remote) or "system"]
         try:
             for comp in _components(f):
                 if comp.get("type") not in ("desktop", "desktop-application"):
@@ -480,6 +531,7 @@ def catalogue():
                                 summary=_loc_text(comp, "summary", langs), icon=icon,
                                 package=app_id, remote=remote,
                                 categories=[c.text for c in comp.findall("categories/category") if c.text],
+                                keywords=_keywords(comp, langs), installations=installations,
                                 origin_name=remote.capitalize() if remote == "flathub" else remote,
                                 appstream=_strip_desktop(comp.findtext("id")) or app_id, release=_release(comp)))
         except (OSError, ET.ParseError, EOFError):

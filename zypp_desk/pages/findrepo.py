@@ -1396,7 +1396,8 @@ class FindRepoDialog(QDialog):
                 _("Open the page of {project} in the web browser.").format(project=r["project"])
                 + "\n" + f"https://build.opensuse.org/package/show/{r['project']}/{r['package']}")
             if r["trust"] == online.OFFICIAL:
-                self.b_obs_install.setText(_("Install {name}").format(name=s) if s else _("Install it"))
+                self.b_obs_install.setText(_("Prepare the installation of {name}").format(name=s) if s else
+                                           _("Prepare its installation"))
                 self.b_obs_install.setToolTip(
                     _("Prepares the installation of {name} from your openSUSE repositories.").format(name=r["name"])
                     + " " + later + "\n" + "\n".join(commands_of([Action("install", r["name"], package=r["name"])])))
@@ -1488,7 +1489,8 @@ class FindRepoDialog(QDialog):
                 _("This repository is already added here.") if have else
                 self._vendor_tip(only, r["name"]) + " " + later + "\n" + "\n".join(commands_of(only)))
         else:
-            self.b_fh_install.setText(_("Install {name}").format(name=s) if s else _("Install it"))
+            self.b_fh_install.setText(_("Prepare the installation of {name}").format(name=s) if s else
+                                          _("Prepare its installation"))
             local_remote = r.get("remote") != "flathub"
             hub = self._flathub_remote()
             if local_remote or hub:

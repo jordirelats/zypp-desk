@@ -1075,7 +1075,8 @@ class AppsPage(Page):
             inst = a.get("installation") or "system"
             return {"update": f"flatpak update {a['package']}",
                     "remove": f"flatpak uninstall --{inst} {a['package']}",
-                    "install": f"flatpak install --system {a.get('remote') or 'flathub'} {a['package']}"}[kind]
+                    "install": f"flatpak install --{apps.install_where(a)} {a.get('remote') or 'flathub'} "
+                               f"{a['package']}"}[kind]
         return {"update": f"zypper install {a['package']}", "remove": f"zypper remove {a['package']}",
                 "install": f"zypper install {a['package']}"}[kind]
 
@@ -2170,7 +2171,7 @@ class AppsPage(Page):
                     self.ctx.queue.add(Action("install", a["package"]))
                 else:
                     self.ctx.queue.add(Action("flatpak-install", a["package"], remote=a["remote"],
-                                              installation="system", name=a["name"]))
+                                              installation=apps.install_where(a), name=a["name"]))
         self._disc_unmark_all()
         self._show_catalogue(self.disc_list.currentItem())
 
@@ -2217,7 +2218,7 @@ class AppsPage(Page):
             else:
                 def add():
                     self.ctx.queue.add(Action("flatpak-install", a["package"], remote=a["remote"],
-                                              installation="system", name=a["name"]))
+                                              installation=apps.install_where(a), name=a["name"]))
             btns += [self._btn(
                 "disc_install", self._named(_("Install {name}"), _("Install it"), name), "list-add", add,
                 _("Prepares the installation of {names} in the bar at the bottom ({command}).").format(
@@ -2348,7 +2349,8 @@ class AppsPage(Page):
                 self.ctx.queue.add(Action("install", s["package"]))
         else:
             def add():
-                self.ctx.queue.add(Action("flatpak-install", s["package"], remote=s["remote"], installation="system"))
+                self.ctx.queue.add(Action("flatpak-install", s["package"], remote=s["remote"],
+                                          installation=apps.install_where(s)))
         return [self._btn(
             "disc_install", self._named(_("Install {name} ({place})"), _("Install it ({place})"), name,
                                         place=amp(place)),
