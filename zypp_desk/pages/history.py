@@ -1191,7 +1191,7 @@ class EntryCard(QWidget):
                     tip = " → ".join(e for e in (c.old, c.new) if e)
                     it.setToolTip(1, f"{tip}  ({c.arch})" if c.arch else tip)
                     if c.repo:
-                        it.setToolTip(tip_text(0, _("from the repository {repo}").format(repo=c.repo)))
+                        it.setToolTip(0, tip_text(_("from the repository {repo}").format(repo=c.repo)))
                 else:
                     it.setToolTip(1, text)
                 rows += 1
