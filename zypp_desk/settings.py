@@ -194,7 +194,9 @@ def routine_here(settings):
         return (settings or {}).get("routine") or ""
     there = (settings or {}).get("routines_there")
     text = there.get(dest) if isinstance(there, dict) else None
-    return text if isinstance(text, str) and text.strip() else DEFAULT_ROUTINE
+    if isinstance(text, str) and text.strip():
+        return text
+    return DEFAULT_ROUTINE if (settings or {}).get("routine") else ""  # (settings with no routine at all have none there)
 
 
 def set_routine_here(settings, text):
