@@ -170,7 +170,7 @@ msgstr "zypper no ha tornat cap sortida."
 
 #: zypp_desk/backend.py:538
 msgid "No lock has been removed."
-msgstr "No s'ha suprimit cap bloqueig."
+msgstr "No s'ha tret cap bloqueig."
 
 #: zypp_desk/backend.py:603
 msgid "no repository is enabled, so there is no way to know whether there are updates (Sources)"
@@ -855,7 +855,7 @@ msgstr "Ni tan sols s'han pogut trobar els noms dels servidors, i per això no s
 
 #: zypp_desk/explain.py:70
 msgid "Check the Wi-Fi or the cable, and try again."
-msgstr "Mira el Wi-Fi o el cable i torna-ho a provar."
+msgstr "Mira la wifi o el cable i torna-ho a provar."
 
 #: zypp_desk/explain.py:75
 msgid "The server of a repository did not respond. An update of the whole computer needs every repository, so zypper has not done it."
@@ -1348,7 +1348,7 @@ msgstr "Ensenya els paquets instal·lats que ja no té cap repositori. No s'actu
 
 #: zypp_desk/finder.py:237
 msgid "Remove the Flatpak runtimes no app uses"
-msgstr "Treu els runtimes de Flatpak que no fa servir cap aplicació"
+msgstr "Treu els entorns d'execució de Flatpak que no fa servir cap aplicació"
 
 #: zypp_desk/finder.py:238
 msgid "Runtimes and extensions left behind by apps you removed"
@@ -1361,7 +1361,7 @@ msgstr "flatpak runtimes entorns sense ús neteja netejar treu treure espai alli
 
 #: zypp_desk/finder.py:240
 msgid "Uninstalls the runtimes and extensions that no Flatpak app uses any more, of the system and of your user. Your apps stay."
-msgstr "Desinstal·la els runtimes i les extensions que ja no fa servir cap aplicació Flatpak, del sistema i del teu usuari. Les aplicacions es queden."
+msgstr "Desinstal·la els entorns d'execució i les extensions que ja no fa servir cap aplicació Flatpak, del sistema i del teu usuari. Les aplicacions es queden."
 
 #: zypp_desk/finder.py:242
 msgid "No need: an app that needs one again brings it back."
@@ -4535,7 +4535,7 @@ msgstr "Captures i valoracions"
 
 #: zypp_desk/pages/appinfo.py:491
 msgid "When you open the card of a program, Zypp Desk asks the program's web site or Flathub for its screenshots, and odrs.gnome.org for its ratings. Those sites see which program it is and your IP address, as when you open a web page; when you read the reviews, odrs.gnome.org also gets its version and your language. They are kept in the cache, and without the internet the card stays as it was."
-msgstr "Quan obres la fitxa d'un programa, Zypp Desk en demana les captures al web del programa o a Flathub, i les valoracions a odrs.gnome.org. Aquests llocs veuen quin programa és i la teva adreça IP, com quan obres una web; quan llegeixes les ressenyes, odrs.gnome.org també en rep la versió i la teva llengua. Es desen a la memòria cau, i sense internet la fitxa queda com ara."
+msgstr "Quan obres la fitxa d'un programa, Zypp Desk en demana les captures al web del programa o a Flathub, i les valoracions a odrs.gnome.org. Aquests llocs veuen quin programa és i la teva adreça IP, com quan obres una web; quan llegeixes les ressenyes, odrs.gnome.org també en rep la versió i la teva llengua. Es desen a la memòria cau, i sense Internet la fitxa queda com ara."
 
 #: zypp_desk/pages/apps.py:46
 msgid "Music and video"
@@ -11480,11 +11480,11 @@ msgstr "Aquest canvi va portar o treure un nucli, o mòduls del nucli: {names}."
 
 #: zypp_desk/pages/history.py:2154
 msgid "Zypp Desk could not find out whether the snapshots of this computer hold the kernel it starts with. If they do not, the kernel and its files would no longer match, and the computer could start without Wi-Fi, sound or graphics, or not start at all."
-msgstr "Zypp Desk no ha pogut saber si les instantànies d'aquest ordinador guarden el nucli amb què s'engega. Si no el guarden, el nucli i els seus fitxers ja no encaixarien, i l'ordinador es podria engegar sense Wi-Fi, so o gràfics, o no engegar-se."
+msgstr "Zypp Desk no ha pogut saber si les instantànies d'aquest ordinador guarden el nucli amb què s'engega. Si no el guarden, el nucli i els seus fitxers ja no encaixarien, i l'ordinador es podria engegar sense wifi, so o gràfics, o no engegar-se."
 
 #: zypp_desk/pages/history.py:2158
 msgid "This computer starts its kernel from the boot partition, and the snapshots do not hold that partition. If only the files of the system went back, the two would no longer match, and the computer could start without Wi-Fi, sound or graphics, or not start at all."
-msgstr "Aquest ordinador engega el nucli des de la partició d'arrencada, i les instantànies no la guarden. Si només tornessin enrere els fitxers del sistema, ja no encaixarien amb el nucli, i l'ordinador es podria engegar sense Wi-Fi, so o gràfics, o no engegar-se."
+msgstr "Aquest ordinador engega el nucli des de la partició d'arrencada, i les instantànies no la guarden. Si només tornessin enrere els fitxers del sistema, ja no encaixarien amb el nucli, i l'ordinador es podria engegar sense wifi, so o gràfics, o no engegar-se."
 
 #: zypp_desk/pages/history.py:2162
 msgid "Snapshots cannot help here, because /boot is a partition of its own. If this change was made with Zypp Desk, use “Undo…” in its own row of the list: zypper also puts the boot partition right."
@@ -14572,8 +14572,8 @@ msgstr[1] "{n} paquets no es treuen: no n'hi ha cap altra versió instal·lada (
 #, python-brace-format
 msgid "{n} package that came with it stays: what you have now needs it ({names})."
 msgid_plural "{n} packages that came with it stay: what you have now needs them ({names})."
-msgstr[0] "{n} paquet que va arribar-hi es queda: el que tens ara el necessita ({names})."
-msgstr[1] "{n} paquets que van arribar-hi es queden: el que tens ara els necessita ({names})."
+msgstr[0] "{n} paquet que va arribar amb aquest canvi es queda: el que tens ara el necessita ({names})."
+msgstr[1] "{n} paquets que van arribar amb aquest canvi es queden: el que tens ara els necessita ({names})."
 
 #: zypp_desk/pages/operations.py:342
 msgid "One of them is the kernel the computer runs now: restart the computer right after it."
@@ -16449,7 +16449,7 @@ msgstr "Zypp Desk t'ho recordarà demà al matí. Mentrestant no canvia res."
 
 #: zypp_desk/pages/problems.py:329
 msgid "Zypp Desk will remind you tomorrow morning, if the computer is still on: the tray icon does not start with the computer (Settings → Notifications). Until then nothing changes."
-msgstr "Zypp Desk t'ho recordarà demà al matí, si l'ordinador encara està engegat: la icona de la safata no s'engega amb l'ordinador (Configuració → Notificacions). Mentrestant no canvia res."
+msgstr "Zypp Desk t'ho recordarà demà al matí, si l'ordinador encara està engegat: la icona de la safata no s'engega amb l'ordinador (Configuració → Avisos). Mentrestant no canvia res."
 
 #: zypp_desk/pages/problems.py:508
 msgid "The simulation found a problem"
@@ -16759,7 +16759,7 @@ msgstr "Escriu una lletra més, o prem Retorn, per buscar els paquets."
 #: zypp_desk/pages/programs.py:998
 #, python-brace-format
 msgid "Also online: {term}"
-msgstr "També a internet: {term}"
+msgstr "També a Internet: {term}"
 
 #: zypp_desk/pages/programs.py:999
 msgid "OBS, Fedora COPR, Flathub and the web sites of the authors, with what is good and not so good about each place"
@@ -17039,7 +17039,7 @@ msgstr "Un altre ordinador"
 
 #: zypp_desk/pages/remote.py:336
 msgid "Zypp Desk can look after another computer at home through SSH, without opening anything to the internet."
-msgstr "Zypp Desk pot administrar un altre ordinador de casa a través d'SSH, sense obrir res a internet."
+msgstr "Zypp Desk pot administrar un altre ordinador de casa a través d'SSH, sense obrir res a Internet."
 
 #: zypp_desk/pages/remote.py:341
 msgid "Test the connection"
@@ -19581,7 +19581,7 @@ msgstr "Mirant quin programa els obre…"
 
 #: zypp_desk/pages/settings_cards.py:230
 msgid "When you open the card of a program, Zypp Desk asks the program's web site or Flathub for its screenshots, and odrs.gnome.org for its ratings. Those sites see your IP address, as when you open a web page; nothing else is sent to them. They are kept in the cache, and without the internet the card stays as it was."
-msgstr "Quan obres la fitxa d'un programa, Zypp Desk en demana les captures al web del programa o a Flathub, i les valoracions a odrs.gnome.org. Aquests llocs veuen la teva adreça IP, com quan obres una web; no se'ls envia res més. Es desen a la memòria cau, i sense internet la fitxa queda com ara."
+msgstr "Quan obres la fitxa d'un programa, Zypp Desk en demana les captures al web del programa o a Flathub, i les valoracions a odrs.gnome.org. Aquests llocs veuen la teva adreça IP, com quan obres una web; no se'ls envia res més. Es desen a la memòria cau, i sense Internet la fitxa queda com ara."
 
 #: zypp_desk/pages/settings_cards.py:236
 msgid "on a program's card"
@@ -20047,7 +20047,7 @@ msgstr "Afegeix una font…"
 
 #: zypp_desk/pages/sources.py:160
 msgid "A repository by its address or found on line, a Flatpak remote, a program from the web to follow, or a signing key."
-msgstr "Un repositori per la seva adreça o trobat a internet, un remot de Flatpak, un programa de la web per seguir o una clau de signatura."
+msgstr "Un repositori per la seva adreça o trobat a Internet, un remot de Flatpak, un programa de la web per seguir o una clau de signatura."
 
 #: zypp_desk/pages/sources.py:168
 msgid "Look for a program on OBS, Fedora COPR, Flathub and the authors' web sites, with how much each place can be trusted."
@@ -27498,7 +27498,7 @@ msgstr "{names} no ha respost. Una actualització de tot l'ordinador necessita t
 
 #: zypp_desk/unanswered.py:141
 msgid "There seems to be no Internet connection: check the Wi-Fi or the cable, and try again."
-msgstr "Sembla que no hi ha connexió a Internet: mira el Wi-Fi o el cable i torna-ho a provar."
+msgstr "Sembla que no hi ha connexió a Internet: mira la wifi o el cable i torna-ho a provar."
 
 #: zypp_desk/unanswered.py:145
 msgid "Check the Internet connection and try again later. If it is always the same repository and it is not one of openSUSE's, you can disable it in Sources."

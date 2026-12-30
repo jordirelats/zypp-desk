@@ -23,6 +23,7 @@ from .updates import _n
 from .workstrip import Spinner
 
 WAIT_MS = 12000
+ROOM = 128
 
 
 class ComesWith(QWidget):
@@ -44,10 +45,11 @@ class ComesWith(QWidget):
         h.addWidget(self.spin, 0, Qt.AlignmentFlag.AlignVCenter)
         h.addWidget(question.label(_("Looking at how many packages it is in all…"), muted=True), 1)
         lay.addWidget(looking)
+        self.setMinimumHeight(ROOM)  # (about what the figures take, so that the window and its buttons hardly move)
         self._turn = QTimer(self, interval=60)
         self._turn.timeout.connect(self._step)
         self._turn.start()
-        QTimer.singleShot(WAIT_MS, self, lambda: self._wait(False))
+        QTimer.singleShot(WAIT_MS, self, lambda: self.known or self._wait(False))
         run_async(queueforecast.figures, what, dict(settings),
                   on_done=lambda facts, err: isValid(self) and self._came(None if err else facts))
 
@@ -72,12 +74,14 @@ class ComesWith(QWidget):
             facts = dict(facts, **{k: sorted(facts.get(k) or [], key=lambda x: x[0] not in mine) for k in ("new", "changed")})
         self.known, self.facts = True, facts
         self._turn.stop()
+        self.setMinimumHeight(0)
         lay = self.layout()
         while lay.count():
             discard(lay.takeAt(0).widget())
         for w in self._said():
             lay.addWidget(w)
-        self._wait(False)
+        # (a problem to solve first: the way on is the simulation, which shows the ways to solve it)
+        self._wait(bool(facts) and not facts.get("ok") and self.simulate is not None)
         if isinstance(self.window(), question.Question):
             self.window().refit()
 
@@ -86,11 +90,11 @@ class ComesWith(QWidget):
         out = []
         if facts and facts.get("ok") and not (facts.get("missing") and not moved(facts)):
             p = dict(facts=facts, kind="update" if self.what["clean"] else "install")
+            n = plan._count(p)
             words = sentence(facts)
-            if words:
+            if words and n in (0, len(moved(facts))):  # (with packages that go away too, the three figures say it)
                 out.append(question.label(words, bold=True))
             out.append(plan._plan_figures(p))
-            n = plan._count(p)
             if n:
                 out.append(plan._folded(plan._show_packages(n), _("▾ Hide the packages"), plan._listing(facts, [])))
             stuck = facts.get("stuck") or []
@@ -154,7 +158,10 @@ def sentence(facts):
     names = moved(facts)
     asked = [x for x in facts.get("asked") or [] if x in names]
     if not names:  # (what cannot be updated on its own has its own note)
-        return "" if facts.get("stuck") else _("They are already on this computer and up to date.")
+        if facts.get("stuck"):
+            return ""
+        return ngettext("It is already on this computer and up to date.",
+                        "They are already on this computer and up to date.", len(facts.get("asked") or []) or 2)
     more = len(names) - len(asked)
     if not asked:
         return ""

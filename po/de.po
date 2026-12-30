@@ -2285,7 +2285,7 @@ msgstr "Programme aus dem Web"
 
 #: zypp_desk/finder.py:410
 msgid "Programs you downloaded from their authors' sites"
-msgstr "Programme, die du von den Webseiten ihrer Autoren heruntergeladen hast"
+msgstr "Programme, die du von den Websites ihrer Autoren heruntergeladen hast"
 
 #: zypp_desk/finder.py:411
 msgctxt "search words"
@@ -2542,8 +2542,8 @@ msgid ""
 "name is sent."
 msgstr ""
 "Sucht {name} im openSUSE Build Service, in Fedora COPR, auf Flathub und auf "
-"der Webseite der Autoren und sagt, was an jedem Ort gut und schlecht ist. "
-"Nur der Name wird gesendet."
+"der Website der Autoren und sagt, was an jedem Ort gut und schlecht ist. Nur "
+"der Name wird gesendet."
 
 #: zypp_desk/finder.py:504
 msgid "At the end of the routine, remove what is no longer needed"
@@ -7447,8 +7447,8 @@ msgstr ""
 #, python-brace-format
 msgid "{n} marked"
 msgid_plural "{n} marked"
-msgstr[0] "{n} markiert"
-msgstr[1] "{n} markiert"
+msgstr[0] "{n} angehakt"
+msgstr[1] "{n} angehakt"
 
 #: zypp_desk/pages/apps.py:2189 zypp_desk/pages/findpanel.py:1437
 #: zypp_desk/pages/programs.py:2107
@@ -10277,7 +10277,7 @@ msgid ""
 "The openSUSE Build Service, Fedora COPR, Flathub and its authors' web site: "
 "what each one is good for"
 msgstr ""
-"Der openSUSE Build Service, Fedora COPR, Flathub und die Webseite der "
+"Der openSUSE Build Service, Fedora COPR, Flathub und die Website der "
 "Autoren: wofür jeder gut ist"
 
 #: zypp_desk/pages/findpanel.py:1210
@@ -10426,7 +10426,7 @@ msgid ""
 "prepare something there and confirm it."
 msgstr ""
 "Zypp Desk sucht es im openSUSE Build Service, in Fedora COPR, auf Flathub "
-"und auf der Webseite der Autoren und sagt, was an jedem Ort gut und schlecht "
+"und auf der Website der Autoren und sagt, was an jedem Ort gut und schlecht "
 "ist. Nur der Name, den du getippt hast, wird gesendet. Nichts ändert sich, "
 "bis du dort etwas vorbereitest und bestätigst."
 
@@ -16768,8 +16768,8 @@ msgstr "die ersten {shown} werden angezeigt"
 #, python-brace-format
 msgid "Lock the marked one"
 msgid_plural "Lock the {n} marked"
-msgstr[0] "Markiertes Paket sperren"
-msgstr[1] "Die {n} markierten sperren"
+msgstr[0] "Angehaktes Paket sperren"
+msgstr[1] "Die {n} angehakten sperren"
 
 #: zypp_desk/pages/locks.py:1220
 msgid ""
@@ -16958,7 +16958,7 @@ msgstr "Filtern …"
 
 #: zypp_desk/pages/migrate.py:258 zypp_desk/pages/migrate.py:307
 msgid "Tick all"
-msgstr "Alle auswählen"
+msgstr "Alle anhaken"
 
 #: zypp_desk/pages/migrate.py:259 zypp_desk/pages/migrate.py:308
 msgid "Untick all"
@@ -17906,7 +17906,7 @@ msgstr "„Alles aktualisieren“ geht dann schneller."
 
 #: zypp_desk/pages/notifysettings.py:156 zypp_desk/pages/settings_cards.py:93
 msgid "Refresh the lists every six hours"
-msgstr "Die Listen alle sechs Stunden auffrischen"
+msgstr "Die Listen alle sechs Stunden neu laden"
 
 #: zypp_desk/pages/notifysettings.py:157 zypp_desk/pages/settings_cards.py:151
 msgid "Turning it on or off needs the administrator password."
@@ -18062,8 +18062,8 @@ msgid ""
 "The timer is off: the lists are only refreshed when you look for new updates "
 "or update."
 msgstr ""
-"Der Timer ist ausgeschaltet: Die Listen werden nur aufgefrischt, wenn du "
-"nach neuen Aktualisierungen suchst oder aktualisierst."
+"Der Timer ist ausgeschaltet: Die Listen werden nur neu geladen, wenn du nach "
+"neuen Aktualisierungen suchst oder aktualisierst."
 
 #: zypp_desk/pages/operations.py:48
 #, python-brace-format
@@ -18459,7 +18459,7 @@ msgstr "Vorgeschlagen"
 #: zypp_desk/pages/packages.py:211 zypp_desk/pages/packages.py:817
 #: zypp_desk/pages/programs.py:1657 zypp_desk/pages/tickedline.py:94
 msgid "Mark all"
-msgstr "Alle markieren"
+msgstr "Alle anhaken"
 
 #: zypp_desk/pages/packages.py:212
 msgid ""
@@ -19166,8 +19166,8 @@ msgid ""
 "zypper works out exactly what installing it would do (with the administrator "
 "password), and a window shows it. Nothing changes."
 msgstr ""
-"zypper rechnet genau aus, was die Installation tun würde (mit dem Passwort "
-"des Systemverwalters), und ein Fenster zeigt es. Nichts ändert sich."
+"zypper rechnet genau aus, was die Installation tun würde (mit dem "
+"Administratorpasswort), und ein Fenster zeigt es. Nichts ändert sich."
 
 #: zypp_desk/pages/pkgdetails.py:798 zypp_desk/pages/programs.py:1634
 msgid "Prepare the installation in the bar"
@@ -19959,7 +19959,7 @@ msgstr ""
 #: zypp_desk/pages/plan.py:741
 #, python-brace-format
 msgid "Update {names}, from its website"
-msgstr "{names} von seiner Webseite aktualisieren"
+msgstr "{names} von seiner Website aktualisieren"
 
 #: zypp_desk/pages/plan.py:742
 #, python-brace-format
@@ -20871,7 +20871,7 @@ msgstr ""
 
 #: zypp_desk/pages/programs.py:409 zypp_desk/pages/programs.py:2253
 msgid "Refresh the Flatpak catalogue"
-msgstr "Flatpak-Katalog auffrischen"
+msgstr "Flatpak-Katalog neu laden"
 
 #: zypp_desk/pages/programs.py:412
 msgid "Prepare every Flatpak update"
@@ -20976,7 +20976,7 @@ msgid ""
 "OBS, Fedora COPR, Flathub and the web sites of the authors, with what is "
 "good and not so good about each place"
 msgstr ""
-"OBS, Fedora COPR, Flathub und die Webseiten der Autoren, mit den Vor- und "
+"OBS, Fedora COPR, Flathub und die Websites der Autoren, mit den Vor- und "
 "Nachteilen jedes Ortes"
 
 #: zypp_desk/pages/programs.py:1016 zypp_desk/pages/sources_card.py:368
@@ -21072,7 +21072,7 @@ msgid ""
 "Tick every row that can be ticked, to do the same with all of them. Nothing "
 "changes until you choose what to do with them."
 msgstr ""
-"Markiert jede Zeile, die markiert werden kann, um mit allen dasselbe zu tun. "
+"Hakt jede Zeile an, die angehakt werden kann, um mit allen dasselbe zu tun. "
 "Nichts ändert sich, bis du wählst, was damit geschehen soll."
 
 #: zypp_desk/pages/programs.py:1703
@@ -21954,7 +21954,7 @@ msgstr "Auch entfernen, was nur {name} gebraucht hat"
 #: zypp_desk/pages/removedlg.py:333
 #, python-brace-format
 msgid "Removes {name} now (with the administrator password):"
-msgstr "Entfernt {name} jetzt (mit dem Passwort des Systemverwalters):"
+msgstr "Entfernt {name} jetzt (mit dem Administratorpasswort):"
 
 #: zypp_desk/pages/removedlg.py:334
 #, python-brace-format
@@ -24652,15 +24652,15 @@ msgstr ""
 
 #: zypp_desk/pages/settings_cards.py:63
 msgid "an icon in the tray"
-msgstr "ein Symbol in der Leiste"
+msgstr "ein Symbol im Systemabschnitt"
 
 #: zypp_desk/pages/settings_cards.py:73
 msgid ""
 "How often the tray icon counts the updates again, with the lists the timer "
 "refreshed."
 msgstr ""
-"Wie oft das Symbol in der Leiste die Aktualisierungen neu zählt, mit den "
-"Listen, die der Timer aufgefrischt hat."
+"Wie oft das Symbol im Systemabschnitt die Aktualisierungen neu zählt, mit "
+"den Listen, die der Timer neu geladen hat."
 
 #: zypp_desk/pages/settings_cards.py:77
 msgid ""
@@ -24823,7 +24823,7 @@ msgstr ""
 
 #: zypp_desk/pages/settings_cards.py:346
 msgid "Refresh the lists every six hours?"
-msgstr "Die Listen alle sechs Stunden auffrischen?"
+msgstr "Die Listen alle sechs Stunden neu laden?"
 
 #: zypp_desk/pages/settings_cards.py:348
 msgid ""
@@ -24831,7 +24831,7 @@ msgid ""
 "computer starts. It never installs anything by itself."
 msgstr ""
 "Die Listen der Paketquellen werden alle sechs Stunden und beim Start des "
-"Computers aufgefrischt. Von selbst wird nie etwas installiert."
+"Computers neu geladen. Von selbst wird nie etwas installiert."
 
 #: zypp_desk/pages/settings_cards.py:351
 msgid "Each time, the packages of the next upgrade are downloaded too"
@@ -24856,11 +24856,11 @@ msgstr "Ja, einschalten"
 
 #: zypp_desk/pages/settings_cards.py:356
 msgid "Stop refreshing the lists every six hours?"
-msgstr "Die Listen nicht mehr alle sechs Stunden auffrischen?"
+msgstr "Die Listen nicht mehr alle sechs Stunden neu laden?"
 
 #: zypp_desk/pages/settings_cards.py:358
 msgid "The lists of the repositories are no longer refreshed on their own."
-msgstr "Die Listen der Paketquellen werden nicht mehr von selbst aufgefrischt."
+msgstr "Die Listen der Paketquellen werden nicht mehr von selbst neu geladen."
 
 #: zypp_desk/pages/settings_cards.py:359
 msgid ""
@@ -24905,9 +24905,9 @@ msgid ""
 "packages of the next upgrade, without installing them. Changing it asks "
 "first, and needs the administrator password."
 msgstr ""
-"Jedes Mal, wenn der System-Timer die Paketquellen auffrischt, lädt er auch "
-"die Pakete der nächsten Aktualisierung herunter, ohne sie zu installieren. "
-"Eine Änderung fragt zuerst und braucht das Administratorpasswort."
+"Jedes Mal, wenn der System-Timer die Paketquellen neu lädt, lädt er auch die "
+"Pakete der nächsten Aktualisierung herunter, ohne sie zu installieren. Eine "
+"Änderung fragt zuerst und braucht das Administratorpasswort."
 
 #: zypp_desk/pages/settings_cards.py:445
 msgid "Download the updates ahead"
@@ -24915,7 +24915,7 @@ msgstr "Aktualisierungen vorab herunterladen"
 
 #: zypp_desk/pages/settings_cards.py:446
 msgid "without installing, each time the timer refreshes"
-msgstr "ohne Installation, jedes Mal, wenn der Timer auffrischt"
+msgstr "ohne Installation, jedes Mal, wenn der Timer neu lädt"
 
 #: zypp_desk/pages/settings_cards.py:500
 #, python-brace-format
@@ -25186,8 +25186,8 @@ msgstr "Die Routine"
 msgid ""
 "what “Update everything” does; the tray and “Update in parts” do the same"
 msgstr ""
-"was „Alles aktualisieren“ macht; die Leiste und „In 2, 3 oder 4 Etappen "
-"aktualisieren“ machen dasselbe"
+"was „Alles aktualisieren“ macht; das Symbol im Systemabschnitt und „In 2, 3 "
+"oder 4 Etappen aktualisieren“ machen dasselbe"
 
 #: zypp_desk/pages/settings_routine.py:185
 msgid "Propose one…"
@@ -25400,7 +25400,7 @@ msgid ""
 "Look for a program on OBS, Fedora COPR, Flathub and the authors' web sites, "
 "with how much each place can be trusted."
 msgstr ""
-"Sucht ein Programm auf OBS, Fedora COPR, Flathub und den Webseiten der "
+"Sucht ein Programm auf OBS, Fedora COPR, Flathub und den Websites der "
 "Autoren, mit dem Vertrauen, das jeder Ort verdient."
 
 #: zypp_desk/pages/sources.py:171
@@ -28561,7 +28561,7 @@ msgid ""
 "password), and a window shows it. Nothing changes."
 msgstr ""
 "zypper rechnet genau aus, was diese Aktualisierung tun würde (mit dem "
-"Passwort des Systemverwalters), und ein Fenster zeigt es. Nichts ändert sich."
+"Administratorpasswort), und ein Fenster zeigt es. Nichts ändert sich."
 
 #: zypp_desk/pages/updates.py:1561
 msgid ""
@@ -28689,7 +28689,7 @@ msgstr "Angehalten: Die Schritte danach liefen nicht."
 
 #: zypp_desk/pages/updates.py:2186
 msgid "Stopped: the administrator password was not given."
-msgstr "Angehalten: Das Passwort des Systemverwalters wurde nicht eingegeben."
+msgstr "Angehalten: Das Administratorpasswort wurde nicht eingegeben."
 
 #: zypp_desk/pages/updates.py:2190 zypp_desk/pages/updates.py:2420
 #: zypp_desk/pages/updates.py:2563 zypp_desk/pages/updates.py:2727
@@ -30201,7 +30201,7 @@ msgid ""
 "Look for it on the official web site of whoever makes {name}, and compare it "
 "there."
 msgstr ""
-"Suche ihn auf der offiziellen Webseite des Herstellers von {name} und "
+"Suche ihn auf der offiziellen Website des Herstellers von {name} und "
 "vergleiche ihn dort."
 
 #: zypp_desk/pages/websources.py:1294

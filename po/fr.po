@@ -199,7 +199,7 @@ msgstr "zypper n'a rien renvoyé."
 
 #: zypp_desk/backend.py:538
 msgid "No lock has been removed."
-msgstr "Aucun verrouillage n'a été supprimé."
+msgstr "Aucun verrou n'a été supprimé."
 
 #: zypp_desk/backend.py:603
 msgid ""
@@ -1610,7 +1610,7 @@ msgid ""
 "Flatpak, the programs from the web and the firmware. Nothing is installed."
 msgstr ""
 "Actualise les listes de tous les dépôts, puis cherche ce qu'il y a de "
-"nouveau, aussi dans Flatpak, les programmes du web et le firmware. Rien "
+"nouveau, aussi dans Flatpak, les programmes du web et le micrologiciel. Rien "
 "n'est installé."
 
 #: zypp_desk/finder.py:196 zypp_desk/finder.py:486
@@ -2047,7 +2047,7 @@ msgstr ""
 
 #: zypp_desk/finder.py:336
 msgid "Undo a change"
-msgstr "Annuler une modification"
+msgstr "Défaire une modification"
 
 #: zypp_desk/finder.py:337
 msgid "Choose it in History"
@@ -2066,7 +2066,7 @@ msgid ""
 "be undone have “Undo…”."
 msgstr ""
 "L'Historique garde chaque modification, avec sa date et ce qu'elle a fait. "
-"Celles qui peuvent être annulées ont « Défaire… »."
+"Celles qui peuvent être défaites ont « Défaire… »."
 
 #: zypp_desk/finder.py:344 zypp_desk/finder.py:746
 msgid "Undo the last change…"
@@ -2178,7 +2178,8 @@ msgstr ""
 #: zypp_desk/finder.py:374
 msgid "The prepared changes can be taken out before you confirm them."
 msgstr ""
-"Les changements préparés peuvent être retirés avant que vous les confirmiez."
+"Les modifications préparées peuvent être retirées avant que vous les "
+"confirmiez."
 
 #: zypp_desk/finder.py:377 zypp_desk/pages/remote.py:335
 msgid "Look after another computer"
@@ -4687,9 +4688,9 @@ msgid ""
 "had protected. The damaged file is kept as {path}."
 msgstr ""
 "Les réglages de Zypp Desk n'ont pas pu être lus (le fichier est endommagé), "
-"donc il démarre avec les réglages habituels : revoyez la configuration et "
-"les programmes que vous aviez protégés. Le fichier endommagé est conservé "
-"sous {path}."
+"donc il démarre avec les réglages habituels : revoyez les Paramètres et les "
+"programmes que vous aviez protégés. Le fichier endommagé est conservé sous "
+"{path}."
 
 #: zypp_desk/mainwindow.py:2112 zypp_desk/mainwindow.py:2142
 msgid "older than 0.4.1"
@@ -10140,7 +10141,7 @@ msgid ""
 "“Prepare it” puts it with the other prepared changes; “Do it now” asks "
 "first, then does it."
 msgstr ""
-"« Préparer » le met avec les autres changements préparés ; « Faire "
+"« Préparer » le met avec les autres modifications préparées ; « Faire "
 "maintenant » demande d'abord, puis le fait."
 
 #: zypp_desk/pages/findpanel.py:538
@@ -24711,7 +24712,7 @@ msgstr "sur la fiche d'un programme"
 
 #: zypp_desk/pages/settings_cards.py:260
 msgid "The prepared changes:"
-msgstr "Les changements préparés :"
+msgstr "Les modifications préparées :"
 
 #: zypp_desk/pages/settings_cards.py:261
 msgid ""
@@ -24721,7 +24722,7 @@ msgid ""
 msgstr ""
 "Les paquets recommandés ajoutent des parties facultatives (greffons, codecs, "
 "traductions). Désactivé, Zypp Desk n'installe que le nécessaire (--no-"
-"recommends) : dans les changements préparés, dans la routine et dans "
+"recommends) : dans les modifications préparées, dans la routine et dans "
 "« Simuler la mise à jour complète »."
 
 #: zypp_desk/pages/settings_cards.py:266
@@ -25167,8 +25168,8 @@ msgstr "La routine"
 msgid ""
 "what “Update everything” does; the tray and “Update in parts” do the same"
 msgstr ""
-"ce que fait « Tout mettre à jour » ; la barre des tâches et « Mettre à jour "
-"en 2, 3 ou 4 fois » font de même"
+"ce que fait « Tout mettre à jour » ; l'icône de la zone de notification et "
+"« Mettre à jour en 2, 3 ou 4 fois » font de même"
 
 #: zypp_desk/pages/settings_routine.py:185
 msgid "Propose one…"
@@ -32278,7 +32279,7 @@ msgstr "les applications Flatpak"
 
 #: zypp_desk/routine.py:648 zypp_desk/tray.py:824
 msgid "the firmware"
-msgstr "le firmware"
+msgstr "le micrologiciel"
 
 #: zypp_desk/routine.py:651
 msgid "Complete"

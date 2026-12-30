@@ -14091,8 +14091,8 @@ msgid ""
 msgstr ""
 "Zypp Desk no ha podido saber si las instantáneas de este ordenador guardan "
 "el núcleo con el que arranca. Si no lo guardan, el núcleo y sus archivos ya "
-"no encajarían, y el ordenador podría arrancar sin Wi-Fi, sonido o gráficos, "
-"o no arrancar."
+"no encajarían, y el ordenador podría arrancar sin wifi, sonido o gráficos, o "
+"no arrancar."
 
 #: zypp_desk/pages/history.py:2158
 msgid ""
@@ -14104,7 +14104,7 @@ msgstr ""
 "Este ordenador arranca el núcleo desde la partición de arranque, y las "
 "instantáneas no la guardan. Si solo volvieran atrás los archivos del "
 "sistema, ya no encajarían con el núcleo, y el ordenador podría arrancar sin "
-"Wi-Fi, sonido o gráficos, o no arrancar."
+"wifi, sonido o gráficos, o no arrancar."
 
 #: zypp_desk/pages/history.py:2162
 msgid ""
@@ -28140,7 +28140,7 @@ msgstr ""
 #, python-brace-format
 msgid "All ({n} of {total} ticked)"
 msgid_plural "All ({n} of {total} ticked)"
-msgstr[0] "Todos ({n} de {total} marcado)"
+msgstr[0] "Todo ({n} de {total} marcado)"
 msgstr[1] "Todos ({n} de {total} marcados)"
 
 #: zypp_desk/pages/updates.py:1521
