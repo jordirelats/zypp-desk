@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-30 13:52+0100\n"
+"POT-Creation-Date: 2026-12-30 13:59+0100\n"
 "PO-Revision-Date: 2026-11-25 12:41+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: French\n"
@@ -34471,7 +34471,7 @@ msgstr "Quitter"
 msgid "unknown error"
 msgstr "erreur inconnue"
 
-#: zypp_desk/trust.py:219
+#: zypp_desk/trust.py:222
 #, python-brace-format
 msgid ""
 "The administrator password is asked every time for this change, and never "
@@ -34480,7 +34480,7 @@ msgstr ""
 "Pour cette modification, le mot de passe administrateur est demandé à chaque "
 "fois et n'est jamais retenu : {why}."
 
-#: zypp_desk/trust.py:226
+#: zypp_desk/trust.py:229
 #, python-brace-format
 msgid ""
 "The administrator password is asked once for the next {n} command, and never "
@@ -34495,40 +34495,44 @@ msgstr[1] ""
 "Pour les {n} commandes suivantes, le mot de passe administrateur est demandé "
 "une seule fois et n'est jamais retenu : {why}."
 
-#: zypp_desk/trust.py:234
+#: zypp_desk/trust.py:237
 msgid "it imports a signing key"
 msgstr "il importe une clé de signature"
 
-#: zypp_desk/trust.py:235
+#: zypp_desk/trust.py:238
 msgid "it puts files back as they were in a snapshot"
 msgstr "il remet des fichiers tels qu'ils étaient dans un instantané"
 
-#: zypp_desk/trust.py:236
+#: zypp_desk/trust.py:239
 msgid "it adds a repository"
 msgstr "il ajoute un dépôt"
 
-#: zypp_desk/trust.py:237
+#: zypp_desk/trust.py:240
 msgid "it adds or changes a service, which brings repositories of its own"
 msgstr "il ajoute ou modifie un service, qui apporte ses propres dépôts"
 
-#: zypp_desk/trust.py:238
+#: zypp_desk/trust.py:241
 msgid "it moves the system to another release of the distribution"
 msgstr "il fait passer le système à une autre version de la distribution"
 
-#: zypp_desk/trust.py:239
+#: zypp_desk/trust.py:242
 msgid "it lowers the signature checks"
 msgstr "il assouplit les vérifications de signature"
 
-#: zypp_desk/trust.py:240
+#: zypp_desk/trust.py:243
 msgid "it uses a file or an address, not only packages of your repositories"
 msgstr ""
 "il utilise un fichier ou une adresse, pas seulement des paquets de vos dépôts"
 
-#: zypp_desk/trust.py:241
+#: zypp_desk/trust.py:244
 msgid "it is not one of the usual changes"
 msgstr "il ne fait pas partie des modifications habituelles"
 
-#: zypp_desk/trust.py:242
+#: zypp_desk/trust.py:247
+msgid "it was not confirmed with the keyboard or the mouse in this window"
+msgstr "il n'a pas été confirmé au clavier ni à la souris dans cette fenêtre"
+
+#: zypp_desk/trust.py:248
 msgid "you wrote it by hand in Expert"
 msgstr "vous l'avez écrit à la main dans Expert"
 

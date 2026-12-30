@@ -203,6 +203,9 @@ def root_safe(path, lstat=None):
         cur = os.path.dirname(cur)
 
 
+NOBODY = "nobody"  # Step.trust, when no key, click or touch in the window started it (presence.py)
+
+
 def needed(step):
     """True when this root step goes through trust: what the helper takes only there, or a step written by hand
     (Expert)."""
@@ -239,5 +242,7 @@ def _why(step):
         "checks": _("it lowers the signature checks"),
         "file": _("it uses a file or an address, not only packages of your repositories"),
         "other": _("it is not one of the usual changes"),
-    }.get(k) or _("you wrote it by hand in Expert")
-    return why
+    }.get(k)
+    if why is None and getattr(step, "trust", False) == NOBODY:
+        why = _("it was not confirmed with the keyboard or the mouse in this window")
+    return why or _("you wrote it by hand in Expert")

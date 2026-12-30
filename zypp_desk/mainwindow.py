@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabe
                                QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import (APP_NAME, VERSION, adminsession, appicons, backend, finished, host, operations, pkagent, presence, protect,
-               retired, question, report, repostate, unneeded, webkeep, websources)
+               retired, question, report, repostate, trust, unneeded, webkeep, websources)
 from .i18n import _, ngettext, pgettext
 from .pages.adminband import AdminBand
 from .pages.apps import AppsPage
@@ -1181,7 +1181,7 @@ class MainWindow(QMainWindow):
             self.runner.close_admin()
             for st in steps:
                 if st.root:
-                    st.trust = True
+                    st.trust = st.trust or trust.NOBODY
         self._job_add(steps, title)
         self._terminal_used = True
         # zypper's output goes to the terminal: it shows (also when you hid it before; the setting stays as it
@@ -1190,7 +1190,7 @@ class MainWindow(QMainWindow):
             self._set_terminal(True)
         self.terminal.set_title(title)
         self.terminal.notes.hide()
-        if not asked_here and any(st.root for st in steps):
+        if not asked_here and adminsession.STATE.mode != "each" and any(st.root for st in steps):
             self.terminal.view.note(_("This was not confirmed with the keyboard or the mouse in this window: it asks for "
                                       "the password again."), "info")
         self._run_start = self.terminal.view.document().blockCount()

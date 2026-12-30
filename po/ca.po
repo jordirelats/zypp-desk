@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-30 13:52+0100\n"
+"POT-Creation-Date: 2026-12-30 13:59+0100\n"
 "PO-Revision-Date: 2026-11-25 15:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: Catalan\n"
@@ -27176,51 +27176,55 @@ msgstr "Surt"
 msgid "unknown error"
 msgstr "error desconegut"
 
-#: zypp_desk/trust.py:219
+#: zypp_desk/trust.py:222
 #, python-brace-format
 msgid "The administrator password is asked every time for this change, and never remembered: {why}."
 msgstr "Per a aquest canvi es demana la contrasenya d'administrador cada vegada, i no es recorda mai: {why}."
 
-#: zypp_desk/trust.py:226
+#: zypp_desk/trust.py:229
 #, python-brace-format
 msgid "The administrator password is asked once for the next {n} command, and never remembered: {why}."
 msgid_plural "The administrator password is asked once for the next {n} commands, and never remembered: {why}."
 msgstr[0] "Per a l'ordre següent es demana la contrasenya d'administrador una sola vegada, i no es recorda mai: {why}."
 msgstr[1] "Per a les {n} ordres següents es demana la contrasenya d'administrador una sola vegada, i no es recorda mai: {why}."
 
-#: zypp_desk/trust.py:234
+#: zypp_desk/trust.py:237
 msgid "it imports a signing key"
 msgstr "importa una clau de signatura"
 
-#: zypp_desk/trust.py:235
+#: zypp_desk/trust.py:238
 msgid "it puts files back as they were in a snapshot"
 msgstr "torna a deixar els fitxers com eren en una instantània"
 
-#: zypp_desk/trust.py:236
+#: zypp_desk/trust.py:239
 msgid "it adds a repository"
 msgstr "afegeix un repositori"
 
-#: zypp_desk/trust.py:237
+#: zypp_desk/trust.py:240
 msgid "it adds or changes a service, which brings repositories of its own"
 msgstr "afegeix o canvia un servei, que porta els seus propis repositoris"
 
-#: zypp_desk/trust.py:238
+#: zypp_desk/trust.py:241
 msgid "it moves the system to another release of the distribution"
 msgstr "passa el sistema a una altra versió de la distribució"
 
-#: zypp_desk/trust.py:239
+#: zypp_desk/trust.py:242
 msgid "it lowers the signature checks"
 msgstr "rebaixa les comprovacions de signatura"
 
-#: zypp_desk/trust.py:240
+#: zypp_desk/trust.py:243
 msgid "it uses a file or an address, not only packages of your repositories"
 msgstr "fa servir un fitxer o una adreça, no només paquets dels teus repositoris"
 
-#: zypp_desk/trust.py:241
+#: zypp_desk/trust.py:244
 msgid "it is not one of the usual changes"
 msgstr "no és un dels canvis habituals"
 
-#: zypp_desk/trust.py:242
+#: zypp_desk/trust.py:247
+msgid "it was not confirmed with the keyboard or the mouse in this window"
+msgstr "no s'ha confirmat amb el teclat ni amb el ratolí en aquesta finestra"
+
+#: zypp_desk/trust.py:248
 msgid "you wrote it by hand in Expert"
 msgstr "l'has escrit a mà a Expert"
 
