@@ -52,7 +52,7 @@ from .style import BLUE, GREEN, ORANGE, RED
 from .txqueue import (PKG_KINDS, REVIEW_GROUP_FROM, Action, Needs, TxQueue, describe_actions, grouped,
                       installed_names, is_file_target, pkg_ident, quoted, repo_info, repo_name, step_actions)
 from .ui import (FlowLayout, announce, error_box, focus_chain, icon, info_box, install_focus_rings, mono, name_views, plain,
-                 take_out)
+                 take_out, tip_text)
 
 EMPTY_TERMINAL = _("zypper's own output appears here while it works.")
 REPORT_WAIT = 4000  # ms: the report of a problem does not wait longer for another computer
@@ -1432,8 +1432,9 @@ class MainWindow(QMainWindow):
             buttons.append(("show", _("Show what it did"), _("Opens the list of Zypp Desk's changes, with “Undo…”."),
                             lambda: OperationsDialog.open(self, self, select=big["id"])))
         if info.get("key_refused"):  # (it only opens a window: the key, with its fingerprint)
-            buttons.append(("key", _("Look at the key…"), _("Shows the key of {name} with its fingerprint, in Sources. "
-                                                          "Nothing is imported yet.").format(name=info["key_refused"][0]),
+            buttons.append(("key", _("Look at the key…"), tip_text(
+                _("Shows the key of {name} with its fingerprint, in Sources. Nothing is imported yet.").format(
+                    name=info["key_refused"][0])),
                             lambda name=info["key_refused"][0]: self.look_at_key(name)))
         if info["kind"] in ("error", "partial"):
             buttons.append(("terminal", _("Show the terminal"), _("Shows the terminal, with everything that was "

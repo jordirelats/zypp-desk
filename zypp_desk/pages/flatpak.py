@@ -13,6 +13,7 @@ from ..i18n import _, ngettext, pgettext
 from ..runner import Step
 from ..tasks import run_async
 from ..txqueue import Action, flatpak_installation, installation_label
+from ..ui import tip_text  # noqa: I001
 from ..ui import Card, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, middle_hint, muted
 from ..wheelguard import guard as wheel_guard
 from .markbar import amp, flash_queued, prepares_line
@@ -338,20 +339,20 @@ class FlatpakPage(Page):
             if not r:
                 self.up_btn.setToolTip(_("Choose an app in the list first."))
             elif not waiting:
-                self.up_btn.setToolTip(_("{name} has no update waiting.").format(name=r["name"] or r["application"]))
+                self.up_btn.setToolTip(tip_text(_("{name} has no update waiting.").format(name=r["name"] or r["application"])))
             else:
-                self.up_btn.setToolTip(_("Prepares the update of {name} in the bar at the bottom ({command}).").format(
+                self.up_btn.setToolTip(tip_text(_("Prepares the update of {name} in the bar at the bottom ({command}).").format(
                     name=r["name"] or r["application"], command=f"flatpak update {r['application']}")
-                    + " " + nothing_yet)
+                    + " " + nothing_yet))
         if not self.un_btn.property("flashing"):
             self.un_btn.setText(_("Uninstall {name}").format(name=name) if name else _("Uninstall the selected app"))
             self.un_btn.setEnabled(bool(r))
-            self.un_btn.setToolTip(
+            self.un_btn.setToolTip(tip_text(
                 _("Prepares the removal of {name} in the bar at the bottom ({command}). With “Also delete its data”, "
                   "its data in your home folder goes too.").format(name=r["name"] or r["application"],
                                                        command=f"flatpak uninstall --{r['installation']} "
                                                                f"{r['application']}") + " " + nothing_yet
-                if r else _("Choose an app in the list first."))
+                if r else _("Choose an app in the list first.")))
 
     def _install_button(self):
         if self.inst_btn.property("flashing"):
@@ -362,11 +363,11 @@ class FlatpakPage(Page):
         self.inst_btn.setText(_("Install {name}").format(name=name) if name else _("Install the selected app"))
         self.inst_btn.setEnabled(bool(r))
         if r:
-            self.inst_btn.setToolTip(_("Prepares the installation of {name} in the bar at the bottom "
+            self.inst_btn.setToolTip(tip_text(_("Prepares the installation of {name} in the bar at the bottom "
                                        "({command}).").format(
                 name=r["name"] or r["application"],
                 command=f"flatpak install --{self.target.currentData()} {r['remotes'].split(',')[0]} "
-                        f"{r['application']}") + " " + _("Nothing changes until you press “Do it now…”."))
+                        f"{r['application']}") + " " + _("Nothing changes until you press “Do it now…”.")))
         else:
             self.inst_btn.setToolTip(_("Search, then choose an app in the list first."))
 
@@ -385,14 +386,14 @@ class FlatpakPage(Page):
                 self.rem_toggle_btn.setText(_("Enable {name}…").format(name=name) if name
                                             else _("Enable the selected remote…"))
                 tip = _("Asks first, then enables the remote {name} at once ({command}).")
-            self.rem_toggle_btn.setToolTip(tip.format(
+            self.rem_toggle_btn.setToolTip(tip_text(tip.format(
                 name=r["name"], command=f"flatpak remote-modify {flag} --{r['installation']} {r['name']}") + " "
-                + _("It is not a prepared change."))
+                + _("It is not a prepared change.")))
             self.rem_remove_btn.setText(_("Remove {name}…").format(name=name) if name
                                         else _("Remove the selected remote…"))
-            self.rem_remove_btn.setToolTip(_("Asks first, then removes the remote {name} at once (flatpak "
+            self.rem_remove_btn.setToolTip(tip_text(_("Asks first, then removes the remote {name} at once (flatpak "
                                              "remote-delete). It is not a prepared change.").format(
-                                                 name=r["name"]))
+                                                 name=r["name"])))
         else:
             self.rem_toggle_btn.setText(_("Enable or disable a remote…"))
             self.rem_remove_btn.setText(_("Remove a remote…"))

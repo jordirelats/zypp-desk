@@ -280,16 +280,25 @@ def at_version(url, version, arch="x86_64"):
 
 def _not_found(url, timeout=10):
     """True when the server says that this repository does not exist (404 or 410 for its repodata/repomd.xml). No
-    answer, or any other answer: False, because nobody knows."""
+    answer, or any other answer: False, because nobody knows. Asked over https whatever the address says (openSUSE's
+    own are written with http on a Leap): an answer that anybody on the network could forge must not get a repository
+    disabled. A server without https says nothing."""
     import urllib.error
+    import urllib.parse
     import urllib.request
-    target = url.rstrip("/") + "/repodata/repomd.xml"
-    if not target.lower().startswith(("http://", "https://")):
+    from . import websources
+    try:
+        parts = urllib.parse.urlsplit(url)
+        plain = parts.scheme.lower() == "http"
+        if parts.scheme.lower() not in ("http", "https") or not parts.hostname or parts.username or (plain and parts.port):
+            return False
+    except ValueError:
         return False
+    target = urllib.parse.urlunsplit(("https", parts.netloc, parts.path.rstrip("/") + "/repodata/repomd.xml", parts.query, ""))
     for method in ("HEAD", "GET"):
-        req = urllib.request.Request(target, method=method, headers={"User-Agent": "zypp-desk"})
+        req = urllib.request.Request(target, method=method, headers={"User-Agent": websources.USER_AGENT})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with websources.https_open(req, timeout=timeout) as r:
                 r.read(1)
             return False
         except urllib.error.HTTPError as e:

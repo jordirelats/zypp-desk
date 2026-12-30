@@ -26,6 +26,12 @@ Wed Dec 30 07:08:02 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.g
     questions do
   * The icons of the places are all line drawings, the same in the
     top row, on the cards of the start and in the title of each page
+  * Safer with what comes from outside: whether a repository exists
+    for a newer Leap is asked over https, so nobody on the network
+    can get one of openSUSE's disabled; only http and https addresses
+    are ever opened in the browser (also from a file of another
+    computer or an AppImage); names of repositories, apps and
+    projects are shown as written in every tooltip
   * The help is up to date in the five languages: "Do it now..." and
     its figures, the key before a download, the trash of programs
     with their own installer, what arrives unticked, the keyboard

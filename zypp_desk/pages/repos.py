@@ -671,10 +671,10 @@ class ReposPage(Page):
                                   + "\n" + Step("zypper", ["-n", "-v", "refresh", "--", alias]).display())
         self.a_change_url.setText(_("Change the address of “{name}”…").format(name=s) if s else
                                   _("Change the address of the selected one…"))
-        self.a_change_url.setToolTip(
+        self.a_change_url.setToolTip(tip_text(
             _("The service {service} sets its address.").format(service=r["service"]) if r["service"] else
             _("Write a new address for “{name}”, or find it again. A window opens; the new address is prepared in "
-              "the bar at the bottom.").format(name=name))
+              "the bar at the bottom.").format(name=name)))
 
     def refresh_all(self):
         self.ctx.run([Step("zypper", ["-n", "-v", "refresh"])], _("Refresh every repository"),
@@ -1042,8 +1042,8 @@ class ReposPage(Page):
             on.setToolTip(tip_text(_("zypper uses “{name}” only while it is enabled.").format(name=r["name"]) + " " + later))
             on.toggled.connect(lambda v, r=r: self._queue_change(r, "enabled", v))
             ref = QCheckBox(_("Auto-refresh"), card)
-            ref.setToolTip(_("zypper refreshes “{name}” by itself before it installs or updates.").format(
-                name=r["name"]) + " " + later)
+            ref.setToolTip(tip_text(_("zypper refreshes “{name}” by itself before it installs or updates.").format(
+                name=r["name"]) + " " + later))
             ref.setChecked(auto)
             ref.toggled.connect(lambda v, r=r: self._queue_change(r, "autorefresh", v))
             from .repotools import PriorityStepper
@@ -1058,9 +1058,9 @@ class ReposPage(Page):
             addr = QToolButton(card)
             addr.setText(_("✎ Address…"))
             addr.setAutoRaise(True)
-            addr.setToolTip(_("The service {service} sets its address.").format(service=r["service"]) if r["service"]
+            addr.setToolTip(tip_text(_("The service {service} sets its address.").format(service=r["service"]) if r["service"]
                             else _("Change the address of “{name}”, or find it again. A window opens; the new "
-                                   "address is prepared in the bar at the bottom.").format(name=r["name"]))
+                                   "address is prepared in the bar at the bottom.").format(name=r["name"])))
             addr.setStyleSheet(f"color: {APP_LINK_COLOR};")
             addr.clicked.connect(lambda _c=False, r=r: self.change_url(r))
             card.url_row.addWidget(addr)

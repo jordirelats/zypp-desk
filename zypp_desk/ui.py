@@ -5,8 +5,9 @@ import html
 
 import shiboken6
 from PySide6 import QtGui
-from PySide6.QtCore import QCoreApplication, QElapsedTimer, QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPalette, QPen
+from PySide6.QtCore import (QCoreApplication, QElapsedTimer, QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt,
+                            QUrl)
+from PySide6.QtGui import QColor, QDesktopServices, QFontDatabase, QIcon, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QApplication, QComboBox, QFrame, QHBoxLayout, QHeaderView,
                                QLabel, QLayout, QListView, QMessageBox, QPushButton, QSizePolicy, QSplitter,
                                QSplitterHandle, QStyle, QStyleOptionComboBox, QStylePainter, QTabWidget, QTextBrowser,
@@ -53,6 +54,26 @@ def tip_text(text):
     if not QtGui.Qt.mightBeRichText(text):  # (QtCore's Qt does not have it)
         return text
     return "<qt>" + html.escape(text).replace("\n", "<br>") + "</qt>"
+
+
+def is_web(url):
+    """An http or https address with a host: what the web browser may be asked to open."""
+    u = url if isinstance(url, QUrl) else QUrl(str(url or "").strip())
+    return u.isValid() and u.scheme().lower() in ("http", "https") and bool(u.host())
+
+
+def open_web(url):
+    """Opens a web address in the browser, and only that: an address that comes from outside (a page, a package, a file
+    of another computer) never opens a file, a folder of the network or a program's own scheme. False when not opened."""
+    if not is_web(url):
+        return False
+    return QDesktopServices.openUrl(url if isinstance(url, QUrl) else QUrl(str(url).strip()))
+
+
+def web_link(url, text=None):
+    """<a href> for rich text, only for an http or https address; any other is written as plain words."""
+    shown = html.escape(text or url or "")
+    return f"<a href='{html.escape(url, quote=True)}'>{shown}</a>" if is_web(url) else shown
 
 
 def mono():

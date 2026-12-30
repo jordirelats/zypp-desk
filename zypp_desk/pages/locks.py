@@ -25,6 +25,7 @@ from ..settings import temp_locks_here
 from ..style import BLUE, GREEN, GREY, ORANGE, PURPLE, pill_fill, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action
+from ..ui import tip_text  # noqa: I001
 from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, heading, icon, mono, muted
 from .markbar import MarkBar, amp, check_rect, flash_queued, is_checked, paint_check, prepares_line
 from .system import ask_clean_locks
@@ -810,7 +811,7 @@ class LocksPage(Page):
             it = QListWidgetItem(lk["spec"], self.list)  # the delegate paints the row; the text is for typing to
             it.setData(ROW_ROLE, i)                       # find a lock and for screen readers
             if lk.get("range"):
-                it.setToolTip(_("Locked only in these versions: {range}").format(range=lk["range"]))
+                it.setToolTip(tip_text(_("Locked only in these versions: {range}").format(range=lk["range"])))
             if want is not None and self.key_of(e) == want:
                 chosen = it
         self.list.blockSignals(False)

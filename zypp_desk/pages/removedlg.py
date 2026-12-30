@@ -21,6 +21,7 @@ from ..simulation import human_size
 from ..style import ORANGE
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
+from ..ui import tip_text  # noqa: I001
 from ..ui import discard
 from . import plan
 from .updates import _n, names_text
@@ -330,9 +331,9 @@ class RemoveDialog(question.Question):
                 self.ok_btn.style().unpolish(self.ok_btn)
                 self.ok_btn.style().polish(self.ok_btn)
             self.ok_btn.setAccessibleDescription(self._warning)
-        self.ok_btn.setToolTip((_("Removes {name} now (with the administrator password):") if self.now else
+        self.ok_btn.setToolTip(tip_text((_("Removes {name} now (with the administrator password):") if self.now else
                                 _("Prepares the removal of {name}. Nothing changes until you press “Do it now…”, "
-                                  "which runs:")).format(name=self.d["name"]) + "\n" + commands)
+                                  "which runs:")).format(name=self.d["name"]) + "\n" + commands))
         self._show_steps(self.said_steps())
         if self.deps is not None:
             removed = self._removed()

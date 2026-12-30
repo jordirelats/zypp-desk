@@ -38,6 +38,7 @@ from ..i18n import _, ngettext, pgettext
 from ..runner import PKEXEC_CANCELLED, Step, zypper_subcommand
 from ..style import BLUE, GREEN, GREY, ORANGE, RED, as_icon, row_hover, row_selected, title_grey
 from ..tasks import run_async
+from ..ui import tip_text  # noqa: I001
 from ..ui import (Card, ElidedLabel, FlowLayout, PAGE_MARGINS, Page, RoomSplitter, app_link, button, error_box, heading,
                   icon, info_box, middle_hint, mono, muted)
 from .programlist import keyboard_link
@@ -1190,7 +1191,7 @@ class EntryCard(QWidget):
                     tip = " → ".join(e for e in (c.old, c.new) if e)
                     it.setToolTip(1, f"{tip}  ({c.arch})" if c.arch else tip)
                     if c.repo:
-                        it.setToolTip(0, _("from the repository {repo}").format(repo=c.repo))
+                        it.setToolTip(tip_text(0, _("from the repository {repo}").format(repo=c.repo)))
                 else:
                     it.setToolTip(1, text)
                 rows += 1

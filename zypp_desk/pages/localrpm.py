@@ -605,10 +605,10 @@ class LocalRpmDialog(QDialog):
             what = info.get("name") or _("the file")
         self.b_add.setText(add + dots)
         self.b_sim.setText(sim + dots)
-        self.b_add.setToolTip(_("Prepares {what} in the bar at the bottom: a private copy of the file, with its "
-                                "checksum. Nothing is installed until you press “Do it now…”.").format(what=what))
-        self.b_sim.setToolTip(_("Prepares {what} and simulates all the prepared changes at once (zypper --dry-run): "
-                                "it shows what zypper would do, and nothing is installed.").format(what=what))
+        self.b_add.setToolTip(tip_text(_("Prepares {what} in the bar at the bottom: a private copy of the file, with its "
+                                "checksum. Nothing is installed until you press “Do it now…”.").format(what=what)))
+        self.b_sim.setToolTip(tip_text(_("Prepares {what} and simulates all the prepared changes at once (zypper --dry-run): "
+                                "it shows what zypper would do, and nothing is installed.").format(what=what)))
 
     def add_to_queue(self, simulate=False):
         targets = self._queueable()
@@ -1154,9 +1154,9 @@ class LocalRpmDialog(QDialog):
             text += " " + _("It is the personal project of one person: nobody else reviews it.")
         add = button(_("Prepare the repository…") if project.startswith("home:") else
                      _("Prepare the repository"), "list-add", lambda: self.add_repo(it))
-        add.setToolTip(_("Prepares adding the repository of {project} ({url}) in the bar at the bottom. After you "
+        add.setToolTip(tip_text(_("Prepares adding the repository of {project} ({url}) in the bar at the bottom. After you "
                          "press “Do it now…”, the routine keeps this program up to date.").format(project=project,
-                                                                                                  url=obs["url"]))
+                                                                                                  url=obs["url"])))
         return [_Note(BLUE, "", "", text, [add])]
 
     def _import_button(self, it, known=True):
@@ -1169,6 +1169,6 @@ class LocalRpmDialog(QDialog):
             return b
         b = button(_("Import the key of {project}…").format(project=obs["project"]), "document-import",
                    lambda: self.import_key(it))
-        b.setToolTip(_("Opens the window to import the key that {project} publishes ({url}), where you compare its "
-                       "fingerprint before it is trusted.").format(project=obs["project"], url=obs["key_url"]))
+        b.setToolTip(tip_text(_("Opens the window to import the key that {project} publishes ({url}), where you compare its "
+                       "fingerprint before it is trusted.").format(project=obs["project"], url=obs["key_url"])))
         return b

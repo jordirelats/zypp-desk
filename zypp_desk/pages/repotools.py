@@ -13,6 +13,7 @@ from ..question import label as plain_label
 from ..style import BLUE, GREEN, GREY, ORANGE, RED, as_icon
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
+from ..ui import tip_text  # noqa: I001
 from ..ui import button, error_box, heading, icon, mono, muted, stop_only_if_it_scrolls
 from .markbar import amp
 
@@ -669,9 +670,9 @@ class YumBanner(QFrame):
             text = _("It is in {path}, where zypper does not look: unless it is added to zypper, what it brings will "
                      "never update.").format(path=entry["file"])
         t = plain_label(title, bold=True)
-        t.setToolTip("\n".join(x for x in (entry.get("name"), entry.get("url"),
+        t.setToolTip(tip_text("\n".join(x for x in (entry.get("name"), entry.get("url"),
                                            _("Package: {name}").format(name=entry["package"])
-                                           if entry.get("package") else "") if x))
+                                           if entry.get("package") else "") if x)))
         v.addWidget(t)
         v.addWidget(plain_label(text, muted=True))
         from .localrpm import _CommandView  # the exact command, wrapped anywhere (addresses have no spaces)
@@ -683,11 +684,11 @@ class YumBanner(QFrame):
                                   "repositories for Fedora” shows it again."))
         # it is only prepared: not green, and it says so (the page's green button is “Search online…”)
         self.b_add = button(_("Prepare it…"), "list-add", lambda: self.add.emit(self.entry))
-        self.b_add.setToolTip(_("Prepares adding “{name}” to zypper in the bar at the bottom (the command shown "
+        self.b_add.setToolTip(tip_text(_("Prepares adding “{name}” to zypper in the bar at the bottom (the command shown "
                                 "here), with its signing key when rpm does not have it yet. A question comes first "
                                 "when there is a key to trust or something to warn about. Nothing changes until you "
                                 "confirm it.").format(
-            name=entry.get("name") or who))
+            name=entry.get("name") or who)))
         for b in (self.b_later, self.b_add):
             b.setAutoDefault(False)
             h.addWidget(b, 0, Qt.AlignmentFlag.AlignVCenter)

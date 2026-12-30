@@ -230,9 +230,9 @@ class SourceCard(QWidget):
                               .format(name=name))
         toggle.setEnabled(not removing)
         addr = button(_("✎ Address…"), None, lambda: page.change_url(r))
-        addr.setToolTip(_("The service {service} sets its address.").format(service=r["service"]) if r["service"]
+        addr.setToolTip(tip_text(_("The service {service} sets its address.").format(service=r["service"]) if r["service"]
                         else _("Write a new address for “{name}”, or find it again. A window opens; the new address "
-                               "is prepared in the bar at the bottom.").format(name=name))
+                               "is prepared in the bar at the bottom.").format(name=name)))
         addr.setEnabled(not r["service"] and not removing)
         refresh = button(_("Refresh"), "view-refresh", lambda: page.refresh_repo(r))
         refresh.setToolTip(_("Refresh the list of packages of “{name}” now (with the administrator password). It "
@@ -347,16 +347,16 @@ class SourceCard(QWidget):
         later = _("Ticking or unticking it prepares the change in the bar at the bottom.")
         ref = QCheckBox(_("zypper refreshes it by itself"))
         ref.setChecked(bool(auto))
-        ref.setToolTip(why or _("zypper refreshes “{name}” by itself before it installs or updates.").format(
-            name=r["name"]) + " " + later)
+        ref.setToolTip(tip_text(why or _("zypper refreshes “{name}” by itself before it installs or updates.").format(
+            name=r["name"]) + " " + later))
         ref.toggled.connect(lambda v: page.queue_change(r, "autorefresh", v))
         ref.setEnabled(not removing and not why)
         ref.setProperty("keep_as", "autorefresh")
         self._kv(g, pgettext("source field", "Refresh"), ref)
         keep = QCheckBox(_("Keep the packages it downloads"))
         keep.setChecked(bool(o.get("keeppackages", r["keeppackages"])))
-        keep.setToolTip(_("zypper keeps the packages it downloads from “{name}” instead of deleting them after "
-                          "installing.").format(name=r["name"]) + " " + later)
+        keep.setToolTip(tip_text(_("zypper keeps the packages it downloads from “{name}” instead of deleting them after "
+                          "installing.").format(name=r["name"]) + " " + later))
         keep.toggled.connect(lambda v: page.queue_change(r, "keeppackages", v))
         keep.setEnabled(not removing)
         keep.setProperty("keep_as", "keeppackages")
@@ -389,8 +389,8 @@ class SourceCard(QWidget):
         row.addWidget(find, 1)
         row.addWidget(mine)
         get = button(_("See what it has"), "download", None)
-        get.setToolTip(_("Downloads its list of packages to your folder and shows it. “{name}” stays as it is, zypper "
-                         "does not use that copy, and no password is needed.").format(name=r["name"]))
+        get.setToolTip(tip_text(_("Downloads its list of packages to your folder and shows it. “{name}” stays as it is, zypper "
+                         "does not use that copy, and no password is needed.").format(name=r["name"])))
 
         def chosen():
             it = lst.currentItem()
@@ -401,8 +401,8 @@ class SourceCard(QWidget):
         title = sd.title_of(r)  # the words of every button that takes you to Programs
         show = button(_("Show {name} in Programs").format(name=amp(title)) if len(title) <= 20 else
                       _("Show in Programs"), "go-next", lambda: open_it())
-        show.setToolTip(_("Opens Programs with everything “{name}” has, and the package you chose: what each one is, "
-                          "its size, its web site. It changes nothing.").format(name=r["name"]))
+        show.setToolTip(tip_text(_("Opens Programs with everything “{name}” has, and the package you chose: what each one is, "
+                          "its size, its web site. It changes nothing.").format(name=r["name"])))
         lst.itemDoubleClicked.connect(lambda it, _col: it.data(0, Qt.ItemDataRole.UserRole) and open_it(
             it.data(0, Qt.ItemDataRole.UserRole)))
         for key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):  # the same with the keyboard (it only shows)

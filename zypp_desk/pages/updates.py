@@ -1516,8 +1516,8 @@ class UpdatesPage(Page):
         self.result_lbl.setText(text)
         self.result_lbl.setVisible(bool(text))
         self._key_of = key if text else ""
-        self.key_btn.setToolTip(_("Shows the key of {name} with its fingerprint, in Sources. Nothing is imported "
-                                  "yet.").format(name=key) if key else "")
+        self.key_btn.setToolTip(tip_text(_("Shows the key of {name} with its fingerprint, in Sources. Nothing is imported "
+                                  "yet.").format(name=key) if key else ""))
         self.key_btn.setVisible(bool(self._key_of))
 
     def _forget_no(self, _i):

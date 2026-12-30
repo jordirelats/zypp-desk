@@ -29,6 +29,8 @@ from ..style import BLUE, GREEN, GREY, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action, Needs
 from ..wheelguard import guard as wheel_guard
+from ..ui import web_link  # noqa: I001
+from ..ui import tip_text  # noqa: I001
 from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, error_box, heading, icon, info_box, muted
 from .bridges import RPM_ICON, BridgesBox, ask_bridge, ask_unmapped, queue_bridge, queue_buttons
 
@@ -340,7 +342,7 @@ class SourceDialog(QDialog):
             return
         if hits:
             self.repo.setText(hits[0])
-            self.repo.setToolTip(_("Other matches: {list}").format(list=", ".join(hits[1:])))
+            self.repo.setToolTip(tip_text(_("Other matches: {list}").format(list=", ".join(hits[1:]))))
 
     def _pick(self):
         d = QFileDialog.getExistingDirectory(self, _("Download into:"), os.path.expanduser(self.folder.text()))
@@ -850,8 +852,8 @@ class WebSourcesPage(Page):
         f = self.found.get(name, {})
         kind = s.get("type", "github")
 
-        def link(url, text=None):
-            return f"<a href='{e(url)}'>{e(text or url)}</a>" if url else ""
+        def link(url, text=None):  # (a source may come from a file of another computer: only web addresses open)
+            return web_link(url, text) if url else ""
 
         rows = []
         if kind == "github":

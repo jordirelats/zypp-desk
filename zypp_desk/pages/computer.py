@@ -33,6 +33,7 @@ from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED, as_icon
 from ..tasks import run_async
 from ..txqueue import Action
+from ..ui import tip_text  # noqa: I001
 from ..ui import CappedLabel, Card, ElidedLabel, LinkButton, PAGE_MARGINS, Page, app_link, button, heading, icon, muted
 from . import computer_facts as facts
 from .drivers import pill
@@ -724,8 +725,8 @@ class ComputerPage(Page):
                 g.addWidget(name, r, 2)
                 if d["driver"]:
                     p = pill(d["driver"], BLUE if d["proprietary"] else GREEN)
-                    p.setToolTip(_("The proprietary driver {driver}.").format(driver=d["driver"]) if d["proprietary"]
-                                 else _("Free driver {driver}, part of the kernel.").format(driver=d["driver"]))
+                    p.setToolTip(tip_text(_("The proprietary driver {driver}.").format(driver=d["driver"]) if d["proprietary"]
+                                 else _("Free driver {driver}, part of the kernel.").format(driver=d["driver"])))
                 else:
                     p = pill(_("no driver"), ORANGE)
                     p.setToolTip(_("No driver is using it."))

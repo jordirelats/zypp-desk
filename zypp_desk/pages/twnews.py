@@ -18,6 +18,7 @@ from .. import question, twnews
 from ..i18n import _, ngettext
 from ..style import GREEN, ORANGE, RED
 from ..tasks import run_async
+from ..ui import open_web  # noqa: I001
 from ..ui import FlowLayout, button, icon, tip_text
 
 GREY = question.GREY
@@ -196,7 +197,7 @@ class _OpenOnClick(QObject):
 
     def eventFilter(self, obj, ev):
         if ev.type() == QEvent.Type.MouseButtonRelease and ev.button() == Qt.MouseButton.LeftButton:
-            QDesktopServices.openUrl(QUrl(self.url))
+            open_web(self.url)
             return True
         return False
 

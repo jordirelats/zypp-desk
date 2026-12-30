@@ -26,6 +26,7 @@ from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, CHOSEN, GREEN, GREEN_FILL, ORANGE, PURPLE, RED, ink, pill_fill, row_hover, row_selected
 from ..tasks import run_async
 from ..txqueue import Action
+from ..ui import open_web  # noqa: I001
 from ..ui import Chip, FlowLayout, PAGE_MARGINS, Page, button, discard, heading, icon, mono, muted, rich_tip
 from .home import Tile
 from .markbar import MarkBar, amp, check_rect, is_checked, paint_check, prepares_line
@@ -1460,7 +1461,7 @@ class AppsPage(Page):
         if src["kind"] in ("zsync", "page"):
             # no GitHub: the place where the publisher puts the files, in the browser
             url = src["url"].rsplit("/", 1)[0] + "/" if src["kind"] == "zsync" else src["url"]
-            if not QDesktopServices.openUrl(QUrl(url)):
+            if not open_web(url):
                 info_box(self, _("Look for a new version"), url)
             return
         path = a["path"]

@@ -45,6 +45,8 @@ from ..tasks import run_async
 from ..txqueue import Action, pkg_ident
 from ..question import ask_change, confirm, show_help
 from ..runner import Step
+from ..ui import open_web  # noqa: I001
+from ..ui import tip_text  # noqa: I001
 from ..ui import Card, button, discard, icon, muted, rich_tip, stop_only_if_it_scrolls
 from .apps import Details
 from .bridges import queue_buttons
@@ -1392,15 +1394,15 @@ class FindRepoDialog(QDialog):
         s = short(r["name"])
         if panel.kind == "obs":
             have = self._repo_with_url(r["url"])
-            self.b_obs_page.setToolTip(
+            self.b_obs_page.setToolTip(tip_text(
                 _("Open the page of {project} in the web browser.").format(project=r["project"])
-                + "\n" + f"https://build.opensuse.org/package/show/{r['project']}/{r['package']}")
+                + "\n" + f"https://build.opensuse.org/package/show/{r['project']}/{r['package']}"))
             if r["trust"] == online.OFFICIAL:
                 self.b_obs_install.setText(_("Prepare the installation of {name}").format(name=s) if s else
                                            _("Prepare its installation"))
-                self.b_obs_install.setToolTip(
+                self.b_obs_install.setToolTip(tip_text(
                     _("Prepares the installation of {name} from your openSUSE repositories.").format(name=r["name"])
-                    + " " + later + "\n" + "\n".join(commands_of([Action("install", r["name"], package=r["name"])])))
+                    + " " + later + "\n" + "\n".join(commands_of([Action("install", r["name"], package=r["name"])]))))
                 self.b_obs_repo.setText(_("Only add the repository"))
                 self.b_obs_repo.setToolTip(_("It is already in your openSUSE repositories: no repository needs to be "
                                              "added."))
@@ -1423,10 +1425,10 @@ class FindRepoDialog(QDialog):
             self.b_obs_install.setText(text + ("…" if personal or not have else ""))
             self.b_obs_install.setToolTip(tip + key + " " + later + "\n" + "\n".join(commands_of(add + install)))
             self.b_obs_repo.setText(_("Only add the repository") + ("" if have else "…"))
-            self.b_obs_repo.setToolTip(
+            self.b_obs_repo.setToolTip(tip_text(
                 _("This repository is already added here.") if have else
                 _("Prepares adding the repository {project}, without installing anything.").format(
-                    project=r["project"]) + key + " " + later + "\n" + "\n".join(commands_of(add)))
+                    project=r["project"]) + key + " " + later + "\n" + "\n".join(commands_of(add))))
         elif panel.kind == "copr":
             have = self._repo_with_url(r["url"])
             alias = have["alias"] if have else self._free_alias(online.copr_alias(r))
@@ -1435,12 +1437,12 @@ class FindRepoDialog(QDialog):
             install = [Action("install", f"{alias}:{r['name']}", package=r["name"])]
             self.b_copr_add.setText(_("Add the repository and install {name}…").format(name=s) if s else
                                     _("Add the repository and install it…"))
-            self.b_copr_add.setToolTip(
+            self.b_copr_add.setToolTip(tip_text(
                 _("Asks first, then prepares adding the COPR repository {project} and installing {name} from "
                   "it.").format(project=r["project"], name=r["name"]) + " " + later + "\n"
-                + "\n".join(commands_of(add + install)))
-            self.b_copr_page.setToolTip(_("Open the page of {project} in the web browser.").format(project=r["project"])
-                                        + "\n" + (r.get("page") or ""))
+                + "\n".join(commands_of(add + install))))
+            self.b_copr_page.setToolTip(tip_text(_("Open the page of {project} in the web browser.").format(
+                project=r["project"]) + "\n" + (r.get("page") or "")))
         elif panel.kind == "vendor" and kind_of(r) == "rpm":
             self.b_web_page.setToolTip(_("Open in the web browser the page where the file was found.") + "\n"
                                        + r["rpm"]["page"])
@@ -1500,17 +1502,17 @@ class FindRepoDialog(QDialog):
                     inst = match[0].get("installation", "system") if match else "system"
                 else:
                     remote, inst = hub["name"], hub.get("installation", "system")
-                self.b_fh_install.setToolTip(
+                self.b_fh_install.setToolTip(tip_text(
                     _("Prepares the installation of the Flatpak app {name} from {remote}.").format(
                         name=r["name"], remote=remote) + " " + later + "\n"
                     + "\n".join(commands_of([Action("flatpak-install", r["app_id"], remote=remote,
-                                                    installation=inst)])))
+                                                    installation=inst)]))))
             else:
                 self.b_fh_install.setToolTip(_("The Flathub remote is not configured here: add it in the Flatpak "
                                                "page first."))
-            self.b_fh_page.setToolTip(_("Remotes other than Flathub have no page there.") if local_remote else
+            self.b_fh_page.setToolTip(tip_text(_("Remotes other than Flathub have no page there.") if local_remote else
                                       _("Open the page of {name} on Flathub in the web browser.").format(name=r["name"])
-                                      + "\n" + f"https://flathub.org/apps/{r['app_id']}")
+                                      + "\n" + f"https://flathub.org/apps/{r['app_id']}"))
 
     @staticmethod
     def _vendor_tip(plan, name):
@@ -2093,11 +2095,11 @@ class FindRepoDialog(QDialog):
     def vendor_page(self):
         r = self.vendor.current()
         if r and kind_of(r) == "flatpak":
-            QDesktopServices.openUrl(QUrl(r["ref"]["page"]))
+            open_web(r["ref"]["page"])
         elif r and kind_of(r) == "rpm":
-            QDesktopServices.openUrl(QUrl(r["rpm"]["page"]))
+            open_web(r["rpm"]["page"])
         elif r:
-            QDesktopServices.openUrl(QUrl(r["repo"]["page"]))
+            open_web(r["repo"]["page"])
 
     def flathub_install(self):
         r = self.flathub.current()
@@ -2126,7 +2128,7 @@ class FindRepoDialog(QDialog):
     def copr_page(self):
         r = self.copr.current()
         if r:
-            QDesktopServices.openUrl(QUrl(r["page"]))
+            open_web(r["page"])
 
     def flathub_page(self):
         r = self.flathub.current()

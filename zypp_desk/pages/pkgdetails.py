@@ -27,6 +27,7 @@ from ..i18n import _, dots, pgettext
 from ..style import BLUE, GREEN, GREY, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action, TxQueue
+from ..ui import tip_text  # noqa: I001
 from ..ui import FlowLayout, button, error_box, focus_chain, heading, icon, info_box, middle_hint, mono, muted, plain
 from .markbar import PREPARES_TEXT, amp, prepares_line
 
@@ -858,9 +859,9 @@ class PackageDetails(QWidget):
             # zypper would download on the other computer: the file would not be here. Not offered there.
             self.b_download.setText(_("Download it…"))
             self.b_download.setEnabled(False)
-            self.b_download.setToolTip(_("Not in a window that looks after another computer: zypper would download "
+            self.b_download.setToolTip(tip_text(_("Not in a window that looks after another computer: zypper would download "
                                          "the file there, not on this one. Open Zypp Desk on {name} to download it "
-                                         "there.").format(name=system.name() or ""))
+                                         "there.").format(name=system.name() or "")))
             return
         if self._dl_busy:
             self.b_download.setText(self._dl_busy)

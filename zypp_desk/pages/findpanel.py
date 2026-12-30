@@ -694,8 +694,8 @@ class FoundDetails(PackageDetails):
     def set_buttons(self, d):
         super().set_buttons(d)
         if d is None and self.flatpak_app and self._flatpak_actions():
-            self.b_keep.setToolTip(_("Takes the change of {name} out of the prepared changes: nothing will be done to "
-                                     "it.").format(name=self.d_name.text() or self.flatpak_app))
+            self.b_keep.setToolTip(tip_text(_("Takes the change of {name} out of the prepared changes: nothing will be done to "
+                                     "it.").format(name=self.d_name.text() or self.flatpak_app)))
             self.b_keep.setVisible(True)
             self._compact()
 

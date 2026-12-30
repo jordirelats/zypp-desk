@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFrame, QHBoxLayout, Q
 from .. import APP_ID, APP_NAME, VERSION
 from ..i18n import _
 from ..style import GREEN
+from ..ui import open_web  # noqa: I001
 from ..ui import Card, PAGE_MARGINS, Page, RoomSplitter, button, heading, icon, muted
 
 HELP_DIR = Path(__file__).resolve().parent.parent / "help"
@@ -89,8 +90,8 @@ class _Browser(QTextBrowser):
             key = s[5:]
             if key in self.page.ctx.pages:
                 self.page.ctx.go(key)
-        elif url.scheme() in ("http", "https"):
-            QDesktopServices.openUrl(url)
+        else:
+            open_web(url)  # (only http and https)
 
 
 class HelpPage(Page):
