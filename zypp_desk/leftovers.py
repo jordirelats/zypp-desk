@@ -10,6 +10,7 @@ import os
 from . import flatpak, host
 from .txqueue import FLATPAK_ID_RE
 
+OF_FLATPAK = ("cache", "config", "data")  # what flatpak makes there when an app starts
 WORTH = 5 * 1024 * 1024  # bytes: less than this is not worth a word
 
 
@@ -46,11 +47,13 @@ def size_of(path):
 
 
 def _mine(app_id, base):
-    """The folder of an ID, when it is a folder of its own in base (never a link, never anything outside it)."""
+    """The folder of an ID, when it is a folder of its own in base (never a link, never anything outside it) that flatpak
+    made. Other programs make some too, for browsers that were never there: a password manager, or the desktop, leaves in
+    each what the browser needs to talk to it. Those are theirs, and in use."""
     path = os.path.join(base, app_id)
     if not FLATPAK_ID_RE.fullmatch(app_id) or os.path.islink(path) or not os.path.isdir(path):
         return None
-    return path
+    return path if all(os.path.isdir(os.path.join(path, d)) for d in OF_FLATPAK) else None
 
 
 def find(base=None):
