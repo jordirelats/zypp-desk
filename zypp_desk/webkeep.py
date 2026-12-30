@@ -187,6 +187,13 @@ def places(settings=None):
     return [f for f in dict.fromkeys(out) if isinstance(f, str) and f]
 
 
+def _keepable(row):
+    """Whether root would take this file: its header has a SHA-256 of its own (a package made by an rpm from before 4.14,
+    of 2017, has only SHA-1 and MD5, which do not tell one file from another made to look like it). Such a program is
+    simply not in the repository, as before 2.5.1; an update still keeps it (retired.py)."""
+    return bool(re.fullmatch(r"[0-9a-f]{64}", row[1][:64]))
+
+
 def _forget_old(there, good):
     """The folder of before, once zypper no longer reads it: its files were other names of the ones you keep (hard
     links) or copies, and what was installed is in the protected repository now."""
@@ -220,7 +227,7 @@ def pending(settings=None):
         good = {r[0] for r in mine.values() if r and r[:2] in there}
         todo = {}
         for p, r in found.items():
-            if r and r[:2] in there and r[0] not in good:
+            if r and r[:2] in there and r[0] not in good and _keepable(r):
                 todo.setdefault(r[0], p)
         if not _old(have) and os.path.isdir(old_folder()):
             _forget_old(there, good)
@@ -273,6 +280,8 @@ def steps(files=None, actions=None):
         return []
     have = dirs()
     paths = list(dict.fromkeys(path for path, _where in files)) if files is not None else list(_todo)
+    if files is not None:  # (not the ones root would refuse: see _keepable)
+        paths = [p for p in paths if (row := _read(p)) is None or _keepable(row)]
     alias, on = _ours(have)
     old = _old(have)
     if files is not None and not paths:

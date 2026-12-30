@@ -1553,22 +1553,35 @@ def package_row(path, checked):
     """(name, the SHA-256 of its header, the name its file has in the repository) of a package file, or None.
     checked: only when every digest of the file is right and its header carries the SHA-256 of its contents. The
     header's own SHA-256 then stands for the whole file: a file with the header of the installed package and other
-    contents does not pass. Not checked (a file that is in the repository already, which was): only what it says."""
-    if checked and _rpm_says([RPMKEYS, "--checksig", "--nosignature", "--", path]) is None:
+    contents does not pass. Not checked (a file that is in the repository already, which was): only what it says.
+    A package made by an rpm from before 4.14 (2017) has no such digests (only SHA-1 and MD5) and is never kept."""
+    if checked and not sound(_rpm_says([RPMKEYS, "--checksig", "--nosignature", "-v", "--", path])):
         return None
     out = _rpm_says([RPM, "-qp", "--nosignature", *([] if checked else ["--nodigest"]), "--qf",
-                     "%{NAME}\\n%{SHA256HEADER}\\n%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm\\n[%{PAYLOADDIGEST}]\\n"
-                     "%{PAYLOADDIGESTALGO}\\n", "--", path])
+                     "%{NAME}\\n%{SHA256HEADER}\\n%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm\\n", "--", path])
     row = (out or "").split("\n")
-    if len(row) != 6 or row[5]:
+    if len(row) != 4 or row[3]:
         return None
-    name, sha, file_name, payload, algo = row[:5]
+    name, sha, file_name = row[:3]
     if not (AUTO_NAME_RE.fullmatch(name) and SHA256_RE.fullmatch(sha) and WEB_FILE_RE.fullmatch(file_name)
             and file_name.startswith(name + "-")):
         return None
-    if checked and not (algo == "8" and SHA256_RE.fullmatch(payload)):  # 8: SHA-256
-        return None
     return name, sha, file_name
+
+
+STRONG = r"SHA(256|384|512|3-256|3-512)"
+HEADER_OK = re.compile(rf" *Header {STRONG} digest: OK")
+PAYLOAD_OK = re.compile(rf" *Payload {STRONG}( ALT)? digest: OK")  # (the digest of the contents is a tag of the header)
+
+
+def sound(said):
+    """Whether 'rpmkeys --checksig --nosignature -v' (in the C locale) says that every digest of the file is right, and
+    that among them there are a strong one of the header and a strong one of the contents. Whatever else it says,
+    or says in other words, is a no."""
+    lines = (said or "").split("\n")[1:]  # (the first line is the file's name)
+    verdicts = [ln for ln in lines if ln.strip()]
+    return bool(verdicts) and all(ln.endswith(": OK") for ln in verdicts) \
+        and any(HEADER_OK.fullmatch(ln) for ln in verdicts) and any(PAYLOAD_OK.fullmatch(ln) for ln in verdicts)
 
 
 def installed_headers(names):

@@ -1062,6 +1062,23 @@ class WebKeep(unittest.TestCase):
         self.assertIsNone(H.package_row(text, True))
         self.assertIsNone(H.package_row(text, False))
 
+    def test_what_rpm_must_say_of_the_digests(self):
+        name = "/x/a-1-1.noarch.rpm:\n"
+        self.assertTrue(H.sound(name + "    Header SHA256 digest: OK\n    Payload SHA256 digest: OK\n"))
+        self.assertTrue(H.sound(name + "    Header SHA256 digest: OK\n    Header SHA1 digest: OK\n"
+                                       "    Payload SHA256 digest: OK\n    MD5 digest: OK\n"))
+        self.assertTrue(H.sound(name + "    Header SHA3-256 digest: OK\n    Payload SHA512 ALT digest: OK\n"))
+        for said in (None, "", name,
+                     name + "    Header SHA1 digest: OK\n    MD5 digest: OK\n",  # a package from before rpm 4.14
+                     name + "    Header SHA256 digest: OK\n    MD5 digest: OK\n",  # nothing strong on the contents
+                     name + "    Header SHA1 digest: OK\n    Payload SHA256 digest: OK\n",
+                     name + "    Header SHA256 digest: OK\n    Payload SHA256 digest: BAD (Expected a Got b)\n",
+                     name + "    Header SHA256 digest: OK\n    Payload SHA256 digest: OK\n    MD5 digest: BAD\n",
+                     name + "    Header SHA256 digest: OK\n    Payload SHA256 digest: OK\n    something new\n",
+                     name + "    Header SHA256 digest: NOTFOUND\n    Payload SHA256 digest: OK\n",
+                     name + "    x Header SHA256 digest: OK\n    Payload SHA256 digest: OK x: OK\n"):
+            self.assertFalse(H.sound(said), said)
+
     def test_a_changed_file_is_not_the_package(self):
         """The header of the installed package with other contents, or with one bit changed anywhere: refused."""
         with open(self.a1, "rb") as f:
