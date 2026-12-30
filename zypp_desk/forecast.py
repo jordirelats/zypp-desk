@@ -81,7 +81,7 @@ def figures(kind, names=(), args=(), settings=None, locks=None, clean=True, more
         look.start()
     try:
         cmd = ["python3", "-I", THERE] if host.is_remote() else [sys.executable, "-I", os.path.abspath(__file__)]
-        r = host.run(cmd, input=json.dumps(ask), text=True, capture_output=True, timeout=TIMEOUT_S)
+        r = host.run(cmd, input=json.dumps(ask), text=True, errors="replace", capture_output=True, timeout=TIMEOUT_S)
         out = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
     except (OSError, ValueError, subprocess.SubprocessError):
         return None

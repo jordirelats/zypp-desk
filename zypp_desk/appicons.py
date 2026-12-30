@@ -50,7 +50,7 @@ def user_home():
     home = _homes.get(dest)
     if home is None:
         try:
-            p = host.run(["printenv", "HOME"], capture_output=True, text=True, timeout=60)
+            p = host.run(["printenv", "HOME"], capture_output=True, text=True, errors="replace", timeout=60)
         except (OSError, subprocess.SubprocessError):
             return ""
         home = p.stdout.strip()
@@ -404,7 +404,7 @@ def desktop_icons(names):
     found are copied here."""
     if not names:
         return {}
-    p = host.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{FILENAMES}\n]", *names], capture_output=True, text=True,
+    p = host.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{FILENAMES}\n]", *names], capture_output=True, text=True, errors="replace",
                  env=ENV_C)
     files = {}
     for line in p.stdout.splitlines():

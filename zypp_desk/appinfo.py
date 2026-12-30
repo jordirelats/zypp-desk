@@ -166,7 +166,7 @@ def _read_apart(langs):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     try:
         p = subprocess.run([sys.executable or "python3", "-I", "-c", _CHILD, root, json.dumps(langs)],
-                           capture_output=True, text=True, timeout=300)
+                           capture_output=True, text=True, errors="replace", timeout=300)
         got = json.loads(p.stdout) if p.returncode == 0 else None
     except (OSError, ValueError, subprocess.SubprocessError):
         got = None

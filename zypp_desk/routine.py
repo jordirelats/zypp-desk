@@ -599,7 +599,7 @@ def machine_facts():
     facts = dict(flatpak_apps=[], firmware=bool(host.which("fwupdmgr")), free=None, system=distro.kind())
     if host.which("flatpak"):
         try:
-            p = host.run(["flatpak", "list", "--app", "--columns=name"], capture_output=True, text=True,
+            p = host.run(["flatpak", "list", "--app", "--columns=name"], capture_output=True, text=True, errors="replace",
                          timeout=30)
             facts["flatpak_apps"] = [x.strip() for x in p.stdout.splitlines() if x.strip()]
         except (OSError, subprocess.SubprocessError):

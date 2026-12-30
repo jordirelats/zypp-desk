@@ -106,7 +106,7 @@ def discover(timeout=4):
     found = {}
     for service in ("_ssh._tcp", "_sftp-ssh._tcp", "_workstation._tcp"):
         try:
-            p = subprocess.run([exe, "-t", "-r", "-p", service], capture_output=True, text=True,
+            p = subprocess.run([exe, "-t", "-r", "-p", service], capture_output=True, text=True, errors="replace",
                                timeout=timeout, stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired):
             continue
@@ -144,11 +144,11 @@ def scan_host(address, port=None, timeout=6):
     out = {"raw": "", "fingerprints": []}
     try:
         scan = subprocess.run(["ssh-keyscan", "-T", str(timeout), *_port_opts(port), "--", address],
-                              capture_output=True, text=True, timeout=timeout + 4, stdin=subprocess.DEVNULL)
+                              capture_output=True, text=True, errors="replace", timeout=timeout + 4, stdin=subprocess.DEVNULL)
         raw = "".join(line + "\n" for line in scan.stdout.splitlines() if line and not line.startswith("#"))
         if not raw:
             return out
-        fp = subprocess.run(["ssh-keygen", "-l", "-f", "-"], input=raw, capture_output=True, text=True, timeout=10)
+        fp = subprocess.run(["ssh-keygen", "-l", "-f", "-"], input=raw, capture_output=True, text=True, errors="replace", timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return out
     prints = []
@@ -205,7 +205,7 @@ def probe(user, address, port=None, timeout=12):
             "-o", "StrictHostKeyChecking=yes", *_port_opts(port)]
     try:
         p = subprocess.run(["ssh", *opts, "-T", dest_of(user, address), "--", _PROBE], capture_output=True,
-                           text=True, timeout=timeout + 20, stdin=subprocess.DEVNULL)
+                           text=True, errors="replace", timeout=timeout + 20, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         res.update(state="unreachable")
         return res
@@ -273,7 +273,7 @@ def make_key():
         raise FileExistsError(str(key))
     comment = f"{os.environ.get('USER') or 'user'}@{this_computer() or 'computer'} (Zypp Desk)"
     p = subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", comment, "-f", str(key)],
-                       capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+                       capture_output=True, text=True, errors="replace", timeout=60, stdin=subprocess.DEVNULL)
     if p.returncode != 0:
         raise OSError(p.stderr.strip() or f"ssh-keygen: {p.returncode}")
     return d / "id_ed25519.pub"
@@ -310,7 +310,7 @@ def copy_key(user, address, port=None):
         return False, "no askpass"
     env = dict(os.environ, SSH_ASKPASS=ask, SSH_ASKPASS_REQUIRE="force")
     try:
-        p = subprocess.run(copy_key_command(user, address, port, pub), capture_output=True, text=True,
+        p = subprocess.run(copy_key_command(user, address, port, pub), capture_output=True, text=True, errors="replace",
                            timeout=300, env=env, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, str(e)

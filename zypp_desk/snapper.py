@@ -1002,7 +1002,7 @@ def files_outside(names, folders):
     if not names or not folders:
         return {}
     p = host.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{FILENAMES}\t%{FILEMODES:perms}\n]", "--", *names],
-                 capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL,
+                 capture_output=True, text=True, errors="replace", env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL,
                  timeout=300)
     out = {}
     for line in p.stdout.splitlines():

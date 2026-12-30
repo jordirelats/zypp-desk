@@ -30,7 +30,7 @@ def available():
 
 
 def _run(args, timeout=120, env=None):
-    return host.run(["flatpak", *args], capture_output=True, text=True, env=env or ENV, timeout=timeout)
+    return host.run(["flatpak", *args], capture_output=True, text=True, errors="replace", env=env or ENV, timeout=timeout)
 
 
 class FlatpakError(Exception):

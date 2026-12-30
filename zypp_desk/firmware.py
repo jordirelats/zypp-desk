@@ -23,7 +23,7 @@ def available():
 
 def _json(args, timeout=90):
     env = dict(os.environ, LC_ALL="C.UTF-8", LANG="C.UTF-8")
-    p = host.run([FWUPDMGR, *args, "--json", "--no-unreported-check"], capture_output=True, text=True,
+    p = host.run([FWUPDMGR, *args, "--json", "--no-unreported-check"], capture_output=True, text=True, errors="replace",
                  timeout=timeout, env=env, stdin=subprocess.DEVNULL)
     text = p.stdout.strip()
     if not text:

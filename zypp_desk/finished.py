@@ -593,7 +593,7 @@ def openable(names, flatpaks=()):
     import subprocess
     for n in list(names)[:6]:
         try:
-            files = subprocess.run(["rpm", "-ql", "--", n], capture_output=True, text=True, timeout=20,
+            files = subprocess.run(["rpm", "-ql", "--", n], capture_output=True, text=True, errors="replace", timeout=20,
                                    env=dict(os.environ, LC_ALL="C")).stdout.split()
         except (OSError, subprocess.SubprocessError):
             continue

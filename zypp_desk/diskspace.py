@@ -222,7 +222,7 @@ def package_cache(planned=(), root=PKG_CACHE):
 
 def _rpm(args, timeout=60):
     try:
-        p = host.run(["rpm", *args], capture_output=True, text=True, timeout=timeout,
+        p = host.run(["rpm", *args], capture_output=True, text=True, errors="replace", timeout=timeout,
                      env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return ""

@@ -324,7 +324,7 @@ def requested_locales(path=REQUESTED_LOCALES):
 
 def _rpm_names(*args):
     try:
-        p = host.run(["rpm", *args], capture_output=True, text=True, env=backend.ENV_C, timeout=300)
+        p = host.run(["rpm", *args], capture_output=True, text=True, errors="replace", env=backend.ENV_C, timeout=300)
     except (OSError, subprocess.SubprocessError):
         return set()
     return {x.strip() for x in p.stdout.splitlines() if x.strip() and " " not in x.strip()}
@@ -430,7 +430,7 @@ def _app_titles(names):
         return {}
     try:
         p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *files], capture_output=True,
-                     text=True, env=backend.ENV_C, timeout=120)
+                     text=True, errors="replace", env=backend.ENV_C, timeout=120)
     except (OSError, subprocess.SubprocessError):
         return {}
     owners = p.stdout.splitlines()
@@ -472,7 +472,7 @@ def _package_signers(exported, inst_repo, by_name):
         return {}
     try:
         p = host.run(["rpm", "-q", "--qf", "%{NAME}|%{RSAHEADER:pgpsig}|%{DSAHEADER:pgpsig}\n", "--",
-                      *sorted(names)], capture_output=True, text=True, env=backend.ENV_C, timeout=300)
+                      *sorted(names)], capture_output=True, text=True, errors="replace", env=backend.ENV_C, timeout=300)
     except (OSError, subprocess.SubprocessError):
         return {}
     out = {}

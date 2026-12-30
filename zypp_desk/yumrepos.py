@@ -129,7 +129,7 @@ def _my_uid():
     dest = host.target()["dest"]
     if dest not in _uid:
         try:
-            p = host.run(["id", "-u"], capture_output=True, text=True, timeout=30)
+            p = host.run(["id", "-u"], capture_output=True, text=True, errors="replace", timeout=30)
         except (OSError, subprocess.SubprocessError):
             return None
         if p.returncode != 0 or not p.stdout.strip().isdigit():
@@ -314,7 +314,7 @@ def _owners(files):
     if not files:
         return {}
     try:
-        p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *files], capture_output=True, text=True,
+        p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *files], capture_output=True, text=True, errors="replace",
                      env=ENV_C, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return {}
@@ -335,7 +335,7 @@ def program_of(package):
     """(name, icon) of the program a package installs, from its .desktop file (ChatGPT for chatgpt), or
     (package, '') when it has none."""
     try:
-        p = host.run(["rpm", "-q", "--qf", "[%{FILENAMES}\n]", "--", package], capture_output=True, text=True,
+        p = host.run(["rpm", "-q", "--qf", "[%{FILENAMES}\n]", "--", package], capture_output=True, text=True, errors="replace",
                      env=ENV_C, timeout=60)
     except (OSError, subprocess.SubprocessError):
         return package, ""

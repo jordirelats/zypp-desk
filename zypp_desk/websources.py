@@ -152,7 +152,7 @@ def origin_text(source):
 
 def installed_version(package):
     p = subprocess.run(["rpm", "-q", "--qf", "%{VERSION}-%{RELEASE}\n", "--", package], capture_output=True,
-                       text=True, env=ENV_C)
+                       text=True, errors="replace", env=ENV_C)
     lines = p.stdout.split()
     return lines[-1] if p.returncode == 0 and lines else None
 
@@ -163,7 +163,12 @@ def guess_pattern(package, filename=None):
         m = re.match(rf"^{re.escape(package)}-[\d.]+(-\d+)?(.*)$", filename)
         if m:
             return rf"^{re.escape(package)}-.*{re.escape(m.group(2))}$"
-    return rf"^{re.escape(package)}-.*\.x86_64.*\.rpm$"
+    from . import host
+    try:
+        arch = host.machine() or "x86_64"  # (of the computer the window looks after)
+    except OSError:
+        arch = "x86_64"
+    return rf"^{re.escape(package)}-.*\.{re.escape(arch)}.*\.rpm$"
 
 
 _FLAGS_GROUP = re.compile(r"\(\?[aiLmsux]+\)")

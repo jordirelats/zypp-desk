@@ -77,7 +77,7 @@ def forget_error():
 # ------------------------------------------------------------------ what the report says
 def _versions_of(names, run):
     try:
-        r = run(["rpm", "-q", "--qf", "%{NAME} %{VERSION}\n", *names], capture_output=True, text=True, timeout=6)
+        r = run(["rpm", "-q", "--qf", "%{NAME} %{VERSION}\n", *names], capture_output=True, text=True, errors="replace", timeout=6)
         found = (line.split(" ") for line in r.stdout.splitlines())
         return {f[0]: f[1] for f in found if len(f) == 2 and f[0] in names}
     except Exception:  # no rpm, no answer: the report goes without them

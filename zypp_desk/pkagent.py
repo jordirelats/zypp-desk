@@ -42,7 +42,7 @@ SESSION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 def _run(argv, timeout=5):
     try:
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
+        r = subprocess.run(argv, capture_output=True, text=True, errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
                            env=dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE=""))
     except (OSError, subprocess.SubprocessError):
         return None

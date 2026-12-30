@@ -1052,7 +1052,7 @@ def _from_record(noted, places, langs, copies, used):
 def folder_size(folder):
     """Bytes the folder takes on the disk (du), or None."""
     try:
-        p = subprocess.run(["du", "-s", "-B1", "-x", "--", str(folder)], capture_output=True, text=True,
+        p = subprocess.run(["du", "-s", "-B1", "-x", "--", str(folder)], capture_output=True, text=True, errors="replace",
                            env=ENV_C, timeout=600)
     except (OSError, subprocess.SubprocessError):
         return None
@@ -1191,7 +1191,7 @@ def there_by(before, after, started, ended):
         for i in range(0, len(ask), 200):
             chunk = ask[i:i + 200]
             try:
-                p = subprocess.run(["stat", "--printf", "%W\\n", "--", *chunk], capture_output=True, text=True, env=ENV_C,
+                p = subprocess.run(["stat", "--printf", "%W\\n", "--", *chunk], capture_output=True, text=True, errors="replace", env=ENV_C,
                                    timeout=60)
             except (OSError, subprocess.SubprocessError):
                 break
@@ -1564,7 +1564,7 @@ def after_trash(paths, places, which=shutil.which):
 def gio_trash(path):
     """Move one path to the trash with gio, as the user. Returns None, or the error."""
     try:
-        r = subprocess.run(["gio", "trash", "--", str(path)], capture_output=True, text=True, timeout=600)
+        r = subprocess.run(["gio", "trash", "--", str(path)], capture_output=True, text=True, errors="replace", timeout=600)
     except (OSError, subprocess.SubprocessError) as e:
         return str(e)
     return None if r.returncode == 0 else (r.stderr.strip() or f"gio trash: {r.returncode}")

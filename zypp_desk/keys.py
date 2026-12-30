@@ -251,7 +251,7 @@ def matches_id(key, kid):
 def _rpm_keys():
     """[(nvr, version, release, installtime, packager, armored text)] from rpm's keyring."""
     fmt = _SEP + r"%{NAME}-%{VERSION}-%{RELEASE}\t%{VERSION}\t%{RELEASE}\t%{INSTALLTIME}\t%{PACKAGER}\n%{DESCRIPTION}\n"
-    p = host.run(["rpm", "-qa", "gpg-pubkey", "--qf", fmt], capture_output=True, text=True, env=ENV_C,
+    p = host.run(["rpm", "-qa", "gpg-pubkey", "--qf", fmt], capture_output=True, text=True, errors="replace", env=ENV_C,
                  timeout=120)
     out = []
     for chunk in p.stdout.split(_SEP)[1:]:
@@ -265,7 +265,7 @@ def _rpm_keys():
         return out
     # rpm 6 can keep its keys in files instead of the database: 'rpmkeys --export' gives them all
     try:
-        p = host.run(["rpmkeys", "--export"], capture_output=True, text=True, env=ENV_C, timeout=120)
+        p = host.run(["rpmkeys", "--export"], capture_output=True, text=True, errors="replace", env=ENV_C, timeout=120)
     except OSError:
         return []
     if p.returncode != 0:
@@ -322,7 +322,7 @@ def _signature_ids(text):
 def package_signers():
     """Counter {key ID: number of installed packages it signed}, or None when rpm cannot tell."""
     try:
-        tags = set(host.run(["rpm", "--querytags"], capture_output=True, text=True, env=ENV_C,
+        tags = set(host.run(["rpm", "--querytags"], capture_output=True, text=True, errors="replace", env=ENV_C,
                             timeout=60).stdout.split())
     except (OSError, subprocess.SubprocessError):
         tags = set()
@@ -333,7 +333,7 @@ def package_signers():
     formats.append("".join(parts) + r"\n")
     for fmt in formats:
         try:
-            p = host.run(["rpm", "-qa", "--qf", fmt], capture_output=True, text=True, env=ENV_C, timeout=300)
+            p = host.run(["rpm", "-qa", "--qf", fmt], capture_output=True, text=True, errors="replace", env=ENV_C, timeout=300)
         except (OSError, subprocess.SubprocessError):
             return None
         if p.returncode != 0 or "incorrect format" in p.stderr or not p.stdout.strip():
@@ -402,7 +402,7 @@ def vendor_keyring():
         files = []
     if not files:
         return {}
-    p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *files], capture_output=True, text=True,
+    p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", "--", *files], capture_output=True, text=True, errors="replace",
                  env=ENV_C, timeout=60)
     owners = p.stdout.splitlines()
     got = host.read_many(files)
@@ -643,7 +643,7 @@ def installed_keys():
 
 
 def rpm_major():
-    p = host.run(["rpm", "--version"], capture_output=True, text=True, env=ENV_C, timeout=30)
+    p = host.run(["rpm", "--version"], capture_output=True, text=True, errors="replace", env=ENV_C, timeout=30)
     m = re.search(r"(\d+)\.", p.stdout)
     return int(m.group(1)) if m else 4
 

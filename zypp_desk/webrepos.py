@@ -355,7 +355,7 @@ def _package_url(term):
     repository (zypper's own cache, read with python3-solv like the health review; one such reader at a time).
     openSUSE's repositories are read first, and only they give OPENSUSE; another repository gives REPOSITORY.
     (None, None, "") when there is none. Both are asked of the computer the window looks after (host.py)."""
-    p = host.run(["rpm", "-q", "--qf", "%{URL}", "--", term], capture_output=True, text=True, env=ENV_C, timeout=30)
+    p = host.run(["rpm", "-q", "--qf", "%{URL}", "--", term], capture_output=True, text=True, errors="replace", env=ENV_C, timeout=30)
     if p.returncode == 0 and p.stdout.startswith("http"):
         return p.stdout.strip(), INSTALLED, ""
     from . import health

@@ -52,7 +52,7 @@ def timer_state():
         return None
     p = host.run(["systemctl", "show", "--timestamp=unix",
                   "--property=LoadState,UnitFileState,ActiveState,LastTriggerUSec", "--", TIMER],
-                 capture_output=True, text=True, timeout=15, env=dict(os.environ, LC_ALL="C"),
+                 capture_output=True, text=True, errors="replace", timeout=15, env=dict(os.environ, LC_ALL="C"),
                  stdin=subprocess.DEVNULL)
     d = dict(line.split("=", 1) for line in p.stdout.splitlines() if "=" in line)
     last = d.get("LastTriggerUSec", "")

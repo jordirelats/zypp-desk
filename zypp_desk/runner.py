@@ -115,7 +115,7 @@ def upload_files(paths, expected=None):
     """Copy files of this computer to ~/.cache/zypp-desk/uploads/<their hash>/ on the other one (readable only by
     you there; the helper copies them again as root). ({path here: path there}, {path there: its SHA-256}).
     expected: {path: SHA-256} of the files that were checked before (expected_files)."""
-    home = host.run(["sh", "-c", 'printf %s "$HOME"'], capture_output=True, text=True, timeout=60).stdout.strip()
+    home = host.run(["sh", "-c", 'printf %s "$HOME"'], capture_output=True, text=True, errors="replace", timeout=60).stdout.strip()
     if not home.startswith("/"):
         raise OSError(_("The home folder on {computer} could not be found.").format(computer=host.name()))
     mapping, hashes = {}, {}
@@ -214,7 +214,7 @@ def files_there(args, expected=None):
         if trust.root_safe(host.realpath(there), lstat=lambda p: host.stat(p, follow_symlinks=False)):
             continue
         r = host.run(["sh", "-c", 'test -f "$1" && sha256sum -- "$1"', "sh", there], capture_output=True,
-                     text=True, timeout=3600)
+                     text=True, errors="replace", timeout=3600)
         digest = (r.stdout or "").split()[:1] if r.returncode == 0 else []
         if digest and re.fullmatch(r"[0-9a-f]{64}", digest[0]):
             if expected and a in expected and expected[a] != digest[0]:
@@ -241,7 +241,7 @@ def rpm_major():
         import re
         import subprocess
         try:  # the rpm of the computer this window looks after (host.py)
-            out = host.run(["rpm", "--version"], capture_output=True, text=True, timeout=10).stdout
+            out = host.run(["rpm", "--version"], capture_output=True, text=True, errors="replace", timeout=10).stdout
             m = re.search(r"(\d+)\.", out)
             _RPM_MAJOR = int(m.group(1)) if m else 4
         except (OSError, subprocess.SubprocessError):

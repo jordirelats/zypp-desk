@@ -175,14 +175,14 @@ def _owners(files):
     """.desktop file → (package, version-release): two rpm calls that cannot get out of step."""
     if not files:
         return {}
-    p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", *map(str, files)], capture_output=True, text=True,
+    p = host.run(["rpm", "-qf", "--qf", "%{NAME}\n", *map(str, files)], capture_output=True, text=True, errors="replace",
                  env=backend.ENV_C)
     # one name per line; "file … is not owned by any package" lines have spaces
     names = sorted({n.strip() for n in p.stdout.splitlines() if n.strip() and " " not in n.strip()})
     if not names:
         return {}
     p = host.run(["rpm", "-q", "--qf", "[%{=NAME}\t%{=VERSION}-%{=RELEASE}\t%{FILENAMES}\n]", *names],
-                 capture_output=True, text=True, env=backend.ENV_C)
+                 capture_output=True, text=True, errors="replace", env=backend.ENV_C)
     wanted = {str(f) for f in files}
     out = {}
     for line in p.stdout.splitlines():
@@ -548,7 +548,7 @@ def catalogue():
 
 def installed_names():
     """Installed RPM package names and installed Flatpak app IDs, to mark the catalogue."""
-    p = host.run(["rpm", "-qa", "--qf", "%{NAME}\n"], capture_output=True, text=True, env=backend.ENV_C)
+    p = host.run(["rpm", "-qa", "--qf", "%{NAME}\n"], capture_output=True, text=True, errors="replace", env=backend.ENV_C)
     rpms = set(p.stdout.split())
     fps = {a["application"] for a in flatpak.installed()} if flatpak.available() else set()
     return rpms, fps

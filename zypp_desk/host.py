@@ -265,7 +265,7 @@ def which(prog):
         return None
     p = subprocess.run(["ssh", *ssh_options(), "-T", _TARGET["dest"], "--",
                         f"command -v {shlex.quote(str(prog))} || true"],
-                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=60)
     _note_answer(p.returncode, p.stderr)
     found = p.stdout.strip().splitlines()[-1] if p.returncode == 0 and p.stdout.strip() else None
     if p.returncode == 255:

@@ -143,7 +143,7 @@ def _installed(names):
     names = sorted(n for n in set(names) if RPM_NAME_RE.fullmatch(n))
     if not names:
         return set()
-    p = host.run(["rpm", "-q", "--qf", "%{NAME}\n", "--", *names], capture_output=True, text=True, env=ENV_C)
+    p = host.run(["rpm", "-q", "--qf", "%{NAME}\n", "--", *names], capture_output=True, text=True, errors="replace", env=ENV_C)
     return {ln.strip() for ln in p.stdout.splitlines() if ln.strip() in names}
 
 

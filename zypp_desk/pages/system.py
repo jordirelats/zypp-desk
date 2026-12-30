@@ -257,7 +257,7 @@ def kernel_plan():
     kernel (devel, modules) go with it and are not in the size."""
     rule = (zyppconf.read_effective().get("multiversion.kernels") or {}).get("value") or ""
     p = host.run(["rpm", "-q", "--qf", "%{VERSION}-%{RELEASE} %{SIZE}[ %{PROVIDENAME}=%{PROVIDEVERSION}]\n",
-                  "kernel-default"], capture_output=True, text=True, timeout=60, env=backend.ENV_C,
+                  "kernel-default"], capture_output=True, text=True, errors="replace", timeout=60, env=backend.ENV_C,
                  stdin=subprocess.DEVNULL)
     if p.returncode != 0:
         return None
@@ -304,7 +304,7 @@ def _du_there(path):
     out what it cannot read, as os.walk's onerror)."""
     try:
         p = host.run(["find", path, "!", "-type", "d", "!", "-xtype", "d", "-printf", "%b\n"], capture_output=True,
-                     text=True, timeout=120, env=backend.ENV_C)
+                     text=True, errors="replace", timeout=120, env=backend.ENV_C)
     except (OSError, subprocess.SubprocessError):
         return 0
     return sum(int(x) * 512 for x in p.stdout.split() if x.isdigit())
@@ -952,7 +952,7 @@ def rpm_opener():
 
 def set_rpm_opener():
     """Make Zypp Desk open .rpm files, for this user only (xdg-mime writes ~/.config/mimeapps.list)."""
-    p = subprocess.run(["xdg-mime", "default", DESKTOP_ID, RPM_MIME], capture_output=True, text=True, timeout=60,
+    p = subprocess.run(["xdg-mime", "default", DESKTOP_ID, RPM_MIME], capture_output=True, text=True, errors="replace", timeout=60,
                        stdin=subprocess.DEVNULL)
     if p.returncode != 0:
         raise RuntimeError((p.stderr or p.stdout).strip() or _("xdg-mime ended with exit code {code}.").format(

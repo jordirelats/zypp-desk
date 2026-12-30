@@ -395,7 +395,7 @@ def detect_virt():
     if not exe:
         return ""
     try:
-        p = host.run([exe], capture_output=True, text=True, env=ENV_C, timeout=10)
+        p = host.run([exe], capture_output=True, text=True, errors="replace", env=ENV_C, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return ""
     return p.stdout.strip()

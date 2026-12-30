@@ -22,7 +22,7 @@ AUTO_INSTALLED = "/var/lib/zypp/AutoInstalled"
 
 
 def _rpm(*args):
-    p = host.run(["rpm", *args], capture_output=True, text=True, env=ENV, timeout=120)
+    p = host.run(["rpm", *args], capture_output=True, text=True, errors="replace", env=ENV, timeout=120)
     return [line.strip() for line in p.stdout.splitlines() if line.strip()]
 
 

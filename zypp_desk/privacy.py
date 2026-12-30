@@ -32,7 +32,7 @@ def _ssh_settings(dest, port):
         found = {}
         try:
             r = subprocess.run(["ssh", "-G", *(["-p", str(port)] if port else []), "--", dest], capture_output=True,
-                               text=True, timeout=5, stdin=subprocess.DEVNULL)
+                               text=True, errors="replace", timeout=5, stdin=subprocess.DEVNULL)
             for line in r.stdout.splitlines() if r.returncode == 0 else ():
                 key, _sep, value = line.partition(" ")
                 if key in ("user", "hostname", "hostkeyalias") and value:

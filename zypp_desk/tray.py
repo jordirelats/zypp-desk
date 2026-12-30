@@ -429,7 +429,7 @@ def refresh_now():
     before = backend.repos_refreshed_at()
     try:
         # never a pkexec found earlier in PATH; no agent is needed: the action never asks for a password
-        p = subprocess.run(["/usr/bin/pkexec", "--disable-internal-agent", prog], capture_output=True, text=True,
+        p = subprocess.run(["/usr/bin/pkexec", "--disable-internal-agent", prog], capture_output=True, text=True, errors="replace",
                            stdin=subprocess.DEVNULL, timeout=CHECK_TIMEOUT_S,
                            env=dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE="C"))
     except subprocess.TimeoutExpired:

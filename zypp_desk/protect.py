@@ -65,7 +65,7 @@ def masked_flatpaks():
     """The patterns masked in the system installation (`flatpak mask`) of the computer this window looks after, or
     an empty set."""
     try:
-        p = host.run(["flatpak", "mask", "--system"], capture_output=True, text=True, timeout=20)
+        p = host.run(["flatpak", "mask", "--system"], capture_output=True, text=True, errors="replace", timeout=20)
     except (OSError, subprocess.SubprocessError):
         return set()
     return {line.strip() for line in p.stdout.splitlines()[1:] if line.strip()}

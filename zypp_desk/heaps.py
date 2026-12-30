@@ -75,7 +75,7 @@ def installed_info(names):
         return {}
     try:
         p = host.run(["rpm", "-q", "--qf", "%{NAME}\t%{SIZE}\t%{SOURCERPM}\n", "--", *names],
-                     capture_output=True, text=True, timeout=300, env=dict(os.environ, LC_ALL="C"),
+                     capture_output=True, text=True, errors="replace", timeout=300, env=dict(os.environ, LC_ALL="C"),
                      stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return {}

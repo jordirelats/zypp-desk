@@ -226,7 +226,7 @@ def _connect_remote(args):
         return False
     try:
         host.set_target(dest, args.remote_name, args.remote_port)
-        p = host.run(["sh", "-c", "cat /proc/sys/kernel/hostname"], capture_output=True, text=True, timeout=40)
+        p = host.run(["sh", "-c", "cat /proc/sys/kernel/hostname"], capture_output=True, text=True, errors="replace", timeout=40)
     except Exception as e:  # noqa: BLE001 (any reason: it is said, and the window does not open)
         p, err = None, str(e)
     else:
