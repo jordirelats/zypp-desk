@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
 from .. import backend, contextmenu, flatpak, repocheck, repoprio, unanswered, websources, yumrepos
 from .. import keys as keyring
 from ..focuskeep import keep
-from ..i18n import _, ngettext
+from ..i18n import _, ngettext, pgettext
 from ..question import ask_change
 from ..runner import Step
 from ..style import BLUE, GREEN, ORANGE, RED, as_icon, dot
@@ -831,6 +831,8 @@ class SourcesPage(Page):
         refused = self.key_refused(r)
         if refused:  # (not "signed ✓": zypper has just refused its signature)
             pills.append((_("key refused"), RED))
+        elif sd.is_protected(r):
+            pills.append((pgettext("repository", "protected"), GREEN))
         elif sd.is_folder(r):
             pills.append((_("local folder"), GREY))
         elif sd.signed(r):
@@ -850,7 +852,8 @@ class SourcesPage(Page):
         state = self._state_word(res, enabled)
         # the dot is only a colour: a repository that does not answer, or is disabled, says it in words too
         sub = f"{state} · {server}" if state in (_("does not answer"), _("disabled")) else server
-        said = [state, _("key refused") if refused else _("local folder") if sd.is_folder(r) else
+        said = [state, _("key refused") if refused else pgettext("repository", "protected") if sd.is_protected(r) else
+                _("local folder") if sd.is_folder(r) else
                 _("signed") if sd.signed(r) else _("not signed"),
                 self.prepared_words(r) if not removing else _("Prepared: to be removed"),
                 _("priority {n}").format(n=prio)]

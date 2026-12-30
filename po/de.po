@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Zypp Desk\n"
 "Report-Msgid-Bugs-To: https://github.com/jordirelats/zypp-desk/issues\n"
-"POT-Creation-Date: 2026-12-30 10:08+0100\n"
+"POT-Creation-Date: 2026-12-30 10:22+0100\n"
 "PO-Revision-Date: 2026-11-25 14:00+0100\n"
 "Last-Translator: Zypp Desk contributors\n"
 "Language-Team: German\n"
@@ -2296,7 +2296,7 @@ msgid "flatpak flathub remotes runtimes apps permissions"
 msgstr "flatpak flathub remotes laufzeiten apps berechtigungen"
 
 #: zypp_desk/finder.py:420 zypp_desk/pages/migrate.py:95
-#: zypp_desk/pages/sources.py:978 zypp_desk/pages/sources_card.py:725
+#: zypp_desk/pages/sources.py:981 zypp_desk/pages/sources_card.py:725
 #: zypp_desk/pages/updates.py:1700 zypp_desk/pages/updates.py:3067
 #: zypp_desk/pages/websources.py:490 zypp_desk/webkeep.py:43
 msgid "Programs from the web"
@@ -2326,8 +2326,8 @@ msgid "installer script own uninstall"
 msgstr "installer skript eigen deinstallieren"
 
 #: zypp_desk/finder.py:432 zypp_desk/pages/expert.py:90
-#: zypp_desk/pages/expert.py:105 zypp_desk/pages/sources.py:1002
-#: zypp_desk/pages/sources.py:1011 zypp_desk/pages/system.py:53
+#: zypp_desk/pages/expert.py:105 zypp_desk/pages/sources.py:1005
+#: zypp_desk/pages/sources.py:1014 zypp_desk/pages/system.py:53
 msgid "Services"
 msgstr "Dienste"
 
@@ -4668,7 +4668,7 @@ msgstr[1] ""
 #: zypp_desk/pages/removedlg.py:124 zypp_desk/pages/repos.py:1368
 #: zypp_desk/pages/repos.py:1555 zypp_desk/pages/scripts.py:257
 #: zypp_desk/pages/scripts.py:293 zypp_desk/pages/scripts.py:360
-#: zypp_desk/pages/sources.py:1295 zypp_desk/pages/updates.py:633
+#: zypp_desk/pages/sources.py:1298 zypp_desk/pages/updates.py:633
 #: zypp_desk/pages/updates.py:663 zypp_desk/pages/updates.py:668
 #: zypp_desk/pages/updates.py:688 zypp_desk/pages/updates.py:732
 #: zypp_desk/pages/updates.py:1804 zypp_desk/pages/websources.py:1064
@@ -6536,7 +6536,7 @@ msgid "no"
 msgstr "nein"
 
 #: zypp_desk/pages/apps.py:1256 zypp_desk/pages/flatpak.py:500
-#: zypp_desk/pages/repos.py:1235 zypp_desk/pages/sources.py:1159
+#: zypp_desk/pages/repos.py:1235 zypp_desk/pages/sources.py:1162
 #: zypp_desk/pages/system.py:117 zypp_desk/pages/system.py:118
 msgid "yes"
 msgstr "ja"
@@ -7923,7 +7923,7 @@ msgstr ""
 "jedes Mal, wenn du diese Seite öffnest."
 
 #: zypp_desk/pages/bridges.py:293 zypp_desk/pages/computer.py:447
-#: zypp_desk/pages/sources.py:1155 zypp_desk/pages/websources.py:741
+#: zypp_desk/pages/sources.py:1158 zypp_desk/pages/websources.py:741
 msgid "checking…"
 msgstr "wird geprüft …"
 
@@ -8743,7 +8743,7 @@ msgstr "Keine: Die Programme kommen auf Englisch."
 #: zypp_desk/pages/computer.py:864 zypp_desk/pages/findpanel.py:1301
 #: zypp_desk/pages/findpanel.py:1315 zypp_desk/pages/programs.py:1446
 #: zypp_desk/pages/programs.py:1504 zypp_desk/pages/sources.py:809
-#: zypp_desk/pages/sources.py:841 zypp_desk/pages/sources.py:855
+#: zypp_desk/pages/sources.py:843 zypp_desk/pages/sources.py:858
 #: zypp_desk/pages/updates.py:3239 zypp_desk/pages/updates.py:3248
 msgid "Prepared: to be removed"
 msgstr "Vorbereitet: wird entfernt"
@@ -8753,7 +8753,7 @@ msgstr "Vorbereitet: wird entfernt"
 msgid "{language}: the programs come with their translations"
 msgstr "{language}: Die Programme kommen mit ihren Übersetzungen"
 
-#: zypp_desk/pages/computer.py:872 zypp_desk/pages/sources.py:874
+#: zypp_desk/pages/computer.py:872 zypp_desk/pages/sources.py:877
 #: zypp_desk/pages/sources_card.py:542
 msgid "Prepared: to be added"
 msgstr "Vorbereitet: wird hinzugefügt"
@@ -8959,7 +8959,7 @@ msgstr[1] "Die {n} Pakete vorbereiten …"
 
 #: zypp_desk/pages/drivers.py:118 zypp_desk/pages/findpanel.py:1299
 #: zypp_desk/pages/findpanel.py:1313 zypp_desk/pages/programs.py:1444
-#: zypp_desk/pages/programs.py:1506 zypp_desk/pages/sources.py:843
+#: zypp_desk/pages/programs.py:1506 zypp_desk/pages/sources.py:845
 msgid "Prepared"
 msgstr "Vorbereitet"
 
@@ -12965,7 +12965,7 @@ msgid "What do you want to do?"
 msgstr "Was möchtest du tun?"
 
 #: zypp_desk/pages/frame.py:28 zypp_desk/pages/sources.py:67
-#: zypp_desk/pages/sources.py:439 zypp_desk/pages/sources.py:1145
+#: zypp_desk/pages/sources.py:439 zypp_desk/pages/sources.py:1148
 msgid "Sources"
 msgstr "Quellen"
 
@@ -14965,7 +14965,7 @@ msgid "revoked"
 msgstr "widerrufen"
 
 #: zypp_desk/pages/keys.py:526 zypp_desk/pages/keys.py:686
-#: zypp_desk/pages/sources.py:1280
+#: zypp_desk/pages/sources.py:1283
 msgid "expired"
 msgstr "abgelaufen"
 
@@ -15182,7 +15182,7 @@ msgid "Delete the unused keys"
 msgstr "Unbenutzte Schlüssel löschen"
 
 #. TRANSLATORS: a change in a list (the Apply question, the queue): ca uses the infinitive here
-#: zypp_desk/pages/keys.py:701 zypp_desk/pages/sources.py:1287
+#: zypp_desk/pages/keys.py:701 zypp_desk/pages/sources.py:1290
 #: zypp_desk/txqueue.py:558
 #, python-brace-format
 msgid "Stop trusting {n} signing key"
@@ -15832,9 +15832,9 @@ msgid "needs a bridge package"
 msgstr "braucht ein Brückenpaket"
 
 #: zypp_desk/pages/localrpm.py:197 zypp_desk/pages/localrpm.py:694
-#: zypp_desk/pages/pkgdetails.py:1199 zypp_desk/pages/sources.py:839
-#: zypp_desk/pages/sources.py:854 zypp_desk/pages/sources.py:888
-#: zypp_desk/pages/sources.py:893 zypp_desk/pages/websources.py:39
+#: zypp_desk/pages/pkgdetails.py:1199 zypp_desk/pages/sources.py:841
+#: zypp_desk/pages/sources.py:857 zypp_desk/pages/sources.py:891
+#: zypp_desk/pages/sources.py:896 zypp_desk/pages/websources.py:39
 msgid "not signed"
 msgstr "nicht signiert"
 
@@ -17481,7 +17481,7 @@ msgstr ""
 "Dieser Computer hat schon alles aus der Datei, was vorbereitet werden kann."
 
 #: zypp_desk/pages/migrate.py:606 zypp_desk/pages/sources.py:786
-#: zypp_desk/pages/sources.py:926 zypp_desk/pages/sources_card.py:772
+#: zypp_desk/pages/sources.py:929 zypp_desk/pages/sources_card.py:772
 #, python-brace-format
 msgid "{n} repository"
 msgid_plural "{n} repositories"
@@ -22346,8 +22346,8 @@ msgstr ""
 msgid "could not check"
 msgstr "Prüfung nicht möglich"
 
-#: zypp_desk/pages/repos.py:63 zypp_desk/pages/sources.py:869
-#: zypp_desk/pages/sources.py:1155 zypp_desk/pages/sources_card.py:351
+#: zypp_desk/pages/repos.py:63 zypp_desk/pages/sources.py:872
+#: zypp_desk/pages/sources.py:1158 zypp_desk/pages/sources_card.py:351
 msgid "not checked yet"
 msgstr "noch nicht geprüft"
 
@@ -22678,7 +22678,7 @@ msgstr ""
 "Gib eine neue Adresse für „{name}“ ein oder finde sie wieder. Ein Fenster "
 "öffnet sich; die neue Adresse wird in der Leiste unten vorbereitet."
 
-#: zypp_desk/pages/repos.py:681 zypp_desk/pages/sources.py:1192
+#: zypp_desk/pages/repos.py:681 zypp_desk/pages/sources.py:1195
 #: zypp_desk/pages/updates.py:2924
 msgid "Refresh every repository"
 msgstr "Alle Paketquellen neu laden"
@@ -22850,18 +22850,18 @@ msgstr ""
 "bestätigst. Ändere die Priorität mit − und +. Die kleinere Zahl gewinnt."
 
 #: zypp_desk/pages/repos.py:1234 zypp_desk/pages/repos.py:1258
-#: zypp_desk/pages/sources_data.py:242
+#: zypp_desk/pages/sources_data.py:259
 msgid "system"
 msgstr "System"
 
 #: zypp_desk/pages/repos.py:1234 zypp_desk/pages/repos.py:1258
-#: zypp_desk/pages/sources_data.py:242
+#: zypp_desk/pages/sources_data.py:259
 msgid "user"
 msgstr "Benutzer"
 
-#: zypp_desk/pages/repos.py:1262 zypp_desk/pages/sources.py:848
-#: zypp_desk/pages/sources.py:852 zypp_desk/pages/sources.py:868
-#: zypp_desk/pages/sources.py:891 zypp_desk/pages/sources_card.py:567
+#: zypp_desk/pages/repos.py:1262 zypp_desk/pages/sources.py:850
+#: zypp_desk/pages/sources.py:854 zypp_desk/pages/sources.py:871
+#: zypp_desk/pages/sources.py:894 zypp_desk/pages/sources_card.py:567
 msgid "disabled"
 msgstr "deaktiviert"
 
@@ -23001,7 +23001,7 @@ msgstr ""
 "Wenn du sie stattdessen deaktivierst, bleibt sie in der Liste und lässt sich "
 "später wieder einschalten."
 
-#: zypp_desk/pages/repos.py:1592 zypp_desk/pages/sources.py:1189
+#: zypp_desk/pages/repos.py:1592 zypp_desk/pages/sources.py:1192
 #, python-brace-format
 msgid "Refresh {name}"
 msgstr "{name} neu laden"
@@ -25807,7 +25807,7 @@ msgstr ""
 "Paketquellen zeigt jede mit ihrem Schlüssel und fügt sie nach einer Frage zu "
 "zypper hinzu."
 
-#: zypp_desk/pages/sources.py:435 zypp_desk/pages/sources.py:1145
+#: zypp_desk/pages/sources.py:435 zypp_desk/pages/sources.py:1148
 msgid "Reading the sources…"
 msgstr "Quellen werden gelesen …"
 
@@ -25948,7 +25948,7 @@ msgstr "wird deaktiviert"
 msgid "to be enabled"
 msgstr "wird aktiviert"
 
-#: zypp_desk/pages/sources.py:817 zypp_desk/pages/sources.py:856
+#: zypp_desk/pages/sources.py:817 zypp_desk/pages/sources.py:859
 #, python-brace-format
 msgid "priority {n}"
 msgstr "Priorität {n}"
@@ -25962,35 +25962,40 @@ msgstr "andere Einstellungen"
 msgid "Prepared: {what}"
 msgstr "Vorbereitet: {what}"
 
-#: zypp_desk/pages/sources.py:833 zypp_desk/pages/sources.py:853
+#: zypp_desk/pages/sources.py:833 zypp_desk/pages/sources.py:855
 msgid "key refused"
 msgstr "Schlüssel abgelehnt"
 
-#: zypp_desk/pages/sources.py:835 zypp_desk/pages/sources.py:853
+#: zypp_desk/pages/sources.py:835 zypp_desk/pages/sources.py:855
+msgctxt "repository"
+msgid "protected"
+msgstr "geschützt"
+
+#: zypp_desk/pages/sources.py:837 zypp_desk/pages/sources.py:856
 msgid "local folder"
 msgstr "lokaler Ordner"
 
-#: zypp_desk/pages/sources.py:837 zypp_desk/pages/sources.py:888
+#: zypp_desk/pages/sources.py:839 zypp_desk/pages/sources.py:891
 msgid "signed ✓"
 msgstr "signiert ✓"
 
-#: zypp_desk/pages/sources.py:852 zypp_desk/pages/sources.py:869
-#: zypp_desk/pages/sources.py:891 zypp_desk/repocheck.py:130
+#: zypp_desk/pages/sources.py:854 zypp_desk/pages/sources.py:872
+#: zypp_desk/pages/sources.py:894 zypp_desk/repocheck.py:130
 #: zypp_desk/repocheck.py:136 zypp_desk/repocheck.py:138
 #: zypp_desk/repocheck.py:139
 msgid "does not answer"
 msgstr "antwortet nicht"
 
-#: zypp_desk/pages/sources.py:854 zypp_desk/pages/sources.py:893
+#: zypp_desk/pages/sources.py:857 zypp_desk/pages/sources.py:896
 msgid "signed"
 msgstr "signiert"
 
-#: zypp_desk/pages/sources.py:869 zypp_desk/repocheck.py:117
+#: zypp_desk/pages/sources.py:872 zypp_desk/repocheck.py:117
 #: zypp_desk/repocheck.py:161 zypp_desk/repocheck.py:214
 msgid "works"
 msgstr "funktioniert"
 
-#: zypp_desk/pages/sources.py:900 zypp_desk/pages/updates.py:2500
+#: zypp_desk/pages/sources.py:903 zypp_desk/pages/updates.py:2500
 #: zypp_desk/updatejob.py:351
 #, python-brace-format
 msgid "{n} program from the web"
@@ -25998,38 +26003,38 @@ msgid_plural "{n} programs from the web"
 msgstr[0] "{n} Programm aus dem Web"
 msgstr[1] "{n} Programme aus dem Web"
 
-#: zypp_desk/pages/sources.py:909 zypp_desk/pages/sources.py:992
+#: zypp_desk/pages/sources.py:912 zypp_desk/pages/sources.py:995
 #: zypp_desk/pages/websources.py:735
 msgid "not followed yet"
 msgstr "noch nicht beobachtet"
 
-#: zypp_desk/pages/sources.py:911 zypp_desk/pages/sources.py:992
+#: zypp_desk/pages/sources.py:914 zypp_desk/pages/sources.py:995
 #: zypp_desk/pages/websources.py:737 zypp_desk/websources.py:150
 msgid "not followed"
 msgstr "nicht beobachtet"
 
-#: zypp_desk/pages/sources.py:957
+#: zypp_desk/pages/sources.py:960
 msgid "fewer ‹"
 msgstr "weniger ‹"
 
-#: zypp_desk/pages/sources.py:961
+#: zypp_desk/pages/sources.py:964
 #, python-brace-format
 msgid "and {n} more ›"
 msgstr "und {n} weitere ›"
 
-#: zypp_desk/pages/sources.py:977
+#: zypp_desk/pages/sources.py:980
 msgid "Flatpak and programs from the web"
 msgstr "Flatpak und Programme aus dem Web"
 
-#: zypp_desk/pages/sources.py:992
+#: zypp_desk/pages/sources.py:995
 msgid "Followed"
 msgstr "Beobachtet"
 
-#: zypp_desk/pages/sources.py:1037
+#: zypp_desk/pages/sources.py:1040
 msgid "Nothing to show here."
 msgstr "Hier gibt es nichts anzuzeigen."
 
-#: zypp_desk/pages/sources.py:1148
+#: zypp_desk/pages/sources.py:1151
 msgid ""
 "Choose a source in the list: a repository, a Flatpak remote, a program from "
 "the web or a service."
@@ -26037,38 +26042,38 @@ msgstr ""
 "Wähle eine Quelle in der Liste: eine Paketquelle, eine Flatpak-Quelle, ein "
 "Programm aus dem Web oder einen Dienst."
 
-#: zypp_desk/pages/sources.py:1161 zypp_desk/pages/sources_data.py:350
+#: zypp_desk/pages/sources.py:1164 zypp_desk/pages/sources_data.py:367
 msgid "today"
 msgstr "heute"
 
-#: zypp_desk/pages/sources.py:1161
+#: zypp_desk/pages/sources.py:1164
 #, python-brace-format
 msgid "yes, data from {when}"
 msgstr "ja, Daten von {when}"
 
-#: zypp_desk/pages/sources.py:1161
+#: zypp_desk/pages/sources.py:1164
 msgid "yes, with today's data"
 msgstr "ja, mit den Daten von heute"
 
-#: zypp_desk/pages/sources.py:1282
+#: zypp_desk/pages/sources.py:1285
 #, python-brace-format
 msgid "Prepare its deletion"
 msgid_plural "Prepare the deletion of the {n} keys"
 msgstr[0] "Löschen vorbereiten"
 msgstr[1] "Löschen der {n} Schlüssel vorbereiten"
 
-#: zypp_desk/pages/sources.py:1284
+#: zypp_desk/pages/sources.py:1287
 #, python-brace-format
 msgid "This key belongs to no source you have"
 msgid_plural "These {n} keys belong to no source you have"
 msgstr[0] "Dieser Schlüssel gehört zu keiner deiner Quellen"
 msgstr[1] "Diese {n} Schlüssel gehören zu keiner deiner Quellen"
 
-#: zypp_desk/pages/sources.py:1286
+#: zypp_desk/pages/sources.py:1289
 msgid "Keys of no source"
 msgstr "Schlüssel ohne Quelle"
 
-#: zypp_desk/pages/sources.py:1289
+#: zypp_desk/pages/sources.py:1292
 msgid ""
 "No repository, remote or program of yours is signed with them, and they "
 "signed none of your packages. They are left from repositories you removed."
@@ -26077,7 +26082,7 @@ msgstr ""
 "signiert, und sie haben keines deiner Pakete signiert. Sie stammen von "
 "Paketquellen, die du entfernt hast."
 
-#: zypp_desk/pages/sources.py:1291
+#: zypp_desk/pages/sources.py:1294
 msgid ""
 "deleting them removes no program. If you ever add one of those repositories "
 "again, zypper will ask you for its key again. Nothing changes until you "
@@ -26087,11 +26092,11 @@ msgstr ""
 "hinzufügst, fragt dich zypper erneut nach ihrem Schlüssel. Nichts ändert "
 "sich, bis du die vorbereiteten Änderungen bestätigst."
 
-#: zypp_desk/pages/sources.py:1295
+#: zypp_desk/pages/sources.py:1298
 msgid "Show them in Signing keys"
 msgstr "In Signaturschlüssel zeigen"
 
-#: zypp_desk/pages/sources.py:1296
+#: zypp_desk/pages/sources.py:1299
 msgid ""
 "Prepares the deletion of each key in the bar at the bottom (rpmkeys --"
 "delete). Nothing changes until you confirm it."
@@ -26099,16 +26104,16 @@ msgstr ""
 "Bereitet das Löschen jedes Schlüssels in der Leiste unten vor (rpmkeys --"
 "delete). Nichts ändert sich, bis du es bestätigst."
 
-#: zypp_desk/pages/sources.py:1361
+#: zypp_desk/pages/sources.py:1364
 msgid "no answer"
 msgstr "keine Antwort"
 
-#: zypp_desk/pages/sources.py:1406 zypp_desk/pages/system.py:133
+#: zypp_desk/pages/sources.py:1409 zypp_desk/pages/system.py:133
 #: zypp_desk/pages/system.py:153 zypp_desk/pages/system.py:160
 msgid "Change a service"
 msgstr "Dienst ändern"
 
-#: zypp_desk/pages/sources.py:1409 zypp_desk/pages/system.py:72
+#: zypp_desk/pages/sources.py:1412 zypp_desk/pages/system.py:72
 msgid "Refresh services"
 msgstr "Dienste neu laden"
 
@@ -26733,60 +26738,68 @@ msgstr "OBS-Projekte"
 msgid "Folders of this computer"
 msgstr "Ordner dieses Computers"
 
-#: zypp_desk/pages/sources_data.py:101
+#: zypp_desk/pages/sources_data.py:104
 msgid "openSUSE (updates)"
 msgstr "openSUSE (Aktualisierungen)"
 
-#: zypp_desk/pages/sources_data.py:103
+#: zypp_desk/pages/sources_data.py:106
 msgid "openSUSE (debug)"
 msgstr "openSUSE (Debug)"
 
-#: zypp_desk/pages/sources_data.py:105
+#: zypp_desk/pages/sources_data.py:108
 msgid "openSUSE (source code)"
 msgstr "openSUSE (Quellcode)"
 
-#: zypp_desk/pages/sources_data.py:117
+#: zypp_desk/pages/sources_data.py:123
 #, python-brace-format
 msgid "Folder: {folder}"
 msgstr "Ordner: {folder}"
 
-#: zypp_desk/pages/sources_data.py:145
+#: zypp_desk/pages/sources_data.py:160
+msgid ""
+"Zypp Desk's protected repository · the programs from the web that you have "
+"installed"
+msgstr ""
+"Die geschützte Paketquelle von Zypp Desk · die Programme aus dem Web, die du "
+"installiert hast"
+
+#: zypp_desk/pages/sources_data.py:162
 msgid "Folder of this computer · files you downloaded yourself"
 msgstr "Ordner dieses Computers · Dateien, die du selbst heruntergeladen hast"
 
-#: zypp_desk/pages/sources_data.py:149
+#: zypp_desk/pages/sources_data.py:166
 msgid "openSUSE · the base of the system"
 msgstr "openSUSE · die Grundlage des Systems"
 
-#: zypp_desk/pages/sources_data.py:151
+#: zypp_desk/pages/sources_data.py:168
 msgid "Codecs · VLC and the codecs come from here"
 msgstr "Codecs · VLC und die Codecs kommen von hier"
 
-#: zypp_desk/pages/sources_data.py:153
+#: zypp_desk/pages/sources_data.py:170
 msgid "OBS project · newer versions made by an openSUSE group"
 msgstr "OBS-Projekt · neuere Versionen von einer openSUSE-Gruppe"
 
-#: zypp_desk/pages/sources_data.py:155
+#: zypp_desk/pages/sources_data.py:172
 msgid "Fedora COPR · made by one person, for Fedora"
 msgstr "Fedora COPR · von einer Person gemacht, für Fedora"
 
-#: zypp_desk/pages/sources_data.py:157
+#: zypp_desk/pages/sources_data.py:174
 msgid "Personal OBS project · made by one person"
 msgstr "Persönliches OBS-Projekt · von einer Person gemacht"
 
-#: zypp_desk/pages/sources_data.py:158
+#: zypp_desk/pages/sources_data.py:175
 msgid "A company or a project · its own programs"
 msgstr "Eine Firma oder ein Projekt · seine eigenen Programme"
 
-#: zypp_desk/pages/sources_data.py:241
+#: zypp_desk/pages/sources_data.py:258
 msgid "system and user"
 msgstr "System und Benutzer"
 
-#: zypp_desk/pages/sources_data.py:352
+#: zypp_desk/pages/sources_data.py:369
 msgid "yesterday"
 msgstr "gestern"
 
-#: zypp_desk/pages/sources_data.py:354
+#: zypp_desk/pages/sources_data.py:371
 #, python-brace-format
 msgid "{n} day ago"
 msgid_plural "{n} days ago"

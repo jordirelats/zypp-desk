@@ -35,7 +35,8 @@ def is_folder(r):
 def who_writes(r):
     """Who can put a package in a repository that is a folder of this computer: "desk" (the protected repository of the
     programs from the web: only the helper, file by file), "root" (nobody but the administrator) or "anybody" (a
-    folder that others can write: any program of the user's). None when it is not a folder, or on another computer."""
+    folder that others can write: any program of the user's). None when it is not a folder, when the folder is not there, or
+    on another computer."""
     import os
     import urllib.parse
 
@@ -47,7 +48,9 @@ def who_writes(r):
     real = os.path.realpath(path)
     if real == os.path.realpath(webkeep.folder()):
         return "desk"
-    return "root" if os.path.isdir(real) and trust.root_safe(real) else "anybody"
+    if not os.path.isdir(real):
+        return None  # it is not there (a disk that is not plugged in): nothing to say of it
+    return "root" if trust.root_safe(real) else "anybody"
 
 
 def group_of(r):
@@ -111,11 +114,23 @@ def title_of(r):
         if parts:
             return parts[0].replace(":/", ":")
         return name
+    if is_protected(r):
+        from .. import webkeep
+        return webkeep.name()
     if group == "folders":
         path = folder_path(r)
         tail = "/".join(Path(path).parts[-2:]) if path else name
         return _("Folder: {folder}").format(folder=tail)
     return name
+
+
+def is_protected(r):
+    """Whether it is Zypp Desk's own repository of the programs from the web, the folder that only root can write."""
+    import os
+
+    from .. import webkeep
+    path = folder_path(r)
+    return bool(path) and os.path.normpath(path) == os.path.normpath(webkeep.folder())
 
 
 def folder_path(r):
@@ -141,6 +156,8 @@ def host_of(url, home=None):
 
 def kind_text(r):
     """What kind of source it is, in a few words, for the card under its name."""
+    if is_protected(r):
+        return _("Zypp Desk's protected repository · the programs from the web that you have installed")
     if is_folder(r):
         return _("Folder of this computer · files you downloaded yourself")
     prio = repoprio.proposal(r)
