@@ -2053,7 +2053,7 @@ class UpdatesPage(Page):
         done = on_done or self._routine_done
         if not steps:  # nothing for zypper to do, only the programs from the web
             QTimer.singleShot(0, lambda: done(True))
-        elif not self.ctx.run(self.run_steps, title, on_done=done):
+        elif not self.ctx.run_as_said(job.facts, job.web, self.run_steps, title, done):
             self._run_web = []
             self._end_job()
 

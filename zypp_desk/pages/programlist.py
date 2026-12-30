@@ -384,6 +384,9 @@ class ProgramCard(PackageDetails):
         from .appinfo import AppMedia
         self.media = AppMedia(ctx, self)
         v.insertWidget(v.indexOf(self.prep_line) + 1, self.media)
+        from .whycard import WhyBox
+        self.why = WhyBox(self)
+        v.insertWidget(v.indexOf(self.prep_line) + 1, self.why)
         self.d_state.setTextFormat(Qt.TextFormat.RichText)  # every value in it is escaped (show_state)
         self.b_download.setText(_("Download it…"))
         self.tabs.currentChanged.connect(self._tab_changed)
@@ -402,10 +405,12 @@ class ProgramCard(PackageDetails):
     def load(self, d, overrides=None):
         super().load(d, overrides)
         self._program_title()
+        self.why.look()
 
     def refine(self, d):
         super().refine(d)
         self._program_title()
+        self.why.look()
 
     def _program_title(self):
         """A program shows with its own name and what it is ('VLC media player'), not its package's ('vlc'): the
@@ -423,6 +428,7 @@ class ProgramCard(PackageDetails):
                          ("flatpak", entry["package"]) if entry.get("kind") == "flatpak" else None)
         self.set_mode_buttons(list(buttons))
         self.media.show_for(media_app)
+        self.why.look()
 
     def clear(self, hint=None):
         if getattr(self, "_ready", False):
@@ -431,6 +437,12 @@ class ProgramCard(PackageDetails):
             self.set_mode_buttons([])
             self.media.show_for(None)
         super().clear(hint)
+        if getattr(self, "_ready", False):
+            self.why.look()
+
+    def refresh(self):
+        super().refresh()
+        self.why.look()
 
     def set_mode_buttons(self, widgets):
         """The program's own buttons, after the package's (Open, Protect…), or the buttons of a Flatpak app or an

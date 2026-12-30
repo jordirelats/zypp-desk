@@ -925,6 +925,27 @@ def install_plan(title, steps, facts, source="", flatpak=False, app=True):
                 yes=_("Install {name}").format(name=title) if len(title) <= 24 else _("Install it"))
 
 
+def switch_plan(title, steps, facts, to, why):
+    """A program you have that goes to another vendor's version, with the packages made from the same source. to: where it
+    comes from now, in words; why: whynot.reason()."""
+    f = facts or {}
+    n = len(f.get("changed") or []) if f.get("ok") else 0
+    size = human_size(f["download"]) + "." if f.get("ok") and f.get("download") else ""
+    notes = [_("Two vendors do not always build a program the same way: something it could do (play a kind of video, for "
+               "example) may be missing afterwards. If you miss it, “Undo…” brings back the one you have now.")]
+    return dict(kind="install", title=_("Switch {name} to {vendor}?").format(name=title, vendor=to),
+                sim_title=_("Simulation of the change of {name}").format(name=title),
+                lead=_("You keep the program and its settings: only who makes the package changes. From now on it is updated "
+                       "from {vendor}.").format(vendor=to),
+                steps=[(_("Download {name} from {vendor}").format(name=title, vendor=to), size),
+                       (_("Put it in place of the one from {vendor}").format(vendor=why["mine"]) if why["mine"] else
+                        _("Put it in place of the one you have"),
+                        ngettext("{n} package goes together with it.", "{n} packages go together with it.", n - 1).format(
+                            n=_n(n - 1)) if n > 1 else "")],
+                facts=facts, notes=notes, commands=[_short_command(st) for st in steps],
+                password=any(st.root for st in steps), yes=_("Switch it to {vendor}").format(vendor=to))
+
+
 def names_of(several, limit=3):
     """The names of the ones ticked in Programs, in a sentence: "GIMP, Inkscape and Krita", "… and 4 more"."""
     return _names([d["title"] for d in several], limit)

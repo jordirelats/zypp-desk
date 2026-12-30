@@ -144,12 +144,13 @@ def _looked(ctx):
 
 
 # ------------------------------------------------------------------ install
-def install(ctx, parent, actions, title, source="", simulated=False, then=None, app=False, several=None, still=None):
+def install(ctx, parent, actions, title, source="", simulated=False, then=None, app=False, several=None, still=None,
+            switch=None):
     """Install a program. actions: what the bar would hold for it; title: its name for people; source: where it comes
     from; app: it has an entry in the menu of the desktop (not just a package). simulated: zypper simulates it first,
     and the window shows what it answered. then(): after it was done. several: the ones ticked in Programs (dicts with
     title, kind, app, source and installation), all in this one window; with only one it is as if it had been
-    installed from its card. still(): False when the window is not for now any more (_for_now)."""
+    installed from its card. switch: it is one you have, that goes to another vendor (whynot.reason()). still(): False when the window is not for now any more (_for_now)."""
     if _wait(ctx, parent):
         return
     several = several if several and len(several) > 1 else None
@@ -193,7 +194,7 @@ def install(ctx, parent, actions, title, source="", simulated=False, then=None, 
         if facts and not err and not facts.get("ok"):
             _problem(ctx, actions, title)
             return
-        _ask_install(ctx, parent, q, actions, title, source, None if err else facts, False, then, app, several)
+        _ask_install(ctx, parent, q, actions, title, source, None if err else facts, False, then, app, several, switch)
     run_async(forecast.figures, "install", names, args, dict(ctx.settings), None, False, on_done=known)
 
 
@@ -215,7 +216,7 @@ def _have_already(ctx, actions):
                                              "in the menu and its own settings.")
 
 
-def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then, app, several=None):
+def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then, app, several=None, switch=None):
     flat = all(a.kind == "flatpak-install" for a in actions)
     if facts and facts.get("ok") and not any(facts.get(k) for k in ("new", "changed", "removed")) and not any(
             a.kind == "flatpak-install" for a in actions):
@@ -229,6 +230,8 @@ def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then,
     steps = q.steps()
     if several:
         p = plan.several_plan(several, steps, facts)
+    elif switch:
+        p = plan.switch_plan(title, steps, facts, source, switch)
     else:
         p = plan.install_plan(title, steps, facts, source, flatpak=flat, app=app or flat)
         twice = _have_already(ctx, actions)
@@ -238,7 +241,9 @@ def _ask_install(ctx, parent, q, actions, title, source, facts, simulated, then,
     key = dlg.exec()
     dlg.deleteLater()
     if key == "yes":
-        ctx.apply_only(actions, _("Installing {name}").format(name=title), on_done=_after(ctx, then))
+        # (a Flatpak app is in no list of packages: nothing to compare)
+        ctx.apply_only(actions, (_("Switching {name}") if switch else _("Installing {name}")).format(name=title),
+                       on_done=_after(ctx, then), said=facts)
 
 
 def _after(ctx, then):
@@ -316,7 +321,8 @@ def remove(ctx, parent, actions, title, expected, then=None, said=None, several=
             dlg.deleteLater()
             if key != "yes":
                 return
-        ctx.apply_only(actions, _("Removing {name}").format(name=title), on_done=_after(ctx, then))
+        ctx.apply_only(actions, _("Removing {name}").format(name=title), on_done=_after(ctx, then),
+                       said=from_simulation(res))
     ctx.run(sims, _("Simulation of the removal of {name}").format(name=title), on_done=ran)
 
 

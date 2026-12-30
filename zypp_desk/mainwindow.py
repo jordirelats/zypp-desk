@@ -44,6 +44,7 @@ from .pages.websources import WebSourcesPage
 from .pages.workstrip import WorkStrip
 from .runner import SESSION_HELPER, Runner, helper_at_least, helper_path, helper_version
 from .settings import Settings
+from .updatejob import from_simulation
 from .simulation import (SimulationDialog, locked_out, merge_results, parse_dry_run, summary_lines,
                          why_not_simulated)
 from .tasks import run_async
@@ -511,6 +512,7 @@ class MainWindow(QMainWindow):
         # nothing runs nor is about to run for a moment (_job_check)
         self._job, self._notice, self._notifier = None, None, None
         self._reporting, self._report_left = False, ("", [])
+        self._promise = self._queue_facts = None  # what a window has just said would happen (run_as_said)
         self._job_timer = QTimer(self)
         self._job_timer.setSingleShot(True)
         self._job_timer.setInterval(finished.QUIET_MS)
@@ -1388,8 +1390,20 @@ class MainWindow(QMainWindow):
         """A run starts: it belongs to the job running now, or starts one."""
         if self._job is None:
             self._job = finished.Job()
+        if self._promise is not None:
+            self._job.promised(*self._promise)
+            self._promise = None
         self._job.add_run(steps, title)
         self._job_timer.stop()
+
+    def run_as_said(self, facts, web, steps, title, on_done=None):
+        """run(), after a window that said what would happen (facts, web: finished.Job.promised): the notice at the end
+        compares it with what did."""
+        self._promise = (facts, web)
+        try:
+            return self.run(steps, title, on_done=on_done)
+        finally:
+            self._promise = None
 
     def job_missed(self, name, why="", said=False):
         """Something this job was asked to update never got to a step (a program from the web whose file could not be
@@ -1470,6 +1484,11 @@ class MainWindow(QMainWindow):
                 _("Shows the key of {name} with its fingerprint, in Sources. Nothing is imported yet.").format(
                     name=info["key_refused"][0])),
                             lambda name=info["key_refused"][0]: self.look_at_key(name)))
+        if info["kind"] == "error" or info.get("failed") is not None:
+            buttons.append(("copy", _("Copy it to ask for help"), _(
+                "Copies the versions, the repositories, the command and what it said, with your name and folders covered: "
+                "what they ask you for in a forum. Nothing is sent."),
+                            lambda b: self.copy_for_help(self._report_about(info.get("failed")), b)))
         if info["kind"] in ("error", "partial"):
             buttons.append(("terminal", _("Show the terminal"), _("Shows the terminal, with everything that was "
                                                                   "said while it ran."), self._show_terminal_end))
@@ -1519,6 +1538,22 @@ class MainWindow(QMainWindow):
             block = block.previous()
         st = step or report.last_step(self.runner.steps)
         return lines, st.display() if st else None, st.code if st else None
+
+    def copy_for_help(self, about, b):
+        """What a forum asks for, in the clipboard (report.for_help). b: the button, which says when it is there."""
+        words, b_ok = b.text(), lambda: shiboken6.isValid(b)
+        b.setMinimumWidth(b.width())  # (its other words are shorter: nothing moves)
+        b.setText(_("Copying…"))
+
+        def ready(text, err):
+            if err is None and text:
+                QApplication.clipboard().setText(text)
+            if b_ok():
+                said = _("Copied ✓") if err is None and text else _("It could not be copied")
+                b.setText(said)
+                announce(b, said)
+                QTimer.singleShot(3000, b, lambda: b.setText(words))
+        run_async(report.for_help, *about, on_done=ready)
 
     def report_problem(self, about=None):
         """The window that writes a report for the authors of Zypp Desk (pages/report.py). It sends nothing. about: what
@@ -1749,6 +1784,7 @@ class MainWindow(QMainWindow):
         chosen = getattr(dlg, "chosen", None) or []
         dlg.deleteLater()
         if rc == QDialog.DialogCode.Accepted:
+            self._queue_facts = from_simulation(res)  # what its window has shown
             self.apply_queue(confirm=False, expected=snapshot)
         elif rc == getattr(SimulationDialog, "TAKE_OUT", 3):
             gone = self.queue.of("remove")
@@ -1791,6 +1827,8 @@ class MainWindow(QMainWindow):
         # libzypp's list of what came in as a dependency, read before the solutions run: 'zypper install X=version'
         # takes X out of it (unneeded.remember_solution_deps)
         auto = None
+        if self._job is not None:
+            self._job.unsure = True  # what the window said counted without this
         if now:
             try:
                 if unneeded.solution_targets(solutions):
@@ -1873,7 +1911,9 @@ class MainWindow(QMainWindow):
         title = _("Doing the prepared changes")
         updates = bool(self.queue.updates())  # it updates something: at the end, what nothing needs any more goes
         self._queue_phases(steps, title, updates)
-        if not self.run(steps, title, on_done=lambda ok: self._queue_done(ok, actions, steps, updates)):
+        facts, self._queue_facts = self._queue_facts, None
+        ended = lambda ok: self._queue_done(ok, actions, steps, updates)  # noqa: E731
+        if not (self.run_as_said(facts, (), steps, title, ended) if facts else self.run(steps, title, on_done=ended)):
             self.prepared.set_doing(())
             self.workstrip.clear_plan()
 
@@ -1951,6 +1991,11 @@ class MainWindow(QMainWindow):
                 "It will ask for the administrator password up to {n} times: some of these changes need it every "
                 "time.", asks).format(n=asks)
         cmds = [s.display() for s in steps]
+        self._queue_facts = None
+
+        def said(yes):  # what the question showed, for the notice at the end
+            self._queue_facts = packages.facts if yes and packages is not None and not packages.languages else None
+            return yes
 
         def body(head=""):
             """What goes under the changes. At the end the exact commands, folded under their link as in the windows of
@@ -1973,7 +2018,7 @@ class MainWindow(QMainWindow):
                 len(steps)).format(computer=pc)))
             yes = ngettext("Yes, make the change on {computer}", "Yes, make the {n} changes on {computer}", n).format(
                 n=n, computer=pc)
-            return question.confirm(
+            return said(question.confirm(
                 self, ngettext("Make this change to {computer}?", "Make these {n} changes to {computer}?", n).format(
                     n=n, computer=pc),
                 yes, buttons=buttons(yes), window_title=_("Do it now"),
@@ -1986,18 +2031,18 @@ class MainWindow(QMainWindow):
                 password_text=_("It will ask for the administrator password of {computer}.").format(computer=pc) if roots < 2
                 else ngettext("It will ask for the administrator password of {computer} up to {n} time.",
                               "It will ask for the administrator password of {computer} up to {n} times.",
-                              roots).format(computer=pc, n=roots))
+                              roots).format(computer=pc, n=roots)))
         yes = ngettext("Yes, make the change", "Yes, make the {n} changes", n).format(n=n)
-        return question.confirm(
+        return said(question.confirm(
             self, ngettext("Make this change to the computer?", "Make these {n} changes to the computer?", n).format(n=n),
             yes, buttons=buttons(yes), window_title=_("Do it now"),
             lead=_("Zypp Desk will do this, in this order:") if len(items) > 1 else _("Zypp Desk will do this:"),
             items=items, extra=body(), password=password, help_topic="queue", password_text=password_text,
-            password_note=question.firmware_note(steps) if password != "own" else None)
+            password_note=question.firmware_note(steps) if password != "own" else None))
 
-    def apply_only(self, actions, title, phase=None, on_done=None):
+    def apply_only(self, actions, title, phase=None, on_done=None, said=None):
         """Do these changes now, and only these: what else is prepared in the bar stays there. The window that says
-        what will happen has asked (pages/plan.py). phase: the name of their box in the band, inside a bigger job.
+        what will happen has asked (pages/plan.py). said: the figures it showed. phase: the name of their box in the band, inside a bigger job.
         on_done(ok) at the end. False when it could not start. The changes may be in the bar already (a program from
         the web, once it is downloaded) or not (the card of a program)."""
         if self.working() or not self._files_unchanged(actions):
@@ -2024,7 +2069,7 @@ class MainWindow(QMainWindow):
                 on_done(ok)
             else:
                 self.after_change()
-        if self.run(steps, title, on_done=done):
+        if self.run_as_said(said, (), steps, title, done) if said else self.run(steps, title, on_done=done):
             return True
         if waiting:
             self.prepared.set_doing(())

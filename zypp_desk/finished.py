@@ -239,11 +239,41 @@ class Job:
         self.missed = []  # what it was asked to update and never got to a step: (name, why, a window said it already)
         self.cleaned = False  # what nothing needed any more was looked at, and none of it stays (pages/updates.py)
         self.left_open = False  # you closed the window with the solutions of a problem: it is for later, it did not fail
+        self.said = None  # what its window said would happen (promised()): {"new", "changed", "removed"} -> names
+        self.unsure = False  # … but something it could not know came in between (the solution of a problem)
+        self.loose = set()  # programs from the web in the job: they may bring packages nobody counted
         self.rest = 0  # the updates that wait in the list after updating only the ticked ones (pages/updates.py)
         self._read = {}  # what the outputs say (unanswered.py), read once: they may be long
 
     def add_run(self, steps, title):
         self.runs.append(dict(steps=list(steps), title=title, outcome=None, start=time.time()))
+
+    def promised(self, facts, web=()):
+        """What the window that asked said (forecast.figures(), or zypper's own simulation), to compare it at the end
+        with what happened. web: the packages that come from the authors' web sites, which the figures do not count."""
+        if not facts or not facts.get("ok") or facts.get("missing") or (self.said is None and self.ops):
+            self.unsure = True
+            return
+        said = self.said = self.said or {"new": set(), "changed": set(), "removed": set(), "clean": set()}
+        for k in said:
+            said[k] |= {x[0] for x in facts.get(k) or [] if k != "changed" or x[1] != x[2]}  # (not the same again)
+        self.loose |= set(web)
+
+    def surprises(self):
+        """What happened and the window had not said, and what it said and did not happen: {"removed", "added",
+        "updated", "not"} -> names. None when it is not known."""
+        if self.said is None or self.unsure or self.unknown:
+            return None
+        changed, installed, removed = ({x[0] for x in lst if x[0] != "gpg-pubkey"} for lst in self.packages())
+        said = self.said
+        gone = removed - installed - changed  # (an old version that the new one replaces is not a package less)
+        come, new = said["new"] | said["changed"], installed | changed
+        out = {"removed": gone - said["removed"] - said["clean"] - self.swept(), "added": installed - come - self.loose,
+               "updated": changed - come - installed - self.loose,
+               "not": (come - new) | (said["removed"] - removed - changed - installed)}
+        if self.loose:  # what they need came with them
+            out["added"] = out["updated"] = set()
+        return {k: sorted(v) for k, v in out.items()}
 
     def run_ended(self, ok, stopped):
         self.end = time.time()
@@ -868,6 +898,11 @@ def summary(job, finished_at=None, computer=None, explain=True):
             text = _("The changes made before it stopped are kept.")
         boxes.append(("info", text, _("The computer {computer}").format(computer=computer) if computer else
                       _("Your computer")))
+    if state in ("ok", "partial") and anything and not refused:
+        said = as_said(job)
+        # (when something could not be done, the notice says already what: only what went away is news)
+        if said and (state == "ok" or said[0] == "warn"):
+            boxes.insert(0, said)
     reboot = job.reboot()
     if reboot:
         kern = job.new_kernel()
@@ -880,6 +915,35 @@ def summary(job, finished_at=None, computer=None, explain=True):
     # the repositories whose signing key zypper refused: the notice offers to look at the key of the first
     return dict(kind=state, title=title, when=when, items=items, boxes=boxes, reboot=reboot, failed=failed,
                 single=single, what=kind, key_refused=list(unanswered.key_refused(list(refused or silent or []))))
+
+
+def _some(names, limit=8):
+    return ", ".join(names[:limit]) + (" " + _("and {n} more").format(n=_n(len(names) - limit)) if len(names) > limit else "")
+
+
+def as_said(job):
+    """The note that compares what happened with what the window said before it began: (kind, text, title), or None when
+    that is not known. What went away without being announced is the one that counts: it is orange."""
+    odd = job.surprises()
+    if odd is None:
+        return None
+    if not any(odd.values()):
+        return "ok", _("Not one package more, not one less."), _("It did what it said")
+    said = []
+    if odd["removed"]:
+        said.append(_("It also removed: {names}.").format(names=_some(odd["removed"])))
+    if odd["added"]:
+        said.append(_("It also added: {names}.").format(names=_some(odd["added"])))
+    if odd["updated"]:
+        said.append(_("It also updated: {names}.").format(names=_some(odd["updated"])))
+    if odd["not"]:
+        said.append(_("It said it would change, and did not: {names}.").format(
+            names=_some(odd["not"])))
+    if odd["removed"]:
+        said.append(_("If you miss it, “Show what it did” has “Undo…”."))
+        return "warn", " ".join(said), _("It removed something it had not said")
+    said.append(_("The repositories may have changed since the window worked it out."))
+    return "info", " ".join(said), _("Almost what it said")
 
 
 def notice_facts(job, computer=None):
@@ -1004,7 +1068,10 @@ class FinishedDialog(QDialog):
                 b.setAutoDefault(False)
                 # (Plasma's restart window restarts by itself after a while)
                 (Q.enter_never if key == "reboot" else Q.enter_presses)(b)
-            b.clicked.connect(lambda _c=False, f_=fn: self._press(f_))
+            if key == "copy":  # the notice stays: the button says that it is done
+                b.clicked.connect(lambda _c=False, b_=b, f_=fn: f_(b_))
+            else:
+                b.clicked.connect(lambda _c=False, f_=fn: self._press(f_))
             bh.addWidget(b)
             self.buttons[key] = b
         outer.addLayout(bh)

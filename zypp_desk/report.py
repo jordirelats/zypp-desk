@@ -19,7 +19,7 @@ from urllib.parse import quote
 
 from PySide6.QtCore import QLocale
 
-from . import APP_NAME, VERSION, host, i18n
+from . import APP_NAME, VERSION, backend, host, i18n
 from .i18n import _, pgettext
 from .privacy import cover, covered_words, people
 
@@ -34,6 +34,7 @@ LINES_ROOM = 2200       # what they may take of the address, once written for it
 ERROR_ROOM = 900
 LINE_LENGTH = 220
 COMMAND_LENGTH = 300
+HELP_LINES = 60         # of the terminal, in what is copied to ask for help (for_help): no address has to hold it
 
 # ------------------------------------------------------------------ errors of the program itself
 _last_error = None  # (its text, when: "15:12")
@@ -169,6 +170,31 @@ def gather(lines, command=None, code=None, error=None, quick=False):
     data["lines"] = _tail(clean("\n".join(lines)).splitlines(), MAX_LINES, LINES_ROOM)
     data["covered"] = covered_words(kinds)
     return data
+
+
+def for_help(lines, command=None, code=None):
+    """The text to paste where somebody asks for help (a forum, a chat, a friend): what they always ask first. In a
+    thread: it asks rpm and reads the repositories. Covered as a report is; its headings in English."""
+    who = people()
+
+    def clean(text):
+        return cover(text, who)[0]
+
+    out = [" · ".join(versions())]
+    try:
+        repos = [r for r in backend.repos() if r.get("enabled")]
+    except Exception:  # noqa: BLE001 - without them the rest is still of use
+        repos = []
+    if repos:
+        out.append("Repositories (priority, name, address):\n" + "\n".join(
+            clean(f"  {r.get('priority', 99)}  {r.get('name') or r['alias']}  {r.get('url') or ''}") for r in repos))
+    if command:
+        out.append("$ " + clean("$ " + " ".join(command.split()))[2:]
+                   + (f"\n(exit code {code})" if code is not None else ""))
+    said = [ln.rstrip() for ln in clean("\n".join(lines)).splitlines() if ln.strip()][-HELP_LINES:]
+    if said:
+        out.append("\n".join(said))
+    return "\n\n".join(out) + "\n"
 
 
 def _block(lines):

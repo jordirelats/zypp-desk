@@ -124,6 +124,7 @@ class ProgramsPage(Page):
         self.installed = None  # apps.installed(): None until it is read
         self.load_error = ""
         self.repos = {}  # repository name → its dict (backend.repos)
+        self.updates_known = False  # that list has been read: what is not in it is not updated
         self.updates = {}  # package → its update (zypper list-updates): the package card reads it as its host's
         self.fp_updates = set()  # (installation, app ID) with an update waiting
         self.web_new = {}  # program from the web → its new version (where Web sources looks)
@@ -592,6 +593,7 @@ class ProgramsPage(Page):
             return
         rpm, fp = res
         self.updates = {u["name"]: u for u in rpm}
+        self.updates_known = True
         self.fp_updates = {(flatpak_installation(u.get("installation")), u.get("application") or "") for u in fp}
         self.list.viewport().update()
         if self.list_key == "updates":
