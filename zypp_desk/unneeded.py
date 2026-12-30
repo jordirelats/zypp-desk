@@ -481,6 +481,27 @@ def _enabled_repos():
     return out
 
 
+def one_vendor(pool, groups=None):
+    """libzypp takes some vendors for one (SUSE and openSUSE, and the groups of vendors.d: a package of one may be updated
+    with the other's without a "vendor change"); libsolv, asked from here, knows no such groups. So the packages of a
+    group all get the vendor of the first one seen, in this pool only."""
+    if groups is None:
+        try:
+            from . import health
+            groups = health.vendor_groups()
+        except Exception:  # noqa: BLE001 - an unreadable folder: the two that always go together
+            groups = [["suse", "opensuse"]]
+    seen, first = {}, {}
+    for s in pool.solvables_iter():
+        v = s.vendorid
+        if v not in seen:
+            name = (pool.id2str(v) or "").strip().lower()
+            g = next((i for i, group in enumerate(groups) if any(name.startswith(x) for x in group if x)), None)
+            seen[v] = v if g is None else first.setdefault(g, v)
+        if seen[v] != v:
+            s.vendorid = seen[v]
+
+
 def update_pool(solv, without=()):
     """The pool of an update: what is installed now and the enabled repositories (but the ones of these aliases), from
     zypper's own cache."""
@@ -502,6 +523,7 @@ def update_pool(solv, without=()):
         elif not r.add_solv(path):
             continue
         r.priority = -prio  # zypper: a lower number wins; libsolv: a higher one
+    one_vendor(pool)
     pool.addfileprovides()
     pool.createwhatprovides()
     return pool, system

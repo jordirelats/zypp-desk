@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
                                QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
                                QStyle, QStyledItemDelegate, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from ..wheelguard import guard as wheel_guard
 from .. import (adminsession, appicons, asking, backend, contextmenu, diskspace, distro, firmware, flatpak, forecast,
                 heaps, host, mirrors, problemgroups, question, repostate, retired, routine, unanswered, unneeded,
                 updatejob, webkeep, websources, zyppconf)
@@ -3433,7 +3434,7 @@ class UpdatesPage(Page):
                                  "(--allow-downgrade)."))
         # dup allows downgrades unless told otherwise; 'zypper update' (Leap) does not: it starts unticked there
         self.o_down.setChecked(s["dup_allow_downgrade"] and distro.kind() != distro.LEAP)
-        self.o_from = QComboBox(dlg)
+        self.o_from = wheel_guard(QComboBox(dlg))  # (the wheel that scrolls by does not change where it updates from)
         self.o_from.addItem(_("From every enabled repository"), "")
         self.o_from.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.o_from.setMinimumContentsLength(12)

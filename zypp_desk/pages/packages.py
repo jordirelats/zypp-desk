@@ -7,6 +7,7 @@ from PySide6.QtGui import QBrush, QColor, QIcon
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLineEdit, QMenu, QSizePolicy, QTabBar,
                                QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from ..wheelguard import guard as wheel_guard
 from .. import appicons, backend, devel, question
 from ..i18n import _, ngettext, pgettext
 from ..style import BLUE, GREEN, ORANGE, RED, dot, ink
@@ -131,6 +132,7 @@ class PackagesPage(Page):
             self.status.addItem(label, k)
         self.repo = FitCombo(self)
         self.repo.addItem(_("All repositories"), "")
+        wheel_guard(self.kind, self.status, self.repo)  # (the wheel over them, passing by, changes no filter)
         # the combos give way when the window is narrow (a long repository name, German words): the whole
         # text is in the open list and in the tooltip
         for combo in (self.kind, self.status, self.repo):
