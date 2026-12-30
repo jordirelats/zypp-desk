@@ -1357,7 +1357,8 @@ def zypp_conf(args):
         if not sep or key not in ZYPP_CONF or key in values or not ZYPP_CONF[key](value):
             die(f"setting not allowed: {a}")
         values[key] = value
-    text = ("# Written by Zypp Desk. Delete this file to go back to openSUSE's settings.\n[main]\n"
+    text = ("# Written by Zypp Desk, which writes the whole file again at every change: settings of your own go in\n"
+            "# another file of this folder. Delete this file to go back to openSUSE's settings.\n[main]\n"
             + "".join(f"{k} = {v}\n" for k, v in values.items()))
     write_root_file(ZYPP_DROPIN, text)
     print(f"# {ZYPP_DROPIN}:\n{text}", end="")

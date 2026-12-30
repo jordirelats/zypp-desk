@@ -1041,6 +1041,11 @@ def _literal_prefix(p):
     return re.match(r"[^*?\[\\]*", p).group(0)
 
 
+def _plugged_in_later(patterns):
+    """Whether some of these modalias patterns is for a device that is plugged in (USB, SDIO), not built in."""
+    return any(p.startswith(("usb:", "sdio:")) for p in patterns)
+
+
 def match_aliases(patterns, aliases_sorted):
     """The aliases (sorted) that match any of these glob patterns, as libzypp matches modalias() supplements.
     Only the aliases that start like a pattern are compared with it: thousands of patterns stay quick."""
@@ -1130,6 +1135,10 @@ def decide(packages, aliases, hw):
                                    "that none of them is here.")))
         elif name not in what:
             unsure.append((name, _("Zypp Desk does not know which devices it is for.")))
+        elif _plugged_in_later(packages[name].get("patterns", ())):
+            # (what is plugged in tomorrow cannot be seen today: never proposed ticked)
+            unsure.append((name, _("It also has firmware for devices that are plugged in later, such as USB adapters: "
+                                   "Zypp Desk cannot tell that you will never need it.")))
         else:
             remove.append((name, _("No device of this computer needs it: it is for {what}.").format(what=what[name])))
     remove.sort(key=lambda x: (-packages[x[0]].get("size", 0), x[0]))

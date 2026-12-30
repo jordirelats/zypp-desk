@@ -53,12 +53,15 @@ def requested(path=REQUESTED):
 def missing_system_language(conf=LOCALE_CONF, path=REQUESTED):
     """The code of the computer's language when zypper was not asked for it (so its translations are not
     installed), else None. English needs nothing: the programs are written in it."""
-    code = system_language(conf)
-    if not code or code.split("_")[0] == "en":
-        return None
     req = requested(path)
     if req is None:
         return None
-    if code in req or code.split("_")[0] in req:
-        return None
-    return code
+    # the computer's language first; then the one of this session, which the desktop's own settings change without
+    # touching /etc/locale.conf (not for another computer: this session says nothing about it)
+    codes = [system_language(conf)]
+    if not host.is_remote():
+        codes.append(_code(os.environ.get("LC_MESSAGES") or os.environ.get("LANG")))
+    for code in codes:
+        if code and code.split("_")[0] != "en" and code not in req and code.split("_")[0] not in req:
+            return code
+    return None
