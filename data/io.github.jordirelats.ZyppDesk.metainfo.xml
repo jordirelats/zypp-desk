@@ -81,6 +81,13 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.7.0" date="2026-12-30">
+      <description>
+        <p>Programs and Sources have the search on the internet always in view. The search of the first page understands
+          what goes wrong ("no sound", "disk full"). A package file can be dropped on the window, Shift+click ticks many
+          rows, F5 looks for updates, and the window opens as you left it. Before an update it says how to go back.</p>
+      </description>
+    </release>
     <release version="2.6.2" date="2026-12-30">
       <description>
         <p>The help is up to date in the five languages: the protected repository of the programs from the web, who can

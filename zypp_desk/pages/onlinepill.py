@@ -61,6 +61,7 @@ class OnlinePill(QObject):
         self.on = True
         self.button.setChecked(True)
         self.stack.setCurrentWidget(self.view)
+        self.view.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)  # Breeze draws a line on top of a dialog
         if term and term != self.view.term.text().strip():
             self.view.term.setText(term)
             self.view.search()

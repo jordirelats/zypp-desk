@@ -1,4 +1,25 @@
 -------------------------------------------------------------------
+Wed Dec 30 15:11:08 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.7.0: easier to find, easier to use
+  * Programs and Sources: "On the internet" is always in view, and
+    the search opens in the same page
+  * "What do you want to do?" understands what goes wrong: "no
+    sound", "disk full", "the update fails"...
+  * Before an update, the window says how to go back if something
+    goes wrong; Computer says what the spare kernel is for
+  * A package file or a list from another computer can be dropped on
+    the window: it opens, nothing is installed yet
+  * The window opens with the size and the columns you left
+  * F5 looks for new updates; Help has the list of the shortcuts;
+    Shift+click ticks every row up to there
+  * The status line only says what needs a look, and the settings
+    that hardly anybody changes are folded under "Advanced"
+  * The health check also finds the repositories nothing comes from,
+    and what Flatpak apps that are gone left in the home folder: it
+    goes to the trash, never deleted
+
+-------------------------------------------------------------------
 Wed Dec 30 14:31:30 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.6.2: the help up to date, in the five languages

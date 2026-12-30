@@ -342,9 +342,13 @@ class SourcesPage(Page):
             fm = b.fontMetrics()
             return b.sizeHint().width() - fm.horizontalAdvance(b.text()) + fm.horizontalAdvance(text)
 
-        for narrow in range(0 if relax else self._narrow, 4):
+        online = self.online.button
+        for narrow in range(0 if relax else self._narrow, 5):
             words = self._pill_words(narrow)
-            width = sum(wide(k, words[k]) + 6 for k in shown) + self.online.button.sizeHint().width() + 6
+            # the last thing to give way: the pill of the internet shows only its globe (its name is in the tooltip)
+            online.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if narrow == 4
+                                      else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            width = sum(wide(k, words[k]) + 6 for k in shown) + online.sizeHint().width() + 6
             for b in actions[2 if narrow else 0:]:
                 b.ensurePolished()
                 width += b.sizeHint().width() + 6

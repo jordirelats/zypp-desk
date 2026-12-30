@@ -240,6 +240,21 @@ def _lines(mark, color, texts):
                    f"{html.escape(t)}</p>" for t in texts)
 
 
+class Notice(QLabel):
+    """A line that takes no room while there is nothing to say."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setWordWrap(True)
+        self.setStyleSheet("color: palette(placeholder-text);")
+        self.hide()
+
+    def setText(self, text):
+        super().setText(text)
+        self.setVisible(bool(text))
+
+
 class ComparePanel(QWidget):
     """Where the program is: one card for each kind of place it was found in (the best result of each), the
     safest for this computer first, with what is good and what is not about installing it from there. Its buttons
@@ -250,7 +265,7 @@ class ComparePanel(QWidget):
         self.owner = owner
         lay = QVBoxLayout(self)
         lay.setContentsMargins(8, 8, 8, 8)
-        self.status = muted("", self)
+        self.status = Notice(self)
         lay.addWidget(self.status)
         self.head = QLabel(self)
         self.head.setWordWrap(True)
@@ -472,20 +487,6 @@ class ResultPanel(QWidget):
                            f"{html.escape(text)}{extra}")
         self.about.setStyleSheet(f"QLabel {{ border-left: 4px solid {as_icon(color)}; padding: 6px 10px; "
                                  "background: palette(base); border-radius: 6px; }")
-
-
-class Notice(QLabel):
-    """What has just been done, at the bottom; it takes no room while there is nothing to say."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setTextFormat(Qt.TextFormat.PlainText)
-        self.setWordWrap(True)
-        self.hide()
-
-    def setText(self, text):
-        super().setText(text)
-        self.setVisible(bool(text))
 
 
 class FindRepoDialog(QDialog):

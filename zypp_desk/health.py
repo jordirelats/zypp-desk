@@ -881,7 +881,7 @@ def check_leftovers(facts):
     n = len(found)
     return [finding(LOW, ngettext("{n} app that is gone left {size}", "{n} apps that are gone left {size}", n).format(
                         n=n, size=size_text(total)),
-                    _("Their settings and files, in your folder. They are yours: look at them first. They go to the "
+                    _("Their settings and files, in your folder. They are your data: look at them first. They go to the "
                       "trash, and you can take them back from it."),
                     "leftovers", _("Move them to the trash…"),
                     [f"{a['id']} · {size_text(a['bytes'])}" for a in found], dict(apps=found), weight=total,
@@ -896,12 +896,19 @@ def unused_repos(installed, index, repos):
     looks after and the folders of this computer are left out. When in doubt (the vendor is not known), it is used."""
     from . import repoprio
     used, mine = set((index.get("installed_in") or {}).values()), {}
+    groups = vendor_groups()
+
+    def from_there(p, evr, vendor):
+        if vendor is None or evr == p["evr"] or vendor.lower() == p["vendor"].lower():
+            return True
+        # (every home project counts as one vendor for zypper, but not for this)
+        return "/home:" not in vendor.lower() and same_vendor(p["vendor"], vendor, groups)
+
     for p in installed:
         mine.setdefault(p["name"], []).append(p)
     for name, cands in index["by_name"].items():
         for alias, evr, _arch, vendor in cands:
-            if alias not in used and any(vendor is None or evr == p["evr"] or vendor.lower() == p["vendor"].lower()
-                                         for p in mine.get(name, ())):
+            if alias not in used and any(from_there(p, evr, vendor) for p in mine.get(name, ())):
                 used.add(alias)
     return [r for r in repos if r.get("enabled") and r["alias"] not in used and not r.get("service")
             and not (r.get("url") or "").lower().startswith(("dir:", "file:", "/")) and repoprio.proposal(r) != 99]
@@ -918,8 +925,11 @@ def check_unused_repos(facts):
     names = [r.get("name") or r["alias"] for r in found]
     return [finding(LOW, ngettext("{n} repository you have nothing from", "{n} repositories you have nothing from",
                                   n).format(n=n),
-                    _("{names}: no installed package comes from here. Each one makes looking for updates slower. If you "
-                      "do not want them any more, disable or remove them.").format(names=_join(names)),
+                    ngettext("{names}: no installed package comes from here. Each repository makes looking for updates "
+                             "slower. If you do not want it any more, disable it or remove it.",
+                             "{names}: no installed package comes from here. Each repository makes looking for updates "
+                             "slower. If you do not want them any more, disable them or remove them.",
+                             n).format(names=_join(names)),
                     "unused-repos", _("Show it in Sources") if n == 1 else _("Show them in Sources"),
                     [f"{r.get('name') or r['alias']} · {r.get('url') or ''}" for r in found],
                     dict(aliases=[r["alias"] for r in found]), weight=n, check="unused-repos")]

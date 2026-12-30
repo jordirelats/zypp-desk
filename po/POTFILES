@@ -15,6 +15,7 @@ zypp_desk/devel.py
 zypp_desk/diskspace.py
 zypp_desk/distro.py
 zypp_desk/drivers.py
+zypp_desk/dropzone.py
 zypp_desk/explain.py
 zypp_desk/finder.py
 zypp_desk/finished.py
@@ -29,6 +30,7 @@ zypp_desk/i18n.py
 zypp_desk/keys.py
 zypp_desk/known.py
 zypp_desk/langcheck.py
+zypp_desk/leftovers.py
 zypp_desk/localrpm.py
 zypp_desk/loose.py
 zypp_desk/mainwindow.py
@@ -55,6 +57,7 @@ zypp_desk/pages/help.py
 zypp_desk/pages/history.py
 zypp_desk/pages/home.py
 zypp_desk/pages/keys.py
+zypp_desk/pages/leftoversdlg.py
 zypp_desk/pages/locales.py
 zypp_desk/pages/localrpm.py
 zypp_desk/pages/locks.py
@@ -62,6 +65,7 @@ zypp_desk/pages/markbar.py
 zypp_desk/pages/migrate.py
 zypp_desk/pages/mirrorsdlg.py
 zypp_desk/pages/notifysettings.py
+zypp_desk/pages/onlinepill.py
 zypp_desk/pages/operations.py
 zypp_desk/pages/packages.py
 zypp_desk/pages/pkgdetails.py
@@ -81,6 +85,7 @@ zypp_desk/pages/scripts.py
 zypp_desk/pages/settings_cards.py
 zypp_desk/pages/settings_parts.py
 zypp_desk/pages/settings_routine.py
+zypp_desk/pages/shortcuts.py
 zypp_desk/pages/sources.py
 zypp_desk/pages/sources_card.py
 zypp_desk/pages/sources_data.py
@@ -132,6 +137,7 @@ zypp_desk/webkeep.py
 zypp_desk/webrepos.py
 zypp_desk/websources.py
 zypp_desk/wheelguard.py
+zypp_desk/winstate.py
 zypp_desk/yumrepos.py
 zypp_desk/zyppcmds.py
 zypp_desk/zyppconf.py
