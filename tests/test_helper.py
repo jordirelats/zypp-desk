@@ -18,7 +18,10 @@ are loaded from the file and its commands are replaced. The RPM's %check runs it
 - a window from before 1.0.0 is told to open again; zypp-desk-check-now counts the time the computer slept;
 - Flatpak names that flatpak would read as files are refused; zypp-desk-check-now takes no arguments;
 - mirrors-drop only takes entries out of libzypp's mirror lists (never adds one, never follows a link, leaves a list
-  that is not libzypp's as it is), and keep_mirror_lists keeps only the lists it wrote fresh, for two hours.
+  that is not libzypp's as it is), and keep_mirror_lists keeps only the lists it wrote fresh, for two hours;
+- web-keep puts a package file in the repository of the programs from the web only when it is, bit by bit, the package
+  that is installed (a changed bit, or other contents after the same header, are refused), under the package's own
+  name, as a copy of root's; web_tidy takes out everything else, and nothing when rpm cannot be asked.
 
 Run: python3 -I tests/test_helper.py"""
 import contextlib
@@ -974,6 +977,212 @@ class MirrorsDrop(unittest.TestCase):
     def test_quick_path(self):
         self.assertIsNone(H.quick_reason("mirrors-drop", ["openSUSE:repo-oss", self.OSS]))
         self.assertIsNone(trust.kind("mirrors-drop", ["openSUSE:repo-oss", self.OSS]))
+
+
+class WebKeep(unittest.TestCase):
+    """web-keep and web_tidy in a scratch folder, owned by whoever runs the tests (owner=), with real package files
+    (written by zypp_desk/rpmwrite.py, read by the real rpm) and a made-up answer of what is installed."""
+
+    def setUp(self):
+        from zypp_desk import rpmwrite
+        self.top = tempfile.mkdtemp(prefix="zypp-desk-web-")
+        self.repo = os.path.join(self.top, "web-programs")
+        self.mine = os.path.join(self.top, "mine")
+        os.makedirs(self.repo, 0o755)
+        os.chmod(self.repo, 0o755)
+        self.me = os.getuid()
+        self.a1 = rpmwrite.write(self.mine, name="alpha", version="1.0", release="1", summary="a", description="a")
+        self.a2 = rpmwrite.write(self.mine, name="alpha", version="2.0", release="1", summary="a", description="a")
+        self.b1 = rpmwrite.write(self.mine, name="beta", version="1.0", release="1", summary="b", description="b")
+        self.have = {}
+
+    def tearDown(self):
+        shutil.rmtree(self.top, ignore_errors=True)
+
+    def sha(self, path):
+        return H.package_row(path, True)[1]
+
+    def installed(self, names):
+        return None if self.have is None else {n: set(v) for n, v in self.have.items() if n in names}
+
+    def keep(self, *paths):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            H.web_keep({p: p for p in paths}, self.repo, self.me, installed=self.installed)
+        return out.getvalue()
+
+    def tidy(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return H.web_tidy(self.repo, self.me, installed=self.installed)
+
+    def files(self):
+        return sorted(os.listdir(self.repo))
+
+    def test_reads_a_package_file(self):
+        name, sha, file_name = H.package_row(self.a1, True)
+        self.assertEqual((name, file_name), ("alpha", "alpha-1.0-1.noarch.rpm"))
+        self.assertRegex(sha, "^[0-9a-f]{64}$")
+        self.assertNotEqual(sha, self.sha(self.a2))
+        self.assertIsNone(H.package_row(os.path.join(self.mine, "nothing.rpm"), True))
+        text = os.path.join(self.mine, "text.rpm")
+        with open(text, "w") as f:
+            f.write("not a package\n")
+        self.assertIsNone(H.package_row(text, True))
+        self.assertIsNone(H.package_row(text, False))
+
+    def test_a_changed_file_is_not_the_package(self):
+        """The header of the installed package with other contents, or with one bit changed anywhere: refused."""
+        with open(self.a1, "rb") as f:
+            good = f.read()
+        with open(self.a2, "rb") as f:
+            other = f.read()
+        self.have = {"alpha": {self.sha(self.a1)}}
+        for n, at in enumerate((len(good) - 1, len(good) // 2, 200)):
+            bad = bytearray(good)
+            bad[at] ^= 0x01
+            path = os.path.join(self.mine, f"changed-{n}.rpm")
+            with open(path, "wb") as f:
+                f.write(bad)
+            self.assertIsNone(H.package_row(path, True), at)
+            self.assertIn("not kept", self.keep(path))
+        # the first package's lead, signature header and header, and then the contents of the other one
+        import struct
+
+        def end_of_headers(data):
+            pos = 96
+            for pad in (True, False):
+                n, size = struct.unpack(">II", data[pos + 8:pos + 16])
+                pos += 16 + 16 * n + size
+                if pad:
+                    pos += -pos % 8
+            return pos
+
+        mixed = os.path.join(self.mine, "mixed.rpm")
+        with open(mixed, "wb") as f:
+            f.write(good[:end_of_headers(good)] + other[end_of_headers(other):] + b"more")
+        self.assertIsNone(H.package_row(mixed, True))
+        self.assertIn("not kept", self.keep(mixed))
+        self.assertEqual(self.files(), [])
+
+    def test_only_what_is_installed_goes_in(self):
+        self.have = {"alpha": {self.sha(self.a1)}}
+        said = self.keep(self.a1, self.a2, self.b1)
+        self.assertEqual(self.files(), ["alpha-1.0-1.noarch.rpm"])
+        self.assertIn("not the package of alpha that is installed", said)
+        self.assertIn("not the package of beta that is installed", said)
+        with open(self.a1, "rb") as f, open(os.path.join(self.repo, "alpha-1.0-1.noarch.rpm"), "rb") as g:
+            self.assertEqual(f.read(), g.read())
+        st = os.lstat(os.path.join(self.repo, "alpha-1.0-1.noarch.rpm"))
+        self.assertEqual(st.st_mode & 0o777, 0o644)
+        self.assertEqual(st.st_nlink, 1)  # a copy of root's, never another name of the user's file
+
+    def test_the_name_in_the_repository_is_the_packages_own(self):
+        self.have = {"alpha": {self.sha(self.a1)}}
+        odd = os.path.join(self.mine, "..beta-9.9-9.noarch.rpm")
+        shutil.copy(self.a1, odd)
+        self.keep(odd)
+        self.assertEqual(self.files(), ["alpha-1.0-1.noarch.rpm"])
+
+    def test_an_update_takes_the_old_file_out(self):
+        self.have = {"alpha": {self.sha(self.a1)}, "beta": {self.sha(self.b1)}}
+        self.keep(self.a1, self.b1)
+        self.assertEqual(self.files(), ["alpha-1.0-1.noarch.rpm", "beta-1.0-1.noarch.rpm"])
+        self.have = {"alpha": {self.sha(self.a2)}}  # alpha was updated outside, beta removed
+        self.assertEqual(list(self.tidy()), [])
+        self.assertEqual(self.files(), [])
+        self.keep(self.a2)
+        self.assertEqual(self.files(), ["alpha-2.0-1.noarch.rpm"])
+
+    def test_tidy_takes_out_what_is_not_a_package_of_ours(self):
+        self.have = {"alpha": {self.sha(self.a1)}}
+        self.keep(self.a1)
+        for name, data in (("notes.txt", b"x"), (".alpha-1.0-1.noarch.rpm.part", b"half"), ("fake-1-1.noarch.rpm", b"x")):
+            with open(os.path.join(self.repo, name), "wb") as f:
+                f.write(data)
+        shutil.copy(self.b1, os.path.join(self.repo, "renamed-1.0-1.noarch.rpm"))  # (not under its own name)
+        os.symlink(self.a2, os.path.join(self.repo, "alpha-2.0-1.noarch.rpm"))
+        os.mkdir(os.path.join(self.repo, "folder"))
+        self.tidy()
+        self.assertEqual(self.files(), ["alpha-1.0-1.noarch.rpm", "folder"])
+        self.assertTrue(os.path.exists(self.a2))  # the link went, not what it named
+
+    def test_nothing_is_touched_when_rpm_cannot_be_asked(self):
+        self.have = {"alpha": {self.sha(self.a1)}}
+        self.keep(self.a1)
+        self.have = None
+        self.tidy()
+        self.assertEqual(self.files(), ["alpha-1.0-1.noarch.rpm"])
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self.keep(self.b1)
+        self.assertEqual(self.files(), ["alpha-1.0-1.noarch.rpm"])
+
+    def test_rpm_that_answers_nothing_is_no_answer(self):
+        """The real question: rpm is asked for itself too, and no word about it means that it could not be asked."""
+        real = subprocess.run
+
+        def silent(cmd, **kw):
+            if cmd[:2] == [H.RPM, "-q"]:
+                return subprocess.CompletedProcess(cmd, 1, "", "error: cannot open Packages database")
+            return real(cmd, **kw)
+
+        H.subprocess.run = silent
+        try:
+            self.assertIsNone(H.installed_headers({"alpha"}))
+        finally:
+            H.subprocess.run = real
+
+    def test_zypper_sees_the_change(self):
+        """The folder's time, in whole seconds, moves on with every change."""
+        self.have = {"alpha": {self.sha(self.a1)}}
+        os.utime(self.repo, (2_000_000_000, 2_000_000_000))  # read by zypper "now", in a second that is not over
+        self.keep(self.a1)
+        self.assertGreater(int(os.lstat(self.repo).st_mtime), 2_000_000_000)
+        os.utime(self.repo, (2_000_000_100, 2_000_000_100))
+        self.have = {}
+        self.tidy()
+        self.assertGreater(int(os.lstat(self.repo).st_mtime), 2_000_000_100)
+
+    def test_the_folder_must_be_closed_to_the_others(self):
+        os.chmod(self.repo, 0o777)
+        with self.assertRaises(OSError):
+            H.web_folder(self.repo, self.me)
+        os.chmod(self.repo, 0o755)
+        self.assertEqual(H.web_folder(self.repo, self.me), self.repo)
+        link = os.path.join(self.top, "link")
+        os.symlink(self.repo, link)
+        with self.assertRaises(OSError):
+            H.web_folder(link, self.me)
+        new = os.path.join(self.top, "new", "web-programs")
+        self.assertEqual(H.web_folder(new, self.me), new)
+        self.assertEqual(os.lstat(new).st_mode & 0o777, 0o755)
+
+    def test_files_only_with_their_sha_and_only_through_trust(self):
+        self.assertIsNone(H.quick_reason("web-keep", []))
+        self.assertIsNone(trust.kind("web-keep", []))
+        self.assertTrue(H.quick_reason("web-keep", [self.a1]))
+        self.assertEqual(trust.kind("web-keep", [self.a1]), "file")
+        with open(self.a1, "rb") as f:
+            sha = hashlib.sha256(f.read()).hexdigest()
+        real, cwd, mask = H.os.geteuid, os.getcwd(), os.umask(0o022)
+        H.os.geteuid = lambda: 0  # main()'s checks as if root: each of these is refused before anything is done
+        try:
+            for argv, why in (
+                    (["run", "--file", f"{sha}:{self.a1}", "web-keep", self.a1], "only goes with trust"),
+                    (["trust", "web-keep", self.a1], "named with its SHA-256"),  # a file without its SHA-256
+                    (["trust", "--file", f"{sha}:{self.a1}", "web-keep", self.a1, self.a2], "named with its SHA-256"),
+                    (["trust", "--file", f"{sha}:{self.a1}", "web-keep"], "the command does not use"),
+                    (["trust", "--file", f"{sha}:{self.a1}", "web-keep", self.a1, self.a1], "named with its SHA-256"),
+                    (["trust", "--file", f"{sha}:{self.a1}", "mirrors-drop", self.a1], "only goes with zypper and")):
+                err = io.StringIO()
+                with self.assertRaises(SystemExit) as died, contextlib.redirect_stderr(err), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    H.main(argv)
+                self.assertEqual(died.exception.code, 2, argv)
+                self.assertIn(why, err.getvalue(), argv)
+        finally:
+            H.os.geteuid = real
+            os.chdir(cwd)
+            os.umask(mask)
 
 
 if __name__ == "__main__":

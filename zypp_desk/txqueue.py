@@ -1201,8 +1201,13 @@ class TxQueue(QObject):
 
     def web_files(self):
         """[(the file, the folder where it is kept once it is installed)] of the programs from the web (webkeep.py)."""
-        files = [(a.target, a.opts.get("move_to") or a.opts.get("copy_to")) for a in self.of("install")]
-        return [f for f in files if f[1]]
+        return [(a.target, a.opts.get("move_to") or a.opts.get("copy_to") or "") for a in self.web_installs()]
+
+    def web_installs(self):
+        """The installs of a package file (downloaded from the web, or one you opened): each one goes to the protected
+        repository once it is installed."""
+        return [a for a in self.of("install") if isinstance(a.target, str) and os.path.isabs(a.target)
+                and a.target.lower().endswith(".rpm")]
 
     def _later_locks(self):
         """The locks on packages that this queue also changes: they run after the change, and only if it went well. Before
@@ -1291,7 +1296,7 @@ class TxQueue(QObject):
                 st.keep_auto = True
             if pkg[0] == "install" and self._only_other_versions(acts):
                 out[-1].keep_auto = True
-        out += webkeep.steps(self.web_files())
+        out += webkeep.steps(self.web_files(), self.web_installs())
         lock_steps("lock", "addlock", later)
         for kind, sub in (("locale-add", "addlocale"), ("locale-remove", "removelocale")):
             acts = self.of(kind)

@@ -32,6 +32,24 @@ def is_folder(r):
     return url.startswith(("dir:", "file:", "/")) or r.get("type") == "plaindir"
 
 
+def who_writes(r):
+    """Who can put a package in a repository that is a folder of this computer: "desk" (the protected repository of the
+    programs from the web: only the helper, file by file), "root" (nobody but the administrator) or "anybody" (a
+    folder that others can write: any program of the user's). None when it is not a folder, or on another computer."""
+    import os
+    import urllib.parse
+
+    from .. import host, trust, webkeep
+    url = r.get("url") or ""
+    if not is_folder(r) or host.is_remote() or not url.lower().startswith(("dir:", "file:", "/")):
+        return None
+    path = url if url.startswith("/") else "/" + urllib.parse.unquote(url.split(":", 1)[1]).lstrip("/")
+    real = os.path.realpath(path)
+    if real == os.path.realpath(webkeep.folder()):
+        return "desk"
+    return "root" if os.path.isdir(real) and trust.root_safe(real) else "anybody"
+
+
 def group_of(r):
     """openSUSE's own, a company's or a project's (VideoLAN, Brave, Fedora COPR…), an OBS project, or a folder of
     this computer: the kinds of repoprio.proposal, in four groups."""

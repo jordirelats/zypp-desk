@@ -691,11 +691,12 @@ class WebSourcesPage(Page):
         if repo:
             where = _("zypper uses it as the repository “{name}” ({alias}), so every version stays together and zypper "
                       "sees them.").format(name=html.escape(repo["name"]), alias=html.escape(repo["alias"]))
-        elif not webkeep.usable():
-            where = ""
         else:
-            where = _("Zypp Desk also keeps the version you have of each one in the zypper repository “{name}”, so that no "
-                      "update takes them away.").format(name=webkeep.name())
+            where = ""
+        if webkeep.usable():
+            where = (where + " " if where else "") + _(
+                "Zypp Desk also keeps the version you have of each one in the zypper repository “{name}”, so that no "
+                "update takes them away.").format(name=webkeep.name())
         self.folder_lbl.setText(_("New versions are saved in <b>{folder}</b>.").format(folder=html.escape(folder))
                                 + (" " + where if where else ""))
 

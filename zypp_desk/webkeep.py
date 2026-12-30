@@ -2,26 +2,23 @@
 """The programs from the web that are installed are always in a zypper repository too: "Programs from the web".
 
 An RPM downloaded from a website is in no repository: an update may take the program away when openSUSE has retired a
-package of the same name (retired.py), and zypper cannot install it again. So Zypp Desk has a repository of its own, a
-folder in your home folder (~/.local/share/zypp-desk/web-programs), with the file of each one of them.
+package of the same name (retired.py), and zypper cannot install it again. So Zypp Desk has a repository of its own for
+them, with the very package file of each one that is installed (the same header, not only the same version: an update
+never finds anything to change there).
 
-It is not the folder where you keep the files (websources.py), because that one also has other versions: with an older one,
-or with a newer one without a signature, 'zypper dup' goes back to it or fails altogether. Here there is only the very
-file that is installed (the same header, not only the same version), so an update never finds anything to change. The
-files are hard links: they take no room, and they stay if you tidy up the folder.
+The repository is a folder that only root can write (/var/lib/zypp-desk/web-programs), and a file goes in only through
+the helper (its web-keep): named with the SHA-256 that was checked here, copied by root, and kept only when it is, bit by
+bit, the package that is installed. No program of yours can put a package there, and neither can this window by itself.
+The helper also takes out what is no longer installed, before and after every zypper that changes packages.
 
-The repository is added in the same run that installs the first program from the web, or at the end of the next whole
-update for those that were there already. sync() keeps the files right: after each change of the packages, also one made
-outside Zypp Desk (the tray icon and the window see that the rpm database has changed: a file of another version than the
-one that is installed would make 'zypper dup' go back to it), before each update and when the window opens. A folder of
-yours that is a repository already does the same work, and is left as it is. Only on this computer: the programs from the web are not looked after on another one. And only where root can read
-your home folder (usable()): with a repository that zypper cannot read, no update would work."""
+Until 2.5.7 the repository was a folder in your home folder (~/.local/share/zypp-desk/web-programs), which any program of
+yours could write, and a folder of yours that was a repository already was left to do the work. Now every program from the
+web goes to the protected one: at the end of the next whole update the old repository is removed and what it had is kept
+in the new one (steps()). Only on this computer: the programs from the web are not looked after on another one."""
 import configparser
-import getpass
 import glob
 import os
 import re
-import shutil
 import subprocess
 import threading
 import urllib.parse
@@ -30,22 +27,20 @@ from . import host
 from .i18n import _, pgettext
 
 REPOS_D = "/etc/zypp/repos.d"
+FOLDER = "/var/lib/zypp-desk/web-programs"  # the package makes it, and so does the helper (web_folder)
 ALIAS = "web-programs"
 PRIORITY = 120  # as repoprio.py proposes for a local folder: what a repository of openSUSE has comes from there
+KEEP_HELPER = (2, 6, 0)  # the first helper with web-keep
 _ENV_C = {**os.environ, "LC_ALL": "C"}
 _SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~^-]*")
-_LOCK = threading.Lock()  # one sync at a time
-ROOM = 1 << 30  # a copy leaves at least this much free on the disk
-_ONLY_YOU = ("cifs", "smb3", "9p", "afs", "ceph", "ecryptfs", "autofs")
+_LOCK = threading.Lock()  # one look at a time
 _seen = {}  # {path: ((mtime, size), (name, header, file name))}: a file is read once
-_synced = None  # operations.rpmdb_stamp() at the last sync(): what is installed has not changed since
+_todo = []  # the files that pending() last found to keep
 
 
 def name(alias=ALIAS):
-    """The name of the repository; the second user of this computer who has one gets a name of their own."""
-    if alias == ALIAS:
-        return _("Programs from the web")
-    return _("Programs from the web ({user})").format(user=getpass.getuser())
+    """The name of the repository."""
+    return _("Programs from the web")
 
 
 def words():
@@ -55,39 +50,28 @@ def words():
 
 
 def folder():
+    return FOLDER
+
+
+def old_folder():
+    """Where the repository was until 2.5.7: a folder of yours."""
     base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
     return os.path.join(base, "zypp-desk", ALIAS)
 
 
 def is_ours(url):
-    """Whether this address is the folder of this module, of any user (never a folder where you keep files)."""
+    """Whether this address is a folder of this module: the protected one, or the one of before in a home folder (never
+    a folder where you keep files)."""
     return urllib.parse.unquote(url or "").rstrip("/").endswith(f"/zypp-desk/{ALIAS}")
 
 
-def _mounts():
-    """[(folder, kind of file system)] of what is mounted, in order."""
-    out = []
-    try:
-        with open("/proc/self/mountinfo", encoding="utf-8", errors="surrogateescape") as f:
-            for ln in f:
-                left, _sep, right = ln.partition(" - ")
-                where = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), left.split()[4])
-                out.append((where, right.split()[0]))
-    except (OSError, IndexError):
-        pass
-    return out
-
-
 def usable():
-    """Whether zypper, as root, can read our folder: not on another computer, nor when your home folder is a FUSE file
-    system (gocryptfs, sshfs…) or one of the network, that only you can read, or is only there while you are logged in."""
+    """Whether the repository can be kept: on this computer, with a helper that knows how."""
     if host.is_remote():
         return False
-    path = os.path.realpath(folder())
-    over = [(len(where), n, kind) for n, (where, kind) in enumerate(_mounts())
-            if path == where or path.startswith(where.rstrip("/") + "/")]
-    kind = max(over)[2] if over else ""  # the innermost one, and the last mounted there
-    return not (kind.startswith(("fuse", "nfs")) or kind in _ONLY_YOU or os.path.exists(os.path.expanduser("~/.identity")))
+    from . import runner
+    path = runner.helper_path()
+    return bool(path) and runner.helper_at_least(path, KEEP_HELPER)
 
 
 def _folder_repos():
@@ -141,9 +125,9 @@ def lost():
     """The repositories of this module that belong to another user of this computer and whose folder is gone (the user was
     deleted): zypper cannot read them, and no update would work, for anybody."""
     out = []
-    mine = os.path.realpath(folder())
+    mine = {os.path.realpath(folder()), os.path.realpath(old_folder())}
     for path, alias, _name, enabled, url in _folder_repos():
-        if enabled and is_ours(url) and path != mine:
+        if enabled and is_ours(url) and path not in mine:
             try:
                 os.stat(path)
             except FileNotFoundError:
@@ -158,8 +142,9 @@ def _ours(have=None):
     return (dirs() if have is None else have).get(os.path.realpath(folder()), ("", False))
 
 
-def _is_repo(path, have):
-    return have.get(os.path.realpath(os.path.expanduser(path)), ("", False))[1]
+def _old(have=None):
+    """The alias of the repository of before 2.6.0, the folder in your home folder; "" when there is none."""
+    return (dirs() if have is None else have).get(os.path.realpath(old_folder()), ("", False))[0]
 
 
 # ------------------------------------------------------------------ the files
@@ -195,36 +180,6 @@ def _files(path):
     return sorted(glob.glob(os.path.join(glob.escape(os.path.expanduser(path)), "*.rpm")))
 
 
-def _put(path, row, quick=False):
-    """This file in our folder: a hard link, or a copy when it is on another disk (quick: no copy; it takes a while)."""
-    dest = os.path.join(folder(), row[2])
-    part = dest + ".part"
-    os.makedirs(folder(), mode=0o700, exist_ok=True)
-    if os.path.lexists(part):
-        os.remove(part)
-    try:
-        os.link(os.path.realpath(path), part)
-    except OSError:
-        if quick:
-            raise
-        if shutil.disk_usage(folder()).free < os.path.getsize(path) + ROOM:
-            raise OSError(f"no room for a copy of {path}") from None
-        try:
-            shutil.copyfile(path, part)
-        except OSError:
-            _take_out([part])
-            raise
-    os.replace(part, dest)
-
-
-def _take_out(paths):
-    for p in paths:
-        try:
-            os.remove(p)  # (ours: the file you keep in your folder is another name of it, or another copy)
-        except OSError:
-            pass
-
-
 def places(settings=None):
     """The folders where you keep the files of the programs from the web."""
     from . import websources
@@ -232,85 +187,106 @@ def places(settings=None):
     return [f for f in dict.fromkeys(out) if isinstance(f, str) and f]
 
 
-def _time():
-    """The second in which our folder last changed, or None."""
+def _forget_old(there, good):
+    """The folder of before, once zypper no longer reads it: its files were other names of the ones you keep (hard
+    links) or copies, and what was installed is in the protected repository now."""
+    old = old_folder()
+    for p in _files(old):
+        row = _read(p)
+        if not row or row[:2] not in there or row[0] in good:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
     try:
-        return int(os.stat(folder()).st_mtime)
+        os.rmdir(old)
     except OSError:
-        return None
+        pass  # something of it is still to be kept, or it is not there
 
 
-def _seen_as_new(before):
-    """zypper knows that a folder has changed by its time, in whole seconds: a change in the same second as the one before
-    (zypper may have read the folder in between) would never be seen, and the list would name a file that is not there."""
-    now = _time()
-    if before is not None and now is not None and now <= before:
-        try:
-            os.utime(folder(), (before + 1, before + 1))
-        except OSError:
-            pass
+def pending(settings=None):
+    """(the files to keep: the package file of each installed program from the web that the repository does not have
+    yet, found where you keep them or in the folder of before; whether the repository has anything). Only looks: root
+    checks each file again before it goes in (the helper's web-keep). To be called in a thread."""
+    global _todo
+    if not usable():
+        _todo = []
+        return [], False
+    with _LOCK:
+        have = dirs()
+        mine = {p: _read(p) for p in _files(folder())}
+        found = {p: _read(p) for f in dict.fromkeys([old_folder(), *places(settings)]) for p in _files(f)}
+        there = _installed({r[0] for r in [*mine.values(), *found.values()] if r})
+        good = {r[0] for r in mine.values() if r and r[:2] in there}
+        todo = {}
+        for p, r in found.items():
+            if r and r[:2] in there and r[0] not in good:
+                todo.setdefault(r[0], p)
+        if not _old(have) and os.path.isdir(old_folder()):
+            _forget_old(there, good)
+        _todo = list(todo.values())
+        return list(_todo), bool(good)
 
 
 def sync(settings=None, quick=False):
-    """Our folder has the file of each program from the web as it is installed, and no other. True when it has any. To be
-    called in a thread (quick: no file is copied, only linked)."""
-    from . import operations
-    global _synced
-    if not usable():
-        return False
-    with _LOCK:
-        stamp, before, files = operations.rpmdb_stamp(), _time(), _files(folder())
-        have = dirs()
-        mine = {p: _read(p) for p in files}
-        found = {p: _read(p) for f in places(settings) if not _is_repo(f, have) for p in _files(f)}
-        there = _installed({r[0] for r in [*mine.values(), *found.values()] if r})
-        _take_out([p for p, r in mine.items() if not r or r[:2] not in there])
-        good = {r[0] for r in mine.values() if r and r[:2] in there}
-        for p, r in found.items():
-            if r and r[:2] in there and r[0] not in good:
-                try:
-                    _put(p, r, quick)
-                    good.add(r[0])
-                except OSError:
-                    pass  # no room, or it went meanwhile: next time
-        if _files(folder()) != files:
-            _seen_as_new(before)
-        _synced = stamp
-        return bool(good)
+    """Looks again at what there is to keep (pending); True when the repository has anything. In a thread."""
+    return pending(settings)[1]
 
 
 # ------------------------------------------------------------------ the repository
 def wanted(settings=None):
-    """Whether there are programs from the web and the repository is not there yet. To be called in a thread."""
-    return sync(settings) and not _ours()[1]
+    """Whether something has to be done at the end of the next whole update: files to keep, a repository that is not
+    there or is switched off, or the one of before to move. To be called in a thread."""
+    files, has = pending(settings)
+    have = dirs()
+    return bool(files) or (has and not _ours(have)[1]) or bool(_old(have))
 
 
-def steps(files=None):
-    """The commands after which zypper has these programs. files: [(the file, the folder where you will keep it)] of what
-    this run installs; without it, the ones that are in our folder already. When they fail, the rest goes on."""
+def keep_shown(paths):
+    """How the helper's web-keep is shown: it is not a command anybody types."""
+    if not paths:
+        return _("Zypp Desk: take out of the repository of the programs from the web what is no longer installed")
+    return _("Zypp Desk: keep in the repository of the programs from the web: {files}").format(
+        files=" ".join(os.path.basename(p) for p in paths))
+
+
+def steps(files=None, actions=None):
+    """The commands after which zypper has these programs in the protected repository. files: [(the file, the folder
+    where you will keep it)] of what this run installs (actions: theirs, with the SHA-256 that was checked); without
+    it, what pending() last found. The repository of before, in your home folder, is removed first. When a step fails,
+    the rest of the run goes on."""
     from .runner import Step
     from .updatejob import PhaseName
     if not usable():
         return []
     have = dirs()
-    new = [path for path, where in files or () if not _is_repo(where, have)]
-    if files is not None and not new:
-        return []
+    paths = list(dict.fromkeys(path for path, _where in files)) if files is not None else list(_todo)
     alias, on = _ours(have)
+    old = _old(have)
+    if files is not None and not paths:
+        return []
+    if not paths and alias and on and not old:
+        return []
     todo = []
+    if old:
+        todo.append(("zypper", ["-n", "removerepo", "--", old]))
+    todo.append(("web-keep", paths))  # (it also makes the folder: zypper takes no repository without one)
     if not alias:
-        taken = {a for a, _on in have.values()} | {os.path.basename(f)[:-5] for f in
-                                                   glob.glob(os.path.join(REPOS_D, "*.repo"))}
+        taken = ({a for a, _on in have.values()} | {os.path.basename(f)[:-5] for f in
+                                                    glob.glob(os.path.join(REPOS_D, "*.repo"))}) - {old}
         alias = next(a for n in range(1, 10000) if (a := ALIAS if n == 1 else f"{ALIAS}-{n}") not in taken)
-        todo.append(["addrepo", "--name", name(alias), "--refresh", "--priority", str(PRIORITY), "--",
-                     "dir:" + urllib.parse.quote(folder()), alias])
+        todo.append(("zypper", ["-n", "addrepo", "--name", name(alias), "--refresh", "--priority", str(PRIORITY), "--",
+                                "dir:" + urllib.parse.quote(folder()), alias]))
     elif not on:
-        todo.append(["modifyrepo", "--enable", "--refresh", "--", alias])
-    todo.append(["refresh", "--", alias])
+        todo.append(("zypper", ["-n", "modifyrepo", "--enable", "--refresh", "--", alias]))
+    todo.append(("zypper", ["-n", "refresh", "--", alias]))
     out = []
-    for args in todo:
-        st = Step("zypper", ["-n", *args], cond="always" if files is None and not out else "success", optional=True)
-        st.web_keep = new
+    for program, args in todo:
+        st = Step(program, args, cond="always" if files is None and not out else "success", optional=True,
+                  shown=keep_shown(args) if program == "web-keep" else None)
+        st.web_keep = paths
+        if program == "web-keep" and actions:
+            st.actions = list(actions)  # (runner.expected_files: the SHA-256 checked when it was downloaded)
         st.phase = PhaseName(pgettext("phase", "Repository of the web programs"), pgettext("phase-short", "Repository"))
         out.append(st)
     return out
@@ -324,35 +300,4 @@ def lost_steps():
 
 def adds(run):
     """Whether these steps add the repository."""
-    return any(hasattr(st, "web_keep") and "refresh" not in st.args for st in run)
-
-
-def make_ready(run, settings=None):
-    """Before these steps run: our folder has to be there, or zypper says that the repository is not valid; in it, what is
-    installed now, if that has changed since the last sync(); and the files that the run installs (if it does not, sync()
-    takes them out again). At once: a file that would have to be copied waits for the sync() after the run."""
-    if host.is_remote() or not any(st.program == "zypper" for st in run):
-        return
-    files = next((st.web_keep for st in run if hasattr(st, "web_keep")), None)
-    if files is None and not _ours()[1]:
-        return
-    try:
-        os.makedirs(folder(), mode=0o700, exist_ok=True)
-        from . import operations
-        if _synced is not None and _synced != operations.rpmdb_stamp():
-            sync(settings, quick=True)
-        if not files or not _LOCK.acquire(timeout=1):  # (the window waits for this: sync() is nearly done)
-            return
-        before = _time()
-        try:
-            for path in files:
-                row = _read(path)
-                if row:
-                    old = [p for p in _files(folder()) if (_read(p) or ("",))[0] == row[0]]
-                    _put(path, row, quick=True)
-                    _take_out([p for p in old if os.path.basename(p) != row[2]])
-            _seen_as_new(before)
-        finally:
-            _LOCK.release()
-    except (OSError, subprocess.SubprocessError):
-        pass  # sync() does it after the run
+    return any(hasattr(st, "web_keep") and "addrepo" in st.args for st in run)

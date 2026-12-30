@@ -1166,7 +1166,6 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, APP_NAME, _("Wait until the current command finishes."))
             return False
         self._job_add(steps, title)
-        webkeep.make_ready(steps, dict(self.settings))
         self._terminal_used = True
         # zypper's output goes to the terminal: it shows (also when you hid it before; the setting stays as it
         # is); a run whose output is only read by the window shows it only when the setting says so

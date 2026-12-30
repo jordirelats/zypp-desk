@@ -122,6 +122,8 @@ sed 's|@REFRESH@|%{helperdir}/%{name}-refresh|' data/%{name}-check.service \
 # the flag the helper writes to download updates ahead: owned (not installed) so that removing the package removes it
 install -d %{buildroot}%{_sysconfdir}/%{name}
 touch %{buildroot}%{_sysconfdir}/%{name}/download-ahead
+# the repository of the programs from the web: a folder that only root writes (the helper's web-keep)
+install -d -m 0755 %{buildroot}%{_localstatedir}/lib/%{name}/web-programs
 
 # menu entry, icon and AppStream metadata
 install -d %{buildroot}%{_datadir}/applications
@@ -198,6 +200,8 @@ find . -name '__pycache__' -prune -exec rm -rf {} +
 %{helperdir}/%{name}-check-now
 %{helperdir}/%{name}-refresh
 %ghost %dir %attr(0700,root,root) %{_localstatedir}/cache/%{name}
+%dir %attr(0755,root,root) %{_localstatedir}/lib/%{name}
+%dir %attr(0755,root,root) %{_localstatedir}/lib/%{name}/web-programs
 %{_unitdir}/%{name}-refresh.service
 %{_unitdir}/%{name}-refresh.timer
 %{_unitdir}/%{name}-check.service

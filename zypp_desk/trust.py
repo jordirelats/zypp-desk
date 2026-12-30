@@ -131,6 +131,8 @@ def kind(program, args):
         return "key"
     if program in ("snapper-undo", "snapper-rollback"):
         return "snapshot"
+    if program == "web-keep":  # without files it only takes out what is no longer installed
+        return "file" if args else None
     if program != "zypper":
         return None
     i = _subcommand(args)

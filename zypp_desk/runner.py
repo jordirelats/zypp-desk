@@ -64,7 +64,11 @@ ROOT_VERBS = {
     "flatpak-system": "flatpak",
     # the mirrors that were too slow or did not have today's files, out of libzypp's cached lists (mirrors.py)
     "mirrors-drop": "mirrors-drop",
+    # the repository of the programs from the web, which only root can write (webkeep.py): the files to keep in it
+    "web-keep": "web-keep",
 }
+# the helper commands that take files of the user, each one named with its SHA-256 (--file)
+FILE_VERBS = {"zypper", "web-keep"}
 # Programs that run as the user (fwupd asks for the password itself, through polkit).
 USER_PROGRAMS = {"flatpak", "fwupdmgr"}
 # Root steps the helper runs as its child and stops when it reads the line "stop" ("Stop now"): it sends them SIGINT.
@@ -354,7 +358,7 @@ def prepare_batch_there(steps):
 
 def files_of_batch(steps):
     """files_here for every step of a batch ({} for a step without files)."""
-    return [files_here(s.args, expected_files(s)) if s.program == "zypper" and _file_parts(s.args) else {}
+    return [files_here(s.args, expected_files(s)) if s.program in FILE_VERBS and _file_parts(s.args) else {}
             for s in steps]
 
 
@@ -836,7 +840,7 @@ class Runner(QObject):
                 raise ValueError(f"not a helper command: {st.program}")
             if self._wants_session(helper):
                 proc = self.proc
-                if st.program == "zypper" and _file_parts(st.args):
+                if st.program in FILE_VERBS and _file_parts(st.args):
                     tasks.run_async(files_here, st.args, expected_files(st), on_done=lambda r, e, st=st, proc=proc,
                                     h=helper: self._launch_session(st, proc, h, st.args, r, e))
                 else:
@@ -852,7 +856,7 @@ class Runner(QObject):
                 tasks.run_async(files_of_batch, steps,
                                 on_done=lambda r, e, proc=proc, h=helper: self._launch_batch(proc, h, r, e))
                 return
-            if st.program == "zypper" and _file_parts(st.args):
+            if st.program in FILE_VERBS and _file_parts(st.args):
                 proc = self.proc  # the SHA-256 of its files first, away from the window's thread
                 tasks.run_async(files_here, st.args, expected_files(st),
                                 on_done=lambda r, e, st=st, proc=proc, h=helper: self._launch_root(st, proc, h, r, e))
@@ -915,7 +919,7 @@ class Runner(QObject):
             return
         self._put_in_session(helper, [trust.mode(st), "--lang", st.lang, *self._speed_args(st, helper),
                                       *keep_auto_args(st, version),
-                                      *(file_args(hashes) if st.program == "zypper" else []), st.program, *args])
+                                      *(file_args(hashes) if st.program in FILE_VERBS else []), st.program, *args])
 
     def _put_in_session(self, helper, order):
         self._tty = host.is_remote()  # what it says goes through polkit's filter, and its password is asked here
@@ -1091,7 +1095,7 @@ class Runner(QObject):
                 self.note.emit(trust.note(st), "info")
             # pkexec in English: the window reads its question ("Password:")
             argv = host.ssh_argv(["/usr/bin/pkexec", helper, trust.mode(st), "--lang", st.lang,
-                                  *keep_auto_args(st, version or ""), *(file_args(hashes) if st.program == "zypper" else []), st.program, *args],
+                                  *keep_auto_args(st, version or ""), *(file_args(hashes) if st.program in FILE_VERBS else []), st.program, *args],
                                  env={"LC_ALL": "C", "LANG": "C"}, tty=True, agent=True)
         else:
             argv = host.ssh_argv([st.program, *args], env={"LANG": st.lang, "LC_ALL": st.lang, "COLUMNS": "120"},
@@ -1103,7 +1107,7 @@ class Runner(QObject):
         args = ["trust" if any(trust.needed(s) for s in steps) else "run", "--batch", self._batch.mark]
         for n, st in enumerate(steps):
             m = mapping[n] if mapping else {}
-            sub = ["--lang", st.lang, *keep_auto_args(st, version), *(file_args(hashes[n]) if st.program == "zypper" else []), st.program,
+            sub = ["--lang", st.lang, *keep_auto_args(st, version), *(file_args(hashes[n]) if st.program in FILE_VERBS else []), st.program,
                    *(m.get(a, a) for a in st.args)]
             args += ["--step", str(len(sub)), *sub]
         return args

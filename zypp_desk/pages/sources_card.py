@@ -336,6 +336,14 @@ class SourceCard(QWidget):
             else:
                 text, color = _("not known yet: zypper keeps no signature of its data"), None
             self._kv(g, _("Signed by"), plain(text, color=color, muted=color is None))
+        who = sd.who_writes(r)  # a folder: what is in it counts as much as who signs it
+        if who:
+            text, color = {
+                "desk": (_("only Zypp Desk, as the administrator: it checks each file before it goes in"), GREEN),
+                "root": (_("only the administrator"), None),
+                "anybody": (_("any program of yours: zypper offers a package put there like those of the other "
+                              "repositories"), ORANGE)}[who]
+            self._kv(g, _("Who can write it"), plain(text, color=color, muted=color is None))
         # does it answer
         res = page.health.get("zypper:" + r["alias"])
         ans = page.answer_text(res, page.published.get(r["alias"]) if r["enabled"] else None)
