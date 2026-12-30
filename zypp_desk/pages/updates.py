@@ -1281,6 +1281,11 @@ class UpdatesPage(Page):
         self.result_lbl.setWordWrap(True)
         self.result_lbl.hide()
         lc.lay.addWidget(self.result_lbl)
+        # beside it when zypper refused the signing key of a repository: it only opens a window
+        self.key_btn = button(_("Look at the key…"), "security-low", lambda: self.ctx.look_at_key(self._key_of), parent=self)
+        self.key_btn.hide()
+        self._key_of = ""
+        lc.lay.addWidget(self.key_btn, 0, Qt.AlignmentFlag.AlignLeft)
         self.up_lbl = muted(_("Looking…"), self)
         lc.lay.addWidget(self.up_lbl)
         # the packages that stay at their versions because of locks Zypp Desk made to leave a problem as it was
@@ -1504,11 +1509,16 @@ class UpdatesPage(Page):
             self.steps = []
             self._routine_say(str(e))
 
-    def _routine_say(self, text, problem=False):
-        """How the update goes or went, or why it could not start, under the two buttons. problem: in orange."""
+    def _routine_say(self, text, problem=False, key=""):
+        """How the update goes or went, or why it could not start, under the two buttons. problem: in orange. key: the
+        repository whose signing key zypper refused (as zypper names it): "Look at the key…" goes with the words."""
         self.result_lbl.setStyleSheet(f"color: {ORANGE};" if problem else "")
         self.result_lbl.setText(text)
         self.result_lbl.setVisible(bool(text))
+        self._key_of = key if text else ""
+        self.key_btn.setToolTip(_("Shows the key of {name} with its fingerprint, in Sources. Nothing is imported "
+                                  "yet.").format(name=key) if key else "")
+        self.key_btn.setVisible(bool(self._key_of))
 
     def _forget_no(self, _i):
         """“Nothing has been changed” was the answer to a “Not yet”: it goes when anything runs, here or elsewhere. So
@@ -2206,6 +2216,7 @@ class UpdatesPage(Page):
                 return
         job = self._job
         self._end_job()
+        key_of = []
         if stopped:
             text = _("Stopped: the steps after it did not run.")
         elif not ok and any(st.code in PKEXEC_CANCELLED for st in self.run_steps):
@@ -2214,6 +2225,7 @@ class UpdatesPage(Page):
             waiting = next((st for st in self.run_steps if st.state == "failed" and unanswered.refused(st)), None)
             text = (unanswered.waits(unanswered.refused(waiting), unanswered.offline_in([waiting])) if waiting is not None
                     else _("The update stopped with errors: look at the terminal."))
+            key_of = unanswered.key_refused(unanswered.refused(waiting)) if waiting is not None else []
         else:
             missed = list(self._missed)
             text = (_("Updated, but not everything: {what}. The terminal says why.").format(what=join_list(missed))
@@ -2222,6 +2234,7 @@ class UpdatesPage(Page):
                     else _("Updated."))
             if self._silent:
                 text += " " + unanswered.went_on(self._silent)
+                key_of = unanswered.key_refused(self._silent)
             if self._scripts:
                 text += " " + unanswered.scripts_text(self._scripts)
         said, self._clean_said = getattr(self, "_clean_said", ""), ""
@@ -2229,7 +2242,8 @@ class UpdatesPage(Page):
             text += " " + said
         if self._reboot_needed:
             text += " " + _("zypper says that the computer must be restarted.")
-        self._routine_say(text, problem=not stopped and (not ok or bool(self._missed or self._silent or self._scripts)))
+        self._routine_say(text, problem=not stopped and (not ok or bool(self._missed or self._silent or self._scripts)),
+                          key=key_of[0] if key_of else "")
         notice = getattr(self.ctx, "_job", None)
         if notice is not None and job is not None and ok and not stopped:
             notice.rest = job.rest  # what waits in the list, for the notice of a few packages

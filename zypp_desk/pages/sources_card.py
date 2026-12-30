@@ -307,7 +307,10 @@ class SourceCard(QWidget):
         self._kv(g, _("Priority"), pw)
         # who signs it
         k = page.key_of.get(r["alias"]) if page.keys is not None else None
-        if page.keys is None:
+        if page.key_refused(r):  # (not the key that signed what zypper keeps from before)
+            self._kv(g, _("Signed by"), plain(_("a key zypper does not trust: it has changed, or this computer does "
+                                               "not have it"), color=RED))
+        elif page.keys is None:
             self._kv(g, _("Signed by"), plain(_("reading the keys…"), muted=True))
         elif k is not None:
             from .keys import fmt_date, key_title

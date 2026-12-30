@@ -22,7 +22,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton,
                                QScrollArea, QToolButton, QVBoxLayout)
 
-from .. import backend, contextmenu, flatpak, repocheck, repoprio, websources, yumrepos
+from .. import backend, contextmenu, flatpak, repocheck, repoprio, unanswered, websources, yumrepos
 from .. import keys as keyring
 from ..focuskeep import keep
 from ..i18n import _, ngettext
@@ -76,6 +76,9 @@ class SourcesPage(Page):
         self.versions = {}  # package -> installed edition
         self.keys = None  # keys.list_keys(), once read
         self.key_of, self.orphans = {}, []
+        self.key_urls = {}  # alias -> where the repository says its signing key is (sources_data.key_addresses)
+        self.refreshed = {}  # alias -> when zypper last refreshed it (backend.repo_refresh_times)
+        self.refused = []  # the repositories whose signing key zypper refused (_look_refused)
         self.published = {}  # alias -> when its data was published (the copy zypper keeps)
         self.yum_missing = []
         self.health, self._health_as, self._in_flight = {}, {}, set()
@@ -309,9 +312,20 @@ class SourcesPage(Page):
             words = {k: w.replace("({n})", "").rstrip() for k, w in words.items()}
         return {k: w.format(n=n[k]) for k, w in words.items()}
 
-    def _fit_header(self):
+    def _settled(self, key):
+        """Whether it is known already if this pill has something to show. The pills at its right wait for it: a
+        pill is only ever added after the ones in sight, and none of them moves when an answer arrives."""
+        if key == "web":  # the packages installed from a folder are read after the lists
+            return self._read and (self.installed is not None or bool(self.web_sources) or not self._web_here())
+        return self._read
+
+    def _fit_header(self, relax=True):
         """The pills in one line, beside the buttons: when the window is narrow, first "Suggest an order…" and
-        "Check the addresses" go into the menu of "More", then the pills say less."""
+        "Check the addresses" go into the menu of "More", then the pills say less. The room is worked out with the
+        pills that may still come (the one of what does not answer, and the ones not settled yet), and the pill
+        whose number grows as answers arrive (the programs from the web) is as wide as with a number of two digits
+        when there is room for that: nothing moves when the numbers arrive. relax: the window changed its width,
+        or the page is shown again (only then do the pills say more than they did)."""
         host = self.pills["all"].parentWidget()
         if host is None or host.parentWidget() is None:
             return  # another page has the header
@@ -319,15 +333,19 @@ class SourcesPage(Page):
         m = header.layout().contentsMargins()
         room = header.width() - m.left() - m.right() - header.layout().spacing()
         actions = self.header_actions()
-        shown = [k for k in self.FILTERS if k in ("all", "repos") or self._counts()[k] or self.filter == k]
-        for narrow in range(4):
+        counts = self._counts()
+        shown = [k for k in self.FILTERS if k in ("all", "repos", "failing") or counts[k] or self.filter == k
+                 or (self._read and not self._settled(k))]
+
+        def wide(k, text):
+            b = self.pills[k]
+            b.ensurePolished()
+            fm = b.fontMetrics()
+            return b.sizeHint().width() - fm.horizontalAdvance(b.text()) + fm.horizontalAdvance(text)
+
+        for narrow in range(0 if relax else self._narrow, 4):
             words = self._pill_words(narrow)
-            width = 0
-            for k in shown:
-                b = self.pills[k]
-                b.ensurePolished()
-                fm = b.fontMetrics()
-                width += b.sizeHint().width() - fm.horizontalAdvance(b.text()) + fm.horizontalAdvance(words[k]) + 6
+            width = sum(wide(k, words[k]) + 6 for k in shown)
             for b in actions[2 if narrow else 0:]:
                 b.ensurePolished()
                 width += b.sizeHint().width() + 6
@@ -340,8 +358,14 @@ class SourcesPage(Page):
             for a in self.narrow_actions:
                 a.setVisible(bool(narrow))
         for k, b in self.pills.items():
+            need = wide(k, words[k])
+            if k == "web" and counts[k] < 10:
+                more = wide(k, words[k].replace(f"({counts[k]})", "(88)"))
+                need = more if width + more - need <= room else need
             if b.text() != words[k]:
                 b.setText(words[k])
+            if b.minimumWidth() != need:
+                b.setMinimumWidth(need)
             tip = self._pill_tips[k] + ("\n" + self._pill_words(0)[k] if narrow >= 2 and k != "all" else "")
             if b.toolTip() != tip:
                 b.setToolTip(tip)
@@ -350,19 +374,21 @@ class SourcesPage(Page):
         super().resizeEvent(ev)
         QTimer.singleShot(0, self, self._fit_header)  # once the header has its new width
 
-    def _pill_texts(self):
+    def _pill_texts(self, relax=False):
         n = self._counts()
         for k, w in self._pill_words(self._narrow).items():
             self.pills[k].setText(w)
+        ahead = True  # every pill at its left is settled
         for key in ("flatpak", "web", "services", "disabled", "failing"):
-            want = bool(n[key]) or self.filter == key
+            want = (bool(n[key]) and ahead) or self.filter == key
+            ahead = ahead and self._settled(key)
             b = self.pills[key]
             # a header widget without a parent would open as a window: only hidden then; activated() shows it
             if b.parentWidget() is not None or not want:
                 b.setVisible(want)
         if not n[self.filter] and self.filter not in ("all", "repos") and self._read:
             self.set_filter("all")
-        self._fit_header()
+        self._fit_header(relax)
 
     def set_filter(self, key):
         if key not in self.pills:
@@ -378,25 +404,28 @@ class SourcesPage(Page):
                 wp.sources_changed.connect(self._web_changed)
                 self._web_hooked = True
         super().activated()
-        self._pill_texts()  # the pills have a parent now: the ones with something to show are shown
+        self._pill_texts(relax=True)  # the pills have a parent now: the ones with something to show are shown
+        if self._read and unanswered.key_refused([x for r in self.repos for x in (r["name"], r["alias"])]):
+            self._refill.start()  # zypper may have refused a key while another page was shown
 
     # ================================================================ body
     def _make_body(self):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(*PAGE_MARGINS)
         lay.setSpacing(8)
+        # the bands go under the list: none of them moves the list or the card when it arrives
         self.keys_band = self._band("keys", ORANGE, "dialog-warning", _("Look at them…"), self.look_at_orphans,
                                     _("Shows these keys and what deleting them means. Their deletion is only "
                                       "prepared, after a question."))
         self.fail_band = self._band("fail", RED, "network-disconnect|dialog-warning", "", self.deal_with_failing,
                                     _("Disable them or remove them, after a question. It is prepared in the bar at "
                                       "the bottom."))
+        self.trust_band = self._band("trust", RED, "security-low|dialog-warning", _("Look at the key…"),
+                                     self.look_at_key, "")
         self.yum_band = self._band("yum", BLUE, "fedora|dialog-information", "",
                                    lambda: self.open_repos(None),
                                    _("Repositories shows each one with its key, and adds it to zypper after a "
                                      "question."))
-        for band in (self.keys_band, self.fail_band, self.yum_band):
-            lay.addWidget(band)
 
         split = RoomSplitter(Qt.Orientation.Horizontal, self)
         split.setChildrenCollapsible(False)
@@ -436,6 +465,8 @@ class SourcesPage(Page):
         left.setMinimumWidth(330)
         right.setMinimumWidth(396)  # (with the margins of every page: its tabs keep their room at 940 px, in Spanish)
         lay.addWidget(split, 1)
+        for band in (self.fail_band, self.trust_band, self.keys_band, self.yum_band):
+            lay.addWidget(band)
 
     def _band(self, name, color, icon_name, text, slot, tip):
         f = QFrame(self)
@@ -511,6 +542,23 @@ class SourcesPage(Page):
                     n=len(offered)))
             self.fail_band.button.setVisible(not conn and bool(offered))
         self.fail_band.setVisible(bool(fr) and self._done >= self._total)
+        # the repositories whose signing key zypper refused, and whose key is not being imported yet
+        waiting = {a.opts.get("for_repo") for a in self.ctx.queue.of("key-import")}
+        rk = [r for r in self.refused if r["alias"] not in waiting]
+        if rk:
+            self.trust_band.title.setText(unanswered.not_trusted([sd.title_of(r) for r in rk]).rstrip("."))
+            self.trust_band.text.setText(_("The key has changed, or this computer does not have it: it is not the "
+                                           "connection. Until its key is imported, the whole computer cannot be "
+                                           "updated."))
+            self.trust_band.button.setText(_("Look at the key…") if len(rk) == 1 else
+                                           _("Look at the key of {name}…").format(name=sd.title_of(rk[0])))
+            self.trust_band.button.setToolTip(
+                _("Downloads the key from the address the repository gives for it and shows it with its fingerprint, "
+                  "to compare with the one on the repository's own web site. Nothing is imported yet: after that, "
+                  "its import is prepared in the bar at the bottom.") if self.key_urls.get(rk[0]["alias"]) else
+                _("This repository does not say where its key is. Opens Signing keys, where “Import a key…” gets "
+                  "it from a web address, a file or its fingerprint."))
+        self.trust_band.setVisible(bool(rk))
         ym = self.yum_missing
         if ym:
             self.yum_band.title.setText(ngettext("{n} repository for Fedora is not in zypper",
@@ -520,6 +568,27 @@ class SourcesPage(Page):
             self.yum_band.button.setText(ngettext("Look at it in Repositories", "Look at them in Repositories",
                                                   len(ym)))
         self.yum_band.setVisible(bool(ym))
+
+    def _look_refused(self):
+        """The enabled repositories whose signing key zypper refused the last time it said why it skipped them
+        (unanswered.py). One whose key (the one zypper showed) is among the keys of this computer by now, or that
+        zypper has refreshed since, is not refused any more."""
+        have = {k.get("fpr") for k in self.keys or []}
+        self.refused = []
+        for r in self.repos:
+            names = unanswered.key_refused(dict.fromkeys((r["name"], r["alias"])))
+            if not names or not r["enabled"]:
+                continue
+            shown = [f for f in map(unanswered.refused_fingerprint, names) if f]
+            since = self.refreshed.get(r["alias"].replace("/", "_"), 0)
+            if (shown and all(f in have for f in shown)) or all(since > unanswered.refused_at(n) for n in names):
+                for n in names:
+                    unanswered.forget_key(n)
+            else:
+                self.refused.append(r)
+
+    def key_refused(self, r):
+        return any(x["alias"] == r["alias"] for x in self.refused)
 
     # ================================================================ reading
     def reload(self):
@@ -565,6 +634,8 @@ class SourcesPage(Page):
         repos = list(self.repos)
         run_async(sd.installed_by_repo, on_done=lambda r, e: self._installed_read(rnd, r, e))
         run_async(keyring.list_keys, on_done=lambda r, e: self._keys_read(rnd, r, e))
+        run_async(lambda: (sd.key_addresses(), backend.repo_refresh_times() or {}),
+                  on_done=lambda r, e: self._key_addresses_read(rnd, r, e))
         run_async(self._published_of, [r["alias"] for r in repos if r["enabled"]],
                   on_done=lambda r, e: self._published_read(rnd, r, e))
         self._scan_yum()
@@ -593,6 +664,15 @@ class SourcesPage(Page):
         self.orphans = sd.orphan_keys(self.keys, self.repos)
         self._card_shown = None
         self._fill()
+
+    def _key_addresses_read(self, rnd, res, err):
+        if rnd != self._round or err or res is None:
+            return
+        self.key_urls, self.refreshed = res
+        if self._read and self.refused:
+            self._refill.start()  # (one that zypper has refreshed since is not refused any more)
+        else:
+            self._show_bands()
 
     def _published_read(self, rnd, res, err):
         if rnd != self._round or err or not res:
@@ -748,7 +828,10 @@ class SourcesPage(Page):
         o, removing, enabled, _auto, prio, _style = self.repo_state(r)
         res = self.health.get("zypper:" + r["alias"])
         pills = []
-        if sd.is_folder(r):
+        refused = self.key_refused(r)
+        if refused:  # (not "signed ✓": zypper has just refused its signature)
+            pills.append((_("key refused"), RED))
+        elif sd.is_folder(r):
             pills.append((_("local folder"), GREY))
         elif sd.signed(r):
             pills.append((_("signed ✓"), GREEN))
@@ -767,7 +850,8 @@ class SourcesPage(Page):
         state = self._state_word(res, enabled)
         # the dot is only a colour: a repository that does not answer, or is disabled, says it in words too
         sub = f"{state} · {server}" if state in (_("does not answer"), _("disabled")) else server
-        said = [state, _("local folder") if sd.is_folder(r) else _("signed") if sd.signed(r) else _("not signed"),
+        said = [state, _("key refused") if refused else _("local folder") if sd.is_folder(r) else
+                _("signed") if sd.signed(r) else _("not signed"),
                 self.prepared_words(r) if not removing else _("Prepared: to be removed"),
                 _("priority {n}").format(n=prio)]
         return {"kind": "repo", "key": "repo:" + r["alias"], "repo": r, "dot": self._dot(res, enabled),
@@ -775,7 +859,7 @@ class SourcesPage(Page):
                 "italic": bool(o) or removing, "strike": removing,
                 "title_color": RED if removing else BLUE if o else (GREY if not enabled else None),
                 "tip": "\n".join(tip), "said": ", ".join(x for x in said if x),
-                "state": (repr(o), removing, (res or {}).get("text"))}
+                "state": (repr(o), removing, (res or {}).get("text"), refused)}
 
     @staticmethod
     def _state_word(res, enabled=True):
@@ -847,7 +931,7 @@ class SourcesPage(Page):
         and the one chosen."""
         o, removing = self.repo_state(r)[:2]
         return (self.health.get("zypper:" + r["alias"], {}).get("state") == "fail" or o or removing
-                or self.current == "repo:" + r["alias"])
+                or self.current == "repo:" + r["alias"] or self.key_refused(r))
 
     def _group_rows(self, repos, capped, new=()):
         titles = sd.group_titles()
@@ -939,6 +1023,7 @@ class SourcesPage(Page):
         self._pill_texts()
         if not self._read:
             return
+        self._look_refused()
         rows = self._rows()
         keys = [r["key"] for r in rows if r.get("kind") != "header"]
         if self.current not in keys:
@@ -1147,6 +1232,29 @@ class SourcesPage(Page):
     def import_key(self):
         from .keys import open_import_dialog
         open_import_dialog(self.ctx, self)
+
+    def look_at_key(self, repo=None):
+        """“Look at the key…”: the key of a repository whose key zypper refused (repo: its alias or its name; none:
+        the first of them that is not being imported yet), in the window that imports a key, with the address the
+        repository gives for it asked at once. It changes nothing: the window shows the key and its fingerprint, and
+        its own button prepares the import. A repository that does not say where its key is: Signing keys. Asked
+        from another page before this one has read anything: this page is shown, with its band."""
+        if not self._read:
+            self.ctx.go("sources")
+            return
+        if repo:
+            r = next((x for x in self.repos if repo in (x["alias"], x["name"], sd.title_of(x))), None)
+        else:
+            waiting = {a.opts.get("for_repo") for a in self.ctx.queue.of("key-import")}
+            r = next((x for x in self.refused if x["alias"] not in waiting), None)
+        if r is None:
+            return
+        url = self.key_urls.get(r["alias"])
+        if not url:
+            self.open_keys(None)
+            return
+        from .keys import open_import_dialog
+        open_import_dialog(self.ctx, self, url=url, hint=sd.title_of(r), for_repo=r["alias"])
 
     def _unused_keys(self):
         """The keys of no source you have, as the band counts them: one of a disabled repository is not among them."""

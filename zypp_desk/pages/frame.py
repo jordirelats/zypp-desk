@@ -10,9 +10,9 @@ goes too: the row never makes the window wider."""
 import shutil
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QFontMetrics, QPainter
-from PySide6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QSizePolicy, QStyle, QStyleOption,
-                               QToolButton, QWidget)
+from PySide6.QtGui import QFontMetrics, QIcon, QPainter, QPalette
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QFrame, QHBoxLayout, QLabel, QSizePolicy, QStyle,
+                               QStyleOption, QToolButton, QWidget)
 
 from .. import APP_ID, host
 from ..i18n import _, ngettext
@@ -44,6 +44,26 @@ SECTIONS["computer"] = ["computer"]
 SECTIONS["settings"] = ["settings"]
 NAMES = {key: name for key, name, _i, _p, _a in PLACES + CORNER}
 ICONS = {key: ic for key, _n, ic, _p, _a in PLACES + CORNER}
+
+# The icons of the places are all of one kind, the same in the top row and on the cards of the start: the theme's line
+# drawings ("-symbolic"), painted with the colour of the text. What a theme gives for the plain name is a line drawing for
+# some places and sizes and a picture in colour for others.
+# by the icon of the place (PLACES, CORNER): the names to try first, for the places whose own name has no such drawing
+LINE = {"system-software-install": ("install-symbolic", "applications-all-symbolic", "package-symbolic")}
+
+
+def place_pixmap(icon_name, size, fallback="folder"):
+    """The picture of a place, `size` px wide: in the top row, on its card of the start, in the title of its pages."""
+    names = [n for n in (*LINE.get(icon_name, ()), icon_name + "-symbolic") if QIcon.hasThemeIcon(n)]
+    if not names:  # a theme without it gives the usual one, which may be in colour: that one is left as it is
+        return icon(icon_name, fallback).pixmap(size, size)
+    pm = QIcon.fromTheme(names[0]).pixmap(QSize(size, size), QApplication.instance().devicePixelRatio())
+    p = QPainter(pm)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    p.fillRect(pm.rect(), QApplication.palette().color(QPalette.ColorRole.WindowText))
+    p.end()
+    return pm
+
 
 # the keyboard focus is the same strong ring everywhere (the places, the cards, the green button): 2 px of the
 # highlight colour; where the border is 1 px, the padding gives 1 px back so that nothing moves
@@ -117,7 +137,7 @@ class PlaceButton(QAbstractButton):
         h.setContentsMargins(9, 0, 9, 0)
         h.setSpacing(6)
         self.pic = QLabel(self)
-        self.pic.setPixmap(icon(icon_name, "folder").pixmap(18, 18))
+        self.pic.setPixmap(place_pixmap(icon_name, 18))
         self.pic.setStyleSheet("border: none; background: transparent;")
         h.addWidget(self.pic)
         self.label = QLabel(name, self)
@@ -219,7 +239,7 @@ def _corner_button(name, icon_name, parent):
     """Settings or Help, at the right of the top row: an icon. Not a checkable button (a screen reader would call it
     a check box): the place you are in shows with the property "current"."""
     b = QToolButton(parent)
-    b.setIcon(icon(icon_name, "configure"))
+    b.setIcon(QIcon(place_pixmap(icon_name, 20, "configure")))
     b.setIconSize(QSize(20, 20))
     b.setAutoRaise(False)
     b.setStyleSheet(CORNER_STYLE)

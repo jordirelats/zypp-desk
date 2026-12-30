@@ -291,6 +291,34 @@ def keys_by_repo(keys):
     return out
 
 
+def key_addresses():
+    """{alias: where its .repo file says its signing key is (gpgkey=)}, for the repositories that give an address
+    that can be asked from here over https: not a file of the computer, not an address with variables."""
+    import configparser
+    from .. import host
+    out = {}
+    files = backend.repo_files()
+    try:
+        texts = host.read_many(files)
+    except OSError:
+        return out
+    for f in files:
+        if texts.get(f) is None:
+            continue
+        cp = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            cp.read_string(backend.decoded(texts[f], errors="replace"), source=f)
+        except (configparser.Error, OSError):
+            continue
+        for alias in cp.sections():
+            for url in (cp[alias].get("gpgkey") or "").split():
+                if url.lower().startswith("http://"):
+                    url = "https://" + url[7:]
+                if url.lower().startswith("https://") and "$" not in url:
+                    out.setdefault(alias, url)
+    return out
+
+
 # ------------------------------------------------------------------ dates
 
 def day_text(t, now=None):

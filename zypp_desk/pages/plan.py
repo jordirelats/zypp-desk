@@ -147,6 +147,16 @@ def _folded(closed, opened, text):
     return w
 
 
+def folded_commands(cmds, note="", zypper=None, head=""):
+    """The exact commands, folded under their link ("▸ Show zypper's commands"). zypper: whether they are zypper's
+    (None: when any of them is; an app of Flatpak alone has flatpak's). head: a line over them."""
+    if zypper is None:
+        zypper = any("zypper" in c for c in cmds)
+    return _folded(_("▸ Show zypper's commands") if zypper else _("▸ Show the commands"),
+                   _("▾ Hide zypper's commands") if zypper else _("▾ Hide the commands"),
+                   "\n".join(x for x in (head, _numbered(cmds, note)) if x))
+
+
 def set_folded(w, closed, text):
     """Other words for a list made by _folded(), when what it lists changed: its link while closed, and the list."""
     w.body.setText(text)
@@ -315,11 +325,7 @@ class PlanDialog(question.Question):
             fh.addWidget(self._packages)
         self._commands = None
         if plan.get("commands"):
-            # (a Flatpak app: its commands are flatpak's, not zypper's)
-            zypper = any("zypper" in c for c in plan["commands"])
-            self._commands = _folded(_("▸ Show zypper's commands") if zypper else _("▸ Show the commands"),
-                                     _("▾ Hide zypper's commands") if zypper else _("▾ Hide the commands"),
-                                     _numbered(plan["commands"], plan.get("commands_note")))
+            self._commands = folded_commands(plan["commands"], plan.get("commands_note"))
             fh.addWidget(self._commands)
         items.append(self.folds)
         title = plan["sim_title"] if simulated else plan["title"]

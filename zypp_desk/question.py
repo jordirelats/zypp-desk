@@ -474,7 +474,9 @@ class Question(QDialog):
             bottom = lay.totalHeightForWidth(width)
         else:
             bottom = lay.totalSizeHint().height()
-        rest = self.height() - self._scroll.height()
+        # (while the window is still growing its height is behind its minimum: the smaller of the two would leave it too tall)
+        rest = (max(self.height(), self.minimumSizeHint().height())
+                - max(self._scroll.height(), self._scroll.minimumHeight()))
         want = min(bottom + frame + 2, max(160, int(scr.height() * 0.85) - rest))
         self._scroll.setMinimumHeight(want)
         self.layout().activate()  # its own minimum follows now, or the resize stops at the old one (never shorter)

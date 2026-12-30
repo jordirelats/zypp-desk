@@ -741,7 +741,9 @@ def summary(job, finished_at=None, computer=None, explain=True):
         elif outcome == "partial" and undone:
             title = _("Done, but not everything")
         elif outcome == "partial" and kind == "update" and silent:
-            title = _("Updated, but {names} did not answer").format(names=unanswered.names_text(silent))
+            title = (_("Updated, but zypper does not trust the signing key of {names}")
+                     if unanswered.key_refused(silent) == [n for n in silent if n] else
+                     _("Updated, but {names} did not answer")).format(names=unanswered.names_text(silent))
         elif outcome == "partial" and kind == "update" and scripts and failed is None:
             title = _("Updated, but the script of a package failed")
         else:
@@ -767,7 +769,9 @@ def summary(job, finished_at=None, computer=None, explain=True):
         state = "stopped"
     elif refused:  # nothing went wrong here, and there is nothing to report: a server did not answer
         title = _("Not updated: there is no Internet connection") if unanswered.offline_in([failed]) else \
-            _("Not updated: {names} did not answer").format(names=unanswered.names_text(refused))
+            (_("Not updated: zypper does not trust the signing key of {names}")
+             if unanswered.key_refused(refused) == [n for n in refused if n] else
+             _("Not updated: {names} did not answer")).format(names=unanswered.names_text(refused))
         when = _("Stopped at {time} · it had been working for {duration}").format(time=at, duration=took)
         state = "partial"
     else:
@@ -873,8 +877,9 @@ def summary(job, finished_at=None, computer=None, explain=True):
                                          "effect. You can keep working and restart when it suits you.")),
                          _("{computer} needs a restart").format(computer=computer) if computer else
                          _("The computer needs a restart")))
+    # the repositories whose signing key zypper refused: the notice offers to look at the key of the first
     return dict(kind=state, title=title, when=when, items=items, boxes=boxes, reboot=reboot, failed=failed,
-                single=single, what=kind)
+                single=single, what=kind, key_refused=list(unanswered.key_refused(list(refused or silent or []))))
 
 
 def notice_facts(job, computer=None):

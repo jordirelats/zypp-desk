@@ -750,7 +750,7 @@ class MainWindow(QMainWindow):
         # the whole title, unless it is very long: the buttons wrap first
         cap = self.page_title.fontMetrics().averageCharWidth() * 24
         self.page_title.setMinimumWidth(min(self.page_title.sizeHint().width(), cap))
-        self.page_icon.setPixmap(icon(page.icon_name, "application-vnd.flatpak.ref", "package-x-generic").pixmap(24, 24))
+        self.page_icon.setPixmap(frame.place_pixmap(page.icon_name, 24, "package-x-generic"))
         while self.actions_box.count():
             w = self.actions_box.takeAt(0).widget()
             if w:
@@ -1431,6 +1431,10 @@ class MainWindow(QMainWindow):
         if big is not None:
             buttons.append(("show", _("Show what it did"), _("Opens the list of Zypp Desk's changes, with “Undo…”."),
                             lambda: OperationsDialog.open(self, self, select=big["id"])))
+        if info.get("key_refused"):  # (it only opens a window: the key, with its fingerprint)
+            buttons.append(("key", _("Look at the key…"), _("Shows the key of {name} with its fingerprint, in Sources. "
+                                                          "Nothing is imported yet.").format(name=info["key_refused"][0]),
+                            lambda name=info["key_refused"][0]: self.look_at_key(name)))
         if info["kind"] in ("error", "partial"):
             buttons.append(("terminal", _("Show the terminal"), _("Shows the terminal, with everything that was "
                                                                   "said while it ran."), self._show_terminal_end))
@@ -1457,6 +1461,11 @@ class MainWindow(QMainWindow):
                 self._notifier = DBusNotifier(self)
             self._notifier.send(info["title"], info["when"], [], notify_icon_name())
         dlg.activateWindow()
+
+    def look_at_key(self, name):
+        """“Look at the key…” of a notice or of Updates: Sources, with the key of this repository (as zypper named it)."""
+        self.go("sources")
+        self.pages["sources"].look_at_key(name)
 
     def _show_terminal_end(self):
         # shown for the end of a run: the toggle follows, the setting stays as the user left it
@@ -1906,6 +1915,20 @@ class MainWindow(QMainWindow):
                 "time.",
                 "It will ask for the administrator password up to {n} times: some of these changes need it every "
                 "time.", asks).format(n=asks)
+        cmds = [s.display() for s in steps]
+
+        def body(head=""):
+            """What goes under the changes. At the end the exact commands, folded under their link as in the windows of
+            Programs and Updates (pages/plan.py): with many changes they took half the window."""
+            from .pages import plan
+            last = [question._means(" ".join(means))]
+            if warnings:
+                last.append(question.box("warn", "⚠ " + "\n⚠ ".join(warnings)))
+            last.append(plan.folded_commands(cmds, zypper=all("zypper" in c for c in cmds), head=head))
+            return extra + last
+
+        def buttons(yes):  # (the green one still says its commands in its tooltip, now that the question has no grey box)
+            return [("no", _("Not yet"), False), ("yes", yes, True, question.default_tip(False, cmds))]
         if self.remote_mode == "ssh":  # another computer: its name in the title, the button and the commands
             pc = self.computer
             roots = password_asks(steps, True)
@@ -1913,30 +1936,28 @@ class MainWindow(QMainWindow):
                 "It is done on {computer}, not on this computer: the command goes there over SSH.",
                 "They are done on {computer}, not on this computer: the commands go there over SSH.",
                 len(steps)).format(computer=pc)))
+            yes = ngettext("Yes, make the change on {computer}", "Yes, make the {n} changes on {computer}", n).format(
+                n=n, computer=pc)
             return question.confirm(
                 self, ngettext("Make this change to {computer}?", "Make these {n} changes to {computer}?", n).format(
                     n=n, computer=pc),
-                ngettext("Yes, make the change on {computer}", "Yes, make the {n} changes on {computer}", n).format(
-                    n=n, computer=pc),
-                window_title=_("Do it now"),
+                yes, buttons=buttons(yes), window_title=_("Do it now"),
                 lead=_("Zypp Desk will do this, in this order:") if len(items) > 1 else _("Zypp Desk will do this:"),
-                items=items, extra=extra, means=" ".join(means), warning="\n⚠ ".join(warnings) or None,
-                commands_=[s.display() for s in steps], password=password, help_topic="queue",
+                items=items, extra=body(ngettext("The command it will use on {computer}:",
+                                                 "The commands it will use on {computer}, in this order:",
+                                                 len(steps)).format(computer=pc)),
+                password=password, help_topic="queue",
                 password_note=question.firmware_note(steps) if password != "own" else None,
-                commands_title=ngettext("The command it will use on {computer}:",
-                                        "The commands it will use on {computer}, in this order:",
-                                        len(steps)).format(computer=pc),
                 password_text=_("It will ask for the administrator password of {computer}.").format(computer=pc) if roots < 2
                 else ngettext("It will ask for the administrator password of {computer} up to {n} time.",
                               "It will ask for the administrator password of {computer} up to {n} times.",
                               roots).format(computer=pc, n=roots))
+        yes = ngettext("Yes, make the change", "Yes, make the {n} changes", n).format(n=n)
         return question.confirm(
             self, ngettext("Make this change to the computer?", "Make these {n} changes to the computer?", n).format(n=n),
-            ngettext("Yes, make the change", "Yes, make the {n} changes", n).format(n=n),
-            window_title=_("Do it now"),
+            yes, buttons=buttons(yes), window_title=_("Do it now"),
             lead=_("Zypp Desk will do this, in this order:") if len(items) > 1 else _("Zypp Desk will do this:"),
-            items=items, extra=extra, means=" ".join(means), warning="\n⚠ ".join(warnings) or None,
-            commands_=[s.display() for s in steps], password=password, help_topic="queue", password_text=password_text,
+            items=items, extra=body(), password=password, help_topic="queue", password_text=password_text,
             password_note=question.firmware_note(steps) if password != "own" else None)
 
     def apply_only(self, actions, title, phase=None, on_done=None):

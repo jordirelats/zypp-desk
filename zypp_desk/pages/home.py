@@ -16,6 +16,7 @@ from ..style import GREEN, ORANGE, RED
 from ..tasks import run_async
 from ..txqueue import Action
 from ..ui import Card, FlowLayout, Page, app_link, button, heading, icon, muted
+from .frame import place_pixmap
 from .markbar import prepares_line
 from .programlist import keyboard_link
 
@@ -166,7 +167,7 @@ class PlaceCard(CardButton, QFrame):
         v.setSpacing(4)
         top = QHBoxLayout()
         pic = QLabel(self)
-        pic.setPixmap(icon(icon_name, "folder").pixmap(26, 26))
+        pic.setPixmap(place_pixmap(icon_name, 26))
         top.addWidget(pic)
         top.addStretch(1)
         key = QLabel(f"Alt+{alt}", self)

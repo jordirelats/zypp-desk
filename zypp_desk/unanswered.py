@@ -7,6 +7,7 @@ What zypper does without one of them: 'refresh' ends with exit code 4 and the re
 of the whole system could take away what comes from it. zypper names each one in a line of its own ("Skipping repository
 'X' because of the above error."), in the language it runs in. No Qt."""
 import re
+import time
 
 from .i18n import _
 
@@ -24,8 +25,11 @@ _KEY_REFUSED = ("New repository or package signing key received:", "Signature ve
                 "File '%1%' is signed with an unknown key '%2%'.",
                 "File '%1%' from repository '%3%' is signed with an unknown key '%2%'.",
                 "Signatures public key is not available")
-_key = set()  # the repositories whose key was refused the last time zypper said why it skipped them
+_key = {}  # the repositories whose key was refused the last time zypper said why it skipped them: name -> the
+# fingerprint of the key zypper showed before it refused it ("" when it showed none)
+_key_at = {}  # name -> when zypper refused it (a Unix time)
 _key_words = {}
+_FINGERPRINT = re.compile(r"\b(?:[0-9a-f]{4} ?){10}(?![0-9a-f])")
 _NO_HOST = re.compile(r"could not resolve host(?:name)?:?\s*'?([\w-]+(?:\.[\w-]+)+)", re.I)
 _SCRIPT = re.compile(r"%(?:pre|post|preun|postun|pretrans|posttrans|preuntrans|postuntrans|trigger\w*|filetrigger\w*|"
                      r"transfiletrigger\w*)\(([^()\s]+)\)")
@@ -70,9 +74,11 @@ def in_text(text, lang=None):
         found.append(name)
         before, at = text[at:m.start()].lower(), m.end()
         if any(w in before for w in _refusal_words(lang)):
-            _key.add(name)
+            shown = _FINGERPRINT.findall(before)
+            _key[name] = shown[-1].replace(" ", "").upper() if shown else ""
+            _key_at[name] = time.time()
         elif before.strip():  # (a line alone says nothing about why)
-            _key.discard(name)
+            forget_key(name)
     return list(dict.fromkeys(found))
 
 
@@ -80,6 +86,22 @@ def key_refused(names):
     """The ones among these that zypper skipped because of their signing key: a new one, a changed one, or one this
     computer no longer has. It is not a matter of the connection."""
     return [n for n in names if n and n in _key]
+
+
+def refused_fingerprint(name):
+    """The fingerprint of the key zypper showed for this repository before it refused it (40 digits), or ""."""
+    return _key.get(name, "")
+
+
+def refused_at(name):
+    """When zypper refused the key of this repository (a Unix time), or 0."""
+    return _key_at.get(name, 0)
+
+
+def forget_key(name):
+    """Its key is no longer refused (it was imported, or zypper refreshed the repository since)."""
+    _key.pop(name, None)
+    _key_at.pop(name, None)
 
 
 def says_the_same(line, names, lang=None):
@@ -154,14 +176,14 @@ def _split(names):
     return key, [n for n in names if n not in key]
 
 
-def _no_key(names):
+def not_trusted(names):
     return _("zypper does not trust the signing key of {names}.").format(names=names_text(names))
 
 
 def no_answer(names):
     key, rest = _split(names)
     if key:
-        return _no_key(key) + (" " + no_answer(rest) if rest else "")
+        return not_trusted(key) + (" " + no_answer(rest) if rest else "")
     if not any(names):
         return _("A repository did not answer.")
     return _("{names} did not answer.").format(names=names_text(names))
@@ -206,8 +228,8 @@ def waits(names, no_internet=False):
 
 def key_todo():
     """What to do about a repository whose key zypper refuses: trying again later does not help."""
-    return _("It is not the connection. Look for the key on the repository's own web site, check its fingerprint "
-             "there and import it (Sources → ☰ → Import a signing key…). Until then, if it is not one of "
+    return _("It is not the connection. In Sources, “Look at the key…” shows the key with its fingerprint: compare it "
+             "with the one on the repository's own web site and import it. Until then, if it is not one of "
              "openSUSE's, you can disable the repository in Sources.")
 
 
