@@ -68,7 +68,11 @@ Streifen <b>ROOT-MODUS</b>, das Fenster hat einen roten Rahmen, und jede Frage s
 <li><b>Root-Modus beenden</b> im roten Streifen beendet ihn, wann immer du willst. Die nächste Änderung fragt
 wieder nach dem Passwort; sonst ändert sich nichts.</li>
 <li>Solange er aktiv ist, kann jeder, der vor diesem Fenster sitzt, den Computer ohne Passwort verändern. Wenn du
-den Computer allein lässt, beende den Root-Modus oder sperre den Bildschirm.</li>
+den Computer allein lässt, beende den Root-Modus oder sperre den Bildschirm. Er endet auch von selbst, wenn der
+Bildschirm gesperrt wird.</li>
+<li>Er ist nur für den da, der vor diesem Fenster sitzt. Eine Änderung gilt nur, wenn du sie in diesem Fenster mit
+der Tastatur, der Maus oder dem Finger bestätigst. Drückt etwas anderes die Schaltfläche (ein anderes Programm oder
+ein Bildschirmleser), endet der Root-Modus, und die Änderung fragt erneut nach dem Passwort.</li>
 <li>Wie es funktioniert, wählst du in den <a href="page:settings">Einstellungen</a> auf der Karte
 <b>Administratorpasswort</b>: <b>Einmal, bis du das Fenster schließt</b>, <b>Einmal, bis 15 Minuten ohne Änderungen
 vergehen</b> (er endet von selbst) oder <b>Jedes Mal, wenn es nötig ist</b>.</li>
@@ -110,12 +114,13 @@ in Worten, mit ihrem Befehl und <b>Herausnehmen</b>. <b>Alle herausnehmen</b> le
 oder entfernen würde, wie viel es herunterladen würde und ob es ein Problem gibt. Wenn ja, kannst du eine Lösung
 wählen, die in einfachen Worten beschrieben ist. Nur die Änderungen an Paketen lassen sich simulieren: Paketquellen,
 Sperren, Sprachen und Flatpak-Apps haben keinen Probelauf und laufen erst, wenn du sie ausführst.</li>
-<li><b>Jetzt ausführen …</b> zeigt die Änderungen noch einmal und nach einem Moment, wie viele Pakete es insgesamt sind
-(zum Beispiel „Insgesamt 16 Pakete: zoom und 15, die es braucht.“), mit ihrer Liste; die grüne Schaltfläche wartet
-darauf, dann führt es sie aus. Ist zuerst ein Problem zu lösen, sagt das Fenster es und bietet <b>Simulieren</b> an.
-Wenn einige davon aktualisieren, was du hast, sucht es zuerst nach Neuem und räumt am Ende auf, wie unter
-Aktualisierungen. Wenn ein Schritt fehlschlägt, hält Zypp Desk dort an: Was erledigt ist, bleibt erledigt, und der Rest
-bleibt vorbereitet, damit du es noch einmal versuchen kannst.</li>
+<li><b>Jetzt ausführen …</b> zeigt die Änderungen noch einmal und nach einem Moment, wie viele Pakete es insgesamt
+sind (zum Beispiel „Insgesamt 16 Pakete: zoom und 15, die es braucht.“), mit ihrer Liste und, unter <b>▸ Befehle von
+zypper anzeigen</b>, den genauen Befehlen; die grüne Schaltfläche wartet darauf, dann führt es sie aus. Ist zuerst
+ein Problem zu lösen, sagt das Fenster es und bietet <b>Simulieren</b> an. Wenn einige davon aktualisieren, was du
+hast, sucht es zuerst nach Neuem und räumt am Ende auf, wie unter Aktualisierungen. Wenn ein Schritt fehlschlägt,
+hält Zypp Desk dort an: Was erledigt ist, bleibt erledigt, und der Rest bleibt vorbereitet, damit du es noch einmal
+versuchen kannst.</li>
 <li>Während etwas läuft, hält die rote Schaltfläche <b>Jetzt anhalten</b> in der Leiste es sicher an: zypper macht
 das Paket fertig, das es gerade installiert oder entfernt, und macht nichts mehr, und die Schritte danach laufen
 nicht. Was schon erledigt ist, bleibt erledigt.</li>
@@ -408,8 +413,8 @@ Einstellungen bleiben.</li>
 sie: Es sucht nach neuen Versionen, lädt sie herunter, prüft sie (die Signatur oder die Prüfsumme, die der Autor
 veröffentlicht) und bereitet sie vor. Die, die unter <a href="page:updates">Aktualisierungen</a> angehakt sind,
 werden in derselben Aktualisierung heruntergeladen, geprüft und installiert; bevor es eine ohne Signatur annimmt,
-fragt Zypp Desk. Nach der Installation kommen die Dateien in den Ordner, den du gewählt hast; das kann eine lokale
-Paketquelle von zypper sein.</p>
+fragt Zypp Desk. Nach der Installation kommen die Dateien in den Ordner, den du gewählt hast, damit du sie zur Hand
+hast.</p>
 <p>Ist ein Programm mit einem Schlüssel signiert, den dieser Computer noch nicht kennt, fragt Zypp Desk, bevor es etwas
 herunterlädt: <b>Dem Schlüssel vertrauen, der Zoom signiert?</b> zeigt den Schlüssel mit seinem Fingerabdruck, und
 <b>Schlüssel vorbereiten und herunterladen</b> (in einer Aktualisierung <b>Schlüssel importieren und installieren</b>)
@@ -417,10 +422,15 @@ erledigt beides. Für einige bekannte Programme, deren Seite keinen Link enthäl
 Vivaldi, TeamViewer, AnyDesk, Mullvad VPN und NordVPN), kennt <b>Websites der Autoren</b> die Adresse und den Schlüssel
 der Autoren.</p>
 <p>Die Programme aus dem Web, die du hast, sind immer auch in einer Paketquelle von zypper, die <b>Programme aus dem
-Web</b> heißt. Zypp Desk fügt sie mit dem ersten hinzu, das du installierst, oder am Ende der ersten Aktualisierung des
-ganzen Computers. Sie enthält von jedem Programm nur die Version, die du hast, damit keine Aktualisierung es entfernt:
-Lass sie aktiviert. Ist der Ordner, den du gewählt hast, schon eine Paketquelle, erfüllt er denselben Zweck, und es
-kommt keine weitere hinzu.</p>
+Web</b> heißt. Sie ist geschützt: Nur der Administrator kann hineinschreiben, und eine Datei kommt nur über Zypp
+Desk hinein, wenn sie genau das Programm ist, das du installiert hast. Kein anderes Programm kann dort eine ablegen.
+Zypp Desk fügt sie mit dem ersten hinzu, das du installierst, oder am Ende der ersten Aktualisierung des ganzen
+Computers. Sie enthält von jedem Programm nur die Version, die du hast, damit keine Aktualisierung es entfernt: Lass
+sie aktiviert. Wenn du ein Programm entfernst, verschwindet auch seine Datei aus dieser Paketquelle.</p>
+<p>Der Ordner, in dem du deine eigenen Dateien aufbewahrst, muss keine Paketquelle sein. Hast du ihn früher als
+Paketquelle hinzugefügt, kann jedes deiner Programme dort ein Paket ablegen: Sobald deine Programme in <b>Programme
+aus dem Web</b> sind, kannst du ihn unter <a href="page:sources">Quellen</a> deaktivieren. Deine Dateien bleiben, wo
+sie sind.</p>
 <ul>
 <li>Unter <a href="page:sources">Quellen</a> listet die Schaltfläche <b>Programme aus dem Web (3)</b> sie auf. Die
 Karte eines Programms hat <b>Nach neuer Version suchen</b>, <b>Bearbeiten …</b> und
@@ -453,34 +463,40 @@ erstellt kein Brückenpaket.</p>
 Projekte, OBS-Projekte, Ordner dieses Computers), die Flatpak-Quellen und die Programme aus dem Web. Die
 Schaltflächen oben zeigen jeweils nur eine Art, die Dienste, die deaktivierten und die, die nicht antworten.</p>
 <ul>
-<li>Die Karte einer Paketquelle hat <b>Deaktivieren</b> (oder <b>Aktivieren</b>), <b>✎ Adresse …</b> (eine neue Adresse
-eingeben oder sie wiederfinden), <b>Neu laden</b> und <b>Entfernen …</b>. Ihre Registerkarte <b>Informationen</b>
-enthält ihre Priorität, mit − und +: Die kleinere Zahl gewinnt, wenn dasselbe Paket in mehreren Paketquellen ist. Kommt
-die Paketquelle von einem Dienst, wie oft die von openSUSE, legt der Dienst sie fest. <b>So funktioniert die Priorität
-…</b> erklärt es. Die Registerkarte <b>Inhalt</b> listet alle Pakete der Paketquelle auf, auch wenn sie deaktiviert
-ist, mit einer Suche; <b>Nur, was du von hier hast</b> lässt nur stehen, was du von dort installiert hast, und ein
-Doppelklick oder <b>Unter Programme anzeigen</b> öffnet das Paket unter Programme. Die Registerkarte <b>Schlüssel</b>
-sagt, wer sie signiert.</li>
-<li><b>Reihenfolge vorschlagen …</b> schlägt für jede Art von Paketquelle eine Priorität vor.
-<b>Adressen prüfen</b> fragt jede Paketquelle und jede Flatpak-Quelle, ob sie antwortet; ein roter Streifen bietet
-dann an, die, die nicht funktionieren, zu deaktivieren oder zu entfernen. Die von openSUSE bietet er nie
-an, und wenn gar keine antwortet, sagt der Streifen, dass der Computer anscheinend keine Verbindung hat, und
-bietet nichts an.</li>
+<li>Die Karte einer Paketquelle hat <b>Deaktivieren</b> (oder <b>Aktivieren</b>), <b>✎ Adresse …</b> (eine neue
+Adresse eingeben oder sie wiederfinden), <b>Neu laden</b> und <b>Entfernen …</b>. Ihre Registerkarte
+<b>Informationen</b> enthält ihre Priorität, mit − und +: Die kleinere Zahl gewinnt, wenn dasselbe Paket in mehreren
+Paketquellen ist. Kommt die Paketquelle von einem Dienst, wie oft die von openSUSE, legt der Dienst sie fest. <b>So
+funktioniert die Priorität …</b> erklärt es. Die Registerkarte <b>Inhalt</b> listet alle Pakete der Paketquelle auf,
+auch wenn sie deaktiviert ist, mit einer Suche; <b>Nur, was du von hier hast</b> lässt nur stehen, was du von dort
+installiert hast, und ein Doppelklick oder <b>Unter Programme anzeigen</b> öffnet das Paket unter Programme. Die
+Registerkarte <b>Schlüssel</b> sagt, wer sie signiert. Ist sie ein Ordner dieses Computers, sagt <b>Wer
+hineinschreiben kann</b> unter <b>Informationen</b>, wer dort Pakete ablegen kann: nur Zypp Desk, nur der
+Administrator oder, in Orange, jedes deiner Programme.</li>
+<li><b>Reihenfolge vorschlagen …</b> schlägt für jede Art von Paketquelle eine Priorität vor. <b>Adressen prüfen</b>
+fragt jede Paketquelle und jede Flatpak-Quelle, ob sie antwortet; ein roter Hinweis unter der Liste bietet dann an,
+die, die nicht funktionieren, zu deaktivieren oder zu entfernen. Die von openSUSE bietet er nie an, und wenn gar
+keine antwortet, sagt der Hinweis, dass der Computer anscheinend keine Verbindung hat, und bietet nichts an.</li>
 <li><b>Quelle hinzufügen …</b> fügt eine Paketquelle über ihre Adresse hinzu, sucht online, fügt eine Flatpak-Quelle
 hinzu, beobachtet ein Programm aus dem Web oder importiert einen Signaturschlüssel. Das Menü ☰ enthält die seltener
 gebrauchten Aktionen und die vollständigen Seiten von früher: <a href="page:repos">Paketquellen</a>, <a
 href="page:keys">Signaturschlüssel</a>, <a href="page:services">Dienste</a> und die anderen.</li>
 </ul>
-<p>Manche Programme, die für Fedora gemacht sind, legen ihre Paketquelle in <code>/etc/yum.repos.d</code> ab, wo zypper
-nicht nachsieht, daher würden sie nie aktualisiert. Ein blauer Streifen sagt das, und <b>In Paketquellen ansehen</b>
-bietet an, jede mit ihrem Schlüssel zu zypper hinzuzufügen. Wenn du <b>Nicht hinzufügen</b> gewählt hast, holt sie das
-Menü ☰ › <b>Ausgeblendete Fedora-Paketquellen anzeigen</b> zurück.</p>
-<p>Ein <b>Signaturschlüssel</b> beweist, wer ein Paket oder eine Paketquelle gemacht hat.
-<b>Quelle hinzufügen …</b> › <b>Signaturschlüssel importieren …</b> holt einen über eine Webadresse, eine Datei oder
-seinen Fingerabdruck und zeigt, wem er gehört, bevor etwas vorbereitet wird. Vertraue einem Schlüssel nur, wenn er
-aus einer Quelle kommt, der du vertraust: Mit einem Schlüssel kann sein Besitzer alles auf deinem Computer
-installieren. Ein orangefarbener Streifen sagt, wenn einige Schlüssel zu keiner Quelle gehören, die du hast;
-<b>Ansehen …</b> erklärt, was es bedeutet, sie zu löschen.</p>
+<p>Manche Programme, die für Fedora gemacht sind, legen ihre Paketquelle in <code>/etc/yum.repos.d</code> ab, wo
+zypper nicht nachsieht, daher würden sie nie aktualisiert. Ein blauer Hinweis unter der Liste sagt das, und <b>In
+Paketquellen ansehen</b> bietet an, jede mit ihrem Schlüssel zu zypper hinzuzufügen. Wenn du <b>Nicht hinzufügen</b>
+gewählt hast, holt sie das Menü ☰ › <b>Ausgeblendete Fedora-Paketquellen anzeigen</b> zurück.</p>
+<p>Ein <b>Signaturschlüssel</b> beweist, wer ein Paket oder eine Paketquelle gemacht hat. <b>Quelle hinzufügen …</b>
+› <b>Signaturschlüssel importieren …</b> holt einen über eine Webadresse, eine Datei oder seinen Fingerabdruck und
+zeigt, wem er gehört, bevor etwas vorbereitet wird. Vertraue einem Schlüssel nur, wenn er aus einer Quelle kommt,
+der du vertraust: Mit einem Schlüssel kann sein Besitzer alles auf deinem Computer installieren. Ein orangefarbener
+Hinweis unter der Liste sagt, wenn einige Schlüssel zu keiner Quelle gehören, die du hast; <b>Ansehen …</b> erklärt,
+was es bedeutet, sie zu löschen.</p>
+<p>Manchmal wechselt eine Paketquelle ihren Schlüssel, und zypper lehnt ihn ab: Solange der neue nicht importiert
+ist, lässt sich nicht der ganze Computer aktualisieren. Ein roter Hinweis nennt die Paketquelle, und <b>Schlüssel
+ansehen …</b> zeigt den Schlüssel mit seinem Fingerabdruck: Vergleiche ihn mit dem auf der Website des Projekts,
+bevor du ihn annimmst. Dieselbe Schaltfläche gibt es unter <a href="page:updates">Aktualisierungen</a> und im großen
+Hinweis am Ende einer Aktualisierung.</p>
 <p><b>Dienste</b> sind Listen von Paketquellen, die jemand anderes pflegt (openSUSE pflegt die von Tumbleweed). Um
 eine Paketquelle, einen Dienst oder einen Schlüssel hinzuzufügen, ist das Administratorpasswort nötig.</p>
 
@@ -802,7 +818,7 @@ Neues gibt. Wurden sie vor weniger als zehn Minuten gefragt, zählt es mit den L
 installiert nie etwas von selbst.</p>
 <p>Damit die Anzahl aktuell bleibt, hat Zypp Desk einen Timer, der die Paketquellen alle sechs Stunden neu lädt. Er
 ist anfangs <b>ausgeschaltet</b>: Schalte ihn in den <a href="page:settings">Einstellungen</a> ein, auf der Karte
-<b>Benachrichtigungen</b>, mit <b>Die Listen alle sechs Stunden auffrischen</b> (du wirst vorher gefragt, und das
+<b>Benachrichtigungen</b>, mit <b>Die Listen alle sechs Stunden neu laden</b> (du wirst vorher gefragt, und das
 Administratorpasswort ist nötig). Auf dieser Karte schaltest du auch das Symbol aus oder änderst, wie oft es zählt,
 legst fest, ob Firmware mitgezählt wird, und findest den großen Hinweis am Ende einer Änderung. Mit eingeschaltetem
 Timer lädt <b>Aktualisierungen vorab herunterladen</b> auf der Karte <b>Downloads</b> außerdem die nächste

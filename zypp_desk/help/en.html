@@ -62,7 +62,10 @@ question says that it will be done at once.</p>
 <li><b>Close root mode</b>, in the red band, closes it whenever you want. The next change asks for the
 password again; nothing else changes.</li>
 <li>While it is open, anyone at this window can change the computer without the password. If you leave the computer
-alone, close root mode or lock the screen.</li>
+alone, close root mode or lock the screen. It also closes by itself when the screen is locked.</li>
+<li>It is only for whoever is at this window. A change counts only when you confirm it in this window with the
+keyboard, the mouse or a finger. If something else presses the button (another program, or a screen reader), root
+mode closes and the change asks for the password again.</li>
 <li>You choose how it works in <a href="page:settings">Settings</a>, on the card <b>Administrator password</b>:
 <b>Once, until you close the window</b>, <b>Once, until 15 minutes without changes</b> (it closes by itself) or
 <b>Each time it is needed</b>.</li>
@@ -100,11 +103,12 @@ it.</li>
 remove, how much it would download, and whether there is a problem. If there is one, you can choose a solution in
 plain words. Only the package changes can be simulated: repositories, locks, languages and Flatpak apps have no dry
 run, and they run only when you do it.</li>
-<li><b>Do it now…</b> shows the changes once more and, after a moment, how many packages they are in all (for example
-“16 packages in all: zoom and 15 that it needs.”), with their list; the green button waits for that, and then it runs
-them. If there is a problem to solve first, the window says so and offers <b>Simulate</b>. If some of them update what
-you have, it looks for what is new first and, at the end, leaves it clean, as Updates does. If a step fails, Zypp Desk
-stops there: what was done stays done, and the rest stays prepared, to try again.</li>
+<li><b>Do it now…</b> shows the changes once more and, after a moment, how many packages they are in all (for
+example “16 packages in all: zoom and 15 that it needs.”), with their list and, under <b>▸ Show zypper's
+commands</b>, the exact commands; the green button waits for that, and then it runs them. If there is a problem to
+solve first, the window says so and offers <b>Simulate</b>. If some of them update what you have, it looks for what
+is new first and, at the end, leaves it clean, as Updates does. If a step fails, Zypp Desk stops there: what was
+done stays done, and the rest stays prepared, to try again.</li>
 <li>While something runs, the red <b>Stop now</b> in the bar stops it safely: zypper finishes the package it is
 installing or removing and does no more, and the steps after it do not run. What was already done stays done.</li>
 </ul>
@@ -354,20 +358,25 @@ the previous version…</b> puts the old one back.</li>
 
 <!-- topic: web | Programs from the web and .rpm files -->
 <h2>Programs from the web and .rpm files</h2>
-<p>Some programs are published only as files on their web site or on GitHub. Zypp Desk follows them: it looks for new
-versions, downloads them, checks them (the signature, or the checksum the author publishes) and prepares them. The
-ones ticked in <a href="page:updates">Updates</a> are downloaded, checked and installed in that same update; it asks
-before it accepts one without a signature. After they are installed, the files go to the folder you chose, which can
-be a local zypper repository.</p>
+<p>Some programs are published only as files on their web site or on GitHub. Zypp Desk follows them: it looks for
+new versions, downloads them, checks them (the signature, or the checksum the author publishes) and prepares them.
+The ones ticked in <a href="page:updates">Updates</a> are downloaded, checked and installed in that same update; it
+asks before it accepts one without a signature. After they are installed, the files go to the folder you chose, so
+that you have them at hand.</p>
 <p>When a program is signed with a key this computer does not know yet, Zypp Desk asks before it downloads anything:
 <b>Trust the key that signs Zoom?</b> shows the key with its fingerprint, and <b>Prepare the key and download it</b>
 (in an update, <b>Import the key and install it</b>) does both. For a few well-known programs whose page has no link
 (Zoom, Webex, Chrome, Edge, Opera, Vivaldi, TeamViewer, AnyDesk, Mullvad VPN and NordVPN), <b>Authors' web sites</b>
 knows the address and the key of their authors.</p>
-<p>The programs from the web that you have are always in a zypper repository too, called <b>Programs from the web</b>.
-Zypp Desk adds it with the first one you install, or at the end of the first update of the whole computer. It has only
-the version of each program that you have, so no update takes them away: leave it enabled. If the folder you chose is
-already a repository, it does the same work, and no other one is added.</p>
+<p>The programs from the web that you have are always in a zypper repository too, called <b>Programs from the
+web</b>. It is protected: only the administrator can write it, and a file goes in only through Zypp Desk, when it is
+exactly the program you have installed. No other program can leave one there. Zypp Desk adds it with the first one
+you install, or at the end of the first update of the whole computer. It has only the version of each program that
+you have, so no update takes them away: leave it enabled. When you remove a program, its file leaves this repository
+too.</p>
+<p>The folder where you keep your own files does not have to be a repository. If you made it one before, any program
+of yours can put a package there: once your programs are in <b>Programs from the web</b>, you can disable it in <a
+href="page:sources">Sources</a>. Your files stay where they are.</p>
 <ul>
 <li>In <a href="page:sources">Sources</a>, the pill <b>Programs from the web (3)</b> lists them. The card of one has
 <b>Look for a new version</b>, <b>Edit…</b> and <b>Stop following…</b>, and, when there is a new one, a button such
@@ -396,30 +405,36 @@ every place your programs come from: the repositories by kind (openSUSE, compani
 folders of this computer), the Flatpak remotes and the programs from the web. The pills at the top show one kind at a
 time, the services, the disabled ones and the ones that do not answer.</p>
 <ul>
-<li>The card of a repository has <b>Disable</b> (or <b>Enable</b>), <b>✎ Address…</b> (write a new address or find it
-again), <b>Refresh</b> and <b>Remove…</b>. Its tab <b>Information</b> has its priority, with − and +: a smaller number
-wins when the same package is in several repositories. When the repository comes from a service, as openSUSE's own
-often do, the service sets it. <b>How the priority works…</b> explains it. The tab <b>What it has</b> lists every
-package of the repository, also when it is disabled, with a search; <b>Only what you have from here</b> leaves what you
-installed from it, and a double click, or <b>Show in Programs</b>, opens the package in Programs. The tab <b>Key</b>
-says who signs it.</li>
+<li>The card of a repository has <b>Disable</b> (or <b>Enable</b>), <b>✎ Address…</b> (write a new address or find
+it again), <b>Refresh</b> and <b>Remove…</b>. Its tab <b>Information</b> has its priority, with − and +: a smaller
+number wins when the same package is in several repositories. When the repository comes from a service, as
+openSUSE's own often do, the service sets it. <b>How the priority works…</b> explains it. The tab <b>What it has</b>
+lists every package of the repository, also when it is disabled, with a search; <b>Only what you have from here</b>
+leaves what you installed from it, and a double click, or <b>Show in Programs</b>, opens the package in Programs.
+The tab <b>Key</b> says who signs it. For a folder of this computer, <b>Who can write it</b>, in <b>Information</b>,
+says who can put packages there: only Zypp Desk, only the administrator or, in orange, any program of yours.</li>
 <li><b>Suggest an order…</b> proposes a priority for each kind of repository. <b>Check the addresses</b> asks every
-repository and remote whether it answers; a red band then offers to disable or remove the ones that fail.
-openSUSE's own are never offered, and when nothing answers at all the band says that the computer seems
-to have no connection, and offers nothing.</li>
+repository and remote whether it answers; a red notice under the list then offers to disable or remove the ones that
+fail. openSUSE's own are never offered, and when nothing answers at all the notice says that the computer seems to
+have no connection, and offers nothing.</li>
 <li><b>Add a source…</b> adds a repository by its address, searches online, adds a Flatpak remote, follows a program
 from the web or imports a signing key. The ☰ menu has the less common actions and the full pages of before: <a
 href="page:repos">Repositories</a>, <a href="page:keys">Signing keys</a>, <a href="page:services">Services</a> and the
 others.</li>
 </ul>
-<p>Some programs made for Fedora leave their repository in <code>/etc/yum.repos.d</code>, where zypper does not look,
-so they would never update. A blue band says so, and <b>Look at them in Repositories</b> offers to add each one to
-zypper, with its key. If you chose <b>Do not add it</b>, the ☰ menu › <b>Show the hidden repositories for Fedora</b>
-brings it back.</p>
+<p>Some programs made for Fedora leave their repository in <code>/etc/yum.repos.d</code>, where zypper does not
+look, so they would never update. A blue notice under the list says so, and <b>Look at them in Repositories</b>
+offers to add each one to zypper, with its key. If you chose <b>Do not add it</b>, the ☰ menu › <b>Show the hidden
+repositories for Fedora</b> brings it back.</p>
 <p>A <b>signing key</b> proves who made a package or a repository. <b>Add a source…</b> › <b>Import a signing
 key…</b> gets one from a web address, a file or its fingerprint, and shows whose it is before anything is prepared.
-Only trust a key from a source you trust: a key lets its owner install anything on your computer. An orange band says
-when some keys belong to no source you have; <b>Look at them…</b> explains what deleting them means.</p>
+Only trust a key from a source you trust: a key lets its owner install anything on your computer. An orange notice
+under the list says when some keys belong to no source you have; <b>Look at them…</b> explains what deleting them
+means.</p>
+<p>Sometimes a repository changes its key, and zypper refuses it: until the new key is imported, the whole computer
+cannot be updated. A red notice says which repository it is, and <b>Look at the key…</b> shows the key with its
+fingerprint: compare it with the one on the web site of the project before you accept it. The same button is in <a
+href="page:updates">Updates</a> and in the big notice at the end of an update.</p>
 <p><b>Services</b> are lists of repositories kept by someone else (openSUSE keeps the Tumbleweed ones). Adding a
 repository, a service or a key needs the administrator password.</p>
 

@@ -70,7 +70,11 @@ suite.</p>
 <li><b>Quitter le mode root</b>, dans la bande rouge, le ferme quand vous voulez. La modification suivante
 redemande le mot de passe ; rien d'autre ne change.</li>
 <li>Tant qu'il est ouvert, toute personne devant cette fenêtre peut modifier l'ordinateur sans le mot de passe. Si
-vous laissez l'ordinateur seul, quittez le mode root ou verrouillez l'écran.</li>
+vous laissez l'ordinateur seul, quittez le mode root ou verrouillez l'écran. Il se ferme aussi tout seul quand
+l'écran est verrouillé.</li>
+<li>Il est réservé à la personne qui est devant cette fenêtre. Une modification ne compte que si vous la confirmez
+dans cette fenêtre avec le clavier, la souris ou le doigt. Si autre chose appuie sur le bouton (un autre programme,
+ou un lecteur d'écran), le mode root se ferme et la modification redemande le mot de passe.</li>
 <li>Vous choisissez comment il fonctionne dans <a href="page:settings">Paramètres</a>, sur la carte <b>Mot de passe
 administrateur</b> : <b>Une fois, jusqu'à ce que vous fermiez la fenêtre</b>, <b>Une fois, jusqu'à 15 minutes sans
 modification</b> (il se ferme tout seul) ou <b>Chaque fois que c'est nécessaire</b>.</li>
@@ -114,11 +118,12 @@ solution expliquée en termes simples. Seules les modifications de paquets peuve
 verrous, les langues et les applications Flatpak n'ont pas d'essai à blanc, et ne s'exécutent que lorsque vous les
 faites.</li>
 <li><b>Faire maintenant…</b> vous montre les modifications encore une fois et, après un instant, combien de paquets
-cela fait en tout (par exemple « 16 paquets en tout : zoom et 15 dont il a besoin. »), avec leur liste ; le bouton vert
-attend ces chiffres, puis il les exécute. S'il y a d'abord un problème à résoudre, la fenêtre le dit et propose
-<b>Simuler</b>. Si certaines mettent à jour ce que vous avez, Zypp Desk cherche d'abord ce qu'il y a de nouveau et, à
-la fin, laisse tout propre, comme le fait Mises à jour. Si une étape échoue, il s'arrête là : ce qui a été fait reste
-fait, et le reste demeure préparé, pour réessayer.</li>
+cela fait en tout (par exemple « 16 paquets en tout : zoom et 15 dont il a besoin. »), avec leur liste et, sous <b>▸
+Afficher les commandes de zypper</b>, les commandes exactes ; le bouton vert attend ces chiffres, puis il les
+exécute. S'il y a d'abord un problème à résoudre, la fenêtre le dit et propose <b>Simuler</b>. Si certaines mettent
+à jour ce que vous avez, Zypp Desk cherche d'abord ce qu'il y a de nouveau et, à la fin, laisse tout propre, comme
+le fait Mises à jour. Si une étape échoue, il s'arrête là : ce qui a été fait reste fait, et le reste demeure
+préparé, pour réessayer.</li>
 <li>Pendant que quelque chose s'exécute, le bouton rouge <b>Arrêter maintenant</b>, dans la barre, l'arrête sans
 risque : zypper termine le paquet qu'il est en train d'installer ou de supprimer et ne fait rien de plus, et les
 étapes suivantes ne s'exécutent pas. Ce qui a déjà été fait reste fait.</li>
@@ -405,11 +410,11 @@ Tant que la nouvelle n'a pas été ouverte une fois, <b>Revenir à la version pr
 <!-- topic: web | Programmes du web et fichiers .rpm -->
 <h2>Programmes du web et fichiers .rpm</h2>
 <p>Certains programmes ne sont publiés que sous forme de fichiers sur leur site web ou sur GitHub. Zypp Desk les
-suit : il cherche les nouvelles versions, les télécharge, les vérifie (la signature, ou la somme de contrôle que
+suit : il cherche les nouvelles versions, les télécharge, les vérifie (la signature, ou la somme de contrôle que
 publie l'auteur) et les prépare. Celles qui sont cochées dans <a href="page:updates">Mises à jour</a> sont
-téléchargées, vérifiées et installées dans cette même mise à jour ; il demande avant d'en accepter une sans
-signature. Une fois qu'ils sont installés, les fichiers vont dans le dossier que vous avez choisi, qui peut être un
-dépôt local de zypper.</p>
+téléchargées, vérifiées et installées dans cette même mise à jour ; il demande avant d'en accepter une sans
+signature. Une fois qu'ils sont installés, les fichiers vont dans le dossier que vous avez choisi, pour que vous les
+ayez sous la main.</p>
 <p>Quand un programme est signé avec une clé que cet ordinateur ne connaît pas encore, Zypp Desk le demande avant de
 télécharger quoi que ce soit : <b>Faire confiance à la clé qui signe Zoom ?</b> montre la clé avec son empreinte, et
 <b>Préparer la clé et le télécharger</b> (dans une mise à jour, <b>Importer la clé et l'installer</b>) fait les deux.
@@ -417,9 +422,14 @@ Pour quelques programmes connus dont la page ne contient aucun lien (Zoom, Webex
 TeamViewer, AnyDesk, Mullvad VPN et NordVPN), <b>Sites des auteurs</b> connaît l'adresse et la clé de leurs
 auteurs.</p>
 <p>Les programmes du web que vous avez sont toujours aussi dans un dépôt de zypper, appelé <b>Programmes du web</b>.
-Zypp Desk l'ajoute avec le premier que vous installez, ou à la fin de la première mise à jour de tout l'ordinateur. Il
-ne contient que la version de chaque programme que vous avez : ainsi, aucune mise à jour ne les emporte. Laissez-le
-activé. Si le dossier que vous avez choisi est déjà un dépôt, il fait le même travail, et aucun autre n'est ajouté.</p>
+Il est protégé : seul l'administrateur peut y écrire, et un fichier n'y entre que par Zypp Desk, quand c'est
+exactement le programme que vous avez installé. Aucun autre programme ne peut y en déposer un. Zypp Desk l'ajoute
+avec le premier que vous installez, ou à la fin de la première mise à jour de tout l'ordinateur. Il ne contient que
+la version de chaque programme que vous avez : ainsi, aucune mise à jour ne les emporte. Laissez-le activé. Quand
+vous supprimez un programme, son fichier quitte aussi ce dépôt.</p>
+<p>Le dossier où vous gardez vos propres fichiers n'a pas besoin d'être un dépôt. Si vous l'aviez ajouté comme
+dépôt, n'importe lequel de vos programmes peut y mettre un paquet : une fois vos programmes dans <b>Programmes du
+web</b>, vous pouvez le désactiver dans <a href="page:sources">Sources</a>. Vos fichiers restent où ils sont.</p>
 <ul>
 <li>Dans <a href="page:sources">Sources</a>, la pastille <b>Programmes du web (3)</b> les liste. La carte de l'un
 d'eux a <b>Chercher une nouvelle version</b>, <b>Modifier…</b> et <b>Ne plus suivre…</b>, et, quand il y en a une
@@ -452,31 +462,38 @@ liste tous les endroits d'où viennent vos programmes : les dépôts par type (
 projets OBS, dossiers de cet ordinateur), les dépôts distants Flatpak et les programmes du web. Les pastilles du
 haut montrent un type à la fois, les services, ceux qui sont désactivés et ceux qui ne répondent pas.</p>
 <ul>
-<li>La carte d'un dépôt a <b>Désactiver</b> (ou <b>Activer</b>), <b>✎ Adresse…</b> (écrire une nouvelle adresse ou la
-retrouver), <b>Actualiser</b> et <b>Supprimer…</b>. Son onglet <b>Informations</b> contient sa priorité, avec − et + :
-le plus petit nombre l'emporte quand le même paquet se trouve dans plusieurs dépôts. Si le dépôt vient d'un service,
-comme souvent ceux d'openSUSE, c'est le service qui la fixe. <b>Comment fonctionne la priorité…</b> l'explique.
-L'onglet <b>Contenu</b> liste tous les paquets du dépôt, même quand il est désactivé, avec une recherche ; <b>Seulement
-ce que vous avez d'ici</b> ne garde que ce que vous en avez installé, et un double-clic, ou <b>Afficher dans
-Programmes</b>, ouvre le paquet dans Programmes. L'onglet <b>Clé</b> dit qui le signe.</li>
-<li><b>Proposer un ordre…</b> propose une priorité pour chaque type de dépôt. <b>Vérifier les adresses</b> demande
-à chaque dépôt et à chaque dépôt distant s'il répond ; une bande rouge propose alors de désactiver ou de supprimer
-ceux qui échouent. Ceux d'openSUSE ne sont jamais proposés, et quand aucun ne répond, la bande dit que
+<li>La carte d'un dépôt a <b>Désactiver</b> (ou <b>Activer</b>), <b>✎ Adresse…</b> (écrire une nouvelle adresse ou
+la retrouver), <b>Actualiser</b> et <b>Supprimer…</b>. Son onglet <b>Informations</b> contient sa priorité, avec −
+et + : le plus petit nombre l'emporte quand le même paquet se trouve dans plusieurs dépôts. Si le dépôt vient d'un
+service, comme souvent ceux d'openSUSE, c'est le service qui la fixe. <b>Comment fonctionne la priorité…</b>
+l'explique. L'onglet <b>Contenu</b> liste tous les paquets du dépôt, même quand il est désactivé, avec une recherche
+; <b>Seulement ce que vous avez d'ici</b> ne garde que ce que vous en avez installé, et un double-clic, ou
+<b>Afficher dans Programmes</b>, ouvre le paquet dans Programmes. L'onglet <b>Clé</b> dit qui le signe. Quand c'est
+un dossier de cet ordinateur, <b>Qui peut y écrire</b>, dans <b>Informations</b>, dit qui peut y mettre des paquets
+: seulement Zypp Desk, seulement l'administrateur ou, en orange, n'importe lequel de vos programmes.</li>
+<li><b>Proposer un ordre…</b> propose une priorité pour chaque type de dépôt. <b>Vérifier les adresses</b> demande à
+chaque dépôt et à chaque dépôt distant s'il répond ; un avis rouge, sous la liste, propose alors de désactiver ou de
+supprimer ceux qui échouent. Ceux d'openSUSE ne sont jamais proposés, et quand aucun ne répond, l'avis dit que
 l'ordinateur semble ne pas avoir de connexion et ne propose rien.</li>
 <li><b>Ajouter une source…</b> ajoute un dépôt par son adresse, cherche en ligne, ajoute un dépôt distant Flatpak, suit
 un programme du web ou importe une clé de signature. Le menu ☰ contient les actions moins courantes et les pages
 complètes d'avant : <a href="page:repos">Dépôts</a>, <a href="page:keys">Clés de signature</a>, <a
 href="page:services">Services</a> et les autres.</li>
 </ul>
-<p>Certains programmes faits pour Fedora laissent leur dépôt dans <code>/etc/yum.repos.d</code>, où zypper ne regarde
-pas : ils ne seraient donc jamais mis à jour. Une bande bleue le signale, et <b>Les voir dans Dépôts</b> propose
-d'ajouter chacun à zypper, avec sa clé. Si vous avez choisi <b>Ne pas l'ajouter</b>, le menu ☰ › <b>Afficher les dépôts
-Fedora masqués</b> le fait réapparaître.</p>
-<p>Une <b>clé de signature</b> prouve qui a fait un paquet ou un dépôt. <b>Ajouter une source…</b> › <b>Importer
-une clé de signature…</b> en obtient une depuis une adresse web, un fichier ou son empreinte, et montre à qui elle
-appartient avant que quoi que ce soit ne soit préparé. Ne faites confiance qu'à une clé d'une source de confiance :
-une clé permet à son propriétaire d'installer n'importe quoi sur votre ordinateur. Une bande orange signale quand
-des clés n'appartiennent à aucune de vos sources ; <b>Les voir…</b> explique ce que signifie les supprimer.</p>
+<p>Certains programmes faits pour Fedora laissent leur dépôt dans <code>/etc/yum.repos.d</code>, où zypper ne
+regarde pas : ils ne seraient donc jamais mis à jour. Un avis bleu, sous la liste, le signale, et <b>Les voir dans
+Dépôts</b> propose d'ajouter chacun à zypper, avec sa clé. Si vous avez choisi <b>Ne pas l'ajouter</b>, le menu ☰ ›
+<b>Afficher les dépôts Fedora masqués</b> le fait réapparaître.</p>
+<p>Une <b>clé de signature</b> prouve qui a fait un paquet ou un dépôt. <b>Ajouter une source…</b> › <b>Importer une
+clé de signature…</b> en obtient une depuis une adresse web, un fichier ou son empreinte, et montre à qui elle
+appartient avant que quoi que ce soit ne soit préparé. Ne faites confiance qu'à une clé d'une source de confiance :
+une clé permet à son propriétaire d'installer n'importe quoi sur votre ordinateur. Un avis orange, sous la liste,
+signale quand des clés n'appartiennent à aucune de vos sources ; <b>Les voir…</b> explique ce que signifie les
+supprimer.</p>
+<p>Il arrive qu'un dépôt change de clé et que zypper la refuse : tant que la nouvelle n'est pas importée,
+l'ordinateur entier ne peut pas être mis à jour. Un avis rouge dit de quel dépôt il s'agit, et <b>Voir la clé…</b>
+montre la clé avec son empreinte : comparez-la avec celle du site web du projet avant de l'accepter. Le même bouton
+est dans <a href="page:updates">Mises à jour</a> et dans le grand avis à la fin d'une mise à jour.</p>
 <p>Les <b>Services</b> sont des listes de dépôts tenues par quelqu'un d'autre (openSUSE tient celles de
 Tumbleweed). Pour ajouter un dépôt, un service ou une clé, il faut le mot de passe administrateur.</p>
 

@@ -1,4 +1,17 @@
 -------------------------------------------------------------------
+Wed Dec 30 14:31:30 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
+
+- 2.6.2: the help up to date, in the five languages
+  * The protected repository of the programs from the web, and that
+    the folder with your own files does not have to be a repository
+  * Who can write a repository that is a folder, the notices under
+    the list of Sources, and "Look at the key..." when zypper refuses
+    a signing key
+  * Root mode: only for the person at the window, and closed when the
+    screen is locked
+  * The exact commands folded in "Do it now..."
+
+-------------------------------------------------------------------
 Wed Dec 30 12:52:52 UTC 2026 - Jordi Relats <4889953+jordirelats@users.noreply.github.com>
 
 - 2.6.1: while root mode is open, only the person at the window uses it

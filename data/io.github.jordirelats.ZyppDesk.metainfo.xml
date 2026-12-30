@@ -81,6 +81,12 @@
     <display_length compare="ge">700</display_length>
   </recommends>
   <releases>
+    <release version="2.6.2" date="2026-12-30">
+      <description>
+        <p>The help is up to date in the five languages: the protected repository of the programs from the web, who can
+          write each folder, a signing key that zypper refuses, and root mode only for the person at the window.</p>
+      </description>
+    </release>
     <release version="2.6.1" date="2026-12-30">
       <description>
         <p>Safer. While root mode is open, only the person at the window uses it: no other program can look into the

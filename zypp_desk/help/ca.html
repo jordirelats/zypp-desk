@@ -61,7 +61,11 @@ cada pregunta diu que es farà de seguida.</p>
 <li><b>Tanca el mode root</b>, a la franja vermella, el tanca quan vulguis. El canvi següent torna a demanar la
 contrasenya; no canvia res més.</li>
 <li>Mentre és obert, qualsevol que sigui davant d'aquesta finestra pot canviar l'ordinador sense la contrasenya. Si
-deixes l'ordinador sol, tanca el mode root o bloqueja la pantalla.</li>
+deixes l'ordinador sol, tanca el mode root o bloqueja la pantalla. També es tanca sol quan es bloqueja la
+pantalla.</li>
+<li>Només és per a qui és davant d'aquesta finestra. Un canvi només val si el confirmes en aquesta finestra amb el
+teclat, el ratolí o el dit. Si el botó el prem una altra cosa (un altre programa, o un lector de pantalla), el mode
+root es tanca i el canvi torna a demanar la contrasenya.</li>
 <li>Tries com va a <a href="page:settings">Configuració</a>, a la targeta <b>Contrasenya d'administrador</b>:
 <b>Una vegada, fins que tanquis la finestra</b>, <b>Una vegada, fins que passin 15 minuts sense canvis</b> (es
 tanca sol) o <b>Cada vegada que calgui</b>.</li>
@@ -99,11 +103,12 @@ Esc ho tanca.</li>
 baixaria i si hi ha algun problema. Si n'hi ha, pots triar una solució explicada en paraules. Només es poden simular
 els canvis de paquets: els repositoris, els bloquejos, les llengües i les aplicacions Flatpak no tenen simulació, i
 només es fan quan els fas de debò.</li>
-<li><b>Fes-ho ara…</b> t'ensenya els canvis un cop més i, al cap d'un moment, quants paquets són en total (per exemple
-«16 paquets en total: zoom i 15 que necessita.»), amb la llista; el botó verd s'hi espera, i després els fa. Si primer
-s'ha de resoldre un problema, la finestra ho diu i ofereix <b>Simula-ho</b>. Si n'hi ha que actualitzen el que tens,
-primer mira què hi ha de nou i al final ho deixa net, com fa Actualitzacions. Si un pas falla, Zypp Desk s'atura allà:
-el que s'ha fet queda fet, i la resta queda preparada, per tornar-ho a provar.</li>
+<li><b>Fes-ho ara…</b> t'ensenya els canvis un cop més i, al cap d'un moment, quants paquets són en total (per
+exemple «16 paquets en total: zoom i 15 que necessita.»), amb la llista i, a <b>▸ Mostra les ordres de zypper</b>,
+les ordres exactes; el botó verd s'hi espera, i després els fa. Si primer s'ha de resoldre un problema, la finestra
+ho diu i ofereix <b>Simula-ho</b>. Si n'hi ha que actualitzen el que tens, primer mira què hi ha de nou i al final
+ho deixa net, com fa Actualitzacions. Si un pas falla, Zypp Desk s'atura allà: el que s'ha fet queda fet, i la resta
+queda preparada, per tornar-ho a provar.</li>
 <li>Mentre s'executa alguna cosa, el botó vermell <b>Atura ara</b> de la barra l'atura sense perill: zypper acaba el
 paquet que està instal·lant o traient i no en fa cap més, i els passos que venen després no s'executen. El que ja
 s'havia fet queda fet.</li>
@@ -367,19 +372,24 @@ de la teva, la comprova i pregunta abans que ocupi el lloc de la vella. Fins que
 <!-- topic: web | Programes de la web i fitxers .rpm -->
 <h2>Programes de la web i fitxers .rpm</h2>
 <p>Alguns programes només es publiquen com a fitxers al seu web o a GitHub. Zypp Desk els segueix: busca versions
-noves, les baixa, les comprova (la signatura, o la suma de comprovació que publica l'autor) i les prepara. Les que hi
-ha marcades a <a href="page:updates">Actualitzacions</a> es baixen, es comproven i s'instal·len en la mateixa
+noves, les baixa, les comprova (la signatura, o la suma de comprovació que publica l'autor) i les prepara. Les que
+hi ha marcades a <a href="page:updates">Actualitzacions</a> es baixen, es comproven i s'instal·len en la mateixa
 actualització; abans d'acceptar-ne una sense signatura, t'ho pregunta. Un cop instal·lats, els fitxers van a la
-carpeta que hagis triat, que pot ser un repositori local de zypper.</p>
+carpeta que hagis triat, perquè els tinguis a mà.</p>
 <p>Quan un programa està signat amb una clau que aquest ordinador encara no coneix, Zypp Desk ho pregunta abans de
 baixar res: <b>Confiar en la clau que signa Zoom?</b> ensenya la clau amb la seva empremta, i <b>Prepara la clau i
 baixa'l</b> (dins d'una actualització, <b>Importa la clau i instal·la'l</b>) fa les dues coses. D'uns quants programes
 coneguts que no posen cap enllaç a la seva pàgina (Zoom, Webex, Chrome, Edge, Opera, Vivaldi, TeamViewer, AnyDesk,
 Mullvad VPN i NordVPN), <b>Webs dels autors</b> en sap l'adreça i la clau dels autors.</p>
-<p>Els programes de la web que tens sempre són també en un repositori de zypper, que es diu <b>Programes de la web</b>.
-Zypp Desk l'afegeix quan n'instal·les el primer, o al final de la primera actualització de tot l'ordinador. Només hi ha
-la versió de cada programa que tens, i així cap actualització no se'ls emporta: deixa'l activat. Si la carpeta que has
-triat ja és un repositori, fa la mateixa feina, i no se n'afegeix cap altre.</p>
+<p>Els programes de la web que tens sempre són també en un repositori de zypper, que es diu <b>Programes de la
+web</b>. És protegit: només hi pot escriure l'administrador, i un fitxer només hi entra a través de Zypp Desk, quan
+és exactament el programa que tens instal·lat. Cap altre programa no n'hi pot deixar cap. Zypp Desk l'afegeix quan
+n'instal·les el primer, o al final de la primera actualització de tot l'ordinador. Només hi ha la versió de cada
+programa que tens, i així cap actualització no se'ls emporta: deixa'l activat. Quan treus un programa, el seu fitxer
+també surt d'aquest repositori.</p>
+<p>No cal que la carpeta on deses els teus fitxers sigui un repositori. Si abans la vas afegir com a repositori,
+qualsevol programa teu hi pot posar un paquet: quan els teus programes ja siguin a <b>Programes de la web</b>, la
+pots desactivar a <a href="page:sources">Fonts</a>. Els teus fitxers es queden on són.</p>
 <ul>
 <li>A <a href="page:sources">Fonts</a>, la pastilla <b>Programes de la web (3)</b> en fa la llista. La fitxa de
 cadascun té <b>Busca una versió nova</b>, <b>Edita…</b> i <b>Deixa de seguir…</b> i, quan n'hi ha una de nova, un
@@ -410,30 +420,36 @@ de l'OBS, carpetes d'aquest ordinador), els remots de Flatpak i els programes de
 ensenyen una mena cada vegada, els serveis, els desactivats i els que no responen.</p>
 <ul>
 <li>La fitxa d'un repositori té <b>Desactiva</b> (o <b>Activa</b>), <b>✎ Adreça…</b> (escriure'n una adreça nova o
-tornar-la a trobar), <b>Refresca</b> i <b>Treu…</b>. La pestanya <b>Informació</b> té la prioritat, amb − i +: quan el
-mateix paquet és a diversos repositoris, guanya el número més petit. Si el repositori ve d'un servei, com solen fer-ho
-els d'openSUSE, la prioritat la posa el servei. <b>Com funciona la prioritat…</b> ho explica. La pestanya <b>Què hi
-ha</b> fa la llista de tots els paquets del repositori, també quan està desactivat, amb un cercador; <b>Només els que
-tens d'aquí</b> deixa els que n'has instal·lat, i un doble clic, o <b>Mostra a Programes</b>, obre el paquet a
-Programes. La pestanya <b>Clau</b> diu qui el signa.</li>
+tornar-la a trobar), <b>Refresca</b> i <b>Treu…</b>. La pestanya <b>Informació</b> té la prioritat, amb − i +: quan
+el mateix paquet és a diversos repositoris, guanya el número més petit. Si el repositori ve d'un servei, com solen
+fer-ho els d'openSUSE, la prioritat la posa el servei. <b>Com funciona la prioritat…</b> ho explica. La pestanya
+<b>Què hi ha</b> fa la llista de tots els paquets del repositori, també quan està desactivat, amb un cercador;
+<b>Només els que tens d'aquí</b> deixa els que n'has instal·lat, i un doble clic, o <b>Mostra a Programes</b>, obre
+el paquet a Programes. La pestanya <b>Clau</b> diu qui el signa. Quan és una carpeta d'aquest ordinador, <b>Qui hi
+pot escriure</b>, a <b>Informació</b>, diu qui hi pot posar paquets: només Zypp Desk, només l'administrador o, en
+taronja, qualsevol programa teu.</li>
 <li><b>Proposa un ordre…</b> proposa una prioritat per a cada mena de repositori. <b>Comprova les adreces</b>
-pregunta a cada repositori i remot si respon; llavors una franja vermella et proposa desactivar o treure els que
-fallen. Els d'openSUSE no els proposa mai, i quan no respon cap, la franja diu que sembla que l'ordinador no
-té connexió i no et proposa res.</li>
+pregunta a cada repositori i remot si respon; llavors un avís vermell, a sota de la llista, et proposa desactivar o
+treure els que fallen. Els d'openSUSE no els proposa mai, i quan no respon cap, l'avís diu que sembla que
+l'ordinador no té connexió i no et proposa res.</li>
 <li><b>Afegeix una font…</b> afegeix un repositori per la seva adreça, busca a internet, afegeix un remot de Flatpak,
 segueix un programa de la web o importa una clau de signatura. El menú ☰ té les accions menys habituals i les pàgines
 senceres d'abans: <a href="page:repos">Repositoris</a>, <a href="page:keys">Claus de signatura</a>, <a
 href="page:services">Serveis</a> i les altres.</li>
 </ul>
 <p>Alguns programes fets per a Fedora deixen el seu repositori a <code>/etc/yum.repos.d</code>, on zypper no mira, i
-per això no s'actualitzarien mai. Una franja blava t'ho diu, i <b>Mira'ls a Repositoris</b> et proposa afegir-los a
-zypper, cadascun amb la seva clau. Si has triat <b>No l'afegeixis</b>, el menú ☰ › <b>Mostra els repositoris de Fedora
-amagats</b> el torna a ensenyar.</p>
+per això no s'actualitzarien mai. Un avís blau, a sota de la llista, t'ho diu, i <b>Mira'ls a Repositoris</b> et
+proposa afegir-los a zypper, cadascun amb la seva clau. Si has triat <b>No l'afegeixis</b>, el menú ☰ › <b>Mostra
+els repositoris de Fedora amagats</b> el torna a ensenyar.</p>
 <p>Una <b>clau de signatura</b> demostra qui ha fet un paquet o un repositori. <b>Afegeix una font…</b> › <b>Importa
 una clau de signatura…</b> n'agafa una d'una adreça web, d'un fitxer o de la seva empremta, i t'ensenya de qui és
 abans de preparar res. Refia't només d'una clau que vingui d'una font de confiança: una clau deixa que el seu amo
-instal·li qualsevol cosa al teu ordinador. Una franja taronja t'avisa quan algunes claus no són de cap font que
-tinguis; <b>Mira-les…</b> t'explica què vol dir esborrar-les.</p>
+instal·li qualsevol cosa al teu ordinador. Un avís taronja, a sota de la llista, et diu quan algunes claus no són de
+cap font que tinguis; <b>Mira-les…</b> t'explica què vol dir esborrar-les.</p>
+<p>De vegades un repositori canvia la clau, i zypper la rebutja: fins que no s'importa la nova, no es pot
+actualitzar tot l'ordinador. Un avís vermell diu quin repositori és, i <b>Mira la clau…</b> t'ensenya la clau amb la
+seva empremta: compara-la amb la que hi ha al web del projecte abans d'acceptar-la. El mateix botó és a <a
+href="page:updates">Actualitzacions</a> i a l'avís gran del final d'una actualització.</p>
 <p>Els <b>serveis</b> són llistes de repositoris que manté algú altre (openSUSE manté les de Tumbleweed). Per
 afegir un repositori, un servei o una clau cal la contrasenya d'administrador.</p>
 
